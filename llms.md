@@ -464,7 +464,7 @@ app.get("/auth/anointed/callback", anointed.callback);
 `createWebHandlers` gives the same `start` / `callback` / `backchannelLogout` as `Request -> Response` handlers
 for Next.js App Router, Base44 and Workers. Failures are `AnointedSsoError` with a stable `code`.
 
-### @anointedautomation/sso-react 0.1.2
+### @anointedautomation/sso-react 0.1.3
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react
 - Runtime: browser and SSR, peer dependency react >=18. No secrets, no OIDC logic. On npm: `npm install @anointedautomation/sso-react`.

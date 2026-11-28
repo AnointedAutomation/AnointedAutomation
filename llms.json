@@ -787,7 +787,7 @@
     },
     {
       "id": "@anointedautomation/sso-react",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "runtime": "Browser and SSR, React 18+ (peer dependency)",
       "published": true,
       "description": "React companion for Sign in with Anointed Automation: an accessible sign-in button and a useAnointedSignIn hook that navigate the browser to the partner server's start route. No secrets client side.",
