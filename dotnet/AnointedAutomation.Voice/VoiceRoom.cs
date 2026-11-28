@@ -23,7 +23,11 @@ namespace AnointedAutomation.Voice
     }
 
     /// <summary>
-    /// One voice room: who is connected, who may hear whom, and who is muted. Authority by construction: audio from a speaker
+    /// One voice room: who is connected, who may hear whom, and who is muted. Allowed sets and mutes are host state: the
+    /// host API pushes them, often before the connection they are for arrives, so they belong to the room and not to
+    /// live membership. A plain disconnect never drops them; only a host revoke (Kick, Invalidate), CloseRoom or room
+    /// eviction does. A room with no members is evictable once it holds no host state or its last host write is older
+    /// than the caller's cutoff (the token lifetime), which keeps memory bounded. Authority by construction: audio from a speaker
     /// is enqueued ONLY to listeners whose allowed set (pushed by the host API) contains that speaker. No set means hear nothing.
     /// Keeps a reverse index (speaker to audience) so forwarding costs O(audience), not O(room), which matters for a
     /// proximity room holding a whole scene.
@@ -36,15 +40,14 @@ namespace AnointedAutomation.Voice
         private readonly Dictionary<string, HashSet<string>> _audience = new Dictionary<string, HashSet<string>>();
         private readonly HashSet<string> _muted = new HashSet<string>();
         private readonly int _maxAllowedPerListener;
-        private long _emptySince;
+        private long _hostStateAt;
         private bool _evicted;
 
-        /// <summary>Creates an empty room; emptySince is a monotonic seconds value used by the stale-room sweep.</summary>
-        public VoiceRoom(string id, int maxAllowedPerListener, long emptySince)
+        /// <summary>Creates an empty room with no host state.</summary>
+        public VoiceRoom(string id, int maxAllowedPerListener)
         {
             Id = id;
             _maxAllowedPerListener = maxAllowedPerListener;
-            _emptySince = emptySince;
         }
 
         /// <summary>True once the registry evicted this room; every mutator then refuses and the caller re-resolves the room.</summary>
@@ -88,31 +91,43 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>
-        /// Removes the member only if it is still this exact connection (a replacement stays), and drops that user's own
-        /// allowed set. Returns true when the room is now empty (an eviction candidate).
+        /// Removes the member only if it is still this exact connection (a replacement stays). Host state (allowed sets,
+        /// mutes) is kept for the next connection. Returns true when the room is now empty (an eviction candidate).
         /// </summary>
-        public bool Detach(IVoiceConnection connection, long now)
+        public bool Detach(IVoiceConnection connection)
         {
             lock (_lock)
             {
                 IVoiceConnection current;
                 if (_members.TryGetValue(connection.UserId, out current) && object.ReferenceEquals(current, connection))
                 {
-                    RemoveMemberLocked(connection.UserId, now);
+                    _members.Remove(connection.UserId);
                 }
                 return _members.Count == 0;
             }
         }
 
-        /// <summary>Removes and returns the user's connection (dropping its allowed set), or null when not connected.</summary>
-        public IVoiceConnection RemoveMember(string userId, long now)
+        /// <summary>
+        /// Host revoke (Kick, Invalidate): removes the user's allowed set and returns the user's live connection, or null
+        /// when not connected. Mutes stay, since a mute is the host's decision about that speaker in this room.
+        /// </summary>
+        public IVoiceConnection Revoke(string userId)
         {
             lock (_lock)
             {
+                HashSet<string> hearable;
+                if (_hearable.TryGetValue(userId, out hearable))
+                {
+                    foreach (string speaker in hearable)
+                    {
+                        RemoveAudience(speaker, userId);
+                    }
+                    _hearable.Remove(userId);
+                }
                 IVoiceConnection current;
                 if (_members.TryGetValue(userId, out current))
                 {
-                    RemoveMemberLocked(userId, now);
+                    _members.Remove(userId);
                     return current;
                 }
                 return null;
@@ -120,10 +135,10 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>
-        /// Marks the room evicted when it has no members and has been empty since at or before emptyCutoff
-        /// (pass long.MaxValue to evict any empty room). Returns true when evicted.
+        /// Marks the room evicted when it has no members and either holds no host state or its last host write happened at
+        /// or before hostStateCutoff (monotonic seconds). Returns true when evicted.
         /// </summary>
-        public bool TryEvict(long emptyCutoff)
+        public bool TryEvict(long hostStateCutoff)
         {
             lock (_lock)
             {
@@ -131,30 +146,17 @@ namespace AnointedAutomation.Voice
                 {
                     return true;
                 }
-                if (_members.Count != 0 || _emptySince > emptyCutoff)
+                if (_members.Count != 0)
+                {
+                    return false;
+                }
+                bool hasHostState = _hearable.Count != 0 || _muted.Count != 0;
+                if (hasHostState && _hostStateAt > hostStateCutoff)
                 {
                     return false;
                 }
                 _evicted = true;
                 return true;
-            }
-        }
-
-        private void RemoveMemberLocked(string userId, long now)
-        {
-            _members.Remove(userId);
-            HashSet<string> hearable;
-            if (_hearable.TryGetValue(userId, out hearable))
-            {
-                foreach (string speaker in hearable)
-                {
-                    RemoveAudience(speaker, userId);
-                }
-                _hearable.Remove(userId);
-            }
-            if (_members.Count == 0)
-            {
-                _emptySince = now;
             }
         }
 
@@ -170,8 +172,8 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        /// <summary>Replaces the listener's allowed set. The listener itself and ids beyond the cap are ignored. False when evicted.</summary>
-        public bool SetAllowed(string listenerId, IReadOnlyList<string> speakerIds)
+        /// <summary>Replaces the listener's allowed set; now (monotonic seconds) stamps the host state. The listener itself and ids beyond the cap are ignored. False when evicted.</summary>
+        public bool SetAllowed(string listenerId, IReadOnlyList<string> speakerIds, long now)
         {
             lock (_lock)
             {
@@ -179,6 +181,7 @@ namespace AnointedAutomation.Voice
                 {
                     return false;
                 }
+                _hostStateAt = now;
                 HashSet<string> current;
                 if (_hearable.TryGetValue(listenerId, out current))
                 {
@@ -208,8 +211,8 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        /// <summary>Adds and removes speakers in the listener's allowed set (removes applied after adds). False when evicted.</summary>
-        public bool ChangeAllowed(string listenerId, IReadOnlyList<string> addIds, IReadOnlyList<string> removeIds)
+        /// <summary>Adds and removes speakers in the listener's allowed set (removes applied after adds); now stamps the host state. False when evicted.</summary>
+        public bool ChangeAllowed(string listenerId, IReadOnlyList<string> addIds, IReadOnlyList<string> removeIds, long now)
         {
             lock (_lock)
             {
@@ -217,6 +220,7 @@ namespace AnointedAutomation.Voice
                 {
                     return false;
                 }
+                _hostStateAt = now;
                 HashSet<string> current;
                 if (!_hearable.TryGetValue(listenerId, out current))
                 {
@@ -255,8 +259,8 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        /// <summary>Mutes or unmutes a speaker in this room (decided by the host API, never by the client). False when evicted.</summary>
-        public bool SetMuted(string userId, bool muted)
+        /// <summary>Mutes or unmutes a speaker in this room (decided by the host API, never by the client); now stamps the host state. False when evicted.</summary>
+        public bool SetMuted(string userId, bool muted, long now)
         {
             lock (_lock)
             {
@@ -264,6 +268,7 @@ namespace AnointedAutomation.Voice
                 {
                     return false;
                 }
+                _hostStateAt = now;
                 if (muted)
                 {
                     _muted.Add(userId);
