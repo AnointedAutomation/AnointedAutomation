@@ -1,3 +1,4 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 # Build context: the repository root (Railway: set the Dockerfile path to dotnet/AnointedAutomation.Voice.Host/Dockerfile).
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
