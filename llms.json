@@ -926,7 +926,7 @@
     },
     {
       "id": "@anointedautomation/sso-react-native",
-      "version": "0.1.1",
+      "version": "0.1.2",
       "runtime": "React Native / Expo",
       "published": true,
       "description": "React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app.",

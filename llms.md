@@ -552,7 +552,7 @@ Angular standalone sign-in button, AnointedSignInService and provideAnointedSign
 
 SvelteKit start, callback, logout and back-channel logout handlers (handle hook or +server.js) built on @anointedautomation/sso, plus a sign-in button (./client). Key exports: `createAnointedHandle`, `createAnointedHandlers`, `redirectTo`, `AnointedSignInButton`.
 
-### @anointedautomation/sso-react-native 0.1.1
+### @anointedautomation/sso-react-native 0.1.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react-native
 - Runtime: React Native / Expo. On npm: `npm install @anointedautomation/sso-react-native`.
