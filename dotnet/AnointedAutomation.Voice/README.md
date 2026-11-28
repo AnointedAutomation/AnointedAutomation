@@ -46,3 +46,7 @@ A ready-to-run host (environment `PORT`, `VOICE_TCP_PORT`, `VOICE_TOKEN_SECRET`,
 ## License
 
 MIT. No third-party code is included.
+
+## Deploying the host
+
+`dotnet/AnointedAutomation.Voice.Host/Dockerfile` builds and runs the host as a non-root user. Build it with the repository root as the context, for example `docker build -f dotnet/AnointedAutomation.Voice.Host/Dockerfile .`. On Railway, point the service's Dockerfile path at that file, expose `PORT` for the HTTP health check, and add a TCP proxy to `VOICE_TCP_PORT` (Railway has no inbound UDP). Each product runs its own deployment with its own secrets and certificate.
