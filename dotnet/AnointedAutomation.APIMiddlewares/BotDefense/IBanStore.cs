@@ -65,6 +65,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         /// <summary>
         /// Bans an IP until the duration passes. Banning an already banned IP extends the ban.
+        /// <see cref="TimeSpan.MaxValue"/> means a permanent ban: stores must treat it as never expiring (no date arithmetic overflow).
         /// </summary>
         /// <param name="ip">The IP text.</param>
         /// <param name="reason">Why.</param>
@@ -138,7 +139,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 Evict(now);
             }
-            DateTimeOffset expires = now + duration;
+            DateTimeOffset expires = duration >= DateTimeOffset.MaxValue - now ? DateTimeOffset.MaxValue : now + duration;
             _bans.AddOrUpdate(
                 ip,
                 new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = expires },

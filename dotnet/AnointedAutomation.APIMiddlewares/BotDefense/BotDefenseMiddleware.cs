@@ -38,6 +38,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private readonly List<string> _returnMessages;
         private readonly Func<int, int> _random;
         private long _returnCounter;
+        private const string UnbanNote = "You may file exactly one unban request.";
         private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         private readonly List<string> _badFragments = new List<string>();
         private readonly List<GoodCrawler> _goodCrawlers;
@@ -142,7 +143,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
             HoneypotCategory category = _options.HoneypotPaths.Enabled ? _honeypot.Match(context.Request.Path) : HoneypotCategory.None;
             bool honeypotPath = category != HoneypotCategory.None;
-            if (ip != null && await IsBannedAsync(context, ip))
+            bool unbanRequestPath = _options.UnbanRequestPath != null
+                && string.Equals(context.Request.Path.Value.TrimEnd('/'), _options.UnbanRequestPath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+            if (unbanRequestPath)
+            {
+                // A banned caller must be able to reach the unban request: no ban enforcement and no honeypot check here.
+                category = HoneypotCategory.None;
+                honeypotPath = false;
+            }
+            else if (ip != null && await IsBannedAsync(context, ip))
             {
                 return;
             }
@@ -165,8 +174,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     Path = path,
                     UserAgent = userAgent
                 });
-                Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit, " + (banned ? "IP banned for " + _options.HoneypotPaths.BanDuration : "IP not banned (ban store failed or no client address)"));
-                await WriteJsonAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
+                Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit, " + (banned ? "IP banned " + (_options.HoneypotPaths.Permanent ? "permanently" : "for " + _options.HoneypotPaths.BanDuration) : "IP not banned (ban store failed or no client address)"));
+                await WriteBannedAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
                 return;
             }
 
@@ -245,13 +254,38 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 
-        private static async Task WriteJsonAsync(HttpContext context, string message)
+        private static async Task WriteJsonAsync(HttpContext context, string message, string unbanRequestUrl = null)
         {
-            string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions) + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture) + "}";
+            string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions)
+                + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture);
+            if (unbanRequestUrl != null)
+            {
+                json += ",\"unbanRequestUrl\":" + System.Text.Json.JsonSerializer.Serialize(unbanRequestUrl, JsonOptions)
+                    + ",\"note\":" + System.Text.Json.JsonSerializer.Serialize(UnbanNote, JsonOptions);
+            }
+            json += "}";
             byte[] body = Encoding.UTF8.GetBytes(json);
             context.Response.ContentType = "application/json";
             context.Response.ContentLength = body.Length;
             await context.Response.Body.WriteAsync(body, 0, body.Length, context.RequestAborted);
+        }
+
+        private async Task WriteBannedAsync(HttpContext context, string message)
+        {
+            bool withLink = _options.UnbanRequestUrl != null && WantsUnbanLink(context);
+            await WriteJsonAsync(context, message, withLink ? _options.UnbanRequestUrl : null);
+        }
+
+        private bool WantsUnbanLink(HttpContext context)
+        {
+            foreach (string prefix in _options.UnbanLinkPaths)
+            {
+                if (context.Request.Path.StartsWithSegments(new PathString(prefix.TrimEnd('/')), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return context.Request.Headers["Accept"].ToString().Contains("application/json", StringComparison.OrdinalIgnoreCase);
         }
 
         private string NextReturnMessage()
@@ -293,8 +327,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 await ServeZipBombAsync(context, ip);
                 return true;
             }
-            Block(context, StatusCodes.Status403Forbidden, ip, "IP is banned until " + ban.ExpiresAt.ToString("u", CultureInfo.InvariantCulture) + " (" + ban.Reason + ")");
-            await WriteJsonAsync(context, NextReturnMessage());
+            Block(context, StatusCodes.Status403Forbidden, ip, "IP is banned " + (ban.ExpiresAt == DateTimeOffset.MaxValue ? "permanently" : "until " + ban.ExpiresAt.ToString("u", CultureInfo.InvariantCulture)) + " (" + ban.Reason + ")");
+            await WriteBannedAsync(context, NextReturnMessage());
             return true;
         }
 
@@ -306,7 +340,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             try
             {
-                await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.BanDuration, CancellationToken.None);
+                await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);
                 return true;
             }
             catch (Exception ex)
