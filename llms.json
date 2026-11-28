@@ -62,7 +62,7 @@
   "packages": [
     {
       "id": "AnointedAutomation.Algorithms",
-      "version": "1.0.5",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
       "description": "Algorithms for .NET with no dependencies, starting with a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms",

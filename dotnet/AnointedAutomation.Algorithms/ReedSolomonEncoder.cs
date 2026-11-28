@@ -37,10 +37,7 @@ namespace AnointedAutomation.Algorithms.QrCode
         /// </summary>
         public static byte[] Encode(byte[] data, int ecCount)
         {
-            if (data == null)
-            {
-                throw new ArgumentNullException(nameof(data));
-            }
+            ArgumentNullException.ThrowIfNull(data);
             int[] generator = BuildGeneratorPolynomial(ecCount);
             // Remainder register, one slot per EC codeword.
             int[] remainder = new int[ecCount];
