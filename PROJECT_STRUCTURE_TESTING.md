@@ -198,6 +198,14 @@ Approximately 25 tests (approximate; not independently re-counted file by file i
 **Testing Framework:** Xunit (.NET 10.0)
 **Test Coverage:** EXCELLENT - Covers success, failure and edge scenarios
 
+### 10. AnointedAutomation.Voice.Tests
+- `VoiceUnitTests.cs`: token validation (signature, tamper, expiry, future, lifetime, malformed), id rules, frame limits,
+  `BoundedFrameQueue` drop-oldest and wakeups, `TokenBucket` rates, `VoiceRoom` allowed-set enforcement and mute,
+  `VoiceRegistry` invalidate/kick/replace/close/room cap, `VoiceControlCodec` round trips and malformed input.
+- `VoiceServerIntegrationTests.cs`: loopback TLS with a self-signed certificate: authority (outside listener gets
+  nothing), invalidate drops a live connection, expired token refused, wrong control secret refused, oversize audio
+  closes the connection, control mute, ping.
+
 ### Missing Test Projects
 The following libraries do not have corresponding test projects:
 - **AnointedAutomation.Enums** - No test project found (enum definitions - no tests needed)

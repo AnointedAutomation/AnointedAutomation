@@ -225,6 +225,30 @@ GarbageCollection gc = new GarbageCollection();
 gc.PerformGarbageCollection(null);
 ```
 
+### AnointedAutomation.Voice 0.1.0
+
+Run your own voice relay over TLS/TCP (works where UDP is blocked, e.g. Railway). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.Voice`
+- Key types: `VoiceServer`, `VoiceServerOptions`, `VoiceTokenIssuer`, `VoiceTokenValidator`, `VoiceControlCommand`, `VoiceControlClient`, `VoiceClient`, `VoiceRegistry`, `VoiceRoom`, `BoundedFrameQueue`
+- Notes: Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Runnable host: `dotnet/AnointedAutomation.Voice.Host` (not packed); spike client: `dotnet/AnointedAutomation.Voice.LoadClient`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Voice
+```
+
+```csharp
+using AnointedAutomation.Voice;
+
+// Host API: mint a token after its own eligibility checks, then grant who may hear whom.
+VoiceTokenIssuer issuer = new VoiceTokenIssuer(tokenSecret);
+string token = issuer.Issue("user-1", "party:42", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, port, controlSecret, VoiceClient.DefaultTlsOptions(host, null), ct);
+await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
+```
+
 ### AnointedAutomation.Objects 4.0.0
 
 Shared account, billing and response models so APIs and clients agree on shape. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.
