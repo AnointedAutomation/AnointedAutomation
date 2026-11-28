@@ -7,14 +7,42 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense
 {
-    /// <summary>One temporary ban.</summary>
+    /// <summary>Which rule family produced a ban. Only a <see cref="SecretsHoneypot"/> ban is ever answered with the zip bomb.</summary>
+    public enum BanCategory
+    {
+        /// <summary>The category was not set (for example a stored ban that predates categories). Never answered with the zip bomb.</summary>
+        Unknown = 0,
+
+        /// <summary>A person or admin banned the IP.</summary>
+        Manual = 1,
+
+        /// <summary>The IP requested a honeypot path of the WordPress, Php, Recon or custom category and was banned automatically.</summary>
+        Honeypot = 2,
+
+        /// <summary>The IP requested a honeypot path of the Secrets category (.env, .git and similar) and was banned automatically. The only ban the zip bomb die applies to.</summary>
+        SecretsHoneypot = 3
+    }
+
+    /// <summary>One temporary ban. Every field is filled, so a ban list can always say who, what, when and why.</summary>
     public sealed class BanRecord
     {
         /// <summary>Gets or sets the banned IP text.</summary>
         public string Ip { get; set; }
 
-        /// <summary>Gets or sets why the IP was banned.</summary>
+        /// <summary>Gets or sets why the IP was banned (the rule that fired and the path).</summary>
         public string Reason { get; set; }
+
+        /// <summary>Gets or sets the rule family that banned the IP.</summary>
+        public BanCategory Category { get; set; }
+
+        /// <summary>Gets or sets the request path that caused the ban (null for a manual ban without one).</summary>
+        public string Path { get; set; }
+
+        /// <summary>Gets or sets the User-Agent of the request that caused the ban.</summary>
+        public string UserAgent { get; set; }
+
+        /// <summary>Gets or sets when the ban was created.</summary>
+        public DateTimeOffset CreatedAt { get; set; }
 
         /// <summary>Gets or sets when the ban ends.</summary>
         public DateTimeOffset ExpiresAt { get; set; }
@@ -40,10 +68,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// </summary>
         /// <param name="ip">The IP text.</param>
         /// <param name="reason">Why.</param>
+        /// <param name="category">The rule family; stored so the ban list can tell a honeypot ban from a manual one.</param>
+        /// <param name="path">The request path that caused the ban, or null.</param>
+        /// <param name="userAgent">The User-Agent of that request, or null.</param>
         /// <param name="duration">How long.</param>
         /// <param name="cancellationToken">Cancellation.</param>
         /// <returns>A task.</returns>
-        Task BanAsync(string ip, string reason, TimeSpan duration, CancellationToken cancellationToken);
+        Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken);
 
         /// <summary>
         /// Removes a ban.
@@ -100,7 +131,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         }
 
         /// <inheritdoc />
-        public Task BanAsync(string ip, string reason, TimeSpan duration, CancellationToken cancellationToken)
+        public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
         {
             DateTimeOffset now = _clock();
             if (_bans.Count >= MaxBans && !_bans.ContainsKey(ip))
@@ -110,8 +141,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             DateTimeOffset expires = now + duration;
             _bans.AddOrUpdate(
                 ip,
-                new BanRecord { Ip = ip, Reason = reason, ExpiresAt = expires },
-                (key, existing) => new BanRecord { Ip = ip, Reason = reason, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
+                new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = expires },
+                (key, existing) => new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = existing.CreatedAt, ExpiresAt = existing.ExpiresAt > expires ? existing.ExpiresAt : expires });
             return Task.CompletedTask;
         }
 
