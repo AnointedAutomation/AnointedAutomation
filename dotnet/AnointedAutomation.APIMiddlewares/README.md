@@ -120,7 +120,7 @@ Do not assume BotDefense works out of the box. Installing the package and callin
 | `HoneypotPaths.WordPress` | `false` |
 | `HoneypotPaths.Php` | `false` |
 | `HoneypotPaths.Recon` | `false` |
-| `HoneypotPaths.ZipBombOneIn` (zip bomb die) | `3` (1 in 3), but only reachable once honeypots are on and `Secrets` is on; `0` turns it off |
+| `HoneypotPaths.ZipBombOneIn` (zip bomb die) | `0` (off). Set `3` for 1 in 3, `5` for 1 in 5. Only reachable once honeypots are on and `Secrets` is on |
 | `UserAgent.Enabled` | `false` |
 | `RateLimit.Enabled` | `false` |
 
@@ -178,10 +178,10 @@ app.UseBotDefense();
 - Honeypot routes are grouped in categories, each with its own toggle under `HoneypotPaths` (all inactive until `HoneypotPaths.Enabled`): `Secrets` (ON by default: names `.env*` prefix match so `.env.local` and `.env.production` too, `.git`, `.aws`, `.svn`, `.vscode`, `.DS_Store` as any segment at any depth); `WordPress` (OFF: `/wp-admin`, `/wp-login.php`, `/xmlrpc.php`, `/wp-content`, `/wp-includes`, `wlwmanifest.xml`); `Php` (OFF: `/phpmyadmin`, `/cgi-bin`, `info.php`, `phpinfo.php`, and the `style.php` and `zwso.php` shells); `Recon` (OFF: `/actuator`, `/debug/default/view`, `/v2/_catalog`, `/ecp`, `/server-status`). The last three are off because PHP and WordPress sites serve those; turn them on when yours does not. Your own `Paths` (prefixes starting with `/`) and `FileNames` (any segment; a trailing `*` is a prefix match) are ADDED to the enabled categories, never a replacement, and `Exclude` (path prefixes) is applied last and always wins, for the one route of a category you do serve (for example `/wp-content/uploads`). A hit bans that IP for `BanDuration` and answers `ResponseStatus` (403) with the JSON `{"success":false,"message":"...","statusCode":403}`; the first-hit message is `HoneypotPaths.FirstBanMessage` (default "Thou shalt not covet thy neighbor's credentials. Banned."). Paths match by segment, so `/wp-administrator` is not a hit. `config.json` is deliberately not a default. Only enable this on routes your own site never uses.
 - Banned IPs: every later request from a banned IP is answered `403` JSON, alternating (not random) through `ReturnMessages` (defaults "Forgiven? Yes. Unbanned? No. Go and sin no more." and "We turned the other cheek. That one is blocked too."; a list you set replaces them).
 - Never banned: addresses inside a CDN edge range (Cloudflare, Fastly, CloudFront; `HoneypotPaths.NeverBanCdnEdges`, on by default), your own `HoneypotPaths.NeverBanNetworks` CIDRs, and loopback, private, link-local and carrier-grade NAT addresses. A CDN edge seen as the client is not the visitor, so banning it would lock out everyone behind it; the hit is answered and logged but not banned. Set `ClientIp.TrustedProxyProviders` so the real visitor is what gets banned.
-- Zip bomb: when an IP banned by a Secrets-category honeypot hit (never a manual ban, never a ban from another category) makes ANY later request, whatever path it asks for now, a die is rolled (`HoneypotPaths.ZipBombOneIn`, default 3, so 1 in 3; 0 turns it off) and a hit is answered `200` with a generated zip (one `.env` entry of `ZipBombExpandedBytes` zeros, default 512 MiB, about 0.5 MB on the wire) instead of the 403. Losing the roll gets the alternating 403 message. The first (banning) hit never gets it. It is built in code at startup and cached; no binary is stored in the repo.
+- Zip bomb: when an IP banned by a Secrets-category honeypot hit (never a manual ban, never a ban from another category) makes ANY later request, whatever path it asks for now, a die is rolled (`HoneypotPaths.ZipBombOneIn`; the default 0 keeps it off, set 3 for 1 in 3) and a hit is answered `200` with a generated zip (one `.env` entry of `ZipBombExpandedBytes` zeros, default 512 MiB, about 0.5 MB on the wire) instead of the 403. Losing the roll gets the alternating 403 message. The first (banning) hit never gets it. It is built in code at startup and cached; no binary is stored in the repo.
 - User-Agent rules: blocks a built-in list of scanner tools (sqlmap, nikto, nmap, masscan, nuclei and similar; generic clients such as curl and python-requests are deliberately not listed), your own `BlockedFragments`, and optionally an empty User-Agent. `GoodCrawlers` (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider by default) pass every rule, honeypots and bans included, only after reverse DNS confirms them (the PTR name must end in the crawler's documented domain and resolve forward to the same IP; results are cached for 12 hours, at most 10,000 entries). A request that claims to be one but fails the check is blocked as spoofed. A DNS failure is logged at Warning and counts as unverified.
 - Rate limits: fixed window per IP (`PerIpLimit`) and per route prefix (longest matching prefix wins). Over the limit returns `429` with `Retry-After`. The table is capped at 50,000 keys; when it is full of live windows, expired ones are swept (at most every 30 seconds), and new keys are admitted uncounted with a logged Warning rather than growing memory.
-- Ban store: `IBanStore` (`GetBanAsync`, `BanAsync`, `UnbanAsync`). The default `InMemoryBanStore` is per process and capped at 100,000 bans. For bans that survive restarts or are shared between instances, implement `IBanStore` (`BanAsync` receives the reason, `BanCategory` Manual, Honeypot (WordPress, Php, Recon, custom) or SecretsHoneypot, path and User-Agent; `BanRecord` carries them back with `CreatedAt`) over Mongo, Redis or any store and register it before `AddBotDefense`. If the store throws, the failure is logged at Error and `BlockWhenBanStoreFails` decides (false lets the request through, true answers `503`).
+- Ban store: `IBanStore` (`GetBanAsync`, `BanAsync`, `UnbanAsync`). The default `InMemoryBanStore` is per process and capped at 100,000 bans. For bans that survive restarts or are shared between instances, implement `IBanStore` (`BanAsync` receives the reason, `BanCategory` Unknown (0, not set), Manual, Honeypot (WordPress, Php, Recon, custom) or SecretsHoneypot, path and User-Agent; `BanRecord` carries them back with `CreatedAt` and `ExpiresAt` set by the store) over Mongo, Redis or any store and register it before `AddBotDefense`. If the store throws, the failure is logged at Error and `BlockWhenBanStoreFails` decides (false lets the request through, true answers `503`).
 - Client IP and exempt paths follow the same trusted proxy rules as the IP allowlist.
 
 ### Form honeypot field and timing check
@@ -221,6 +221,52 @@ if (!verdict.Success) { /* reject, verdict.Reason says why */ }
 ```
 
 reCAPTCHA v3, Cloudflare Turnstile and hCaptcha share the same siteverify protocol, so `ICaptchaVerifier` covers all three. When the provider returns a score (reCAPTCHA v3 always does) it must be at or above `MinScore`. A provider outage, HTTP error or unreadable answer logs at Error and fails closed.
+
+### Recommended: run InvalidEndpointTrackerMiddleware alongside BotDefense
+
+BotDefense only reacts to the paths and clients you configure. `InvalidEndpointTrackerMiddleware` catches the rest: it counts every `404`, `401` and `403` per IP and bans a repeat offender after 10 failed attempts, so a scanner probing paths no honeypot list names still gets banned. Register `IPBlacklistMiddleware` and `InvalidEndpointTrackerMiddleware` first (see Quick start) and `UseBotDefense()` after them. The two keep separate ban lists (`IPBlacklist` for the tracker, `IBanStore` for BotDefense).
+
+### Sample durable IBanStore (MongoDB)
+
+A shared store keeps bans across restarts and instances. This sketch uses the MongoDB driver with a TTL index on `ExpiresAt` (create the index through your database tooling); register it before `AddBotDefense`:
+
+```csharp
+using System;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.APIMiddleware.BotDefense;
+using MongoDB.Driver;
+
+public sealed class MongoBanStore : IBanStore
+{
+    private readonly IMongoCollection<BanRecord> _bans;
+
+    public MongoBanStore(IMongoCollection<BanRecord> bans)
+    {
+        _bans = bans;
+    }
+
+    public async Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken)
+    {
+        // The TTL index removes expired rows lazily, so the filter must also check expiry.
+        return await _bans.Find(b => b.Ip == ip && b.ExpiresAt > DateTimeOffset.UtcNow).FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public async Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = DateTimeOffset.UtcNow;
+        BanRecord record = new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = now + duration };
+        await _bans.ReplaceOneAsync(b => b.Ip == ip, record, new ReplaceOptions { IsUpsert = true }, cancellationToken);
+    }
+
+    public async Task UnbanAsync(string ip, CancellationToken cancellationToken)
+    {
+        await _bans.DeleteOneAsync(b => b.Ip == ip, cancellationToken);
+    }
+}
+```
+
+Banning an already banned IP should extend the ban, never shorten it: add a check for a later existing `ExpiresAt` if that matters to you.
 
 ## Persisting and observing bans
 

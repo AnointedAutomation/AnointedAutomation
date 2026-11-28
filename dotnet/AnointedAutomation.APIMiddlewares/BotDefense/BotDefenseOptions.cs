@@ -71,10 +71,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <summary>
         /// Gets or sets how often ANY later request (whatever path it asks for now) from an IP banned by a Secrets-category
         /// honeypot hit is served the zip bomb (<see cref="ZipBomb"/>) instead of the alternating 403 message: 1 in this many
-        /// requests (default 3). 0 turns the zip bomb off. A manual ban, a ban from another category and the first (banning)
+        /// requests (3 = 1 in 3). The default is 0, which keeps the zip bomb off. A manual ban, a ban from another category and the first (banning)
         /// hit never get it.
         /// </summary>
-        public int ZipBombOneIn { get; set; } = 3;
+        public int ZipBombOneIn { get; set; } = 0;
 
         /// <summary>
         /// Gets or sets whether an address inside a known CDN edge range (Cloudflare, Fastly, CloudFront) is never banned.

@@ -59,6 +59,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
             options.HoneypotPaths.Enabled = true;
             options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.ZipBombOneIn = 3;
             configure(options);
             bans = new InMemoryBanStore(() => DateTimeOffset.UtcNow);
             return new BotDefenseMiddleware(ctx => Task.CompletedTask, Options.Create(options), bans, new FakeVerifier(),

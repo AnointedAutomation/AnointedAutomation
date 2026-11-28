@@ -163,9 +163,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     Reason = "honeypot path " + path,
                     Category = category == HoneypotCategory.Secrets ? BanCategory.SecretsHoneypot : BanCategory.Honeypot,
                     Path = path,
-                    UserAgent = userAgent,
-                    CreatedAt = DateTimeOffset.UtcNow,
-                    ExpiresAt = DateTimeOffset.UtcNow.Add(_options.HoneypotPaths.BanDuration)
+                    UserAgent = userAgent
                 });
                 Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit, " + (banned ? "IP banned for " + _options.HoneypotPaths.BanDuration : "IP not banned (ban store failed or no client address)"));
                 await WriteJsonAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
@@ -242,8 +240,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             context.Response.ContentType = "application/zip";
             context.Response.ContentLength = bomb.Length;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                "BotDefense served zip bomb (" + bomb.Length + " bytes, expands to " + _options.HoneypotPaths.ZipBombExpandedBytes + ") to "
-                + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context) + ": honeypot-banned IP returned to a honeypot path."));
+                "BotDefense: Secrets-honeypot-banned IP returned (path " + context.Request.Path.Value + "), served zip bomb (" + bomb.Length + " bytes, expands to "
+                + _options.HoneypotPaths.ZipBombExpandedBytes + ") to " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)));
             await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 

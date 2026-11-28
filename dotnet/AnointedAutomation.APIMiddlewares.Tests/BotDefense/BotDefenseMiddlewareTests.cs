@@ -66,6 +66,17 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
         }
 
+        private BotDefenseMiddleware Build(BotDefenseOptions options, IBanStore bans, Action onNext, Func<int, int> random)
+        {
+            return new BotDefenseMiddleware(
+                context => { onNext(); return Task.CompletedTask; },
+                Options.Create(options),
+                bans,
+                _crawlers,
+                new FixedWindowRateLimiter(() => _now),
+                random);
+        }
+
         private BotDefenseMiddleware Build(BotDefenseOptions options, IBanStore bans, Action onNext)
         {
             return new BotDefenseMiddleware(
@@ -138,7 +149,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             options.HoneypotPaths.Php = true;
             InMemoryBanStore bans = NewStore();
             int next = 0;
-            BotDefenseMiddleware middleware = Build(options, bans, () => next++);
+            BotDefenseMiddleware middleware = Build(options, bans, () => next++, max => max - 1);
             DefaultHttpContext first = Request("198.51.100.1", path);
             await middleware.InvokeAsync(first);
             Assert.Equal(403, first.Response.StatusCode);

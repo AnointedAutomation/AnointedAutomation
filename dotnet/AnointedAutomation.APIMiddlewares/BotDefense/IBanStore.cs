@@ -10,14 +10,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// <summary>Which rule family produced a ban. Only a <see cref="SecretsHoneypot"/> ban is ever answered with the zip bomb.</summary>
     public enum BanCategory
     {
+        /// <summary>The category was not set (for example a stored ban that predates categories). Never answered with the zip bomb.</summary>
+        Unknown = 0,
+
         /// <summary>A person or admin banned the IP.</summary>
-        Manual = 0,
+        Manual = 1,
 
         /// <summary>The IP requested a honeypot path of the WordPress, Php, Recon or custom category and was banned automatically.</summary>
-        Honeypot = 1,
+        Honeypot = 2,
 
         /// <summary>The IP requested a honeypot path of the Secrets category (.env, .git and similar) and was banned automatically. The only ban the zip bomb die applies to.</summary>
-        SecretsHoneypot = 2
+        SecretsHoneypot = 3
     }
 
     /// <summary>One temporary ban. Every field is filled, so a ban list can always say who, what, when and why.</summary>
