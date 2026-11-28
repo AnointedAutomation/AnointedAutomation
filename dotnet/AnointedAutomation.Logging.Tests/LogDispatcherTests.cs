@@ -46,7 +46,7 @@ namespace AnointedAutomation.Logging.Tests
             dispatcher.Raise(Row("a", "S"));
             dispatcher.Raise(Row("b", "S"));
             dispatcher.Raise(Row("c", "S"));
-            List<string> seen = new List<string>();
+            List<string?> seen = new List<string?>();
             using LogStoreCapture capture = LogStoreCapture.Start();
 
             dispatcher.Subscribe((s, e) => seen.Add(e.log.message));
@@ -75,7 +75,7 @@ namespace AnointedAutomation.Logging.Tests
             LogDispatcher dispatcher = new LogDispatcher(5);
             dispatcher.Raise(Row("unbuffered", "S"));
             Assert.Equal(0, dispatcher.PendingCount);
-            List<string> seen = new List<string>();
+            List<string?> seen = new List<string?>();
 
             dispatcher.Subscribe((s, e) => seen.Add(e.log.message));
 
