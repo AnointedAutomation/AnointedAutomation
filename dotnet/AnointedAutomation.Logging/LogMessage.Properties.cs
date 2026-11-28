@@ -14,7 +14,7 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     public partial class LogMessage
     {
-        private static readonly AsyncLocal<ScopeFrame> CurrentScope = new AsyncLocal<ScopeFrame>();
+        private static readonly AsyncLocal<ScopeFrame?> CurrentScope = new AsyncLocal<ScopeFrame?>();
 
         /// <summary>
         /// Opens a property scope for the current async flow: every message created inside it (including in awaited
@@ -23,12 +23,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         /// <param name="properties">Key/value pairs; a null or empty key is ignored.</param>
         /// <returns>The scope; dispose it to restore the enclosing one.</returns>
-        public static IDisposable Scope(params (string Key, object Value)[] properties)
+        public static IDisposable Scope(params (string Key, object? Value)[] properties)
         {
-            if (properties == null)
-            {
-                throw new ArgumentNullException(nameof(properties));
-            }
+            ArgumentNullException.ThrowIfNull(properties);
             ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object>[])properties.Clone());
             CurrentScope.Value = frame;
             return frame;
@@ -43,7 +40,12 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>A category-bound logger.</returns>
         public static LogSource For<T>()
         {
-            return new LogSource(typeof(T).FullName);
+            string? fullName = typeof(T).FullName;
+            if (fullName == null)
+            {
+                throw new InvalidOperationException("The type " + typeof(T) + " has no full name, so it cannot name a log category. Use LogMessage.For(string) with an explicit category.");
+            }
+            return new LogSource(fullName);
         }
 
         /// <summary>
@@ -63,7 +65,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Creates and raises a factory message with an explicit category (used by <see cref="LogSource"/>).
         /// </summary>
-        internal static LogMessage Create(MessageType messageType, string message, Exception exception, string category, (string Key, object Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        internal static LogMessage Create(MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             return new LogMessage(0, messageType, message, exception, category, callProperties, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -72,7 +74,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Creates and raises a message from a bridge (for example <see cref="LogMessageLogger"/>) that has no compiler
         /// caller information: the operation name is supplied instead of walked from the stack.
         /// </summary>
-        internal static LogMessage Emit(MessageType messageType, string message, Exception exception, string category, string operationName, (string Key, object Value)[] callProperties)
+        internal static LogMessage Emit(MessageType messageType, string? message, Exception? exception, string category, string operationName, (string Key, object? Value)[] callProperties)
         {
             LogMessage log = new LogMessage
             {
@@ -99,9 +101,9 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Packs the inline call-site properties of a factory, skipping unused (null-key) slots.
         /// </summary>
-        internal static (string Key, object Value)[] Pack((string Key, object Value) p1, (string Key, object Value) p2, (string Key, object Value) p3, (string Key, object Value) p4)
+        internal static (string Key, object? Value)[] Pack((string Key, object? Value) p1, (string Key, object? Value) p2, (string Key, object? Value) p3, (string Key, object? Value) p4)
         {
-            List<(string Key, object Value)> list = new List<(string Key, object Value)>(4);
+            List<(string Key, object? Value)> list = new List<(string Key, object? Value)>(4);
             if (!string.IsNullOrEmpty(p1.Key)) list.Add(p1);
             if (!string.IsNullOrEmpty(p2.Key)) list.Add(p2);
             if (!string.IsNullOrEmpty(p3.Key)) list.Add(p3);
@@ -113,20 +115,20 @@ namespace AnointedAutomation.Optimization.Logging
         /// Merges the active scopes (outermost first) and the call-site properties (last, so they win) into
         /// <see cref="structuredProperties"/> and <see cref="properties"/>. Leaves both null when there are none.
         /// </summary>
-        internal static void ApplyProperties(LogMessage log, (string Key, object Value)[] callProperties)
+        internal static void ApplyProperties(LogMessage log, (string Key, object? Value)[]? callProperties)
         {
-            ScopeFrame scope = CurrentScope.Value;
+            ScopeFrame? scope = CurrentScope.Value;
             bool hasCall = callProperties != null && callProperties.Length > 0;
             if (scope == null && !hasCall)
             {
                 return;
             }
             Stack<ScopeFrame> frames = new Stack<ScopeFrame>();
-            for (ScopeFrame frame = scope; frame != null; frame = frame.Parent)
+            for (ScopeFrame? frame = scope; frame != null; frame = frame.Parent)
             {
                 frames.Push(frame);
             }
-            Dictionary<string, object> merged = new Dictionary<string, object>(StringComparer.Ordinal);
+            Dictionary<string, object?> merged = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (ScopeFrame frame in frames)
             {
                 Add(merged, frame.Properties);
@@ -143,9 +145,9 @@ namespace AnointedAutomation.Optimization.Logging
             log.properties = ToJson(merged);
         }
 
-        private static void Add(Dictionary<string, object> merged, (string Key, object Value)[] items)
+        private static void Add(Dictionary<string, object?> merged, (string Key, object? Value)[] items)
         {
-            foreach ((string key, object value) in items)
+            foreach ((string key, object? value) in items)
             {
                 if (!string.IsNullOrEmpty(key))
                 {
@@ -159,14 +161,14 @@ namespace AnointedAutomation.Optimization.Logging
         /// round-trip ("O") format; enums use their name; anything else is written as its invariant-culture text, so a
         /// property can never make logging throw.
         /// </summary>
-        internal static string ToJson(IReadOnlyDictionary<string, object> values)
+        internal static string ToJson(IReadOnlyDictionary<string, object?> values)
         {
             using (MemoryStream stream = new MemoryStream())
             {
                 using (Utf8JsonWriter writer = new Utf8JsonWriter(stream))
                 {
                     writer.WriteStartObject();
-                    foreach (KeyValuePair<string, object> pair in values)
+                    foreach (KeyValuePair<string, object?> pair in values)
                     {
                         writer.WritePropertyName(pair.Key);
                         WriteValue(writer, pair.Value);
@@ -177,7 +179,7 @@ namespace AnointedAutomation.Optimization.Logging
             }
         }
 
-        private static void WriteValue(Utf8JsonWriter writer, object value)
+        private static void WriteValue(Utf8JsonWriter writer, object? value)
         {
             switch (value)
             {
@@ -234,9 +236,9 @@ namespace AnointedAutomation.Optimization.Logging
 
         /// <summary>
         /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is written to
-        /// <see cref="Console.Error"/> with the full exception and the value's type name is used, so logging never throws.
+        /// <see cref="Console.Error"/> with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
-        internal static string SafeText(object value)
+        internal static string? SafeText(object value)
         {
             try
             {
@@ -244,7 +246,7 @@ namespace AnointedAutomation.Optimization.Logging
             }
             catch (Exception ex)
             {
-                string typeName = value.GetType().FullName;
+                string? typeName = value.GetType().FullName;
                 Console.Error.WriteLine($"[AnointedAutomation.Logging] ToString of a {typeName} log property threw; the type name was logged instead: {ex}");
                 return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }
@@ -255,15 +257,15 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         private sealed class ScopeFrame : IDisposable
         {
-            internal ScopeFrame(ScopeFrame parent, (string Key, object Value)[] properties)
+            internal ScopeFrame(ScopeFrame? parent, (string Key, object? Value)[] properties)
             {
                 Parent = parent;
                 Properties = properties;
             }
 
-            internal ScopeFrame Parent { get; }
+            internal ScopeFrame? Parent { get; }
 
-            internal (string Key, object Value)[] Properties { get; }
+            internal (string Key, object? Value)[] Properties { get; }
 
             public void Dispose()
             {

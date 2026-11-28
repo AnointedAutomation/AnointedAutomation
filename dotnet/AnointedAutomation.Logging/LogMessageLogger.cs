@@ -34,10 +34,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <inheritdoc />
         public IDisposable BeginScope<TState>(TState state) where TState : notnull
         {
-            List<(string Key, object Value)> pairs = new List<(string Key, object Value)>();
-            if (state is IEnumerable<KeyValuePair<string, object>> values)
+            List<(string Key, object? Value)> pairs = new List<(string Key, object? Value)>();
+            if (state is IEnumerable<KeyValuePair<string, object?>> values)
             {
-                foreach (KeyValuePair<string, object> pair in values)
+                foreach (KeyValuePair<string, object?> pair in values)
                 {
                     if (!string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal))
                     {
@@ -59,20 +59,17 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <inheritdoc />
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            if (formatter == null)
-            {
-                throw new ArgumentNullException(nameof(formatter));
-            }
+            ArgumentNullException.ThrowIfNull(formatter);
             if (!IsEnabled(logLevel))
             {
                 return;
             }
-            List<(string Key, object Value)> pairs = new List<(string Key, object Value)>();
-            if (state is IEnumerable<KeyValuePair<string, object>> values)
+            List<(string Key, object? Value)> pairs = new List<(string Key, object? Value)>();
+            if (state is IEnumerable<KeyValuePair<string, object?>> values)
             {
-                foreach (KeyValuePair<string, object> pair in values)
+                foreach (KeyValuePair<string, object?> pair in values)
                 {
                     string key = string.Equals(pair.Key, "{OriginalFormat}", StringComparison.Ordinal) ? "template" : pair.Key;
                     pairs.Add((key, pair.Value));

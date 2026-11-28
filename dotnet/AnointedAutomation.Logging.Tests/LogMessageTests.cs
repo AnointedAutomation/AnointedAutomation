@@ -302,7 +302,7 @@ namespace AnointedAutomation.Logging.Tests
         public async Task AsyncMethod_LogsCorrectOperationName()
         {
             // Act
-            LogMessage logMessage = null;
+            LogMessage? logMessage = null;
             await TestAsyncMethodAsync(() => 
             {
                 logMessage = new LogMessage(MessageType.Informational, "Test async logging");
@@ -326,7 +326,7 @@ namespace AnointedAutomation.Logging.Tests
         public async Task AsyncMethodDirectCall_LogsCorrectOperationName()
         {
             // Act
-            LogMessage logMessage = null;
+            LogMessage? logMessage = null;
             await Task.Run(async () =>
             {
                 await Task.Delay(1);
@@ -347,7 +347,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             MessageType messageType = MessageType.Error;
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = new LogMessage(messageType, message);
@@ -424,7 +424,7 @@ namespace AnointedAutomation.Logging.Tests
         public void Critical_WithNullMessage_CreatesInstance()
         {
             // Arrange
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = LogMessage.Critical(message);
@@ -454,7 +454,7 @@ namespace AnointedAutomation.Logging.Tests
         public void Error_WithNullMessage_CreatesInstance()
         {
             // Arrange
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = LogMessage.Error(message);
@@ -484,7 +484,7 @@ namespace AnointedAutomation.Logging.Tests
         public void Warning_WithNullMessage_CreatesInstance()
         {
             // Arrange
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = LogMessage.Warning(message);
@@ -514,7 +514,7 @@ namespace AnointedAutomation.Logging.Tests
         public void Informational_WithNullMessage_CreatesInstance()
         {
             // Arrange
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = LogMessage.Informational(message);
@@ -544,7 +544,7 @@ namespace AnointedAutomation.Logging.Tests
         public void Success_WithNullMessage_CreatesInstance()
         {
             // Arrange
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = LogMessage.Success(message);
@@ -574,7 +574,7 @@ namespace AnointedAutomation.Logging.Tests
         public void Celebrate_WithNullMessage_CreatesInstance()
         {
             // Arrange
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = LogMessage.Celebrate(message);
@@ -604,7 +604,7 @@ namespace AnointedAutomation.Logging.Tests
         public void Message_WithNullMessage_CreatesInstance()
         {
             // Arrange
-            string message = null;
+            string? message = null;
 
             // Act
             LogMessage logMessage = LogMessage.Message(message);
@@ -635,7 +635,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             bool eventRaised = false;
-            LogMessage capturedLog = null;
+            LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 eventRaised = true;
@@ -668,7 +668,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             bool eventRaised = false;
-            LogMessage capturedLog = null;
+            LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 eventRaised = true;
@@ -703,7 +703,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             // Arrange
             bool eventRaised = false;
-            LogMessage capturedLog = null;
+            LogMessage? capturedLog = null;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 eventRaised = true;
@@ -786,16 +786,13 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
-        public void LogMessageEventArgs_WithNullLog_StoresNull()
+        public void LogMessageEventArgs_WithNullLog_Throws()
         {
-            // Arrange
-            LogMessage logMessage = null;
+            // A dynamic null reaches the non-nullable parameter at run time, so the guard is exercised
+            // without the compiler seeing a null literal.
+            dynamic nullLog = null;
 
-            // Act
-            LogMessageEventArgs args = new LogMessageEventArgs(logMessage);
-
-            // Assert
-            Assert.Null(args.log);
+            Assert.Throws<ArgumentNullException>(() => new LogMessageEventArgs(nullLog));
         }
     }
 }

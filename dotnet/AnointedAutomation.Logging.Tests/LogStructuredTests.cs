@@ -14,6 +14,12 @@ namespace AnointedAutomation.Logging.Tests
     /// </summary>
     public class LogStructuredTests
     {
+        private static IReadOnlyDictionary<string, object?> Props(LogMessage log)
+        {
+            Assert.NotNull(log.structuredProperties);
+            return log.structuredProperties;
+        }
+
         private sealed class OrderService
         {
         }
@@ -66,8 +72,8 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(MessageType.Warning, log.messageType);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.exceptionType);
             Assert.Contains("boom", log.message);
-            Assert.Equal(42L, log.structuredProperties["orderId"]);
-            Assert.Equal("aaa", log.structuredProperties["store"]);
+            Assert.Equal(42L, Props(log)["orderId"]);
+            Assert.Equal("aaa", Props(log)["store"]);
             Assert.Equal("{\"orderId\":42,\"store\":\"aaa\"}", log.properties);
         }
 
@@ -89,8 +95,8 @@ namespace AnointedAutomation.Logging.Tests
             {
                 LogMessage log = LogMessage.Info("scoped", ("orderId", 2));
 
-                Assert.Equal(2, log.structuredProperties["orderId"]);
-                Assert.Equal("inner", log.structuredProperties["store"]);
+                Assert.Equal(2, Props(log)["orderId"]);
+                Assert.Equal("inner", Props(log)["store"]);
             }
 
             Assert.Null(LogMessage.Info("after").structuredProperties);
@@ -121,9 +127,9 @@ namespace AnointedAutomation.Logging.Tests
                 inner = await Task.Run(() => LogMessage.Info("child"));
             }
 
-            Assert.Equal("a", (await a).structuredProperties["flow"]);
-            Assert.Equal("b", (await b).structuredProperties["flow"]);
-            Assert.Equal("parent", inner.structuredProperties["flow"]);
+            Assert.Equal("a", Props((await a))["flow"]);
+            Assert.Equal("b", Props((await b))["flow"]);
+            Assert.Equal("parent", Props(inner)["flow"]);
         }
 
         [Fact]
@@ -136,7 +142,7 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(typeof(OrderService).FullName, message.category);
             Assert.Equal(MessageType.Warning, message.messageType);
             Assert.Equal(typeof(TimeoutException).FullName, message.exceptionType);
-            Assert.Equal(5, message.structuredProperties["orderId"]);
+            Assert.Equal(5, Props(message)["orderId"]);
             Assert.StartsWith("LogStructuredTests.", message.localOperationName);
             Assert.Equal("Custom", LogMessage.For("Custom").Debug("x").category);
             Assert.Throws<ArgumentException>(() => LogMessage.For(""));
@@ -226,9 +232,9 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal("Sdk.Client", log.localOperationName);
             Assert.StartsWith("Retry 3 for https://a", log.message);
             Assert.Equal(typeof(InvalidOperationException).FullName, log.exceptionType);
-            Assert.Equal(3, log.structuredProperties["Attempt"]);
-            Assert.Equal("Retry {Attempt} for {Url}", log.structuredProperties["template"]);
-            Assert.Equal(12, log.structuredProperties["eventId"]);
+            Assert.Equal(3, Props(log)["Attempt"]);
+            Assert.Equal("Retry {Attempt} for {Url}", Props(log)["template"]);
+            Assert.Equal(12, Props(log)["eventId"]);
         }
 
         [Fact]
@@ -252,8 +258,8 @@ namespace AnointedAutomation.Logging.Tests
             }
 
             LogMessage log = Assert.Single(capture.Entries);
-            Assert.Equal("j1", log.structuredProperties["jobId"]);
-            Assert.Equal("plain text", log.structuredProperties["scope"]);
+            Assert.Equal("j1", Props(log)["jobId"]);
+            Assert.Equal("plain text", Props(log)["scope"]);
         }
 
         [Fact]

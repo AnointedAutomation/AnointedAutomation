@@ -133,8 +133,15 @@ namespace AnointedAutomation.Logging.Tests
         public void Constructor_RejectsBadArguments()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new LogStoreThrottle(TimeSpan.Zero, () => DateTime.UtcNow));
-            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle(TimeSpan.FromMinutes(1), null));
-            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass("c", MessageType.Warning, null, null));
+            // Dynamic nulls reach the non-nullable parameters at run time, so the guards are exercised
+            // without the compiler seeing a null literal.
+            dynamic nullClock = null;
+            dynamic nullText = null;
+            dynamic nullCategory = null;
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle(TimeSpan.FromMinutes(1), nullClock));
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass("c", MessageType.Warning, null, nullText));
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Warning, null, "x"));
+            Assert.Throws<ArgumentNullException>(() => new LogStoreThrottle().TryPass(nullCategory, MessageType.Critical, null, "x"));
         }
     }
 }

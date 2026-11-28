@@ -99,16 +99,14 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="template">The message template (ILogger format) or null to use the rendered text.</param>
         /// <param name="rendered">The final message text.</param>
         /// <returns>True to persist, false when suppressed.</returns>
-        public bool TryPass(string category, MessageType level, string template, string rendered)
+        public bool TryPass(string category, MessageType level, string? template, string rendered)
         {
+            ArgumentNullException.ThrowIfNull(category);
             if (level == MessageType.Critical)
             {
                 return true;
             }
-            if (rendered == null)
-            {
-                throw new ArgumentNullException(nameof(rendered));
-            }
+            ArgumentNullException.ThrowIfNull(rendered);
             DateTime now = _utcNow();
             if (_states.Count > MaxKeys)
             {
@@ -136,7 +134,7 @@ namespace AnointedAutomation.Optimization.Logging
         {
             SummarizeAll(_utcNow(), force, retireAll: false);
             List<LogStoreThrottleSummary> taken = new List<LogStoreThrottleSummary>();
-            while (_ready.TryDequeue(out LogStoreThrottleSummary summary))
+            while (_ready.TryDequeue(out LogStoreThrottleSummary? summary))
             {
                 taken.Add(summary);
             }
@@ -182,7 +180,7 @@ namespace AnointedAutomation.Optimization.Logging
                 foreach (string key in finished)
                 {
                     // Remove only the retired instance: a fresh State added for the key meanwhile stays.
-                    if (_states.TryGetValue(key, out State current) && current.Retired)
+                    if (_states.TryGetValue(key, out State? current) && current.Retired)
                     {
                         _states.TryRemove(new KeyValuePair<string, State>(key, current));
                     }
