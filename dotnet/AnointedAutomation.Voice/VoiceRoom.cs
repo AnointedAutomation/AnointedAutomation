@@ -36,16 +36,31 @@ namespace AnointedAutomation.Voice
         private readonly Dictionary<string, HashSet<string>> _audience = new Dictionary<string, HashSet<string>>();
         private readonly HashSet<string> _muted = new HashSet<string>();
         private readonly int _maxAllowedPerListener;
+        private long _emptySince;
+        private bool _evicted;
 
-        /// <summary>Creates an empty room.</summary>
-        public VoiceRoom(string id, int maxAllowedPerListener)
+        /// <summary>Creates an empty room; emptySince is a monotonic seconds value used by the stale-room sweep.</summary>
+        public VoiceRoom(string id, int maxAllowedPerListener, long emptySince)
         {
             Id = id;
             _maxAllowedPerListener = maxAllowedPerListener;
+            _emptySince = emptySince;
+        }
+
+        /// <summary>True once the registry evicted this room; every mutator then refuses and the caller re-resolves the room.</summary>
+        public bool IsEvicted
+        {
+            get { lock (_lock) { return _evicted; } }
         }
 
         /// <summary>The opaque room id.</summary>
         public string Id { get; }
+
+        /// <summary>Listeners holding an allowed set.</summary>
+        public int AllowedSetCount
+        {
+            get { lock (_lock) { return _hearable.Count; } }
+        }
 
         /// <summary>Live members.</summary>
         public int MemberCount
@@ -53,43 +68,93 @@ namespace AnointedAutomation.Voice
             get { lock (_lock) { return _members.Count; } }
         }
 
-        /// <summary>Adds a member. Returns the older connection of the same user it replaced (to be closed), or null.</summary>
-        public IVoiceConnection Attach(IVoiceConnection connection)
+        /// <summary>
+        /// Adds a member. Returns false when the room was evicted (the caller re-resolves the room). previous is the older
+        /// connection of the same user it replaced (to be closed), or null.
+        /// </summary>
+        public bool Attach(IVoiceConnection connection, out IVoiceConnection previous)
         {
             lock (_lock)
             {
-                IVoiceConnection previous;
+                previous = null;
+                if (_evicted)
+                {
+                    return false;
+                }
                 _members.TryGetValue(connection.UserId, out previous);
                 _members[connection.UserId] = connection;
-                return previous;
+                return true;
             }
         }
 
-        /// <summary>Removes the member only if it is still this exact connection (a replacement stays).</summary>
-        public void Detach(IVoiceConnection connection)
+        /// <summary>
+        /// Removes the member only if it is still this exact connection (a replacement stays), and drops that user's own
+        /// allowed set. Returns true when the room is now empty (an eviction candidate).
+        /// </summary>
+        public bool Detach(IVoiceConnection connection, long now)
         {
             lock (_lock)
             {
                 IVoiceConnection current;
                 if (_members.TryGetValue(connection.UserId, out current) && object.ReferenceEquals(current, connection))
                 {
-                    _members.Remove(connection.UserId);
+                    RemoveMemberLocked(connection.UserId, now);
                 }
+                return _members.Count == 0;
             }
         }
 
-        /// <summary>Removes and returns the user's connection, or null when not connected.</summary>
-        public IVoiceConnection RemoveMember(string userId)
+        /// <summary>Removes and returns the user's connection (dropping its allowed set), or null when not connected.</summary>
+        public IVoiceConnection RemoveMember(string userId, long now)
         {
             lock (_lock)
             {
                 IVoiceConnection current;
                 if (_members.TryGetValue(userId, out current))
                 {
-                    _members.Remove(userId);
+                    RemoveMemberLocked(userId, now);
                     return current;
                 }
                 return null;
+            }
+        }
+
+        /// <summary>
+        /// Marks the room evicted when it has no members and has been empty since at or before emptyCutoff
+        /// (pass long.MaxValue to evict any empty room). Returns true when evicted.
+        /// </summary>
+        public bool TryEvict(long emptyCutoff)
+        {
+            lock (_lock)
+            {
+                if (_evicted)
+                {
+                    return true;
+                }
+                if (_members.Count != 0 || _emptySince > emptyCutoff)
+                {
+                    return false;
+                }
+                _evicted = true;
+                return true;
+            }
+        }
+
+        private void RemoveMemberLocked(string userId, long now)
+        {
+            _members.Remove(userId);
+            HashSet<string> hearable;
+            if (_hearable.TryGetValue(userId, out hearable))
+            {
+                foreach (string speaker in hearable)
+                {
+                    RemoveAudience(speaker, userId);
+                }
+                _hearable.Remove(userId);
+            }
+            if (_members.Count == 0)
+            {
+                _emptySince = now;
             }
         }
 
@@ -100,15 +165,20 @@ namespace AnointedAutomation.Voice
             {
                 List<IVoiceConnection> all = new List<IVoiceConnection>(_members.Values);
                 _members.Clear();
+                _evicted = true;
                 return all;
             }
         }
 
-        /// <summary>Replaces the listener's allowed set. The listener itself and ids beyond the cap are ignored.</summary>
-        public void SetAllowed(string listenerId, IReadOnlyList<string> speakerIds)
+        /// <summary>Replaces the listener's allowed set. The listener itself and ids beyond the cap are ignored. False when evicted.</summary>
+        public bool SetAllowed(string listenerId, IReadOnlyList<string> speakerIds)
         {
             lock (_lock)
             {
+                if (_evicted)
+                {
+                    return false;
+                }
                 HashSet<string> current;
                 if (_hearable.TryGetValue(listenerId, out current))
                 {
@@ -134,14 +204,19 @@ namespace AnointedAutomation.Voice
                 {
                     _hearable[listenerId] = current;
                 }
+                return true;
             }
         }
 
-        /// <summary>Adds and removes speakers in the listener's allowed set (removes applied after adds).</summary>
-        public void ChangeAllowed(string listenerId, IReadOnlyList<string> addIds, IReadOnlyList<string> removeIds)
+        /// <summary>Adds and removes speakers in the listener's allowed set (removes applied after adds). False when evicted.</summary>
+        public bool ChangeAllowed(string listenerId, IReadOnlyList<string> addIds, IReadOnlyList<string> removeIds)
         {
             lock (_lock)
             {
+                if (_evicted)
+                {
+                    return false;
+                }
                 HashSet<string> current;
                 if (!_hearable.TryGetValue(listenerId, out current))
                 {
@@ -166,6 +241,7 @@ namespace AnointedAutomation.Voice
                 {
                     _hearable[listenerId] = current;
                 }
+                return true;
             }
         }
 
@@ -179,11 +255,15 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        /// <summary>Mutes or unmutes a speaker in this room (decided by the host API, never by the client).</summary>
-        public void SetMuted(string userId, bool muted)
+        /// <summary>Mutes or unmutes a speaker in this room (decided by the host API, never by the client). False when evicted.</summary>
+        public bool SetMuted(string userId, bool muted)
         {
             lock (_lock)
             {
+                if (_evicted)
+                {
+                    return false;
+                }
                 if (muted)
                 {
                     _muted.Add(userId);
@@ -192,6 +272,7 @@ namespace AnointedAutomation.Voice
                 {
                     _muted.Remove(userId);
                 }
+                return true;
             }
         }
 

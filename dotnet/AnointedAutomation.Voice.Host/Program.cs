@@ -32,7 +32,10 @@ namespace AnointedAutomation.Voice.Host
                     time = e.log.timeStamp.ToString("O", CultureInfo.InvariantCulture),
                     level = e.log.messageType.ToString(),
                     operation = e.log.localOperationName,
-                    message = e.log.message
+                    message = e.log.message,
+                    // Ids only (connectionId, userId, roomId, reason, error, counts): the server never passes audio or tokens.
+                    properties = e.log.structuredProperties,
+                    exceptionType = e.log.exceptionType
                 }));
             };
 

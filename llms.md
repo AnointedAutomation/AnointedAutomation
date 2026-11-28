@@ -245,7 +245,7 @@ using AnointedAutomation.Voice;
 // Host API: mint a token after its own eligibility checks, then grant who may hear whom.
 VoiceTokenIssuer issuer = new VoiceTokenIssuer(tokenSecret);
 string token = issuer.Issue("user-1", "party:42", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
-using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, port, controlSecret, null, ct);
+using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, port, controlSecret, VoiceClient.DefaultTlsOptions(host, null), ct);
 await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
 ```
 

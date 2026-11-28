@@ -30,6 +30,7 @@ namespace AnointedAutomation.Voice
         private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
         private TcpListener _listener;
         private Task _acceptTask;
+        private Task _sweepTask;
         private long _nextConnectionId;
         private int _open;
 
@@ -78,6 +79,7 @@ namespace AnointedAutomation.Voice
             }
             _listener.Start();
             _acceptTask = AcceptLoopAsync();
+            _sweepTask = SweepLoopAsync();
             LogMessage.Info("Voice server listening", ("port", LocalPort));
         }
 
@@ -88,6 +90,7 @@ namespace AnointedAutomation.Voice
             _listener.Stop();
             Registry.CloseAll(VoiceCloseReason.ServerShutdown);
             await _acceptTask.ConfigureAwait(false);
+            await _sweepTask.ConfigureAwait(false);
         }
 
         /// <inheritdoc/>
@@ -121,6 +124,28 @@ namespace AnointedAutomation.Voice
             catch (ObjectDisposedException ex)
             {
                 LogMessage.Warning("Voice listener disposed", ex, ("port", _options.Port));
+            }
+        }
+
+        private async Task SweepLoopAsync()
+        {
+            try
+            {
+                using (PeriodicTimer timer = new PeriodicTimer(TimeSpan.FromSeconds(30)))
+                {
+                    while (await timer.WaitForNextTickAsync(_stopCts.Token).ConfigureAwait(false))
+                    {
+                        int evicted = Registry.SweepEmptyRooms();
+                        if (evicted > 0)
+                        {
+                            LogMessage.Info("Voice empty rooms evicted", ("evicted", evicted), ("rooms", Registry.RoomCount));
+                        }
+                    }
+                }
+            }
+            catch (OperationCanceledException ex)
+            {
+                LogMessage.Warning("Voice room sweep stopped", ex, ("port", _options.Port));
             }
         }
 

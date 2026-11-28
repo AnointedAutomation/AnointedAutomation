@@ -7,6 +7,7 @@ using System.Security.Authentication;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice
 {
@@ -52,38 +53,73 @@ namespace AnointedAutomation.Voice
         /// sends the token and waits for HelloOk. Returns the client, or throws <see cref="VoiceRejectedException"/> with the
         /// server's close reason.
         /// </summary>
-        public static async Task<VoiceClient> ConnectAsync(string host, int port, string token, RemoteCertificateValidationCallback certificateValidation, CancellationToken cancellationToken)
+        public static Task<VoiceClient> ConnectAsync(string host, int port, string token, RemoteCertificateValidationCallback certificateValidation, CancellationToken cancellationToken)
         {
-            TcpClient tcp = new TcpClient();
-            SslStream ssl = await OpenTlsAsync(tcp, host, port, certificateValidation, cancellationToken).ConfigureAwait(false);
-            VoiceClient client = new VoiceClient(tcp, ssl);
-            byte[] tokenBytes = Encoding.ASCII.GetBytes(token);
-            await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.Hello, tokenBytes), cancellationToken).ConfigureAwait(false);
-            await client.ExpectHelloOkAsync(cancellationToken).ConfigureAwait(false);
-            return client;
+            return ConnectAsync(host, port, token, DefaultTlsOptions(host, certificateValidation), cancellationToken);
         }
 
-        internal async Task ExpectHelloOkAsync(CancellationToken cancellationToken)
+        /// <summary>
+        /// Same as the callback overload, with full control of the TLS client options (target host, validation callback,
+        /// session resumption). Throws <see cref="VoiceRejectedException"/> with the server's close reason. On any failure the
+        /// socket and TLS stream are disposed before the exception leaves.
+        /// </summary>
+        public static async Task<VoiceClient> ConnectAsync(string host, int port, string token, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
         {
-            byte[] buffer = new byte[VoiceProtocol.MaxAudioOutPayload];
-            VoiceReceivedFrame frame = await ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
-            if (!frame.Ok || frame.Type != VoiceFrameType.HelloOk)
+            TcpClient tcp = new TcpClient();
+            SslStream ssl = await OpenTlsAsync(tcp, host, port, tls, cancellationToken).ConfigureAwait(false);
+            VoiceClient client = new VoiceClient(tcp, ssl);
+            try
             {
-                Dispose();
-                throw new VoiceRejectedException(frame.CloseReason);
+                byte[] tokenBytes = Encoding.ASCII.GetBytes(token);
+                await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.Hello, tokenBytes), cancellationToken).ConfigureAwait(false);
+                byte[] buffer = new byte[VoiceProtocol.MaxAudioOutPayload];
+                VoiceReceivedFrame frame = await client.ReceiveAsync(buffer, cancellationToken).ConfigureAwait(false);
+                if (!frame.Ok || frame.Type != VoiceFrameType.HelloOk)
+                {
+                    throw new VoiceRejectedException(frame.CloseReason);
+                }
+                return client;
+            }
+            catch (Exception ex)
+            {
+                LogMessage.Warning("Voice client join failed; connection disposed", ex, ("port", port));
+                client.Dispose();
+                throw;
             }
         }
 
-        internal static async Task<SslStream> OpenTlsAsync(TcpClient tcp, string host, int port, RemoteCertificateValidationCallback certificateValidation, CancellationToken cancellationToken)
+        /// <summary>TLS 1.2 or 1.3 options for host with the given validation callback (null means the system trust store).</summary>
+        public static SslClientAuthenticationOptions DefaultTlsOptions(string host, RemoteCertificateValidationCallback certificateValidation)
         {
-            tcp.NoDelay = true;
-            await tcp.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
-            SslStream ssl = new SslStream(tcp.GetStream(), false, certificateValidation);
             SslClientAuthenticationOptions tls = new SslClientAuthenticationOptions();
             tls.TargetHost = host;
             tls.EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13;
-            await ssl.AuthenticateAsClientAsync(tls, cancellationToken).ConfigureAwait(false);
-            return ssl;
+            tls.RemoteCertificateValidationCallback = certificateValidation;
+            return tls;
+        }
+
+        /// <summary>Connects TCP and completes TLS. On failure the stream and socket are disposed, then the exception rethrown.</summary>
+        internal static async Task<SslStream> OpenTlsAsync(TcpClient tcp, string host, int port, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
+        {
+            SslStream ssl = null;
+            try
+            {
+                tcp.NoDelay = true;
+                await tcp.ConnectAsync(host, port, cancellationToken).ConfigureAwait(false);
+                ssl = new SslStream(tcp.GetStream(), false);
+                await ssl.AuthenticateAsClientAsync(tls, cancellationToken).ConfigureAwait(false);
+                return ssl;
+            }
+            catch (Exception ex)
+            {
+                LogMessage.Warning("Voice TLS connect failed; socket disposed", ex, ("port", port));
+                if (ssl != null)
+                {
+                    ssl.Dispose();
+                }
+                tcp.Dispose();
+                throw;
+            }
         }
 
         /// <summary>Sends one Opus packet (1 to 1275 bytes) with its sequence number.</summary>
@@ -216,15 +252,36 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>Connects and authenticates. Throws <see cref="VoiceRejectedException"/> when the secret is refused.</summary>
-        public static async Task<VoiceControlClient> ConnectAsync(string host, int port, byte[] controlSecret, RemoteCertificateValidationCallback certificateValidation, CancellationToken cancellationToken)
+        public static Task<VoiceControlClient> ConnectAsync(string host, int port, byte[] controlSecret, RemoteCertificateValidationCallback certificateValidation, CancellationToken cancellationToken)
+        {
+            return ConnectAsync(host, port, controlSecret, VoiceClient.DefaultTlsOptions(host, certificateValidation), cancellationToken);
+        }
+
+        /// <summary>Same as the callback overload, with full control of the TLS client options. Disposes everything on failure.</summary>
+        public static async Task<VoiceControlClient> ConnectAsync(string host, int port, byte[] controlSecret, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
         {
             TcpClient tcp = new TcpClient();
-            SslStream ssl = await VoiceClient.OpenTlsAsync(tcp, host, port, certificateValidation, cancellationToken).ConfigureAwait(false);
+            SslStream ssl = await VoiceClient.OpenTlsAsync(tcp, host, port, tls, cancellationToken).ConfigureAwait(false);
             VoiceControlClient client = new VoiceControlClient(tcp, ssl);
+            try
+            {
+                return await client.AuthenticateAsync(controlSecret, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex)
+            {
+                LogMessage.Warning("Voice control connect failed; connection disposed", ex, ("port", port));
+                client.Dispose();
+                throw;
+            }
+        }
+
+        private async Task<VoiceControlClient> AuthenticateAsync(byte[] controlSecret, CancellationToken cancellationToken)
+        {
+            VoiceControlClient client = this;
+            SslStream ssl = _ssl;
             await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.ControlHello, controlSecret), cancellationToken).ConfigureAwait(false);
             if (!await VoiceProtocol.ReadExactAsync(ssl, client._ack, 0, VoiceProtocol.HeaderSize, cancellationToken).ConfigureAwait(false))
             {
-                client.Dispose();
                 throw new VoiceRejectedException(VoiceCloseReason.None);
             }
             int length = (client._ack[1] << 8) | client._ack[2];
@@ -238,7 +295,6 @@ namespace AnointedAutomation.Voice
             {
                 reason = (VoiceCloseReason)client._ack[VoiceProtocol.HeaderSize];
             }
-            client.Dispose();
             throw new VoiceRejectedException(reason);
         }
 

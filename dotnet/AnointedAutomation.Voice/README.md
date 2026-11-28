@@ -30,7 +30,7 @@ Every frame is `[type: 1 byte][length: 2 bytes big endian][payload]`. See `Voice
 
 ## Limits (VoiceServerOptions)
 
-Pre-auth 5 s, idle 30 s, write timeout 5 s, 64 frames per listener queue (drop oldest), 60 frames/s and 16 kB/s per sender, 16 connections per address, 5000 connections, 20000 rooms.
+Pre-auth 5 s, idle 30 s, write timeout 5 s, 64 frames per listener queue (drop oldest), 60 frames/s and 16 kB/s per sender, 16 connections per address, 5000 connections, 20000 rooms. A room is evicted when its last member leaves, or after 330 s empty when nobody joined; the host API pushes mutes and allowed sets again with each new token.
 
 ## Running a server
 

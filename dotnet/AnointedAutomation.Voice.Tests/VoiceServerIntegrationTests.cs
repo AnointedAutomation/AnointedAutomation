@@ -18,12 +18,26 @@ namespace AnointedAutomation.Voice.Tests
     {
         private static readonly byte[] TokenSecret = Encoding.UTF8.GetBytes("test-token-secret-0123456789abcdef");
         private static readonly byte[] ControlSecret = Encoding.UTF8.GetBytes("test-control-secret-0123456789abcd");
-        private readonly X509Certificate2 _certificate;
+        // One certificate for the whole class: every server instance serves the same certificate, and the test client also
+        // disables TLS session resumption, so Windows Schannel can never hand back a session (and certificate) cached from
+        // another instance. The pin below stays a strict SHA-256 match.
+        private static readonly X509Certificate2 SharedCertificate = CreateCertificate();
+        private static readonly string Thumbprint = SharedCertificate.GetCertHashString(HashAlgorithmName.SHA256);
         private readonly VoiceServer _server;
         private readonly VoiceTokenIssuer _issuer = new VoiceTokenIssuer(TokenSecret);
-        private readonly RemoteCertificateValidationCallback _pin;
+        private readonly RemoteCertificateValidationCallback _pin = (sender, certificate, chain, errors) => certificate != null
+            && string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), Thumbprint, StringComparison.OrdinalIgnoreCase);
 
         public VoiceServerIntegrationTests()
+        {
+            VoiceServerOptions options = new VoiceServerOptions();
+            options.Port = 0;
+            options.PreAuthTimeout = TimeSpan.FromSeconds(2);
+            _server = new VoiceServer(options, SharedCertificate, new VoiceTokenValidator(TokenSecret), ControlSecret);
+            _server.Start();
+        }
+
+        private static X509Certificate2 CreateCertificate()
         {
             using (RSA rsa = RSA.Create(2048))
             {
@@ -33,17 +47,16 @@ namespace AnointedAutomation.Voice.Tests
                 request.CertificateExtensions.Add(san.Build());
                 using (X509Certificate2 created = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddDays(-1), DateTimeOffset.UtcNow.AddDays(1)))
                 {
-                    _certificate = X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), null);
+                    return X509CertificateLoader.LoadPkcs12(created.Export(X509ContentType.Pkcs12), null);
                 }
             }
-            string thumbprint = _certificate.GetCertHashString(HashAlgorithmName.SHA256);
-            _pin = (sender, certificate, chain, errors) => certificate != null
-                && string.Equals(certificate.GetCertHashString(HashAlgorithmName.SHA256), thumbprint, StringComparison.OrdinalIgnoreCase);
-            VoiceServerOptions options = new VoiceServerOptions();
-            options.Port = 0;
-            options.PreAuthTimeout = TimeSpan.FromSeconds(2);
-            _server = new VoiceServer(options, _certificate, new VoiceTokenValidator(TokenSecret), ControlSecret);
-            _server.Start();
+        }
+
+        private SslClientAuthenticationOptions Tls()
+        {
+            SslClientAuthenticationOptions tls = VoiceClient.DefaultTlsOptions("localhost", _pin);
+            tls.AllowTlsResume = false;
+            return tls;
         }
 
         public Task InitializeAsync()
@@ -55,18 +68,17 @@ namespace AnointedAutomation.Voice.Tests
         {
             await _server.StopAsync();
             _server.Dispose();
-            _certificate.Dispose();
         }
 
         private Task<VoiceClient> Join(string user, string room)
         {
             string token = _issuer.Issue(user, room, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
-            return VoiceClient.ConnectAsync("localhost", _server.LocalPort, token, _pin, Timeout());
+            return VoiceClient.ConnectAsync("localhost", _server.LocalPort, token, Tls(), Timeout());
         }
 
         private Task<VoiceControlClient> Control()
         {
-            return VoiceControlClient.ConnectAsync("localhost", _server.LocalPort, ControlSecret, _pin, Timeout());
+            return VoiceControlClient.ConnectAsync("localhost", _server.LocalPort, ControlSecret, Tls(), Timeout());
         }
 
         private static CancellationToken Timeout()
@@ -126,7 +138,7 @@ namespace AnointedAutomation.Voice.Tests
         public async Task ExpiredToken_IsRefused()
         {
             string token = _issuer.Issue("late", "room", DateTimeOffset.UtcNow.AddMinutes(-10), TimeSpan.FromMinutes(5));
-            VoiceRejectedException ex = await Assert.ThrowsAsync<VoiceRejectedException>(() => VoiceClient.ConnectAsync("localhost", _server.LocalPort, token, _pin, Timeout()));
+            VoiceRejectedException ex = await Assert.ThrowsAsync<VoiceRejectedException>(() => VoiceClient.ConnectAsync("localhost", _server.LocalPort, token, Tls(), Timeout()));
             Assert.Equal(VoiceCloseReason.AuthFailed, ex.Reason);
         }
 
@@ -134,7 +146,7 @@ namespace AnointedAutomation.Voice.Tests
         public async Task WrongControlSecret_IsRefused()
         {
             byte[] wrong = Encoding.UTF8.GetBytes("wrong-control-secret-0123456789abcdef");
-            VoiceRejectedException ex = await Assert.ThrowsAsync<VoiceRejectedException>(() => VoiceControlClient.ConnectAsync("localhost", _server.LocalPort, wrong, _pin, Timeout()));
+            VoiceRejectedException ex = await Assert.ThrowsAsync<VoiceRejectedException>(() => VoiceControlClient.ConnectAsync("localhost", _server.LocalPort, wrong, Tls(), Timeout()));
             Assert.Equal(VoiceCloseReason.AuthFailed, ex.Reason);
         }
 
@@ -143,7 +155,7 @@ namespace AnointedAutomation.Voice.Tests
         {
             using (TcpClient tcp = new TcpClient())
             {
-                SslStream ssl = await VoiceClient.OpenTlsAsync(tcp, "localhost", _server.LocalPort, _pin, Timeout());
+                SslStream ssl = await VoiceClient.OpenTlsAsync(tcp, "localhost", _server.LocalPort, Tls(), Timeout());
                 {
                     await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.Hello, Encoding.ASCII.GetBytes(_issuer.Issue("big2", "room-big", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1)))), Timeout());
                     byte[] buffer = new byte[16];
@@ -172,6 +184,30 @@ namespace AnointedAutomation.Voice.Tests
                 byte[] buffer = new byte[VoiceProtocol.MaxAudioOutPayload];
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => NextAudio(listener, buffer, TimeSpan.FromMilliseconds(500)));
             }
+        }
+
+        [Fact]
+        public async Task RejectedCertificate_FailsAndDisposesWithoutJoining()
+        {
+            SslClientAuthenticationOptions tls = VoiceClient.DefaultTlsOptions("localhost", (sender, certificate, chain, errors) => false);
+            tls.AllowTlsResume = false;
+            string token = _issuer.Issue("nobody", "room-reject", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(1));
+            await Assert.ThrowsAnyAsync<AuthenticationException>(() => VoiceClient.ConnectAsync("localhost", _server.LocalPort, token, tls, Timeout()));
+            Assert.Null(_server.Registry.FindRoom("room-reject"));
+        }
+
+        [Fact]
+        public async Task LeavingLastMember_EvictsRoomOnServer()
+        {
+            using (VoiceClient client = await Join("leaver", "room-leave"))
+            {
+                Assert.NotNull(_server.Registry.FindRoom("room-leave"));
+            }
+            for (int i = 0; i < 50 && _server.Registry.FindRoom("room-leave") != null; i++)
+            {
+                await Task.Delay(100);
+            }
+            Assert.Null(_server.Registry.FindRoom("room-leave"));
         }
 
         [Fact]

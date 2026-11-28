@@ -1,4 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Edited 2026-11-28: rooms are evicted when their last member leaves or when they stay empty past the sweep age,
+// and a departing member's allowed set is dropped, so memory follows live rooms instead of growing until MaxRooms.
+using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using AnointedAutomation.Optimization.Logging;
@@ -8,20 +11,43 @@ namespace AnointedAutomation.Voice
     /// <summary>
     /// Rooms, live connections and invalidations. Applies host API control commands. Holds ids and sets only:
     /// no audio, no recording, no storage. All state is in memory and is rebuilt by the host API after a restart.
+    /// Room lifetime: a room is evicted (with its sets and mutes) when its last member leaves. A room the host API
+    /// prepared but nobody joined is evicted by <see cref="SweepEmptyRooms"/> once it has been empty for
+    /// <see cref="EmptyRoomMaxAgeSeconds"/>; the host API pushes mutes and allowed sets again when it mints the next token.
     /// </summary>
     public sealed class VoiceRegistry
     {
-        private readonly ConcurrentDictionary<string, VoiceRoom> _rooms = new ConcurrentDictionary<string, VoiceRoom>(System.StringComparer.Ordinal);
-        private readonly ConcurrentDictionary<string, long> _invalidatedAt = new ConcurrentDictionary<string, long>(System.StringComparer.Ordinal);
+        /// <summary>How long a room may stay empty before the sweep evicts it (the token lifetime plus skew).</summary>
+        public const long EmptyRoomMaxAgeSeconds = VoiceTokenFormat.MaxLifetimeSeconds + VoiceTokenFormat.ClockSkewSeconds;
+
+        private readonly ConcurrentDictionary<string, VoiceRoom> _rooms = new ConcurrentDictionary<string, VoiceRoom>(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, long> _invalidatedAt = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
         private readonly object _createLock = new object();
         private readonly VoiceServerOptions _options;
         private readonly VoiceMetrics _metrics;
+        private readonly Func<long> _clock;
 
-        /// <summary>Creates an empty registry.</summary>
+        /// <summary>Creates an empty registry on the monotonic clock.</summary>
         public VoiceRegistry(VoiceServerOptions options, VoiceMetrics metrics)
+            : this(options, metrics, MonotonicSeconds)
         {
+        }
+
+        /// <summary>Creates an empty registry with an explicit monotonic seconds clock (tests drive time with it).</summary>
+        public VoiceRegistry(VoiceServerOptions options, VoiceMetrics metrics, Func<long> monotonicSecondsClock)
+        {
+            if (options == null) { throw new ArgumentNullException(nameof(options)); }
+            if (metrics == null) { throw new ArgumentNullException(nameof(metrics)); }
+            if (monotonicSecondsClock == null) { throw new ArgumentNullException(nameof(monotonicSecondsClock)); }
             _options = options;
             _metrics = metrics;
+            _clock = monotonicSecondsClock;
+        }
+
+        /// <summary>Seconds since boot, never goes backwards.</summary>
+        public static long MonotonicSeconds()
+        {
+            return Environment.TickCount64 / 1000;
         }
 
         /// <summary>Rooms currently held.</summary>
@@ -56,7 +82,7 @@ namespace AnointedAutomation.Voice
                     LogMessage.Warning("Voice room cap reached", ("maxRooms", _options.MaxRooms));
                     return null;
                 }
-                room = new VoiceRoom(roomId, _options.MaxAllowedPerListener);
+                room = new VoiceRoom(roomId, _options.MaxAllowedPerListener, _clock());
                 _rooms[roomId] = room;
                 return room;
             }
@@ -81,28 +107,51 @@ namespace AnointedAutomation.Voice
                 rejectReason = VoiceCloseReason.Invalidated;
                 return null;
             }
-            VoiceRoom room = GetOrCreateRoom(connection.RoomId);
-            if (room == null)
+            while (true)
             {
-                rejectReason = VoiceCloseReason.ServerFull;
-                return null;
+                VoiceRoom room = GetOrCreateRoom(connection.RoomId);
+                if (room == null)
+                {
+                    rejectReason = VoiceCloseReason.ServerFull;
+                    return null;
+                }
+                IVoiceConnection previous;
+                if (!room.Attach(connection, out previous))
+                {
+                    // Evicted between lookup and attach; the dictionary entry is already gone, so resolve again.
+                    continue;
+                }
+                if (previous != null && !object.ReferenceEquals(previous, connection))
+                {
+                    previous.Close(VoiceCloseReason.Replaced);
+                }
+                return room;
             }
-            IVoiceConnection previous = room.Attach(connection);
-            if (previous != null && !object.ReferenceEquals(previous, connection))
-            {
-                previous.Close(VoiceCloseReason.Replaced);
-            }
-            return room;
         }
 
-        /// <summary>Removes the connection from its room if it is still the member there.</summary>
+        /// <summary>Removes the connection from its room if it is still the member there, evicting the room when empty.</summary>
         public void Remove(IVoiceConnection connection)
         {
             VoiceRoom room = FindRoom(connection.RoomId);
-            if (room != null)
+            if (room != null && room.Detach(connection, _clock()))
             {
-                room.Detach(connection);
+                EvictIfEmpty(room, long.MaxValue);
             }
+        }
+
+        /// <summary>Evicts every room that has had no members for at least <see cref="EmptyRoomMaxAgeSeconds"/>. Returns how many.</summary>
+        public int SweepEmptyRooms()
+        {
+            long cutoff = _clock() - EmptyRoomMaxAgeSeconds;
+            int evicted = 0;
+            foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
+            {
+                if (EvictIfEmpty(pair.Value, cutoff))
+                {
+                    evicted++;
+                }
+            }
+            return evicted;
         }
 
         /// <summary>Applies one control command from the host API.</summary>
@@ -112,46 +161,21 @@ namespace AnointedAutomation.Voice
             switch (command.Op)
             {
                 case VoiceControlOp.SetAllowed:
-                {
-                    VoiceRoom room = GetOrCreateRoom(command.RoomId);
-                    if (room == null)
-                    {
-                        return VoiceControlStatus.RoomLimitReached;
-                    }
-                    room.SetAllowed(command.UserId, command.Add);
-                    return VoiceControlStatus.Ok;
-                }
                 case VoiceControlOp.ChangeAllowed:
-                {
-                    VoiceRoom room = GetOrCreateRoom(command.RoomId);
-                    if (room == null)
-                    {
-                        return VoiceControlStatus.RoomLimitReached;
-                    }
-                    room.ChangeAllowed(command.UserId, command.Add, command.Remove);
-                    return VoiceControlStatus.Ok;
-                }
                 case VoiceControlOp.Mute:
                 case VoiceControlOp.Unmute:
-                {
-                    VoiceRoom room = GetOrCreateRoom(command.RoomId);
-                    if (room == null)
-                    {
-                        return VoiceControlStatus.RoomLimitReached;
-                    }
-                    room.SetMuted(command.UserId, command.Op == VoiceControlOp.Mute);
-                    return VoiceControlStatus.Ok;
-                }
+                    return ApplyToRoom(command);
                 case VoiceControlOp.Kick:
                 {
                     VoiceRoom room = FindRoom(command.RoomId);
                     if (room != null)
                     {
-                        IVoiceConnection connection = room.RemoveMember(command.UserId);
+                        IVoiceConnection connection = room.RemoveMember(command.UserId, _clock());
                         if (connection != null)
                         {
                             _metrics.CountKick();
                             connection.Close(VoiceCloseReason.Kicked);
+                            EvictIfEmpty(room, long.MaxValue);
                         }
                     }
                     return VoiceControlStatus.Ok;
@@ -186,12 +210,14 @@ namespace AnointedAutomation.Voice
             _invalidatedAt[userId] = nowUnixSeconds;
             _metrics.CountInvalidation();
             int dropped = 0;
+            long now = _clock();
             foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
             {
-                IVoiceConnection connection = pair.Value.RemoveMember(userId);
+                IVoiceConnection connection = pair.Value.RemoveMember(userId, now);
                 if (connection != null)
                 {
                     connection.Close(VoiceCloseReason.Invalidated);
+                    EvictIfEmpty(pair.Value, long.MaxValue);
                     dropped++;
                 }
             }
@@ -218,6 +244,47 @@ namespace AnointedAutomation.Voice
                     members[i].Close(reason);
                 }
             }
+            _rooms.Clear();
+        }
+
+        private VoiceControlStatus ApplyToRoom(VoiceControlCommand command)
+        {
+            while (true)
+            {
+                VoiceRoom room = GetOrCreateRoom(command.RoomId);
+                if (room == null)
+                {
+                    return VoiceControlStatus.RoomLimitReached;
+                }
+                bool applied;
+                switch (command.Op)
+                {
+                    case VoiceControlOp.SetAllowed:
+                        applied = room.SetAllowed(command.UserId, command.Add);
+                        break;
+                    case VoiceControlOp.ChangeAllowed:
+                        applied = room.ChangeAllowed(command.UserId, command.Add, command.Remove);
+                        break;
+                    default:
+                        applied = room.SetMuted(command.UserId, command.Op == VoiceControlOp.Mute);
+                        break;
+                }
+                if (applied)
+                {
+                    return VoiceControlStatus.Ok;
+                }
+                // Evicted between lookup and apply; resolve the room again.
+            }
+        }
+
+        private bool EvictIfEmpty(VoiceRoom room, long emptyCutoff)
+        {
+            if (!room.TryEvict(emptyCutoff))
+            {
+                return false;
+            }
+            _rooms.TryRemove(new KeyValuePair<string, VoiceRoom>(room.Id, room));
+            return true;
         }
     }
 }
