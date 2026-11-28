@@ -480,7 +480,7 @@ on Windows (`test-owin-windows` CI job).
 - `VoiceTokenIssuer` / `VoiceTokenValidator`: HMAC-SHA256 token `base64url(user|room|iat|exp).base64url(sig)`, max 5 min.
 - `VoiceRoom`: members, allowed sets with a speaker-to-audience reverse index, mutes. Forward only to allowed listeners.
 - `VoiceRegistry`: rooms, admit/replace, control commands (`SetAllowed`, `ChangeAllowed`, `Mute`, `Unmute`, `Kick`,
-  `Invalidate`, `CloseRoom`), invalidation times that reject older tokens. Host-pushed allowed sets and mutes survive disconnects (dropped only by Kick, Invalidate, CloseRoom or eviction). An empty room without host state is evicted when its last member leaves; with host state, 330 s after its last host write (`SweepEmptyRooms` every 30 s, on leave, or at the room cap).
+  `Invalidate`, `CloseRoom`), invalidation times that reject older tokens. Host-pushed allowed sets and mutes survive disconnects (dropped only by Kick, Invalidate, CloseRoom or eviction). Per-user state expires 330 s after the later of the last push and last disconnect while not connected; a room with no members and no state is evicted (`SweepEmptyRooms` every 30 s, on leave, or at the room cap).
 - `BoundedFrameQueue` (drop oldest), `TokenBucket` (frame and byte rates), `VoiceMetrics` (counters only).
 - `VoiceServer` (listener, pre-auth, per-address and total caps), internal `VoiceClientConnection` (read loop with limits,
   coalescing write loop with write timeout). Clients: `VoiceClient`, `VoiceControlClient` (`VoiceControlCodec` binary).

@@ -1,6 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
-// Edited 2026-11-28: host-pushed allowed sets and mutes live in the room until a host revoke or expiry. An empty room is
-// evicted at once only when it holds no host state; otherwise once its last host write is older than the token lifetime.
+// Edited 2026-11-28: host-pushed allowed sets and mutes live in the room until a host revoke or per-user expiry (330 s
+// after the later of the user's last push and last disconnect). A room is evicted once it has no members and no host state.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -12,9 +12,10 @@ namespace AnointedAutomation.Voice
     /// Rooms, live connections and invalidations. Applies host API control commands. Holds ids and sets only:
     /// no audio, no recording, no storage. All state is in memory and is rebuilt by the host API after a restart.
     /// Room lifetime: host state (allowed sets, mutes) is often pushed before the connection it is for arrives, so a plain
-    /// disconnect never drops it. An empty room with no host state is evicted when its last member leaves. An empty room
-    /// holding host state is evicted once its last host write is <see cref="EmptyRoomMaxAgeSeconds"/> old (any token minted
-    /// with that state has expired by then), by <see cref="SweepEmptyRooms"/>, on leave, or when the room cap is reached.
+    /// disconnect never drops it. Each user's state expires <see cref="EmptyRoomMaxAgeSeconds"/> after the later of their
+    /// last push and last disconnect while they have no live connection (any token minted with it has expired by then).
+    /// <see cref="SweepEmptyRooms"/> expires state in every room and evicts rooms with no members and no state left; leave
+    /// and the room cap run the same check.
     /// </summary>
     public sealed class VoiceRegistry
     {
@@ -137,7 +138,7 @@ namespace AnointedAutomation.Voice
                 // the first check and Attach: either that scan saw this member and removed it, or this check sees the time.
                 if (IsInvalidated(connection.UserId, issuedAtUnixSeconds))
                 {
-                    if (room.Detach(connection))
+                    if (room.Detach(connection, _clock()))
                     {
                         EvictIfEmpty(room, HostStateCutoff());
                     }
@@ -163,13 +164,13 @@ namespace AnointedAutomation.Voice
         public void Remove(IVoiceConnection connection)
         {
             VoiceRoom room = FindRoom(connection.RoomId);
-            if (room != null && room.Detach(connection))
+            if (room != null && room.Detach(connection, _clock()))
             {
                 EvictIfEmpty(room, HostStateCutoff());
             }
         }
 
-        /// <summary>Evicts every empty room whose host state is absent or older than <see cref="EmptyRoomMaxAgeSeconds"/>. Returns how many.</summary>
+        /// <summary>Expires per-user host state older than <see cref="EmptyRoomMaxAgeSeconds"/> in every room and evicts rooms left with no members and no state. Returns rooms evicted.</summary>
         public int SweepEmptyRooms()
         {
             long cutoff = HostStateCutoff();
@@ -200,7 +201,7 @@ namespace AnointedAutomation.Voice
                     VoiceRoom room = FindRoom(command.RoomId);
                     if (room != null)
                     {
-                        IVoiceConnection connection = room.Revoke(command.UserId);
+                        IVoiceConnection connection = room.Revoke(command.UserId, _clock());
                         if (connection != null)
                         {
                             _metrics.CountKick();
@@ -240,10 +241,11 @@ namespace AnointedAutomation.Voice
             _invalidatedAt[userId] = nowUnixSeconds;
             _metrics.CountInvalidation();
             int dropped = 0;
-            long hostStateCutoff = HostStateCutoff();
+            long now = _clock();
+            long hostStateCutoff = now - EmptyRoomMaxAgeSeconds;
             foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
             {
-                IVoiceConnection connection = pair.Value.Revoke(userId);
+                IVoiceConnection connection = pair.Value.Revoke(userId, now);
                 if (connection != null)
                 {
                     connection.Close(VoiceCloseReason.Invalidated);

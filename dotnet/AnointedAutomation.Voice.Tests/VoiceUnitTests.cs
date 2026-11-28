@@ -440,9 +440,9 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Null(previous);
             Assert.True(room.Attach(second, out previous));
             Assert.Same(first, previous);
-            Assert.False(room.Detach(first));
+            Assert.False(room.Detach(first, 1));
             Assert.Equal(1, room.MemberCount);
-            Assert.True(room.Detach(second));
+            Assert.True(room.Detach(second, 1));
             Assert.Equal(0, room.MemberCount);
         }
 
@@ -456,16 +456,76 @@ namespace AnointedAutomation.Voice.Tests
             Join(room, b);
             room.SetAllowed("a", new[] { "b" }, 0);
             room.SetAllowed("b", new[] { "a" }, 0);
-            room.Detach(a);
+            room.Detach(a, 0);
             Assert.Equal(2, room.AllowedSetCount);
             Assert.True(room.IsAllowed("a", "b"));
             FakeConnection again = new FakeConnection("a", "r");
             Join(room, again);
             int dropped;
             Assert.Equal(1, room.Forward("b", new byte[1], out dropped));
-            Assert.Same(again, room.Revoke("a"));
+            Assert.Same(again, room.Revoke("a", 0));
             Assert.Equal(1, room.AllowedSetCount);
             Assert.False(room.IsAllowed("a", "b"));
+        }
+
+        [Fact]
+        public void DepartedMembersState_Expires_WhileOthersStay()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection a = new FakeConnection("a", "r");
+            FakeConnection b = new FakeConnection("b", "r");
+            Join(room, a);
+            Join(room, b);
+            room.SetAllowed("a", new[] { "b" }, 0);
+            room.SetAllowed("b", new[] { "a" }, 0);
+            room.SetMuted("a", true, 0);
+            room.Detach(a, 100);
+            Assert.Equal(0, room.ExpireHostState(99));
+            Assert.Equal(1, room.ExpireHostState(100));
+            Assert.False(room.IsAllowed("a", "b"));
+            Assert.False(room.IsMuted("a"));
+            Assert.True(room.IsAllowed("b", "a"));
+            Assert.Equal(1, room.AllowedSetCount);
+            Assert.False(room.TryEvict(100));
+        }
+
+        [Fact]
+        public void ReconnectWithinTtl_KeepsState_AndLiveUserNeverExpires()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection a = new FakeConnection("a", "r");
+            FakeConnection b = new FakeConnection("b", "r");
+            Join(room, a);
+            Join(room, b);
+            room.SetAllowed("a", new[] { "b" }, 0);
+            room.Detach(a, 100);
+            FakeConnection again = new FakeConnection("a", "r");
+            Join(room, again);
+            Assert.Equal(0, room.ExpireHostState(long.MaxValue));
+            Assert.True(room.IsAllowed("a", "b"));
+            int dropped;
+            Assert.Equal(1, room.Forward("b", Frame, out dropped));
+            Assert.Single(again.Frames);
+        }
+
+        [Fact]
+        public void Forward_NeverVisitsDepartedListeners()
+        {
+            VoiceRoom room = new VoiceRoom("r", 16);
+            FakeConnection speaker = new FakeConnection("s", "r");
+            Join(room, speaker);
+            for (int i = 0; i < 10; i++)
+            {
+                room.SetAllowed("l" + i, new[] { "s" }, 0);
+            }
+            int dropped;
+            Assert.Equal(0, room.Forward("s", Frame, out dropped));
+            FakeConnection live = new FakeConnection("l3", "r");
+            Join(room, live);
+            Assert.Equal(1, room.Forward("s", Frame, out dropped));
+            room.Detach(live, 5);
+            Assert.Equal(0, room.Forward("s", Frame, out dropped));
+            Assert.Single(live.Frames);
         }
 
         [Fact]
