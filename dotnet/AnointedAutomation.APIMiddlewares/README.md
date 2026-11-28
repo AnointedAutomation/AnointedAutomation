@@ -228,13 +228,16 @@ BotDefense only reacts to the paths and clients you configure. `InvalidEndpointT
 
 ### Sample durable IBanStore (MongoDB)
 
-A shared store keeps bans across restarts and instances. This sketch uses the MongoDB driver with a TTL index on `ExpiresAt` (create the index through your database tooling); register it before `AddBotDefense`:
+A shared store keeps bans across restarts and instances. This sketch uses the MongoDB driver: the IP is the document id, times are stored as BSON dates so a TTL index on `ExpiresAt` (create it through your database tooling, `expireAfterSeconds: 0`) removes expired bans, and a re-ban only ever extends `ExpiresAt` (`$max`). Call `MongoBanStore.RegisterClassMap()` once at startup, then register the store before `AddBotDefense`:
 
 ```csharp
 using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.BotDefense;
+using MongoDB.Bson;
+using MongoDB.Bson.Serialization;
+using MongoDB.Bson.Serialization.Serializers;
 using MongoDB.Driver;
 
 public sealed class MongoBanStore : IBanStore
@@ -246,27 +249,45 @@ public sealed class MongoBanStore : IBanStore
         _bans = bans;
     }
 
+    public static void RegisterClassMap()
+    {
+        BsonClassMap.RegisterClassMap<BanRecord>(map =>
+        {
+            map.AutoMap();
+            map.SetIgnoreExtraElements(true);
+            map.MapIdMember(b => b.Ip);
+            map.MapMember(b => b.CreatedAt).SetSerializer(new DateTimeOffsetSerializer(BsonType.DateTime));
+            map.MapMember(b => b.ExpiresAt).SetSerializer(new DateTimeOffsetSerializer(BsonType.DateTime));
+        });
+    }
+
     public async Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken)
     {
         // The TTL index removes expired rows lazily, so the filter must also check expiry.
-        return await _bans.Find(b => b.Ip == ip && b.ExpiresAt > DateTimeOffset.UtcNow).FirstOrDefaultAsync(cancellationToken);
+        FilterDefinition<BanRecord> filter = Builders<BanRecord>.Filter.Eq(b => b.Ip, ip)
+            & Builders<BanRecord>.Filter.Gt(b => b.ExpiresAt, DateTimeOffset.UtcNow);
+        return await _bans.Find(filter).FirstOrDefaultAsync(cancellationToken);
     }
 
     public async Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
-        BanRecord record = new BanRecord { Ip = ip, Reason = reason, Category = category, Path = path, UserAgent = userAgent, CreatedAt = now, ExpiresAt = now + duration };
-        await _bans.ReplaceOneAsync(b => b.Ip == ip, record, new ReplaceOptions { IsUpsert = true }, cancellationToken);
+        UpdateDefinition<BanRecord> update = Builders<BanRecord>.Update
+            .Set(b => b.Reason, reason)
+            .Set(b => b.Category, category)
+            .Set(b => b.Path, path)
+            .Set(b => b.UserAgent, userAgent)
+            .SetOnInsert(b => b.CreatedAt, now)
+            .Max(b => b.ExpiresAt, now + duration);
+        await _bans.UpdateOneAsync(Builders<BanRecord>.Filter.Eq(b => b.Ip, ip), update, new UpdateOptions { IsUpsert = true }, cancellationToken);
     }
 
     public async Task UnbanAsync(string ip, CancellationToken cancellationToken)
     {
-        await _bans.DeleteOneAsync(b => b.Ip == ip, cancellationToken);
+        await _bans.DeleteOneAsync(Builders<BanRecord>.Filter.Eq(b => b.Ip, ip), cancellationToken);
     }
 }
 ```
-
-Banning an already banned IP should extend the ban, never shorten it: add a check for a later existing `ExpiresAt` if that matters to you.
 
 ## Persisting and observing bans
 
