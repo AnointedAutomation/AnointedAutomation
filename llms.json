@@ -115,7 +115,7 @@
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
-      "version": "1.2.2",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",
@@ -156,6 +156,10 @@
         "HoneypotPathOptions",
         "ZipBomb",
         "IBanStore",
+        "BanRecord",
+        "BanCategory",
+        "HoneypotMatcher",
+        "HoneypotCategory",
         "ICrawlerVerifier",
         "ICaptchaVerifier",
         "CaptchaVerifier",
@@ -820,7 +824,7 @@
     },
     {
       "id": "@anointedautomation/sso-vue",
-      "version": "0.1.2",
+      "version": "0.1.3",
       "runtime": "Vue 3 (browser)",
       "published": true,
       "description": "Vue 3 sign-in button and useAnointedSignIn composable that send the browser to the partner server's start route. No secrets client side.",
@@ -855,7 +859,7 @@
     },
     {
       "id": "@anointedautomation/sso-angular",
-      "version": "0.1.5",
+      "version": "0.1.6",
       "runtime": "Angular 17+ (browser)",
       "published": true,
       "description": "Angular standalone sign-in button, AnointedSignInService and provideAnointedSignIn() that send the browser to the partner server's start route. No secrets client side.",
