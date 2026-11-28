@@ -44,7 +44,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
                 throw new InvalidOperationException("store down");
             }
 
-            public Task BanAsync(string ip, string reason, TimeSpan duration, CancellationToken cancellationToken)
+            public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
             }
@@ -109,6 +109,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             int next = 0;
             BotDefenseOptions options = new BotDefenseOptions();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin"));
             Assert.Equal(1, next);
         }
@@ -132,12 +134,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             InMemoryBanStore bans = NewStore();
             int next = 0;
             BotDefenseMiddleware middleware = Build(options, bans, () => next++);
             DefaultHttpContext first = Request("198.51.100.1", path);
             await middleware.InvokeAsync(first);
-            Assert.Equal(404, first.Response.StatusCode);
+            Assert.Equal(403, first.Response.StatusCode);
             Assert.Equal(0, next);
             Assert.NotNull(await bans.GetBanAsync("198.51.100.1", CancellationToken.None));
             LogMessage log = _logs.Get().Single();
@@ -163,6 +167,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             int next = 0;
             BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
             await middleware.InvokeAsync(Request("198.51.100.1", "/wp-administrator"));
@@ -176,6 +182,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             options.HoneypotPaths.BanDuration = TimeSpan.FromMinutes(10);
             int next = 0;
             BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
@@ -256,6 +264,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             BotDefenseOptions options = On();
             options.UserAgent.Enabled = true;
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             int next = 0;
             await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin", "Mozilla/5.0 (compatible; Googlebot/2.1)"));
             Assert.Equal(1, next);
@@ -350,6 +360,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             options.ClientIp.TrustedProxies.Add("10.0.0.0/8");
             InMemoryBanStore bans = NewStore();
             int next = 0;
@@ -372,6 +384,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             int next = 0;
             await Build(options, new ThrowingBanStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/ok"));
             Assert.Equal(1, next);
@@ -391,11 +405,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             options.BlockWhenBanStoreFails = false;
             ThrowingWriteStore store = new ThrowingWriteStore();
             DefaultHttpContext http = Request("198.51.100.1", "/wp-admin");
             await Build(options, store, () => { }).InvokeAsync(http);
-            Assert.Equal(404, http.Response.StatusCode);
+            Assert.Equal(403, http.Response.StatusCode);
             List<LogMessage> logs = _logs.Get().ToList();
             Assert.Contains(logs, l => l.messageType == MessageType.Error && l.message.Contains("not banned"));
             Assert.Contains(logs, l => l.messageType == MessageType.Warning);
@@ -408,7 +424,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
                 return Task.FromResult<BanRecord>(null);
             }
 
-            public Task BanAsync(string ip, string reason, TimeSpan duration, CancellationToken cancellationToken)
+            public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("write failed");
             }
@@ -424,16 +440,22 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions badHoneypotPath = On();
             badHoneypotPath.HoneypotPaths.Enabled = true;
+            badHoneypotPath.HoneypotPaths.WordPress = true;
+            badHoneypotPath.HoneypotPaths.Php = true;
             badHoneypotPath.HoneypotPaths.Paths.Add("no-slash");
             Assert.Throws<ArgumentException>(() => badHoneypotPath.Validate());
 
             BotDefenseOptions badDuration = On();
             badDuration.HoneypotPaths.Enabled = true;
+            badDuration.HoneypotPaths.WordPress = true;
+            badDuration.HoneypotPaths.Php = true;
             badDuration.HoneypotPaths.BanDuration = TimeSpan.Zero;
             Assert.Throws<InvalidOperationException>(() => badDuration.Validate());
 
             BotDefenseOptions badStatus = On();
             badStatus.HoneypotPaths.Enabled = true;
+            badStatus.HoneypotPaths.WordPress = true;
+            badStatus.HoneypotPaths.Php = true;
             badStatus.HoneypotPaths.ResponseStatus = 12;
             Assert.Throws<InvalidOperationException>(() => badStatus.Validate());
 
@@ -459,7 +481,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         }
 
         [Fact]
-        public async Task ConfiguredHoneypotListsAndCrawlersReplaceDefaults()
+        public async Task ConfiguredHoneypotListsAreAddedToCategories_AndConfiguredCrawlersReplaceDefaults()
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
@@ -468,30 +490,34 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             int next = 0;
             BotDefenseMiddleware middleware = Build(options, NewStore(), () => next++);
             await middleware.InvokeAsync(Request("198.51.100.1", "/wp-admin"));
-            await middleware.InvokeAsync(Request("198.51.100.1", "/.env"));
-            Assert.Equal(2, next);
+            Assert.Equal(1, next);
+            DefaultHttpContext envHit = Request("198.51.100.4", "/.env");
+            await middleware.InvokeAsync(envHit);
+            Assert.Equal(403, envHit.Response.StatusCode);
             DefaultHttpContext hit = Request("198.51.100.2", "/only-this");
             await middleware.InvokeAsync(hit);
-            Assert.Equal(404, hit.Response.StatusCode);
+            Assert.Equal(403, hit.Response.StatusCode);
             DefaultHttpContext fileHit = Request("198.51.100.3", "/x/secret.txt");
             await middleware.InvokeAsync(fileHit);
-            Assert.Equal(404, fileHit.Response.StatusCode);
+            Assert.Equal(403, fileHit.Response.StatusCode);
 
             BotDefenseOptions defaults = On();
-            Assert.Equal(HoneypotPathOptions.DefaultPaths.Length, defaults.HoneypotPaths.ResolvePaths().Count);
             Assert.Equal(5, defaults.UserAgent.ResolveGoodCrawlers().Count);
             defaults.UserAgent.GoodCrawlers.Add(new GoodCrawler { Name = "Mine", UserAgentFragment = "MyBot", HostSuffixes = new List<string> { ".mine.example" } });
             Assert.Single(defaults.UserAgent.ResolveGoodCrawlers());
         }
 
         [Fact]
-        public void ConfigurationBinding_ReplacesDefaultLists()
+        public async Task ConfigurationBinding_AppendsHoneypotListsAndReplacesCrawlers()
         {
             Microsoft.Extensions.Configuration.IConfiguration config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string>
                 {
+                    { "BotDefense:Enabled", "true" },
+                    { "BotDefense:HoneypotPaths:Enabled", "true" },
                     { "BotDefense:HoneypotPaths:Paths:0", "/only" },
                     { "BotDefense:HoneypotPaths:FileNames:0", "x.cfg" },
+                    { "BotDefense:HoneypotPaths:Exclude:0", "/only/ok" },
                     { "BotDefense:UserAgent:GoodCrawlers:0:Name", "Mine" },
                     { "BotDefense:UserAgent:GoodCrawlers:0:UserAgentFragment", "MyBot" },
                     { "BotDefense:UserAgent:GoodCrawlers:0:HostSuffixes:0", ".mine.example" }
@@ -500,8 +526,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             ServiceCollection services = new ServiceCollection();
             services.AddBotDefense(config.GetSection("BotDefense"));
             BotDefenseOptions bound = services.BuildServiceProvider().GetRequiredService<IOptions<BotDefenseOptions>>().Value;
-            Assert.Equal(new string[] { "/only" }, bound.HoneypotPaths.ResolvePaths().ToArray());
-            Assert.Equal(new string[] { "x.cfg" }, bound.HoneypotPaths.ResolveFileNames().ToArray());
+            Assert.Equal(new string[] { "/only" }, bound.HoneypotPaths.Paths.ToArray());
+            Assert.Equal(new string[] { "x.cfg" }, bound.HoneypotPaths.FileNames.ToArray());
+            Assert.Equal(new string[] { "/only/ok" }, bound.HoneypotPaths.Exclude.ToArray());
+            Assert.True(bound.HoneypotPaths.Secrets);
+            Assert.False(bound.HoneypotPaths.WordPress);
             Assert.Equal("Mine", bound.UserAgent.ResolveGoodCrawlers().Single().Name);
         }
 
@@ -510,6 +539,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseOptions options = On();
             options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
             InMemoryBanStore bans = NewStore();
             int next = 0;
             BotDefenseMiddleware middleware = Build(options, bans, () => next++);
@@ -558,8 +589,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         public async Task InMemoryBanStore_ExtendsAndUnbans()
         {
             InMemoryBanStore store = NewStore();
-            await store.BanAsync("1.1.1.1", "a", TimeSpan.FromMinutes(10), CancellationToken.None);
-            await store.BanAsync("1.1.1.1", "b", TimeSpan.FromMinutes(1), CancellationToken.None);
+            await store.BanAsync("1.1.1.1", "a", BanCategory.Manual, null, null, TimeSpan.FromMinutes(10), CancellationToken.None);
+            await store.BanAsync("1.1.1.1", "b", BanCategory.Manual, null, null, TimeSpan.FromMinutes(1), CancellationToken.None);
             _now = _now.AddMinutes(5);
             BanRecord record = await store.GetBanAsync("1.1.1.1", CancellationToken.None);
             Assert.NotNull(record);
@@ -642,6 +673,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             {
                 options.Enabled = true;
                 options.HoneypotPaths.Enabled = true;
+                options.HoneypotPaths.WordPress = true;
+                options.HoneypotPaths.Php = true;
             });
             ServiceProvider provider = services.BuildServiceProvider();
             Assert.IsType<InMemoryBanStore>(provider.GetRequiredService<IBanStore>());

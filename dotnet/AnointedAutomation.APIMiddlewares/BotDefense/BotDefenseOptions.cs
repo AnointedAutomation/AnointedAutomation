@@ -11,50 +11,90 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <summary>Gets or sets whether the honeypot routes are active. Off by default.</summary>
         public bool Enabled { get; set; }
 
-        /// <summary>The honeypot path prefixes used when <see cref="Paths"/> is left empty.</summary>
-        public static readonly string[] DefaultPaths = new string[] { "/wp-admin", "/wp-login.php", "/xmlrpc.php", "/phpmyadmin", "/.git", "/cgi-bin" };
-
-        /// <summary>The honeypot file names used when <see cref="FileNames"/> is left empty.</summary>
-        public static readonly string[] DefaultFileNames = new string[] { ".env", ".git", ".aws" };
+        /// <summary>The message answered on the first (banning) honeypot hit when <see cref="FirstBanMessage"/> is left empty.</summary>
+        public const string DefaultFirstBanMessage = "Thou shalt not covet thy neighbor's credentials. Banned.";
 
         /// <summary>
-        /// Gets or sets path prefixes nobody legitimate requests (matched by segment, case-insensitive). Leave empty
-        /// for <see cref="DefaultPaths"/>; anything listed REPLACES the defaults (the property is not pre-populated
-        /// because configuration binding would append to a pre-populated list).
+        /// Gets or sets whether the Secrets category is a honeypot: names ".env*" (prefix match, so .env.local and .env.production
+        /// too), ".git", ".aws", ".svn", ".vscode" and ".DS_Store" as ANY path segment. On by default (when <see cref="Enabled"/>).
+        /// A ban caused by a hit in this category is the only ban the zip bomb is ever served to.
+        /// </summary>
+        public bool Secrets { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets whether the WordPress category is a honeypot: /wp-admin, /wp-login.php, /xmlrpc.php, /wp-content,
+        /// /wp-includes and wlwmanifest.xml. Off by default: turn it on only when your site is not WordPress.
+        /// </summary>
+        public bool WordPress { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the Php category is a honeypot: /phpmyadmin, /cgi-bin, info.php, phpinfo.php, style.php and
+        /// zwso.php (common web shells). Off by default: turn it on only when your site serves no PHP.
+        /// </summary>
+        public bool Php { get; set; }
+
+        /// <summary>
+        /// Gets or sets whether the Recon category is a honeypot: /actuator, /debug/default/view, /v2/_catalog, /ecp and
+        /// /server-status. Off by default: turn it on only when you serve none of them.
+        /// </summary>
+        public bool Recon { get; set; }
+
+        /// <summary>
+        /// Gets or sets extra path prefixes nobody legitimate requests (matched by segment, case-insensitive, each starting
+        /// with "/"). These are ADDED to the enabled categories; they never replace them. The list starts empty so
+        /// configuration binding appends to it.
         /// </summary>
         public List<string> Paths { get; set; } = new List<string>();
 
         /// <summary>
-        /// Gets or sets file names that are honeypots at any depth (for example ".env" matches /app/.env). Leave empty
-        /// for <see cref="DefaultFileNames"/>; anything listed REPLACES the defaults.
+        /// Gets or sets extra names that are honeypots as ANY segment of the path, at any depth (for example "secret.txt"
+        /// matches /x/secret.txt). A trailing "*" makes it a prefix match. ADDED to the enabled categories.
         /// </summary>
         public List<string> FileNames { get; set; } = new List<string>();
 
-        /// <summary>Gets the paths in effect.</summary>
-        /// <returns>The configured paths, or the defaults.</returns>
-        public List<string> ResolvePaths()
-        {
-            return Paths == null || Paths.Count == 0 ? new List<string>(DefaultPaths) : new List<string>(Paths);
-        }
-
-        /// <summary>Gets the file names in effect.</summary>
-        /// <returns>The configured file names, or the defaults.</returns>
-        public List<string> ResolveFileNames()
-        {
-            return FileNames == null || FileNames.Count == 0 ? new List<string>(DefaultFileNames) : new List<string>(FileNames);
-        }
+        /// <summary>
+        /// Gets or sets path prefixes (by segment, case-insensitive, each starting with "/") that are NEVER a honeypot, applied
+        /// after the categories and the extra <see cref="Paths"/> and <see cref="FileNames"/>. Use it for the one route
+        /// of a category you do serve, for example "/wp-content/uploads".
+        /// </summary>
+        public List<string> Exclude { get; set; } = new List<string>();
 
         /// <summary>Gets or sets how long a tripped IP stays banned.</summary>
         public TimeSpan BanDuration { get; set; } = TimeSpan.FromHours(24);
 
-        /// <summary>Gets or sets the status code the bot sees on the honeypot request.</summary>
-        public int ResponseStatus { get; set; } = 404;
+        /// <summary>Gets or sets the status code the bot sees on the honeypot request (a JSON body carries <see cref="FirstBanMessage"/>).</summary>
+        public int ResponseStatus { get; set; } = 403;
+
+        /// <summary>Gets or sets the message answered on the first honeypot hit, the one that bans. Leave empty for <see cref="DefaultFirstBanMessage"/>.</summary>
+        public string FirstBanMessage { get; set; }
 
         /// <summary>
-        /// Gets or sets whether a honeypot hit on a file whose name starts with ".env" is answered with a generated zip
-        /// bomb (<see cref="ZipBomb"/>) instead of an empty <see cref="ResponseStatus"/>. The IP is banned either way. Off by default.
+        /// Gets or sets how often ANY later request (whatever path it asks for now) from an IP banned by a Secrets-category
+        /// honeypot hit is served the zip bomb (<see cref="ZipBomb"/>) instead of the alternating 403 message: 1 in this many
+        /// requests (default 3). 0 turns the zip bomb off. A manual ban, a ban from another category and the first (banning)
+        /// hit never get it.
         /// </summary>
-        public bool ServeEnvZipBomb { get; set; }
+        public int ZipBombOneIn { get; set; } = 3;
+
+        /// <summary>
+        /// Gets or sets whether an address inside a known CDN edge range (Cloudflare, Fastly, CloudFront) is never banned.
+        /// A CDN edge seen as the client is not the visitor; the real client, read from a trusted forwarded header, is
+        /// still banned. On by default.
+        /// </summary>
+        public bool NeverBanCdnEdges { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets extra CIDR ranges that are never banned. Loopback, private, link-local and carrier-grade NAT
+        /// addresses are never banned regardless.
+        /// </summary>
+        public List<string> NeverBanNetworks { get; set; } = new List<string>();
+
+        /// <summary>Gets the first-ban message in effect.</summary>
+        /// <returns>The configured message, or the default.</returns>
+        public string ResolveFirstBanMessage()
+        {
+            return string.IsNullOrWhiteSpace(FirstBanMessage) ? DefaultFirstBanMessage : FirstBanMessage;
+        }
 
         /// <summary>Gets or sets the expanded size of the zip bomb in bytes (default 512 MiB; about 0.5 MB on the wire).</summary>
         public long ZipBombExpandedBytes { get; set; } = 512L * 1024 * 1024;
@@ -119,7 +159,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     }
 
     /// <summary>
-    /// Options for <see cref="BotDefenseMiddleware"/>. Off by default and each rule is opt in.
+    /// Options for <see cref="BotDefenseMiddleware"/>. NOTHING IS ON BY DEFAULT: <see cref="Enabled"/>, HoneypotPaths.Enabled,
+    /// UserAgent.Enabled and RateLimit.Enabled are all false, and the WordPress, Php and Recon honeypot categories are false
+    /// (Secrets is true but only counts once HoneypotPaths.Enabled is on). The ban store is in memory (lost on restart, not
+    /// shared across instances) unless you register your own <see cref="IBanStore"/>. The WordPress and Php categories ban real
+    /// visitors on PHP sites. The client IP must come from a trusted forwarded header (<see cref="ClientIp"/>) or you may ban your proxy.
     /// </summary>
     public class BotDefenseOptions
     {
@@ -150,6 +194,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         /// <summary>Gets or sets the rate limits.</summary>
         public RateLimitOptions RateLimit { get; set; } = new RateLimitOptions();
+
+        /// <summary>The messages a banned IP's later requests are answered with, used when <see cref="ReturnMessages"/> is left empty.</summary>
+        public static readonly string[] DefaultReturnMessages = new string[]
+        {
+            "Forgiven? Yes. Unbanned? No. Go and sin no more.",
+            "We turned the other cheek. That one is blocked too."
+        };
+
+        /// <summary>
+        /// Gets or sets the 403 messages for a banned IP's later requests, served in turn (alternating, not random). Leave
+        /// empty for <see cref="DefaultReturnMessages"/>; anything listed REPLACES the defaults.
+        /// </summary>
+        public List<string> ReturnMessages { get; set; } = new List<string>();
+
+        /// <summary>Gets the return messages in effect.</summary>
+        /// <returns>The configured messages, or the defaults.</returns>
+        public List<string> ResolveReturnMessages()
+        {
+            return ReturnMessages == null || ReturnMessages.Count == 0 ? new List<string>(DefaultReturnMessages) : new List<string>(ReturnMessages);
+        }
 
         /// <summary>Gets or sets whether a ban store failure blocks the request (true) or lets it through (false). Either way the failure is logged at Error.</summary>
         public bool BlockWhenBanStoreFails { get; set; }
@@ -187,14 +251,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
             ClientIp.BuildTrustedProxies();
+            foreach (string message in ResolveReturnMessages())
+            {
+                if (string.IsNullOrWhiteSpace(message))
+                {
+                    throw new InvalidOperationException("BotDefense ReturnMessages must not contain a blank message.");
+                }
+            }
             if (HoneypotPaths.Enabled)
             {
-                new PathExemptions(HoneypotPaths.ResolvePaths());
+                new HoneypotMatcher(HoneypotPaths);
                 if (HoneypotPaths.BanDuration <= TimeSpan.Zero)
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.BanDuration must be positive.");
                 }
-                if (HoneypotPaths.ServeEnvZipBomb && (HoneypotPaths.ZipBombExpandedBytes <= 0 || HoneypotPaths.ZipBombExpandedBytes > ZipBomb.MaxExpandedBytes))
+                if (HoneypotPaths.ZipBombOneIn < 0)
+                {
+                    throw new InvalidOperationException("BotDefense HoneypotPaths.ZipBombOneIn must be 0 (off) or positive.");
+                }
+                IpNetworkList.Parse(HoneypotPaths.NeverBanNetworks);
+                if (HoneypotPaths.ZipBombOneIn > 0 && (HoneypotPaths.ZipBombExpandedBytes <= 0 || HoneypotPaths.ZipBombExpandedBytes > ZipBomb.MaxExpandedBytes))
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.ZipBombExpandedBytes must be between 1 and " + ZipBomb.MaxExpandedBytes + ".");
                 }

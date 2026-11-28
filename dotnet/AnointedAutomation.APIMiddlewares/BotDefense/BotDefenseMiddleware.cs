@@ -3,6 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
+using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
@@ -26,8 +28,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private readonly FixedWindowRateLimiter _limiter;
         private readonly PathExemptions _exemptions;
         private readonly IpNetworkList _trustedProxies;
-        private readonly PathExemptions _honeypotPaths;
-        private readonly HashSet<string> _honeypotFileNames;
+        private static readonly string[] NonRoutable = new string[]
+        {
+            "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10",
+            "::1/128", "fc00::/7", "fe80::/10"
+        };
+        private readonly HoneypotMatcher _honeypot;
+        private readonly IpNetworkList _neverBan;
+        private readonly List<string> _returnMessages;
+        private readonly Func<int, int> _random;
+        private long _returnCounter;
+        private static readonly System.Text.Json.JsonSerializerOptions JsonOptions = new System.Text.Json.JsonSerializerOptions { Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
         private readonly List<string> _badFragments = new List<string>();
         private readonly List<GoodCrawler> _goodCrawlers;
 
@@ -39,8 +50,24 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="bans">The ban store.</param>
         /// <param name="crawlers">The crawler verifier.</param>
         /// <param name="limiter">The rate limiter.</param>
+        [Microsoft.Extensions.DependencyInjection.ActivatorUtilitiesConstructor]
         public BotDefenseMiddleware(RequestDelegate next, IOptions<BotDefenseOptions> options, IBanStore bans, ICrawlerVerifier crawlers, FixedWindowRateLimiter limiter)
+            : this(next, options, bans, crawlers, limiter, Random.Shared.Next)
         {
+        }
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="BotDefenseMiddleware"/> class with an injectable random source (tests).
+        /// </summary>
+        /// <param name="next">The next middleware.</param>
+        /// <param name="options">The options (validated here).</param>
+        /// <param name="bans">The ban store.</param>
+        /// <param name="crawlers">The crawler verifier.</param>
+        /// <param name="limiter">The rate limiter.</param>
+        /// <param name="random">Returns a value in [0, maxExclusive); drives the zip bomb die roll.</param>
+        public BotDefenseMiddleware(RequestDelegate next, IOptions<BotDefenseOptions> options, IBanStore bans, ICrawlerVerifier crawlers, FixedWindowRateLimiter limiter, Func<int, int> random)
+        {
+            _random = random;
             _next = next;
             _options = options.Value;
             _bans = bans;
@@ -49,13 +76,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             _options.Validate();
             _exemptions = new PathExemptions(_options.ExemptPaths);
             _trustedProxies = _options.ClientIp.BuildTrustedProxies();
-            _honeypotPaths = new PathExemptions(_options.HoneypotPaths.ResolvePaths());
-            _honeypotFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (string fileName in _options.HoneypotPaths.ResolveFileNames())
+            _honeypot = new HoneypotMatcher(_options.HoneypotPaths);
+            List<string> neverBan = new List<string>(NonRoutable);
+            if (_options.HoneypotPaths.NeverBanCdnEdges)
             {
-                _honeypotFileNames.Add(fileName);
+                foreach (string provider in IpProviderPresets.Names)
+                {
+                    neverBan.AddRange(IpProviderPresets.GetShippedRanges(provider));
+                }
             }
-            if (_options.HoneypotPaths.Enabled && _options.HoneypotPaths.ServeEnvZipBomb)
+            neverBan.AddRange(_options.HoneypotPaths.NeverBanNetworks);
+            _neverBan = IpNetworkList.Parse(neverBan);
+            _returnMessages = _options.ResolveReturnMessages();
+            if (_options.HoneypotPaths.Enabled && _options.HoneypotPaths.Secrets && _options.HoneypotPaths.ZipBombOneIn > 0)
             {
                 WarmZipBomb();
             }
@@ -107,20 +140,35 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 }
             }
 
+            HoneypotCategory category = _options.HoneypotPaths.Enabled ? _honeypot.Match(context.Request.Path) : HoneypotCategory.None;
+            bool honeypotPath = category != HoneypotCategory.None;
             if (ip != null && await IsBannedAsync(context, ip))
             {
                 return;
             }
 
-            if (_options.HoneypotPaths.Enabled && IsHoneypot(context.Request.Path))
+            if (honeypotPath)
             {
-                await BanAsync(ip, "honeypot path " + context.Request.Path.Value);
-                if (_options.HoneypotPaths.ServeEnvZipBomb && IsEnvFile(context.Request.Path))
+                if (client != null && _neverBan.Contains(client))
                 {
-                    await ServeZipBombAsync(context, ip);
+                    // A CDN edge or private address seen as the client is not the visitor: banning it would lock out everyone behind it.
+                    Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit from a never-ban address (CDN edge or non-routable), IP NOT banned");
+                    await WriteJsonAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
                     return;
                 }
-                Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit, IP banned for " + _options.HoneypotPaths.BanDuration);
+                string path = context.Request.Path.Value;
+                bool banned = await BanAsync(ip, new BanRecord
+                {
+                    Ip = ip,
+                    Reason = "honeypot path " + path,
+                    Category = category == HoneypotCategory.Secrets ? BanCategory.SecretsHoneypot : BanCategory.Honeypot,
+                    Path = path,
+                    UserAgent = userAgent,
+                    CreatedAt = DateTimeOffset.UtcNow,
+                    ExpiresAt = DateTimeOffset.UtcNow.Add(_options.HoneypotPaths.BanDuration)
+                });
+                Block(context, _options.HoneypotPaths.ResponseStatus, ip, "honeypot path hit, " + (banned ? "IP banned for " + _options.HoneypotPaths.BanDuration : "IP not banned (ban store failed or no client address)"));
+                await WriteJsonAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
                 return;
             }
 
@@ -187,17 +235,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
         }
 
-        private static bool IsEnvFile(PathString path)
-        {
-            string value = path.Value;
-            if (string.IsNullOrEmpty(value))
-            {
-                return false;
-            }
-            string last = value.TrimEnd('/');
-            return last.Substring(last.LastIndexOf('/') + 1).StartsWith(".env", StringComparison.OrdinalIgnoreCase);
-        }
-
         private async Task ServeZipBombAsync(HttpContext context, string ip)
         {
             byte[] bomb = ZipBomb.Get(_options.HoneypotPaths.ZipBombExpandedBytes);
@@ -206,25 +243,23 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             context.Response.ContentLength = bomb.Length;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "BotDefense served zip bomb (" + bomb.Length + " bytes, expands to " + _options.HoneypotPaths.ZipBombExpandedBytes + ") to "
-                + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context) + ": honeypot .env probe, IP banned for " + _options.HoneypotPaths.BanDuration + "."));
+                + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context) + ": honeypot-banned IP returned to a honeypot path."));
             await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 
-        private bool IsHoneypot(PathString path)
+        private static async Task WriteJsonAsync(HttpContext context, string message)
         {
-            if (_honeypotPaths.IsExempt(path))
-            {
-                return true;
-            }
-            string value = path.Value;
-            if (string.IsNullOrEmpty(value))
-            {
-                return false;
-            }
-            string last = value.TrimEnd('/');
-            int slash = last.LastIndexOf('/');
-            string name = slash >= 0 ? last.Substring(slash + 1) : last;
-            return name.Length > 0 && _honeypotFileNames.Contains(name);
+            string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions) + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture) + "}";
+            byte[] body = Encoding.UTF8.GetBytes(json);
+            context.Response.ContentType = "application/json";
+            context.Response.ContentLength = body.Length;
+            await context.Response.Body.WriteAsync(body, 0, body.Length, context.RequestAborted);
+        }
+
+        private string NextReturnMessage()
+        {
+            long n = Interlocked.Increment(ref _returnCounter);
+            return _returnMessages[(int)((n - 1) % _returnMessages.Count)];
         }
 
         private async Task<bool> IsBannedAsync(HttpContext context, string ip)
@@ -254,23 +289,32 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return false;
             }
+            if (ban.Category == BanCategory.SecretsHoneypot && _options.HoneypotPaths.ZipBombOneIn > 0
+                && _random(_options.HoneypotPaths.ZipBombOneIn) == 0)
+            {
+                await ServeZipBombAsync(context, ip);
+                return true;
+            }
             Block(context, StatusCodes.Status403Forbidden, ip, "IP is banned until " + ban.ExpiresAt.ToString("u", CultureInfo.InvariantCulture) + " (" + ban.Reason + ")");
+            await WriteJsonAsync(context, NextReturnMessage());
             return true;
         }
 
-        private async Task BanAsync(string ip, string reason)
+        private async Task<bool> BanAsync(string ip, BanRecord record)
         {
             if (ip == null)
             {
-                return;
+                return false;
             }
             try
             {
-                await _bans.BanAsync(ip, reason, _options.HoneypotPaths.BanDuration, System.Threading.CancellationToken.None);
+                await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.BanDuration, CancellationToken.None);
+                return true;
             }
             catch (Exception ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Error("BotDefense ban store write failed for " + ip + " (" + reason + "); the IP is not banned.", ex));
+                IPBlacklistMiddleware.AddLog(LogMessage.Error("BotDefense ban store write failed for " + ip + " (" + record.Reason + "); the IP is not banned.", ex));
+                return false;
             }
         }
 
