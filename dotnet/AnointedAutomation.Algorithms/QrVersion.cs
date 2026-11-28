@@ -52,7 +52,7 @@ namespace AnointedAutomation.Algorithms.QrCode
         // Alignment pattern centre coordinates per version. [0] unused.
         private static readonly int[][] AlignmentCentres =
         {
-            null,
+            new int[] { },
             new int[] { },
             new int[] { 6, 18 },
             new int[] { 6, 22 },
@@ -68,7 +68,7 @@ namespace AnointedAutomation.Algorithms.QrCode
         // EC block layout indexed by [version][eccLevel]. eccLevel order: L=0, M=1, Q=2, H=3.
         private static readonly QrEcBlocks[][] Blocks =
         {
-            null, // version 0 unused
+            Array.Empty<QrEcBlocks>(), // version 0 unused
             new[] { B(7,1,19,0,0),  B(10,1,16,0,0), B(13,1,13,0,0), B(17,1,9,0,0) },   // v1
             new[] { B(10,1,34,0,0), B(16,1,28,0,0), B(22,1,22,0,0), B(28,1,16,0,0) },  // v2
             new[] { B(15,1,55,0,0), B(26,1,44,0,0), B(18,2,17,0,0), B(22,2,13,0,0) },  // v3

@@ -125,7 +125,10 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Encode_Null_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => QrEncoder.Encode(null));
+            // A dynamic null reaches the non-nullable parameter at run time, so the guard is exercised
+            // without the compiler seeing a null literal.
+            dynamic nullText = null;
+            Assert.Throws<ArgumentNullException>(() => QrEncoder.Encode(nullText));
         }
 
         [Fact]

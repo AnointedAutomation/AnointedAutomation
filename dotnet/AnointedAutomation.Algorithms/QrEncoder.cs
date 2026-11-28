@@ -23,10 +23,7 @@ namespace AnointedAutomation.Algorithms.QrCode
         /// <exception cref="ArgumentException">text does not fit any supported version.</exception>
         public static QrMatrix Encode(string text, QrErrorCorrectionLevel ecc = QrErrorCorrectionLevel.M)
         {
-            if (text == null)
-            {
-                throw new ArgumentNullException(nameof(text));
-            }
+            ArgumentNullException.ThrowIfNull(text);
             byte[] payload = Encoding.UTF8.GetBytes(text);
             int version = QrVersion.SmallestVersionFor(payload.Length, ecc);
             if (version < 0)

@@ -17,7 +17,7 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 
 ## Packages
 
-### AnointedAutomation.Algorithms 1.0.5
+### AnointedAutomation.Algorithms 1.1.0
 
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies, starting with a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection.
 

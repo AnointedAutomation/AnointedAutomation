@@ -72,6 +72,16 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging): renders a `QrMatrix` to SVG or PNG.
 
+## Release notes
+
+### 1.1.0: nullable reference types
+
+The package is now compiled with nullable reference types enabled, so consumers with nullable enabled see accurate annotations. No public signature changed:
+
+- `QrEncoder.Encode(string text, QrErrorCorrectionLevel ecc)`: `text` is non-nullable. A null `text` still throws `ArgumentNullException`, now through `ArgumentNullException.ThrowIfNull`.
+- `QrMatrix` members are unchanged and never return null.
+- Internal lookup tables no longer hold null placeholders for the unused version 0.
+
 ## License
 
 MIT. See [LICENSE](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE).
