@@ -17,7 +17,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         private const string Peer = "198.51.100.9";
         private const string UnbanUrl = "https://example.test/unban";
         private const string ExistingFirstJson = "{\"success\":false,\"message\":\"Thou shalt not covet thy neighbor's credentials. Banned.\",\"statusCode\":403}";
-        private const string LinkFirstJson = "{\"message\":\"Thou shalt not covet thy neighbor's credentials. Banned.\",\"unbanRequestUrl\":\"https://example.test/unban\",\"note\":\"You may file exactly one unban request.\"}";
+        private const string LinkFirstJson = "{\"success\":false,\"message\":\"Thou shalt not covet thy neighbor's credentials. Banned.\",\"statusCode\":403,\"unbanRequestUrl\":\"https://example.test/unban\",\"note\":\"You may file exactly one unban request.\"}";
 
         private sealed class NoCrawlers : ICrawlerVerifier
         {
@@ -101,7 +101,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             string body = BodyText(again);
             Assert.Contains("\"unbanRequestUrl\":\"" + UnbanUrl + "\"", body);
             Assert.Contains("\"note\":\"You may file exactly one unban request.\"", body);
-            Assert.DoesNotContain("\"success\"", body);
+            Assert.Contains("\"success\":false", body);
         }
 
         [Fact]
@@ -202,6 +202,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Throws<InvalidOperationException>(() => badUrl.Validate());
             BotDefenseOptions badPath = new BotDefenseOptions { Enabled = true, UnbanRequestPath = "unban" };
             Assert.Throws<InvalidOperationException>(() => badPath.Validate());
+            BotDefenseOptions rootPath = new BotDefenseOptions { Enabled = true, UnbanRequestPath = "/" };
+            Assert.Throws<InvalidOperationException>(() => rootPath.Validate());
             BotDefenseOptions badLink = new BotDefenseOptions { Enabled = true };
             badLink.UnbanLinkPaths.Add("api");
             Assert.Throws<InvalidOperationException>(() => badLink.Validate());

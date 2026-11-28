@@ -254,9 +254,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 
-        private static async Task WriteJsonAsync(HttpContext context, string message)
+        private static async Task WriteJsonAsync(HttpContext context, string message, string unbanRequestUrl = null)
         {
-            string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions) + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture) + "}";
+            string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions)
+                + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture);
+            if (unbanRequestUrl != null)
+            {
+                json += ",\"unbanRequestUrl\":" + System.Text.Json.JsonSerializer.Serialize(unbanRequestUrl, JsonOptions)
+                    + ",\"note\":" + System.Text.Json.JsonSerializer.Serialize(UnbanNote, JsonOptions);
+            }
+            json += "}";
             byte[] body = Encoding.UTF8.GetBytes(json);
             context.Response.ContentType = "application/json";
             context.Response.ContentLength = body.Length;
@@ -265,18 +272,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private async Task WriteBannedAsync(HttpContext context, string message)
         {
-            if (_options.UnbanRequestUrl == null || !WantsUnbanLink(context))
-            {
-                await WriteJsonAsync(context, message);
-                return;
-            }
-            string json = "{\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions)
-                + ",\"unbanRequestUrl\":" + System.Text.Json.JsonSerializer.Serialize(_options.UnbanRequestUrl, JsonOptions)
-                + ",\"note\":" + System.Text.Json.JsonSerializer.Serialize(UnbanNote, JsonOptions) + "}";
-            byte[] body = Encoding.UTF8.GetBytes(json);
-            context.Response.ContentType = "application/json";
-            context.Response.ContentLength = body.Length;
-            await context.Response.Body.WriteAsync(body, 0, body.Length, context.RequestAborted);
+            bool withLink = _options.UnbanRequestUrl != null && WantsUnbanLink(context);
+            await WriteJsonAsync(context, message, withLink ? _options.UnbanRequestUrl : null);
         }
 
         private bool WantsUnbanLink(HttpContext context)

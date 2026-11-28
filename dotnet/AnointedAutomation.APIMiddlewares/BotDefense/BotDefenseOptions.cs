@@ -278,14 +278,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
             ClientIp.BuildTrustedProxies();
-            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri unbanUri) && (unbanUri.Scheme == Uri.UriSchemeHttps || unbanUri.Scheme == Uri.UriSchemeHttp))
+            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
                 && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");
             }
-            if (UnbanRequestPath != null && !UnbanRequestPath.StartsWith("/", StringComparison.Ordinal))
+            if (UnbanRequestPath != null && (!UnbanRequestPath.StartsWith("/", StringComparison.Ordinal) || UnbanRequestPath.Trim('/').Length == 0))
             {
-                throw new InvalidOperationException("BotDefense UnbanRequestPath must start with \"/\".");
+                throw new InvalidOperationException("BotDefense UnbanRequestPath must start with \"/\" and must not be the site root.");
             }
             if (UnbanLinkPaths == null)
             {
