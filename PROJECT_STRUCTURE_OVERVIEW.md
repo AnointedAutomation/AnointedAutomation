@@ -43,11 +43,16 @@ The solution `dotnet/AnointedAutomation.sln` contains the following project orga
     Web Forms); tests target net10.0 everywhere and net48 on Windows
 13. **AnointedAutomation.Templates** (`dotnet/templates/AnointedAutomation.Templates/`) - `dotnet new`
     `anointed-razor` and `anointed-blazor` templates pinned to SSO and SSO.UI
+14. **AnointedAutomation.Voice** (`dotnet/AnointedAutomation.Voice/`) - open source TLS/TCP voice relay shared by
+    Anointed and Perilous (issue #534): token rooms, server-driven allowed sets, Opus forwarding, no recording.
+    Not packed, beside it: `AnointedAutomation.Voice.Host` (runnable server for Railway) and
+    `AnointedAutomation.Voice.LoadClient` (design 8.3 spike measurements)
 
 ### Test Projects
 All test projects are organized under a "Tests" solution folder:
 - **AnointedAutomation.Logging.Tests** (`dotnet/AnointedAutomation.Logging.Tests/`)
 - **AnointedAutomation.Memory.Tests** (`dotnet/AnointedAutomation.Memory.Tests/`)
+- **AnointedAutomation.Voice.Tests** (`dotnet/AnointedAutomation.Voice.Tests/`)
 - **AnointedAutomation.APIMiddlewares.Tests** (`dotnet/AnointedAutomation.APIMiddlewares.Tests/`)
 - **AnointedAutomation.Repository.Mongo.Tests** (`dotnet/AnointedAutomation.Repository.Mongo.Tests/`)
 - **AnointedAutomation.Concepts.Tests** (`dotnet/AnointedAutomation.Concepts.Tests/`)

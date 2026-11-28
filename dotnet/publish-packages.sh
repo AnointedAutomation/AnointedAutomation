@@ -58,6 +58,7 @@ declare -A PACKAGES=(
     ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
     ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
     ["AnointedAutomation.Memory/AnointedAutomation.Memory.csproj"]="anointedautomation.memory"
+    ["AnointedAutomation.Voice/AnointedAutomation.Voice.csproj"]="anointedautomation.voice"
     ["AnointedAutomation.APIMiddlewares/AnointedAutomation.APIMiddlewares.csproj"]="anointedautomation.apimiddlewares"
     ["AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"]="anointedautomation.repository.mongo"
     ["AnointedAutomation.Repository.MySql/AnointedAutomation.Repository.MySql.csproj"]="anointedautomation.repository.mysql"

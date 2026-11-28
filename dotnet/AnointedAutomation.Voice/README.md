@@ -1,0 +1,48 @@
+# AnointedAutomation.Voice
+
+Jesus is King ✝️
+
+An open source voice relay for games and chat apps: TLS over TCP (works where inbound UDP is not available, such as Railway), signed short-lived tokens, opaque rooms, server-driven "who may hear whom" sets, and Opus frame forwarding with bounded drop-oldest queues. The server never records, stores or logs audio; logs carry ids only.
+
+[![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Voice.svg)](https://www.nuget.org/packages/AnointedAutomation.Voice)
+
+## Installation
+
+```bash
+dotnet add package AnointedAutomation.Voice
+```
+
+- Target framework: `net10.0`
+- Dependencies: AnointedAutomation.Logging
+
+## How it fits together
+
+- **Host API** (your account service) checks eligibility, membership, bans and age gates, then mints a token with `VoiceTokenIssuer` (user id, opaque room id, 5 minute maximum lifetime, HMAC-SHA256).
+- **Voice client** connects with `VoiceClient.ConnectAsync`, sends Opus packets, receives `AudioOut` frames stamped with the sender id from the server.
+- **Control channel**: the host API connects with `VoiceControlClient` (shared secret) and sends `SetAllowed`, `ChangeAllowed`, `Mute`, `Unmute`, `Kick`, `Invalidate` and `CloseRoom`. Each command is applied before its ack returns.
+- **Authority by construction**: a frame goes only to listeners whose allowed set contains the speaker. No set means hear nothing. The client never chooses its user id, its room, mutes or who it hears.
+
+Room ids are opaque strings of 1 to 128 characters from `[A-Za-z0-9:_-.@]`, so one server can serve several products (for example `party:<id>`, `guild:<game>:<id>`, `prox:<server>:<scene>`, or a chat room slug).
+
+## Wire format
+
+Every frame is `[type: 1 byte][length: 2 bytes big endian][payload]`. See `VoiceFrameType` for the types. Audio payload is `[sequence: 4 bytes][Opus packet: 1 to 1275 bytes]`. The first frame must be `Hello` (token) or `ControlHello` (secret) within 5 seconds of connecting, including the TLS handshake.
+
+## Limits (VoiceServerOptions)
+
+Pre-auth 5 s, idle 30 s, write timeout 5 s, 64 frames per listener queue (drop oldest), 60 frames/s and 16 kB/s per sender, 16 connections per address, 5000 connections, 20000 rooms.
+
+## Running a server
+
+```csharp
+VoiceServerOptions options = new VoiceServerOptions();
+options.Port = 7000;
+using VoiceServer server = new VoiceServer(options, certificate, new VoiceTokenValidator(tokenSecret), controlSecret);
+server.Start();
+```
+
+A ready-to-run host (environment `PORT`, `VOICE_TCP_PORT`, `VOICE_TOKEN_SECRET`, `VOICE_CONTROL_SECRET`, `VOICE_TLS_CERT_PEM`, `VOICE_TLS_KEY_PEM`; `/health` and `/metrics` over HTTP) lives in [AnointedAutomation.Voice.Host](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.Host), and a load and latency spike client in [AnointedAutomation.Voice.LoadClient](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.LoadClient).
+
+## License
+
+MIT. No third-party code is included.
