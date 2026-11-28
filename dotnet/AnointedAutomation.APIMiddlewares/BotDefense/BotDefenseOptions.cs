@@ -59,8 +59,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// </summary>
         public List<string> Exclude { get; set; } = new List<string>();
 
-        /// <summary>Gets or sets how long a tripped IP stays banned.</summary>
+        /// <summary>Gets or sets how long a tripped IP stays banned. Ignored when <see cref="Permanent"/> is true.</summary>
         public TimeSpan BanDuration { get; set; } = TimeSpan.FromHours(24);
+
+        /// <summary>
+        /// Gets or sets whether a tripped IP is banned permanently. When true, <see cref="IBanStore.BanAsync"/> receives
+        /// <see cref="TimeSpan.MaxValue"/> (stores must treat it as never expiring) and <see cref="BanDuration"/> is not used.
+        /// </summary>
+        public bool Permanent { get; set; }
 
         /// <summary>Gets or sets the status code the bot sees on the honeypot request (a JSON body carries <see cref="FirstBanMessage"/>).</summary>
         public int ResponseStatus { get; set; } = 403;
@@ -219,6 +225,27 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public bool BlockWhenBanStoreFails { get; set; }
 
         /// <summary>
+        /// Gets or sets the URL of your self-service unban request page or endpoint (absolute http(s) URL, or a path starting with "/").
+        /// Null (the default) is off: banned responses are unchanged. When set, the 403 for a banned IP (the first ban and every return
+        /// visit) on a request whose path is under <see cref="UnbanLinkPaths"/> or whose Accept header asks for application/json carries
+        /// <c>{"message":...,"unbanRequestUrl":...,"note":...}</c>. The secrets zip bomb still wins its die roll.
+        /// </summary>
+        public string UnbanRequestUrl { get; set; }
+
+        /// <summary>
+        /// Gets or sets the path prefixes (by segment, case-insensitive, each starting with "/", for example "/api") whose banned
+        /// responses carry the <see cref="UnbanRequestUrl"/> body. Only used when <see cref="UnbanRequestUrl"/> is set.
+        /// </summary>
+        public List<string> UnbanLinkPaths { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Gets or sets the one exact path (starting with "/", case-insensitive) that a banned IP may still reach, so it can file its
+        /// unban request. Null (the default) is none. Ban enforcement and honeypot checks are skipped for that path; User-Agent and
+        /// rate-limit rules still apply.
+        /// </summary>
+        public string UnbanRequestPath { get; set; }
+
+        /// <summary>
         /// The crawlers allowed by default, verified by reverse DNS.
         /// </summary>
         /// <returns>A fresh list.</returns>
@@ -251,6 +278,26 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
             ClientIp.BuildTrustedProxies();
+            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri unbanUri) && (unbanUri.Scheme == Uri.UriSchemeHttps || unbanUri.Scheme == Uri.UriSchemeHttp))
+                && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");
+            }
+            if (UnbanRequestPath != null && !UnbanRequestPath.StartsWith("/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("BotDefense UnbanRequestPath must start with \"/\".");
+            }
+            if (UnbanLinkPaths == null)
+            {
+                throw new InvalidOperationException("BotDefense UnbanLinkPaths must not be null.");
+            }
+            foreach (string linkPath in UnbanLinkPaths)
+            {
+                if (string.IsNullOrWhiteSpace(linkPath) || !linkPath.StartsWith("/", StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException("BotDefense UnbanLinkPaths entries must start with \"/\".");
+                }
+            }
             foreach (string message in ResolveReturnMessages())
             {
                 if (string.IsNullOrWhiteSpace(message))
@@ -261,7 +308,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             if (HoneypotPaths.Enabled)
             {
                 new HoneypotMatcher(HoneypotPaths);
-                if (HoneypotPaths.BanDuration <= TimeSpan.Zero)
+                if (!HoneypotPaths.Permanent && HoneypotPaths.BanDuration <= TimeSpan.Zero)
                 {
                     throw new InvalidOperationException("BotDefense HoneypotPaths.BanDuration must be positive.");
                 }
