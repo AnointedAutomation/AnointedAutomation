@@ -150,6 +150,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             options.HoneypotPaths = honeypot;
             options.HoneypotPaths.Enabled = true;
             options.HoneypotPaths.ZipBombExpandedBytes = 1024 * 1024;
+            options.HoneypotPaths.ZipBombOneIn = 3;
             InMemoryBanStore bans = new InMemoryBanStore(() => DateTimeOffset.UtcNow);
             BotDefenseMiddleware middleware = new BotDefenseMiddleware(ctx => Task.CompletedTask, Options.Create(options), bans, new NoCrawlers(),
                 new FixedWindowRateLimiter(() => DateTimeOffset.UtcNow), max => 0);
