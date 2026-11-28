@@ -194,7 +194,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return null;
             }
-            string stem = FileStem(file);
+            string? stem = FileStem(file);
             return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
         }
 

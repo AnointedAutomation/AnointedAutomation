@@ -788,11 +788,8 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void LogMessageEventArgs_WithNullLog_Throws()
         {
-            // A dynamic null reaches the non-nullable parameter at run time, so the guard is exercised
-            // without the compiler seeing a null literal.
-            dynamic nullLog = null;
-
-            Assert.Throws<ArgumentNullException>(() => new LogMessageEventArgs(nullLog));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it.
+            Assert.Throws<ArgumentNullException>(() => new LogMessageEventArgs(null!));
         }
     }
 }

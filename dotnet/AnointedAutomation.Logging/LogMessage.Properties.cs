@@ -26,7 +26,7 @@ namespace AnointedAutomation.Optimization.Logging
         public static IDisposable Scope(params (string Key, object? Value)[] properties)
         {
             ArgumentNullException.ThrowIfNull(properties);
-            ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object>[])properties.Clone());
+            ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object?>[])properties.Clone());
             CurrentScope.Value = frame;
             return frame;
         }
@@ -133,7 +133,7 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 Add(merged, frame.Properties);
             }
-            if (hasCall)
+            if (callProperties != null)
             {
                 Add(merged, callProperties);
             }
