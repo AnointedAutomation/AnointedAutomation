@@ -12,15 +12,40 @@ namespace AnointedAutomation.Voice.Tests
 {
     internal sealed class FakeConnection : IVoiceConnection
     {
+        private readonly string _roomId;
+        private Action _onFirstRoomIdRead;
+
         public FakeConnection(string userId, string roomId)
         {
             UserId = userId;
-            RoomId = roomId;
+            _roomId = roomId;
+        }
+
+        /// <summary>
+        /// Runs once on the first RoomId read. VoiceRegistry.Admit reads RoomId after its invalidation check and before
+        /// Attach, so this forces an Invalidate into exactly that window, deterministically.
+        /// </summary>
+        public FakeConnection(string userId, string roomId, Action onFirstRoomIdRead) : this(userId, roomId)
+        {
+            _onFirstRoomIdRead = onFirstRoomIdRead;
         }
 
         public long ConnectionId { get; set; }
         public string UserId { get; }
-        public string RoomId { get; }
+
+        public string RoomId
+        {
+            get
+            {
+                Action hook = _onFirstRoomIdRead;
+                _onFirstRoomIdRead = null;
+                if (hook != null)
+                {
+                    hook();
+                }
+                return _roomId;
+            }
+        }
         public List<byte[]> Frames { get; } = new List<byte[]>();
         public VoiceCloseReason ClosedWith { get; private set; }
 
@@ -546,10 +571,34 @@ namespace AnointedAutomation.Voice.Tests
             Assert.NotNull(registry.Admit(a, 1000, out reason));
             Assert.Equal(VoiceControlStatus.Ok, registry.Apply(VoiceControlCommand.Invalidate("a"), 1010));
             Assert.Equal(VoiceCloseReason.Invalidated, a.ClosedWith);
-            Assert.Equal(0, registry.FindRoom("party:1").MemberCount);
+            Assert.Null(registry.FindRoom("party:1"));
+            Assert.Equal(0, registry.RoomCount);
             Assert.Null(registry.Admit(new FakeConnection("a", "party:1"), 1005, out reason));
             Assert.Equal(VoiceCloseReason.Invalidated, reason);
             Assert.NotNull(registry.Admit(new FakeConnection("a", "party:1"), 1011, out reason));
+        }
+
+        [Fact]
+        public void InvalidateBetweenCheckAndAttach_StillRejectsAndCloses()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            VoiceCloseReason reason;
+            Assert.NotNull(registry.Admit(new FakeConnection("other", "party:race"), 1000, out reason));
+            FakeConnection racer = new FakeConnection("racer", "party:race", () => registry.Invalidate("racer", 1010));
+            Assert.Null(registry.Admit(racer, 1000, out reason));
+            Assert.Equal(VoiceCloseReason.Invalidated, reason);
+            Assert.Equal(1, registry.FindRoom("party:race").MemberCount);
+        }
+
+        [Fact]
+        public void InvalidateBetweenCheckAndAttach_EvictsRoomItCreated()
+        {
+            VoiceRegistry registry = NewRegistry(10);
+            VoiceCloseReason reason;
+            FakeConnection racer = new FakeConnection("solo", "party:solo", () => registry.Invalidate("solo", 1010));
+            Assert.Null(registry.Admit(racer, 1000, out reason));
+            Assert.Equal(VoiceCloseReason.Invalidated, reason);
+            Assert.Equal(0, registry.RoomCount);
         }
 
         [Fact]

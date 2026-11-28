@@ -121,6 +121,21 @@ namespace AnointedAutomation.Voice
                     // Evicted between lookup and attach; the dictionary entry is already gone, so resolve again.
                     continue;
                 }
+                // Invalidate writes its timestamp before it scans rooms. Re-checking after Attach closes the window between
+                // the first check and Attach: either that scan saw this member and removed it, or this check sees the time.
+                if (IsInvalidated(connection.UserId, issuedAtUnixSeconds))
+                {
+                    if (room.Detach(connection, _clock()))
+                    {
+                        EvictIfEmpty(room, long.MaxValue);
+                    }
+                    if (previous != null && !object.ReferenceEquals(previous, connection))
+                    {
+                        previous.Close(VoiceCloseReason.Invalidated);
+                    }
+                    rejectReason = VoiceCloseReason.Invalidated;
+                    return null;
+                }
                 if (previous != null && !object.ReferenceEquals(previous, connection))
                 {
                     previous.Close(VoiceCloseReason.Replaced);
