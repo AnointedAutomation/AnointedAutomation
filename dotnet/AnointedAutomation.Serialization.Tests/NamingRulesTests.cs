@@ -15,7 +15,7 @@ namespace AnointedAutomation.Serialization.Tests
 {
     public class NamingRulesTests
     {
-        public static readonly string[] Names =
+        public static readonly string?[] Names =
         {
             null, "", "a", "A", "_", "_id", "Id", "id", "ID", "URL", "URLValue", "UrlValue", "urlValue", "IOStream",
             "HTTPServerURL", "XMLHttpRequest", "ABC123Def", "Line2", "Address1", "address1", "A1", "a1", "1st", "123",
@@ -25,11 +25,11 @@ namespace AnointedAutomation.Serialization.Tests
             "IsPrivateEmail", "has Space", "Has-Dash", "Δelta", "ÉCOLE", "TaxID2023Value",
         };
 
-        public static IEnumerable<object[]> NameData()
+        public static IEnumerable<object?[]> NameData()
         {
-            foreach (string name in Names)
+            foreach (string? name in Names)
             {
-                yield return new object[] { name };
+                yield return new object?[] { name };
             }
         }
 
@@ -147,8 +147,11 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.True(NamingRules.IsCamelMember(typeof(SomeStruct), typeof(string)));
             Assert.False(NamingRules.IsCamelMember(typeof(SomeClass), typeof(string)));
             Assert.False(NamingRules.IsCamelMember(typeof(SomeClass), typeof(List<int>)));
-            Assert.Throws<ArgumentNullException>(() => NamingRules.IsCamelMember(null, typeof(int)));
-            Assert.Throws<ArgumentNullException>(() => NamingRules.IsCamelMember(typeof(int), null));
+            // The nulls are deliberate: the test proves the non-nullable parameters reject them. A dynamic local
+            // carries each one to the call without a null literal.
+            dynamic? nullType = null;
+            Assert.Throws<ArgumentNullException>(() => NamingRules.IsCamelMember(nullType, typeof(int)));
+            Assert.Throws<ArgumentNullException>(() => NamingRules.IsCamelMember(typeof(int), nullType));
         }
 
         [Theory]

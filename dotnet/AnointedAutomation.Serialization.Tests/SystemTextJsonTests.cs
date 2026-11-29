@@ -17,18 +17,18 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class Widget
     {
-        public string Name { get; set; }
+        public string? Name { get; set; }
         public int Count { get; set; }
         public long? OrderId { get; set; }
         public Color Shade { get; set; }
         public DateTime CreatedAt { get; set; }
-        public List<string> Tags { get; set; }
+        public List<string>? Tags { get; set; }
         public Point Origin { get; set; }
 
         [JsonPropertyName("custom_name")]
-        public string Custom { get; set; }
+        public string? Custom { get; set; }
 
-        public string URLValue { get; set; }
+        public string? URLValue { get; set; }
         public int IDNumber { get; set; }
     }
 
@@ -40,9 +40,9 @@ namespace AnointedAutomation.Serialization.Tests
 
     public class SnakeDto
     {
-        public string FirstName { get; set; }
+        public string? FirstName { get; set; }
         public long? OrderId { get; set; }
-        public string Missing { get; set; }
+        public string? Missing { get; set; }
     }
 
     public class SystemTextJsonTests
@@ -91,7 +91,8 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.NotSame(a.TypeInfoResolver, b.TypeInfoResolver);
             Assert.Equal(JsonSerializer.Serialize(Sample(), JsonCasingConvention.Options), JsonSerializer.Serialize(Sample(), a));
 
-            Widget read = JsonSerializer.Deserialize<Widget>("{\"count\":\"12\",\"orderId\":\"99\"}", a);
+            Widget? read = JsonSerializer.Deserialize<Widget>("{\"count\":\"12\",\"orderId\":\"99\"}", a);
+            Assert.NotNull(read);
             Assert.Equal(12, read.Count);
             Assert.Equal(99L, read.OrderId);
         }
@@ -103,7 +104,9 @@ namespace AnointedAutomation.Serialization.Tests
             JsonSerializerOptions o = new JsonSerializerOptions();
             AnointedJson.ConfigureApi(o);
             Assert.Contains("\"count\":2", JsonSerializer.Serialize(Sample(), o));
-            Assert.Throws<ArgumentNullException>(() => AnointedJson.ConfigureApi(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it.
+            dynamic? nullOptions = null;
+            Assert.Throws<ArgumentNullException>(() => { AnointedJson.ConfigureApi(nullOptions); });
         }
 
         [Theory]
@@ -172,11 +175,14 @@ namespace AnointedAutomation.Serialization.Tests
         [Fact]
         public void Presets_SnakeCase_RoundTrips()
         {
-            SnakeDto dto = JsonSerializer.Deserialize<SnakeDto>("{\"FIRST_NAME\":\"a\",\"order_id\":5}", JsonPresets.SnakeCase);
+            SnakeDto? dto = JsonSerializer.Deserialize<SnakeDto>("{\"FIRST_NAME\":\"a\",\"order_id\":5}", JsonPresets.SnakeCase);
+            Assert.NotNull(dto);
             Assert.Equal("a", dto.FirstName);
             Assert.Equal(5L, dto.OrderId);
             Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<SnakeDto>("{\"order_id\":\"5\"}", JsonPresets.SnakeCase));
-            Assert.Equal(5L, JsonSerializer.Deserialize<SnakeDto>("{\"order_id\":\"5\"}", JsonPresets.SnakeCaseLenient).OrderId);
+            SnakeDto? lenient = JsonSerializer.Deserialize<SnakeDto>("{\"order_id\":\"5\"}", JsonPresets.SnakeCaseLenient);
+            Assert.NotNull(lenient);
+            Assert.Equal(5L, lenient.OrderId);
             Assert.Equal("{\"first_name\":\"a\",\"order_id\":null,\"missing\":null}",
                 JsonSerializer.Serialize(new SnakeDto { FirstName = "a" }, JsonPresets.SnakeCaseWriteNulls));
             Assert.Equal("{\"FirstName\":\"a\"}", JsonSerializer.Serialize(new SnakeDto { FirstName = "a" }, JsonPresets.IgnoreNulls));

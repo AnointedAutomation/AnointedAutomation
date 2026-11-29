@@ -31,7 +31,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
             if (IsInvalidDate(reader, objectType))
             {
@@ -52,7 +52,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             throw new NotImplementedException($"Unnecessary because {nameof(CanWrite)} is false.");
         }

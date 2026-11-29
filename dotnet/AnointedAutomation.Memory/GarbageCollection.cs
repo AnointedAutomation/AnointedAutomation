@@ -33,7 +33,7 @@ namespace AnointedAutomation.Optimization.Memory
         /// Performs garbage collection and attempts to optimize memory usage.
         /// </summary>
         /// <param name="state">An optional state object (unused).</param>
-        public void PerformGarbageCollection(object state)
+        public void PerformGarbageCollection(object? state)
         {
             // Perform garbage collection
             GC.Collect();

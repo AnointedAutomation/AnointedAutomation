@@ -81,7 +81,7 @@ namespace AnointedAutomation.Serialization.SystemTextJson
 
         private static bool HasExplicitName(JsonPropertyInfo property)
         {
-            ICustomAttributeProvider provider = property.AttributeProvider;
+            ICustomAttributeProvider? provider = property.AttributeProvider;
             return provider != null
                 && provider.GetCustomAttributes(typeof(JsonPropertyNameAttribute), inherit: true).Length > 0;
         }

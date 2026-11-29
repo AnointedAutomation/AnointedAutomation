@@ -33,13 +33,13 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
-            Type nullableUnderlying = Nullable.GetUnderlyingType(objectType);
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
             bool isNullable = nullableUnderlying != null;
             Type enumType = nullableUnderlying ?? objectType;
 
-            object parsed = TryRead(reader, enumType);
+            object? parsed = TryRead(reader, enumType);
             if (parsed != null)
             {
                 return parsed;
@@ -49,7 +49,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             if (value == null)
             {
@@ -61,7 +61,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <summary>The value parsed from <paramref name="text"/> per the read rules, or null when unknown.</summary>
-        public static object Parse(Type enumType, string text)
+        public static object? Parse(Type enumType, string? text)
         {
             if (enumType == null)
             {
@@ -74,12 +74,12 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
 
             EnumMap map = Maps.GetOrAdd(enumType, BuildMap);
-            if (map.ByMember.TryGetValue(text, out object byMember))
+            if (map.ByMember.TryGetValue(text, out object? byMember))
             {
                 return byMember;
             }
 
-            if (map.ByName.TryGetValue(text, out object byName))
+            if (map.ByName.TryGetValue(text, out object? byName))
             {
                 return byName;
             }
@@ -88,9 +88,9 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <summary>Typed <see cref="Parse(Type, string)"/>: the value, or null when unknown.</summary>
-        public static T? Parse<T>(string text) where T : struct, Enum
+        public static T? Parse<T>(string? text) where T : struct, Enum
         {
-            object parsed = Parse(typeof(T), text);
+            object? parsed = Parse(typeof(T), text);
             return parsed == null ? (T?)null : (T)parsed;
         }
 
@@ -103,7 +103,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
 
             EnumMap map = Maps.GetOrAdd(value.GetType(), BuildMap);
-            if (map.ToWire.TryGetValue(value, out string wire))
+            if (map.ToWire.TryGetValue(value, out string? wire))
             {
                 return wire;
             }
@@ -111,12 +111,12 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             return value.ToString();
         }
 
-        private static object TryRead(JsonReader reader, Type enumType)
+        private static object? TryRead(JsonReader reader, Type enumType)
         {
             switch (reader.TokenType)
             {
                 case JsonToken.String:
-                    return Parse(enumType, (string)reader.Value);
+                    return Parse(enumType, (string?)reader.Value);
                 case JsonToken.Integer:
                     object number = Enum.ToObject(enumType, Convert.ToInt64(reader.Value, System.Globalization.CultureInfo.InvariantCulture));
                     return Enum.IsDefined(enumType, number) ? number : null;
@@ -130,8 +130,8 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             EnumMap map = new EnumMap();
             foreach (FieldInfo field in enumType.GetFields(BindingFlags.Public | BindingFlags.Static))
             {
-                object value = field.GetValue(null);
-                EnumMemberAttribute member = field.GetCustomAttribute<EnumMemberAttribute>();
+                object value = field.GetValue(null) ?? throw new InvalidOperationException($"Enum field {enumType.FullName}.{field.Name} has no value.");
+                EnumMemberAttribute? member = field.GetCustomAttribute<EnumMemberAttribute>();
                 if (member != null && member.Value != null)
                 {
                     map.ByMember.TryAdd(member.Value, value);

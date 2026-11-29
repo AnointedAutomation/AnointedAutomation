@@ -65,6 +65,10 @@ Keep a reference to the `Timer` for as long as it should run.
 - Best suited to the moment right after a large, short lived allocation spike.
 - Measure before and after (for example with `GC.GetTotalMemory` or `dotnet-counters`) to confirm it helps your workload.
 
+## Nullable reference types (2.0.0)
+
+The package is compiled with nullable reference types enabled. `GarbageCollection.PerformGarbageCollection(object? state)` now declares its unused timer state as nullable (a `TimerCallback` passes null). Nothing else changes; consumers with nullable enabled see no new warnings unless they passed null explicitly before.
+
 ## Related packages
 
 - [AnointedAutomation.APIMiddlewares](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares): ASP.NET Core middlewares that depend on this package.
