@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Shopify.Bulk;
 using AnointedAutomation.Shopify.GraphQL;
 using AnointedAutomation.Shopify.Tests.GraphQL;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Shopify.Tests.Bulk
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             public List<TimeSpan> Waits { get; } = new List<TimeSpan>();
             public TimeSpan MaxWait { get; set; } = TimeSpan.FromHours(1);
 
-            public ShopifyBulkOperationRunner Runner() => new ShopifyBulkOperationRunner(H.Client(), new HttpClient(Files), H.Logger,
+            public ShopifyBulkOperationRunner Runner() => new ShopifyBulkOperationRunner(H.Client(), new HttpClient(Files),
                 new ShopifyBulkOperationRunnerOptions
                 {
                     PollInterval = TimeSpan.FromSeconds(1),
@@ -97,7 +97,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.False(op.IsCompleted);
             Assert.True(op.IsTerminal);
             Assert.Equal("https://files.example/partial", op.ResultUrl);
-            Assert.Contains(r.H.Logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains(status, StringComparison.Ordinal));
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.message).Contains(status, StringComparison.Ordinal));
         }
 
         [Fact]
@@ -120,7 +120,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 r.H.Handler.Json(HttpStatusCode.OK, Busy);
             }
             await Assert.ThrowsAsync<TimeoutException>(() => r.Runner().StartQueryAsync("{ shop { id } }", CancellationToken.None));
-            Assert.Contains(r.H.Logger.Entries, e => e.Level == LogLevel.Error);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error);
         }
 
         [Fact]
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 .Json(HttpStatusCode.OK, Node("COMPLETED", url: "https://f/x"));
             ShopifyBulkOperation op = await r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None);
             Assert.True(op.IsCompleted);
-            Assert.Contains(r.H.Logger.Entries, e => e.Level == LogLevel.Warning && e.Exception is ShopifyGraphQlException);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && e.exceptionType == typeof(ShopifyGraphQlException).FullName);
         }
 
         [Fact]
@@ -166,7 +166,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.Contains("ACCESS_DENIED", ex.Reason, StringComparison.Ordinal);
             Assert.Single(r.H.Handler.Requests);
             Assert.Single(r.Waits);
-            Assert.Contains(r.H.Logger.Entries, e => e.Level == LogLevel.Error && e.Exception == ex);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == ex.GetType().FullName);
         }
 
         [Fact]
@@ -202,7 +202,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 r.H.Handler.Json(HttpStatusCode.OK, Node("RUNNING"));
             }
             await Assert.ThrowsAsync<TimeoutException>(() => r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None));
-            Assert.Contains(r.H.Logger.Entries, e => e.Level == LogLevel.Error && e.Exception is TimeoutException);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == typeof(TimeoutException).FullName);
         }
 
         [Fact]
@@ -253,7 +253,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 + "\"parameters\":[{\"name\":\"key\",\"value\":\"k\"}]}],\"userErrors\":[]}}}");
             r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("denied") });
             await Assert.ThrowsAsync<HttpRequestException>(() => r.Runner().UploadJsonlAsync(new MemoryStream(new byte[] { 1 }), "a.jsonl", CancellationToken.None));
-            Assert.Contains(r.H.Logger.Entries, e => e.Level == LogLevel.Error && e.Exception is HttpRequestException);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == typeof(HttpRequestException).FullName);
         }
 
         [Fact]
@@ -275,7 +275,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 {
                 }
             });
-            Assert.Contains(r.H.Logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("line 2", StringComparison.Ordinal));
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.message).Contains("line 2", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -309,9 +309,9 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         public void Options_Validated()
         {
             Harness h = new Harness();
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ShopifyBulkOperationRunner(h.Client(), new HttpClient(), h.Logger,
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ShopifyBulkOperationRunner(h.Client(), new HttpClient(),
                 new ShopifyBulkOperationRunnerOptions { PollInterval = TimeSpan.Zero, MaxPollInterval = TimeSpan.FromSeconds(1), MaxWait = TimeSpan.FromSeconds(1), Delay = (d, t) => Task.CompletedTask, Clock = h.Clock }));
-            Assert.NotNull(new ShopifyBulkOperationRunner(h.Client(), new HttpClient(), h.Logger));
+            Assert.NotNull(new ShopifyBulkOperationRunner(h.Client(), new HttpClient()));
         }
 
         [Fact]

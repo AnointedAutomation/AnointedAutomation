@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
 using AnointedAutomation.Shopify.Tests.GraphQL;
 using AnointedAutomation.Shopify.Webhooks;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Shopify.Tests.Webhooks
@@ -122,7 +122,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionCreate\":{\"webhookSubscription\":{\"id\":\"10\",\"topic\":\"PRODUCTS_UPDATE\",\"uri\":\"u\"},\"userErrors\":[]}}}")
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionCreate\":{\"webhookSubscription\":null,\"userErrors\":[{\"field\":[\"topic\"],\"message\":\"Access denied for topic\"}]}}}")
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionDelete\":{\"deletedWebhookSubscriptionId\":\"9\",\"userErrors\":[]}}}");
-            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client(), h.Logger);
+            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client());
 
             IReadOnlyList<ShopifyWebhookOutcome> outcomes = await registrar.SyncAsync(new[]
             {
@@ -141,7 +141,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             JsonElement sub = create.RootElement.GetProperty("variables").GetProperty("webhookSubscription");
             Assert.Equal(Prefix + "products", sub.GetProperty("uri").GetString());
             Assert.Equal("JSON", sub.GetProperty("format").GetString());
-            Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Error && e.Exception is ShopifyGraphQlException);
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == typeof(ShopifyGraphQlException).FullName);
         }
 
         [Theory]
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK,
                 "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[" + node + "],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}");
-            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client(), h.Logger);
+            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client());
 
             InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => registrar.ListAsync(CancellationToken.None));
 
@@ -167,7 +167,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             h.Handler
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}")
                 .Json(HttpStatusCode.BadGateway, "{}");
-            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client(), h.Logger);
+            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client());
 
             IReadOnlyList<ShopifyWebhookOutcome> outcomes = await registrar.SyncAsync(new[] { new ShopifyWebhookTarget("ORDERS_PAID", Prefix + "paid") },
                 Prefix, CancellationToken.None);
@@ -183,7 +183,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             h.Handler
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}")
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionCreate\":{\"webhookSubscription\":null,\"userErrors\":[]}}}");
-            IReadOnlyList<ShopifyWebhookOutcome> outcomes = await new ShopifyWebhookRegistrar(h.Client(), h.Logger)
+            IReadOnlyList<ShopifyWebhookOutcome> outcomes = await new ShopifyWebhookRegistrar(h.Client())
                 .SyncAsync(new[] { new ShopifyWebhookTarget("ORDERS_PAID", Prefix + "paid") }, Prefix, CancellationToken.None);
             ShopifyWebhookOutcome o = Assert.Single(outcomes);
             Assert.Equal(ShopifyWebhookChange.Failed, o.Change);
@@ -198,7 +198,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             h.Handler
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[{\"id\":\"7\",\"topic\":\"SHOP_UPDATE\",\"uri\":\"" + Prefix + "shop\"}],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}")
                 .Json(HttpStatusCode.OK, "{\"data\":{\"webhookSubscriptionDelete\":{\"deletedWebhookSubscriptionId\":null,\"userErrors\":[{\"field\":[\"id\"],\"message\":\"Not found\"}]}}}");
-            IReadOnlyList<ShopifyWebhookOutcome> outcomes = await new ShopifyWebhookRegistrar(h.Client(), h.Logger)
+            IReadOnlyList<ShopifyWebhookOutcome> outcomes = await new ShopifyWebhookRegistrar(h.Client())
                 .SyncAsync(new ShopifyWebhookTarget[0], Prefix, CancellationToken.None);
             ShopifyWebhookOutcome o = Assert.Single(outcomes);
             Assert.Equal(ShopifyWebhookChange.Failed, o.Change);
@@ -210,7 +210,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
         {
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, Bodies.AccessDenied);
-            await Assert.ThrowsAsync<ShopifyGraphQlException>(() => new ShopifyWebhookRegistrar(h.Client(), h.Logger)
+            await Assert.ThrowsAsync<ShopifyGraphQlException>(() => new ShopifyWebhookRegistrar(h.Client())
                 .SyncAsync(new[] { new ShopifyWebhookTarget("ORDERS_PAID", Prefix + "paid") }, Prefix, CancellationToken.None));
             Assert.Single(h.Handler.Requests);
         }
@@ -222,7 +222,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             // carries it to the call without a null literal.
             dynamic? nullArg = null;
             Harness h = new Harness();
-            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client(), h.Logger);
+            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client());
             await Assert.ThrowsAsync<ArgumentException>(() => registrar.DeleteAsync(" ", CancellationToken.None));
             await Assert.ThrowsAsync<ArgumentNullException>(() => registrar.CreateAsync(nullArg, CancellationToken.None));
         }
