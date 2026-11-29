@@ -226,6 +226,24 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             Assert.Equal(new[] { "#1" }, names);
         }
 
+        [Fact]
+        public async Task Enumerate_NullNode_ThrowsNamingTheConnection()
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"products\":{\"nodes\":[null],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}");
+            ShopifyGraphQlClient client = h.Client();
+
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            {
+                await foreach (ShopifyProduct _ in ShopifyCatalogOperations.EnumerateProductsAsync(client, null, 10, CancellationToken.None))
+                {
+                }
+            });
+
+            Assert.Contains("products", ex.Message);
+            Assert.Contains("null node", ex.Message);
+        }
+
         internal static string Fixture(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "graphql", name));
     }
 

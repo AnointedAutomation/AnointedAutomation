@@ -144,6 +144,22 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Error && e.Exception is ShopifyGraphQlException);
         }
 
+        [Theory]
+        [InlineData("id", "{\"topic\":\"ORDERS_CREATE\",\"uri\":\"u\"}")]
+        [InlineData("topic", "{\"id\":\"1\",\"uri\":\"u\"}")]
+        [InlineData("uri", "{\"id\":\"1\",\"topic\":\"ORDERS_CREATE\"}")]
+        public async Task List_SubscriptionMissingAField_ThrowsNamingTheField(string field, string node)
+        {
+            Harness h = new Harness();
+            h.Handler.Json(HttpStatusCode.OK,
+                "{\"data\":{\"webhookSubscriptions\":{\"nodes\":[" + node + "],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":null}}}}");
+            ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client(), h.Logger);
+
+            InvalidOperationException ex = await Assert.ThrowsAsync<InvalidOperationException>(() => registrar.ListAsync(CancellationToken.None));
+
+            Assert.Contains("has no " + field + ".", ex.Message);
+        }
+
         [Fact]
         public async Task Sync_CreateOutcomeUnknown_IsFailedAndNotResent()
         {
