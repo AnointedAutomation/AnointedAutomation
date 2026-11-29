@@ -1,5 +1,13 @@
 # Changelog: AnointedAutomation.Objects
 
+## 4.1.0 (additive)
+
+- `User.PendingFriendRequests` (`List<string>`): friend ids of users who sent this user a friend request that is not yet
+  accepted or declined. Declared right after `Friends`.
+- New `User` full constructor overload that also takes `pendingFriendRequests` (after `friends`). The previous 25-parameter
+  constructor is kept unchanged in signature and now initialises `PendingFriendRequests` to an empty list. No existing
+  constructor signature changed.
+
 ## 4.0.0 (breaking)
 
 BREAKING: the untyped `ResponseData.Links` key `Online Shopping` is renamed `Shopping`. Any code that reads
