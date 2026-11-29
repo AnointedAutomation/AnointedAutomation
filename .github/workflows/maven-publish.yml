@@ -46,11 +46,17 @@ jobs:
           set -euo pipefail
           version="$(tr -d '[:space:]' < VERSION)"
           url="https://repo1.maven.org/maven2/com/anointedautomation/anointedsso/${version}/anointedsso-${version}.pom"
-          if curl -sfI "$url" >/dev/null; then
+          # 200 = this exact version is on Central (skip), 404 = it is not (publish), anything else = the check
+          # failed: publish anyway; Central refuses a duplicate version itself.
+          status="$(curl -s --max-time 30 -o /dev/null -I -w '%{http_code}' "$url" || true)"
+          if [ "$status" = "200" ]; then
             echo "anointedsso ${version} is already on Maven Central - nothing to publish"
             echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
+          elif [ "$status" = "404" ]; then
             echo "anointedsso ${version} is not on Maven Central - publishing"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Maven Central existence check for anointedsso ${version} failed (HTTP status '${status}'); publishing anyway, Central's duplicate refusal is the backstop"
             echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 

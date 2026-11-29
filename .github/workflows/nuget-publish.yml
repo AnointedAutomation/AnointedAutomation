@@ -54,6 +54,8 @@ jobs:
         run: |
           echo "Checking for version changes..."
           PACKAGES_TO_PUBLISH=""
+          # Lowercase file names of the packages selected for publishing; the push step pushes nothing else.
+          : > "$RUNNER_TEMP/selected-nupkgs.txt"
 
           # Define packages to check
           declare -A PACKAGES=(
@@ -92,21 +94,26 @@ jobs:
               continue
             fi
             
-            # Get the latest version from NuGet.org
-            echo "Checking NuGet.org for $PACKAGE_NAME..."
-            NUGET_VERSION=$(curl -s "https://api.nuget.org/v3-flatcontainer/$PACKAGE_NAME/index.json" | grep -o '"[^"]*"' | sed 's/"//g' | sort -V | tail -n 1)
-            
-            echo "  Local version: $LOCAL_VERSION"
-            echo "  NuGet version: $NUGET_VERSION"
-            
-            # Compare versions
-            if [ "$LOCAL_VERSION" != "$NUGET_VERSION" ]; then
-              echo "  Version changed - will pack and publish"
-              dotnet pack "$PROJECT_PATH" --configuration Release --no-build --output ./nupkgs
-              PACKAGES_TO_PUBLISH="$PACKAGES_TO_PUBLISH $PROJECT_PATH"
+            # Ask NuGet.org whether this EXACT id and version already exists (flat container, lowercase id and version).
+            # 200 = already there (skip), 404 = not there (publish), anything else = the check failed, so publish anyway
+            # and let `dotnet nuget push --skip-duplicate` be the registry's own duplicate refusal.
+            ID_LOWER=$(printf '%s' "$PACKAGE_NAME" | tr '[:upper:]' '[:lower:]')
+            VERSION_LOWER=$(printf '%s' "$LOCAL_VERSION" | tr '[:upper:]' '[:lower:]')
+            echo "Checking NuGet.org for $ID_LOWER $VERSION_LOWER..."
+            STATUS=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' "https://api.nuget.org/v3-flatcontainer/$ID_LOWER/$VERSION_LOWER/$ID_LOWER.$VERSION_LOWER.nupkg" || true)
+
+            if [ "$STATUS" = "200" ]; then
+              echo "  $ID_LOWER $VERSION_LOWER already on NuGet.org - skipping"
+              echo ""
+              continue
+            elif [ "$STATUS" = "404" ]; then
+              echo "  $ID_LOWER $VERSION_LOWER is not on NuGet.org - will pack and publish"
             else
-              echo "  Version unchanged - skipping"
+              echo "::warning::NuGet.org existence check for $ID_LOWER $VERSION_LOWER failed (HTTP status '$STATUS'); publishing anyway, NuGet's --skip-duplicate is the backstop"
             fi
+            dotnet pack "$PROJECT_PATH" --configuration Release --no-build --output ./nupkgs
+            PACKAGES_TO_PUBLISH="$PACKAGES_TO_PUBLISH $PROJECT_PATH"
+            echo "$ID_LOWER.$VERSION_LOWER.nupkg" >> "$RUNNER_TEMP/selected-nupkgs.txt"
             echo ""
           done
 
@@ -144,6 +151,12 @@ jobs:
           done
           for package in $ORDERED; do
             if [ -f "$package" ]; then
+              # Push only packages the check step selected (name and version not already on NuGet.org).
+              lower_name=$(basename "$package" | tr '[:upper:]' '[:lower:]')
+              if ! grep -Fxq "$lower_name" "$RUNNER_TEMP/selected-nupkgs.txt"; then
+                echo "$package was not selected for publishing - not pushing"
+                continue
+              fi
               echo "Publishing $package..."
               dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate || {
                 echo "Failed to publish $package"
@@ -151,6 +164,19 @@ jobs:
               }
             fi
           done
+
+          # Every selected package must have been found and pushed; a selected name with no packed file means the
+          # map in the check step and the project's PackageId disagree, which must fail loudly, not skip silently.
+          while IFS= read -r selected; do
+            found=false
+            for package in $ORDERED; do
+              if [ "$(basename "$package" | tr '[:upper:]' '[:lower:]')" = "$selected" ]; then found=true; fi
+            done
+            if [ "$found" != "true" ]; then
+              echo "::error::Selected package $selected was not produced by dotnet pack"
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/selected-nupkgs.txt"
 
       - name: Upload packages as artifacts
         if: steps.check-pack.outputs.has_packages == 'true'
