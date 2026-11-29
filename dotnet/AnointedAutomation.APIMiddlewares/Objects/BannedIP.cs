@@ -58,5 +58,9 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// Gets or sets the reason for banning the IP.
         /// </summary>
         public string Reason { get; set; }
+        /// <summary>
+        /// Gets or sets when the ban ends. Null means the ban is permanent.
+        /// </summary>
+        public System.DateTimeOffset? ExpiresAt { get; set; }
     }
 }
