@@ -1,15 +1,22 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
 using System;
 using System.Net;
+using System.Net.Sockets;
+using AnointedAutomation.APIMiddleware.Utility;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Http;
 
 namespace AnointedAutomation.APIMiddleware.Security
 {
     /// <summary>
-    /// Resolves the client IP, trusting forwarded headers only from trusted proxies.
+    /// Resolves the client IP, trusting forwarded headers only from trusted proxies, or, when a client IP header is
+    /// named (see <see cref="ClientIpHeaderSetting"/>), reading only that header.
     /// </summary>
     public static class ClientIpResolver
     {
+        /// <summary>One "client IP header missing or malformed" warning per 5 minutes, with the count of the ones held back.</summary>
+        internal static readonly WindowLogGate HeaderProblemThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
+
         /// <summary>Gets Cloudflare's edge ranges as shipped with the package, the only peers whose CF-Connecting-IP is used by default.</summary>
         public static IpNetworkList CloudflareEdge { get; } = IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(IpProviderPresets.Cloudflare));
 
@@ -41,6 +48,28 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="ArgumentNullException">Thrown when CF-Connecting-IP is honored and <paramref name="cloudflareRanges"/> is null.</exception>
         public static IPAddress Resolve(HttpContext context, IpNetworkList trustedProxies, bool honorCfConnectingIp, IpNetworkList cloudflareRanges)
         {
+            return Resolve(context, trustedProxies, honorCfConnectingIp, cloudflareRanges, ClientIpHeaderSetting.Current);
+        }
+
+        /// <summary>
+        /// Resolves the client IP. With <paramref name="clientIpHeader"/> set, that header is the answer (see
+        /// <see cref="ClientIpHeaderSetting"/>): <c>X-Forwarded-For</c>, <c>CF-Connecting-IP</c> and the trusted proxy list are
+        /// not used. A missing or malformed header logs a throttled Warning and the socket peer is returned. With it null
+        /// or empty this behaves as the overload without a header.
+        /// </summary>
+        /// <param name="context">The request.</param>
+        /// <param name="trustedProxies">The trusted proxies.</param>
+        /// <param name="honorCfConnectingIp">Whether CF-Connecting-IP may be used.</param>
+        /// <param name="cloudflareRanges">The Cloudflare edge ranges (for example a refreshed list).</param>
+        /// <param name="clientIpHeader">The header the host's edge overwrites with the client address, or null.</param>
+        /// <returns>The client IP, or null when the request has no usable address.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when CF-Connecting-IP is honored and <paramref name="cloudflareRanges"/> is null.</exception>
+        public static IPAddress Resolve(HttpContext context, IpNetworkList trustedProxies, bool honorCfConnectingIp, IpNetworkList cloudflareRanges, string clientIpHeader)
+        {
+            if (!string.IsNullOrWhiteSpace(clientIpHeader))
+            {
+                return ResolveFromHeader(context, clientIpHeader.Trim());
+            }
             if (honorCfConnectingIp && cloudflareRanges == null)
             {
                 throw new ArgumentNullException(nameof(cloudflareRanges));
@@ -81,6 +110,90 @@ namespace AnointedAutomation.APIMiddleware.Security
                 leftMost = parsed;
             }
             return leftMost != null ? leftMost : peer;
+        }
+
+        /// <summary>
+        /// Reads the client IP from the header the host's edge overwrites. The one implementation behind every client
+        /// IP read when a header is named, so records and bans agree. Mapped IPv4 becomes plain IPv4, brackets, ports and
+        /// IPv6 scope ids are stripped. A missing or malformed value (including a list of addresses) falls back to the
+        /// socket peer with a throttled Warning. <c>X-Forwarded-For</c> is never read.
+        /// </summary>
+        /// <param name="context">The request.</param>
+        /// <param name="headerName">The header name.</param>
+        /// <returns>The client IP, the socket peer when the header is unusable, or null when there is neither.</returns>
+        internal static IPAddress ResolveFromHeader(HttpContext context, string headerName)
+        {
+            string problem;
+            string raw = context.Request.Headers[headerName].ToString();
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                problem = "is missing";
+            }
+            else if (TryParseSingleAddress(raw, out IPAddress parsed))
+            {
+                return Normalize(parsed);
+            }
+            else
+            {
+                problem = "is not a single IP address";
+            }
+            IPAddress peer = Normalize(context.Connection.RemoteIpAddress);
+            if (HeaderProblemThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
+            {
+                IPBlacklistMiddleware.AddLog(
+                    LogMessage.Warning(
+                        $"ClientIpResolver.ResolveFromHeader: client IP header {headerName} {problem} for {APIUtility.DescribeRequest(context)}; "
+                        + $"using the socket peer {(peer == null ? "(none)" : peer.ToString())}. If this repeats, the host's edge is not setting it on every request. "
+                        + $"{suppressed} more in the previous {HeaderProblemThrottle.Window.TotalMinutes:0} min were not logged."
+                    )
+                );
+            }
+            return peer;
+        }
+
+        /// <summary>
+        /// Canonical form for keys: IPv4 mapped into IPv6 becomes IPv4 and an IPv6 scope id is dropped.
+        /// </summary>
+        /// <param name="address">The address, or null.</param>
+        /// <returns>The canonical address, or null.</returns>
+        internal static IPAddress Normalize(IPAddress address)
+        {
+            if (address == null)
+            {
+                return null;
+            }
+            if (address.IsIPv4MappedToIPv6)
+            {
+                return address.MapToIPv4();
+            }
+            if (address.AddressFamily == AddressFamily.InterNetworkV6 && address.ScopeId != 0)
+            {
+                return new IPAddress(address.GetAddressBytes());
+            }
+            return address;
+        }
+
+        /// <summary>
+        /// Parses one address, with an optional port or brackets, and nothing looser: a dotted IPv4 must have four
+        /// parts (so "1" or "127.1" are rejected) and a list is rejected.
+        /// </summary>
+        private static bool TryParseSingleAddress(string text, out IPAddress address)
+        {
+            if (!TryParseEntry(text, out address))
+            {
+                return false;
+            }
+            if (address.AddressFamily == AddressFamily.InterNetwork)
+            {
+                string value = text.Trim();
+                int colon = value.IndexOf(':');
+                if (colon >= 0)
+                {
+                    value = value.Substring(0, colon);
+                }
+                return value.Split('.').Length == 4;
+            }
+            return true;
         }
 
         /// <summary>

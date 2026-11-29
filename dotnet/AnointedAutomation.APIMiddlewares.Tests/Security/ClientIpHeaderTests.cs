@@ -1,0 +1,503 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-29 00:00:00 Jesus is King ✝️
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.APIMiddleware;
+using AnointedAutomation.APIMiddleware.BotDefense;
+using AnointedAutomation.APIMiddleware.Objects;
+using AnointedAutomation.APIMiddleware.Security;
+using AnointedAutomation.APIMiddleware.Utility;
+using AnointedAutomation.Optimization.Logging;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace AnointedAutomation.APIMiddlewares.Tests.Security
+{
+    /// <summary>
+    /// The optional client IP header (for example X-Real-IP behind Railway): when set, every client IP read in the
+    /// package uses it, never X-Forwarded-For; when not set, nothing changes. Tests that set the process-wide
+    /// setting live here and reset it, and every test class that reads the setting shares the Sequential collection.
+    /// </summary>
+    [Collection("Sequential")]
+    public class ClientIpHeaderTests : IDisposable
+    {
+        private const string Header = "X-Real-IP";
+        private const string Client = "71.236.11.10";
+        private const string Edge = "89.222.1.7";
+
+        private static readonly IpNetworkList Proxies = IpNetworkList.Parse(new string[] { "89.222.0.0/16" });
+
+        public ClientIpHeaderTests()
+        {
+            ClientIpHeaderSetting.Reset();
+            ClientIpResolver.HeaderProblemThrottle.Reset();
+            APIUtility.MissingIpThrottle.Reset();
+            IPBlacklist.ClearBlacklist();
+            InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
+        }
+
+        public void Dispose()
+        {
+            ClientIpHeaderSetting.Reset();
+            ClientIpResolver.HeaderProblemThrottle.Reset();
+            IPBlacklist.ClearBlacklist();
+            InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
+        }
+
+        private static DefaultHttpContext Make(string peer, string realIp, string xff)
+        {
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Request.Method = "GET";
+            context.Request.Path = "/client-ip-" + Guid.NewGuid().ToString("N");
+            if (peer != null)
+            {
+                context.Connection.RemoteIpAddress = IPAddress.Parse(peer);
+            }
+            if (realIp != null)
+            {
+                context.Request.Headers[Header] = realIp;
+            }
+            if (xff != null)
+            {
+                context.Request.Headers["X-Forwarded-For"] = xff;
+            }
+            return context;
+        }
+
+        /// <summary>Collects the warnings written while it is open for requests on one path.</summary>
+        private sealed class WarningCapture : IDisposable
+        {
+            private readonly List<LogMessage> _seen = new List<LogMessage>();
+            private readonly LogMessage.LogAddedEventHandler _handler;
+
+            public WarningCapture(string path)
+            {
+                _handler = (sender, e) =>
+                {
+                    if (e.log.message != null && e.log.message.Contains(path, StringComparison.Ordinal))
+                    {
+                        lock (_seen)
+                        {
+                            _seen.Add(e.log);
+                        }
+                    }
+                };
+                LogMessage.LogAdded += _handler;
+            }
+
+            public List<LogMessage> Seen
+            {
+                get
+                {
+                    lock (_seen)
+                    {
+                        return _seen.ToList();
+                    }
+                }
+            }
+
+            public void Dispose()
+            {
+                LogMessage.LogAdded -= _handler;
+            }
+        }
+
+        [Fact]
+        public void Setting_IsNullByDefault_AndConfigureSetsAndReplaces()
+        {
+            Assert.Null(ClientIpHeaderSetting.Current);
+            ClientIpHeaderSetting.Configure(" X-Real-IP ");
+            Assert.Equal("X-Real-IP", ClientIpHeaderSetting.Current);
+            ClientIpHeaderSetting.Configure("True-Client-IP");
+            Assert.Equal("True-Client-IP", ClientIpHeaderSetting.Current);
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("   ")]
+        [InlineData("X Real IP")]
+        [InlineData("X-Real-IP:")]
+        [InlineData("X-Real\r\n-IP")]
+        public void Setting_RejectsAnEmptyOrInvalidName(string name)
+        {
+            Assert.Throws<ArgumentException>(() => ClientIpHeaderSetting.Configure(name));
+            Assert.Null(ClientIpHeaderSetting.Current);
+        }
+
+        [Fact]
+        public void AddClientIpHeader_SetsTheSettingForTheWholeProcess()
+        {
+            ServiceCollection services = new ServiceCollection();
+            Assert.Same(services, services.AddClientIpHeader(Header));
+            Assert.Equal(Header, ClientIpHeaderSetting.Current);
+            Assert.Throws<ArgumentNullException>(() => ((IServiceCollection)null).AddClientIpHeader(Header));
+            Assert.Throws<ArgumentException>(() => services.AddClientIpHeader(""));
+        }
+
+        [Fact]
+        public void Effective_PrefersTheSectionValueOverTheProcessWideOne()
+        {
+            Assert.Null(ClientIpHeaderSetting.Effective(null));
+            Assert.Equal("X-Section", ClientIpHeaderSetting.Effective("X-Section"));
+            ClientIpHeaderSetting.Configure(Header);
+            Assert.Equal(Header, ClientIpHeaderSetting.Effective(null));
+            Assert.Equal(Header, ClientIpHeaderSetting.Effective(" "));
+            Assert.Equal("X-Section", ClientIpHeaderSetting.Effective(" X-Section "));
+        }
+
+        [Fact]
+        public void Options_ValidateRejectsAnInvalidHeaderName()
+        {
+            ClientIpOptions options = new ClientIpOptions { ClientIpHeader = "bad header" };
+            Assert.Throws<ArgumentException>(() => options.Validate());
+            Assert.Null(new ClientIpOptions().ClientIpHeader);
+            new ClientIpOptions { ClientIpHeader = Header }.Validate();
+        }
+
+        [Fact]
+        public void BotDefenseOptions_ValidateRejectsAnInvalidHeaderName()
+        {
+            BotDefenseOptions options = new BotDefenseOptions();
+            options.ClientIp.ClientIpHeader = "bad header";
+            Assert.Throws<ArgumentException>(() => options.Validate());
+        }
+
+        [Fact]
+        public void Resolver_UsesTheHeaderWhenSet()
+        {
+            DefaultHttpContext context = Make(Edge, Client, null);
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+        }
+
+        [Fact]
+        public void Resolver_IgnoresXForwardedForWhenTheHeaderIsSet_EvenFromATrustedProxy()
+        {
+            DefaultHttpContext context = Make(Edge, Client, "198.51.100.77, " + Edge);
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, true, ClientIpResolver.CloudflareEdge, Header).ToString());
+        }
+
+        [Fact]
+        public void Resolver_NeverFallsBackToXForwardedForWhenTheHeaderIsMissing()
+        {
+            DefaultHttpContext context = Make(Edge, null, "198.51.100.77");
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+                LogMessage warning = Assert.Single(capture.Seen);
+                Assert.Equal(MessageType.Warning, warning.messageType);
+                Assert.Contains(Header, warning.message);
+                Assert.Contains("is missing", warning.message);
+                Assert.Contains(Edge, warning.message);
+            }
+        }
+
+        [Fact]
+        public void Resolver_MissingHeaderWarningIsThrottled()
+        {
+            DefaultHttpContext context = Make(Edge, null, null);
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                Assert.Single(capture.Seen);
+            }
+        }
+
+        [Theory]
+        [InlineData("not-an-ip")]
+        [InlineData("999.1.1.1")]
+        [InlineData("1")]
+        [InlineData("127.1")]
+        [InlineData("71.236.11.10, 89.222.1.7")]
+        [InlineData("71.236.11.10:80:90")]
+        [InlineData("[2001:db8::1")]
+        [InlineData("unknown")]
+        public void Resolver_GarbledHeaderFallsBackToThePeerWithAWarning(string garbled)
+        {
+            DefaultHttpContext context = Make(Edge, garbled, "198.51.100.77");
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+                LogMessage warning = Assert.Single(capture.Seen);
+                Assert.Equal(MessageType.Warning, warning.messageType);
+                Assert.Contains("is not a single IP address", warning.message);
+                Assert.DoesNotContain(garbled, warning.message, StringComparison.Ordinal);
+            }
+        }
+
+        [Fact]
+        public void Resolver_NoHeaderAndNoPeerReturnsNull()
+        {
+            DefaultHttpContext context = Make(null, null, null);
+            Assert.Null(ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header));
+        }
+
+        [Theory]
+        [InlineData("71.236.11.10:443", "71.236.11.10")]
+        [InlineData(" 71.236.11.10 ", "71.236.11.10")]
+        [InlineData("::ffff:71.236.11.10", "71.236.11.10")]
+        [InlineData("[::ffff:71.236.11.10]:8080", "71.236.11.10")]
+        [InlineData("2001:db8::1", "2001:db8::1")]
+        [InlineData("[2001:db8::1]", "2001:db8::1")]
+        [InlineData("[2001:db8::1]:443", "2001:db8::1")]
+        [InlineData("fe80::1%5", "fe80::1")]
+        public void Resolver_NormalizesIpv6MappedIpv4BracketsPortsAndScope(string sent, string expected)
+        {
+            DefaultHttpContext context = Make(Edge, sent, null);
+            IPAddress resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+            Assert.Equal(expected, resolved.ToString());
+            Assert.Equal(IPAddress.Parse(expected), resolved);
+        }
+
+        [Fact]
+        public void Resolver_MappedPeerFallbackIsNormalizedToo()
+        {
+            DefaultHttpContext context = Make("::ffff:89.222.1.7", null, null);
+            Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+        }
+
+        [Fact]
+        public void Resolver_WithoutAHeader_BehavesAsBefore()
+        {
+            DefaultHttpContext trusted = Make(Edge, Client, "198.51.100.77");
+            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false, ClientIpResolver.CloudflareEdge, null).ToString());
+            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false).ToString());
+            DefaultHttpContext untrusted = Make("203.0.113.9", Client, "198.51.100.77");
+            Assert.Equal("203.0.113.9", ClientIpResolver.Resolve(untrusted, Proxies, false).ToString());
+        }
+
+        [Fact]
+        public void Resolver_ShortOverloadsFollowTheProcessWideSetting()
+        {
+            ClientIpHeaderSetting.Configure(Header);
+            DefaultHttpContext context = Make(Edge, Client, "198.51.100.77");
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false).ToString());
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge).ToString());
+        }
+
+        [Fact]
+        public void ApiUtility_UsesTheHeaderAndIgnoresXForwardedFor()
+        {
+            DefaultHttpContext context = Make(Edge, Client, "198.51.100.77, " + Edge);
+            Assert.Equal(Client, APIUtility.GetClientPublicIPAddress(context, Header));
+            Assert.Equal(Client, APIUtility.GetClientPublicIPAddress(NewActionContext(context), Header));
+        }
+
+        [Fact]
+        public void ApiUtility_ParameterlessOverloadsFollowTheProcessWideSetting()
+        {
+            ClientIpHeaderSetting.Configure(Header);
+            DefaultHttpContext context = Make(Edge, Client, "198.51.100.77");
+            Assert.Equal(Client, APIUtility.GetClientPublicIPAddress(context));
+            Assert.Equal(Client, APIUtility.GetClientPublicIPAddress(NewActionContext(context)));
+        }
+
+        [Fact]
+        public void ApiUtility_MissingHeaderUsesThePeerNeverXForwardedForAndWarns()
+        {
+            DefaultHttpContext context = Make(Edge, null, "198.51.100.77");
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                Assert.Equal(Edge, APIUtility.GetClientPublicIPAddress(context, Header));
+                LogMessage warning = Assert.Single(capture.Seen);
+                Assert.Equal(MessageType.Warning, warning.messageType);
+            }
+        }
+
+        [Fact]
+        public void ApiUtility_GarbledHeaderUsesThePeerAndWarns()
+        {
+            DefaultHttpContext context = Make(Edge, "definitely not an ip", "198.51.100.77");
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                Assert.Equal(Edge, APIUtility.GetClientPublicIPAddress(context, Header));
+                Assert.Single(capture.Seen);
+            }
+        }
+
+        [Theory]
+        [InlineData("::ffff:71.236.11.10", "71.236.11.10")]
+        [InlineData("[2001:db8::1]:443", "2001:db8::1")]
+        [InlineData("71.236.11.10:443", "71.236.11.10")]
+        public void ApiUtility_NormalizesTheHeaderValue(string sent, string expected)
+        {
+            DefaultHttpContext context = Make(Edge, sent, null);
+            Assert.Equal(expected, APIUtility.GetClientPublicIPAddress(context, Header));
+        }
+
+        [Fact]
+        public void ApiUtility_LoopbackHeaderValueStillMapsToTheUnknownAddress()
+        {
+            DefaultHttpContext context = Make(Edge, "::1", null);
+            Assert.Equal("198.51.100.255", APIUtility.GetClientPublicIPAddress(context, Header));
+        }
+
+        [Fact]
+        public void ApiUtility_NoHeaderAndNoPeerIsTheUnknownAddress()
+        {
+            DefaultHttpContext context = Make(null, null, null);
+            Assert.Equal("198.51.100.255", APIUtility.GetClientPublicIPAddress(context, Header));
+        }
+
+        [Fact]
+        public void ApiUtility_DefaultBehaviorIsUnchangedWhenNothingIsSet()
+        {
+            Assert.Null(ClientIpHeaderSetting.Current);
+            DefaultHttpContext withForwarded = Make(Edge, Client, "198.51.100.77, " + Edge);
+            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(withForwarded));
+            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(withForwarded, null));
+            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(NewActionContext(withForwarded)));
+            DefaultHttpContext peerOnly = Make(Edge, Client, null);
+            Assert.Equal(Edge, APIUtility.GetClientPublicIPAddress(peerOnly));
+            DefaultHttpContext mapped = Make("::ffff:89.222.1.7", null, null);
+            Assert.Equal("::ffff:89.222.1.7", APIUtility.GetClientPublicIPAddress(mapped));
+        }
+
+        [Fact]
+        public async Task Tracker_RecordsAndBansTheHeaderAddressNotTheEdgeOrXForwardedFor()
+        {
+            ClientIpHeaderSetting.Configure(Header);
+            InvalidEndpointTrackerMiddleware tracker = new InvalidEndpointTrackerMiddleware(
+                context => { context.Response.StatusCode = StatusCodes.Status404NotFound; return Task.CompletedTask; },
+                TrackerTestOptions.Create());
+            DefaultHttpContext context = Make(Edge, Client, Edge + ", " + Edge);
+            context.Request.Path = "/probe/.env";
+
+            await tracker.InvokeAsync(context);
+
+            Assert.True(IPBlacklist.IsIPBlocked(Client));
+            Assert.False(IPBlacklist.IsIPBlocked(Edge));
+        }
+
+        [Fact]
+        public async Task Blacklist_BlocksTheHeaderAddressAndLeavesTheEdgeAlone()
+        {
+            ClientIpHeaderSetting.Configure(Header);
+            IPBlacklist.AddBannedIP(Client, "test");
+            bool reached = false;
+            IPBlacklistMiddleware middleware = new IPBlacklistMiddleware(context => { reached = true; return Task.CompletedTask; });
+
+            DefaultHttpContext banned = Make(Edge, Client, Edge);
+            await middleware.InvokeAsync(banned);
+            Assert.Equal(StatusCodes.Status403Forbidden, banned.Response.StatusCode);
+            Assert.False(reached);
+
+            DefaultHttpContext other = Make(Edge, "203.0.113.50", Client);
+            await middleware.InvokeAsync(other);
+            Assert.True(reached);
+        }
+
+        [Fact]
+        public async Task TrackerAndBotDefense_ResolveTheSameAddress()
+        {
+            ClientIpHeaderSetting.Configure(Header);
+            string path = "/wp-login.php";
+
+            InvalidEndpointTrackerMiddleware tracker = new InvalidEndpointTrackerMiddleware(
+                context => { context.Response.StatusCode = StatusCodes.Status404NotFound; return Task.CompletedTask; },
+                TrackerTestOptions.Create());
+            DefaultHttpContext trackerRequest = Make(Edge, Client, Edge);
+            trackerRequest.Request.Path = "/x/.env";
+            await tracker.InvokeAsync(trackerRequest);
+
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            InMemoryBanStore bans = new InMemoryBanStore(() => DateTimeOffset.UtcNow);
+            BotDefenseMiddleware botDefense = new BotDefenseMiddleware(
+                context => Task.CompletedTask,
+                Options.Create(options),
+                bans,
+                new NeverCalledCrawlerVerifier(),
+                new FixedWindowRateLimiter(() => DateTimeOffset.UtcNow));
+            DefaultHttpContext botRequest = Make(Edge, Client, Edge);
+            botRequest.Request.Path = path;
+            await botDefense.InvokeAsync(botRequest);
+
+            Assert.True(IPBlacklist.IsIPBlocked(Client));
+            Assert.NotNull(await bans.GetBanAsync(Client, CancellationToken.None));
+            Assert.Null(await bans.GetBanAsync(Edge, CancellationToken.None));
+            Assert.False(IPBlacklist.IsIPBlocked(Edge));
+        }
+
+        [Fact]
+        public async Task BotDefense_SectionHeaderOverridesAndXForwardedForIsIgnoredFromATrustedProxy()
+        {
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            options.ClientIp.TrustedProxies.Add("89.222.0.0/16");
+            options.ClientIp.ClientIpHeader = Header;
+            InMemoryBanStore bans = new InMemoryBanStore(() => DateTimeOffset.UtcNow);
+            BotDefenseMiddleware botDefense = new BotDefenseMiddleware(
+                context => Task.CompletedTask,
+                Options.Create(options),
+                bans,
+                new NeverCalledCrawlerVerifier(),
+                new FixedWindowRateLimiter(() => DateTimeOffset.UtcNow));
+            DefaultHttpContext request = Make(Edge, "::ffff:" + Client, "198.51.100.77");
+            request.Request.Path = "/wp-login.php";
+
+            await botDefense.InvokeAsync(request);
+
+            Assert.NotNull(await bans.GetBanAsync(Client, CancellationToken.None));
+            Assert.Null(await bans.GetBanAsync("198.51.100.77", CancellationToken.None));
+            Assert.Null(await bans.GetBanAsync(Edge, CancellationToken.None));
+        }
+
+        [Fact]
+        public async Task BotDefense_WithoutAHeader_StillUsesTheTrustedProxyRules()
+        {
+            Assert.Null(ClientIpHeaderSetting.Current);
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
+            options.HoneypotPaths.Enabled = true;
+            options.HoneypotPaths.WordPress = true;
+            options.HoneypotPaths.Php = true;
+            options.ClientIp.TrustedProxies.Add("89.222.0.0/16");
+            InMemoryBanStore bans = new InMemoryBanStore(() => DateTimeOffset.UtcNow);
+            BotDefenseMiddleware botDefense = new BotDefenseMiddleware(
+                context => Task.CompletedTask,
+                Options.Create(options),
+                bans,
+                new NeverCalledCrawlerVerifier(),
+                new FixedWindowRateLimiter(() => DateTimeOffset.UtcNow));
+            DefaultHttpContext request = Make(Edge, Client, "198.51.100.77");
+            request.Request.Path = "/wp-login.php";
+
+            await botDefense.InvokeAsync(request);
+
+            Assert.NotNull(await bans.GetBanAsync("198.51.100.77", CancellationToken.None));
+            Assert.Null(await bans.GetBanAsync(Client, CancellationToken.None));
+        }
+
+        private static ActionExecutingContext NewActionContext(HttpContext http)
+        {
+            return new ActionExecutingContext(
+                new ActionContext(http, new RouteData(), new ActionDescriptor()),
+                new List<IFilterMetadata>(),
+                new Dictionary<string, object>(),
+                new object());
+        }
+
+        private sealed class NeverCalledCrawlerVerifier : ICrawlerVerifier
+        {
+            public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("No crawler claim expected in this test.");
+            }
+        }
+    }
+}

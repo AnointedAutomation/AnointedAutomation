@@ -151,7 +151,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw new InvalidOperationException("CountryBlock ClientIp options must not be null.");
             }
-            ClientIp.BuildTrustedProxies();
+            ClientIp.Validate();
             if (DownloadRirData)
             {
                 foreach (string url in ResolveDataUrls())
