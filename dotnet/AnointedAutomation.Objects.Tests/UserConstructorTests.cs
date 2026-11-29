@@ -107,6 +107,52 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
+        public void PendingFriendRequests_DefaultsToNull_OnParameterlessConstructor_AndRoundTripsThroughSetter()
+        {
+            User user = new User();
+            Assert.Null(user.PendingFriendRequests);
+
+            user.PendingFriendRequests = new List<string> { "ABC123" };
+            Assert.Equal(new List<string> { "ABC123" }, user.PendingFriendRequests);
+        }
+
+        [Fact]
+        public void FullConstructor_AssignsPendingFriendRequests_AfterFriends()
+        {
+            List<string> pending = new List<string> { "ABC123", "DEF456" };
+            User user = new User(default, null, null, default, null, null, false, null, null, pending, null, false,
+                default, null, null, null, null, null, default, null, default, null, null, default, null, default);
+
+            Assert.Same(pending, user.PendingFriendRequests);
+            Assert.Null(user.Friends);
+        }
+
+        [Fact]
+        public void PreviousFullConstructor_StillExists_AndInitialisesPendingFriendRequestsEmpty()
+        {
+            List<string> friends = new List<string> { "F1" };
+            User user = new User(default, null, null, default, null, null, false, null, friends, null, false,
+                default, null, null, null, null, null, default, null, default, null, null, default, null, default);
+
+            Assert.Same(friends, user.Friends);
+            Assert.NotNull(user.PendingFriendRequests);
+            Assert.Empty(user.PendingFriendRequests);
+        }
+
+        [Fact]
+        public void PendingFriendRequests_IsStoredAfterFriends_InBsonDocument()
+        {
+            User user = new User { Friends = new List<string>(), PendingFriendRequests = new List<string> { "X" } };
+
+            List<string> names = user.ToBsonDocument().Names.ToList();
+            int friends = names.FindIndex(n => n.Equals("Friends", StringComparison.Ordinal));
+            int pending = names.FindIndex(n => n.Equals("PendingFriendRequests", StringComparison.Ordinal));
+
+            Assert.True(friends >= 0, string.Join(",", names));
+            Assert.Equal(friends + 1, pending);
+        }
+
+        [Fact]
         public void ToBsonDocument_ElementOrder_KeepsEmailsAfterEmail()
         {
             User user = new User(default, null, null, default, "a@x.com",
