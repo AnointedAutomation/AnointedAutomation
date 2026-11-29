@@ -149,6 +149,20 @@ jobs:
           for package in ./nupkgs/*.nupkg; do
             case " $ORDERED " in *" $package "*) ;; *) ORDERED="$ORDERED $package" ;; esac
           done
+          # Every selected package must have been packed BEFORE anything is pushed; a selected name with no packed file
+          # means the map in the check step and the project's PackageId disagree. Failing here, ahead of the first push,
+          # keeps a mismatch from leaving a partial release on NuGet.org.
+          while IFS= read -r selected; do
+            found=false
+            for package in $ORDERED; do
+              if [ "$(basename "$package" | tr '[:upper:]' '[:lower:]')" = "$selected" ]; then found=true; fi
+            done
+            if [ "$found" != "true" ]; then
+              echo "::error::Selected package $selected was not produced by dotnet pack; nothing was pushed"
+              exit 1
+            fi
+          done < "$RUNNER_TEMP/selected-nupkgs.txt"
+
           for package in $ORDERED; do
             if [ -f "$package" ]; then
               # Push only packages the check step selected (name and version not already on NuGet.org).
@@ -164,19 +178,6 @@ jobs:
               }
             fi
           done
-
-          # Every selected package must have been found and pushed; a selected name with no packed file means the
-          # map in the check step and the project's PackageId disagree, which must fail loudly, not skip silently.
-          while IFS= read -r selected; do
-            found=false
-            for package in $ORDERED; do
-              if [ "$(basename "$package" | tr '[:upper:]' '[:lower:]')" = "$selected" ]; then found=true; fi
-            done
-            if [ "$found" != "true" ]; then
-              echo "::error::Selected package $selected was not produced by dotnet pack"
-              exit 1
-            fi
-          done < "$RUNNER_TEMP/selected-nupkgs.txt"
 
       - name: Upload packages as artifacts
         if: steps.check-pack.outputs.has_packages == 'true'
