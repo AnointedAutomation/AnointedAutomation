@@ -167,7 +167,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [Fact]
         public void BotDefenseOptions_ValidateRejectsAnInvalidHeaderName()
         {
-            BotDefenseOptions options = new BotDefenseOptions();
+            BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
             options.ClientIp.ClientIpHeader = "bad header";
             Assert.Throws<ArgumentException>(() => options.Validate());
         }
@@ -232,6 +232,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
                 LogMessage warning = Assert.Single(capture.Seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
                 Assert.Contains("is not a single IP address", warning.message);
+            }
+        }
+
+        [Fact]
+        public void Resolver_GarbledHeaderValueIsNeverWrittenToTheLog()
+        {
+            const string garbled = "garbage-7f3a9c-value";
+            DefaultHttpContext context = Make(Edge, garbled, null);
+            using (WarningCapture capture = new WarningCapture(context.Request.Path))
+            {
+                ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                LogMessage warning = Assert.Single(capture.Seen);
                 Assert.DoesNotContain(garbled, warning.message, StringComparison.Ordinal);
             }
         }
