@@ -20,7 +20,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Creates the adapter.
         /// </summary>
         /// <param name="category">Category stamped on every message (usually the SDK's logger name).</param>
-        /// <param name="minimumLevel">Lowest level written; <see cref="LogLevel.None"/> writes nothing.</param>
+        /// <param name="minimumLevel">Lowest level written; <see cref="Microsoft.Extensions.Logging.LogLevel.None"/> writes nothing.</param>
         public LogMessageLogger(string category, LogLevel minimumLevel)
         {
             if (string.IsNullOrEmpty(category))

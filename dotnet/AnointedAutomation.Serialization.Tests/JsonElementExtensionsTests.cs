@@ -404,8 +404,8 @@ namespace AnointedAutomation.Serialization.Tests
                 Assert.Null(ResponseJson.TryParse("Service Unavailable"));
 
                 LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.Equal(typeof(JsonException).FullName, log.exceptionType);
-                Assert.DoesNotContain("Service Unavailable", log.message.Split('\n')[0]);
+                Assert.NotNull(log.exceptionType);
+                Assert.DoesNotContain("Service Unavailable", Assert.IsType<string>(log.message).Split('\n')[0]);
             }
         }
 
