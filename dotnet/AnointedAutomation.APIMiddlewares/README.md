@@ -32,8 +32,17 @@ WebApplication app = builder.Build();
 // Reject blacklisted IPs with 403 before anything else runs.
 app.UseMiddleware<IPBlacklistMiddleware>();
 
-// Count 404/401/403 responses per IP and ban repeat offenders.
-app.UseMiddleware<InvalidEndpointTrackerMiddleware>();
+// Count 404/401/403 responses per IP in a sliding window and ban repeat offenders for a limited time.
+// Every option is required (no defaults); Validate() throws at startup when one is missing.
+app.UseMiddleware<InvalidEndpointTrackerMiddleware>(new InvalidEndpointTrackerOptions
+{
+    AttemptWindow = TimeSpan.FromMinutes(10),
+    MaxAttemptsPerWindow = 10,
+    AuthCookieName = "my-auth-cookie",
+    BanDuration = TimeSpan.FromMinutes(15),
+    RepeatBanMultiplier = 2,
+    MaxBanDuration = TimeSpan.FromHours(24)
+});
 
 // Require an API key header on everything under /api (constant-time comparison).
 app.UseMiddleware<ApiKeyAuthMiddleware>(
@@ -58,8 +67,8 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 |---|---|
 | `ApiKeyAuthMiddleware` | Constructor `(RequestDelegate next, string headerName, string expectedKey, string protectedPathPrefix)`. Requests whose path starts with the prefix must send the header with the exact key or get `401`. Uses `CryptographicOperations.FixedTimeEquals`. Also exposes `static bool IsAuthorized(string presentedKey, byte[] expectedKey)`. The prefix must start with `/`. Since 1.2.0 a null or empty `expectedKey` throws `ArgumentException` when the pipeline is built, so a missing key crashes at startup instead of answering `401` to every request. |
 | `IPBlacklistMiddleware` | Returns `403` for any client IP in `IPBlacklist`. Also owns the shared middleware log buffer: `static AddLog(LogMessage)`, `static GetLogs()`, `static ClearLogs()`, and the static events `LogAdded` and `LogCleared`. |
-| `InvalidEndpointTrackerMiddleware` | Returns `403` for blacklisted IPs. After the rest of the pipeline runs, records a failed attempt for a `404` with an empty body (except `/`), a `401` or a `403`. An IP is banned after 10 failed attempts, or immediately if it requests a path ending in `.env`. Attempt counts and logs reset every 24 hours. `static ClearFailedAttempts()` resets counts. |
-| `AttemptInfo` | Attempt record for one IP: `int Count`, `HashSet<string> Paths`. |
+| `InvalidEndpointTrackerMiddleware` | Returns `403` for blacklisted IPs. After the rest of the pipeline runs, records a failed attempt for a `404` with an empty body (except `/`), a `401` or a `403`. A `401` or `403` for a request that carried an `Authorization` header or the `AuthCookieName` cookie is not counted, and neither is a `403` this library produced itself. Failures are counted per IP in a sliding window; `MaxAttemptsPerWindow` inside `AttemptWindow` bans the IP for `BanDuration`, multiplied by `RepeatBanMultiplier` for each repeat ban up to `MaxBanDuration`. Idle IPs are evicted. A path ending in `.env` is the one permanent ban. Constructor: `(RequestDelegate next, InvalidEndpointTrackerOptions options)`. `static ClearFailedAttempts()` resets counts and offense history. |
+| `InvalidEndpointTrackerOptions` | `AttemptWindow`, `MaxAttemptsPerWindow`, `AuthCookieName`, `BanDuration`, `RepeatBanMultiplier`, `MaxBanDuration`. No defaults; `Validate()` throws `InvalidOperationException` for a missing or unusable value. Section name `InvalidEndpointTracker`. |
 | `EndpointAccessMiddleware` | Constructor `(RequestDelegate next, TimeSpan? timeout, bool cleanMem = false)`. Records the last access time per path. When `cleanMem` is true, a one minute timer runs `AnointedAutomation.Optimization.Memory.GarbageCollection.PerformGarbageCollection` once every endpoint has been idle longer than `timeout`. `static bool HasBeenHitRecently(string path)` reports whether a path was hit in the last 5 minutes. |
 
 ### Filters (`AnointedAutomation.APIMiddleware.Filters`)
@@ -72,7 +81,7 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 
 | Type | What it does |
 |---|---|
-| `IPBlacklist` | Static in memory blacklist: `AddBannedIP(string ip, string reason)`, `RemoveBannedIP(string ip)`, `IsIPBlocked(string ipAddress)`, `GetBlockReason(string ipAddress)`, `ClearBlacklist()`, and the events `IPBanned` (`EventHandler<BannedIP>`) and `IPUnbanned` (`EventHandler<string>`). |
+| `IPBlacklist` | Static in memory blacklist: `AddBannedIP(string ip, string reason)` (permanent), `AddBannedIP(string ip, string reason, TimeSpan duration)` (expires; a repeat call only lengthens), `RemoveBannedIP(string ip)` (raises `IPUnbanned`), `Remove(string ip)` (immediate, no event), `ReplaceAll(IEnumerable<BannedIP>)` (atomic swap for a refresher that reloads the shared list; skips expired bans, raises no event), `RemoveExpired()`, `IsIPBlocked(string ipAddress)`, `GetBlockReason(string ipAddress)`, `ClearBlacklist()`, and the events `IPBanned` (`EventHandler<BannedIP>`) and `IPUnbanned` (`EventHandler<string>`). |
 | `BannedIP` | `_id`, `Ipv4`, `Ipv6`, `Reason`. Handy as a persistence shape for bans. |
 
 ### Utility (`AnointedAutomation.APIMiddleware.Utility`)
@@ -229,7 +238,7 @@ reCAPTCHA v3, Cloudflare Turnstile and hCaptcha share the same siteverify protoc
 
 ### Recommended: run InvalidEndpointTrackerMiddleware alongside BotDefense
 
-BotDefense only reacts to the paths and clients you configure. `InvalidEndpointTrackerMiddleware` catches the rest: it counts every `404`, `401` and `403` per IP and bans a repeat offender after 10 failed attempts, so a scanner probing paths no honeypot list names still gets banned. Register `IPBlacklistMiddleware` and `InvalidEndpointTrackerMiddleware` first (see Quick start) and `UseBotDefense()` after them. The two keep separate ban lists (`IPBlacklist` for the tracker, `IBanStore` for BotDefense).
+BotDefense only reacts to the paths and clients you configure. `InvalidEndpointTrackerMiddleware` catches the rest: it counts `404`, anonymous `401` and anonymous `403` responses per IP in a sliding window and bans a repeat offender for a limited time, so a scanner probing paths no honeypot list names still gets banned. Register `IPBlacklistMiddleware` and `InvalidEndpointTrackerMiddleware` first (see Quick start) and `UseBotDefense()` after them. The two keep separate ban lists (`IPBlacklist` for the tracker, `IBanStore` for BotDefense).
 
 ### Sample durable IBanStore (MongoDB)
 
@@ -315,7 +324,7 @@ IPBlacklistMiddleware.LogAdded += (sender, e) =>
 IPBlacklistMiddleware.AddLog(LogMessage.Warning("Suspicious activity detected."));
 ```
 
-Note that `IPBlacklistMiddleware.ClearLogs()` and `IPBlacklist.ClearBlacklist()` also remove every event subscriber, and `InvalidEndpointTrackerMiddleware` calls `ClearLogs()` during its 24 hour reset, so resubscribe to `IPBlacklistMiddleware.LogAdded` if you rely on it long term.
+Note that `IPBlacklistMiddleware.ClearLogs()` and `IPBlacklist.ClearBlacklist()` also remove every event subscriber, so call them only from tests. `BannedIP.ExpiresAt` is null for a permanent ban.
 
 ## IP allowlist (`IpAllowlistMiddleware`)
 

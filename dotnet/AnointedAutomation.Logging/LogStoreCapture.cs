@@ -19,13 +19,13 @@ namespace AnointedAutomation.Optimization.Logging
     /// </summary>
     public sealed class LogStoreCapture : IDisposable
     {
-        private static readonly AsyncLocal<LogStoreCapture> Current = new AsyncLocal<LogStoreCapture>();
+        private static readonly AsyncLocal<LogStoreCapture?> Current = new AsyncLocal<LogStoreCapture?>();
 
-        private readonly LogStoreCapture _parent;
+        private readonly LogStoreCapture? _parent;
         private readonly List<LogMessage> _entries = new List<LogMessage>();
         private volatile bool _disposed;
 
-        private LogStoreCapture(LogStoreCapture parent)
+        private LogStoreCapture(LogStoreCapture? parent)
         {
             _parent = parent;
         }
@@ -81,10 +81,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>True when one was recorded.</returns>
         public bool Contains(MessageType messageType, string fragment)
         {
-            if (fragment == null)
-            {
-                throw new ArgumentNullException(nameof(fragment));
-            }
+            ArgumentNullException.ThrowIfNull(fragment);
             foreach (LogMessage log in OfLevel(messageType))
             {
                 if (log.message != null && log.message.Contains(fragment, StringComparison.Ordinal))
@@ -113,7 +110,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="log">The new message.</param>
         internal static void Record(LogMessage log)
         {
-            for (LogStoreCapture capture = Current.Value; capture != null; capture = capture._parent)
+            for (LogStoreCapture? capture = Current.Value; capture != null; capture = capture._parent)
             {
                 if (capture._disposed)
                 {

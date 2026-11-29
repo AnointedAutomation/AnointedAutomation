@@ -77,6 +77,9 @@ jobs:
       - name: Run Memory Tests
         run: dotnet test AnointedAutomation.Memory.Tests/AnointedAutomation.Memory.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Voice Tests
+        run: dotnet test AnointedAutomation.Voice.Tests/AnointedAutomation.Voice.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run APIMiddlewares Tests
         run: dotnet test AnointedAutomation.APIMiddlewares.Tests/AnointedAutomation.APIMiddlewares.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 

@@ -65,7 +65,7 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void ExceptionOverload_NullException_LogsMessageOnly()
         {
-            LogMessage log = LogMessage.Critical("no exception", (Exception)null);
+            LogMessage log = LogMessage.Critical("no exception", (Exception?)null);
 
             Assert.Equal("no exception", log.message);
             Assert.Null(log.exceptionType);
@@ -144,8 +144,9 @@ namespace AnointedAutomation.Logging.Tests
         [Fact]
         public void DescribeDeclaringType_UsesDeclaringTypeFullName()
         {
-            System.Reflection.MethodBase method = typeof(LogMessageDiagnosticsTests).GetMethod(nameof(DescribeDeclaringType_UsesDeclaringTypeFullName));
+            System.Reflection.MethodBase? method = typeof(LogMessageDiagnosticsTests).GetMethod(nameof(DescribeDeclaringType_UsesDeclaringTypeFullName));
 
+            Assert.NotNull(method);
             Assert.Equal(typeof(LogMessageDiagnosticsTests).FullName, LogMessage.DescribeDeclaringType(method));
         }
 
