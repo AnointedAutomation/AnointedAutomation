@@ -67,7 +67,7 @@ Keep a reference to the `Timer` for as long as it should run.
 
 ## Nullable reference types (2.0.0)
 
-The package is compiled with nullable reference types enabled. `GarbageCollection.PerformGarbageCollection(object? state)` now declares its unused timer state as nullable (a `TimerCallback` passes null). Nothing else changes; consumers with nullable enabled see no new warnings unless they passed null explicitly before.
+The package is compiled with nullable reference types enabled. `GarbageCollection.PerformGarbageCollection(object? state)` now declares its unused timer state as nullable (a `TimerCallback` passes null). The change is source compatible: passing null, or a possibly null value, produces no warning, so no consumer sees a new warning.
 
 ## Related packages
 
