@@ -37,7 +37,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             RequestDelegate next = (context) => Task.CompletedTask;
 
             // Act
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             // Assert
             Assert.NotNull(middleware);
@@ -54,7 +54,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
             
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
             string testIP = "192.168.1.50";
@@ -82,7 +82,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
             
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
             string testIP = "192.168.1.51";
@@ -113,7 +113,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
             
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
@@ -151,7 +151,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 await context.Response.WriteAsync("{\"error\": \"User not found\"}");
             };
             
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
@@ -189,7 +189,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
             
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
@@ -226,7 +226,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
             
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
             string testIP = "192.168.1.53";
@@ -264,7 +264,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
             
-            var middleware = new InvalidEndpointTrackerMiddleware(next);
+            var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
             string testIP = "192.168.1.54";
@@ -302,7 +302,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
@@ -369,7 +369,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             string testIP = "192.168.1.60";
 
@@ -406,7 +406,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             string testIP = "192.168.1.61";
             string samePath = "/repeated-path";
@@ -445,7 +445,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
@@ -479,7 +479,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
@@ -513,7 +513,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
@@ -549,7 +549,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
@@ -582,7 +582,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
@@ -614,7 +614,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
@@ -645,7 +645,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 return Task.CompletedTask;
             };
 
-            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next);
+            InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
             System.IO.MemoryStream originalStream = new System.IO.MemoryStream();
             DefaultHttpContext context = new DefaultHttpContext();

@@ -44,7 +44,7 @@ with `npm test`).
   - Same path multiple times counting
   - Valid endpoint (200), server error (500), .env paths, case sensitivity
   - Very long paths, special characters, response body restoration
-- `AttemptInfoTests.cs` - Tests for attempt tracking objects
+- `InvalidEndpointTrackerBanTests.cs`, `Objects/IPBlacklistExpiryTests.cs` - Sliding-window bans, expiry, escalation, ReplaceAll/Remove
 
 **Subdirectories:**
 - `Filters/APIKeyAttributeTests.cs` - Tests for API key validation filter

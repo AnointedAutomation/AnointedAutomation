@@ -21,6 +21,9 @@ namespace AnointedAutomation.APIMiddleware
         /// <summary>The most log messages kept in the in-memory buffer; older ones are dropped first.</summary>
         public const int MaxBufferedLogs = 1000;
 
+        /// <summary>The <see cref="HttpContext.Items"/> key set when this library middleware answered 403 itself, so a tracker upstream does not count its own block as a failed attempt.</summary>
+        internal const string SelfProducedForbiddenKey = "AnointedAutomation.APIMiddleware.SelfProduced403";
+
         private static readonly ConcurrentQueue<LogMessage> middlewareLogs = new ConcurrentQueue<LogMessage>();
         private readonly RequestDelegate _next;
 
@@ -58,15 +61,6 @@ namespace AnointedAutomation.APIMiddleware
         }
 
         /// <summary>
-        /// Empties the buffer only, keeping every subscriber (used by the periodic cleanup, which must not detach
-        /// the host's log handlers the way <see cref="ClearLogs"/> does for test isolation).
-        /// </summary>
-        internal static void ClearBuffer()
-        {
-            middlewareLogs.Clear();
-        }
-
-        /// <summary>
         /// Clears all middleware logs and event handlers.
         /// </summary>
         public static void ClearLogs()
@@ -98,6 +92,7 @@ namespace AnointedAutomation.APIMiddleware
 
             if (IPBlacklist.IsIPBlocked(clientIP))
             {
+                context.Items[SelfProducedForbiddenKey] = true;
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 AddLog(LogMessage.Message($"{clientIP} is blocked.")); // Example log addition
                 return;

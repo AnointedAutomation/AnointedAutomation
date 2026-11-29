@@ -142,6 +142,7 @@
         "ApiKeyAuthMiddleware",
         "IPBlacklistMiddleware",
         "InvalidEndpointTrackerMiddleware",
+        "InvalidEndpointTrackerOptions",
         "EndpointAccessMiddleware",
         "IpAllowlistMiddleware",
         "CountryBlockMiddleware",
@@ -166,7 +167,7 @@
         "APIKeyAttribute",
         "IPBlacklist"
       ],
-      "notes": "Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural."
+      "notes": "Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed."
     },
     {
       "id": "AnointedAutomation.Concepts",
