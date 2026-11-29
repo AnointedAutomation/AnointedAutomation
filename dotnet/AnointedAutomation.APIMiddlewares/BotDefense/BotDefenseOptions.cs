@@ -277,7 +277,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
-            ClientIp.BuildTrustedProxies();
+            ClientIp.Validate();
             if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
                 && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
             {

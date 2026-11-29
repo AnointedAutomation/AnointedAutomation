@@ -3,6 +3,7 @@
 // Edited 2026-10-28: missing client IP is a throttled Warning (was Critical per request); log lines name method + path.
 //Stewarded by Alexander Fields
 
+using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.Optimization.Logging;
 
 using Microsoft.AspNetCore.Http;
@@ -58,26 +59,56 @@ namespace AnointedAutomation.APIMiddleware.Utility
         }
 
         /// <summary>
+        /// The raw client IP text: the named header (normalized, with the socket peer as the logged fallback) when one
+        /// is given, otherwise the first X-Forwarded-For value, then the socket peer.
+        /// </summary>
+        private static string ReadClientIp(HttpContext context, string clientIpHeader)
+        {
+            if (!string.IsNullOrWhiteSpace(clientIpHeader))
+            {
+                System.Net.IPAddress resolved = ClientIpResolver.ResolveFromHeader(context, clientIpHeader.Trim());
+                return resolved == null ? null : resolved.ToString();
+            }
+            string ipAddress = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+            if (string.IsNullOrEmpty(ipAddress))
+            {
+                // Null-conditional: RemoteIpAddress is null for IP-less requests (DefaultHttpContext /
+                // TestServer / some health checks).
+                ipAddress = context.Connection.RemoteIpAddress?.ToString();
+            }
+            return ipAddress;
+        }
+
+        /// <summary>
         /// Gets the client's public IP address from an HttpContext.
         /// </summary>
         /// <param name="context">The HTTP context containing request information.</param>
         /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
         /// <remarks>
         /// This method checks the X-Forwarded-For header first, then falls back to the remote IP address.
-        /// If the IP is ::1 (localhost) or if an error occurs, returns 198.51.100.255.
+        /// If the IP is ::1 (localhost) or if an error occurs, returns 198.51.100.255. When a client IP header is
+        /// configured (<see cref="ClientIpHeaderSetting"/>), only that header is used instead of X-Forwarded-For.
         /// </remarks>
         public static string GetClientPublicIPAddress(HttpContext context)
         {
+            return GetClientPublicIPAddress(context, ClientIpHeaderSetting.Current);
+        }
+
+        /// <summary>
+        /// Gets the client's public IP address from an HttpContext, reading the named header when one is given.
+        /// </summary>
+        /// <param name="context">The HTTP context containing request information.</param>
+        /// <param name="clientIpHeader">The header the host's edge overwrites with the real client address (for example "X-Real-IP"), or null for the X-Forwarded-For behavior.</param>
+        /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
+        /// <remarks>
+        /// With a header, X-Forwarded-For is never read: a missing or malformed header logs a throttled Warning and the
+        /// remote IP address is used. If the IP is ::1 (localhost) or if an error occurs, returns 198.51.100.255.
+        /// </remarks>
+        public static string GetClientPublicIPAddress(HttpContext context, string clientIpHeader)
+        {
             try
             {
-                string ipAddress = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-
-                if (string.IsNullOrEmpty(ipAddress))
-                {
-                    // Null-conditional: RemoteIpAddress is null for IP-less requests (DefaultHttpContext /
-                    // TestServer / some health checks). Mirrors the ActionExecutingContext overload below.
-                    ipAddress = context.Connection.RemoteIpAddress?.ToString();
-                }
+                string ipAddress = ReadClientIp(context, clientIpHeader);
 
                 if (string.IsNullOrEmpty(ipAddress))
                 {
@@ -113,23 +144,27 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
         /// <remarks>
         /// This method checks the X-Forwarded-For header first, then falls back to the remote IP address.
-        /// If the IP is ::1 (localhost) or if invalid, returns 198.51.100.255.
+        /// If the IP is ::1 (localhost) or if invalid, returns 198.51.100.255. When a client IP header is
+        /// configured (<see cref="ClientIpHeaderSetting"/>), only that header is used instead of X-Forwarded-For.
         /// </remarks>
         public static string GetClientPublicIPAddress(ActionExecutingContext context)
         {
-            string ipAddress = string.Empty;
+            return GetClientPublicIPAddress(context, ClientIpHeaderSetting.Current);
+        }
 
-            // Check if the X-Forwarded-For header has any value
-            if (context.HttpContext.Request.Headers.ContainsKey("X-Forwarded-For"))
-            {
-                ipAddress = context.HttpContext.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-            }
-
-            // If X-Forwarded-For is empty, use the remote IP address
-            if (string.IsNullOrEmpty(ipAddress))
-            {
-                ipAddress = context.HttpContext.Connection.RemoteIpAddress?.ToString();
-            }
+        /// <summary>
+        /// Gets the client's public IP address from an ActionExecutingContext, reading the named header when one is given.
+        /// </summary>
+        /// <param name="context">The action executing context containing request information.</param>
+        /// <param name="clientIpHeader">The header the host's edge overwrites with the real client address (for example "X-Real-IP"), or null for the X-Forwarded-For behavior.</param>
+        /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
+        /// <remarks>
+        /// With a header, X-Forwarded-For is never read: a missing or malformed header logs a throttled Warning and the
+        /// remote IP address is used. If the IP is ::1 (localhost) or if invalid, returns 198.51.100.255.
+        /// </remarks>
+        public static string GetClientPublicIPAddress(ActionExecutingContext context, string clientIpHeader)
+        {
+            string ipAddress = ReadClientIp(context.HttpContext, clientIpHeader);
 
             // NULL/empty = no socket peer at all.
             if (string.IsNullOrEmpty(ipAddress))
