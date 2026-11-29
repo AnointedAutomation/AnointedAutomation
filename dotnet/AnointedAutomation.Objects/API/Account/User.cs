@@ -82,7 +82,6 @@ namespace AnointedAutomation.Objects.Account
         /// </summary>
         /// <param name="banned">Date when the ban is lifted (in the past when not banned).</param>
         /// <param name="bannedReason">Reason for the ban; null when not banned.</param>
-        /// <param name="blockedUsers">User IDs this user has blocked.</param>
         /// <param name="createdDate">Date when the user account was created.</param>
         /// <param name="email">Login email; mirrors the primary <paramref name="emails"/> entry.</param>
         /// <param name="emails">Every email address on the account.</param>
@@ -108,7 +107,6 @@ namespace AnointedAutomation.Objects.Account
         public User(
             System.DateTime banned,
             string bannedReason,
-            List<string> blockedUsers,
             System.DateTime createdDate,
             string email,
             List<UserEmail> emails,
@@ -135,7 +133,6 @@ namespace AnointedAutomation.Objects.Account
         {
             this.banned = banned;
             this.BannedReason = bannedReason;
-            this.BlockedUsers = blockedUsers;
             this.createdDate = createdDate;
             this.Email = email;
             this.Emails = emails;
@@ -171,12 +168,6 @@ namespace AnointedAutomation.Objects.Account
         /// Gets or sets the reason for the ban (null if not banned).
         /// </summary>
         public string BannedReason { get; set; }
-
-        [DataMember]
-        /// <summary>
-        /// Gets or sets the list of user IDs this user has blocked.
-        /// </summary>
-        public List<string> BlockedUsers { get; set; }
 
         [DataMember]
         /// <summary>

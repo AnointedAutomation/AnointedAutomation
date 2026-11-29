@@ -74,9 +74,17 @@ namespace AnointedAutomation.Objects.Tests
         }
 
         [Fact]
+        public void User_DoesNotDeclareBlockedUsers_ProductsOwnTheirBlockList()
+        {
+            Assert.Null(typeof(User).GetProperty("BlockedUsers"));
+            Assert.DoesNotContain(FullConstructor().GetParameters(),
+                p => p.Name.Equals("blockedUsers", StringComparison.OrdinalIgnoreCase));
+        }
+
+        [Fact]
         public void FullConstructor_AppliesNoDefaults()
         {
-            User user = new User(default, null, null, default, null, null, false, null, null, null, false, default,
+            User user = new User(default, null, default, null, null, false, null, null, null, false, default,
                 null, null, null, null, null, default, null, default, null, null, default, null, default);
 
             Assert.Equal(default(DateTime), user.banned);
@@ -109,7 +117,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void ToBsonDocument_ElementOrder_KeepsEmailsAfterEmail()
         {
-            User user = new User(default, null, null, default, "a@x.com",
+            User user = new User(default, null, default, "a@x.com",
                 new List<UserEmail> { new UserEmail { Address = "a@x.com", IsPrimary = true } }, false, null, null,
                 null, false, default, null, null, null, null, null, default, null, default, "u1", null, default, null,
                 default);
