@@ -14,11 +14,11 @@ public class NoteAttribute
     /// The name of the note attribute.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// The value of the note attribute.
     /// </summary>
     [JsonProperty("value")]
-    public object Value { get; set; }
+    public object? Value { get; set; }
 }

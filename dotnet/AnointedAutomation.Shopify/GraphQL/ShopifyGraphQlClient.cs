@@ -100,7 +100,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                 else
                 {
                     lastStatus = result.Status;
-                    ShopifyQueryCost cost = result.Response == null ? null : result.Response.Cost;
+                    ShopifyQueryCost? cost = result.Response == null ? null : result.Response.Cost;
                     bool bodyThrottled = result.Response != null && ShopifyGraphQlErrors.IsThrottled(result.Response.Root);
                     _options.CostBucket.Observe(request.Query, cost, bodyThrottled, _options.Clock.GetUtcNow());
                     // Only a 2xx THROTTLED answer uses the throttled-round budget; any other status (a 429 or 5xx whose
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                     bool throttled = bodyThrottled && result.Status >= 200 && result.Status < 300;
                     if (result.Status >= 200 && result.Status < 300 && result.Response == null)
                     {
-                        Exception notJson = result.ParseError;
+                        Exception? notJson = result.ParseError;
                         _logger.LogError(notJson, "Shopify GraphQL {Operation} returned HTTP {Status} with a non-JSON body: {Snippet}",
                             request.OperationName, result.Status, Snippet(result.Body));
                         throw new ShopifyGraphQlException(request.OperationName, result.Status, ShopifyCallOutcome.Failed,
@@ -126,7 +126,8 @@ namespace AnointedAutomation.Shopify.GraphQL
                 switch (decision.Action)
                 {
                     case ShopifyRetryAction.Accept:
-                        return result.Response;
+                        return result.Response ?? throw new ShopifyGraphQlException(request.OperationName, result.Status,
+                            ShopifyCallOutcome.Failed, "accepted answer without a parsed body", null);
                     case ShopifyRetryAction.Retry:
                         _logger.LogWarning(result.NetworkError,
                             "Shopify GraphQL {Operation} retrying after {Reason} (HTTP {Status}) in {DelayMs} ms",
@@ -143,7 +144,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                         throw new ShopifyGraphQlException(request.OperationName, lastStatus, ShopifyCallOutcome.Indeterminate,
                             decision.Reason, result.NetworkError);
                     default:
-                        string reason = result.Response != null && result.Response.ErrorSummary != null
+                        string? reason = result.Response != null && result.Response.ErrorSummary != null
                             ? decision.Reason + ": " + result.Response.ErrorSummary
                             : decision.Reason;
                         _logger.LogError(result.NetworkError, "Shopify GraphQL {Operation} gave up: {Reason} (HTTP {Status}). Body: {Snippet}",
@@ -161,7 +162,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         public async Task<ShopifyGraphQlResponse> QueryAsync(ShopifyGraphQlRequest request, CancellationToken cancellationToken)
         {
             ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string errors = response.ErrorSummary;
+            string? errors = response.ErrorSummary;
             if (errors == null)
             {
                 return response;
@@ -190,7 +191,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                 throw new ArgumentException("A mutation field is required.", nameof(mutationField));
             }
             ShopifyGraphQlResponse response = await SendAsync(request, cancellationToken).ConfigureAwait(false);
-            string error = ShopifyGraphQlErrors.FirstMutationError(response.Root, mutationField);
+            string? error = ShopifyGraphQlErrors.FirstMutationError(response.Root, mutationField);
             if (error != null)
             {
                 _logger.LogError("Shopify GraphQL mutation {Operation} ({Field}) did not apply (HTTP {Status}): {Error}",
@@ -236,8 +237,8 @@ namespace AnointedAutomation.Shopify.GraphQL
                 {
                     string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                     int status = (int)response.StatusCode;
-                    ShopifyGraphQlResponse parsed = null;
-                    JsonException parseError = null;
+                    ShopifyGraphQlResponse? parsed = null;
+                    JsonException? parseError = null;
                     if (!string.IsNullOrWhiteSpace(body))
                     {
                         try
@@ -256,7 +257,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
         }
 
-        internal static string Snippet(string body)
+        internal static string Snippet(string? body)
         {
             if (string.IsNullOrEmpty(body))
             {
@@ -267,8 +268,8 @@ namespace AnointedAutomation.Shopify.GraphQL
 
         private sealed class Attempt
         {
-            public Attempt(int status, string body, ShopifyGraphQlResponse response, RetryConditionHeaderValue retryAfter,
-                Exception networkError, Exception parseError)
+            public Attempt(int status, string? body, ShopifyGraphQlResponse? response, RetryConditionHeaderValue? retryAfter,
+                Exception? networkError, Exception? parseError)
             {
                 Status = status;
                 Body = body;
@@ -281,11 +282,11 @@ namespace AnointedAutomation.Shopify.GraphQL
             public static Attempt Network(Exception ex) => new Attempt(0, null, null, null, ex, null);
 
             public int Status { get; }
-            public string Body { get; }
-            public ShopifyGraphQlResponse Response { get; }
-            public RetryConditionHeaderValue RetryAfter { get; }
-            public Exception NetworkError { get; }
-            public Exception ParseError { get; }
+            public string? Body { get; }
+            public ShopifyGraphQlResponse? Response { get; }
+            public RetryConditionHeaderValue? RetryAfter { get; }
+            public Exception? NetworkError { get; }
+            public Exception? ParseError { get; }
         }
     }
 }

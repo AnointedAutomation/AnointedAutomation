@@ -17,11 +17,11 @@ public class OptionValue
     /// Custom property option name
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// Custom property option value
     /// </summary>
     [JsonProperty("value")]
-    public string Value { get; set; }
+    public string? Value { get; set; }
 }

@@ -10,10 +10,10 @@ namespace AnointedAutomation.Shopify;
 public class CheckoutSalesChannelLineItem
 {
     [JsonProperty("id")]
-    public string Id { get; set; }
+    public string? Id { get; set; }
 
     [JsonProperty("key")]
-    public string Key { get; set; }
+    public string? Key { get; set; }
 
     [JsonProperty("product_id")]
     public long? ProductId { get; set; }
@@ -22,19 +22,19 @@ public class CheckoutSalesChannelLineItem
     public long VariantId { get; set; }
 
     [JsonProperty("sku")]
-    public string Sku { get; set; }
+    public string? Sku { get; set; }
 
     [JsonProperty("vendor")]
-    public string Vendor { get; set; }
+    public string? Vendor { get; set; }
 
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     [JsonProperty("variant_title")]
-    public string VariantTitle { get; set; }
+    public string? VariantTitle { get; set; }
 
     [JsonProperty("image_url")]
-    public Uri ImageUrl { get; set; }
+    public Uri? ImageUrl { get; set; }
 
     [JsonProperty("taxable")]
     public bool Taxable { get; set; }
@@ -46,16 +46,16 @@ public class CheckoutSalesChannelLineItem
     public bool GiftCard { get; set; }
 
     [JsonProperty("price")]
-    public string Price { get; set; }
+    public string? Price { get; set; }
 
     [JsonProperty("compare_at_price")]
     public decimal? CompareAtPrice { get; set; }
 
     [JsonProperty("line_price")]
-    public string LinePrice { get; set; }
+    public string? LinePrice { get; set; }
 
     [JsonProperty("properties")]
-    public Dictionary<string, string> Properties { get; set; }
+    public Dictionary<string, string>? Properties { get; set; }
 
     [JsonProperty("quantity")]
     public long Quantity { get; set; }
@@ -64,14 +64,14 @@ public class CheckoutSalesChannelLineItem
     public long? Grams { get; set; }
 
     [JsonProperty("fulfillment_service")]
-    public string FulfillmentService { get; set; }
+    public string? FulfillmentService { get; set; }
 
     [JsonProperty("applied_discounts")]
-    public IEnumerable<AppliedDiscount> AppliedDiscounts { get; set; }
+    public IEnumerable<AppliedDiscount>? AppliedDiscounts { get; set; }
 
     [JsonProperty("discount_allocations")]
-    public IEnumerable<DiscountAllocation> DiscountAllocations { get; set; }
+    public IEnumerable<DiscountAllocation>? DiscountAllocations { get; set; }
 
     [JsonProperty("tax_lines")]
-    public IEnumerable<TaxLine> TaxLines { get; set; }
+    public IEnumerable<TaxLine>? TaxLines { get; set; }
 }

@@ -9,10 +9,10 @@ namespace AnointedAutomation.Shopify;
 public class MerchantRequestOptions
 {
     [JsonProperty("shipping_method")]
-    public string ShippingMethod { get; set; }
+    public string? ShippingMethod { get; set; }
 
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
 
     [JsonProperty("date")]
     public DateTimeOffset? Date { get; set; }

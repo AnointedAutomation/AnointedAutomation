@@ -13,29 +13,29 @@ namespace AnointedAutomation.Shopify;
 public class ShopifyPaymentsDisputeEvidenceUpdate
 {
     [JsonProperty("access_activity_log")]
-    public string AccessActivityLog { get; set; }
+    public string? AccessActivityLog { get; set; }
 
     [JsonProperty("cancellation_policy_disclosure")]
-    public string CancellationPolicyDisclosure { get; set; }
+    public string? CancellationPolicyDisclosure { get; set; }
 
     [JsonProperty("cancellation_rebuttal")]
-    public string CancellationRebuttal { get; set; }
+    public string? CancellationRebuttal { get; set; }
 
     [JsonProperty("customer_email_address")]
-    public string CustomerEmailAddress { get; set; }
+    public string? CustomerEmailAddress { get; set; }
 
     [JsonProperty("customer_first_name")]
-    public string CustomerFirstName { get; set; }
+    public string? CustomerFirstName { get; set; }
 
     [JsonProperty("customer_last_name")]
-    public string CustomerLastName { get; set; }
+    public string? CustomerLastName { get; set; }
 
     [JsonProperty("refund_policy_disclosure")]
-    public string RefundPolicyDisclosure { get; set; }
+    public string? RefundPolicyDisclosure { get; set; }
 
     [JsonProperty("refund_refusal_explanation")]
-    public string RefundRefusalExplanation { get; set; }
+    public string? RefundRefusalExplanation { get; set; }
 
     [JsonProperty("uncategorized_text")]
-    public string UncategorizedText { get; set; }
+    public string? UncategorizedText { get; set; }
 }

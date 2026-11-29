@@ -19,25 +19,25 @@ public class CollectionListing
     public long? CollectionId { get; set; }
 
     [JsonProperty("body_html")]
-    public string BodyHtml { get; set; }
+    public string? BodyHtml { get; set; }
 
     [JsonProperty("default_product_image")]
-    public ProductImage DefaultProductImage { get; set; }
+    public ProductImage? DefaultProductImage { get; set; }
 
     [JsonProperty("image")]
-    public CollectionImage[] Image { get; set; }
+    public CollectionImage[]? Image { get; set; }
 
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 
     [JsonProperty("published_at")]
     public DateTimeOffset? PublishedAt { get; set; }
 
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     [JsonProperty("sort_order")]
-    public string SortOrder { get; set; }
+    public string? SortOrder { get; set; }
 
     [JsonProperty("updated_at")]
     public DateTimeOffset? UpdatedAt { get; set; }

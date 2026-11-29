@@ -18,7 +18,7 @@ public class Blog: ShopifyObject
     /// "yes": Readers can post comments to blog articles without moderation.
     /// </summary>
     [JsonProperty("commentable")]
-    public string Commentable { get; set; }
+    public string? Commentable { get; set; }
 
     /// <summary>
     /// The date and time when the blog was created.
@@ -33,19 +33,19 @@ public class Blog: ShopifyObject
     /// Shopify does not document the value type for this property.
     /// </remarks>
     [JsonProperty("feedburner")]
-    public object Feedburner { get; set; }
+    public object? Feedburner { get; set; }
 
     /// <summary>
     /// URL to the feedburner location for blogs that have enabled feedburner through their store admin.
     /// </summary>
     [JsonProperty("feedburner_url")]
-    public string FeedburnerLocation { get; set; }
+    public string? FeedburnerLocation { get; set; }
 
     /// <summary>
     /// A human-friendly unique string for a blog automatically generated from its title. This handle is used by the Liquid templating language to refer to the blog.
     /// </summary>
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 
     /// <summary>
     /// Tags are additional short descriptors formatted as a string of comma-separated values. For example, if an article has three tags: tag1, tag2, tag3.
@@ -54,19 +54,19 @@ public class Blog: ShopifyObject
     /// Shopify seems to ignore these tags when creating or updating a blog.
     /// </remarks>
     [JsonProperty("tags")]
-    public string Tags { get; set; }
+    public string? Tags { get; set; }
 
     /// <summary>
     /// States the name of the template a blog is using if it is using an alternate template. If a blog is using the default blog.liquid template, the value returned is "null".
     /// </summary>
     [JsonProperty("template_suffix")]
-    public string TemplateSuffix { get; set; }
+    public string? TemplateSuffix { get; set; }
 
     /// <summary>
     /// The title of the blog.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The date and time when changes were last made to the blog's properties. Note that this is not updated when creating, modifying or deleting articles in the blog.

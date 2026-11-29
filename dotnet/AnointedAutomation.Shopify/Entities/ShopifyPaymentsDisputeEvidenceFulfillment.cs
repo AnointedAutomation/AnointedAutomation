@@ -13,7 +13,7 @@ namespace AnointedAutomation.Shopify;
 public class ShopifyPaymentsDisputeEvidenceFulfillment
 {
     [JsonProperty("shipping_carrier")]
-    public string ShippingCarrier { get; set; }
+    public string? ShippingCarrier { get; set; }
 
     [JsonProperty("shipping_tracking_number")]
     public long? ShippingTrackingNumber { get; set; }

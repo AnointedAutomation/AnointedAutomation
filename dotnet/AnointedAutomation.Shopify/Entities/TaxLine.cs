@@ -35,17 +35,17 @@ public class TaxLine
     /// The origin of the tax.
     /// </summary>
     [JsonProperty("source")]
-    public string Source { get; set; }
+    public string? Source { get; set; }
 
     /// <summary>
     /// The name of the tax.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The amount added to the order for this tax in shop and presentment currencies.
     /// </summary>
     [JsonProperty("price_set")]
-    public PriceSet PriceSet { get; set; }
+    public PriceSet? PriceSet { get; set; }
 }

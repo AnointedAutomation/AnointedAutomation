@@ -12,19 +12,19 @@ public class Policy
     /// The name of the policy.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The content of the policy.
     /// </summary>
     [JsonProperty("body")]
-    public string Body { get; set; }
+    public string? Body { get; set; }
 
     /// <summary>
     /// The public URL to policy.
     /// </summary>
     [JsonProperty("url")]
-    public string Url { get; set; }
+    public string? Url { get; set; }
 
     /// <summary>
     /// The date and time when the policy was created. 

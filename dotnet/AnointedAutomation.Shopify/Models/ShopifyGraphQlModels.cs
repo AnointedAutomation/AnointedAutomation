@@ -20,7 +20,7 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
         public static readonly JsonSerializerOptions Options = Create();
 
         /// <summary>Deserialize <paramref name="element"/> into <typeparamref name="T"/>; a JSON null gives default.</summary>
-        public static T Read<T>(JsonElement element) =>
+        public static T? Read<T>(JsonElement element) =>
             element.ValueKind == JsonValueKind.Null || element.ValueKind == JsonValueKind.Undefined
                 ? default
                 : element.Deserialize<T>(Options);
@@ -41,7 +41,7 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
     public class ShopifyNode
     {
         /// <summary>The gid, e.g. gid://shopify/Product/1.</summary>
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
         /// <summary>The numeric tail of <see cref="Id"/>, or null.</summary>
         public long? NumericId => ShopifyGid.ParseNumericIdInt64OrNull(Id);
@@ -51,20 +51,20 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
     public sealed class ShopifyUserError
     {
         /// <summary>Path to the offending input field.</summary>
-        public List<string> Field { get; set; }
+        public List<string>? Field { get; set; }
 
         /// <summary>Message.</summary>
-        public string Message { get; set; }
+        public string? Message { get; set; }
 
         /// <summary>Error code, when the payload type has one.</summary>
-        public string Code { get; set; }
+        public string? Code { get; set; }
     }
 
     /// <summary>A connection page: nodes plus pageInfo (reuses <see cref="ShopifyPageInfo"/>).</summary>
     public sealed class ShopifyConnection<T>
     {
         /// <summary>The items.</summary>
-        public List<T> Nodes { get; set; }
+        public List<T>? Nodes { get; set; }
 
         /// <summary>Paging state.</summary>
         public ShopifyPageInfo PageInfo { get; set; }
@@ -77,30 +77,30 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
         public decimal Amount { get; set; }
 
         /// <summary>ISO currency code.</summary>
-        public string CurrencyCode { get; set; }
+        public string? CurrencyCode { get; set; }
     }
 
     /// <summary>MoneyBag: shop and presentment currency.</summary>
     public sealed class ShopifyMoneyBag
     {
         /// <summary>In the shop's currency.</summary>
-        public ShopifyMoneyV2 ShopMoney { get; set; }
+        public ShopifyMoneyV2? ShopMoney { get; set; }
 
         /// <summary>In the buyer's currency.</summary>
-        public ShopifyMoneyV2 PresentmentMoney { get; set; }
+        public ShopifyMoneyV2? PresentmentMoney { get; set; }
     }
 
     /// <summary>Metafield.</summary>
     public sealed class ShopifyMetafield : ShopifyNode
     {
         /// <summary>Namespace.</summary>
-        public string Namespace { get; set; }
+        public string? Namespace { get; set; }
         /// <summary>Key.</summary>
-        public string Key { get; set; }
+        public string? Key { get; set; }
         /// <summary>Type, e.g. single_line_text_field.</summary>
-        public string Type { get; set; }
+        public string? Type { get; set; }
         /// <summary>Value as stored (JSON text for json types).</summary>
-        public string Value { get; set; }
+        public string? Value { get; set; }
     }
 
     /// <summary>InventoryItem (as selected under a variant).</summary>
@@ -114,9 +114,9 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
     public sealed class ShopifyProductVariant : ShopifyNode
     {
         /// <summary>Title.</summary>
-        public string Title { get; set; }
+        public string? Title { get; set; }
         /// <summary>SKU.</summary>
-        public string Sku { get; set; }
+        public string? Sku { get; set; }
         /// <summary>Price (Money scalar).</summary>
         public decimal? Price { get; set; }
         /// <summary>Compare-at price.</summary>
@@ -124,55 +124,55 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
         /// <summary>Available quantity across locations.</summary>
         public int? InventoryQuantity { get; set; }
         /// <summary>Inventory item.</summary>
-        public ShopifyInventoryItem InventoryItem { get; set; }
+        public ShopifyInventoryItem? InventoryItem { get; set; }
     }
 
     /// <summary>Product.</summary>
     public sealed class ShopifyProduct : ShopifyNode
     {
         /// <summary>Title.</summary>
-        public string Title { get; set; }
+        public string? Title { get; set; }
         /// <summary>Handle.</summary>
-        public string Handle { get; set; }
+        public string? Handle { get; set; }
         /// <summary>ACTIVE, ARCHIVED, DRAFT, UNLISTED.</summary>
-        public string Status { get; set; }
+        public string? Status { get; set; }
         /// <summary>Vendor.</summary>
-        public string Vendor { get; set; }
+        public string? Vendor { get; set; }
         /// <summary>Product type.</summary>
-        public string ProductType { get; set; }
+        public string? ProductType { get; set; }
         /// <summary>Tags.</summary>
-        public List<string> Tags { get; set; }
+        public List<string>? Tags { get; set; }
         /// <summary>Description HTML.</summary>
-        public string DescriptionHtml { get; set; }
+        public string? DescriptionHtml { get; set; }
         /// <summary>Created.</summary>
         public DateTimeOffset? CreatedAt { get; set; }
         /// <summary>Updated.</summary>
         public DateTimeOffset? UpdatedAt { get; set; }
         /// <summary>Variants (first page).</summary>
-        public ShopifyConnection<ShopifyProductVariant> Variants { get; set; }
+        public ShopifyConnection<ShopifyProductVariant>? Variants { get; set; }
         /// <summary>Metafields (first page).</summary>
-        public ShopifyConnection<ShopifyMetafield> Metafields { get; set; }
+        public ShopifyConnection<ShopifyMetafield>? Metafields { get; set; }
     }
 
     /// <summary>Customer (read).</summary>
     public sealed class ShopifyCustomer : ShopifyNode
     {
         /// <summary>First name.</summary>
-        public string FirstName { get; set; }
+        public string? FirstName { get; set; }
         /// <summary>Last name.</summary>
-        public string LastName { get; set; }
+        public string? LastName { get; set; }
         /// <summary>Email.</summary>
-        public string Email { get; set; }
+        public string? Email { get; set; }
         /// <summary>Phone.</summary>
-        public string Phone { get; set; }
+        public string? Phone { get; set; }
         /// <summary>Note.</summary>
-        public string Note { get; set; }
+        public string? Note { get; set; }
         /// <summary>Tags.</summary>
-        public List<string> Tags { get; set; }
+        public List<string>? Tags { get; set; }
         /// <summary>Order count (UnsignedInt64, read from a string).</summary>
         public long? NumberOfOrders { get; set; }
         /// <summary>Lifetime spend.</summary>
-        public ShopifyMoneyV2 AmountSpent { get; set; }
+        public ShopifyMoneyV2? AmountSpent { get; set; }
         /// <summary>Created.</summary>
         public DateTimeOffset? CreatedAt { get; set; }
         /// <summary>Updated.</summary>
@@ -183,40 +183,40 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
     public sealed class ShopifyLineItem : ShopifyNode
     {
         /// <summary>Title.</summary>
-        public string Title { get; set; }
+        public string? Title { get; set; }
         /// <summary>Quantity.</summary>
         public int? Quantity { get; set; }
         /// <summary>SKU.</summary>
-        public string Sku { get; set; }
+        public string? Sku { get; set; }
         /// <summary>Variant reference (null when deleted).</summary>
-        public ShopifyNode Variant { get; set; }
+        public ShopifyNode? Variant { get; set; }
     }
 
     /// <summary>Order (read only; money-moving mutations are out of scope).</summary>
     public sealed class ShopifyOrder : ShopifyNode
     {
         /// <summary>Name, e.g. #1001.</summary>
-        public string Name { get; set; }
+        public string? Name { get; set; }
         /// <summary>Buyer email.</summary>
-        public string Email { get; set; }
+        public string? Email { get; set; }
         /// <summary>Created.</summary>
         public DateTimeOffset? CreatedAt { get; set; }
         /// <summary>Cancelled, or null.</summary>
         public DateTimeOffset? CancelledAt { get; set; }
         /// <summary>Financial status, e.g. PAID.</summary>
-        public string DisplayFinancialStatus { get; set; }
+        public string? DisplayFinancialStatus { get; set; }
         /// <summary>Fulfillment status, e.g. FULFILLED.</summary>
-        public string DisplayFulfillmentStatus { get; set; }
+        public string? DisplayFulfillmentStatus { get; set; }
         /// <summary>Tags.</summary>
-        public List<string> Tags { get; set; }
+        public List<string>? Tags { get; set; }
         /// <summary>Note.</summary>
-        public string Note { get; set; }
+        public string? Note { get; set; }
         /// <summary>Current total.</summary>
-        public ShopifyMoneyBag TotalPriceSet { get; set; }
+        public ShopifyMoneyBag? TotalPriceSet { get; set; }
         /// <summary>Customer reference.</summary>
-        public ShopifyNode Customer { get; set; }
+        public ShopifyNode? Customer { get; set; }
         /// <summary>Line items (first page).</summary>
-        public ShopifyConnection<ShopifyLineItem> LineItems { get; set; }
+        public ShopifyConnection<ShopifyLineItem>? LineItems { get; set; }
     }
 
     /// <summary>A payload that carries only userErrors (tagsAdd, tagsRemove, productVariantsBulkUpdate,
@@ -224,34 +224,34 @@ namespace AnointedAutomation.Shopify.GraphQL.Models
     public class ShopifyUserErrorsPayload
     {
         /// <summary>userErrors (empty when the mutation applied).</summary>
-        public List<ShopifyUserError> UserErrors { get; set; }
+        public List<ShopifyUserError>? UserErrors { get; set; }
     }
 
     /// <summary>metafieldsSet payload.</summary>
     public sealed class ShopifyMetafieldsSetPayload : ShopifyUserErrorsPayload
     {
         /// <summary>The written metafields.</summary>
-        public List<ShopifyMetafield> Metafields { get; set; }
+        public List<ShopifyMetafield>? Metafields { get; set; }
     }
 
     /// <summary>productUpdate / productSet payload.</summary>
     public sealed class ShopifyProductPayload : ShopifyUserErrorsPayload
     {
         /// <summary>The product.</summary>
-        public ShopifyProduct Product { get; set; }
+        public ShopifyProduct? Product { get; set; }
     }
 
     /// <summary>customerUpdate payload.</summary>
     public sealed class ShopifyCustomerPayload : ShopifyUserErrorsPayload
     {
         /// <summary>The customer.</summary>
-        public ShopifyCustomer Customer { get; set; }
+        public ShopifyCustomer? Customer { get; set; }
     }
 
     /// <summary>inventoryActivate payload.</summary>
     public sealed class ShopifyInventoryActivatePayload : ShopifyUserErrorsPayload
     {
         /// <summary>The activated level.</summary>
-        public ShopifyNode InventoryLevel { get; set; }
+        public ShopifyNode? InventoryLevel { get; set; }
     }
 }

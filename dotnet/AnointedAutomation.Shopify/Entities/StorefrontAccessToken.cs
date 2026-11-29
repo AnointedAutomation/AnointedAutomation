@@ -12,13 +12,13 @@ public class StorefrontAccessToken : ShopifyObject
     /// The issued public access token.
     /// </summary>
     [JsonProperty("access_token")]
-    public string AccessToken { get; set; }
+    public string? AccessToken { get; set; }
         
     /// <summary>
     /// An application-dependant, comma separated list of permissions associated with the token.
     /// </summary>
     [JsonProperty("access_scope")]
-    public string AccessScope { get; set; }
+    public string? AccessScope { get; set; }
         
     /// <summary>
     /// The date and time when the public access token was created. The API returns this value in ISO 8601 format.
@@ -31,5 +31,5 @@ public class StorefrontAccessToken : ShopifyObject
     /// No constraint on uniqueness.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 }

@@ -27,19 +27,19 @@ namespace AnointedAutomation.Shopify.Bulk
     public sealed class ShopifyBulkOperationRunnerOptions
     {
         /// <summary>First wait between polls.</summary>
-        public TimeSpan PollInterval { get; init; }
+        public required TimeSpan PollInterval { get; init; }
 
         /// <summary>Longest wait between polls (the interval doubles up to this).</summary>
-        public TimeSpan MaxPollInterval { get; init; }
+        public required TimeSpan MaxPollInterval { get; init; }
 
         /// <summary>How long one operation (or a busy slot) is waited on before giving up.</summary>
-        public TimeSpan MaxWait { get; init; }
+        public required TimeSpan MaxWait { get; init; }
 
         /// <summary>How the runner waits (Task.Delay in production, a recorder in tests).</summary>
-        public Func<TimeSpan, CancellationToken, Task> Delay { get; init; }
+        public required Func<TimeSpan, CancellationToken, Task> Delay { get; init; }
 
         /// <summary>Clock for the deadlines.</summary>
-        public TimeProvider Clock { get; init; }
+        public required TimeProvider Clock { get; init; }
 
         /// <summary>2 s first poll, 30 s cap, 25 h budget (Shopify stops a bulk operation after about 24 h).</summary>
         public static ShopifyBulkOperationRunnerOptions Standard() => new ShopifyBulkOperationRunnerOptions
@@ -169,7 +169,7 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 throw new ArgumentException("A bulk query is required.", nameof(bulkQuery));
             }
-            return StartAsync(new ShopifyGraphQlRequest(RunQueryMutation, new Dictionary<string, object> { ["query"] = bulkQuery }),
+            return StartAsync(new ShopifyGraphQlRequest(RunQueryMutation, new Dictionary<string, object?> { ["query"] = bulkQuery }),
                 "bulkOperationRunQuery", "QUERY", cancellationToken);
         }
 
@@ -184,7 +184,7 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 throw new ArgumentException("A staged upload path is required.", nameof(stagedUploadPath));
             }
-            return StartAsync(new ShopifyGraphQlRequest(RunMutationMutation, new Dictionary<string, object>
+            return StartAsync(new ShopifyGraphQlRequest(RunMutationMutation, new Dictionary<string, object?>
             {
                 ["mutation"] = mutation,
                 ["path"] = stagedUploadPath,
@@ -192,26 +192,26 @@ namespace AnointedAutomation.Shopify.Bulk
         }
 
         /// <summary>Read one operation by id; null when Shopify does not know it.</summary>
-        public async Task<ShopifyBulkOperation> GetAsync(string id, CancellationToken cancellationToken)
+        public async Task<ShopifyBulkOperation?> GetAsync(string id, CancellationToken cancellationToken)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
                 throw new ArgumentException("An operation id is required.", nameof(id));
             }
             ShopifyGraphQlResponse r = await _client.QueryAsync(new ShopifyGraphQlRequest(NodeQuery,
-                new Dictionary<string, object> { ["id"] = id }), cancellationToken).ConfigureAwait(false);
+                new Dictionary<string, object?> { ["id"] = id }), cancellationToken).ConfigureAwait(false);
             return ReadField(r, "node");
         }
 
         /// <summary>The shop's current operation of <paramref name="type"/> ("QUERY" or "MUTATION"); null when none.</summary>
-        public async Task<ShopifyBulkOperation> GetCurrentAsync(string type, CancellationToken cancellationToken)
+        public async Task<ShopifyBulkOperation?> GetCurrentAsync(string type, CancellationToken cancellationToken)
         {
             if (!string.Equals(type, "QUERY", StringComparison.Ordinal) && !string.Equals(type, "MUTATION", StringComparison.Ordinal))
             {
                 throw new ArgumentException("Type must be QUERY or MUTATION.", nameof(type));
             }
             ShopifyGraphQlResponse r = await _client.QueryAsync(new ShopifyGraphQlRequest(CurrentQuery,
-                new Dictionary<string, object> { ["type"] = type }), cancellationToken).ConfigureAwait(false);
+                new Dictionary<string, object?> { ["type"] = type }), cancellationToken).ConfigureAwait(false);
             return ReadField(r, "currentBulkOperation");
         }
 
@@ -222,7 +222,7 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 throw new ArgumentException("An operation id is required.", nameof(id));
             }
-            return _client.MutateAsync(new ShopifyGraphQlRequest(CancelMutation, new Dictionary<string, object> { ["id"] = id }),
+            return _client.MutateAsync(new ShopifyGraphQlRequest(CancelMutation, new Dictionary<string, object?> { ["id"] = id }),
                 "bulkOperationCancel", cancellationToken);
         }
 
@@ -237,14 +237,14 @@ namespace AnointedAutomation.Shopify.Bulk
             }
             DateTimeOffset deadline = _options.Clock.GetUtcNow() + _options.MaxWait;
             TimeSpan wait = _options.PollInterval;
-            Exception lastProblem = null;
+            Exception? lastProblem = null;
             while (true)
             {
                 await _options.Delay(wait, cancellationToken).ConfigureAwait(false);
                 wait = Next(wait);
                 try
                 {
-                    ShopifyBulkOperation state = await GetAsync(id, cancellationToken).ConfigureAwait(false);
+                    ShopifyBulkOperation? state = await GetAsync(id, cancellationToken).ConfigureAwait(false);
                     if (state == null)
                     {
                         throw new InvalidOperationException("Bulk operation " + id + " was not found.");
@@ -293,7 +293,7 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 throw new ArgumentNullException(nameof(operation));
             }
-            string url = operation.ResultUrl;
+            string? url = operation.ResultUrl;
             if (string.IsNullOrEmpty(url))
             {
                 yield break;
@@ -312,7 +312,7 @@ namespace AnointedAutomation.Shopify.Bulk
                 using (StreamReader reader = new StreamReader(stream))
                 {
                     int lineNumber = 0;
-                    string line;
+                    string? line;
                     while ((line = await reader.ReadLineAsync(cancellationToken).ConfigureAwait(false)) != null)
                     {
                         lineNumber++;
@@ -336,8 +336,8 @@ namespace AnointedAutomation.Shopify.Bulk
             }
             foreach (JsonElement e in errors.EnumerateArray())
             {
-                string code = ShopifyStagedUploads.Str(e, "code");
-                string message = ShopifyStagedUploads.Str(e, "message");
+                string? code = ShopifyStagedUploads.Str(e, "code");
+                string? message = ShopifyStagedUploads.Str(e, "message");
                 if (string.Equals(code, "OPERATION_IN_PROGRESS", StringComparison.Ordinal)
                     || (message != null && message.Contains("already in progress", StringComparison.OrdinalIgnoreCase)))
                 {
@@ -356,10 +356,10 @@ namespace AnointedAutomation.Shopify.Bulk
                 // SendAsync: an unknown outcome throws Indeterminate and is never resent.
                 ShopifyGraphQlResponse response = await _client.SendAsync(request, ct).ConfigureAwait(false);
                 ShopifyGraphQlErrors.TryGetPayload(response.Root, field, out JsonElement payload);
-                string error = ShopifyGraphQlErrors.FirstMutationError(response.Root, field);
+                string? error = ShopifyGraphQlErrors.FirstMutationError(response.Root, field);
                 if (error == null)
                 {
-                    ShopifyBulkOperation op = payload.TryGetProperty("bulkOperation", out JsonElement o) ? ShopifyBulkOperation.Read(o) : null;
+                    ShopifyBulkOperation? op = payload.TryGetProperty("bulkOperation", out JsonElement o) ? ShopifyBulkOperation.Read(o) : null;
                     if (op == null)
                     {
                         _logger.LogError("Shopify {Field} returned no bulk operation (HTTP {Status})", field, response.StatusCode);
@@ -398,7 +398,7 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 return true;
             }
-            string reason = ex.Reason;
+            string? reason = ex.Reason;
             return reason != null && (reason.Contains("ACCESS_DENIED", StringComparison.Ordinal)
                 || reason.Contains("UNAUTHORIZED", StringComparison.Ordinal));
         }
@@ -451,7 +451,7 @@ namespace AnointedAutomation.Shopify.Bulk
             public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         }
 
-        private static ShopifyBulkOperation ReadField(ShopifyGraphQlResponse response, string field)
+        private static ShopifyBulkOperation? ReadField(ShopifyGraphQlResponse response, string field)
         {
             if (!response.TryGetData(out JsonElement data) || !data.TryGetProperty(field, out JsonElement op))
             {

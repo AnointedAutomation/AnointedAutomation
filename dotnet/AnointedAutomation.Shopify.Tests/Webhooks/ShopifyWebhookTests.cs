@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
+using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -50,12 +51,23 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
         [Fact]
         public void Missing_Header_Fails_MissingSecretOrBody_Throws()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.False(ShopifyWebhookHmac.Verify(Body, null, Secret));
             Assert.False(ShopifyWebhookHmac.Verify(Body, "  ", Secret));
             Assert.Throws<ArgumentException>(() => ShopifyWebhookHmac.Verify(Body, Sign(Body), ""));
-            Assert.Throws<ArgumentNullException>(() => ShopifyWebhookHmac.Verify((byte[])null, "x", Secret));
-            Assert.Throws<ArgumentNullException>(() => ShopifyWebhookHmac.Verify((string)null, "x", Secret));
-            Assert.Throws<ArgumentException>(() => ShopifyWebhookHmac.Compute(Body, null));
+            // The nulls are deliberate: the test proves the non-nullable parameters reject them. The call goes through
+            // DynamicInvoke so no null literal reaches a non-nullable parameter.
+            AssertRejectsNull((Func<byte[], string, string, bool>)ShopifyWebhookHmac.Verify, new object?[] { null, "x", Secret });
+            AssertRejectsNull((Func<string, string, string, bool>)ShopifyWebhookHmac.Verify, new object?[] { null, "x", Secret });
+            Assert.Throws<ArgumentException>(() => { ShopifyWebhookHmac.Compute(Body, nullArg); });
+        }
+
+        private static void AssertRejectsNull(Delegate method, object?[] arguments)
+        {
+            TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(() => method.DynamicInvoke(arguments));
+            Assert.IsType<ArgumentNullException>(thrown.InnerException);
         }
     }
 
@@ -78,7 +90,6 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
                 new ShopifyWebhookSubscription("2", "ORDERS_CREATE", Prefix + "orders"),
                 new ShopifyWebhookSubscription("3", "CUSTOMERS_UPDATE", Prefix + "customers"),
                 new ShopifyWebhookSubscription("4", "CUSTOMERS_UPDATE", "https://someone-else.example/x"),
-                new ShopifyWebhookSubscription("5", "ORDERS_CREATE", null),
             };
 
             ShopifyWebhookPlan plan = ShopifyWebhookRegistrar.Diff(wanted, existing, Prefix);
@@ -91,11 +102,14 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
         [Fact]
         public void Diff_RequiresPrefixAndValidTargets()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Throws<ArgumentException>(() => ShopifyWebhookRegistrar.Diff(new ShopifyWebhookTarget[0], new ShopifyWebhookSubscription[0], " "));
             Assert.Throws<ArgumentException>(() => ShopifyWebhookRegistrar.Diff(new[] { new ShopifyWebhookTarget("", "u") }, new ShopifyWebhookSubscription[0], Prefix));
             Assert.Throws<ArgumentException>(() => ShopifyWebhookRegistrar.Diff(new[] { new ShopifyWebhookTarget("T", "") }, new ShopifyWebhookSubscription[0], Prefix));
-            Assert.Throws<ArgumentNullException>(() => ShopifyWebhookRegistrar.Diff(null, new ShopifyWebhookSubscription[0], Prefix));
-            Assert.Throws<ArgumentNullException>(() => ShopifyWebhookRegistrar.Diff(new ShopifyWebhookTarget[0], null, Prefix));
+            Assert.Throws<ArgumentNullException>(() => { ShopifyWebhookRegistrar.Diff(nullArg, new ShopifyWebhookSubscription[0], Prefix); });
+            Assert.Throws<ArgumentNullException>(() => { ShopifyWebhookRegistrar.Diff(new ShopifyWebhookTarget[0], nullArg, Prefix); });
         }
 
         [Fact]
@@ -121,9 +135,9 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
                 outcomes.Select(o => o.Change));
             Assert.Equal("10", outcomes[1].SubscriptionId);
             Assert.Contains("Access denied", outcomes[2].Error, StringComparison.Ordinal);
-            using JsonDocument page2 = JsonDocument.Parse(h.Handler.Requests[1].Body);
+            using JsonDocument page2 = JsonDocument.Parse(h.Handler.BodyOf(1));
             Assert.Equal("c1", page2.RootElement.GetProperty("variables").GetProperty("after").GetString());
-            using JsonDocument create = JsonDocument.Parse(h.Handler.Requests[2].Body);
+            using JsonDocument create = JsonDocument.Parse(h.Handler.BodyOf(2));
             JsonElement sub = create.RootElement.GetProperty("variables").GetProperty("webhookSubscription");
             Assert.Equal(Prefix + "products", sub.GetProperty("uri").GetString());
             Assert.Equal("JSON", sub.GetProperty("format").GetString());
@@ -188,10 +202,13 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
         [Fact]
         public async Task Delete_RequiresId()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Harness h = new Harness();
             ShopifyWebhookRegistrar registrar = new ShopifyWebhookRegistrar(h.Client(), h.Logger);
             await Assert.ThrowsAsync<ArgumentException>(() => registrar.DeleteAsync(" ", CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => registrar.CreateAsync(null, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => registrar.CreateAsync(nullArg, CancellationToken.None));
         }
     }
 }

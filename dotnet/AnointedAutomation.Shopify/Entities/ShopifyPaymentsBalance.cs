@@ -11,7 +11,7 @@ namespace AnointedAutomation.Shopify;
 public class ShopifyPaymentsBalance
 {
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     [JsonProperty("amount")]
     public decimal? Amount { get; set; }

@@ -42,9 +42,9 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>Short description of the top-level errors, or null when there are none.</summary>
-        public string ErrorSummary => ShopifyGraphQlErrors.Describe(Root);
+        public string? ErrorSummary => ShopifyGraphQlErrors.Describe(Root);
 
         /// <summary>extensions.cost, or null when absent.</summary>
-        public ShopifyQueryCost Cost => ShopifyQueryCost.Read(Root);
+        public ShopifyQueryCost? Cost => ShopifyQueryCost.Read(Root);
     }
 }

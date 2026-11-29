@@ -45,5 +45,5 @@ public class Collect : ShopifyObject
     /// This is the same value as position but padded with leading zeroes to make it alphanumeric-sortable.
     /// </summary>
     [JsonProperty("sort_value")]
-    public string SortValue { get; set; }
+    public string? SortValue { get; set; }
 }

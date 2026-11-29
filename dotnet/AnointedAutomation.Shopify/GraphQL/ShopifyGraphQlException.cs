@@ -23,7 +23,7 @@ namespace AnointedAutomation.Shopify.GraphQL
     public sealed class ShopifyGraphQlException : Exception
     {
         /// <summary>Create the exception.</summary>
-        public ShopifyGraphQlException(string operation, int statusCode, ShopifyCallOutcome outcome, string reason, Exception inner)
+        public ShopifyGraphQlException(string operation, int statusCode, ShopifyCallOutcome outcome, string? reason, Exception? inner)
             : base("Shopify GraphQL " + operation + " failed (" + outcome + ", HTTP " + statusCode + "): " + reason, inner)
         {
             Operation = operation;
@@ -42,6 +42,6 @@ namespace AnointedAutomation.Shopify.GraphQL
         public ShopifyCallOutcome Outcome { get; }
 
         /// <summary>Short reason (error messages and codes only).</summary>
-        public string Reason { get; }
+        public string? Reason { get; }
     }
 }

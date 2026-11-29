@@ -15,19 +15,19 @@ public class CustomCollectionImage
     /// An image attached to a shop's theme returned as Base64-encoded binary data.
     /// </summary>
     [JsonProperty("attachment")]
-    public string Attachment { get; set; }
+    public string? Attachment { get; set; }
 
     /// <summary>
     /// Source URL that specifies the location of the image.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
 
     /// <summary>
     /// Alternative text that describes the collection image.
     /// </summary>
     [JsonProperty("alt")]
-    public string Alt { get; set; }
+    public string? Alt { get; set; }
 
     /// <summary>
     /// The date the image was created.

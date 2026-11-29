@@ -21,67 +21,67 @@ public class Location : ShopifyObject
     /// The name of the location.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// The first line of the address.
     /// </summary>
     [JsonProperty("address1")]
-    public string Address1 { get; set; }
+    public string? Address1 { get; set; }
 
     /// <summary>
     /// The second line of the address.
     /// </summary>
     [JsonProperty("address2")]
-    public string Address2 { get; set; }
+    public string? Address2 { get; set; }
 
     /// <summary>
     /// The zip or postal code.
     /// </summary>
     [JsonProperty("zip")]
-    public string Zip { get; set; }
+    public string? Zip { get; set; }
 
     /// <summary>
     /// The city the location is in.
     /// </summary>
     [JsonProperty("city")]
-    public string City { get; set; }
+    public string? City { get; set; }
 
     /// <summary>
     /// The province the location is in.
     /// </summary>
     [JsonProperty("province")]
-    public string Province { get; set; }
+    public string? Province { get; set; }
 
     /// <summary>
     /// The code of the province the location is in.
     /// </summary>
     [JsonProperty("province_code")]
-    public string ProvinceCode { get; set; }
+    public string? ProvinceCode { get; set; }
 
     /// <summary>
     /// The country the location is in.
     /// </summary>
     [JsonProperty("country")]
-    public string Country { get; set; }
+    public string? Country { get; set; }
 
     /// <summary>
     /// The name of the country the location is in.
     /// </summary>
     [JsonProperty("country_name")]
-    public string CountryName { get; set; }
+    public string? CountryName { get; set; }
 
     /// <summary>
     /// The code of the country the location is in.
     /// </summary>
     [JsonProperty("country_code")]
-    public string CountryCode { get; set; }
+    public string? CountryCode { get; set; }
 
     /// <summary>
     /// The phone number of the location. Can contain special chars like - and +.
     /// </summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
 
     /// <summary>
     /// The date and time when the location was created.
@@ -105,11 +105,11 @@ public class Location : ShopifyObject
     /// The localized name of the location's country.
     /// </summary>
     [JsonProperty("localized_country_name")]
-    public string LocalizedCountryName { get; set; }
+    public string? LocalizedCountryName { get; set; }
 
     /// <summary>
     /// The localized name of the location's region. Typically a province, state, or prefecture.
     /// </summary>
     [JsonProperty("localized_province_name")]
-    public string LocalizedProvinceName { get; set; }
+    public string? LocalizedProvinceName { get; set; }
 }

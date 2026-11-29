@@ -15,7 +15,10 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
     internal sealed class FakeHandler : HttpMessageHandler
     {
         private readonly Queue<Func<HttpRequestMessage, HttpResponseMessage>> _answers = new Queue<Func<HttpRequestMessage, HttpResponseMessage>>();
-        public List<(HttpRequestMessage Request, string Body)> Requests { get; } = new List<(HttpRequestMessage, string)>();
+        public List<(HttpRequestMessage Request, string? Body)> Requests { get; } = new List<(HttpRequestMessage, string?)>();
+
+        public string BodyOf(int index) =>
+            Requests[index].Body ?? throw new InvalidOperationException("Request " + index + " carried no body.");
 
         public FakeHandler Json(HttpStatusCode status, string body)
         {
@@ -38,7 +41,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            string body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
+            string? body = request.Content == null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
             Requests.Add((request, body));
             if (_answers.Count == 0)
             {
@@ -58,10 +61,10 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
 
     internal sealed class ListLogger : ILogger
     {
-        public List<(LogLevel Level, string Message, Exception Exception)> Entries { get; } = new List<(LogLevel, string, Exception)>();
-        public IDisposable BeginScope<TState>(TState state) => null;
+        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = new List<(LogLevel, string, Exception?)>();
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
         public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter) =>
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
             Entries.Add((logLevel, formatter(state, exception), exception));
     }
 

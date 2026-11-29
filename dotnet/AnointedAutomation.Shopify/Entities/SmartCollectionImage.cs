@@ -21,13 +21,13 @@ public class SmartCollectionImage
     /// The image's source URL.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
 
     /// <summary>
     /// The image's base64 attachment, used when creating an image.
     /// </summary>
     [JsonProperty("attachment")]
-    public string Attachment { get; set; }
+    public string? Attachment { get; set; }
 
     /// <summary>
     /// Width of the image in pixels.
@@ -45,5 +45,5 @@ public class SmartCollectionImage
     /// Alternative text that describes the collection image.
     /// </summary>
     [JsonProperty("alt")]
-    public string Alt { get; set; }
+    public string? Alt { get; set; }
 }

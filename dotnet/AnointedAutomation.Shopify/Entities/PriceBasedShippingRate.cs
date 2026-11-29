@@ -11,7 +11,7 @@ public class PriceBasedShippingRate : ShopifyObject
     /// The name of the price based shipping rate, specified by the user.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// Minimum order price

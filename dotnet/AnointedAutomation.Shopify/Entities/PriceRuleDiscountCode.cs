@@ -12,7 +12,7 @@ public class PriceRuleDiscountCode : ShopifyObject
     /// The discount code.
     /// </summary>
     [JsonProperty("code")]
-    public string Code { get; set; }
+    public string? Code { get; set; }
 
     /// <summary>
     /// Unique numeric identifier for the price rule.

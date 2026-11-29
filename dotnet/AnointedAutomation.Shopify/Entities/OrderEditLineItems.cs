@@ -16,11 +16,11 @@ public class OrderEditLineItems
     /// The additions to the line item
     /// </summary>
     [JsonProperty("additions")]
-    public IEnumerable<OrderEditLineItemDelta> Additions { get; set; }
+    public IEnumerable<OrderEditLineItemDelta>? Additions { get; set; }
 
     /// <summary>
     /// The removals to the line item
     /// </summary>
     [JsonProperty("removals")]
-    public IEnumerable<OrderEditLineItemDelta> Removals { get; set; }
+    public IEnumerable<OrderEditLineItemDelta>? Removals { get; set; }
 }

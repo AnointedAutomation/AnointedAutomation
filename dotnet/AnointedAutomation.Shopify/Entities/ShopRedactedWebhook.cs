@@ -20,5 +20,5 @@ public class ShopRedactedWebhook
     /// The shop's *.myshopify.com domain.
     /// </summary>
     [JsonProperty("shop_domain")]
-    public string ShopDomain { get; set; }
+    public string? ShopDomain { get; set; }
 }

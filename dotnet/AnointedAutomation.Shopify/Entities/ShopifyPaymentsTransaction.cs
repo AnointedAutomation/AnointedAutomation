@@ -12,7 +12,7 @@ namespace AnointedAutomation.Shopify;
 public class ShopifyPaymentsTransaction : ShopifyObject
 {
     [JsonProperty("type")]
-    public string Type { get; set; }
+    public string? Type { get; set; }
 
     [JsonProperty("test")]
     public bool Test { get; set; }
@@ -21,10 +21,10 @@ public class ShopifyPaymentsTransaction : ShopifyObject
     public long? PayoutId { get; set; }
 
     [JsonProperty("payout_status")]
-    public string PayoutStatus { get; set; }
+    public string? PayoutStatus { get; set; }
 
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     [JsonProperty("amount")]
     public decimal? Amount { get; set; }
@@ -39,7 +39,7 @@ public class ShopifyPaymentsTransaction : ShopifyObject
     public long? SourceId { get; set; }
 
     [JsonProperty("source_type")]
-    public string SourceType { get; set; }
+    public string? SourceType { get; set; }
 
     [JsonProperty("source_order_transaction_id")]
     public long? SourceOrderTransactionId { get; set; }

@@ -13,6 +13,6 @@ public class FulfillmentInternationalDuties
     ///     DDP: Delivered duty paid.
     /// </summary>
     [JsonProperty("incoterm")]
-    public string Incoterm { get; set; }
+    public string? Incoterm { get; set; }
 
 }

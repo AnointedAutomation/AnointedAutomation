@@ -11,7 +11,7 @@ public class RefundLineItem : ShopifyObject
     /// The single <see cref="AnointedAutomation.Shopify.LineItem"/> being returned.
     /// </summary>
     [JsonProperty("line_item")]
-    public LineItem LineItem { get; set; }
+    public LineItem? LineItem { get; set; }
 
     /// <summary>
     /// The unique identifier of the refund line item.
@@ -41,19 +41,19 @@ public class RefundLineItem : ShopifyObject
     /// The subtotal of the refund line item in shop and presentment currencies.
     /// </summary>
     [JsonProperty("subtotal_set")]
-    public PriceSet SubTotalTaxSet { get; set; }
+    public PriceSet? SubTotalTaxSet { get; set; }
 
     /// <summary>
     /// The total tax of the line item in shop and presentment currencies.
     /// </summary>
     [JsonProperty("total_tax_set")]
-    public PriceSet TotalTaxSet { get; set; }
+    public PriceSet? TotalTaxSet { get; set; }
 
     /// <summary>
     /// How this refund line item affects inventory levels.
     /// </summary>
     [JsonProperty("restock_type")]
-    public string RestockType { get; set; }
+    public string? RestockType { get; set; }
 
     /// <summary>
     /// The unique identifier of the location where the items will be restocked.

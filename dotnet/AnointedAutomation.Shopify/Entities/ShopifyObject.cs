@@ -21,5 +21,5 @@ public abstract class ShopifyObject
     public long? Id { get; set; }
 
     [JsonProperty("admin_graphql_api_id")]
-    public string AdminGraphQLAPIId { get; set; }
+    public string? AdminGraphQLAPIId { get; set; }
 }

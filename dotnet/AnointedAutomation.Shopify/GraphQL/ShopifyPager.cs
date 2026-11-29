@@ -13,7 +13,7 @@ using System.Threading.Tasks;
 namespace AnointedAutomation.Shopify.GraphQL
 {
     /// <summary>A connection's pageInfo.</summary>
-    public readonly record struct ShopifyPageInfo(bool HasNextPage, string EndCursor)
+    public readonly record struct ShopifyPageInfo(bool HasNextPage, string? EndCursor)
     {
         /// <summary>The last page.</summary>
         public static ShopifyPageInfo Last => new ShopifyPageInfo(false, null);
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 throw new InvalidOperationException("The connection has no pageInfo { hasNextPage } object; select pageInfo { hasNextPage endCursor }.");
             }
-            string cursor = pageInfo.TryGetProperty("endCursor", out JsonElement ec) && ec.ValueKind == JsonValueKind.String
+            string? cursor = pageInfo.TryGetProperty("endCursor", out JsonElement ec) && ec.ValueKind == JsonValueKind.String
                 ? ec.GetString()
                 : null;
             bool more = hasNext.ValueKind == JsonValueKind.True;
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// Walk a connection: <paramref name="fetchPage"/> is called with a null cursor, then with each endCursor while
         /// <see cref="ShopifyPageInfo.HasMore"/>, up to <paramref name="maxPages"/>. Returns the number of pages fetched.
         /// </summary>
-        public static async Task<int> WalkAsync(Func<string, Task<ShopifyPageInfo>> fetchPage, int maxPages)
+        public static async Task<int> WalkAsync(Func<string?, Task<ShopifyPageInfo>> fetchPage, int maxPages)
         {
             if (fetchPage == null)
             {
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             {
                 throw new ArgumentOutOfRangeException(nameof(maxPages), maxPages, "at least one page");
             }
-            string cursor = null;
+            string? cursor = null;
             int pages = 0;
             while (true)
             {
@@ -128,7 +128,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// data (e.g. data =&gt; data.GetProperty("orders")). Extra <paramref name="variables"/> may be null.
         /// </summary>
         public static async IAsyncEnumerable<JsonElement> EnumerateNodesAsync(ShopifyGraphQlClient client, string query,
-            IReadOnlyDictionary<string, object> variables, Func<JsonElement, JsonElement> selectConnection, int pageSize,
+            IReadOnlyDictionary<string, object?>? variables, Func<JsonElement, JsonElement> selectConnection, int pageSize,
             [EnumeratorCancellation] CancellationToken cancellationToken)
         {
             if (client == null)
@@ -140,13 +140,13 @@ namespace AnointedAutomation.Shopify.GraphQL
                 throw new ArgumentNullException(nameof(selectConnection));
             }
             ValidatePageSize(pageSize);
-            string cursor = null;
+            string? cursor = null;
             while (true)
             {
-                Dictionary<string, object> vars = new Dictionary<string, object>(StringComparer.Ordinal);
+                Dictionary<string, object?> vars = new Dictionary<string, object?>(StringComparer.Ordinal);
                 if (variables != null)
                 {
-                    foreach (KeyValuePair<string, object> pair in variables)
+                    foreach (KeyValuePair<string, object?> pair in variables)
                     {
                         vars[pair.Key] = pair.Value;
                     }

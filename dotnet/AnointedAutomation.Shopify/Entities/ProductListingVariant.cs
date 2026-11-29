@@ -20,19 +20,19 @@ public class ProductListingVariant: ShopifyObject
     /// Custom properties that a shop owner can use to define product variants.
     /// </summary>
     [JsonProperty("option_values")]
-    public IEnumerable<OptionValue> OptionValues { get; set; }
+    public IEnumerable<OptionValue>? OptionValues { get; set; }
 
     /// <summary>
     /// The title of the product variant.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// A unique identifier for the product in the shop.
     /// </summary>
     [JsonProperty("sku")]
-    public string SKU { get; set; }
+    public string? SKU { get; set; }
 
     /// <summary>
     /// The order of the product variant in the list of product variants. 1 is the first position.
@@ -50,19 +50,19 @@ public class ProductListingVariant: ShopifyObject
     /// Specifies whether or not customers are allowed to place an order for a product variant when it's out of stock. Known values are 'deny' and 'continue'.
     /// </summary>
     [JsonProperty("inventory_policy")]
-    public string InventoryPolicy { get; set; }
+    public string? InventoryPolicy { get; set; }
 
     /// <summary>
     /// Service that is doing the fulfillment. Can be 'manual' or any custom string.
     /// </summary>
     [JsonProperty("fulfillment_service")]
-    public string FulfillmentService { get; set; }
+    public string? FulfillmentService { get; set; }
 
     /// <summary>
     /// Specifies whether or not Shopify tracks the number of items in stock for this product variant. Known values are 'blank' and 'shopify'.
     /// </summary>
     [JsonProperty("inventory_management")]
-    public string InventoryManagement { get; set; }
+    public string? InventoryManagement { get; set; }
 
     /// <summary>
     /// The price of the product variant.
@@ -104,7 +104,7 @@ public class ProductListingVariant: ShopifyObject
     /// The barcode, UPC or ISBN number for the product.
     /// </summary>
     [JsonProperty("barcode")]
-    public string Barcode { get; set; }
+    public string? Barcode { get; set; }
 
     /// <summary>
     /// The number of items in stock for this product variant.
@@ -129,5 +129,5 @@ public class ProductListingVariant: ShopifyObject
     /// The unit system that the product variant's weight is measure in. The weight_unit can be either "g", "kg, "oz", or "lb".
     /// </summary>
     [JsonProperty("weight_unit")]
-    public string WeightUnit { get; set; }
+    public string? WeightUnit { get; set; }
 }

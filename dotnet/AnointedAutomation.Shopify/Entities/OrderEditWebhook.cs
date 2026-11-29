@@ -14,5 +14,5 @@ public class OrderEditWebhook
     /// The OrderEdit object
     /// </summary>
     [JsonProperty("order_edit")]
-    public OrderEdit OrderEdit { get; set; }
+    public OrderEdit? OrderEdit { get; set; }
 }

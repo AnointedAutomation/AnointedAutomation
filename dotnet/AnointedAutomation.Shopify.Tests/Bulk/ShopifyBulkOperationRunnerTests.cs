@@ -25,11 +25,11 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         private const string Busy = "{\"data\":{\"bulkOperationRunQuery\":{\"bulkOperation\":null,\"userErrors\":[{\"field\":null,\"message\":\"A bulk query operation for this app and shop is already in progress\",\"code\":\"OPERATION_IN_PROGRESS\"}]}}}";
         private const string Refused = "{\"data\":{\"bulkOperationRunQuery\":{\"bulkOperation\":null,\"userErrors\":[{\"field\":[\"query\"],\"message\":\"Invalid bulk query\",\"code\":\"INVALID\"}]}}}";
 
-        private static string Node(string status, string errorCode = null, string url = null, string partial = null) =>
+        private static string Node(string status, string? errorCode = null, string? url = null, string? partial = null) =>
             "{\"data\":{\"node\":{\"id\":\"gid://shopify/BulkOperation/1\",\"type\":\"QUERY\",\"status\":\"" + status + "\",\"errorCode\":"
             + Q(errorCode) + ",\"objectCount\":\"42\",\"url\":" + Q(url) + ",\"partialDataUrl\":" + Q(partial) + "}}}";
 
-        private static string Q(string s) => s == null ? "null" : "\"" + s + "\"";
+        private static string Q(string? s) => s == null ? "null" : "\"" + s + "\"";
 
         private sealed class Rig
         {
@@ -63,15 +63,20 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.True(op.IsCompleted);
             Assert.Equal(42, op.ObjectCount);
             Assert.Equal(new[] { 1d, 2d, 4d, 4d }, r.Waits.Select(w => w.TotalSeconds));
-            using JsonDocument start = JsonDocument.Parse(r.H.Handler.Requests[0].Body);
+            using JsonDocument start = JsonDocument.Parse(r.H.Handler.BodyOf(0));
             Assert.Equal(ShopifyBulkOperationRunner.RunQueryMutation, start.RootElement.GetProperty("query").GetString());
             List<string> ids = new List<string>();
             await foreach (JsonElement line in runner.ReadResultsAsync(op, CancellationToken.None))
             {
-                ids.Add(line.GetProperty("id").GetString());
+                string? id = line.GetProperty("id").GetString();
+                Assert.NotNull(id);
+                ids.Add(id);
             }
             Assert.Equal(new[] { "gid://shopify/Product/1", "gid://shopify/Product/2" }, ids);
-            Assert.Equal("https://files.example/r.jsonl", r.Files.Requests[0].Request.RequestUri.ToString());
+            Assert.NotNull(r.Files);
+            Uri? fileUri = r.Files.Requests[0].Request.RequestUri;
+            Assert.NotNull(fileUri);
+            Assert.Equal("https://files.example/r.jsonl", fileUri.ToString());
             Assert.False(r.Files.Requests[0].Request.Headers.Contains(ShopifyGraphQlClient.AccessTokenHeader));
         }
 
@@ -79,7 +84,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         [InlineData("FAILED", "INTERNAL_SERVER_ERROR")]
         [InlineData("CANCELED", null)]
         [InlineData("EXPIRED", null)]
-        public async Task RunQuery_NonCompletedTerminal_ReturnsStateWithErrorCodeAndPartialUrl(string status, string code)
+        public async Task RunQuery_NonCompletedTerminal_ReturnsStateWithErrorCodeAndPartialUrl(string status, string? code)
         {
             Rig r = new Rig();
             r.H.Handler.Json(HttpStatusCode.OK, Started)
@@ -182,7 +187,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
         [InlineData(200, "UNAUTHORIZED: bad token", true)]
         [InlineData(500, "server error", false)]
         [InlineData(200, "INTERNAL_SERVER_ERROR: oops", false)]
-        public void IsPermanent_ClassifiesFailures(int status, string reason, bool permanent)
+        public void IsPermanent_ClassifiesFailures(int status, string? reason, bool permanent)
         {
             ShopifyGraphQlException ex = new ShopifyGraphQlException("Op", status, ShopifyCallOutcome.Failed, reason, null);
             Assert.Equal(permanent, ShopifyBulkOperationRunner.IsPermanent(ex));
@@ -228,15 +233,15 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.True(jsonl.CanRead); // the caller's stream is left open
             jsonl.Position = 0;
             Assert.Single(r.Files.Requests);
-            string form = r.Files.Requests[0].Body;
+            string form = r.Files.BodyOf(0);
             Assert.Contains("tmp/1/bulk.jsonl", form, StringComparison.Ordinal);
             Assert.Contains("name=policy", form, StringComparison.Ordinal);
             Assert.Contains("gid://shopify/Product/1", form, StringComparison.Ordinal);
-            using JsonDocument staged = JsonDocument.Parse(r.H.Handler.Requests[0].Body);
+            using JsonDocument staged = JsonDocument.Parse(r.H.Handler.BodyOf(0));
             JsonElement input = staged.RootElement.GetProperty("variables").GetProperty("input")[0];
             Assert.Equal("BULK_MUTATION_VARIABLES", input.GetProperty("resource").GetString());
             Assert.Equal("text/jsonl", input.GetProperty("mimeType").GetString());
-            using JsonDocument start = JsonDocument.Parse(r.H.Handler.Requests[1].Body);
+            using JsonDocument start = JsonDocument.Parse(r.H.Handler.BodyOf(1));
             Assert.Equal("tmp/1/bulk.jsonl", start.RootElement.GetProperty("variables").GetProperty("path").GetString());
         }
 
@@ -296,7 +301,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.Null(await runner.GetCurrentAsync("MUTATION", CancellationToken.None));
             await runner.CancelAsync("x", CancellationToken.None);
             await Assert.ThrowsAsync<ArgumentException>(() => runner.GetCurrentAsync("OTHER", CancellationToken.None));
-            using JsonDocument cur = JsonDocument.Parse(r.H.Handler.Requests[0].Body);
+            using JsonDocument cur = JsonDocument.Parse(r.H.Handler.BodyOf(0));
             Assert.Equal("MUTATION", cur.RootElement.GetProperty("variables").GetProperty("type").GetString());
         }
 
@@ -306,7 +311,6 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Harness h = new Harness();
             Assert.Throws<ArgumentOutOfRangeException>(() => new ShopifyBulkOperationRunner(h.Client(), new HttpClient(), h.Logger,
                 new ShopifyBulkOperationRunnerOptions { PollInterval = TimeSpan.Zero, MaxPollInterval = TimeSpan.FromSeconds(1), MaxWait = TimeSpan.FromSeconds(1), Delay = (d, t) => Task.CompletedTask, Clock = h.Clock }));
-            Assert.Throws<ArgumentException>(() => new ShopifyBulkOperationRunner(h.Client(), new HttpClient(), h.Logger, new ShopifyBulkOperationRunnerOptions()));
             Assert.NotNull(new ShopifyBulkOperationRunner(h.Client(), new HttpClient(), h.Logger));
         }
 

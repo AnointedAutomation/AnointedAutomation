@@ -38,7 +38,7 @@ namespace AnointedAutomation.Shopify.Webhooks
     }
 
     /// <summary>One sync outcome.</summary>
-    public sealed record ShopifyWebhookOutcome(string Topic, string Uri, ShopifyWebhookChange Change, string SubscriptionId, string Error);
+    public sealed record ShopifyWebhookOutcome(string Topic, string Uri, ShopifyWebhookChange Change, string? SubscriptionId, string? Error);
 
     /// <summary>The diff between wanted and existing subscriptions.</summary>
     public sealed record ShopifyWebhookPlan(IReadOnlyList<ShopifyWebhookSubscription> Keep, IReadOnlyList<ShopifyWebhookTarget> Create,
@@ -76,7 +76,7 @@ namespace AnointedAutomation.Shopify.Webhooks
             await foreach (JsonElement node in ShopifyPager.EnumerateNodesAsync(_client, ListQuery, null,
                 data => data.GetProperty("webhookSubscriptions"), 100, cancellationToken).ConfigureAwait(false))
             {
-                list.Add(new ShopifyWebhookSubscription(Str(node, "id"), Str(node, "topic"), Str(node, "uri")));
+                list.Add(new ShopifyWebhookSubscription(RequiredStr(node, "id"), RequiredStr(node, "topic"), RequiredStr(node, "uri")));
             }
             return list;
         }
@@ -86,12 +86,12 @@ namespace AnointedAutomation.Shopify.Webhooks
         public async Task<string> CreateAsync(ShopifyWebhookTarget target, CancellationToken cancellationToken)
         {
             Validate(target);
-            JsonElement payload = await _client.MutateAsync(new ShopifyGraphQlRequest(CreateMutation, new Dictionary<string, object>
+            JsonElement payload = await _client.MutateAsync(new ShopifyGraphQlRequest(CreateMutation, new Dictionary<string, object?>
             {
                 ["topic"] = target.Topic,
-                ["webhookSubscription"] = new Dictionary<string, object> { ["uri"] = target.Uri, ["format"] = "JSON" },
+                ["webhookSubscription"] = new Dictionary<string, object?> { ["uri"] = target.Uri, ["format"] = "JSON" },
             }), "webhookSubscriptionCreate", cancellationToken).ConfigureAwait(false);
-            string id = payload.TryGetProperty("webhookSubscription", out JsonElement sub) ? Str(sub, "id") : null;
+            string? id = payload.TryGetProperty("webhookSubscription", out JsonElement sub) ? Str(sub, "id") : null;
             if (string.IsNullOrEmpty(id))
             {
                 // No userErrors but no subscription either: never report that as created.
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Shopify.Webhooks
             {
                 throw new ArgumentException("A subscription id is required.", nameof(id));
             }
-            return _client.MutateAsync(new ShopifyGraphQlRequest(DeleteMutation, new Dictionary<string, object> { ["id"] = id }),
+            return _client.MutateAsync(new ShopifyGraphQlRequest(DeleteMutation, new Dictionary<string, object?> { ["id"] = id }),
                 "webhookSubscriptionDelete", cancellationToken);
         }
 
@@ -152,7 +152,7 @@ namespace AnointedAutomation.Shopify.Webhooks
                 {
                     keep.Add(s);
                 }
-                else if (s.Uri != null && s.Uri.StartsWith(managedUriPrefix, StringComparison.Ordinal))
+                else if (s.Uri.StartsWith(managedUriPrefix, StringComparison.Ordinal))
                 {
                     delete.Add(s);
                 }
@@ -231,7 +231,10 @@ namespace AnointedAutomation.Shopify.Webhooks
 
         private static string Key(string topic, string uri) => topic + "|" + uri;
 
-        private static string Str(JsonElement obj, string name) =>
+        private static string RequiredStr(JsonElement obj, string name) =>
+            Str(obj, name) ?? throw new InvalidOperationException("A webhook subscription from Shopify has no " + name + ".");
+
+        private static string? Str(JsonElement obj, string name) =>
             obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
                 ? v.GetString()
                 : null;

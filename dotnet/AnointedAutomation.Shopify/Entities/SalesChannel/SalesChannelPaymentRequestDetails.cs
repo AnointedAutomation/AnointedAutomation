@@ -8,11 +8,11 @@ namespace AnointedAutomation.Shopify;
 public class SalesChannelPaymentRequestDetails
 {
     [JsonProperty("ip_address")]
-    public string IpAddress { get; set; }
+    public string? IpAddress { get; set; }
 
     [JsonProperty("accept_language")]
-    public string AcceptLanguage { get; set; }
+    public string? AcceptLanguage { get; set; }
 
     [JsonProperty("user_agent")]
-    public string UserAgent { get; set; }
+    public string? UserAgent { get; set; }
 }

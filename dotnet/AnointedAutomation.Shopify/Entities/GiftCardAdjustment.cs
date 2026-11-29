@@ -31,21 +31,21 @@ public class GiftCardAdjustment : ShopifyObject
     /// This value is not visible to customers.
     /// </summary>
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
 
     /// <summary>
     /// The text of an optional reference note that can be attached to the adjustment. 
     /// This value is not visible to customers.
     /// </summary>
     [JsonProperty("remote_transaction_ref")]
-    public string RemoteTransactionRef { get; set; }
+    public string? RemoteTransactionRef { get; set; }
 
     /// <summary>
     /// An optional reference URL that can be attached to the adjustment. 
     /// This value is not visible to customers.
     /// </summary>
     [JsonProperty("remote_transaction_url")]
-    public string RemoteTransactionUrl { get; set; }
+    public string? RemoteTransactionUrl { get; set; }
 
     /// <summary>
     /// A unique numeric identifier of the application that issued the adjustment (if it was issued by an application).

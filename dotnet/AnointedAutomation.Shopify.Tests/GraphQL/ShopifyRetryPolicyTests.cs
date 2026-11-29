@@ -15,7 +15,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         private static readonly ShopifyGraphQlRequest Q = new ShopifyGraphQlRequest(Bodies.Query, null);
         private static readonly ShopifyGraphQlRequest M = new ShopifyGraphQlRequest(Bodies.Mutation, null);
         private static readonly ShopifyGraphQlRequest K = new ShopifyGraphQlRequest(Bodies.KeyedMutation,
-            new Dictionary<string, object> { [ShopifyIdempotency.KeyVariable] = "k" });
+            new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k" });
 
         [Fact]
         public void Constructor_Validates()
@@ -59,6 +59,9 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         [Fact]
         public void OnResponse_Paths()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal(ShopifyRetryAction.Accept, P.OnResponse(Q, 200, false, null, null, 1, 0, Now).Action);
             Assert.Equal(ShopifyRetryAction.Retry, P.OnResponse(M, 200, true, null, null, 1, 0, Now).Action);
             Assert.Equal(ShopifyRetryAction.GiveUp, P.OnResponse(Q, 200, true, null, null, 1, 2, Now).Action);
@@ -69,17 +72,20 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Equal(ShopifyRetryAction.StopIndeterminate, P.OnResponse(M, 500, false, null, null, 1, 0, Now).Action);
             Assert.Equal(ShopifyRetryAction.Retry, P.OnResponse(K, 500, false, null, null, 1, 0, Now).Action);
             Assert.Equal(ShopifyRetryAction.GiveUp, P.OnResponse(Q, 404, false, null, null, 1, 0, Now).Action);
-            Assert.Throws<ArgumentNullException>(() => P.OnResponse(null, 200, false, null, null, 1, 0, Now));
+            Assert.Throws<ArgumentNullException>(() => { P.OnResponse(nullArg, 200, false, null, null, 1, 0, Now); });
         }
 
         [Fact]
         public void OnNetworkFailure_Paths()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal(ShopifyRetryAction.Retry, P.OnNetworkFailure(Q, 1).Action);
             Assert.Equal(ShopifyRetryAction.GiveUp, P.OnNetworkFailure(Q, 3).Action);
             Assert.Equal(ShopifyRetryAction.StopIndeterminate, P.OnNetworkFailure(M, 1).Action);
             Assert.Equal(ShopifyRetryAction.Retry, P.OnNetworkFailure(K, 1).Action);
-            Assert.Throws<ArgumentNullException>(() => P.OnNetworkFailure(null, 1));
+            Assert.Throws<ArgumentNullException>(() => { P.OnNetworkFailure(nullArg, 1); });
         }
     }
 }

@@ -20,19 +20,19 @@ public class Carrier : ShopifyObject
     /// States the URL endpoint that shopify needs to retrieve shipping rates. This must be a public URL.
     /// </summary>
     [JsonProperty("callback_url")]
-    public string CallbackUrl { get; set; }
+    public string? CallbackUrl { get; set; }
 
     /// <summary>
     /// Distinguishes between api or legacy carrier services.
     /// </summary>
     [JsonProperty("carrier_service_type")]
-    public string CarrierServiceType { get; set; }
+    public string? CarrierServiceType { get; set; }
 
     /// <summary>
     /// The name of the shipping service as seen by merchants and their customers.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// States if merchants are able to send dummy data to your service through the Shopify admin
@@ -46,6 +46,6 @@ public class Carrier : ShopifyObject
     /// If a format is not specified, it will default to json.
     /// </summary>
     [JsonProperty("format")]
-    public string Format { get; set; }
+    public string? Format { get; set; }
 
 }

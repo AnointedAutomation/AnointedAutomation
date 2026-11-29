@@ -44,7 +44,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>True when the document uses the @idempotent directive.</summary>
-        public static bool UsesDirective(string query) =>
+        public static bool UsesDirective(string? query) =>
             query != null && query.Contains("@idempotent", StringComparison.Ordinal);
     }
 }

@@ -11,5 +11,5 @@ public class RefundDutyType
     public long? DutyId { get; set; }
 
     [JsonProperty("refund_type")]
-    public string RefundType { get; set; }
+    public string? RefundType { get; set; }
 }

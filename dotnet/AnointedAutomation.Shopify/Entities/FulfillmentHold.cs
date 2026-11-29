@@ -16,8 +16,8 @@ public class FulfillmentHold
     ///     other: The fulfillment hold is applied for any other reason.
     /// </summary>
     [JsonProperty("reason")]
-    public string Reason { get; set; }
+    public string? Reason { get; set; }
 
     [JsonProperty("reason_notes")]
-    public string ReasonNotes { get; set; }
+    public string? ReasonNotes { get; set; }
 }

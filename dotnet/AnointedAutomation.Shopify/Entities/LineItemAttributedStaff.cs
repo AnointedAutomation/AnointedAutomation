@@ -14,7 +14,7 @@ public class LineItemAttributedStaff
     /// The GraphQL id of the staff member
     /// </summary>
     [JsonProperty("id")]
-    public string Id { get; set; }
+    public string? Id { get; set; }
 
     /// <summary>
     /// The quantity of the line item attributed to the staff member.

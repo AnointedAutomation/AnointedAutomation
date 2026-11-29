@@ -11,7 +11,7 @@ using AnointedAutomation.Shopify.GraphQL;
 namespace AnointedAutomation.Shopify.Bulk
 {
     /// <summary>One staged upload target: POST the parameters as form fields, then the file, to <see cref="Url"/>.</summary>
-    public sealed record ShopifyStagedTarget(string Url, string ResourceUrl, IReadOnlyList<KeyValuePair<string, string>> Parameters)
+    public sealed record ShopifyStagedTarget(string Url, string? ResourceUrl, IReadOnlyList<KeyValuePair<string, string>> Parameters)
     {
         /// <summary>The "key" form parameter: what bulkOperationRunMutation takes as stagedUploadPath. Throws when missing.</summary>
         public string Key
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Shopify.Bulk
             Require(filename, nameof(filename));
             Require(mimeType, nameof(mimeType));
             Require(httpMethod, nameof(httpMethod));
-            Dictionary<string, object> input = new Dictionary<string, object>(StringComparer.Ordinal)
+            Dictionary<string, object?> input = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["resource"] = resource,
                 ["filename"] = filename,
@@ -69,7 +69,7 @@ namespace AnointedAutomation.Shopify.Bulk
                 }
                 input["fileSize"] = fileSize.Value.ToString(CultureInfo.InvariantCulture);
             }
-            return new ShopifyGraphQlRequest(Mutation, new Dictionary<string, object>(StringComparer.Ordinal)
+            return new ShopifyGraphQlRequest(Mutation, new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 ["input"] = new[] { input },
             });
@@ -89,7 +89,7 @@ namespace AnointedAutomation.Shopify.Bulk
                 throw new InvalidOperationException("stagedUploadsCreate returned no staged target.");
             }
             JsonElement t = targets[0];
-            string url = Str(t, "url");
+            string? url = Str(t, "url");
             if (string.IsNullOrEmpty(url))
             {
                 throw new InvalidOperationException("stagedUploadsCreate returned a target without a url.");
@@ -99,12 +99,12 @@ namespace AnointedAutomation.Shopify.Bulk
             {
                 foreach (JsonElement p in ps.EnumerateArray())
                 {
-                    string name = Str(p, "name");
+                    string? name = Str(p, "name");
                     if (string.IsNullOrEmpty(name))
                     {
                         continue;
                     }
-                    string value = Str(p, "value");
+                    string? value = Str(p, "value");
                     if (value == null)
                     {
                         throw new InvalidOperationException("stagedUploadsCreate target " + url + " has parameter '" + name
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Shopify.Bulk
             return new ShopifyStagedTarget(url, Str(t, "resourceUrl"), parameters);
         }
 
-        internal static string Str(JsonElement obj, string name) =>
+        internal static string? Str(JsonElement obj, string name) =>
             obj.ValueKind == JsonValueKind.Object && obj.TryGetProperty(name, out JsonElement v) && v.ValueKind == JsonValueKind.String
                 ? v.GetString()
                 : null;

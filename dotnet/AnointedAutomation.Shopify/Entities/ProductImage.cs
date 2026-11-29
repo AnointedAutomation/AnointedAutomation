@@ -40,25 +40,25 @@ public class ProductImage : ShopifyObject
     /// Specifies the location of the product image.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
 
     /// <summary>
     /// Specifies the file name of the image when creating a <see cref="ProductImage"/>, where it's then converted into the <see cref="Src"/> path
     /// </summary>
     [JsonProperty("filename", DefaultValueHandling = DefaultValueHandling.Ignore)]
-    public string Filename { get; set; }
+    public string? Filename { get; set; }
 
     /// <summary>
     /// A base64 image attachment. Only used when creating a <see cref="ProductImage"/>, where it's then converted into the <see cref="Src"/>.
     /// </summary>
     [JsonProperty("attachment")]
-    public string Attachment { get; set; }
+    public string? Attachment { get; set; }
 
     /// <summary>
     /// An array of variant ids associated with the image.
     /// </summary>
     [JsonProperty("variant_ids")]
-    public IEnumerable<long> VariantIds { get; set; }
+    public IEnumerable<long>? VariantIds { get; set; }
 
     [JsonProperty("height")]
     public int? Height { get; set; }
@@ -67,13 +67,13 @@ public class ProductImage : ShopifyObject
     public int? Width { get; set; }
 
     [JsonProperty("alt")]
-    public string Alt { get; set; }
+    public string? Alt { get; set; }
 
     /// <summary>
     /// Additional metadata about the <see cref="ProductImage"/>. Note: This is not naturally returned with a <see cref="ProductImage"/> response, as
-    /// Shopify will not return <see cref="ProductImage"/> metafields unless specified. Instead, you need to query metafields with <see cref="MetaFieldService"/>. 
-    /// Uses include: Creating, updating, & deserializing webhook bodies that include them.
+    /// Shopify will not return <see cref="ProductImage"/> metafields unless specified. Instead, you need to query metafields through the Shopify metafields API. 
+    /// Uses include: Creating, updating, and deserializing webhook bodies that include them.
     /// </summary>
     [JsonProperty("metafields")]
-    public IEnumerable<MetaField> Metafields { get; set; }
+    public IEnumerable<MetaField>? Metafields { get; set; }
 }
