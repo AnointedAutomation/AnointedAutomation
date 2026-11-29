@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO.Owin;
 using Microsoft.Owin;
 using Microsoft.Owin.Security;
@@ -74,7 +75,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = timeout,
             };
-            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, new TestLogger());
+            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
         }
 
         /// <summary>A client with the default 3 second timeout.</summary>
@@ -165,7 +166,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public async Task FailOpen_Failures_WarnOncePerWindowWithSuppressedCount()
         {
             StatusResponder = request => Task.FromException<HttpResponseMessage>(new HttpRequestException("down"));
-            TestLogger logger = new TestLogger();
+            LogStoreCapture logger = LogStoreCapture.Start();
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
             {
                 ApiKey = "partner-key",
@@ -173,7 +174,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = TimeSpan.FromSeconds(3),
             };
-            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, logger);
+            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
 
             await client.CheckAsync("u1", true, CancellationToken.None);
             await client.CheckAsync("u2", true, CancellationToken.None);
@@ -181,11 +182,11 @@ namespace AnointedAutomation.SSO.Owin.Tests
             _clock.Advance(AnointedSessionStatusCache.FailureLogWindow);
             await client.CheckAsync("u4", true, CancellationToken.None);
 
-            List<string> warnings = logger.Messages.FindAll(m => m.StartsWith("Warning:", StringComparison.Ordinal));
+            IReadOnlyList<LogMessage> warnings = logger.OfLevel(MessageType.Warning);
             Assert.Equal(2, warnings.Count);
-            Assert.Contains("0 similar failure(s)", warnings[0]);
-            Assert.Contains("2 similar failure(s)", warnings[1]);
-            Assert.Equal(2, logger.Messages.FindAll(m => m.StartsWith("Verbose:", StringComparison.Ordinal)).Count);
+            Assert.Contains("0 similar failure(s)", warnings[0].message);
+            Assert.Contains("2 similar failure(s)", warnings[1].message);
+            Assert.Equal(2, logger.OfLevel(MessageType.Debug).Count);
         }
 
         [Fact]
@@ -343,7 +344,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public void Create_MissingRequired_Throws(string apiKey, string appName)
         {
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = apiKey, AppName = appName };
-            Assert.Throws<InvalidOperationException>(() => AnointedSessionStatusClient.Create(options, new TestLogger()));
+            Assert.Throws<InvalidOperationException>(() => AnointedSessionStatusClient.Create(options));
         }
 
         [Fact]
@@ -357,14 +358,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public void Create_ValidOptions_ReturnsClient()
         {
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a" };
-            Assert.NotNull(AnointedSessionStatusClient.Create(options, new TestLogger()));
-        }
-
-        [Fact]
-        public void Create_NullLogger_Throws()
-        {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a" };
-            Assert.Throws<ArgumentNullException>(() => AnointedSessionStatusClient.Create(options, null));
+            Assert.NotNull(AnointedSessionStatusClient.Create(options));
         }
     }
 

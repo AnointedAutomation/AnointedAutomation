@@ -52,7 +52,7 @@ using AnointedAutomation.Concepts.Reasoning.Hybrid;
 using AnointedAutomation.Concepts.Reasoning.Language;
 
 ILanguageModel claude = services.GetRequiredService<ILanguageModel>();
-LanguageReasoner language = new LanguageReasoner(claude, new InterpretationParser(parserLogger), TimeProvider.System);
+LanguageReasoner language = new LanguageReasoner(claude, new InterpretationParser(), TimeProvider.System);
 InterpretationLedger ledger = new InterpretationLedger(new InMemoryInterpretationStore(), ownerOnlyPolicy, TimeProvider.System);
 HybridReasoner reasoner = new HybridReasoner(new CanonReasoner(TimeProvider.System), language, ledger, new OwnerScope("chat-123"));
 
@@ -74,6 +74,10 @@ policy must allow only the owner's `Reviewer` (there is no default policy).
 - 401 and 403 raise `AnthropicConfigurationException` immediately and are logged at Critical.
 - Other API errors (for example 400) are logged at Error with the request id and rethrown as the SDK exception.
 - Cancellation is rethrown quietly and never retried.
+
+## Logging (2.0.0, breaking)
+
+This adapter logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`). `new AnthropicLanguageModel(handler, options)` no longer takes an `ILogger<AnthropicLanguageModel>`, `AddAnthropicLanguageModel` no longer needs a logger registration, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Retries log at Warning, a failed call at Error, a rejected key or invalid configuration at Critical, each with the model, attempt and request id and never the API key. Route them by subscribing to `LogMessage.LogAdded`.
 
 ## License
 

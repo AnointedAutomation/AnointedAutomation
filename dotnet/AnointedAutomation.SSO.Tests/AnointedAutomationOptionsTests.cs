@@ -32,7 +32,6 @@ namespace AnointedAutomation.SSO.Tests
         private static OpenIdConnectOptions Resolve(Action<AnointedAutomationOptions> configure, string scheme)
         {
             ServiceCollection services = new ServiceCollection();
-            services.AddLogging();
             if (string.Equals(scheme, AnointedAutomationDefaults.AuthenticationScheme, StringComparison.Ordinal))
             {
                 services.AddAuthentication().AddAnointedAutomation(configure);
@@ -261,7 +260,6 @@ namespace AnointedAutomation.SSO.Tests
         public void RegistersLogoutServices()
         {
             ServiceCollection services = new ServiceCollection();
-            services.AddLogging();
             services.AddAuthentication().AddAnointedAutomation(Valid);
             ServiceProvider provider = services.BuildServiceProvider();
             AnointedLogoutTokenValidator validator = provider.GetRequiredService<AnointedLogoutTokenValidator>();

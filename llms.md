@@ -74,11 +74,12 @@ app.UseMiddleware<InvalidEndpointTrackerMiddleware>(trackerOptions); // InvalidE
 app.UseMiddleware<ApiKeyAuthMiddleware>("X-Api-Key", expectedKey, "/api");
 ```
 
-### AnointedAutomation.Concepts 2.4.0
+### AnointedAutomation.Concepts 3.0.0
 
 Theological concepts modeled as code, including a claim consistency engine. Models Biblical concepts as .NET types: love as a behavior tree, a moral reality that reads acts against God's character, and an epistemics engine that checks claims for consistency.
 
-- Depends on: NuGet Microsoft.Extensions.Logging.Abstractions; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
+- Breaking in 3.0.0: logs only through AnointedAutomation.Logging (`LogMessage`); `new InterpretationParser()` no longer takes an `ILogger<InterpretationParser>`. Subscribe to `LogMessage.LogAdded` to route the rejection logs.
 - Namespaces: `AnointedAutomation.Concepts`, `AnointedAutomation.Concepts.Epistemics`, `AnointedAutomation.Concepts.Reasoning`, `AnointedAutomation.Concepts.Reasoning.Language`, `AnointedAutomation.Concepts.Reasoning.Hybrid`, `AnointedAutomation.Concepts.Reasoning.Language.FreeText`
 - Key types: `Love`, `LoveAction`, `Situation`, `MoralConcept`, `Trinity`, `DivinePerson`, `Presence`, `Bond`, `Creed`, `EpistemicLedger`, `FoundationalClaim`, `SinCatalog`, `SinEntry`, `SinId`, `SinCategory`, `CataloguedSin`, `ScriptureReference`, `BibleBook`, `ISinConsequence<T>`, `SinConsequenceRegistry<T>`, `TruthValue`, `TruthLogic`, `ConceptRef`, `Assertion`, `Query`, `Answer`, `Provenance`, `IReasoner`, `CanonReasoner`, `CanonFacts`, `CanonFact`, `ICanonRule`, `CanonRules`, `LanguageReasoner`, `ILanguageModel`, `PromptComposer`, `InterpretationParser`, `Interpretation`, `InterpretationRejected`, `AnswerDescriber`, `HybridReasoner`, `InterpretationLedger`, `IInterpretationStore`, `InMemoryInterpretationStore`, `IPromotionPolicy`, `OwnerScope`, `FactPromotion`, `IStructuredLanguageModel`, `FreeTextQuestion`, `AskMode`, `FreeTextPromptComposer`, `FreeTextAnswerParser`, `FreeTextReasoner`, `FreeTextAnswer`, `OriginalLanguage`, `OriginalLanguageWord`
 - Notes: Mathematics supplies a catalog of FoundationalClaim values for the EpistemicLedger. 1.1.0 adds the Trinity (one essence, three distinct Persons, undivided works), the triadic coherence rule (ground x Word x Spirit), the love triad (lover x beloved x Bond) with a binary commitment gate, and `Creed.ToJson()` / `Creed.ToPrompt()` for AI system prompts. Sin catalog (additive): `SinCatalog` holds 668 Scripture-referenced entries (stable `SinId` values, no Unknown or 0 member (use `SinId?`); `SinEntry.Category` is a `SinCategory?` (null only for the omitted placeholder), `SinCategory` has no Unknown either; #367 is an omitted placeholder; the duplicate #566 is id 668), lookups by id, `SinCategory` and coarse `Enums.Sin`; `SinCatalog.Concept(id)` returns a `CataloguedSin` MoralConcept that `Reality.Witness` reads like any vice; consumers attach effects through `ISinConsequence<T>` / `SinConsequenceRegistry<T>`. Reasoning contracts (namespace `AnointedAutomation.Concepts.Reasoning`): `TruthValue` (Unknown = 0, True, False; Unknown is never False) with Kleene `TruthLogic`, `RelationKind`, `ConceptRef.Of(SinId|MoralConcept)`, `Assertion`, `Query`, `Justification`, `AnswerSource`, `VerificationStatus`, `Provenance` (all fields required), `Answer`, and `IReasoner.Ask(Query, CancellationToken)`. 2.1.0 adds `CanonReasoner`, the deterministic offline engine: `CanonFacts.Canon` (immutable index of Scripture-grounded facts), `ICanonRule` rules (`SinViolatesRule`, `CategoryRule`, `IsInstanceOfRule`, `WitnessRule`, `FactRule`), Unknown (never False) when nothing settles a query, and `ScriptureReference.Parse`. Breaking: `Proposition.Standing` and `Examination.Standing` are now `TruthValue` (were `bool?`). Only the owner can approve promoting an AI interpretation into a permanent fact. 2.2.0 adds `LanguageReasoner` (`Reasoning.Language`): an `ILanguageModel` port (no AI SDK or network in core), a deterministic `PromptComposer` that asks once for every field as one JSON object of an exact schema, a strict `InterpretationParser` that rejects any invalid reply with `InterpretationRejected` (logged in full, never patched), Language answers that are always Unverified, and `AnswerDescriber.Describe` for any answer. 2.3.0 adds `HybridReasoner` (`Reasoning.Hybrid`): canon first, and only on Unknown one language call per owner, query and model, kept in an owner-private `InterpretationLedger` (no cross-owner listing) and never inserted into `CanonFacts`; `Promote` needs an injected `IPromotionPolicy` (no default) and returns a `FactPromotion` for a reviewed catalog PR. 2.4.0 adds free-text asks (`Reasoning.Language.FreeText`): `FreeTextQuestion` (trimmed text, 1 to 2000 characters, `AskMode` BibleAnswer, BibleStudy or DreamAnalysis), `FreeTextPromptComposer` (one prompt with its own reply schema: answer, verdict, confidence, scripture, originalLanguageWords; reasons from Hebrew, Aramaic and Greek, English as NASB, dreams weighed against Scripture only, the question JSON-encoded as data), a strict `FreeTextAnswerParser` (rejects with `InterpretationRejected`, logged through LogMessage), `FreeTextReasoner` (exactly one call), and the `IStructuredLanguageModel` port (a reply schema per call).
@@ -142,11 +143,12 @@ string svg = QrRenderer.ToSvg(matrix);
 byte[] png = QrRenderer.ToPng(matrix, moduleSize: 10);
 ```
 
-### AnointedAutomation.Logging 2.0.0
+### AnointedAutomation.Logging 2.1.0
 
 A tiny log record plus a static event you can route to any sink. A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.
 
 - Depends on: NuGet Microsoft.Extensions.Logging.Abstractions; AnointedAutomation none
+- Target: net10.0 and net472 (2.1.0 added net472 so classic ASP.NET packages log through `LogMessage` too).
 - Namespaces: `AnointedAutomation.Optimization.Logging`
 - Key types: `LogMessage`, `MessageType`, `LogMessageEventArgs`, `LogSource`, `LogStoreCapture`, `LogStoreThrottle`, `LogStoreThrottleSummary`, `LogMessageLogger`, `LogMessageLoggerProvider`
 - Notes: Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). 1.1.0: Debug/Trace (MessageType 7/8), up to four inline properties per call (`LogMessage.Warning(msg, ex, ("orderId", id))`), `LogMessage.Scope(...)` (AsyncLocal), category from the caller file or `LogMessage.For<T>()`, `LogStoreCapture.Start()` per-flow test capture, `LogStoreThrottle`, `LogMessageLogger`/`LogMessageLoggerProvider` ILogger adapter, opt-in startup buffer (`LogMessage.BufferUntilFirstSubscriber()`) flushed to the first LogAdded subscriber. Timestamps are UTC; factories record caller file:line. Embedded PDBs.
@@ -163,11 +165,12 @@ LogMessage.MessageSourceSetter = "MyService";
 LogMessage msg = LogMessage.Error("Payment webhook failed");
 ```
 
-### AnointedAutomation.Concepts.Anthropic 1.1.0
+### AnointedAutomation.Concepts.Anthropic 2.0.0
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed AnthropicTransientException and AnthropicConfigurationException (401/403, missing config), and services.AddAnthropicLanguageModel(section). The core never references it. 1.1.0 also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
-- Depends on: NuGet Anthropic 13.8.0, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http, Microsoft.Extensions.Logging.Abstractions; AnointedAutomation AnointedAutomation.Concepts
+- Depends on: NuGet Anthropic 13.8.0, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http; AnointedAutomation AnointedAutomation.Concepts
+- Breaking in 2.0.0: logs only through `LogMessage`; `new AnthropicLanguageModel(handler, options)` no longer takes an `ILogger<AnthropicLanguageModel>`, and `AddAnthropicLanguageModel` no longer needs an `ILogger` registration.
 - Namespaces: `AnointedAutomation.Concepts.Anthropic`
 - Key types: `AnthropicLanguageModel`, `AnthropicLanguageModelOptions`, `AnthropicServiceCollectionExtensions`, `AnthropicTransientException`, `AnthropicConfigurationException`
 - Notes: build a `HybridReasoner` from `CanonReasoner` + `LanguageReasoner(AnthropicLanguageModel)` + an `InterpretationLedger`; only the owner may promote an AI interpretation (the injected `IPromotionPolicy`). Caching stays in the ledger, not the adapter.
@@ -407,10 +410,11 @@ Customer customer = JsonConvert.DeserializeObject<Customer>(json);
 long? id = customer.Id;
 ```
 
-### AnointedAutomation.SSO 1.0.4
+### AnointedAutomation.SSO 2.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
-- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.IdentityModel.Protocols.OpenIdConnect.
+- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
+- Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` / `AddAnointedSessionStatus` no longer call `AddLogging()`.
 
 Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.
 
@@ -432,10 +436,11 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 // Razor: <anointed-sign-in start-url="/auth/anointed/start" />  <anointed-sign-out action="/auth/anointed/sign-out" />
 ```
 
-### AnointedAutomation.SSO.Owin 1.0.3
+### AnointedAutomation.SSO.Owin 2.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.Owin
-- Target: net472.
+- Target: net472. Depends on AnointedAutomation.Logging.
+- Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors, and `AnointedSessionStatusClient.Create(options)`, no longer take a `Microsoft.Owin.Logging.ILogger`.
 
 Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.
 

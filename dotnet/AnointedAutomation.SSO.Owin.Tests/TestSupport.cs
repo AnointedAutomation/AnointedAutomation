@@ -199,29 +199,6 @@ namespace AnointedAutomation.SSO.Owin.Tests
         }
     }
 
-    /// <summary>An OWIN logger that records every message.</summary>
-    internal sealed class TestLogger : Microsoft.Owin.Logging.ILogger
-    {
-        /// <summary>Every message written.</summary>
-        public List<string> Messages { get; } = new List<string>();
-
-        /// <summary>Records the message.</summary>
-        /// <param name="eventType">The level.</param>
-        /// <param name="eventId">Unused.</param>
-        /// <param name="state">The state.</param>
-        /// <param name="exception">The exception, if any.</param>
-        /// <param name="formatter">The formatter.</param>
-        /// <returns>Always true.</returns>
-        public bool WriteCore(System.Diagnostics.TraceEventType eventType, int eventId, object state, Exception exception, Func<object, Exception, string> formatter)
-        {
-            if (formatter != null)
-            {
-                Messages.Add(eventType.ToString() + ": " + formatter(state, exception));
-            }
-            return true;
-        }
-    }
-
     /// <summary>An HTTP handler that answers from a callback and counts calls per path.</summary>
     internal sealed class FakeHttpHandler : HttpMessageHandler
     {

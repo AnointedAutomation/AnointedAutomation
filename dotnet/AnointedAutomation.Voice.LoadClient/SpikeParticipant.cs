@@ -6,6 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice.LoadClient
 {
@@ -172,13 +173,13 @@ namespace AnointedAutomation.Voice.LoadClient
             }
             catch (OperationCanceledException ex)
             {
-                Console.Error.WriteLine("Receive loop stopped for " + UserId + ": " + ex.GetType().Name);
+                LogMessage.Warning("Receive loop stopped by cancellation for user " + UserId + ".", ex);
             }
             catch (IOException ex)
             {
                 ClosedReason = VoiceCloseReason.RemoteClosed;
                 ClosedAtTicks = Stopwatch.GetTimestamp();
-                Console.Error.WriteLine("Receive loop I/O ended for " + UserId + ": " + ex.Message);
+                LogMessage.Warning("Receive loop ended on an I/O error for user " + UserId + "; the participant is marked remote-closed.", ex);
             }
         }
 

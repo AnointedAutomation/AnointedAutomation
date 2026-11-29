@@ -302,8 +302,15 @@ namespace AnointedAutomation.Repository.MySql
                     await action();
                     await transaction.CommitAsync();
                 }
-                catch
+                catch (OperationCanceledException)
                 {
+                    // Cancellation (shutdown) is the one quiet case: roll back and rethrow without an error log.
+                    await transaction.RollbackAsync();
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    LogMessage.Error("MySqlHelper.ExecuteInTransactionAsync: the transaction work failed; rolling back.", ex);
                     await transaction.RollbackAsync();
                     throw;
                 }
@@ -400,8 +407,10 @@ namespace AnointedAutomation.Repository.MySql
                 string port = builder.TryGetValue("Port", out object prt) ? ":" + Convert.ToString(prt, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
                 return $"database '{database}' on server '{server}{port}'";
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
+                // The connection string itself is never logged: it holds the user and password.
+                LogMessage.Warning("MySqlHelper.DescribeTarget: the connection string could not be parsed.", ex);
                 return "(unparseable connection string)";
             }
         }

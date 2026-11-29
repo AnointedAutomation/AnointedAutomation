@@ -174,7 +174,6 @@ namespace AnointedAutomation.SSO
 
             services.AddHttpClient(MetadataHttpClientName);
             services.TryAddSingleton(TimeProvider.System);
-            services.AddLogging();
             services.TryAddSingleton<IAnointedLogoutReplayStore, InMemoryAnointedLogoutReplayStore>();
             services.TryAddSingleton(serviceProvider => new AnointedLogoutTokenValidator(
                 validation,

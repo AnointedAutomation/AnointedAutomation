@@ -5,7 +5,6 @@ using System.Net.Http;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace AnointedAutomation.Concepts.Anthropic
 {
@@ -44,8 +43,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             services.AddHttpClient(HttpClientName);
             services.AddTransient<ILanguageModel>(provider => new AnthropicLanguageModel(
                 provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(HttpClientName),
-                provider.GetRequiredService<AnthropicLanguageModelOptions>(),
-                provider.GetRequiredService<ILogger<AnthropicLanguageModel>>()));
+                provider.GetRequiredService<AnthropicLanguageModelOptions>()));
             return services;
         }
     }

@@ -4,7 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Concepts.Reasoning.Language
 {
@@ -36,15 +36,12 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             CanonFacts.CharacterKind,
         });
 
-        private readonly ILogger<InterpretationParser> logger;
-
         /// <summary>
-        /// Initializes a new instance of the <see cref="InterpretationParser"/> class.
+        /// Initializes a new instance of the <see cref="InterpretationParser"/> class. Every rejection is logged through
+        /// <see cref="LogMessage"/> at Error with the full reply.
         /// </summary>
-        /// <param name="logger">Receives every rejection with the full reply.</param>
-        public InterpretationParser(ILogger<InterpretationParser> logger)
+        public InterpretationParser()
         {
-            this.logger = ReasoningGuard.NotNull(logger, nameof(logger));
         }
 
         /// <summary>
@@ -63,7 +60,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
             catch (InterpretationRejected ex)
             {
-                logger.LogError(ex, "Language reply rejected for prompt {PromptId} from model {Model}: {Reason}. Reply: {Reply}", promptId, model, ex.Reason, reply);
+                LogMessage.Error($"Language reply rejected for prompt {promptId} from model {model}: {ex.Reason}. Reply: {reply}", ex);
                 throw;
             }
             catch (JsonException ex)
@@ -107,10 +104,10 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         /// <summary>
         /// Builds, logs and returns a rejection that wraps a lower-level parse error.
         /// </summary>
-        private InterpretationRejected Rejected(string reason, string reply, Exception inner, string promptId, string model)
+        private static InterpretationRejected Rejected(string reason, string reply, Exception inner, string promptId, string model)
         {
             InterpretationRejected rejected = new InterpretationRejected(reason, reply, inner);
-            logger.LogError(rejected, "Language reply rejected for prompt {PromptId} from model {Model}: {Reason}. Reply: {Reply}", promptId, model, reason, reply);
+            LogMessage.Error($"Language reply rejected for prompt {promptId} from model {model}: {reason}. Reply: {reply}", rejected);
             return rejected;
         }
 

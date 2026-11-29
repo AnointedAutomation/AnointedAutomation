@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.IdentityModel.JsonWebTokens;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
@@ -125,9 +126,10 @@ namespace AnointedAutomation.SSO
             {
                 return _handler.ReadJsonWebToken(logoutToken);
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
-                // SecurityTokenMalformedException derives from ArgumentException.
+                // SecurityTokenMalformedException derives from ArgumentException. The token itself is never logged.
+                LogMessage.Warning("Anointed logout token is malformed and was rejected.", ex);
                 return null;
             }
         }

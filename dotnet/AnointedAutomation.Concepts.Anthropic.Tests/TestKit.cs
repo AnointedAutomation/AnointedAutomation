@@ -9,7 +9,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
-using Microsoft.Extensions.Logging;
 
 namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
@@ -128,26 +127,6 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             }
 
             return await responses.Dequeue()(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    internal sealed class CapturingLogger<T> : ILogger<T>
-    {
-        public List<(LogLevel Level, string Message, Exception Exception)> Entries { get; } = new List<(LogLevel, string, Exception)>();
-
-        public IDisposable BeginScope<TState>(TState state)
-        {
-            return null;
-        }
-
-        public bool IsEnabled(LogLevel logLevel)
-        {
-            return true;
-        }
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-        {
-            Entries.Add((logLevel, formatter(state, exception), exception));
         }
     }
 }

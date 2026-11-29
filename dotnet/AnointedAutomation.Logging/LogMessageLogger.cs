@@ -61,7 +61,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <inheritdoc />
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            ArgumentNullException.ThrowIfNull(formatter);
+            if (formatter == null)
+            {
+                throw new ArgumentNullException(nameof(formatter));
+            }
             if (!IsEnabled(logLevel))
             {
                 return;

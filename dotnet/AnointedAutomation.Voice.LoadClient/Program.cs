@@ -11,6 +11,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice.LoadClient
 {
@@ -26,6 +27,9 @@ namespace AnointedAutomation.Voice.LoadClient
         /// <summary>Entry point. Exit code 0 when every hard check passes.</summary>
         public static async Task<int> Main(string[] args)
         {
+            // The report goes to stdout; every log message goes to stderr, so a piped report stays pure JSON.
+            LogMessage.MessageSourceSetter = "AnointedVoiceLoadClient";
+            LogMessage.LogAdded += (sender, e) => Console.Error.WriteLine("[" + e.log.messageType.ToString() + "] " + e.log.message);
             Dictionary<string, string> options = ParseArgs(args);
             string host = RequireArg(options, "host");
             int port = int.Parse(RequireArg(options, "port"), NumberStyles.None, CultureInfo.InvariantCulture);
@@ -148,7 +152,7 @@ namespace AnointedAutomation.Voice.LoadClient
             }
             catch (VoiceRejectedException ex)
             {
-                Console.Error.WriteLine("Join refused as expected check: " + ex.Reason.ToString());
+                LogMessage.Warning("Join refused as the check expects (host " + host + ", port " + port.ToString(CultureInfo.InvariantCulture) + "): " + ex.Reason.ToString(), ex);
                 return ex.Reason;
             }
         }

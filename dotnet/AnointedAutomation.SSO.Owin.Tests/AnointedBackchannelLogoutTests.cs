@@ -26,7 +26,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             _configuration = new FakeConfigurationManager(TestKeys.ConfigurationWith(_keys), null);
             AnointedLogoutTokenValidator validator = AnointedLogoutTokenValidatorTests.CreateValidator(_configuration, _clock);
-            AnointedBackchannelLogoutHandler handler = new AnointedBackchannelLogoutHandler(validator, new InMemoryAnointedLogoutReplayStore(_clock), new TestLogger());
+            AnointedBackchannelLogoutHandler handler = new AnointedBackchannelLogoutHandler(validator, new InMemoryAnointedLogoutReplayStore(_clock));
             _middleware = new AnointedBackchannelLogoutMiddleware(new NextMiddleware(this), new PathString(Path), handler, OnLogout);
         }
 

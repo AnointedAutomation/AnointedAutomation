@@ -2,7 +2,6 @@
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.Owin;
-using Microsoft.Owin.Logging;
 using Microsoft.Owin.Security;
 using Microsoft.Owin.Security.Notifications;
 using Microsoft.Owin.Security.OpenIdConnect;
@@ -60,8 +59,7 @@ namespace AnointedAutomation.SSO.Owin
                 validation,
                 CreateConfigurationManager(SelectBackchannelClient(options), validation.Issuer),
                 TimeProvider.System);
-            ILogger logger = app.CreateLogger<AnointedBackchannelLogoutHandler>();
-            app.Properties[BackchannelLogoutHandlerKey] = new AnointedBackchannelLogoutHandler(validator, options.LogoutReplayStore, logger);
+            app.Properties[BackchannelLogoutHandlerKey] = new AnointedBackchannelLogoutHandler(validator, options.LogoutReplayStore);
 
             OpenIdConnectAuthenticationOptions oidc = new OpenIdConnectAuthenticationOptions(options.AuthenticationType);
             ApplyTo(options, oidc);

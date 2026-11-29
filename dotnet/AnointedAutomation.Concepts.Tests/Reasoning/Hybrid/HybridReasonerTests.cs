@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             public Kit()
             {
                 Model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-                Language = new LanguageReasoner(Model, LanguageKit.Parser(new LanguageKit.CapturingLogger<InterpretationParser>()), new CanonKit.FixedClock(CanonKit.Now));
+                Language = new LanguageReasoner(Model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
                 Store = new InMemoryInterpretationStore();
                 Ledger = new InterpretationLedger(Store, new OwnerOnlyPolicy(Owner), new CanonKit.FixedClock(CanonKit.Now));
             }
@@ -51,7 +51,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
 
             public HybridReasoner With(ILanguageModel model, OwnerScope owner)
             {
-                var language = new LanguageReasoner(model, LanguageKit.Parser(new LanguageKit.CapturingLogger<InterpretationParser>()), new CanonKit.FixedClock(CanonKit.Now));
+                var language = new LanguageReasoner(model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
                 return new HybridReasoner(CanonKit.Reasoner(), language, Ledger, owner);
             }
 
@@ -325,7 +325,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
         {
             var kit = new Kit();
             var badModel = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
-            var badLanguage = new LanguageReasoner(badModel, LanguageKit.Parser(new LanguageKit.CapturingLogger<InterpretationParser>()), new CanonKit.FixedClock(CanonKit.Now));
+            var badLanguage = new LanguageReasoner(badModel, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
             var reasoner = new HybridReasoner(CanonKit.Reasoner(), badLanguage, kit.Ledger, Alice);
 
             await Assert.ThrowsAsync<InterpretationRejected>(() => reasoner.Ask(Unsettled(), CancellationToken.None));

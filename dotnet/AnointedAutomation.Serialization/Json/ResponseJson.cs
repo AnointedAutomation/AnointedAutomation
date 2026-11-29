@@ -16,6 +16,7 @@
 
 using System;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Serialization.Json
 {
@@ -39,8 +40,10 @@ namespace AnointedAutomation.Serialization.Json
             {
                 return JsonDocument.Parse(body);
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                // The body is never logged here (it can hold customer data); Snippet is the caller's choice.
+                LogMessage.Warning("ResponseJson.TryParse: the response body is not JSON.", ex);
                 return null;
             }
         }

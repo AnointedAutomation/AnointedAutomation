@@ -618,7 +618,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="logMessage">The log message associated with this event; must not be null.</param>
         public LogMessageEventArgs(LogMessage logMessage)
         {
-            ArgumentNullException.ThrowIfNull(logMessage);
+            if (logMessage == null)
+            {
+                throw new ArgumentNullException(nameof(logMessage));
+            }
             log = logMessage;
         }
 

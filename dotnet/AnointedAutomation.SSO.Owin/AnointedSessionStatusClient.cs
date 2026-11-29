@@ -1,5 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-using Microsoft.Owin.Logging;
+using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -25,15 +25,13 @@ namespace AnointedAutomation.SSO.Owin
         private readonly AnointedSessionStatusOptions _options;
         private readonly AnointedSessionStatusCache _cache;
         private readonly TimeProvider _timeProvider;
-        private readonly ILogger _logger;
 
         /// <summary>Creates the client. <see cref="Create"/> builds one with its own HttpClient and cache.</summary>
         /// <param name="httpClient">The HTTP client.</param>
         /// <param name="options">Validated settings.</param>
         /// <param name="cache">The shared token and answer cache.</param>
         /// <param name="timeProvider">The clock.</param>
-        /// <param name="logger">The logger.</param>
-        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider, ILogger logger)
+        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider)
         {
             if (httpClient == null)
             {
@@ -51,16 +49,11 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new ArgumentNullException(nameof(timeProvider));
             }
-            if (logger == null)
-            {
-                throw new ArgumentNullException(nameof(logger));
-            }
             options.Validate();
             _httpClient = httpClient;
             _options = options;
             _cache = cache;
             _timeProvider = timeProvider;
-            _logger = logger;
         }
 
         /// <summary>
@@ -69,9 +62,8 @@ namespace AnointedAutomation.SSO.Owin
         /// field set in Startup): the machine token and the answers are cached on it.
         /// </summary>
         /// <param name="options">Settings; validated here, so a missing ApiKey or AppName throws at startup.</param>
-        /// <param name="logger">The logger, for example <c>app.CreateLogger&lt;AnointedSessionStatusClient&gt;()</c>.</param>
         /// <returns>The client.</returns>
-        public static AnointedSessionStatusClient Create(AnointedSessionStatusOptions options, ILogger logger)
+        public static AnointedSessionStatusClient Create(AnointedSessionStatusOptions options)
         {
             if (options == null)
             {
@@ -83,7 +75,7 @@ namespace AnointedAutomation.SSO.Owin
                 BaseAddress = options.BaseAddress,
                 Timeout = options.Timeout + options.Timeout,
             };
-            return new AnointedSessionStatusClient(httpClient, options, new AnointedSessionStatusCache(), TimeProvider.System, logger);
+            return new AnointedSessionStatusClient(httpClient, options, new AnointedSessionStatusCache(), TimeProvider.System);
         }
 
         /// <summary>Checks one user's session. Never throws for provider or network failures (fail open).</summary>
@@ -116,11 +108,11 @@ namespace AnointedAutomation.SSO.Owin
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.WriteWarning("Anointed session status check failed; keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.", ex);
+                    LogMessage.Warning("Anointed session status check failed; keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.", ex);
                 }
                 else
                 {
-                    _logger.WriteVerbose("Anointed session status check failed; keeping the session (fail open): " + ex.GetType().Name + ": " + ex.Message);
+                    LogMessage.Debug("Anointed session status check failed; keeping the session (fail open).", ex);
                 }
                 return AnointedSessionCheck.Unknown(ex.GetType().Name + ": " + ex.Message);
             }
@@ -129,11 +121,11 @@ namespace AnointedAutomation.SSO.Owin
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.WriteWarning("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.");
+                    LogMessage.Warning("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.");
                 }
                 else
                 {
-                    _logger.WriteVerbose("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open).");
+                    LogMessage.Debug("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open).");
                 }
                 return answer;
             }

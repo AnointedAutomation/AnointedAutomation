@@ -1,9 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Primitives;
 using System;
 using System.Threading.Tasks;
@@ -19,13 +19,11 @@ namespace AnointedAutomation.SSO
     {
         private readonly AnointedLogoutTokenValidator _validator;
         private readonly IAnointedLogoutReplayStore _replayStore;
-        private readonly ILogger<AnointedBackchannelLogoutHandler> _logger;
 
         /// <summary>Creates the handler.</summary>
         /// <param name="validator">The Logout Token validator.</param>
         /// <param name="replayStore">Where processed jti values are remembered.</param>
-        /// <param name="logger">The logger.</param>
-        public AnointedBackchannelLogoutHandler(AnointedLogoutTokenValidator validator, IAnointedLogoutReplayStore replayStore, ILogger<AnointedBackchannelLogoutHandler> logger)
+        public AnointedBackchannelLogoutHandler(AnointedLogoutTokenValidator validator, IAnointedLogoutReplayStore replayStore)
         {
             if (validator == null)
             {
@@ -35,13 +33,8 @@ namespace AnointedAutomation.SSO
             {
                 throw new ArgumentNullException(nameof(replayStore));
             }
-            if (logger == null)
-            {
-                throw new ArgumentNullException(nameof(logger));
-            }
             _validator = validator;
             _replayStore = replayStore;
-            _logger = logger;
         }
 
         /// <summary>Processes one back-channel logout request.</summary>
@@ -62,7 +55,7 @@ namespace AnointedAutomation.SSO
 
             if (!context.Request.HasFormContentType)
             {
-                _logger.LogInformation("Anointed back-channel logout rejected: the request is not a form post.");
+                LogMessage.Info("Anointed back-channel logout rejected: the request is not a form post.");
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
             }
@@ -70,7 +63,7 @@ namespace AnointedAutomation.SSO
             StringValues values = form[AnointedAutomationDefaults.LogoutTokenFormField];
             if (values.Count != 1 || string.IsNullOrWhiteSpace(values[0]))
             {
-                _logger.LogInformation("Anointed back-channel logout rejected: logout_token is missing or repeated.");
+                LogMessage.Info("Anointed back-channel logout rejected: logout_token is missing or repeated.");
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
             }
@@ -82,13 +75,13 @@ namespace AnointedAutomation.SSO
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Anointed back-channel logout could not be validated (provider keys unavailable); answering 500 so it is retried.");
+                LogMessage.Error("Anointed back-channel logout could not be validated (provider keys unavailable); answering 500 so it is retried.", ex);
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 return;
             }
             if (!result.IsValid)
             {
-                _logger.LogWarning("Anointed back-channel logout rejected: {Reason}", result.Error);
+                LogMessage.Warning($"Anointed back-channel logout rejected: {result.Error}");
                 context.Response.StatusCode = StatusCodes.Status400BadRequest;
                 return;
             }
@@ -98,7 +91,7 @@ namespace AnointedAutomation.SSO
             bool isNew = await _replayStore.TryAddAsync(logout.Jti, rememberUntil, context.RequestAborted).ConfigureAwait(false);
             if (!isNew)
             {
-                _logger.LogInformation("Anointed back-channel logout {Jti} was already processed.", logout.Jti);
+                LogMessage.Info($"Anointed back-channel logout {logout.Jti} was already processed.");
                 context.Response.StatusCode = StatusCodes.Status200OK;
                 return;
             }
@@ -109,8 +102,8 @@ namespace AnointedAutomation.SSO
             }
             catch (Exception ex)
             {
+                LogMessage.Error($"Anointed back-channel logout {logout.Jti} handler failed; answering 500 so it is retried.", ex);
                 await _replayStore.RemoveAsync(logout.Jti, context.RequestAborted).ConfigureAwait(false);
-                _logger.LogError(ex, "Anointed back-channel logout {Jti} handler failed; answering 500 so it is retried.", logout.Jti);
                 context.Response.StatusCode = StatusCodes.Status500InternalServerError;
                 return;
             }

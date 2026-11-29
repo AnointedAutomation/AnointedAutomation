@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Serialization.Json;
 
 namespace AnointedAutomation.Objects.API
@@ -228,9 +229,10 @@ namespace AnointedAutomation.Objects.API
                             : null;
                 }
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                // Raw text came from a parsed document, so this cannot happen; no code is the honest answer.
+                // Raw text came from a parsed document, so this should not happen; no code is the honest answer.
+                LogMessage.Warning("GraphQlEnvelope: the extensions text could not be re-parsed to read its error code.", ex);
                 return null;
             }
         }
@@ -309,6 +311,7 @@ namespace AnointedAutomation.Objects.API
             }
             catch (JsonException ex)
             {
+                LogMessage.Warning("GraphQlEnvelope: the GraphQL response body was not valid JSON" + status + " at line " + ex.LineNumber + " byte " + ex.BytePositionInLine + ".", ex);
                 return new GraphQlResult(
                     default,
                     false,

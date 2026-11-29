@@ -32,7 +32,6 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         public void AddAnthropicLanguageModel_ResolvesTheAdapter_AsTheLanguageModel()
         {
             ServiceCollection services = new ServiceCollection();
-            services.AddLogging();
             services.AddAnthropicLanguageModel(Section(Complete()));
 
             using (ServiceProvider provider = services.BuildServiceProvider())
