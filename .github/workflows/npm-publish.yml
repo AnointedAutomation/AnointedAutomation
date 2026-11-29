@@ -51,12 +51,20 @@ jobs:
             fi
 
             echo "Checking npm for $NAME@$VERSION..."
-            if npm view "$NAME@$VERSION" version >/dev/null 2>&1; then
-              echo "  $NAME@$VERSION is already on npm - skipping"
-              continue
+            # Ask the registry whether this EXACT name@version exists. Found = skip. E404 = publish. Any other
+            # failure (network, 5xx, auth) = the check failed: publish anyway and let npm's own duplicate refusal
+            # be the backstop.
+            if FOUND=$(npm view "$NAME@$VERSION" version 2>"$RUNNER_TEMP/npm-view.err"); then
+              if [ "$FOUND" = "$VERSION" ]; then
+                echo "  $NAME@$VERSION is already on npm - skipping"
+                continue
+              fi
+              echo "::warning::npm existence check for $NAME@$VERSION returned an unexpected reply; publishing anyway"
+            elif grep -q "E404" "$RUNNER_TEMP/npm-view.err"; then
+              echo "  $NAME@$VERSION is not on npm - testing and publishing"
+            else
+              echo "::warning::npm existence check for $NAME@$VERSION failed; publishing anyway, npm's duplicate refusal is the backstop"
             fi
-
-            echo "  Version changed - testing and publishing $NAME@$VERSION"
             (cd "$DIR" && npm test && npm publish --access public)
             PUBLISHED="$PUBLISHED $NAME@$VERSION"
           done
