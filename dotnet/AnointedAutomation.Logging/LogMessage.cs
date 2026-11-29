@@ -40,10 +40,10 @@ namespace AnointedAutomation.Optimization.Logging
             // Walk up the stack to find the first non-framework method
             for (int i = 1; i < stackTrace.FrameCount; i++)
             {
-                StackFrame frame = stackTrace.GetFrame(i);
+                StackFrame? frame = stackTrace.GetFrame(i);
                 if (frame == null) continue;
 
-                System.Reflection.MethodBase method = frame.GetMethod();
+                System.Reflection.MethodBase? method = frame.GetMethod();
                 if (method == null) continue;
 
                 string declaringTypeName = DescribeDeclaringType(method);
@@ -81,10 +81,10 @@ namespace AnointedAutomation.Optimization.Logging
             }
 
             // Fallback to the first frame method
-            StackFrame fallbackFrame = stackTrace.GetFrame(1);
+            StackFrame? fallbackFrame = stackTrace.GetFrame(1);
             if (fallbackFrame != null)
             {
-                System.Reflection.MethodBase method = fallbackFrame.GetMethod();
+                System.Reflection.MethodBase? method = fallbackFrame.GetMethod();
                 if (method != null)
                 {
                     return $"{DescribeDeclaringType(method)}.{method.Name}";
@@ -112,7 +112,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         /// <param name="messageType">The type of log message.</param>
         /// <param name="message">The log message content.</param>
-        public LogMessage(MessageType messageType, string message)
+        public LogMessage(MessageType messageType, string? message)
         {
             timeStamp = DateTime.UtcNow;
             messageSource = MessageSourceSetter;
@@ -129,7 +129,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="id">The identifier for the log message.</param>
         /// <param name="messageType">The type of log message.</param>
         /// <param name="message">The log message content.</param>
-        public LogMessage(long id, MessageType messageType, string message)
+        public LogMessage(long id, MessageType messageType, string? message)
         {
             this.id = id;
             timeStamp = DateTime.UtcNow;
@@ -143,7 +143,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Factory constructor: uses the compiler-supplied caller information instead of a stack walk.
         /// </summary>
-        private LogMessage(long id, MessageType messageType, string message, Exception exception, string callerMemberName, string callerFilePath, int callerLineNumber)
+        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string callerMemberName, string callerFilePath, int callerLineNumber)
             : this(id, messageType, message, exception, null, null, callerMemberName, callerFilePath, callerLineNumber)
         {
         }
@@ -152,7 +152,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Factory constructor with an explicit category (null derives it from the caller file) and call-site properties
         /// (merged over the active <see cref="Scope"/> properties).
         /// </summary>
-        private LogMessage(long id, MessageType messageType, string message, Exception exception, string category, (string Key, object Value)[] callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
+        private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             this.id = id;
             this.category = category == null ? FileStem(callerFilePath) : category;
@@ -188,13 +188,13 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="file">The calling source file.</param>
         /// <param name="line">The calling line.</param>
         /// <returns>The operation name, or null.</returns>
-        internal static string FormatOperationName(string member, string file, int line)
+        internal static string? FormatOperationName(string? member, string? file, int line)
         {
             if (string.IsNullOrEmpty(member) || string.IsNullOrEmpty(file))
             {
                 return null;
             }
-            string stem = FileStem(file);
+            string? stem = FileStem(file);
             return line > 0 ? $"{stem}.{member}:{line}" : $"{stem}.{member}";
         }
 
@@ -204,7 +204,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// </summary>
         /// <param name="file">A source file path.</param>
         /// <returns>The file stem, or null.</returns>
-        internal static string FileStem(string file)
+        internal static string? FileStem(string? file)
         {
             if (string.IsNullOrEmpty(file))
             {
@@ -290,16 +290,16 @@ namespace AnointedAutomation.Optimization.Logging
         /// Gets or sets the name of the operation that generated the log. From a factory it is "File.Member:line"
         /// (exact call site); from a typed constructor it is "Namespace.Class.Method" resolved from the stack.
         /// </summary>
-        public string localOperationName { get; set; }
+        public string? localOperationName { get; set; }
         /// <summary>
         /// Gets or sets the log message content. Exception overloads append the full exception text (type, message,
         /// inner exceptions and stack trace).
         /// </summary>
-        public string message { get; set; }
+        public string? message { get; set; }
         /// <summary>
         /// Gets or sets the source of the log message (typically the program name).
         /// </summary>
-        public string messageSource { get; set; }
+        public string? messageSource { get; set; }
         /// <summary>
         /// Gets or sets the type of the log message (e.g., Error, Warning, Info).
         /// </summary>
@@ -311,15 +311,15 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Gets or sets the full type name of the exception passed to an exception overload, or null.
         /// </summary>
-        public string exceptionType { get; set; }
+        public string? exceptionType { get; set; }
         /// <summary>
         /// Gets or sets the calling member supplied by the compiler (factories only), or null.
         /// </summary>
-        public string callerMemberName { get; set; }
+        public string? callerMemberName { get; set; }
         /// <summary>
         /// Gets or sets the calling source file supplied by the compiler (factories only), or null.
         /// </summary>
-        public string callerFilePath { get; set; }
+        public string? callerFilePath { get; set; }
         /// <summary>
         /// Gets or sets the calling source line supplied by the compiler (factories only), or 0.
         /// </summary>
@@ -327,23 +327,23 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Gets or sets an optional logger category (for bridges such as an ILogger provider), or null.
         /// </summary>
-        public string category { get; set; }
+        public string? category { get; set; }
         /// <summary>
         /// Gets or sets an optional tenant or store identifier the log belongs to, or null.
         /// </summary>
-        public string storeSlug { get; set; }
+        public string? storeSlug { get; set; }
         /// <summary>
         /// Gets or sets optional structured properties as a JSON object, or null. The factories fill it from the
         /// <see cref="Scope"/> and call-site properties (see <see cref="structuredProperties"/>).
         /// </summary>
-        public string properties { get; set; }
+        public string? properties { get; set; }
         /// <summary>
         /// Gets or sets the structured properties (active scopes first, call-site values win on a repeated key), or null
         /// when there are none. <see cref="properties"/> holds the same values as JSON, and is the field to persist: this one
         /// is in-memory only (internal setter, ignored by JSON) so existing document mappings of LogMessage do not change.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore]
-        public IReadOnlyDictionary<string, object> structuredProperties { get; internal set; }
+        public IReadOnlyDictionary<string, object?>? structuredProperties { get; internal set; }
 
         /// <summary>
         /// Creates a celebrate log message (MessageType.Celebrate) and raises <see cref="LogAdded"/>.
@@ -353,7 +353,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Celebrate.</returns>
-        public static LogMessage Celebrate(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Celebrate(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Celebrate, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -367,7 +367,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Celebrate.</returns>
-        public static LogMessage Celebrate(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Celebrate(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Celebrate, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -380,7 +380,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Critical.</returns>
-        public static LogMessage Critical(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Critical(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Critical, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -394,7 +394,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Critical.</returns>
-        public static LogMessage Critical(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Critical(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Critical, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -409,7 +409,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Critical.</returns>
-        public static LogMessage Critical(string message, Exception exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Critical(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Critical, message, exception, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -422,7 +422,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Error.</returns>
-        public static LogMessage Error(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Error(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Error, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -436,7 +436,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Error.</returns>
-        public static LogMessage Error(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Error(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Error, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -451,7 +451,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Error.</returns>
-        public static LogMessage Error(string message, Exception exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Error(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Error, message, exception, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -464,7 +464,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
-        public static LogMessage Info(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Info(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -478,7 +478,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
-        public static LogMessage Info(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Info(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -491,7 +491,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
-        public static LogMessage Informational(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Informational(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -505,7 +505,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Informational.</returns>
-        public static LogMessage Informational(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Informational(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Informational, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -518,7 +518,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Message.</returns>
-        public static LogMessage Message(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Message(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -532,7 +532,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Message.</returns>
-        public static LogMessage Message(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Message(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -545,7 +545,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Success.</returns>
-        public static LogMessage Success(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Success(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Success, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -559,7 +559,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Success.</returns>
-        public static LogMessage Success(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Success(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Success, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -572,7 +572,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Warning.</returns>
-        public static LogMessage Warning(string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Warning(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Warning, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -586,7 +586,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Warning.</returns>
-        public static LogMessage Warning(long id, string message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Warning(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Warning, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -601,7 +601,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Warning.</returns>
-        public static LogMessage Warning(string message, Exception exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage Warning(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Warning, message, exception, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -615,9 +615,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Initializes a new instance of the <see cref="LogMessageEventArgs"/> class.
         /// </summary>
-        /// <param name="logMessage">The log message associated with this event.</param>
+        /// <param name="logMessage">The log message associated with this event; must not be null.</param>
         public LogMessageEventArgs(LogMessage logMessage)
         {
+            ArgumentNullException.ThrowIfNull(logMessage);
             log = logMessage;
         }
 

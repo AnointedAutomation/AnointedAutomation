@@ -46,6 +46,7 @@ namespace AnointedAutomation.Optimization.Tests
                 LogMessage warning = Assert.Single(seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
                 Assert.Equal(typeof(FormatException).FullName, warning.exceptionType);
+                Assert.NotNull(warning.message);
                 Assert.DoesNotContain("not a number", warning.message.Split(Environment.NewLine)[0]);
             }
             finally

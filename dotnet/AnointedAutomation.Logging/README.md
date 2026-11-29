@@ -150,3 +150,15 @@ first `LogAdded` subscriber attaches are then buffered (up to `LogMessage.PreSub
 dropped) and delivered to that subscriber, followed by one Warning with the dropped count if any were dropped. Off by
 default, so libraries and test runs never hold or replay stale messages. `LogAdded` handlers run synchronously on the logging thread: keep them fast and
 queue any I/O.
+
+## Nullable reference types (2.0.0)
+
+The package is compiled with nullable reference types enabled. API nullability changes, which can surface new warnings in consumers that have nullable enabled:
+
+- `LogMessage` properties `localOperationName`, `message`, `messageSource`, `exceptionType`, `callerMemberName`, `callerFilePath`, `category`, `storeSlug` and `properties` are now `string?`, and `structuredProperties` is `IReadOnlyDictionary<string, object?>?`. A message from the default constructor or an object initializer stamps nothing, and the exception, caller and category fields are null when not supplied.
+- Every factory and `LogSource` method takes `string? message` (a null message is logged as null, as before) and `Exception? exception` (null logs the message alone).
+- Structured property tuples are `(string Key, object? Value)`: a null value is written as JSON null. `LogMessage.Scope(params (string Key, object? Value)[])` follows.
+- `LogMessageLogger.Log` matches `ILogger`: `Exception? exception` and `Func<TState, Exception?, string> formatter`.
+- `LogStoreThrottle.TryPass(string category, MessageType level, string? template, string rendered)`: `template` is nullable; a null `category` now throws `ArgumentNullException` (previously it was accepted).
+- `LogMessageEventArgs(LogMessage logMessage)` now throws `ArgumentNullException` for null (previously it stored null).
+- `LogMessage.For<T>()` throws `InvalidOperationException` when the type has no full name (previously it passed null on).

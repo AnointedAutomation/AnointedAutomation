@@ -16,7 +16,7 @@ namespace AnointedAutomation.Optimization.Logging
         private readonly object _sync = new object();
         private readonly Queue<LogMessage> _pending = new Queue<LogMessage>();
         private readonly int _capacity;
-        private LogMessage.LogAddedEventHandler _handlers;
+        private LogMessage.LogAddedEventHandler? _handlers;
         private bool _everSubscribed;
         private bool _buffering;
         private long _dropped;
@@ -69,7 +69,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Adds a subscriber; the first one ever also receives the buffered startup messages.
         /// </summary>
         /// <param name="handler">The subscriber; null is ignored, as with a plain event.</param>
-        internal void Subscribe(LogMessage.LogAddedEventHandler handler)
+        internal void Subscribe(LogMessage.LogAddedEventHandler? handler)
         {
             if (handler == null)
             {
@@ -123,7 +123,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="log">The new message.</param>
         internal void Raise(LogMessage log)
         {
-            LogMessage.LogAddedEventHandler handlers = Volatile.Read(ref _handlers);
+            LogMessage.LogAddedEventHandler? handlers = Volatile.Read(ref _handlers);
             if (handlers == null)
             {
                 lock (_sync)

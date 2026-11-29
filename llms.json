@@ -292,7 +292,7 @@
     },
     {
       "id": "AnointedAutomation.Logging",
-      "version": "1.1.1",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Logging",
