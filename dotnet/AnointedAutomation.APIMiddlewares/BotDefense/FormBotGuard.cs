@@ -77,7 +77,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 throw new InvalidOperationException("FormBotGuard TokenMaxAge must be longer than MinSubmitSeconds.");
             }
-            ClientIp.BuildTrustedProxies();
+            ClientIp.Validate();
         }
     }
 
@@ -197,7 +197,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private void Log(HttpContext context, string rule)
         {
-            IPAddress client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp);
+            IPAddress client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
         }

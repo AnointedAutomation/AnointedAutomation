@@ -18,6 +18,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
     /// <summary>
     /// Tests for the APIKeyAttribute filter.
     /// </summary>
+    [Collection("Sequential")]
     public class APIKeyAttributeTests : IDisposable
     {
         private readonly string originalApiKey;

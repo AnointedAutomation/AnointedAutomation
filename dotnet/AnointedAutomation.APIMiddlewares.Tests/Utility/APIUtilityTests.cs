@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.Routing;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 {
+    [Collection("Sequential")]
     public class APIUtilityTests
     {
         [Fact]

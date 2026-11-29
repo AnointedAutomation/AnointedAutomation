@@ -75,7 +75,7 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return;
             }
             IpNetworkList cloudflareEdge = _cloudflareEdge();
-            IPAddress client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, cloudflareEdge);
+            IPAddress client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, cloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
             if (client != null && _options.AllowPrivateAddresses && NonRoutable.Contains(client))
             {
                 await _next(context);

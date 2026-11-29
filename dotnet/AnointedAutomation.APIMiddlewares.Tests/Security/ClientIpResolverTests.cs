@@ -7,6 +7,7 @@ using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
+    [Collection("Sequential")]
     public class ClientIpResolverTests
     {
         private static readonly IpNetworkList Proxies = IpNetworkList.Parse(new string[] { "172.16.0.0/12", "2400:cb00::/32" });

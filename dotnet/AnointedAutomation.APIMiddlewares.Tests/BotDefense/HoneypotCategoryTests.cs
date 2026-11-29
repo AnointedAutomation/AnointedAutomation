@@ -10,6 +10,7 @@ using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 {
+    [Collection("Sequential")]
     public class HoneypotCategoryTests
     {
         private sealed class NoCrawlers : ICrawlerVerifier

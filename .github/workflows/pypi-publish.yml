@@ -41,15 +41,17 @@ jobs:
             NAME=$(python -c "import tomllib,sys;print(tomllib.load(open('$MANIFEST','rb'))['project']['name'])")
             VERSION=$(python -c "import tomllib,sys;print(tomllib.load(open('$MANIFEST','rb'))['project']['version'])")
             echo "Checking PyPI for $NAME==$VERSION..."
-            STATUS=$(curl -s -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/$NAME/$VERSION/json")
+            STATUS=$(curl -s --max-time 30 -o /dev/null -w "%{http_code}" "https://pypi.org/pypi/$NAME/$VERSION/json" || true)
             if [ "$STATUS" = "200" ]; then
               echo "  $NAME==$VERSION is already on PyPI - skipping"
             elif [ "$STATUS" = "404" ]; then
               echo "  $NAME==$VERSION is not on PyPI - will publish"
               PACKAGES=$(python -c "import json;p=json.loads('$PACKAGES');p.append('$DIR');print(json.dumps(p))")
             else
-              echo "Unexpected PyPI status $STATUS for $NAME==$VERSION"
-              exit 1
+              # The check failed (network error or a non-404 reply): publish anyway; skip-existing below is the
+              # registry-side backstop for a version that is really already there.
+              echo "::warning::PyPI existence check for $NAME==$VERSION failed (HTTP status '$STATUS'); publishing anyway"
+              PACKAGES=$(python -c "import json;p=json.loads('$PACKAGES');p.append('$DIR');print(json.dumps(p))")
             fi
           done
           echo "packages=$PACKAGES" >> "$GITHUB_OUTPUT"
@@ -89,3 +91,4 @@ jobs:
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3 (release/v1), pinned by SHA (security audit #240)
         with:
           packages-dir: ${{ matrix.package }}/dist
+          skip-existing: true   # backstop when the detect job's existence check failed and a version is already on PyPI

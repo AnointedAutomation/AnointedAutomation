@@ -65,7 +65,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw new InvalidOperationException("IpAllowlist ClientIp options must not be null.");
             }
-            ClientIp.BuildTrustedProxies();
+            ClientIp.Validate();
             if (RefreshEnabled && (RefreshInterval <= TimeSpan.Zero || RefreshTimeout <= TimeSpan.Zero))
             {
                 throw new InvalidOperationException("IpAllowlist RefreshInterval and RefreshTimeout must be positive.");

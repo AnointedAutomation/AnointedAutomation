@@ -123,7 +123,7 @@ relative to `dotnet/`.
 
 ### Automated Version Detection
 - **Script**: `check-version-changes.sh`
-- **Function**: Compares local versions with published NuGet versions
+- **Function**: Asks NuGet.org whether the exact id and version already exists (200 skip, 404 publish, a failed check publishes anyway and `--skip-duplicate` backstops it)
 - **Logic**: Only publishes packages with incremented version numbers
 - **Benefits**: Prevents duplicate publishing and failed builds
 

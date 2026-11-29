@@ -30,8 +30,19 @@ jobs:
             echo "::error::swift/AnointedSSO/VERSION must be MAJOR.MINOR.PATCH, got '$version'"
             exit 1
           fi
-          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+          # Ask the remote whether this exact tag exists: exit 0 = it does (skip), exit 2 = no such ref (create it),
+          # anything else = the check failed: create anyway and let the remote refuse a duplicate tag push.
+          rc=0
+          git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null || rc=$?
+          if [ "$rc" = "0" ]; then
             echo "Tag $version already exists, nothing to do."
+            exit 0
+          elif [ "$rc" != "2" ]; then
+            echo "::warning::Tag existence check for $version failed (git exit $rc); tagging anyway, the remote refuses a duplicate tag"
+          fi
+          if git rev-parse -q --verify "refs/tags/$version" >/dev/null; then
+            echo "::warning::Tag $version exists locally but not on the remote; pushing that tag as is"
+            git push origin "refs/tags/$version"
             exit 0
           fi
           git tag "$version" "$GITHUB_SHA"

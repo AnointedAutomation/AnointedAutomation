@@ -14,6 +14,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
     /// 2026-10-28 logging audit: a missing client IP is a throttled Warning (never Critical), lines name the request,
     /// and the in-memory buffer is bounded.
     /// </summary>
+    [Collection("Sequential")]
     public class LogNoiseTests
     {
         [Fact]

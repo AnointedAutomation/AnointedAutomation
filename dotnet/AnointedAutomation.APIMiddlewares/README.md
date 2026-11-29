@@ -88,7 +88,7 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 
 | Type | What it does |
 |---|---|
-| `APIUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`. Uses the first `X-Forwarded-For` value, then `RemoteIpAddress`. Returns `198.51.100.255` for `::1` or when no IP is available, and logs why. |
+| `APIUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`, each also with a `clientIpHeader` argument. Uses the first `X-Forwarded-For` value, then `RemoteIpAddress`; when a client IP header is set (see [Client IP header](#client-ip-header-behind-a-host-edge)) it reads only that header. Returns `198.51.100.255` for `::1` or when no IP is available, and logs why. |
 
 ## Using the `[APIKey]` filter
 
@@ -369,9 +369,28 @@ app.UseIpAllowlist(); // first in the pipeline
 - Shared CDN ranges are shared: trusting a CDN preset such as `Fastly` or `CloudFront` as a proxy (or allowing it in `Providers`) means any customer of that CDN can put a service in front of your origin and supply whatever `X-Forwarded-For` it likes. Only trust a shared CDN's ranges when the origin also verifies the CDN is yours (an origin secret header, mutual TLS, or a private origin).
 - `ExemptPaths` are path prefixes matched by segment, case-insensitively (`/health` matches `/health/live`, not `/healthz`).
 
+## Client IP header behind a host edge
+
+Some hosts (Railway, for example) put their own edge in front of your service, so the first `X-Forwarded-For` hop is the edge, not the visitor, and bans and records land on the wrong address. Those edges overwrite one header on every request with the real client address (`X-Real-IP` on Railway). Name it once and every client IP read in the package uses it:
+
+```csharp
+builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, [APIKey], BotDefense, form guard, allowlist, country block
+```
+
+- It is opt-in. Without it nothing changes.
+- When set, `X-Forwarded-For` and `CF-Connecting-IP` are never used for identity, and `ClientIp.TrustedProxies` is not consulted.
+- The value is normalized: `::ffff:1.2.3.4` becomes `1.2.3.4`, brackets, ports and IPv6 scope ids are stripped.
+- A missing or malformed header (or a list of addresses) logs a Warning, at most once per 5 minutes with the count held back, and the socket peer is used.
+- Only set it when every request reaches the service through that edge: the header is believed as sent, so a client that reaches the service directly could forge it.
+- `ClientIp.ClientIpHeader` (`ClientIpOptions`, available on `BotDefense`, `FormBotGuard`, `IpAllowlist` and `CountryBlock`) sets it for one section and overrides the process-wide value there. For the blacklist, the tracker and bot defense to agree, set it once with `AddClientIpHeader` (or `ClientIpHeaderSetting.Configure`) and leave the sections alone.
+
+```json
+"BotDefense": { "ClientIp": { "ClientIpHeader": "X-Real-IP" } }
+```
+
 ## Notes
 
-- The client IP comes from `X-Forwarded-For` when present. Only trust it behind a reverse proxy that sets it.
+- The client IP comes from `X-Forwarded-For` when present (unless a client IP header is set, see above). Only trust it behind a reverse proxy that sets it.
 - All state (blacklist, attempt counts, logs) is static and per process.
 
 ## Country blocking (`CountryBlockMiddleware`)

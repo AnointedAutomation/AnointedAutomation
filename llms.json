@@ -115,7 +115,7 @@
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",
@@ -145,6 +145,10 @@
         "InvalidEndpointTrackerOptions",
         "EndpointAccessMiddleware",
         "IpAllowlistMiddleware",
+        "ClientIpOptions",
+        "ClientIpHeaderSetting",
+        "ClientIpExtensions",
+        "ClientIpResolver",
         "CountryBlockMiddleware",
         "CountryBlockOptions",
         "CountryBlockExtensions",
@@ -167,7 +171,7 @@
         "APIKeyAttribute",
         "IPBlacklist"
       ],
-      "notes": "Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed."
+      "notes": "Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP on Railway): services.AddClientIpHeader(\"X-Real-IP\") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, APIKeyAttribute, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior."
     },
     {
       "id": "AnointedAutomation.Concepts",
