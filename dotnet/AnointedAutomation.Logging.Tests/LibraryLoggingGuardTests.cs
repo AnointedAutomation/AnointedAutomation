@@ -97,7 +97,7 @@ namespace AnointedAutomation.Logging.Tests
                     {
                         string line = lines[i];
                         string code = line.TrimStart();
-                        if (code.StartsWith("//", StringComparison.Ordinal) || code.StartsWith("///", StringComparison.Ordinal) || code.StartsWith("*", StringComparison.Ordinal))
+                        if (code.StartsWith("//", StringComparison.Ordinal) || code.StartsWith("*", StringComparison.Ordinal))
                         {
                             continue;
                         }
