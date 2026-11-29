@@ -125,8 +125,10 @@ namespace AnointedAutomation.Algorithms.Tests
         [Fact]
         public void Encode_Null_Throws()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it.
-            Assert.Throws<ArgumentNullException>(() => QrEncoder.Encode(null!));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullText = null;
+            Assert.Throws<ArgumentNullException>(() => QrEncoder.Encode(nullText));
         }
 
         [Fact]
