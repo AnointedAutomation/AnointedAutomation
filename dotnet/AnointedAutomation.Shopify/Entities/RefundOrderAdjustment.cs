@@ -35,22 +35,22 @@ public class RefundOrderAdjustment : ShopifyObject
     /// The type of adjustment. Values include "refund_discrepancy", "shipping_refund"
     /// </summary>
     [JsonProperty("kind")]
-    public string Kind { get; set; }
+    public string? Kind { get; set; }
 
     /// <summary>
     /// Reason for the refund
     /// </summary>
-    public string Reason { get; set; }
+    public string? Reason { get; set; }
 
     /// <summary>
     /// The amount of the order adjustment in shop and presentment currencies.
     /// </summary>
     [JsonProperty("amount_set")]
-    public PriceSet AmountSet { get; set; }
+    public PriceSet? AmountSet { get; set; }
 
     /// <summary>
     /// The tax amount of the order adjustment in shop and presentment currencies.
     /// </summary>
     [JsonProperty("tax_amount_set")]
-    public PriceSet TaxAmountSet { get; set; }
+    public PriceSet? TaxAmountSet { get; set; }
 }

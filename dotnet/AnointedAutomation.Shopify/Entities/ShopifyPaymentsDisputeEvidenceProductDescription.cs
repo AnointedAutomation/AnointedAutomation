@@ -13,11 +13,11 @@ namespace AnointedAutomation.Shopify;
 public class ShopifyPaymentsDisputeEvidenceProductDescription
 {
     [JsonProperty("Product name")]
-    public string ProductName { get; set; }
-    public string Title { get; set; }
-    public string Price { get; set; }
-    public string Quantity { get; set; }
+    public string? ProductName { get; set; }
+    public string? Title { get; set; }
+    public string? Price { get; set; }
+    public string? Quantity { get; set; }
 
     [JsonProperty("Product Description")]
-    public string ProductDescription { get; set; }
+    public string? ProductDescription { get; set; }
 }

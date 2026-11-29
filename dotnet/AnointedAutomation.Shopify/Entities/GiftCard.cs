@@ -32,7 +32,7 @@ public class GiftCard : ShopifyObject
     /// The three letter code (ISO 4217) for the currency used for the gift card.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// Returns the initial amount of money on the gift card.
@@ -85,19 +85,19 @@ public class GiftCard : ShopifyObject
     /// The text of an optional note that a shop owner can attach to the gift card. Not visible to merchants.
     /// </summary>
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
 
     /// <summary>
     /// When specified, the gift card will be rendered using gift_card.SUFFIX.liquid instead of gift_card.liquid.
     /// </summary>
     [JsonProperty("template_suffix")]
-    public string TemplateSuffix { get; set; }
+    public string? TemplateSuffix { get; set; }
 
     /// <summary>
     /// The last four characters of the gift card code. Because gift cards are alternate payment methods, the full code cannot be retrieved.
     /// </summary>
     [JsonProperty("last_characters")]
-    public string LastCharacters { get; set; }
+    public string? LastCharacters { get; set; }
 
     /// <summary>
     /// A unique numeric identifier of the order that caused the creation of this gift card (if it was created by an order).
@@ -109,5 +109,5 @@ public class GiftCard : ShopifyObject
     /// Thethe gift card code. Only for Creation
     /// </summary>
     [JsonProperty("code")]
-    public string Code { get; set; }
+    public string? Code { get; set; }
 }

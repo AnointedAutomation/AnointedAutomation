@@ -50,35 +50,35 @@ namespace AnointedAutomation.Shopify.Operations
         [property: JsonPropertyName("ownerId")] string OwnerId,
         [property: JsonPropertyName("namespace")] string Namespace,
         [property: JsonPropertyName("key")] string Key,
-        [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string Type,
+        [property: JsonPropertyName("type"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Type,
         [property: JsonPropertyName("value")] string Value);
 
     /// <summary>ProductUpdateInput (common fields; null fields are not sent).</summary>
     public sealed class ShopifyProductUpdateInput
     {
         /// <summary>Product gid (required).</summary>
-        [JsonPropertyName("id")] public string Id { get; init; }
+        [JsonPropertyName("id")] public string? Id { get; init; }
         /// <summary>Title.</summary>
-        [JsonPropertyName("title"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Title { get; init; }
+        [JsonPropertyName("title"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Title { get; init; }
         /// <summary>Handle.</summary>
-        [JsonPropertyName("handle"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Handle { get; init; }
+        [JsonPropertyName("handle"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Handle { get; init; }
         /// <summary>Description HTML.</summary>
-        [JsonPropertyName("descriptionHtml"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string DescriptionHtml { get; init; }
+        [JsonPropertyName("descriptionHtml"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? DescriptionHtml { get; init; }
         /// <summary>Vendor.</summary>
-        [JsonPropertyName("vendor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Vendor { get; init; }
+        [JsonPropertyName("vendor"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Vendor { get; init; }
         /// <summary>Product type.</summary>
-        [JsonPropertyName("productType"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string ProductType { get; init; }
+        [JsonPropertyName("productType"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ProductType { get; init; }
         /// <summary>ACTIVE, ARCHIVED, DRAFT.</summary>
-        [JsonPropertyName("status"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Status { get; init; }
+        [JsonPropertyName("status"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Status { get; init; }
         /// <summary>Replaces ALL tags (use TagsAdd / TagsRemove to change some).</summary>
-        [JsonPropertyName("tags"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string> Tags { get; init; }
+        [JsonPropertyName("tags"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? Tags { get; init; }
     }
 
     /// <summary>ProductVariantsBulkInput (common fields; null fields are not sent).</summary>
     public sealed class ShopifyVariantBulkInput
     {
         /// <summary>Variant gid (required).</summary>
-        [JsonPropertyName("id")] public string Id { get; init; }
+        [JsonPropertyName("id")] public string? Id { get; init; }
         /// <summary>Price.</summary>
         [JsonPropertyName("price"), JsonNumberHandling(JsonNumberHandling.WriteAsString), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public decimal? Price { get; init; }
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Shopify.Operations
         [JsonPropertyName("compareAtPrice"), JsonNumberHandling(JsonNumberHandling.WriteAsString), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
         public decimal? CompareAtPrice { get; init; }
         /// <summary>Barcode.</summary>
-        [JsonPropertyName("barcode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Barcode { get; init; }
+        [JsonPropertyName("barcode"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Barcode { get; init; }
         /// <summary>Taxable.</summary>
         [JsonPropertyName("taxable"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? Taxable { get; init; }
     }
@@ -95,19 +95,19 @@ namespace AnointedAutomation.Shopify.Operations
     public sealed class ShopifyCustomerUpdateInput
     {
         /// <summary>Customer gid (required).</summary>
-        [JsonPropertyName("id")] public string Id { get; init; }
+        [JsonPropertyName("id")] public string? Id { get; init; }
         /// <summary>First name.</summary>
-        [JsonPropertyName("firstName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string FirstName { get; init; }
+        [JsonPropertyName("firstName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? FirstName { get; init; }
         /// <summary>Last name.</summary>
-        [JsonPropertyName("lastName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string LastName { get; init; }
+        [JsonPropertyName("lastName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? LastName { get; init; }
         /// <summary>Email.</summary>
-        [JsonPropertyName("email"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Email { get; init; }
+        [JsonPropertyName("email"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Email { get; init; }
         /// <summary>Phone.</summary>
-        [JsonPropertyName("phone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Phone { get; init; }
+        [JsonPropertyName("phone"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Phone { get; init; }
         /// <summary>Note.</summary>
-        [JsonPropertyName("note"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string Note { get; init; }
+        [JsonPropertyName("note"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Note { get; init; }
         /// <summary>Replaces ALL tags.</summary>
-        [JsonPropertyName("tags"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string> Tags { get; init; }
+        [JsonPropertyName("tags"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyList<string>? Tags { get; init; }
     }
 
     /// <summary>One InventoryQuantityInput. ChangeFromQuantity is always sent (null = no compare-and-set).</summary>
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Shopify.Operations
     public sealed record ShopifyInventorySetQuantitiesInput(
         [property: JsonPropertyName("name")] string Name,
         [property: JsonPropertyName("reason")] string Reason,
-        [property: JsonPropertyName("referenceDocumentUri"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string ReferenceDocumentUri,
+        [property: JsonPropertyName("referenceDocumentUri"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReferenceDocumentUri,
         [property: JsonPropertyName("quantities")] IReadOnlyList<ShopifyInventoryQuantityInput> Quantities);
 
     /// <summary>The builders and their pinned query texts.</summary>
@@ -214,7 +214,7 @@ namespace AnointedAutomation.Shopify.Operations
                     throw new ArgumentException("Every metafield needs ownerId, namespace, key and value.", nameof(metafields));
                 }
             }
-            return Op<ShopifyMetafieldsSetPayload>(MetafieldsSetMutation, "metafieldsSet", new Dictionary<string, object> { ["metafields"] = metafields });
+            return Op<ShopifyMetafieldsSetPayload>(MetafieldsSetMutation, "metafieldsSet", new Dictionary<string, object?> { ["metafields"] = metafields });
         }
 
         /// <summary>Update a product.</summary>
@@ -224,7 +224,7 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentException("A product id is required.", nameof(input));
             }
-            return Op<ShopifyProductPayload>(ProductUpdateMutation, "productUpdate", new Dictionary<string, object> { ["input"] = input });
+            return Op<ShopifyProductPayload>(ProductUpdateMutation, "productUpdate", new Dictionary<string, object?> { ["input"] = input });
         }
 
         /// <summary>productSet. <paramref name="input"/> is any JSON-serializable ProductSetInput shape (a dictionary or
@@ -235,7 +235,7 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentNullException(nameof(input));
             }
-            return Op<ShopifyProductPayload>(ProductSetMutation, "productSet", new Dictionary<string, object>
+            return Op<ShopifyProductPayload>(ProductSetMutation, "productSet", new Dictionary<string, object?>
             {
                 ["input"] = input,
                 ["sync"] = synchronous,
@@ -250,7 +250,7 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentException("At least one variant, each with an id, is required.", nameof(variants));
             }
-            return Op<ShopifyUserErrorsPayload>(VariantsBulkUpdateMutation, "productVariantsBulkUpdate", new Dictionary<string, object>
+            return Op<ShopifyUserErrorsPayload>(VariantsBulkUpdateMutation, "productVariantsBulkUpdate", new Dictionary<string, object?>
             {
                 ["productId"] = productId,
                 ["variants"] = variants,
@@ -264,7 +264,7 @@ namespace AnointedAutomation.Shopify.Operations
             {
                 throw new ArgumentException("A customer id is required.", nameof(input));
             }
-            return Op<ShopifyCustomerPayload>(CustomerUpdateMutation, "customerUpdate", new Dictionary<string, object> { ["input"] = input });
+            return Op<ShopifyCustomerPayload>(CustomerUpdateMutation, "customerUpdate", new Dictionary<string, object?> { ["input"] = input });
         }
 
         /// <summary>Stock an inventory item at a location. Use a key from <see cref="ShopifyIdempotency"/> (the same key
@@ -274,7 +274,7 @@ namespace AnointedAutomation.Shopify.Operations
             Require(inventoryItemId, nameof(inventoryItemId));
             Require(locationId, nameof(locationId));
             Require(idempotencyKey, nameof(idempotencyKey));
-            return Op<ShopifyInventoryActivatePayload>(InventoryActivateMutation, "inventoryActivate", new Dictionary<string, object>
+            return Op<ShopifyInventoryActivatePayload>(InventoryActivateMutation, "inventoryActivate", new Dictionary<string, object?>
             {
                 ["inventoryItemId"] = inventoryItemId,
                 ["locationId"] = locationId,
@@ -291,7 +291,7 @@ namespace AnointedAutomation.Shopify.Operations
                 throw new ArgumentException("name, reason and at least one quantity are required.", nameof(input));
             }
             Require(idempotencyKey, nameof(idempotencyKey));
-            return Op<ShopifyUserErrorsPayload>(InventorySetQuantitiesMutation, "inventorySetQuantities", new Dictionary<string, object>
+            return Op<ShopifyUserErrorsPayload>(InventorySetQuantitiesMutation, "inventorySetQuantities", new Dictionary<string, object?>
             {
                 ["input"] = input,
                 [ShopifyIdempotency.KeyVariable] = idempotencyKey,
@@ -312,7 +312,7 @@ namespace AnointedAutomation.Shopify.Operations
         /// an unkeyed mutation is never resent after an unknown outcome). A query goes through
         /// <see cref="ShopifyGraphQlClient.QueryAsync"/>; a null field (not found) returns default.
         /// </summary>
-        public static async Task<T> ExecuteAsync<T>(this ShopifyGraphQlClient client, ShopifyOperation<T> operation, CancellationToken cancellationToken)
+        public static async Task<T?> ExecuteAsync<T>(this ShopifyGraphQlClient client, ShopifyOperation<T> operation, CancellationToken cancellationToken)
         {
             if (client == null)
             {
@@ -336,46 +336,47 @@ namespace AnointedAutomation.Shopify.Operations
         }
 
         /// <summary>Every product matching <paramref name="search"/> (null = all), page by page.</summary>
-        public static IAsyncEnumerable<ShopifyProduct> EnumerateProductsAsync(ShopifyGraphQlClient client, string search, int pageSize, CancellationToken cancellationToken) =>
+        public static IAsyncEnumerable<ShopifyProduct> EnumerateProductsAsync(ShopifyGraphQlClient client, string? search, int pageSize, CancellationToken cancellationToken) =>
             EnumerateAsync<ShopifyProduct>(client, ProductsPageQuery, "products", search, pageSize, cancellationToken);
 
         /// <summary>Every order matching <paramref name="search"/> (null = all), page by page.</summary>
-        public static IAsyncEnumerable<ShopifyOrder> EnumerateOrdersAsync(ShopifyGraphQlClient client, string search, int pageSize, CancellationToken cancellationToken) =>
+        public static IAsyncEnumerable<ShopifyOrder> EnumerateOrdersAsync(ShopifyGraphQlClient client, string? search, int pageSize, CancellationToken cancellationToken) =>
             EnumerateAsync<ShopifyOrder>(client, OrdersPageQuery, "orders", search, pageSize, cancellationToken);
 
         /// <summary>Every customer matching <paramref name="search"/> (null = all), page by page.</summary>
-        public static IAsyncEnumerable<ShopifyCustomer> EnumerateCustomersAsync(ShopifyGraphQlClient client, string search, int pageSize, CancellationToken cancellationToken) =>
+        public static IAsyncEnumerable<ShopifyCustomer> EnumerateCustomersAsync(ShopifyGraphQlClient client, string? search, int pageSize, CancellationToken cancellationToken) =>
             EnumerateAsync<ShopifyCustomer>(client, CustomersPageQuery, "customers", search, pageSize, cancellationToken);
 
-        private static async IAsyncEnumerable<T> EnumerateAsync<T>(ShopifyGraphQlClient client, string query, string field, string search,
+        private static async IAsyncEnumerable<T> EnumerateAsync<T>(ShopifyGraphQlClient client, string query, string field, string? search,
             int pageSize, [EnumeratorCancellation] CancellationToken cancellationToken)
         {
-            Dictionary<string, object> vars = new Dictionary<string, object>(StringComparer.Ordinal) { ["query"] = search };
+            Dictionary<string, object?> vars = new Dictionary<string, object?>(StringComparer.Ordinal) { ["query"] = search };
             await foreach (JsonElement node in ShopifyPager.EnumerateNodesAsync(client, query, vars, data => data.GetProperty(field),
                 pageSize, cancellationToken).ConfigureAwait(false))
             {
-                yield return ShopifyGraphQlJson.Read<T>(node);
+                yield return ShopifyGraphQlJson.Read<T>(node)
+                    ?? throw new InvalidOperationException("The connection " + field + " returned a null node.");
             }
         }
 
         private static ShopifyOperation<ShopifyUserErrorsPayload> Tags(string mutation, string field, string id, IEnumerable<string> tags)
         {
             Require(id, nameof(id));
-            List<string> list = tags == null ? null : tags.ToList();
+            List<string>? list = tags == null ? null : tags.ToList();
             if (list == null || list.Count == 0 || list.Any(string.IsNullOrWhiteSpace))
             {
                 throw new ArgumentException("At least one non-blank tag is required.", nameof(tags));
             }
-            return Op<ShopifyUserErrorsPayload>(mutation, field, new Dictionary<string, object> { ["id"] = id, ["tags"] = list });
+            return Op<ShopifyUserErrorsPayload>(mutation, field, new Dictionary<string, object?> { ["id"] = id, ["tags"] = list });
         }
 
         private static ShopifyOperation<T> ById<T>(string query, string field, string id)
         {
             Require(id, nameof(id));
-            return Op<T>(query, field, new Dictionary<string, object> { ["id"] = id });
+            return Op<T>(query, field, new Dictionary<string, object?> { ["id"] = id });
         }
 
-        internal static ShopifyOperation<T> Op<T>(string query, string field, Dictionary<string, object> variables) =>
+        internal static ShopifyOperation<T> Op<T>(string query, string field, Dictionary<string, object?> variables) =>
             new ShopifyOperation<T>(new ShopifyGraphQlRequest(query, variables), field);
 
         internal static void Require(string value, string name)

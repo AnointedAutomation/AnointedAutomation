@@ -11,7 +11,7 @@ public class DiscountAllocation
     /// The discount amount allocated to the line (not sure why it is a string)
     /// </summary>
     [JsonProperty("amount")]
-    public string Amount { get; set; }
+    public string? Amount { get; set; }
 
     /// <summary>
     /// The index of the associated discount application in the order's discount_applications list.
@@ -23,5 +23,5 @@ public class DiscountAllocation
     /// The discount amount allocated to the line item in shop and presentment currencies.
     /// </summary>
     [JsonProperty("amount_set")]
-    public PriceSet AmountSet { get; set; }
+    public PriceSet? AmountSet { get; set; }
 }

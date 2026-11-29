@@ -18,7 +18,7 @@ public class ProductOption : ShopifyObject
     /// The name of the option.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// The order of the product variant in the list of product variants. 1 is the first position.
@@ -30,5 +30,5 @@ public class ProductOption : ShopifyObject
     /// The values for the options.
     /// </summary>
     [JsonProperty("values")]
-    public IEnumerable<string> Values { get; set; }
+    public IEnumerable<string>? Values { get; set; }
 }

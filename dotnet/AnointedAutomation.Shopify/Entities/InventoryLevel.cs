@@ -12,7 +12,7 @@ public class InventoryLevel
     /// The GraphQL Admin API Id
     /// </summary>
     [JsonProperty("admin_graphql_api_id")]
-    public string AdminGraphQLAPIId { get; set; }
+    public string? AdminGraphQLAPIId { get; set; }
 
     /// <summary>
     /// The unique identifier of the inventory item that the inventory level belongs to.

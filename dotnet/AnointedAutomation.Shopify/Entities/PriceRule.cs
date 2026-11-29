@@ -13,20 +13,20 @@ public class PriceRule : ShopifyObject
     * The title of the price rule.
     */
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /**
     * The target type the price rule applies to. Known values are "line_item" or "shipping_line".
     */
     [JsonProperty("target_type")]
-    public string TargetType { get; set; }
+    public string? TargetType { get; set; }
 
     /**
     * The target selection method of the price rule. Use all to apply the discount to all line items
     * in the checkout and use entitled to apply to selected entitlements. Known values are "all" or "entitled".
     */
     [JsonProperty("target_selection")]
-    public string TargetSelection { get; set; }
+    public string? TargetSelection { get; set; }
 
     /**
     * The allocation method of the price rule.
@@ -35,13 +35,13 @@ public class PriceRule : ShopifyObject
     * Currently, if TargetType is shipping_line, then only each is accepted. Known values are "across" or "each".
     */
     [JsonProperty("allocation_method")]
-    public string AllocationMethod { get; set; }
+    public string? AllocationMethod { get; set; }
 
     /**
     * The value type of the price rule. If target_type is shipping_line then only percentage is accepted. Known values are "fixed_amount" or "percentage".
     */
     [JsonProperty("value_type")]
-    public string ValueType { get; set; }
+    public string? ValueType { get; set; }
 
     /**
     * The value of the price rule. If target_type is shipping_line, then only -100 is accepted.
@@ -67,7 +67,7 @@ public class PriceRule : ShopifyObject
     * on who's eligible for the price rule. Known values are "all" or "prerequisite".
     */
     [JsonProperty("customer_selection")]
-    public string CustomerSelection { get; set; }
+    public string? CustomerSelection { get; set; }
 
     /**
      * The number of times the discount can be allocated on the cart - if eligible. For example a Buy 1 hat Get 1 hat
@@ -106,7 +106,7 @@ public class PriceRule : ShopifyObject
     * only be used in conjunction with target_type set to line_item if and target_selection set to entitled
     */
     [JsonProperty("entitled_product_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> EntitledProductIds { get; set; }
+    public IEnumerable<long>? EntitledProductIds { get; set; }
 
     /**
     * A list of entitled product variant ids. Can be used in combination with entitled_product_ids.
@@ -114,7 +114,7 @@ public class PriceRule : ShopifyObject
     * entitled
     */
     [JsonProperty("entitled_variant_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> EntitledVariantIds { get; set; }
+    public IEnumerable<long>? EntitledVariantIds { get; set; }
 
     /**
     * A list of entitled collection ids. Cannot be used in combination with entitled_product_ids nor
@@ -122,46 +122,46 @@ public class PriceRule : ShopifyObject
     * target_selection set to entitled
     */
     [JsonProperty("entitled_collection_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> EntitledCollectionIds { get; set; }
+    public IEnumerable<long>? EntitledCollectionIds { get; set; }
 
     /**
     * A list of shipping country ids. entitled_country_ids can only be used in conjunction with target_type set to
     * shipping_line and target_selection set to entitled.
     */
     [JsonProperty("entitled_country_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> EntitledCountryIds { get; set; }
+    public IEnumerable<long>? EntitledCountryIds { get; set; }
 
     /**
     * A list of prerequisite customer ids. For the price rule to be applicable,
     * the customer applying the price rule must be in the group of customers specified.
     */
     [JsonProperty("prerequisite_customer_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> PrerequisiteCustomerIds { get; set; }
+    public IEnumerable<long>? PrerequisiteCustomerIds { get; set; }
 
     /**
     * Prerequisite cart subtotal range.
     */
     [JsonProperty("prerequisite_subtotal_range", DefaultValueHandling = DefaultValueHandling.Ignore)]
-    public PrerequisiteValueRange PrerequisiteSubtotalRange { get; set; }
+    public PrerequisiteValueRange? PrerequisiteSubtotalRange { get; set; }
 
     /**
     * Prerequisite shipping cost range.Can only be used when target_type is shipping_line.
     */
     [JsonProperty("prerequisite_shipping_price_range", DefaultValueHandling = DefaultValueHandling.Ignore)]
-    public PrerequisiteValueRange PrerequisiteShippingPriceRange { get; set; }
+    public PrerequisiteValueRange? PrerequisiteShippingPriceRange { get; set; }
 
     /**
     * Prerequisite cart quantity range.
     */
     [JsonProperty("prerequisite_quantity_range", DefaultValueHandling = DefaultValueHandling.Ignore)]
-    public PrerequisiteQuantityRange PrerequisiteQuantityRange { get; set; }
+    public PrerequisiteQuantityRange? PrerequisiteQuantityRange { get; set; }
 
     /**
     * A list of prerequisite customer saved search ids. For the price rule to be applicable,
     * the customer applying the price rule must be in the group of customers matching the customer saved searches.
     */
     [JsonProperty("prerequisite_saved_search_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> PrerequisiteSavedSearchIds { get; set; }
+    public IEnumerable<long>? PrerequisiteSavedSearchIds { get; set; }
 
     /// <summary>
     /// A list of customer segment IDs. For the price rule to be applicable, the customer must be in the group of
@@ -169,13 +169,13 @@ public class PriceRule : ShopifyObject
     /// must be empty.
     /// </summary>
     [JsonProperty("customer_segment_prerequisite_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> CustomerSegmentPrerequisiteIds { get; set; }
+    public IEnumerable<long>? CustomerSegmentPrerequisiteIds { get; set; }
 
     /// <summary>
     /// The prerequisite purchase for a Buy X Get Y discount.
     /// </summary>
     [JsonProperty("prerequisite_to_entitlement_purchase", DefaultValueHandling = DefaultValueHandling.Ignore)]
-    public PrerequisiteToEntitlementPurchase PrerequisiteToEntitlementPurchase { get; set; }
+    public PrerequisiteToEntitlementPurchase? PrerequisiteToEntitlementPurchase { get; set; }
 
     /// <summary>
     /// List of product ids that will be a prerequisites for a Buy X Get Y type discount. According to Shopify,
@@ -198,7 +198,7 @@ public class PriceRule : ShopifyObject
     /// then this can't include the ID of the product associated with that variant.
     /// </summary>
     [JsonProperty("prerequisite_product_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> PrerequisiteProductIds { get; set; }
+    public IEnumerable<long>? PrerequisiteProductIds { get; set; }
 
     /// <summary>
     /// List of variant ids that will be a prerequisites for a Buy X Get Y type discount. According to Shopify,
@@ -221,7 +221,7 @@ public class PriceRule : ShopifyObject
     /// can't include the ID of any variants associated with that product.
     /// </summary>
     [JsonProperty("prerequisite_variant_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<long> PrerequisiteVariantIds { get; set; }
+    public IEnumerable<long>? PrerequisiteVariantIds { get; set; }
 
     /// <summary>
     /// List of collection ids that will be a prerequisites for a Buy X Get Y discount. According to Shopify,
@@ -244,7 +244,7 @@ public class PriceRule : ShopifyObject
     /// or <see cref="PrerequisiteVariantIds"/>.
     /// </summary>
     [JsonProperty("prerequisite_collection_ids", DefaultValueHandling = DefaultValueHandling.IgnoreAndPopulate)]
-    public IEnumerable<object> PrerequisiteCollectionIds { get; set; }
+    public IEnumerable<object>? PrerequisiteCollectionIds { get; set; }
 
     /// <summary>
     /// Buy/Get ratio for a Buy X Get Y discount. <see cref="AnointedAutomation.Shopify.PrerequisiteToEntitlementQuantityRatio.PrerequisiteQuantity "/>
@@ -275,5 +275,5 @@ public class PriceRule : ShopifyObject
     /// Caution: according to Shopify, this cannot be used in combination with <see cref="PrerequisiteSubtotalRange" /> or <see cref="PrerequisiteQuantityRange" /> or <see cref="PrerequisiteShippingPriceRange" />.
     /// </summary>
     [JsonProperty("prerequisite_to_entitlement_quantity_ratio", DefaultValueHandling = DefaultValueHandling.Ignore)]
-    public PrerequisiteToEntitlementQuantityRatio PrerequisiteToEntitlementQuantityRatio { get; set; }
+    public PrerequisiteToEntitlementQuantityRatio? PrerequisiteToEntitlementQuantityRatio { get; set; }
 }

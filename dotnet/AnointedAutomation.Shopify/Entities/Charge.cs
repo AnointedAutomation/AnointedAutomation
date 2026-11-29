@@ -16,7 +16,7 @@ public class Charge : ShopifyObject
     /// The URL that the customer should be sent to, to accept or decline the application charge.
     /// </summary>
     [JsonProperty("confirmation_url")]
-    public string ConfirmationUrl { get; set; }
+    public string? ConfirmationUrl { get; set; }
 
     /// <summary>
     /// The date and time when the application charge was created.
@@ -28,7 +28,7 @@ public class Charge : ShopifyObject
     /// The name of the application charge.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// The price of the application charge.
@@ -41,13 +41,13 @@ public class Charge : ShopifyObject
     /// The URL the customer is sent to once they accept/decline a charge.
     /// </summary>
     [JsonProperty("return_url")]
-    public string ReturnUrl { get; set; }
+    public string? ReturnUrl { get; set; }
 
     /// <summary>
     /// The status of the charged. Known values are 'pending', 'accepted', 'active', 'cancelled', 'declined' and 'expired'.
     /// </summary>
     [JsonProperty("status")]
-    public string Status { get; set; }
+    public string? Status { get; set; }
 
     /// <summary>
     /// States whether or not the application charge is a test transaction.
@@ -66,5 +66,5 @@ public class Charge : ShopifyObject
     /// The currency of the price of the application charge.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 }

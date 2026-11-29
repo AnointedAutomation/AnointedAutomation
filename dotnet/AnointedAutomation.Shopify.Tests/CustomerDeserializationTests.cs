@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 //Stewarded by Alexander Fields
 
+using System;
 using System.IO;
 using System.Linq;
 using AnointedAutomation.Shopify;
@@ -17,7 +18,8 @@ namespace AnointedAutomation.Shopify.Tests
         private static Customer Load()
         {
             string json = File.ReadAllText(Path.Combine("Fixtures", "customer_rest.json"));
-            return JsonConvert.DeserializeObject<Customer>(json);
+            return JsonConvert.DeserializeObject<Customer>(json)
+                ?? throw new InvalidOperationException("The customer fixture did not deserialize.");
         }
 
         [Fact]
@@ -48,12 +50,14 @@ namespace AnointedAutomation.Shopify.Tests
         {
             Customer customer = Load();
 
+            Assert.NotNull(customer.Addresses);
             Address address = customer.Addresses.Single();
             Assert.Equal(3000000000001L, address.Id);
             Assert.Equal("Springfield", address.City);
             Assert.Equal("GA", address.ProvinceCode);
             Assert.Equal("US", address.CountryCode);
             Assert.True(address.Default);
+            Assert.NotNull(customer.DefaultAddress);
             Assert.Equal("Springfield", customer.DefaultAddress.City);
         }
 
@@ -62,6 +66,7 @@ namespace AnointedAutomation.Shopify.Tests
         {
             Customer customer = Load();
 
+            Assert.NotNull(customer.EmailMarketingConsent);
             Assert.Equal("subscribed", customer.EmailMarketingConsent.State);
             Assert.Equal("single_opt_in", customer.EmailMarketingConsent.OptInLevel);
             Assert.NotNull(customer.EmailMarketingConsent.ConsentUpdatedAt);
@@ -73,10 +78,13 @@ namespace AnointedAutomation.Shopify.Tests
         {
             Customer customer = Load();
 
-            Customer copy = JsonConvert.DeserializeObject<Customer>(JsonConvert.SerializeObject(customer));
+            Customer? copy = JsonConvert.DeserializeObject<Customer>(JsonConvert.SerializeObject(customer));
+            Assert.NotNull(copy);
 
             Assert.Equal(customer.Id, copy.Id);
             Assert.Equal(customer.Email, copy.Email);
+            Assert.NotNull(copy.DefaultAddress);
+            Assert.NotNull(customer.DefaultAddress);
             Assert.Equal(customer.DefaultAddress.Zip, copy.DefaultAddress.Zip);
         }
 
@@ -87,11 +95,14 @@ namespace AnointedAutomation.Shopify.Tests
                 + "\"customer\":{\"id\":7,\"email\":\"a@example.com\"},"
                 + "\"line_items\":[{\"id\":9,\"variant_id\":11,\"quantity\":2,\"price\":\"6.25\",\"sku\":\"SKU-1\"}]}";
 
-            Order order = JsonConvert.DeserializeObject<Order>(json);
+            Order? order = JsonConvert.DeserializeObject<Order>(json);
+            Assert.NotNull(order);
 
             Assert.Equal(5L, order.Id);
             Assert.Equal(12.50m, order.TotalPrice);
+            Assert.NotNull(order.Customer);
             Assert.Equal(7L, order.Customer.Id);
+            Assert.NotNull(order.LineItems);
             LineItem line = order.LineItems.Single();
             Assert.Equal(11L, line.VariantId);
             Assert.Equal(2, line.Quantity);

@@ -69,7 +69,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>The last requestedQueryCost seen for this query text, or 0.</summary>
-        public double EstimateCost(string query) =>
+        public double EstimateCost(string? query) =>
             query != null && _requestedCost.TryGetValue(query, out double cost) ? cost : 0;
 
         /// <summary>Reserve <paramref name="cost"/> now and return how long to wait before sending (zero until the
@@ -107,7 +107,7 @@ namespace AnointedAutomation.Shopify.GraphQL
 
         /// <summary>Learn from an answer: throttleStatus replaces the model (less outstanding reservations) and the
         /// query's requestedQueryCost becomes its next estimate. A THROTTLED answer without cost marks the bucket empty.</summary>
-        public void Observe(string query, ShopifyQueryCost cost, bool throttled, DateTimeOffset now)
+        public void Observe(string query, ShopifyQueryCost? cost, bool throttled, DateTimeOffset now)
         {
             if (cost != null && cost.RequestedQueryCost > 0 && query != null)
             {

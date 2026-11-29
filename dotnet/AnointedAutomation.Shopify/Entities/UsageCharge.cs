@@ -21,7 +21,7 @@ public class UsageCharge : ShopifyObject
     /// The name of the usage charge.
     /// </summary>
     [JsonProperty("description")]
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>
     /// The price of the usage charge.

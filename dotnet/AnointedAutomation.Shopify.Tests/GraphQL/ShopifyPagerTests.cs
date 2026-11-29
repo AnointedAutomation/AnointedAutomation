@@ -21,12 +21,14 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             return d.RootElement.Clone();
         }
 
-        private static async Task<List<string>> Collect(ShopifyGraphQlClient c, int pageSize, IReadOnlyDictionary<string, object> vars = null)
+        private static async Task<List<string>> Collect(ShopifyGraphQlClient c, int pageSize, IReadOnlyDictionary<string, object?>? vars = null)
         {
             List<string> ids = new List<string>();
             await foreach (JsonElement n in ShopifyPager.EnumerateNodesAsync(c, PageQuery, vars, d => d.GetProperty("orders"), pageSize, CancellationToken.None))
             {
-                ids.Add(n.GetProperty("id").GetString());
+                string? id = n.GetProperty("id").GetString();
+                Assert.NotNull(id);
+                ids.Add(id);
             }
             return ids;
         }
@@ -37,13 +39,13 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"orders\":{\"nodes\":[{\"id\":\"1\"},{\"id\":\"2\"}],\"pageInfo\":{\"hasNextPage\":true,\"endCursor\":\"c1\"}}}}")
                 .Json(HttpStatusCode.OK, "{\"data\":{\"orders\":{\"edges\":[{\"node\":{\"id\":\"3\"}},{}],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"c2\"}}}}");
-            List<string> ids = await Collect(h.Client(), 2, new Dictionary<string, object> { ["q"] = "x" });
+            List<string> ids = await Collect(h.Client(), 2, new Dictionary<string, object?> { ["q"] = "x" });
             Assert.Equal(new[] { "1", "2", "3" }, ids);
-            using JsonDocument first = JsonDocument.Parse(h.Handler.Requests[0].Body);
+            using JsonDocument first = JsonDocument.Parse(h.Handler.BodyOf(0));
             Assert.Equal(2, first.RootElement.GetProperty("variables").GetProperty("first").GetInt32());
             Assert.Equal(JsonValueKind.Null, first.RootElement.GetProperty("variables").GetProperty("after").ValueKind);
             Assert.Equal("x", first.RootElement.GetProperty("variables").GetProperty("q").GetString());
-            using JsonDocument second = JsonDocument.Parse(h.Handler.Requests[1].Body);
+            using JsonDocument second = JsonDocument.Parse(h.Handler.BodyOf(1));
             Assert.Equal("c1", second.RootElement.GetProperty("variables").GetProperty("after").GetString());
         }
 
@@ -82,13 +84,18 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         public async Task NullArguments_Throw()
         {
             Harness h = new Harness();
+            // The nulls are deliberate: the test proves the non-nullable parameters reject them. A dynamic local carries
+            // each one to the call without a null literal.
+            dynamic? nullArg = null;
             await Assert.ThrowsAsync<ArgumentNullException>(async () =>
             {
-                await foreach (JsonElement _ in ShopifyPager.EnumerateNodesAsync(null, PageQuery, null, d => d, 1, CancellationToken.None)) { }
+                IAsyncEnumerable<JsonElement> nodes = ShopifyPager.EnumerateNodesAsync(nullArg, PageQuery, null, (Func<JsonElement, JsonElement>)(d => d), 1, CancellationToken.None);
+                await foreach (JsonElement _ in nodes) { }
             });
             await Assert.ThrowsAsync<ArgumentNullException>(async () =>
             {
-                await foreach (JsonElement _ in ShopifyPager.EnumerateNodesAsync(h.Client(), PageQuery, null, null, 1, CancellationToken.None)) { }
+                IAsyncEnumerable<JsonElement> nodes = ShopifyPager.EnumerateNodesAsync(h.Client(), PageQuery, null, nullArg, 1, CancellationToken.None);
+                await foreach (JsonElement _ in nodes) { }
             });
         }
 
@@ -110,12 +117,15 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         [Fact]
         public async Task WalkAsync_FollowsCursorAndStopsAtMax()
         {
-            List<string> cursors = new List<string>();
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            List<string?> cursors = new List<string?>();
             int pages = await ShopifyPager.WalkAsync(c => { cursors.Add(c); return Task.FromResult(new ShopifyPageInfo(true, "n" + cursors.Count)); }, 3);
             Assert.Equal(3, pages);
             Assert.Equal(new[] { null, "n1", "n2" }, cursors);
             Assert.Equal(1, await ShopifyPager.WalkAsync(_ => Task.FromResult(ShopifyPageInfo.Last), 5));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => ShopifyPager.WalkAsync(null, 1));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => ShopifyPager.WalkAsync(nullArg, 1));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => ShopifyPager.WalkAsync(_ => Task.FromResult(ShopifyPageInfo.Last), 0));
         }
     }

@@ -16,13 +16,13 @@ public class Page : ShopifyObject
     /// The name of the page. 
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The content of the page, complete with HTML formatting.
     /// </summary>
     [JsonProperty("body_html")]
-    public string BodyHtml { get; set; }
+    public string? BodyHtml { get; set; }
 
     /// <summary>
     /// The date and time when the page was created. The API returns this value in ISO 8601 format.
@@ -47,7 +47,7 @@ public class Page : ShopifyObject
     /// They are used by the Liquid templating language to refer to objects.
     /// </summary>
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 
     /// <summary>
     /// The suffix of the liquid template being used.
@@ -55,13 +55,13 @@ public class Page : ShopifyObject
     /// Any additional templates will be: product.suffix.liquid.
     /// </summary>
     [JsonProperty("template_suffix")]
-    public string TemplateSuffix { get; set; }
+    public string? TemplateSuffix { get; set; }
 
     /// <summary>
     /// Additional metadata about the <see cref="Page"/>. Note: This is not naturally returned with a <see cref="Page"/> response, as
-    /// Shopify will not return <see cref="Page"/> metafields unless specified. Instead, you need to query metafields with <see cref="MetaFieldService"/>. 
-    /// Uses include: Creating, updating, & deserializing webhook bodies that include them.
+    /// Shopify will not return <see cref="Page"/> metafields unless specified. Instead, you need to query metafields through the Shopify metafields API. 
+    /// Uses include: Creating, updating, and deserializing webhook bodies that include them.
     /// </summary>
     [JsonProperty("metafields")]
-    public IEnumerable<MetaField> Metafields { get; set; }
+    public IEnumerable<MetaField>? Metafields { get; set; }
 }

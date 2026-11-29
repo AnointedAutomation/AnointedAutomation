@@ -21,11 +21,11 @@ public class RedactedCustomer
     /// The customer's email address.
     /// </summary>
     [JsonProperty("email")]
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
     /// <summary>
     /// The customer's phone number.
     /// </summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
 }

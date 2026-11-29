@@ -15,8 +15,8 @@ public class CustomerEmailMarketingConsentWebhook : ShopifyObject
     public long? CustomerId { get; set; }
 
     [JsonProperty("email_address")]
-    public string EmailAddress { get; set; }
+    public string? EmailAddress { get; set; }
 
     [JsonProperty("email_marketing_consent")]
-    public CustomerEmailMarketingConsent EmailMarketingConsent { get; set; }
+    public CustomerEmailMarketingConsent? EmailMarketingConsent { get; set; }
 }

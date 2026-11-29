@@ -67,8 +67,11 @@ namespace AnointedAutomation.Shopify.Tests.Operations
         [Fact]
         public void PublishAndUnpublish_RejectNonPublicationGids()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.Publish(" ", new[] { Pub1 }));
-            Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.Publish("gid://shopify/Product/1", null));
+            Assert.Throws<ArgumentException>(() => { ShopifyPublishingOperations.Publish("gid://shopify/Product/1", nullArg); });
             Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.Publish("gid://shopify/Product/1", new string[0]));
             Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.Publish("gid://shopify/Product/1", new[] { "12345" }));
             Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.Unpublish("gid://shopify/Product/1", new[] { Pub1, "gid://shopify/Location/1" }));
@@ -88,15 +91,21 @@ namespace AnointedAutomation.Shopify.Tests.Operations
         [Fact]
         public void CollectionPublications_BuildsQuery()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             ShopifyOperation<ShopifyCollection> op = ShopifyPublishingOperations.CollectionPublications("gid://shopify/Collection/1");
             Assert.Equal("collection", op.Field);
             Assert.False(op.Request.IsMutation);
-            Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.CollectionPublications(null));
+            Assert.Throws<ArgumentException>(() => { ShopifyPublishingOperations.CollectionPublications(nullArg); });
         }
 
         [Fact]
         public void SellingPlanGroupCreate_SendsResourcesOnlyWhenGiven()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             ShopifyOperation<ShopifySellingPlanGroupPayload> without = ShopifyPublishingOperations.SellingPlanGroupCreate(new { name = "Pre-order" }, null);
             Assert.Equal("sellingPlanGroupCreate", without.Field);
             Assert.True(without.Request.IsMutation);
@@ -113,12 +122,15 @@ namespace AnointedAutomation.Shopify.Tests.Operations
                 Assert.Equal("gid://shopify/Product/1",
                     d.RootElement.GetProperty("variables").GetProperty("resources").GetProperty("productIds")[0].GetString());
             }
-            Assert.Throws<ArgumentNullException>(() => ShopifyPublishingOperations.SellingPlanGroupCreate(null, null));
+            Assert.Throws<ArgumentNullException>(() => { ShopifyPublishingOperations.SellingPlanGroupCreate(nullArg, nullArg); });
         }
 
         [Fact]
         public void SellingPlanGroupUpdate_And_Delete_BuildVariables()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             ShopifyOperation<ShopifySellingPlanGroupPayload> upd = ShopifyPublishingOperations.SellingPlanGroupUpdate("gid://shopify/SellingPlanGroup/1", new { name = "N" });
             Assert.Equal("sellingPlanGroupUpdate", upd.Field);
             using (JsonDocument d = JsonDocument.Parse(upd.Request.ToJson()))
@@ -131,7 +143,7 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             Assert.Equal("sellingPlanGroupDelete", del.Field);
             Assert.True(del.Request.IsMutation);
             Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.SellingPlanGroupUpdate(" ", new { }));
-            Assert.Throws<ArgumentNullException>(() => ShopifyPublishingOperations.SellingPlanGroupUpdate("gid://shopify/SellingPlanGroup/1", null));
+            Assert.Throws<ArgumentNullException>(() => { ShopifyPublishingOperations.SellingPlanGroupUpdate("gid://shopify/SellingPlanGroup/1", nullArg); });
             Assert.Throws<ArgumentException>(() => ShopifyPublishingOperations.SellingPlanGroupDelete(""));
         }
 
@@ -151,10 +163,20 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK,
                 "{\"data\":{\"collection\":{\"id\":\"gid://shopify/Collection/7\",\"resourcePublicationsV2\":{\"edges\":[{\"node\":{\"isPublished\":true,\"publication\":{\"id\":\"gid://shopify/Publication/1\"}}},{\"node\":{\"isPublished\":false,\"publication\":{\"id\":\"gid://shopify/Publication/2\"}}}]}}}}");
-            ShopifyCollection c = await h.Client().ExecuteAsync(ShopifyPublishingOperations.CollectionPublications("gid://shopify/Collection/7"), CancellationToken.None);
+            ShopifyCollection? c = await h.Client().ExecuteAsync(ShopifyPublishingOperations.CollectionPublications("gid://shopify/Collection/7"), CancellationToken.None);
+            Assert.NotNull(c);
             Assert.Equal(7, c.NumericId);
-            Assert.Equal(new bool?[] { true, false }, c.ResourcePublicationsV2.Edges.Select(e => e.Node.IsPublished));
-            Assert.Equal(2, c.ResourcePublicationsV2.Edges[1].Node.Publication.NumericId);
+            Assert.NotNull(c.ResourcePublicationsV2);
+            Assert.NotNull(c.ResourcePublicationsV2.Edges);
+            Assert.Equal(new bool?[] { true, false }, c.ResourcePublicationsV2.Edges.Select(e =>
+            {
+                Assert.NotNull(e.Node);
+                return e.Node.IsPublished;
+            }));
+            var second = c.ResourcePublicationsV2.Edges[1].Node;
+            Assert.NotNull(second);
+            Assert.NotNull(second.Publication);
+            Assert.Equal(2, second.Publication.NumericId);
         }
 
         [Fact]
@@ -165,11 +187,16 @@ namespace AnointedAutomation.Shopify.Tests.Operations
                 .Json(HttpStatusCode.OK, "{\"data\":{\"product\":{\"resourcePublicationsV2\":{\"edges\":[{\"node\":{\"publication\":{\"id\":\"gid://shopify/Publication/9\"}}}]}}}}")
                 .Json(HttpStatusCode.OK, "{\"data\":{\"product\":null}}");
             ShopifyGraphQlClient client = h.Client();
-            ShopifyPublishedResource found = await client.ExecuteAsync(ShopifyPublishingOperations.ProductPublications("gid://shopify/Product/1"), CancellationToken.None);
-            ShopifyResourcePublication only = Assert.Single(found.ResourcePublicationsV2.Edges).Node;
+            ShopifyPublishedResource? found = await client.ExecuteAsync(ShopifyPublishingOperations.ProductPublications("gid://shopify/Product/1"), CancellationToken.None);
+            Assert.NotNull(found);
+            Assert.NotNull(found.ResourcePublicationsV2);
+            Assert.NotNull(found.ResourcePublicationsV2.Edges);
+            ShopifyResourcePublication? only = Assert.Single(found.ResourcePublicationsV2.Edges).Node;
+            Assert.NotNull(only);
+            Assert.NotNull(only.Publication);
             Assert.Equal(9, only.Publication.NumericId);
             Assert.Null(only.IsPublished);
-            ShopifyPublishedResource missing = await client.ExecuteAsync(ShopifyPublishingOperations.ProductPublications("gid://shopify/Product/2"), CancellationToken.None);
+            ShopifyPublishedResource? missing = await client.ExecuteAsync(ShopifyPublishingOperations.ProductPublications("gid://shopify/Product/2"), CancellationToken.None);
             Assert.Null(missing);
         }
 
@@ -179,12 +206,20 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK,
                 "{\"data\":{\"order\":{\"id\":\"gid://shopify/Order/1\",\"fulfillmentOrders\":{\"nodes\":[{\"id\":\"gid://shopify/FulfillmentOrder/3\",\"supportedActions\":[{\"action\":\"REQUEST_CANCELLATION\"}],\"lineItems\":{\"nodes\":[{\"remainingQuantity\":2,\"lineItem\":{\"id\":\"gid://shopify/LineItem/4\"}}]}}]}}}}");
-            ShopifyOrderFulfillmentOrders o = await h.Client().ExecuteAsync(ShopifyPublishingOperations.OrderFulfillmentOrders("gid://shopify/Order/1"), CancellationToken.None);
+            ShopifyOrderFulfillmentOrders? o = await h.Client().ExecuteAsync(ShopifyPublishingOperations.OrderFulfillmentOrders("gid://shopify/Order/1"), CancellationToken.None);
+            Assert.NotNull(o);
+            Assert.NotNull(o.FulfillmentOrders);
+            Assert.NotNull(o.FulfillmentOrders.Nodes);
             ShopifyFulfillmentOrder fo = Assert.Single(o.FulfillmentOrders.Nodes);
             Assert.Equal(3, fo.NumericId);
+            Assert.NotNull(fo.SupportedActions);
             Assert.Equal("REQUEST_CANCELLATION", Assert.Single(fo.SupportedActions).Action);
+            Assert.NotNull(fo.LineItems);
+            Assert.NotNull(fo.LineItems.Nodes);
             Assert.Equal(2, Assert.Single(fo.LineItems.Nodes).RemainingQuantity);
-            Assert.Equal(4, fo.LineItems.Nodes[0].LineItem.NumericId);
+            var firstLine = fo.LineItems.Nodes[0].LineItem;
+            Assert.NotNull(firstLine);
+            Assert.Equal(4, firstLine.NumericId);
         }
 
         [Fact]
@@ -193,10 +228,16 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK,
                 "{\"data\":{\"sellingPlanGroupCreate\":{\"sellingPlanGroup\":{\"id\":\"gid://shopify/SellingPlanGroup/1\",\"sellingPlans\":{\"nodes\":[{\"id\":\"gid://shopify/SellingPlan/2\"}]},\"products\":{\"nodes\":[{\"title\":\"Tee\"}]}},\"userErrors\":[]}}}");
-            ShopifySellingPlanGroupPayload p = await h.Client().ExecuteAsync(
+            ShopifySellingPlanGroupPayload? p = await h.Client().ExecuteAsync(
                 ShopifyPublishingOperations.SellingPlanGroupCreate(new { name = "Pre-order" }, null), CancellationToken.None);
+            Assert.NotNull(p);
+            Assert.NotNull(p.SellingPlanGroup);
             Assert.Equal(1, p.SellingPlanGroup.NumericId);
+            Assert.NotNull(p.SellingPlanGroup.SellingPlans);
+            Assert.NotNull(p.SellingPlanGroup.SellingPlans.Nodes);
             Assert.Equal(2, Assert.Single(p.SellingPlanGroup.SellingPlans.Nodes).NumericId);
+            Assert.NotNull(p.SellingPlanGroup.Products);
+            Assert.NotNull(p.SellingPlanGroup.Products.Nodes);
             Assert.Equal("Tee", Assert.Single(p.SellingPlanGroup.Products.Nodes).Title);
         }
 
@@ -206,8 +247,9 @@ namespace AnointedAutomation.Shopify.Tests.Operations
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK,
                 "{\"data\":{\"sellingPlanGroupDelete\":{\"deletedSellingPlanGroupId\":\"gid://shopify/SellingPlanGroup/1\",\"userErrors\":[]}}}");
-            ShopifySellingPlanGroupDeletePayload p = await h.Client().ExecuteAsync(
+            ShopifySellingPlanGroupDeletePayload? p = await h.Client().ExecuteAsync(
                 ShopifyPublishingOperations.SellingPlanGroupDelete("gid://shopify/SellingPlanGroup/1"), CancellationToken.None);
+            Assert.NotNull(p);
             Assert.Equal("gid://shopify/SellingPlanGroup/1", p.DeletedSellingPlanGroupId);
         }
     }

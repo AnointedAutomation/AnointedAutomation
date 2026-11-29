@@ -11,5 +11,5 @@ public class RefundDuty
     public long? DutyId { get; set; }
 
     [JsonProperty("amount_set")]
-    public PriceSet AmountSet { get; set; }
+    public PriceSet? AmountSet { get; set; }
 }

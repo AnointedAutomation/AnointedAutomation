@@ -21,13 +21,13 @@ public class AssignedFulfillmentOrder : ShopifyObject
     /// The destination where the items should be sent upon fulfillment.
     /// </summary>
     [JsonProperty("destination")]
-    public FulfillmentOrderDestination Destination { get; set; }
+    public FulfillmentOrderDestination? Destination { get; set; }
 
     /// <summary>
     /// Represents line items belonging to a fulfillment order:
     /// </summary>
     [JsonProperty("line_items")]
-    public IEnumerable<AssignedFulfillmentOrderLineItem> LineItems { get; set; }
+    public IEnumerable<AssignedFulfillmentOrderLineItem>? LineItems { get; set; }
 
     /// <summary>
     /// The ID of the order that's associated with the fulfillment order.
@@ -47,7 +47,7 @@ public class AssignedFulfillmentOrder : ShopifyObject
     ///     closed: The fulfillment service closed the fulfillment order without completing it.
     /// </summary>
     [JsonProperty("request_status")]
-    public string RequestStatus { get; set; }
+    public string? RequestStatus { get; set; }
 
     /// <summary>
     /// The ID of the shop that's associated with the fulfillment order.
@@ -64,5 +64,5 @@ public class AssignedFulfillmentOrder : ShopifyObject
     ///     closed: The fulfillment order has been completed and closed.
     /// </summary>
     [JsonProperty("status")]
-    public string Status { get; set; }
+    public string? Status { get; set; }
 }

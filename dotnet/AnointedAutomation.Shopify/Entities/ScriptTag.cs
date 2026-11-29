@@ -21,19 +21,19 @@ public class ScriptTag: ShopifyObject
     /// Where the script tag should be included on the store. Known values are 'online_store', 'order_status' or 'all'. Defaults to 'all'.
     /// </summary>
     [JsonProperty("display_scope")]
-    public string DisplayScope { get; set; }
+    public string? DisplayScope { get; set; }
 
     /// <summary>
     /// DOM event which triggers the loading of the script. The only known value is 'onload'.
     /// </summary>
     [JsonProperty("event")]
-    public string Event { get; set; }
+    public string? Event { get; set; }
 
     /// <summary>
     /// Specifies the location of the ScriptTag.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
 
     /// <summary>
     /// The date and time when the <see cref="ScriptTag"/> was updated.

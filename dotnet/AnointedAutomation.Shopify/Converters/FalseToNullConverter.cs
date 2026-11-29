@@ -16,13 +16,13 @@ public class FalseToNullConverter : JsonConverter
         return (objectType == typeof(string) || objectType == typeof(bool) || objectType == typeof(bool?));
     }
 
-    public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+    public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
-        object rawValue = reader.Value;
+        object? rawValue = reader.Value;
         if (rawValue == null)
             return false;
 
-        string text = rawValue.ToString();
+        string? text = rawValue.ToString();
         if (string.Equals(text, string.Empty, StringComparison.Ordinal))
             return false;
 
@@ -32,7 +32,7 @@ public class FalseToNullConverter : JsonConverter
         throw new JsonReaderException("Unable to convert JSON value.");
     }
 
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
     {
         if (value == null)
         {

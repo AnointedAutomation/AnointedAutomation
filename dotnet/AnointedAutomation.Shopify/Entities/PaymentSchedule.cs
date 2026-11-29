@@ -18,7 +18,7 @@ public class PaymentSchedule
     /// The presentment currency for the payment
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// The date and time when the payment terms were initiated
@@ -42,5 +42,5 @@ public class PaymentSchedule
     /// The name of the payment method gateway.
     /// </summary>
     [JsonProperty("expected_payment_method")]
-    public string ExpectedPaymentMethod { get; set; }
+    public string? ExpectedPaymentMethod { get; set; }
 }

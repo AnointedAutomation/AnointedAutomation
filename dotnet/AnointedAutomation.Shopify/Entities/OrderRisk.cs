@@ -39,13 +39,13 @@ public class OrderRisk : ShopifyObject
     /// A message that should be displayed to the merchant to indicate the results of the fraud check.
     /// </summary>
     [JsonProperty("message")]
-    public string Message { get; set; }
+    public string? Message { get; set; }
 
     /// <summary>
     /// The recommended action given to the merchant. Known values are 'cancel', 'investigate' and 'accept'.
     /// </summary>
     [JsonProperty("recommendation")]
-    public string Recommendation { get; set; }
+    public string? Recommendation { get; set; }
 
     /// <summary>
     /// A number between 0 and 1 indicating percentage likelihood of being fraud.
@@ -57,5 +57,5 @@ public class OrderRisk : ShopifyObject
     /// This indicates the source of the risk assessment. Known values are 'External', 'Internal' and 'Gateway'.
     /// </summary>
     [JsonProperty("source")]
-    public string Source { get; set; }
+    public string? Source { get; set; }
 }

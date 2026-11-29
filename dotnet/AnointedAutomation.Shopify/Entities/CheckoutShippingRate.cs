@@ -13,16 +13,16 @@ public class CheckoutShippingRate
     }
 
     [JsonProperty("id")]
-    public string Id { get; set; }
+    public string? Id { get; set; }
 
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 
     [JsonProperty("price")]
-    public string Price { get; set; }
+    public string? Price { get; set; }
 
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     [JsonProperty("phoneRequired")]
     public bool PhoneRequired { get; set; }
@@ -31,8 +31,8 @@ public class CheckoutShippingRate
     /// As of 2019-01-21, the type of this property is unknown. In Shopify's documentation, it only appears as a null value.
     /// </summary>
     [JsonProperty("deliveryRange")]
-    public object DeliveryRange { get; set; }
+    public object? DeliveryRange { get; set; }
 
     [JsonProperty("checkout")]
-    public CheckoutShippingRatePrices Checkout { get; set; }
+    public CheckoutShippingRatePrices? Checkout { get; set; }
 }

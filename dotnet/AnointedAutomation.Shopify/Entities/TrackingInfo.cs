@@ -11,17 +11,17 @@ public class TrackingInfo
     /// The tracking number.
     /// </summary>
     [JsonProperty("number")]
-    public string Number { get; set; }
+    public string? Number { get; set; }
 
     /// <summary>
     /// The public URL to the tracking company.
     /// </summary>
     [JsonProperty("url")]
-    public string Url { get; set; }
+    public string? Url { get; set; }
 
     /// <summary>
     /// The tracking company name.
     /// </summary>
     [JsonProperty("company")]
-    public string Company { get; set; }
+    public string? Company { get; set; }
 }

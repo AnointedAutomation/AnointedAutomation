@@ -29,5 +29,5 @@ public class CurrencyExchangeAdjustment : ShopifyObject
     /// The shop currency.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 }

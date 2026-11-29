@@ -9,14 +9,14 @@ namespace AnointedAutomation.Shopify;
 public class LineItemDuty : ShopifyObject
 {
     [JsonProperty("harmonized_system_code")]
-    public string HarmonizedSystemCode { get; set; }
+    public string? HarmonizedSystemCode { get; set; }
 
     [JsonProperty("country_code_of_origin")]
-    public string CountryCodeOfOrigin { get; set; }
+    public string? CountryCodeOfOrigin { get; set; }
 
     [JsonProperty("price_set")]
-    public PriceSet PriceSet { get; set; }
+    public PriceSet? PriceSet { get; set; }
 
     [JsonProperty("tax_lines")]
-    public IEnumerable<TaxLine> TaxLines { get; set; }
+    public IEnumerable<TaxLine>? TaxLines { get; set; }
 }

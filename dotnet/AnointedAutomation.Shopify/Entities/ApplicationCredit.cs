@@ -14,7 +14,7 @@ public class ApplicationCredit: ShopifyObject
     /// The description of the application credit.
     /// </summary>
     [JsonProperty("description")]
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>
     /// The amount refunded by the application credit.

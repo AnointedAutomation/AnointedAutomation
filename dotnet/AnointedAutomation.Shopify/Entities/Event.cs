@@ -16,13 +16,13 @@ public class Event : ShopifyObject
     /// Refers to a certain event and its resources.
     /// </summary>
     [JsonProperty("arguments")]
-    public IEnumerable<object> Arguments { get; set; }
+    public IEnumerable<object>? Arguments { get; set; }
 
     /// <summary>
     /// A text field containing information about the event.
     /// </summary>
     [JsonProperty("body")]
-    public string Body { get; set; }
+    public string? Body { get; set; }
 
     /// <summary>
     /// The date and time when the event was created.
@@ -34,13 +34,13 @@ public class Event : ShopifyObject
     /// A relative URL to the resource the event is for (may be null)
     /// </summary>
     [JsonProperty("path")]
-    public string Path { get; set; }
+    public string? Path { get; set; }
 
     /// <summary>
     /// Human readable text that describes the event (may contain limited HTML formatting).
     /// </summary>
     [JsonProperty("message")]
-    public string Message { get; set; }
+    public string? Message { get; set; }
 
     /// <summary>
     /// The id of the resource that generated the event.
@@ -52,17 +52,17 @@ public class Event : ShopifyObject
     /// The type of the resource that generated the event.
     /// </summary>
     [JsonProperty("subject_type")]
-    public string SubjectType { get; set; }
+    public string? SubjectType { get; set; }
 
     /// <summary>
     /// The type of event that took place.
     /// </summary>
     [JsonProperty("verb")]
-    public string Verb { get; set; }
+    public string? Verb { get; set; }
 
     /// <summary>
     /// Undocumented by Shopify
     /// </summary>
     [JsonProperty("author")]
-    public string Author { get; set; }
+    public string? Author { get; set; }
 }

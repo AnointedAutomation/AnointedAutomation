@@ -8,10 +8,10 @@ namespace AnointedAutomation.Shopify;
 public class PaymentCreditCard
 {
     [JsonProperty("first_name")]
-    public string FirstName { get; set; }
+    public string? FirstName { get; set; }
 
     [JsonProperty("last_name")]
-    public string LastName { get; set; }
+    public string? LastName { get; set; }
 
     [JsonProperty("first_digits")]
     public long FirstDigits { get; set; }
@@ -20,7 +20,7 @@ public class PaymentCreditCard
     public long LastDigits { get; set; }
 
     [JsonProperty("brand")]
-    public string Brand { get; set; }
+    public string? Brand { get; set; }
 
     [JsonProperty("expiry_month")]
     public long ExpiryMonth { get; set; }

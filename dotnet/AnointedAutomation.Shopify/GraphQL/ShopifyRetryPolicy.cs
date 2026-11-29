@@ -30,7 +30,7 @@ namespace AnointedAutomation.Shopify.GraphQL
     }
 
     /// <summary>One retry decision.</summary>
-    public readonly record struct ShopifyRetryDecision(ShopifyRetryAction Action, TimeSpan Delay, string Reason);
+    public readonly record struct ShopifyRetryDecision(ShopifyRetryAction Action, TimeSpan Delay, string? Reason);
 
     /// <summary>Retry limits and backoff. Immutable; every value is validated.</summary>
     public sealed class ShopifyRetryPolicy
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>Retry-After (seconds or a date) when present, else the backoff; capped.</summary>
-        public TimeSpan RetryAfter(RetryConditionHeaderValue header, int attempt, DateTimeOffset now)
+        public TimeSpan RetryAfter(RetryConditionHeaderValue? header, int attempt, DateTimeOffset now)
         {
             TimeSpan wait = Backoff(attempt);
             if (header != null && header.Delta.HasValue)
@@ -101,7 +101,7 @@ namespace AnointedAutomation.Shopify.GraphQL
 
         /// <summary>Wait until the bucket can pay the throttled query: (requested - available) / restoreRate, never
         /// below the backoff, capped. Uses the backoff alone when the answer carries no throttleStatus.</summary>
-        public TimeSpan ThrottledWait(ShopifyQueryCost cost, int round)
+        public TimeSpan ThrottledWait(ShopifyQueryCost? cost, int round)
         {
             TimeSpan floor = Backoff(round);
             if (cost == null || !cost.HasThrottleStatus || cost.RequestedQueryCost <= cost.CurrentlyAvailable)
@@ -114,8 +114,8 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>Decide after an HTTP answer. <paramref name="throttled"/> = a 2xx THROTTLED body.</summary>
-        public ShopifyRetryDecision OnResponse(ShopifyGraphQlRequest request, int status, bool throttled, ShopifyQueryCost cost,
-            RetryConditionHeaderValue retryAfter, int attempt, int throttledRounds, DateTimeOffset now)
+        public ShopifyRetryDecision OnResponse(ShopifyGraphQlRequest request, int status, bool throttled, ShopifyQueryCost? cost,
+            RetryConditionHeaderValue? retryAfter, int attempt, int throttledRounds, DateTimeOffset now)
         {
             if (request == null)
             {

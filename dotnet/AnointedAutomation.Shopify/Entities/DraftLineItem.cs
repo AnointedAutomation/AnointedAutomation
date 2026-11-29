@@ -17,5 +17,5 @@ public class DraftLineItem : LineItem
     /// Discount which will be applied to the line item or the overall order. 
     /// </summary>
     [JsonProperty("applied_discount")]
-    public AppliedDiscount AppliedDiscount { get; set; }
+    public AppliedDiscount? AppliedDiscount { get; set; }
 }

@@ -6,6 +6,7 @@
 // stripped or not, validation) is its own explicitly named method.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 
 namespace AnointedAutomation.Shopify
@@ -27,7 +28,7 @@ namespace AnointedAutomation.Shopify
             $"gid://shopify/{resource}/{id.ToString(CultureInfo.InvariantCulture)}";
 
         /// <summary><see cref="ToGid(string, long)"/>, or null for a null id.</summary>
-        public static string ToGidOrNull(string resource, long? id) =>
+        public static string? ToGidOrNull(string resource, long? id) =>
             id.HasValue ? ToGid(resource, id.Value) : null;
 
         /// <summary>
@@ -49,7 +50,7 @@ namespace AnointedAutomation.Shopify
         /// when it starts with "gid://" (compared with <paramref name="prefixComparison"/>), otherwise formatted with
         /// <see cref="ToGid(string, string)"/> (so null/blank gives "gid://shopify/{resource}/").
         /// </summary>
-        public static string EnsureGidTrimmed(string resource, string idOrGid, StringComparison prefixComparison = StringComparison.Ordinal)
+        public static string EnsureGidTrimmed(string resource, string? idOrGid, StringComparison prefixComparison = StringComparison.Ordinal)
         {
             string trimmed = (idOrGid ?? string.Empty).Trim();
             return trimmed.StartsWith("gid://", prefixComparison) ? trimmed : ToGid(resource, trimmed);
@@ -60,7 +61,7 @@ namespace AnointedAutomation.Shopify
         /// gid://shopify/{resource}/{n} (leading zeros dropped), otherwise the trimmed input unchanged (gids pass
         /// through). Null gives null.
         /// </summary>
-        public static string NormalizeNumericToGid(string resource, string idOrGid)
+        public static string? NormalizeNumericToGid(string resource, string? idOrGid)
         {
             if (idOrGid == null)
             {
@@ -80,7 +81,7 @@ namespace AnointedAutomation.Shopify
         /// digits and fits a positive or zero <see cref="long"/>. No trim. False for anything else (a bare number, a
         /// trailing slash, "12abc", extra path segments).
         /// </summary>
-        public static bool TryParse(string gid, out string resource, out long id)
+        public static bool TryParse(string? gid, [NotNullWhen(true)] out string? resource, out long id)
         {
             resource = null;
             id = 0;
@@ -128,14 +129,14 @@ namespace AnointedAutomation.Shopify
         /// The numeric id of a gid of EXACTLY <paramref name="resource"/> (ordinal, so "DraftOrder" never matches "Order"),
         /// per <see cref="TryParse"/>; otherwise null. A bare number gives null.
         /// </summary>
-        public static long? ParseResourceIdOrNull(string gid, string resource) =>
-            TryParse(gid, out string parsedResource, out long id)
+        public static long? ParseResourceIdOrNull(string? gid, string resource) =>
+            TryParse(gid, out string? parsedResource, out long id)
                 && string.Equals(parsedResource, resource, StringComparison.Ordinal)
                 ? id
                 : (long?)null;
 
         /// <summary><see cref="ParseResourceIdOrNull"/> rendered as an invariant string, or null.</summary>
-        public static string ParseResourceIdStringOrNull(string gid, string resource)
+        public static string? ParseResourceIdStringOrNull(string? gid, string resource)
         {
             long? id = ParseResourceIdOrNull(gid, resource);
             return id.HasValue ? id.Value.ToString(CultureInfo.InvariantCulture) : null;
@@ -147,7 +148,7 @@ namespace AnointedAutomation.Shopify
         /// positive number gets the prefix, anything else (another resource, zero, negative, non-numeric, query string)
         /// gives null. "Positive number" = 1..19 ASCII digits, value &gt; 0.
         /// </summary>
-        public static string NormalizePositive(string resource, string idOrGid)
+        public static string? NormalizePositive(string resource, string? idOrGid)
         {
             if (string.IsNullOrWhiteSpace(idOrGid))
             {
@@ -165,9 +166,9 @@ namespace AnointedAutomation.Shopify
         }
 
         /// <summary>The numeric id of <see cref="NormalizePositive"/>, or null.</summary>
-        public static long? ToPositiveNumericIdOrNull(string resource, string idOrGid)
+        public static long? ToPositiveNumericIdOrNull(string resource, string? idOrGid)
         {
-            string normalized = NormalizePositive(resource, idOrGid);
+            string? normalized = NormalizePositive(resource, idOrGid);
             if (normalized == null)
             {
                 return null;
@@ -183,7 +184,7 @@ namespace AnointedAutomation.Shopify
         /// Text after the last '/' with any '?query' cut first. Null/empty input, no '/', or a trailing '/' give "".
         /// NOT validated ("gid://x/abc" gives "abc"); a bare "123" gives "".
         /// </summary>
-        public static string ParseNumericId(string gid)
+        public static string ParseNumericId(string? gid)
         {
             if (string.IsNullOrEmpty(gid))
             {
@@ -207,7 +208,7 @@ namespace AnointedAutomation.Shopify
         }
 
         /// <summary><see cref="ParseNumericId"/> with a blank result collapsed to null.</summary>
-        public static string ParseNumericIdOrNull(string gid)
+        public static string? ParseNumericIdOrNull(string? gid)
         {
             string s = ParseNumericId(gid);
             return string.IsNullOrWhiteSpace(s) ? null : s;
@@ -217,7 +218,7 @@ namespace AnointedAutomation.Shopify
         /// <see cref="ParseNumericId"/> parsed as digits only (<see cref="NumberStyles.None"/>, invariant); null otherwise.
         /// A bare "123" gives null (no slash).
         /// </summary>
-        public static long? ParseNumericIdInt64OrNull(string gid) =>
+        public static long? ParseNumericIdInt64OrNull(string? gid) =>
             long.TryParse(ParseNumericId(gid), NumberStyles.None, CultureInfo.InvariantCulture, out long id)
                 ? id
                 : (long?)null;
@@ -227,7 +228,7 @@ namespace AnointedAutomation.Shopify
         /// '/') is parsed with <see cref="NumberStyles.Integer"/> invariant (whitespace, sign allowed). The query string
         /// is NOT stripped ("…/123?x=1" gives null). A bare "123" gives 123.
         /// </summary>
-        public static long? ParseTailInt64OrNull(string gidOrId)
+        public static long? ParseTailInt64OrNull(string? gidOrId)
         {
             if (string.IsNullOrWhiteSpace(gidOrId))
             {
@@ -240,7 +241,7 @@ namespace AnointedAutomation.Shopify
         }
 
         /// <summary><see cref="ParseTailInt64OrNull"/> of the trimmed input as a Try pattern; <paramref name="id"/> is 0 on failure.</summary>
-        public static bool TryParseTailInt64(string gidOrId, out long id)
+        public static bool TryParseTailInt64(string? gidOrId, out long id)
         {
             long? parsed = ParseTailInt64OrNull(gidOrId == null ? null : gidOrId.Trim());
             id = parsed.GetValueOrDefault();
@@ -251,7 +252,7 @@ namespace AnointedAutomation.Shopify
         /// Slash-required tail parse: 0 for null/empty, for input WITHOUT a '/' (a bare "123" gives 0), or when the text
         /// after the last '/' does not parse with <see cref="NumberStyles.Integer"/> invariant. No query strip.
         /// </summary>
-        public static long ParseSlashTailInt64OrZero(string gid)
+        public static long ParseSlashTailInt64OrZero(string? gid)
         {
             if (string.IsNullOrEmpty(gid))
             {
@@ -268,7 +269,7 @@ namespace AnointedAutomation.Shopify
         /// The text after the last '/' (the whole input when there is no '/'); null for null/empty input or an empty tail
         /// (trailing slash). No query strip, no validation.
         /// </summary>
-        public static string TailOrNull(string gid)
+        public static string? TailOrNull(string? gid)
         {
             if (string.IsNullOrEmpty(gid))
             {
@@ -281,9 +282,9 @@ namespace AnointedAutomation.Shopify
         }
 
         /// <summary><see cref="TailOrNull"/> when the tail is all digits (<see cref="char.IsDigit(char)"/>), else null.</summary>
-        public static string DigitTailOrNull(string gid)
+        public static string? DigitTailOrNull(string? gid)
         {
-            string tail = TailOrNull(gid);
+            string? tail = TailOrNull(gid);
             if (tail == null)
             {
                 return null;

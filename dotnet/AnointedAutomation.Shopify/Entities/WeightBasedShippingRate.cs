@@ -23,7 +23,7 @@ public class WeightBasedShippingRate : ShopifyObject
     /// Name of weight based rate
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// Rate amount

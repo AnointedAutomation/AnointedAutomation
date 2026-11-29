@@ -15,11 +15,11 @@ public class CustomerDataRequestWebhook : ShopRedactedWebhook
     /// The customer who has been redacted.
     /// </summary>
     [JsonProperty("customer")]
-    public RedactedCustomer Customer { get; set; }
+    public RedactedCustomer? Customer { get; set; }
 
     /// <summary>
     /// A list of order ids placed by the customer that they are requesting information on.
     /// </summary>
     [JsonProperty("orders_requested")]
-    public IEnumerable<long> OrdersRequested { get; set; }
+    public IEnumerable<long>? OrdersRequested { get; set; }
 }

@@ -21,15 +21,18 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         [Fact]
         public void Endpoints()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal("https://s.myshopify.com/admin/api/2026-04", ShopifyEndpoints.AdminBase(" s.myshopify.com ", "2026-04"));
             Assert.Equal("https://s.myshopify.com/admin/api/2026-04/graphql.json", ShopifyEndpoints.Graphql("s.myshopify.com", "2026-04"));
             Assert.Equal("https://s.myshopify.com/admin/api/2026-04/orders.json?status=any", ShopifyEndpoints.Rest("s.myshopify.com", "2026-04", "/orders.json?status=any"));
             Assert.Equal("https://s.myshopify.com/api/2026-04/graphql.json", ShopifyEndpoints.StorefrontGraphql("s.myshopify.com", "2026-04"));
-            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.AdminBase(null, "v"));
+            Assert.Throws<ArgumentException>(() => { ShopifyEndpoints.AdminBase(nullArg, "v"); });
             Assert.Throws<ArgumentException>(() => ShopifyEndpoints.AdminBase("d", ""));
             Assert.Throws<ArgumentException>(() => ShopifyEndpoints.Rest("d", "v", " "));
             Assert.Throws<ArgumentException>(() => ShopifyEndpoints.StorefrontGraphql("", "v"));
-            Assert.Throws<ArgumentException>(() => ShopifyEndpoints.StorefrontGraphql("d", null));
+            Assert.Throws<ArgumentException>(() => { ShopifyEndpoints.StorefrontGraphql("d", nullArg); });
         }
 
         [Fact]
@@ -47,9 +50,9 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.False(m.SafeToResendAfterUnknownOutcome);
 
             Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, null).IsIdempotent);
-            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object> { [ShopifyIdempotency.KeyVariable] = " " }).IsIdempotent);
-            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object> { [ShopifyIdempotency.KeyVariable] = null }).IsIdempotent);
-            ShopifyGraphQlRequest k = new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object> { [ShopifyIdempotency.KeyVariable] = "k" });
+            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = " " }).IsIdempotent);
+            Assert.False(new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = null }).IsIdempotent);
+            ShopifyGraphQlRequest k = new ShopifyGraphQlRequest(Bodies.KeyedMutation, new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k" });
             Assert.True(k.IsIdempotent);
             Assert.True(k.SafeToResendAfterUnknownOutcome);
             Assert.Throws<ArgumentException>(() => new ShopifyGraphQlRequest(" ", null));
@@ -110,7 +113,9 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Equal("errors", ShopifyGraphQlErrors.Describe(Parse("{\"errors\":[1]}")));
             Assert.Equal("error; X: y", ShopifyGraphQlErrors.Describe(Parse("{\"errors\":[{},{\"message\":\"y\",\"extensions\":{\"code\":\"X\"}}]}")));
             string longMsg = new string('m', 400);
-            Assert.Equal(ShopifyGraphQlErrors.MaxLength, ShopifyGraphQlErrors.Describe(Parse("{\"errors\":\"" + longMsg + "\"}")).Length);
+            string? described = ShopifyGraphQlErrors.Describe(Parse("{\"errors\":\"" + longMsg + "\"}"));
+            Assert.NotNull(described);
+            Assert.Equal(ShopifyGraphQlErrors.MaxLength, described.Length);
         }
 
         [Fact]
@@ -141,12 +146,14 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         {
             ShopifyGraphQlResponse r = new ShopifyGraphQlResponse(200, Bodies.Ok);
             Assert.True(r.HasData);
+            Assert.NotNull(r.Cost);
             Assert.Equal(10, r.Cost.RequestedQueryCost);
             Assert.True(r.Cost.HasThrottleStatus);
             Assert.Equal(1000, r.Cost.MaximumAvailable);
             Assert.Null(new ShopifyGraphQlResponse(200, "{\"data\":null}").Cost);
             Assert.False(new ShopifyGraphQlResponse(200, "[1]").HasData);
-            ShopifyQueryCost noStatus = ShopifyQueryCost.Read(Parse("{\"extensions\":{\"cost\":{\"requestedQueryCost\":3,\"throttleStatus\":{\"restoreRate\":0}}}}"));
+            ShopifyQueryCost? noStatus = ShopifyQueryCost.Read(Parse("{\"extensions\":{\"cost\":{\"requestedQueryCost\":3,\"throttleStatus\":{\"restoreRate\":0}}}}"));
+            Assert.NotNull(noStatus);
             Assert.Equal(3, noStatus.RequestedQueryCost);
             Assert.False(noStatus.HasThrottleStatus);
             Assert.ThrowsAny<JsonException>(() => new ShopifyGraphQlResponse(200, "nope"));
@@ -155,13 +162,16 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         [Fact]
         public void Idempotency_Keys()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal(ShopifyIdempotency.KeyFor("refundCreate", "o1|5.00"), ShopifyIdempotency.KeyFor("refundCreate", "o1|5.00"));
             Assert.NotEqual(ShopifyIdempotency.KeyFor("refundCreate", "o1|5.00"), ShopifyIdempotency.KeyFor("refundCreate", "o1|5.01"));
             Assert.NotEqual(ShopifyIdempotency.KeyFor("a", "x"), ShopifyIdempotency.KeyFor("b", "x"));
             Assert.True(Guid.TryParse(ShopifyIdempotency.KeyFor("a", ""), out _));
             Assert.NotEqual(ShopifyIdempotency.NewKey(), ShopifyIdempotency.NewKey());
             Assert.Throws<ArgumentException>(() => ShopifyIdempotency.KeyFor(" ", "x"));
-            Assert.Throws<ArgumentNullException>(() => ShopifyIdempotency.KeyFor("a", null));
+            Assert.Throws<ArgumentNullException>(() => { ShopifyIdempotency.KeyFor("a", nullArg); });
             Assert.True(ShopifyIdempotency.UsesDirective(Bodies.KeyedMutation));
             Assert.False(ShopifyIdempotency.UsesDirective(null));
             Assert.Contains(ShopifyIdempotency.KeyVariable, ShopifyIdempotency.Directive);
@@ -171,8 +181,11 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         [Fact]
         public async Task ImmediateScheduler_RunsNow()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal(5, await ImmediateShopifyRequestScheduler.Instance.ScheduleAsync("op", _ => Task.FromResult(5), CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => ImmediateShopifyRequestScheduler.Instance.ScheduleAsync<int>("op", null, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => ImmediateShopifyRequestScheduler.Instance.ScheduleAsync<int>("op", nullArg, CancellationToken.None));
         }
 
         [Fact]

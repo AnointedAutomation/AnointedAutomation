@@ -22,13 +22,13 @@ public class Order : ShopifyObject
     /// The mailing address associated with the payment method. This address is an optional field that will not be available on orders that do not require one.
     /// </summary>
     [JsonProperty("billing_address")]
-    public Address BillingAddress { get; set; }
+    public Address? BillingAddress { get; set; }
 
     /// <summary>
     /// The IP address of the browser used by the customer when placing the order.
     /// </summary>
     [JsonProperty("browser_ip")]
-    public string BrowserIp { get; set; }
+    public string? BrowserIp { get; set; }
 
     /// <summary>
     /// Indicates whether or not the person who placed the order would like to receive email updates from the shop.
@@ -41,7 +41,7 @@ public class Order : ShopifyObject
     /// The reason why the order was cancelled. If the order was not cancelled, this value is null. Known values are "customer", "fraud", "inventory" and "other".
     /// </summary>
     [JsonProperty("cancel_reason")]
-    public string CancelReason { get; set; }
+    public string? CancelReason { get; set; }
 
     /// <summary>
     /// The date and time when the order was cancelled. If the order was not cancelled, this value is null.
@@ -53,13 +53,13 @@ public class Order : ShopifyObject
     /// Unique identifier for a particular cart that is attached to a particular order.
     /// </summary>
     [JsonProperty("cart_token")]
-    public string CartToken { get; set; }
+    public string? CartToken { get; set; }
         
     /// <summary>
     /// A unique value when referencing the <see cref="AnointedAutomation.Shopify.Checkout"/> that's associated with the order. 
     /// </summary>
     [JsonProperty("checkout_token")]
-    public string CheckoutToken { get; set; }
+    public string? CheckoutToken { get; set; }
 
     /// <summary>
     /// ID of the checkout that's associated with the order.
@@ -71,7 +71,7 @@ public class Order : ShopifyObject
     /// A <see cref="AnointedAutomation.Shopify.ClientDetails"/> object containing information about the client.
     /// </summary>
     [JsonProperty("client_details")]
-    public ClientDetails ClientDetails { get; set; }
+    public ClientDetails? ClientDetails { get; set; }
 
     /// <summary>
     /// The date and time when the order was closed. If the order was not clsoed, this value is null.
@@ -95,19 +95,19 @@ public class Order : ShopifyObject
     /// The three letter code (ISO 4217) for the currency used for the payment.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// A <see cref="AnointedAutomation.Shopify.Customer"/> object containing information about the customer. This value may be null if the order was created through Shopify POS.
     /// </summary>
     [JsonProperty("customer")]
-    public Customer Customer { get; set; }
+    public Customer? Customer { get; set; }
 
     /// <summary>
     /// The two or three letter language code, optionally followed by a region modifier. Example values could be 'en', 'en-CA', 'en-PIRATE'.
     /// </summary>
     [JsonProperty("customer_locale")]
-    public string CustomerLocale { get; set; }
+    public string? CustomerLocale { get; set; }
 
     /// <summary>
     /// The unique numeric identifier of the POS device used.
@@ -119,13 +119,13 @@ public class Order : ShopifyObject
     /// Applicable discount codes that can be applied to the order.
     /// </summary>
     [JsonProperty("discount_codes")]
-    public IEnumerable<DiscountCode> DiscountCodes { get; set; }
+    public IEnumerable<DiscountCode>? DiscountCodes { get; set; }
 
     /// <summary>
     /// An ordered list of amounts allocated by discount applications. Each discount allocation is associated to a particular discount application.
     /// </summary>
     [JsonProperty("discount_applications")]
-    public IEnumerable<DiscountApplication> DiscountApplications { get; set; }
+    public IEnumerable<DiscountApplication>? DiscountApplications { get; set; }
 
     /// <summary>
     /// The order's email address. Note: On and after 2015-11-03, you should be using the order's <c>contact_email</c> to refer to the customer's email address.
@@ -134,49 +134,49 @@ public class Order : ShopifyObject
     /// the customer's email and apps will have to use the customer update endpoint to do so.
     /// </summary>
     [JsonProperty("email")]
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
     /// <summary>
     /// The financial status of an order. Known values are "authorized", "paid", "pending", "partially_paid", "partially_refunded", "refunded" and "voided".
     /// </summary>
     [JsonProperty("financial_status")]
-    public string FinancialStatus { get; set; }
+    public string? FinancialStatus { get; set; }
 
     /// <summary>
     /// An array of <see cref="Fulfillment"/> objects for this order.
     /// </summary>
     [JsonProperty("fulfillments")]
-    public IEnumerable<Fulfillment> Fulfillments { get; set; }
+    public IEnumerable<Fulfillment>? Fulfillments { get; set; }
 
     /// <summary>
     /// The fulfillment status for this order. Known values are 'fulfilled', 'null' and 'partial'.
     /// </summary>
     [JsonProperty("fulfillment_status")]
-    public string FulfillmentStatus { get; set; }
+    public string? FulfillmentStatus { get; set; }
 
     /// <summary>
     /// The customer's phone number.
     /// </summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
 
     /// <summary>
     /// Tags are additional short descriptors, commonly used for filtering and searching, formatted as a string of comma-separated values.
     /// </summary>
     [JsonProperty("tags")]
-    public string Tags { get; set; }
+    public string? Tags { get; set; }
 
     /// <summary>
     /// The URL for the page where the buyer landed when entering the shop.
     /// </summary>
     [JsonProperty("landing_site")]
-    public string LandingSite { get; set; }
+    public string? LandingSite { get; set; }
 
     /// <summary>
     /// An array of <see cref="LineItem"/> objects, each one containing information about an item in the order.
     /// </summary>
     [JsonProperty("line_items")]
-    public IEnumerable<LineItem> LineItems { get; set; }
+    public IEnumerable<LineItem>? LineItems { get; set; }
 
     /// <summary>
     /// The unique numeric identifier for the physical location at which the order was processed. Only present on orders processed at point of sale.
@@ -188,19 +188,19 @@ public class Order : ShopifyObject
     /// The customer's order name as represented by a number, e.g. '#1001'.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// The text of an optional note that a shop owner can attach to the order.
     /// </summary>
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
 
     /// <summary>
     /// Extra information that is added to the order.
     /// </summary>
     [JsonProperty("note_attributes")]
-    public IEnumerable<NoteAttribute> NoteAttributes { get; set; }
+    public IEnumerable<NoteAttribute>? NoteAttributes { get; set; }
 
     /// <summary>
     /// Numerical identifier unique to the shop. A number is sequential and starts at 1000.
@@ -219,13 +219,13 @@ public class Order : ShopifyObject
     /// The URL pointing to the order status web page. The URL will be null unless the order was created from a checkout.
     /// </summary>
     [JsonProperty("order_status_url")]
-    public string OrderStatusUrl { get; set; }
+    public string? OrderStatusUrl { get; set; }
 
     /// <summary>
     /// The list of all payment gateways used for the order.
     /// </summary>
     [JsonProperty("payment_gateway_names")]
-    public IEnumerable<string> PaymentGatewayNames { get; set; }
+    public IEnumerable<string>? PaymentGatewayNames { get; set; }
 
     /// <summary>
     /// The date that the order was processed at.
@@ -237,31 +237,31 @@ public class Order : ShopifyObject
     /// The website that the customer clicked on to come to the shop.
     /// </summary>
     [JsonProperty("referring_site")]
-    public string ReferringSite { get; set; }
+    public string? ReferringSite { get; set; }
 
     /// <summary>
     /// The list of <see cref="Refund"/> objects applied to the order
     /// </summary>
     [JsonProperty("refunds")]
-    public IEnumerable<Refund> Refunds { get; set; }
+    public IEnumerable<Refund>? Refunds { get; set; }
 
     /// <summary>
     /// The mailing address to where the order will be shipped. This address is optional and will not be available on orders that do not require one.
     /// </summary>
     [JsonProperty("shipping_address")]
-    public Address ShippingAddress { get; set; }
+    public Address? ShippingAddress { get; set; }
 
     /// <summary>
     /// An array of <see cref="ShippingLine"/> objects, each of which details the shipping methods used.
     /// </summary>
     [JsonProperty("shipping_lines")]
-    public IEnumerable<ShippingLine> ShippingLines { get; set; }
+    public IEnumerable<ShippingLine>? ShippingLines { get; set; }
 
     /// <summary>
     /// The ID of the order placed on the originating platform. This value doesn't correspond to the Shopify ID that's generated from a completed draft
     /// </summary>
     [JsonProperty("source_identifier")]
-    public string SourceIdentifier { get; set; }
+    public string? SourceIdentifier { get; set; }
 
     /// <summary>
     /// Where the order originated. May only be set during creation, and is not writeable thereafter.
@@ -269,7 +269,7 @@ public class Order : ShopifyObject
     /// Default is "api".
     /// </summary>
     [JsonProperty("source_name")]
-    public string SourceName { get; set; }
+    public string? SourceName { get; set; }
 
     /// <summary>
     /// Price of the order before shipping and taxes
@@ -281,7 +281,7 @@ public class Order : ShopifyObject
     /// An array of <see cref="TaxLine"/> objects, each of which details the total taxes applicable to the order.
     /// </summary>
     [JsonProperty("tax_lines")]
-    public IEnumerable<TaxLine> TaxLines { get; set; }
+    public IEnumerable<TaxLine>? TaxLines { get; set; }
 
     /// <summary>
     /// States whether or not taxes are included in the order subtotal.
@@ -299,7 +299,7 @@ public class Order : ShopifyObject
     /// Unique identifier for a particular order.
     /// </summary>
     [JsonProperty("token")]
-    public string Token { get; set; }
+    public string? Token { get; set; }
 
     /// <summary>
     /// The total amount of the discounts applied to the price of the order.
@@ -354,76 +354,76 @@ public class Order : ShopifyObject
     /// this order.
     /// </summary>
     [JsonProperty("transactions")]
-    public IEnumerable<Transaction> Transactions { get; set; }
+    public IEnumerable<Transaction>? Transactions { get; set; }
 
     /// <summary>
     /// Additional metadata about the <see cref="Order"/>. Note: This is not naturally returned with a <see cref="Order"/> response, as
-    /// Shopify will not return <see cref="Order"/> metafields unless specified. Instead, you need to query metafields with <see cref="MetaFieldService"/>. 
-    /// Uses include: Creating, updating, & deserializing webhook bodies that include them.
+    /// Shopify will not return <see cref="Order"/> metafields unless specified. Instead, you need to query metafields through the Shopify metafields API. 
+    /// Uses include: Creating, updating, and deserializing webhook bodies that include them.
     /// </summary>
     [JsonProperty("metafields")]
-    public IEnumerable<MetaField> Metafields { get; set; }
+    public IEnumerable<MetaField>? Metafields { get; set; }
 
     /// <summary>
     /// The current total duties charged on the order in shop and presentment currencies.
     /// </summary>
     [JsonProperty("current_total_duties_set")]
-    public PriceSet CurrentTotalDutiesSet { get; set; }
+    public PriceSet? CurrentTotalDutiesSet { get; set; }
 
     /// <summary>
     /// The original total duties charged on the order in shop and presentment currencies.
     /// </summary>
     [JsonProperty("original_total_duties_set")]
-    public PriceSet OriginalTotalDutiesSet { get; set; }
+    public PriceSet? OriginalTotalDutiesSet { get; set; }
 
     /// <summary>
     /// The three letter code (ISO 4217) for the currency used used to display prices to the customer.
     /// </summary>
     [JsonProperty("presentment_currency")]
-    public string PresentmentCurrency { get; set; }
+    public string? PresentmentCurrency { get; set; }
  
     /// <summary>
     /// The total of all line item prices in shop and presentment currencies.
     /// </summary>
     [JsonProperty("total_line_items_price_set")]
-    public PriceSet TotalLineItemsPriceSet { get; set; }
+    public PriceSet? TotalLineItemsPriceSet { get; set; }
  
     /// <summary>
     /// The total discounts applied to the price of the order in shop and presentment currencies.
     /// </summary>        
     [JsonProperty("total_discounts_set")]
-    public PriceSet TotalDiscountsSet { get; set; }
+    public PriceSet? TotalDiscountsSet { get; set; }
  
     /// <summary>
     /// The total shipping price of the order, excluding discounts and returns, in shop and presentment currencies.
     /// If taxes_included is set to true, then total_shipping_price_set includes taxes.
     /// </summary>
     [JsonProperty("total_shipping_price_set")]
-    public PriceSet TotalShippingPriceSet { get; set; }
+    public PriceSet? TotalShippingPriceSet { get; set; }
  
     /// <summary>
     /// The subtotal of the order in shop and presentment currencies.
     /// </summary>
     [JsonProperty("subtotal_price_set")]
-    public PriceSet SubtotalPriceSet { get; set; }
+    public PriceSet? SubtotalPriceSet { get; set; }
 
     /// <summary>
     /// The total price of the order in shop and presentment currencies.
     /// </summary>
     [JsonProperty("total_price_set")]
-    public PriceSet TotalPriceSet { get; set; }
+    public PriceSet? TotalPriceSet { get; set; }
         
     /// <summary>
     /// The total outstanding amount of the order in the shop currency.
     /// </summary>
     [JsonProperty("total_outstanding")]
-    public string TotalOutstanding { get; set; }
+    public string? TotalOutstanding { get; set; }
 
     /// <summary>
     /// The total tax applied to the order in shop and presentment currencies.
     /// </summary>
     [JsonProperty("total_tax_set")]
-    public PriceSet TotalTaxSet { get; set; }
+    public PriceSet? TotalTaxSet { get; set; }
 
     /// <summary>
     /// Indicates whether taxes on an order are estimated. Will be set to false when taxes on an order are finalized and aren't subject to any change.
@@ -441,7 +441,7 @@ public class Order : ShopifyObject
     /// The current subtotal price of the order in shop and presentment currencies. The amount values associated with this field reflect order edits, returns, and refunds.
     /// </summary>
     [JsonProperty("current_subtotal_price_set")]
-    public PriceSet CurrentSubtotalPriceSet { get; set; }
+    public PriceSet? CurrentSubtotalPriceSet { get; set; }
         
     /// <summary>
     /// The current total discounts on the order in the shop currency. The value of this field reflects order edits, returns, and refunds.
@@ -453,7 +453,7 @@ public class Order : ShopifyObject
     /// The current total discounts on the order in shop and presentment currencies. The amount values associated with this field reflect order edits, returns, and refunds.
     /// </summary>
     [JsonProperty("current_total_discounts_set")]
-    public PriceSet CurrentTotalDiscountsSet { get; set; }
+    public PriceSet? CurrentTotalDiscountsSet { get; set; }
         
     /// <summary>
     /// The current total price of the order in the shop currency. The value of this field reflects order edits, returns, and refunds.
@@ -465,7 +465,7 @@ public class Order : ShopifyObject
     /// The current total price of the order in shop and presentment currencies. The amount values associated with this field reflect order edits, returns, and refunds.
     /// </summary>
     [JsonProperty("current_total_price_set")]
-    public PriceSet CurrentTotalPriceSet { get; set; }
+    public PriceSet? CurrentTotalPriceSet { get; set; }
         
     /// <summary>
     /// The current total taxes charged on the order in the shop currency. The value of this field reflects order edits, returns, or refunds.
@@ -477,31 +477,31 @@ public class Order : ShopifyObject
     /// The current total taxes charged on the order in shop and presentment currencies. The amount values associated with this field reflect order edits, returns, and refunds.
     /// </summary>
     [JsonProperty("current_total_tax_set")]
-    public PriceSet CurrentTotalTaxSet { get; set; }
+    public PriceSet? CurrentTotalTaxSet { get; set; }
         
     /// <summary>
     /// The terms and conditions under which a payment should be processed.
     /// </summary>
     [JsonProperty("payment_terms")]
-    public PaymentTerms PaymentTerms { get; set; }
+    public PaymentTerms? PaymentTerms { get; set; }
 
     /// <summary>
     /// The current total additional fees on the order in shop and presentment currencies. The amount values associated with this field reflect order edits, returns, and refunds.
     /// </summary>
     [JsonProperty("current_total_additional_fees_set")]
-    public PriceSet CurrentTotalAdditionalFeesSet { get; set; }
+    public PriceSet? CurrentTotalAdditionalFeesSet { get; set; }
 
     /// <summary>
     /// The original total additional fees on the order in shop and presentment currencies.
     /// </summary>
     [JsonProperty("original_total_additional_fees_set")]
-    public PriceSet OriginalTotalAdditionalFeesSet { get; set; }
+    public PriceSet? OriginalTotalAdditionalFeesSet { get; set; }
 
     /// <summary>
     /// The purchase order number associated to this order
     /// </summary>
     [JsonProperty("po_number")]
-    public string PoNumber { get; set; }
+    public string? PoNumber { get; set; }
 
     /// <summary>
     /// Whether this order was exempt from taxes.
@@ -510,5 +510,5 @@ public class Order : ShopifyObject
     public bool? TaxExempt { get; set; }
 
     [JsonProperty("company")]
-    public OrderCompany Company { get; set; }
+    public OrderCompany? Company { get; set; }
 }

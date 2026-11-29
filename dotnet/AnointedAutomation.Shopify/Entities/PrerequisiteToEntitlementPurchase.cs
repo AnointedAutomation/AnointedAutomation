@@ -8,5 +8,5 @@ namespace AnointedAutomation.Shopify;
 public class PrerequisiteToEntitlementPurchase
 {
     [JsonProperty("prerequisite_amount")]
-    public string PrerequisiteAmount { get; set; }
+    public string? PrerequisiteAmount { get; set; }
 }

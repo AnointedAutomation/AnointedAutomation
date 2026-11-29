@@ -39,7 +39,7 @@ public class OrderEdit : ShopifyObject
     /// The text of an optional note that a shop owner can attach to the order.
     /// </summary>
     [JsonProperty("staff_note")]
-    public string StaffNote { get; set; }
+    public string? StaffNote { get; set; }
 
     /// <summary>
     /// The unique numerical identifier of the user that made this edit
@@ -51,5 +51,5 @@ public class OrderEdit : ShopifyObject
     /// Changes to line items
     /// </summary>
     [JsonProperty("line_items")]
-    public OrderEditLineItems LineItems { get; set; }
+    public OrderEditLineItems? LineItems { get; set; }
 }

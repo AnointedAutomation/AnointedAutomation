@@ -15,7 +15,7 @@ public class ArticleImage
     /// A base64 image string only used when creating an image. It will be converted to the <see cref="Src"/> property.
     /// </summary>
     [JsonProperty("attachment")]
-    public string Attachment { get; set; }
+    public string? Attachment { get; set; }
 
     /// <summary>
     /// The date and time the image was created.
@@ -27,5 +27,5 @@ public class ArticleImage
     /// The image's src URL.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
 }

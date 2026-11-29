@@ -14,6 +14,6 @@ public class CancellationRequest
     /// An optional reason for the cancellation request.
     /// </summary>
     [JsonProperty("message")]
-    public string Message { get; set; }
+    public string? Message { get; set; }
 
 }

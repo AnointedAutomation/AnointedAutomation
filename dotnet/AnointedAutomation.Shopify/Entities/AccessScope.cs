@@ -14,5 +14,5 @@ public class AccessScope
     /// The scope's handle, such as "read_orders", "write_products", etc...
     /// </summary>
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 }

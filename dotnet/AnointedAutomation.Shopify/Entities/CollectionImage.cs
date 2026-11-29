@@ -12,19 +12,19 @@ public class CollectionImage
     /// An image attached to a collection returned as Base64-encoded binary data.
     /// </summary>
     [JsonProperty("attachment")]
-    public string Attachment { get; set; }
+    public string? Attachment { get; set; }
         
     /// <summary>
     /// The source URL that specifies the location of the image.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
         
     /// <summary>
     /// The alternative text that describes the collection image.
     /// </summary>
     [JsonProperty("alt")]
-    public string Alt { get; set; }
+    public string? Alt { get; set; }
         
     /// <summary>
     /// The time and date (ISO 8601 format) when the image was added to the collection.

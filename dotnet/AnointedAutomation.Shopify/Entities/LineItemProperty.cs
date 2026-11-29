@@ -14,11 +14,11 @@ public class LineItemProperty
     /// The name of the note attribute.
     /// </summary>
     [JsonProperty("name")]
-    public object Name { get; set; }
+    public object? Name { get; set; }
 
     /// <summary>
     /// The value of the note attribute.
     /// </summary>
     [JsonProperty("value")]
-    public object Value { get; set; }
+    public object? Value { get; set; }
 }

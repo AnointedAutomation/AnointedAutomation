@@ -16,20 +16,20 @@ public class CustomCollection : ShopifyObject
     /// The description of the Custom collection, complete with HTML markup. Many templates display this on their Custom collection page.
     /// </summary>
     [JsonProperty("body_html")]
-    public string BodyHtml { get; set; }
+    public string? BodyHtml { get; set; }
 
 
     /// <summary>
     /// A human-friendly unique string for the Custom collection automatically generated from its title. This is used in shop themes by the Liquid templating language to refer to the Custom collection. Limit of 255 characters.
     /// </summary>
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 
     /// <summary>
     /// The collection image.
     /// </summary>
     [JsonProperty("image")]
-    public CustomCollectionImage Image { get; set; }
+    public CustomCollectionImage? Image { get; set; }
 
     /// <summary>
     /// Whether the collection is published or not.
@@ -49,25 +49,25 @@ public class CustomCollection : ShopifyObject
     /// The sales channels in which the Custom collection is visible.
     /// </summary>
     [JsonProperty("published_scope")]
-    public string PublishedScope { get; set; }
+    public string? PublishedScope { get; set; }
 
     /// <summary>
     /// The order in which products in the Custom collection appear
     /// </summary>
     [JsonProperty("sort_order")]
-    public string SortOrder { get; set; }
+    public string? SortOrder { get; set; }
 
     /// <summary>
     /// The suffix of the template you are using. By default, the original template is called product.liquid, without any suffix. Any additional templates will be: product.suffix.liquid.
     /// </summary>
     [JsonProperty("template_suffix")]
-    public string TemplateSuffix { get; set; }
+    public string? TemplateSuffix { get; set; }
 
     /// <summary>
     /// The name of the Custom collection. Limit of 255 characters.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The date and time when the Custom collection was last modified. The API returns this value in ISO 8601 format.
@@ -80,13 +80,13 @@ public class CustomCollection : ShopifyObject
     /// The collection of collects associated to this custom collection
     /// </summary>
     [JsonProperty("collects")]
-    public IEnumerable<Collect> Collects { get; set; }
+    public IEnumerable<Collect>? Collects { get; set; }
 
     /// <summary>
     /// Additional metadata about the <see cref="CustomCollection"/>. Note: This is not naturally returned with a <see cref="CustomCollection"/> response, as
-    /// Shopify will not return <see cref="CustomCollection"/> metafields unless specified. Instead, you need to query metafields with <see cref="MetaFieldService"/>. 
-    /// Uses include: Creating, updating, & deserializing webhook bodies that include them.
+    /// Shopify will not return <see cref="CustomCollection"/> metafields unless specified. Instead, you need to query metafields through the Shopify metafields API. 
+    /// Uses include: Creating, updating, and deserializing webhook bodies that include them.
     /// </summary>
     [JsonProperty("metafields")]
-    public IEnumerable<MetaField> Metafields { get; set; }
+    public IEnumerable<MetaField>? Metafields { get; set; }
 }

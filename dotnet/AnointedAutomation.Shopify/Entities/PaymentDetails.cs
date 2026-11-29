@@ -8,25 +8,25 @@ namespace AnointedAutomation.Shopify;
 public class PaymentDetails
 {
     [JsonProperty("avs_result_code")]
-    public string AvsResultCode { get; set; }
+    public string? AvsResultCode { get; set; }
 
     [JsonProperty("credit_card_bin")]
-    public string CreditCardBin { get; set; }
+    public string? CreditCardBin { get; set; }
 
     [JsonProperty("cvv_result_code")]
-    public string CvvResultCode { get; set; }
+    public string? CvvResultCode { get; set; }
 
     [JsonProperty("credit_card_number")]
-    public string CreditCardNumber { get; set; }
+    public string? CreditCardNumber { get; set; }
 
     [JsonProperty("credit_card_company")]
-    public string CreditCardCompany { get; set; }
+    public string? CreditCardCompany { get; set; }
 
     [JsonProperty("credit_card_name")]
-    public string CreditCardName { get; set; }
+    public string? CreditCardName { get; set; }
 
     [JsonProperty("credit_card_wallet")]
-    public string CreditCardWallet { get; set; }
+    public string? CreditCardWallet { get; set; }
 
     [JsonProperty("credit_card_expiration_month")]
     public int? CreditCardExpirationMonth { get; set; }
@@ -38,11 +38,11 @@ public class PaymentDetails
     /// The name of the payment method used by the buyer to complete the order transaction.
     /// </summary>
     [JsonProperty("payment_method_name")]
-    public string PaymentMethodName { get; set; }
+    public string? PaymentMethodName { get; set; }
 
     /// <summary>
     /// Details for payment methods that require additional buyer action to complete the order transaction.
     /// </summary>
     [JsonProperty("buyer_action_info")]
-    public object BuyerActionInfo { get; set; }
+    public object? BuyerActionInfo { get; set; }
 }
