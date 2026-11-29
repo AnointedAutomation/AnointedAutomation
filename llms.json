@@ -639,11 +639,11 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Shopify/README.md",
       "dependencies": {
         "nuget": [
-          "Newtonsoft.Json 13.0.4",
-          "Microsoft.Extensions.Logging.Abstractions 10.0.0"
+          "Newtonsoft.Json 13.0.4"
         ],
         "anointed": [
-          "AnointedAutomation.Serialization"
+          "AnointedAutomation.Serialization",
+          "AnointedAutomation.Logging"
         ]
       },
       "keyNamespaces": [

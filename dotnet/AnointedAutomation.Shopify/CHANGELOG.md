@@ -2,6 +2,11 @@
 
 ## 3.0.0 (breaking)
 
+Logging (#591): the package logs only through `AnointedAutomation.Logging` (`LogMessage`), never `Microsoft.Extensions.Logging`. It no longer references `Microsoft.Extensions.Logging.Abstractions`.
+
+- `ShopifyGraphQlClient(HttpClient, IShopifyStoreContext[, options])`, `ShopifyBulkOperationRunner(ShopifyGraphQlClient, HttpClient[, options])` and `ShopifyWebhookRegistrar(ShopifyGraphQlClient)` no longer take an `ILogger`. Drop that argument.
+- Every log line is now a `LogMessage` at the same level (Information, Warning, Error, Critical) with the full exception; route them by subscribing to `LogMessage.LogAdded`. No token or key is logged.
+
 Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
 
 - Entities (`Order`, `Customer`, `Product`, `Address`, every REST object): each scalar and reference property that Shopify may omit or null is now nullable (`string?`, a nested entity `T?`). Collections the constructor fills stay non-null. Read nested objects with a null check or `?.`.

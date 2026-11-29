@@ -19,7 +19,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Shopify.Bulk
 {
@@ -77,22 +77,20 @@ namespace AnointedAutomation.Shopify.Bulk
 
         private readonly ShopifyGraphQlClient _client;
         private readonly HttpClient _http;
-        private readonly ILogger _logger;
         private readonly ShopifyBulkOperationRunnerOptions _options;
 
         /// <summary>Create a runner with <see cref="ShopifyBulkOperationRunnerOptions.Standard"/>.</summary>
-        public ShopifyBulkOperationRunner(ShopifyGraphQlClient client, HttpClient http, ILogger logger)
-            : this(client, http, logger, ShopifyBulkOperationRunnerOptions.Standard())
+        public ShopifyBulkOperationRunner(ShopifyGraphQlClient client, HttpClient http)
+            : this(client, http, ShopifyBulkOperationRunnerOptions.Standard())
         {
         }
 
         /// <summary>Create a runner. <paramref name="http"/> uploads the JSONL and downloads results (no Shopify token
         /// is sent on it: staged and result URLs are pre-signed).</summary>
-        public ShopifyBulkOperationRunner(ShopifyGraphQlClient client, HttpClient http, ILogger logger, ShopifyBulkOperationRunnerOptions options)
+        public ShopifyBulkOperationRunner(ShopifyGraphQlClient client, HttpClient http, ShopifyBulkOperationRunnerOptions options)
         {
             _client = client ?? throw new ArgumentNullException(nameof(client));
             _http = http ?? throw new ArgumentNullException(nameof(http));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
             _options = options ?? throw new ArgumentNullException(nameof(options));
             if (options.Delay == null || options.Clock == null)
             {
@@ -153,8 +151,8 @@ namespace AnointedAutomation.Shopify.Bulk
                         string body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                         HttpRequestException ex = new HttpRequestException("Staged upload of " + filename + " failed with HTTP "
                             + (int)response.StatusCode + ".", null, response.StatusCode);
-                        _logger.LogError(ex, "Shopify staged upload of {Filename} failed (HTTP {Status}): {Snippet}",
-                            filename, (int)response.StatusCode, ShopifyGraphQlClient.Snippet(body));
+                        LogMessage.Error("Shopify staged upload of " + filename + " failed (HTTP " + (int)response.StatusCode + "): "
+                            + ShopifyGraphQlClient.Snippet(body), ex);
                         throw ex;
                     }
                 }
@@ -253,8 +251,7 @@ namespace AnointedAutomation.Shopify.Bulk
                     {
                         if (!state.IsCompleted)
                         {
-                            _logger.LogWarning("Shopify bulk operation {OperationId} ended {Status} (errorCode {ErrorCode}, {Objects} objects)",
-                                state.Id, state.Status, state.ErrorCode, state.ObjectCount);
+                            LogMessage.Warning($"Shopify bulk operation {state.Id} ended {state.Status} (errorCode {state.ErrorCode}, {state.ObjectCount} objects)");
                         }
                         return state;
                     }
@@ -265,19 +262,18 @@ namespace AnointedAutomation.Shopify.Bulk
                 }
                 catch (ShopifyGraphQlException ex) when (IsPermanent(ex))
                 {
-                    _logger.LogError(ex, "Shopify bulk operation {OperationId} poll failed permanently (HTTP {Status}): {Reason}",
-                        id, ex.StatusCode, ex.Reason);
+                    LogMessage.Error($"Shopify bulk operation {id} poll failed permanently (HTTP {ex.StatusCode}): {ex.Reason}", ex);
                     throw;
                 }
                 catch (Exception ex) when (ex is ShopifyGraphQlException || ex is InvalidOperationException)
                 {
                     lastProblem = ex;
-                    _logger.LogWarning(ex, "Shopify bulk operation {OperationId} poll failed; re-polling", id);
+                    LogMessage.Warning($"Shopify bulk operation {id} poll failed; re-polling", ex);
                 }
                 if (_options.Clock.GetUtcNow() > deadline)
                 {
                     TimeoutException timeout = new TimeoutException("Bulk operation " + id + " did not end within " + _options.MaxWait + ".", lastProblem);
-                    _logger.LogError(timeout, "Shopify bulk operation {OperationId} gave up waiting after {MaxWait}", id, _options.MaxWait);
+                    LogMessage.Error($"Shopify bulk operation {id} gave up waiting after {_options.MaxWait}", timeout);
                     throw timeout;
                 }
             }
@@ -304,8 +300,7 @@ namespace AnointedAutomation.Shopify.Bulk
                 {
                     HttpRequestException ex = new HttpRequestException("Bulk result download failed with HTTP " + (int)response.StatusCode + ".",
                         null, response.StatusCode);
-                    _logger.LogError(ex, "Shopify bulk operation {OperationId} result download failed (HTTP {Status})",
-                        operation.Id, (int)response.StatusCode);
+                    LogMessage.Error($"Shopify bulk operation {operation.Id} result download failed (HTTP {(int)response.StatusCode})", ex);
                     throw ex;
                 }
                 using (Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
@@ -362,25 +357,25 @@ namespace AnointedAutomation.Shopify.Bulk
                     ShopifyBulkOperation? op = payload.TryGetProperty("bulkOperation", out JsonElement o) ? ShopifyBulkOperation.Read(o) : null;
                     if (op == null)
                     {
-                        _logger.LogError("Shopify {Field} returned no bulk operation (HTTP {Status})", field, response.StatusCode);
+                        LogMessage.Error($"Shopify {field} returned no bulk operation (HTTP {response.StatusCode})");
                         throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed,
                             field + " returned no bulk operation", null);
                     }
-                    _logger.LogInformation("Shopify bulk {Type} {OperationId} started", type, op.Id);
+                    LogMessage.Info($"Shopify bulk {type} {op.Id} started");
                     return op;
                 }
                 if (!IsAlreadyRunning(payload))
                 {
-                    _logger.LogError("Shopify {Field} refused (HTTP {Status}): {Error}", field, response.StatusCode, error);
+                    LogMessage.Error($"Shopify {field} refused (HTTP {response.StatusCode}): {error}");
                     throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, error, null);
                 }
                 if (_options.Clock.GetUtcNow() > deadline)
                 {
                     TimeoutException timeout = new TimeoutException("The shop's bulk " + type + " slot stayed busy for " + _options.MaxWait + ": " + error);
-                    _logger.LogError(timeout, "Shopify {Field} gave up waiting for a free slot", field);
+                    LogMessage.Error($"Shopify {field} gave up waiting for a free slot", timeout);
                     throw timeout;
                 }
-                _logger.LogWarning("Shopify {Field}: another bulk {Type} is running, retrying the start ({Error})", field, type, error);
+                LogMessage.Warning($"Shopify {field}: another bulk {type} is running, retrying the start ({error})");
                 await _options.Delay(wait, ct).ConfigureAwait(false);
                 wait = Next(wait);
             }
@@ -414,7 +409,7 @@ namespace AnointedAutomation.Shopify.Bulk
             }
             catch (JsonException ex)
             {
-                _logger.LogError(ex, "Shopify bulk operation {OperationId} result line {Line} is not JSON", operationId, lineNumber);
+                LogMessage.Error($"Shopify bulk operation {operationId} result line {lineNumber} is not JSON", ex);
                 throw;
             }
         }

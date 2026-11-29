@@ -12,7 +12,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Shopify.Webhooks
 {
@@ -60,13 +60,11 @@ namespace AnointedAutomation.Shopify.Webhooks
             "mutation WebhookSubscriptionDelete($id: ID!) { webhookSubscriptionDelete(id: $id) { deletedWebhookSubscriptionId userErrors { field message } } }";
 
         private readonly ShopifyGraphQlClient _client;
-        private readonly ILogger _logger;
 
         /// <summary>Create a registrar.</summary>
-        public ShopifyWebhookRegistrar(ShopifyGraphQlClient client, ILogger logger)
+        public ShopifyWebhookRegistrar(ShopifyGraphQlClient client)
         {
             _client = client ?? throw new ArgumentNullException(nameof(client));
-            _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         }
 
         /// <summary>Every subscription on the shop.</summary>
@@ -192,7 +190,7 @@ namespace AnointedAutomation.Shopify.Webhooks
                 }
                 catch (ShopifyGraphQlException ex)
                 {
-                    _logger.LogError(ex, "Shopify webhook create {Topic} -> {Uri} failed ({Outcome}): {Reason}", t.Topic, t.Uri, ex.Outcome, ex.Message);
+                    LogMessage.Error($"Shopify webhook create {t.Topic} -> {t.Uri} failed ({ex.Outcome}): {ex.Message}", ex);
                     outcomes.Add(new ShopifyWebhookOutcome(t.Topic, t.Uri, ShopifyWebhookChange.Failed, null, ex.Message));
                 }
             }
@@ -205,8 +203,7 @@ namespace AnointedAutomation.Shopify.Webhooks
                 }
                 catch (ShopifyGraphQlException ex)
                 {
-                    _logger.LogError(ex, "Shopify webhook delete {SubscriptionId} ({Topic} -> {Uri}) failed ({Outcome}): {Reason}",
-                        s.Id, s.Topic, s.Uri, ex.Outcome, ex.Message);
+                    LogMessage.Error($"Shopify webhook delete {s.Id} ({s.Topic} -> {s.Uri}) failed ({ex.Outcome}): {ex.Message}", ex);
                     outcomes.Add(new ShopifyWebhookOutcome(s.Topic, s.Uri, ShopifyWebhookChange.Failed, s.Id, ex.Message));
                 }
             }

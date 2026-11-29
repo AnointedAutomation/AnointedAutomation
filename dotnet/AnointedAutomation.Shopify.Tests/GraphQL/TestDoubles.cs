@@ -8,7 +8,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Shopify.Tests.GraphQL
 {
@@ -59,15 +59,6 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         public Task<string> GetAccessTokenAsync(CancellationToken cancellationToken) => Task.FromResult(Token);
     }
 
-    internal sealed class ListLogger : ILogger
-    {
-        public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = new List<(LogLevel, string, Exception?)>();
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-        public bool IsEnabled(LogLevel logLevel) => true;
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
-            Entries.Add((logLevel, formatter(state, exception), exception));
-    }
-
     internal sealed class FixedClock : TimeProvider
     {
         public DateTimeOffset Now { get; set; } = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
@@ -88,14 +79,19 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
     {
         public FakeHandler Handler { get; } = new FakeHandler();
         public FakeStore Store { get; } = new FakeStore();
-        public ListLogger Logger { get; } = new ListLogger();
+        /// <summary>Captures every LogMessage raised in this test's async flow (the harness is built inside the test).</summary>
+        public LogStoreCapture Logger { get; } = LogStoreCapture.Start();
+
+        public static bool AtLeastWarning(LogMessage log) => log.messageType == MessageType.Warning || AtLeastError(log);
+
+        public static bool AtLeastError(LogMessage log) => log.messageType == MessageType.Error || log.messageType == MessageType.Critical;
         public FixedClock Clock { get; } = new FixedClock();
         public List<TimeSpan> Delays { get; } = new List<TimeSpan>();
         public RecordingScheduler Scheduler { get; } = new RecordingScheduler();
         public ShopifyCostBucket Bucket { get; } = new ShopifyCostBucket();
         public ShopifyRetryPolicy Policy { get; set; } = new ShopifyRetryPolicy(3, 2, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
 
-        public ShopifyGraphQlClient Client() => new ShopifyGraphQlClient(new HttpClient(Handler), Store, Logger, new ShopifyGraphQlClientOptions
+        public ShopifyGraphQlClient Client() => new ShopifyGraphQlClient(new HttpClient(Handler), Store, new ShopifyGraphQlClientOptions
         {
             RetryPolicy = Policy,
             CostBucket = Bucket,

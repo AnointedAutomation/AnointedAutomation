@@ -15,7 +15,7 @@ long? id = customer.Id;
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `Newtonsoft.Json`, `Microsoft.Extensions.Logging.Abstractions`, `AnointedAutomation.Serialization`
+- Dependencies: `Newtonsoft.Json`, `AnointedAutomation.Serialization`, `AnointedAutomation.Logging` (every log goes through `LogMessage`; subscribe to `LogMessage.LogAdded` to route them)
 - Namespace: `AnointedAutomation.Shopify` (converters in `AnointedAutomation.Shopify.Converters`)
 
 ## GraphQL client (`AnointedAutomation.Shopify.GraphQL`)
@@ -25,7 +25,7 @@ A transport-neutral Admin GraphQL client over your own `HttpClient`. Tenancy and
 ```csharp
 using AnointedAutomation.Shopify.GraphQL;
 
-ShopifyGraphQlClient client = new ShopifyGraphQlClient(httpClient, storeContext, logger);
+ShopifyGraphQlClient client = new ShopifyGraphQlClient(httpClient, storeContext);
 ShopifyGraphQlResponse shop = await client.QueryAsync(new ShopifyGraphQlRequest("query Shop { shop { name } }", null), ct);
 
 await foreach (JsonElement order in ShopifyPager.EnumerateNodesAsync(client,
@@ -44,7 +44,7 @@ await foreach (JsonElement order in ShopifyPager.EnumerateNodesAsync(client,
 ## Bulk operations (`AnointedAutomation.Shopify.Bulk`)
 
 ```csharp
-ShopifyBulkOperationRunner bulk = new ShopifyBulkOperationRunner(client, plainHttpClient, logger);
+ShopifyBulkOperationRunner bulk = new ShopifyBulkOperationRunner(client, plainHttpClient);
 ShopifyBulkOperation op = await bulk.RunQueryAsync("{ products { edges { node { id title } } } }", ct);
 await foreach (JsonElement line in bulk.ReadResultsAsync(op, ct)) { }        // streamed, never loaded whole
 
