@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Objects.API.Tests
@@ -32,6 +33,32 @@ namespace AnointedAutomation.Objects.API.Tests
 
             Assert.False(result.HasData);
             Assert.Single(result.TransportErrors);
+        }
+
+        [Fact]
+        public void Read_NotJsonBody_LogsAWarningWithoutTheBody()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                GraphQlEnvelope.Read("<html>502 Bad Gateway</html>");
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.NotNull(log.exceptionType);
+                Assert.Contains("not valid JSON", log.message);
+                Assert.DoesNotContain("502 Bad Gateway", log.message.Split('\n')[0]);
+            }
+        }
+
+        [Fact]
+        public void ExtensionsCode_UnparseableText_LogsAWarningAndReturnsNull()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                Assert.Null(GraphQlEnvelope.ExtensionsCode("{not json"));
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.NotNull(log.exceptionType);
+            }
         }
 
         [Fact]

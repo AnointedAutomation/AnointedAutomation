@@ -1825,5 +1825,18 @@ namespace AnointedAutomation.Repository.MySql.Tests
             Assert.Equal("(no connection string)", MySqlHelper.DescribeTarget(null));
             Assert.Equal("(unparseable connection string)", MySqlHelper.DescribeTarget("no-equals-sign"));
         }
+
+        [Fact]
+        public void DescribeTarget_Unparseable_LogsAWarningWithoutTheConnectionString()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                MySqlHelper.DescribeTarget("secret-no-equals-sign");
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.NotNull(log.exceptionType);
+                Assert.DoesNotContain("secret-no-equals-sign", log.message.Split('\n')[0]);
+            }
+        }
     }
 }

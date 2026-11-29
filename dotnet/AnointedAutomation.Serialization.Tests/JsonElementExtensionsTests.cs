@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Serialization.Json;
 using Xunit;
 
@@ -394,6 +395,19 @@ namespace AnointedAutomation.Serialization.Tests
         }
 
         // ---------------- ResponseJson
+
+        [Fact]
+        public void ResponseJson_TryParse_NotJson_LogsAWarningWithoutTheBody()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                Assert.Null(ResponseJson.TryParse("Service Unavailable"));
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.Equal(typeof(JsonException).FullName, log.exceptionType);
+                Assert.DoesNotContain("Service Unavailable", log.message.Split('\n')[0]);
+            }
+        }
 
         [Fact]
         public void ResponseJson_Parses()

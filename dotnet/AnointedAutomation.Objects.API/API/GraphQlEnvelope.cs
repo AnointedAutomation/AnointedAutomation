@@ -212,7 +212,7 @@ namespace AnointedAutomation.Objects.API
         /// <summary>extensions.code from a raw extensions object, or null.</summary>
         /// <param name="extensions">Raw JSON of the extensions object, or null.</param>
         /// <returns>The code, or null.</returns>
-        private static string ExtensionsCode(string extensions)
+        internal static string ExtensionsCode(string extensions)
         {
             if (string.IsNullOrEmpty(extensions))
             {

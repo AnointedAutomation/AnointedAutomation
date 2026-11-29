@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO.Owin;
 using Microsoft.Owin;
 using System;
@@ -161,7 +162,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             string token = ValidToken();
             HandlerFails = true;
+            LogStoreCapture logs = LogStoreCapture.Start();
             Assert.Equal(500, await PostAsync(token));
+            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message.Contains("handler failed", StringComparison.Ordinal));
             HandlerFails = false;
             Assert.Equal(200, await PostAsync(token));
             Assert.Single(_calls);
@@ -171,8 +174,10 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public async Task KeysUnavailable_500()
         {
             _configuration.Fail = true;
+            LogStoreCapture logs = LogStoreCapture.Start();
             Assert.Equal(500, await PostAsync(ValidToken()));
             Assert.Empty(_calls);
+            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message.Contains("could not be validated", StringComparison.Ordinal));
         }
 
         [Fact]
