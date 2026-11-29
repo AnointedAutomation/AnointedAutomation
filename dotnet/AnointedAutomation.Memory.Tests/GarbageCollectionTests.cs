@@ -32,7 +32,7 @@ namespace AnointedAutomation.Memory.Tests
         {
             // Arrange
             var gc = new GarbageCollection();
-            object state = null;
+            object? state = null;
 
             // Act & Assert
             var exception = Record.Exception(() => gc.PerformGarbageCollection(state));
@@ -62,7 +62,7 @@ namespace AnointedAutomation.Memory.Tests
         {
             // Arrange
             var gc = new GarbageCollection();
-            object state = null;
+            object? state = null;
 
             // Act & Assert
             var exception1 = Record.Exception(() => gc.PerformGarbageCollection(state));
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Memory.Tests
         {
             // Arrange
             var gc = new GarbageCollection();
-            object state = null;
+            object? state = null;
 
             // Get initial GC collection counts for all generations
             int gen0Before = GC.CollectionCount(0);

@@ -119,7 +119,7 @@ PaymentProvider provider = PaymentProvider.Stripe;
 TransactionStatus status = TransactionStatus.Succeeded;
 ```
 
-### AnointedAutomation.Imaging 1.0.5
+### AnointedAutomation.Imaging 2.0.0
 
 Turn a QrMatrix into SVG or PNG without System.Drawing or ImageSharp. Renders QR codes from AnointedAutomation.Algorithms to SVG and PNG using only the .NET base class library, with no third party image dependency.
 
@@ -204,7 +204,7 @@ using AnointedAutomation.Mathematics;
 EpistemicLedger ledger = new EpistemicLedger(UniversalLaws.All);
 ```
 
-### AnointedAutomation.Memory 1.0.8
+### AnointedAutomation.Memory 2.0.0
 
 Force a full GC and memory trim after a large batch job. On demand garbage collection helper that forces a full collection and tries to return unused memory to the operating system.
 
@@ -361,7 +361,7 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 1.0.2
+### AnointedAutomation.Serialization 2.0.0
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 

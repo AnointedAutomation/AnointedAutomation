@@ -29,7 +29,7 @@ namespace AnointedAutomation.Serialization.Json
         /// Parse a response body, or return null when it is missing, blank, or not JSON at all.
         /// The caller owns the returned document.
         /// </summary>
-        public static JsonDocument TryParse(string body)
+        public static JsonDocument? TryParse(string? body)
         {
             if (string.IsNullOrWhiteSpace(body))
             {
@@ -64,9 +64,9 @@ namespace AnointedAutomation.Serialization.Json
         /// True when the body is not JSON, i.e. an upstream error page/plain-text failure rather than
         /// a payload worth inspecting. Convenience for the common "log it and move on" branch.
         /// </summary>
-        public static bool IsNotJson(string body)
+        public static bool IsNotJson(string? body)
         {
-            using JsonDocument parsed = TryParse(body);
+            using JsonDocument? parsed = TryParse(body);
             return parsed is null;
         }
     }

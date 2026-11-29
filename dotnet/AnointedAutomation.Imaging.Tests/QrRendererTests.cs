@@ -67,7 +67,10 @@ namespace AnointedAutomation.Imaging.Tests
         [Fact]
         public void ToPng_NullMatrix_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => QrRenderer.ToPng(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullMatrix = null;
+            Assert.Throws<ArgumentNullException>(() => QrRenderer.ToPng(nullMatrix));
         }
 
         [Fact]

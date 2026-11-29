@@ -275,7 +275,7 @@
     },
     {
       "id": "AnointedAutomation.Imaging",
-      "version": "1.0.5",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "Renders QR codes from AnointedAutomation.Algorithms to SVG and PNG using only the .NET base class library, with no third party image dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Imaging",
@@ -383,7 +383,7 @@
     },
     {
       "id": "AnointedAutomation.Memory",
-      "version": "1.0.8",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "On demand garbage collection helper that forces a full collection and tries to return unused memory to the operating system.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Memory",
@@ -602,7 +602,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "1.0.2",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",

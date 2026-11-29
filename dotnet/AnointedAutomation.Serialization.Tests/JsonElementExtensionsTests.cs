@@ -57,7 +57,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("true", null)]
         [InlineData("null", null)]
         [InlineData("{}", null)]
-        public void GetStringOrNull(string json, string expected)
+        public void GetStringOrNull(string json, string? expected)
         {
             Assert.Equal(expected, V(json).GetStringOrNull("v"));
             Assert.Equal(expected ?? string.Empty, V(json).GetStringOrEmpty("v"));
@@ -70,7 +70,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("\" a \"", " a ", " a ", "a")]
         [InlineData("\"\"", null, null, null)]
         [InlineData("2", null, null, null)]
-        public void EmptyBlankTrimmedVariants(string json, string nonEmpty, string nonBlank, string trimmed)
+        public void EmptyBlankTrimmedVariants(string json, string? nonEmpty, string? nonBlank, string? trimmed)
         {
             Assert.Equal(nonEmpty, V(json).GetNonEmptyStringOrNull("v"));
             Assert.Equal(nonBlank, V(json).GetNonBlankStringOrNull("v"));
@@ -85,7 +85,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("true", null)]
         [InlineData("null", null)]
         [InlineData("[1]", null)]
-        public void GetStringOrNumberStringOrNull(string json, string expected)
+        public void GetStringOrNumberStringOrNull(string json, string? expected)
         {
             Assert.Equal(expected, V(json).GetStringOrNumberStringOrNull("v"));
             Assert.Equal(expected ?? string.Empty, V(json).GetStringOrNumberStringOrEmpty("v"));
@@ -96,7 +96,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("\" 1.5 \"", " 1.5 ")]
         [InlineData("-84.3", "-84.3")]
         [InlineData("true", null)]
-        public void GetNonBlankStringOrNumberStringOrNull(string json, string expected) =>
+        public void GetNonBlankStringOrNumberStringOrNull(string json, string? expected) =>
             Assert.Equal(expected, V(json).GetNonBlankStringOrNumberStringOrNull("v"));
 
         [Theory]
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("{\"a\":1}", "{\"a\":1}")]
         [InlineData("[1,2]", "[1,2]")]
         [InlineData("null", null)]
-        public void GetStringOrRawTextOrNull(string json, string expected) =>
+        public void GetStringOrRawTextOrNull(string json, string? expected) =>
             Assert.Equal(expected, V(json).GetStringOrRawTextOrNull("v"));
 
         [Theory]
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("null", null)]
         [InlineData("{}", null)]
         [InlineData("[]", null)]
-        public void GetScalarTextOrNull(string json, string expected) =>
+        public void GetScalarTextOrNull(string json, string? expected) =>
             Assert.Equal(expected, V(json).GetScalarTextOrNull("v"));
 
         [Theory]
@@ -152,7 +152,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("5", "5", "5", "5")]
         [InlineData("true", "true", "True", "true")]
         [InlineData("null", null, "", null)]
-        public void ValueLevelStrings(string json, string rawOrNull, string toStr, string rawText)
+        public void ValueLevelStrings(string json, string? rawOrNull, string toStr, string? rawText)
         {
             JsonElement v = V(json).GetElementOrDefault("v");
             Assert.Equal(rawOrNull, v.AsStringOrRawTextOrNull());
@@ -305,7 +305,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("\" \"", null, null, null)]
         [InlineData("1e400", null, null, null)]
         [InlineData("true", null, null, null)]
-        public void Decimals(string json, string strict, string number, string any)
+        public void Decimals(string json, string? strict, string? number, string? any)
         {
             JsonElement e = V(json);
             Assert.Equal(strict == null ? (decimal?)null : decimal.Parse(strict, CultureInfo.InvariantCulture), e.GetDecimalOrNull("v"));
@@ -321,7 +321,7 @@ namespace AnointedAutomation.Serialization.Tests
         [InlineData("\"2026-01-02\"", "2026-01-02T00:00:00")]
         [InlineData("\"garbage\"", null)]
         [InlineData("1700000000", null)]
-        public void UtcDate(string json, string expected)
+        public void UtcDate(string json, string? expected)
         {
             DateTime? d = V(json).GetUtcDateTimeOrNull("v");
             if (expected == null)
@@ -330,8 +330,9 @@ namespace AnointedAutomation.Serialization.Tests
                 return;
             }
 
-            Assert.Equal(DateTimeKind.Utc, d.Value.Kind);
-            Assert.Equal(DateTime.Parse(expected, CultureInfo.InvariantCulture), d.Value);
+            DateTime actual = Assert.NotNull(d);
+            Assert.Equal(DateTimeKind.Utc, actual.Kind);
+            Assert.Equal(DateTime.Parse(expected, CultureInfo.InvariantCulture), actual);
         }
 
         [Fact]
@@ -339,11 +340,11 @@ namespace AnointedAutomation.Serialization.Tests
         {
             DateTime? fromSecs = P("{\"created\":1700000000,\"created_at\":\"2020-01-01T00:00:00Z\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
             Assert.Equal(new DateTime(2023, 11, 14, 22, 13, 20, DateTimeKind.Utc), fromSecs);
-            Assert.Equal(DateTimeKind.Utc, fromSecs.Value.Kind);
+            Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromSecs).Kind);
 
             DateTime? fromIso = P("{\"created\":\"1700000000\",\"created_at\":\"2020-01-01T05:00:00+05:00\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at");
             Assert.Equal(new DateTime(2020, 1, 1, 0, 0, 0), fromIso);
-            Assert.Equal(DateTimeKind.Utc, fromIso.Value.Kind);
+            Assert.Equal(DateTimeKind.Utc, Assert.NotNull(fromIso).Kind);
 
             Assert.Null(P("{\"created\":1.5,\"created_at\":\"nope\"}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
             Assert.Null(P("{\"created\":99999999999999}").GetUnixSecondsOrIsoUtcOrNull("created", "created_at"));
@@ -400,8 +401,9 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Null(ResponseJson.TryParse(null));
             Assert.Null(ResponseJson.TryParse("   "));
             Assert.Null(ResponseJson.TryParse("Service Unavailable"));
-            using (JsonDocument d = ResponseJson.TryParse("{\"a\":1}"))
+            using (JsonDocument? d = ResponseJson.TryParse("{\"a\":1}"))
             {
+                Assert.NotNull(d);
                 Assert.Equal(1L, d.RootElement.GetInt64OrNull("a"));
             }
 
