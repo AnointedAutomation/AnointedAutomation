@@ -275,7 +275,7 @@ bool hasGoogle = user.SSO.Google != null;
 bool hasShopify = user.SSO.Shopify != null;
 ```
 
-### AnointedAutomation.Objects.API 1.3.3
+### AnointedAutomation.Objects.API 1.3.4
 
 Web host helpers: test-friendly IFormFile, the hybrid casing rule, GraphQL envelope parsing. ASP.NET Core helpers: an in memory IFormFile, a hybrid casing System.Text.Json naming convention, and a GraphQL response envelope reader.
 
@@ -318,7 +318,7 @@ int n = Roman.RomanToInteger("XLII");     // 42
 foreach (IEnumerable<int> batch in Enumerable.Range(1, 1000).ToChunks(250)) { }
 ```
 
-### AnointedAutomation.Repository.Mongo 3.4.1
+### AnointedAutomation.Repository.Mongo 3.4.2
 
 A thin, consistent Mongo layer: helper, repository base classes, casing and tolerant BSON maps. A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.
 
@@ -343,7 +343,7 @@ HybridCasing.Register("AnointedAutomation", Array.Empty<string>(),
 IMongoHelper mongo = new MongoHelper("mydb", connectionString);
 ```
 
-### AnointedAutomation.Repository.MySql 1.0.9
+### AnointedAutomation.Repository.MySql 1.1.0
 
 Generic EF Core repository for MySQL via Pomelo. A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.
 
