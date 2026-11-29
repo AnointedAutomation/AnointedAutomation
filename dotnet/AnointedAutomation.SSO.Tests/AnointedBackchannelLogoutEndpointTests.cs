@@ -43,7 +43,7 @@ namespace AnointedAutomation.SSO.Tests
             IHost host = new HostBuilder()
                 .ConfigureWebHost(web =>
                 {
-                    web.UseTestServer();
+                    web.UseTestServer(options => options.PreserveExecutionContext = true);
                     web.ConfigureServices(services =>
                     {
                         services.AddRouting();

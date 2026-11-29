@@ -188,7 +188,8 @@ namespace AnointedAutomation.Optimization.Logging
                     // Remove only the retired instance: a fresh State added for the key meanwhile stays.
                     if (_states.TryGetValue(key, out State? current) && current.Retired)
                     {
-                        _states.TryRemove(new KeyValuePair<string, State>(key, current));
+                        // ICollection.Remove(pair) removes only when the value is still this instance, atomically (TryRemove(pair) is .NET 5+ only).
+                        ((ICollection<KeyValuePair<string, State>>)_states).Remove(new KeyValuePair<string, State>(key, current));
                     }
                 }
             }

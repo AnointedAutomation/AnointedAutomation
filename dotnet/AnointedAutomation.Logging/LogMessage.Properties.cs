@@ -219,10 +219,10 @@ namespace AnointedAutomation.Optimization.Logging
                 case decimal number:
                     writer.WriteNumberValue(number);
                     break;
-                case double number when double.IsFinite(number):
+                case double number when !double.IsNaN(number) && !double.IsInfinity(number):
                     writer.WriteNumberValue(number);
                     break;
-                case float number when float.IsFinite(number):
+                case float number when !float.IsNaN(number) && !float.IsInfinity(number):
                     writer.WriteNumberValue(number);
                     break;
                 case DateTime date:
