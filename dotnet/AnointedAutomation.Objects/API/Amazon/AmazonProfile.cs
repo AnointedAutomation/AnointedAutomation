@@ -15,18 +15,18 @@ namespace AnointedAutomation.Objects.Amazon
     {
         /// <summary>Unique identifier for the customer's Amazon account (e.g. <c>amznl.account.K2LI23KL2LK2</c>).</summary>
         [JsonProperty("user_id")]
-        public string UserId { get; set; }
+        public string? UserId { get; set; }
 
         /// <summary>The customer's name.</summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
         /// <summary>The customer's email address.</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>The customer's postal code (<c>postal_code</c> scope).</summary>
         [JsonProperty("postal_code")]
-        public string PostalCode { get; set; }
+        public string? PostalCode { get; set; }
     }
 }

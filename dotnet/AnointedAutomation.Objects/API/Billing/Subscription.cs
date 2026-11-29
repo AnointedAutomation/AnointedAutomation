@@ -66,7 +66,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <param name="tip">Any additional tip amount.</param>
         /// <param name="typeOfSubscription">The type or tier of subscription.</param>
         /// <exception cref="System.ArgumentNullException">Thrown when required parameters are null.</exception>
-        public Subscription(Address billing, Address shipping, bool billedMonthly, bool billedYearly, string company, decimal donation, bool isRefund, bool isActive, bool isRecurring, Product item,
+        public Subscription(Address billing, Address? shipping, bool billedMonthly, bool billedYearly, string company, decimal donation, bool isRefund, bool isActive, bool isRecurring, Product item,
             PaymentType paymentType, Contact purchaser, System.DateTime renewalTime, string taxLocation, decimal taxPercentage, System.DateTime time, decimal tip, string typeOfSubscription)
         {
             AddressBilling = billing ?? throw new System.ArgumentNullException(nameof(billing));
@@ -149,7 +149,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the type or tier of subscription.
         /// </summary>
-        public string TypeOfSubscription
+        public string? TypeOfSubscription
         {
             get; set;
         }
@@ -243,7 +243,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the list of features included in this subscription tier.
         /// </summary>
-        public List<string> Features
+        public List<string>? Features
         {
             get; set;
         }
@@ -252,7 +252,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the provider's subscription ID.
         /// </summary>
-        public string ProviderSubscriptionId
+        public string? ProviderSubscriptionId
         {
             get; set;
         }

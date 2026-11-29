@@ -17,7 +17,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void FacebookUser_DeserializesGraphMe()
         {
-            FacebookUser u = JsonConvert.DeserializeObject<FacebookUser>(MeJson);
+            FacebookUser u = TestJson.Deserialize<FacebookUser>(MeJson);
             Assert.Equal("10221234567890", u.Id);
             Assert.Equal("Jane", u.FirstName);
             Assert.Equal("Doe", u.LastName);
@@ -25,8 +25,11 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal("AbXyBizToken123", u.TokenForBusiness);
             Assert.Equal(-4.5f, u.Timezone);
             Assert.True(u.Verified);
+            Assert.NotNull(u.AgeRange);
             Assert.Equal(21, u.AgeRange.Min);
             Assert.Null(u.AgeRange.Max);
+            Assert.NotNull(u.Picture);
+            Assert.NotNull(u.Picture.Data);
             Assert.Equal(200, u.Picture.Data.Height);
             Assert.False(u.Picture.Data.IsSilhouette);
             Assert.Equal("https://platform-lookaside.fbsbx.com/x.jpg", u.Picture.Data.Url);
@@ -35,16 +38,16 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void FacebookUser_SerializesSnakeCaseNames()
         {
-            JObject o = JObject.FromObject(JsonConvert.DeserializeObject<FacebookUser>(MeJson));
-            Assert.Equal("AbXyBizToken123", (string)o["token_for_business"]);
-            Assert.Equal("Jane", (string)o["first_name"]);
-            Assert.False((bool)o["picture"]["data"]["is_silhouette"]);
+            JObject o = JObject.FromObject(TestJson.Deserialize<FacebookUser>(MeJson));
+            Assert.Equal("AbXyBizToken123", o.Value<string>("token_for_business"));
+            Assert.Equal("Jane", o.Value<string>("first_name"));
+            Assert.False(o.SelectToken("picture.data.is_silhouette")?.Value<bool>());
         }
 
         [Fact]
         public void FacebookDebugTokenData_DeserializesAllFields()
         {
-            FacebookDebugTokenData d = JsonConvert.DeserializeObject<FacebookDebugTokenData>(DebugJson);
+            FacebookDebugTokenData d = TestJson.Deserialize<FacebookDebugTokenData>(DebugJson);
             Assert.Equal("138483919580948", d.AppId);
             Assert.Equal("USER", d.Type);
             Assert.Equal("Anointed", d.Application);
@@ -54,6 +57,7 @@ namespace AnointedAutomation.Objects.Tests
             Assert.True(d.IsValid);
             Assert.Equal(new[] { "email", "public_profile" }, d.Scopes);
             Assert.Equal("10221234567890", d.UserId);
+            Assert.NotNull(d.GranularScopes);
             Assert.Single(d.GranularScopes);
             Assert.Equal("pages_show_list", d.GranularScopes[0].Scope);
             Assert.Equal(new[] { "123", "456" }, d.GranularScopes[0].TargetIds);

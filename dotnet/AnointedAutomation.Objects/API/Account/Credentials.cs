@@ -34,18 +34,18 @@ namespace AnointedAutomation.Objects.Account
         /// <summary>
         /// Gets or sets the user's email address.
         /// </summary>
-        public string Email { get; set; }
+        public string? Email { get; set; }
         /// <summary>
         /// Gets or sets the Google authentication token.
         /// </summary>
-        public string GoogleToken { get; set; }
+        public string? GoogleToken { get; set; }
         /// <summary>
         /// Gets or sets the user's password.
         /// </summary>
-        public string Password { get; set; }
+        public string? Password { get; set; }
         /// <summary>
         /// Gets or sets the authentication token.
         /// </summary>
-        public string Token { get; set; }
+        public string? Token { get; set; }
     }
 }

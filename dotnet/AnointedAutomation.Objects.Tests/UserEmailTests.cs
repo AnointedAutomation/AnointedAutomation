@@ -30,11 +30,11 @@ namespace AnointedAutomation.Objects.Tests
             DateTime linked = new DateTime(2026, 10, 1, 13, 0, 0, DateTimeKind.Utc);
             UserEmail email = new UserEmail { Address = "a@example.com", ShopifyCustomerId = 7712345678901L, ShopifyLinkedAt = linked };
 
-            UserEmail back = JsonConvert.DeserializeObject<UserEmail>(JsonConvert.SerializeObject(email));
+            UserEmail back = TestJson.Deserialize<UserEmail>(JsonConvert.SerializeObject(email));
 
             Assert.Equal(7712345678901L, back.ShopifyCustomerId);
             Assert.Equal(linked, back.ShopifyLinkedAt);
-            Assert.Null(JsonConvert.DeserializeObject<UserEmail>("{\"Address\":\"a@example.com\"}").ShopifyCustomerId);
+            Assert.Null(TestJson.Deserialize<UserEmail>("{\"Address\":\"a@example.com\"}").ShopifyCustomerId);
         }
 
         [Fact]
@@ -87,9 +87,10 @@ namespace AnointedAutomation.Objects.Tests
             };
 
             string json = JsonConvert.SerializeObject(user);
-            User back = JsonConvert.DeserializeObject<User>(json);
+            User back = TestJson.Deserialize<User>(json);
 
             Assert.Equal("a@example.com", back.Email);
+            Assert.NotNull(back.Emails);
             Assert.Equal(2, back.Emails.Count);
             Assert.Equal("a@example.com", back.Emails[0].Address);
             Assert.True(back.Emails[0].Verified);
@@ -105,7 +106,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void User_WithoutEmails_DeserializesNull()
         {
-            User back = JsonConvert.DeserializeObject<User>("{\"Email\":\"a@example.com\"}");
+            User back = TestJson.Deserialize<User>("{\"Email\":\"a@example.com\"}");
             Assert.Null(back.Emails);
         }
     }

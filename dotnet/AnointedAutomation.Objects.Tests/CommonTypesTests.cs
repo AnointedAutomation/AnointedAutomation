@@ -28,7 +28,7 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Contains("\"Success\"", json);
             Assert.Contains("\"Error\"", json);
 
-            OperationResult back = JsonConvert.DeserializeObject<OperationResult>(json);
+            OperationResult back = TestJson.Deserialize<OperationResult>(json);
             Assert.False(back.Success);
             Assert.Equal("bad", back.Error);
         }
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Contains("\"Items\"", json);
             Assert.Contains("\"Comment\"", json);
 
-            BulkCallCreateRequest<string> back = JsonConvert.DeserializeObject<BulkCallCreateRequest<string>>(json);
+            BulkCallCreateRequest<string> back = TestJson.Deserialize<BulkCallCreateRequest<string>>(json);
             Assert.Equal(2, back.Items.Count);
             Assert.Equal("batch note", back.Comment);
         }

@@ -51,7 +51,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <returns>The validated code.</returns>
         /// <exception cref="System.ArgumentNullException">Thrown when currency is null.</exception>
         /// <exception cref="System.ArgumentException">Thrown when currency is not three uppercase ASCII letters.</exception>
-        public static string RequireCurrencyCode(string currency, string paramName)
+        public static string RequireCurrencyCode(string? currency, string paramName)
         {
             if (currency == null)
             {
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the currency code for the product's pricing.
         /// </summary>
-        public string Currency
+        public string? Currency
         {
             get; set;
         }
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the name of the product.
         /// </summary>
-        public string Name
+        public string? Name
         {
             get; set;
         }
@@ -118,7 +118,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the unique identifier for the product.
         /// </summary>
-        public string ProductId
+        public string? ProductId
         {
             get; set;
         }
@@ -144,6 +144,11 @@ namespace AnointedAutomation.Objects.Billing
 
             foreach (Sale sale in sales)
             {
+                if (sale.MenuItem == null)
+                {
+                    throw new System.ArgumentException("Every sale needs a MenuItem to be matched to a product.", nameof(sales));
+                }
+
                 if (quantities.ContainsKey(sale.MenuItem))
                 {
                     quantities[sale.MenuItem] += sale.quantitySold;
@@ -156,6 +161,11 @@ namespace AnointedAutomation.Objects.Billing
 
             foreach (Product product in products)
             {
+                if (product.Name == null)
+                {
+                    throw new System.ArgumentException("Every product needs a Name to be matched to its sales.", nameof(products));
+                }
+
                 if (quantities.TryGetValue(product.Name, out int soldQuantity))
                 {
                     product.quantitySold = soldQuantity;

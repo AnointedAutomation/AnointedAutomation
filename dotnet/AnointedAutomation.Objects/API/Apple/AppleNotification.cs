@@ -18,11 +18,11 @@ namespace AnointedAutomation.Objects.Apple
     {
         /// <summary>Issuer, always <c>https://appleid.apple.com</c>.</summary>
         [JsonProperty("iss")]
-        public string Iss { get; set; }
+        public string? Iss { get; set; }
 
         /// <summary>Audience: our App ID or Services ID.</summary>
         [JsonProperty("aud")]
-        public string Aud { get; set; }
+        public string? Aud { get; set; }
 
         /// <summary>Issued-at, epoch seconds.</summary>
         [JsonProperty("iat")]
@@ -30,14 +30,14 @@ namespace AnointedAutomation.Objects.Apple
 
         /// <summary>Unique token id, the dedup key for redeliveries.</summary>
         [JsonProperty("jti")]
-        public string Jti { get; set; }
+        public string? Jti { get; set; }
 
         /// <summary>The event, as the raw JSON string Apple sends.</summary>
         [JsonProperty("events")]
-        public string Events { get; set; }
+        public string? Events { get; set; }
 
         /// <summary>Parses <see cref="Events"/> into an <see cref="AppleNotificationEvent"/>; null when empty.</summary>
-        public AppleNotificationEvent ParseEvent()
+        public AppleNotificationEvent? ParseEvent()
         {
             if (string.IsNullOrWhiteSpace(Events))
             {
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Objects.Apple
 
         /// <summary>Apple's team-scoped user id, the same <c>sub</c> as the identity token.</summary>
         [JsonProperty("sub")]
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>When the event happened, epoch MILLISECONDS as Apple sends it.</summary>
         [JsonProperty("event_time")]
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Objects.Apple
 
         /// <summary>The relay email, present on the email events.</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>Whether the email is a private relay address, sent as a bool or a "true"/"false" string.</summary>
         [JsonProperty("is_private_email")]

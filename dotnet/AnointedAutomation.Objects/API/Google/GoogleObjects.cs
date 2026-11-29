@@ -23,7 +23,7 @@ namespace AnointedAutomation.Objects.Google
         /// </summary>
         /// <param name="googleTokenInfo">Google token information.</param>
         /// <param name="userProfile">User's Google profile information.</param>
-        public GoogleObjects(GoogleTokenInfo googleTokenInfo, UserProfile userProfile)
+        public GoogleObjects(GoogleTokenInfo? googleTokenInfo, UserProfile? userProfile)
         {
             GoogleTokenInfo = googleTokenInfo ?? new GoogleTokenInfo();
             UserProfile = userProfile ?? new UserProfile();
@@ -32,11 +32,11 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the Google token information.
         /// </summary>
-        public GoogleTokenInfo GoogleTokenInfo { get; set; }
+        public GoogleTokenInfo? GoogleTokenInfo { get; set; }
 
         /// <summary>
         /// Gets or sets the user's Google profile information.
         /// </summary>
-        public UserProfile UserProfile { get; set; }
+        public UserProfile? UserProfile { get; set; }
     }
 }

@@ -30,7 +30,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the credit card payment information.
         /// </summary>
-        public CreditCard CreditCard
+        public CreditCard? CreditCard
         {
             get; set;
         }
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the payee information for other payment methods.
         /// </summary>
-        public PayeeInfo PayeeInfo
+        public PayeeInfo? PayeeInfo
         {
             get; set;
         }

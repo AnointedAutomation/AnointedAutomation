@@ -31,7 +31,7 @@ namespace AnointedAutomation.Objects.Tests
         private static AnointedAutomation.Shopify.Customer LoadShopifyFixture()
         {
             string json = File.ReadAllText(Path.Combine("Fixtures", "shopify_customer_rest.json"));
-                        return JObject.Parse(json)["customers"][0].ToObject<AnointedAutomation.Shopify.Customer>();
+                        return TestJson.ToObjectAt<AnointedAutomation.Shopify.Customer>(json, "customers[0]");
         }
 
         [Fact]
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void GitHubUser_DeserializesDocumentedPrivateUser()
         {
-            GitHubUser user = JsonConvert.DeserializeObject<GitHubUser>(GitHubPrivateUserSample);
+            GitHubUser user = TestJson.Deserialize<GitHubUser>(GitHubPrivateUserSample);
 
             Assert.Equal("octocat", user.Login);
             Assert.Equal(1L, user.Id);
@@ -76,10 +76,11 @@ namespace AnointedAutomation.Objects.Tests
             Assert.False(user.Hireable);
             Assert.Equal("monatheoctocat", user.TwitterUsername);
             Assert.Equal(20, user.Followers);
-            Assert.Equal(new DateTime(2008, 1, 14, 4, 33, 35, DateTimeKind.Utc), user.CreatedAt.Value.ToUniversalTime());
+            Assert.Equal<DateTime?>(new DateTime(2008, 1, 14, 4, 33, 35, DateTimeKind.Utc), user.CreatedAt?.ToUniversalTime());
             Assert.Equal(81, user.PrivateGists);
             Assert.Equal(10000, user.DiskUsage);
             Assert.True(user.TwoFactorAuthentication);
+            Assert.NotNull(user.Plan);
             Assert.Equal("Medium", user.Plan.Name);
             Assert.Equal(400L, user.Plan.Space);
             Assert.Equal(20, user.Plan.PrivateRepos);
@@ -90,8 +91,8 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void GitHubEmail_DeserializesDocumentedList_NullVisibility()
         {
-            List<GitHubEmail> emails = JsonConvert.DeserializeObject<List<GitHubEmail>>(GitHubEmailsSample);
-            List<GitHubEmail> nullVisibility = JsonConvert.DeserializeObject<List<GitHubEmail>>("[{\"email\":\"octocat@github.com\",\"primary\":false,\"verified\":false,\"visibility\":null}]");
+            List<GitHubEmail> emails = TestJson.Deserialize<List<GitHubEmail>>(GitHubEmailsSample);
+            List<GitHubEmail> nullVisibility = TestJson.Deserialize<List<GitHubEmail>>("[{\"email\":\"octocat@github.com\",\"primary\":false,\"verified\":false,\"visibility\":null}]");
 
             Assert.Single(emails);
             Assert.Equal("octocat@github.com", emails[0].Email);
@@ -109,9 +110,9 @@ namespace AnointedAutomation.Objects.Tests
             {
                 GitHub = new GitHubLogin
                 {
-                    User = JsonConvert.DeserializeObject<GitHubUser>(GitHubPrivateUserSample),
+                    User = TestJson.Deserialize<GitHubUser>(GitHubPrivateUserSample),
                     VerifiedPrimaryEmail = "octocat@github.com",
-                    Emails = JsonConvert.DeserializeObject<List<GitHubEmail>>(GitHubEmailsSample)
+                    Emails = TestJson.Deserialize<List<GitHubEmail>>(GitHubEmailsSample)
                 }
             };
 
@@ -119,11 +120,17 @@ namespace AnointedAutomation.Objects.Tests
             SSO back = BsonSerializer.Deserialize<SSO>(doc);
 
             Assert.True(doc.Contains("GitHub"));
+            Assert.NotNull(back.GitHub);
+            Assert.NotNull(back.GitHub.User);
             Assert.Equal(1L, back.GitHub.User.Id);
             Assert.Equal("octocat", back.GitHub.User.Login);
-            Assert.Equal(sso.GitHub.User.CreatedAt.Value.ToUniversalTime(), back.GitHub.User.CreatedAt.Value.ToUniversalTime());
+            Assert.NotNull(sso.GitHub);
+            Assert.NotNull(sso.GitHub.User);
+            Assert.Equal(sso.GitHub.User.CreatedAt?.ToUniversalTime(), back.GitHub.User.CreatedAt?.ToUniversalTime());
+            Assert.NotNull(back.GitHub.User.Plan);
             Assert.Equal("Medium", back.GitHub.User.Plan.Name);
             Assert.Equal("octocat@github.com", back.GitHub.VerifiedPrimaryEmail);
+            Assert.NotNull(back.GitHub.Emails);
             Assert.True(back.GitHub.Emails.Single().Verified);
             Assert.Null(back.Discord);
         }
@@ -134,13 +141,14 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void LinkedInUserInfo_DeserializesDocumentedSample()
         {
-            LinkedInUserInfo info = JsonConvert.DeserializeObject<LinkedInUserInfo>(LinkedInUserInfoSample);
+            LinkedInUserInfo info = TestJson.Deserialize<LinkedInUserInfo>(LinkedInUserInfoSample);
 
             Assert.Equal("782bbtaQ", info.Sub);
             Assert.Equal("John Doe", info.Name);
             Assert.Equal("John", info.GivenName);
             Assert.Equal("Doe", info.FamilyName);
             Assert.StartsWith("https://media.licdn-ei.com/", info.Picture);
+            Assert.NotNull(info.Locale);
             Assert.Equal("en", info.Locale.Language);
             Assert.Equal("US", info.Locale.Country);
             Assert.Equal("doe@email.com", info.Email);
@@ -150,8 +158,9 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void LinkedInUserInfo_ReadsObjectLocale_AndMissingEmail()
         {
-            LinkedInUserInfo info = JsonConvert.DeserializeObject<LinkedInUserInfo>("{\"sub\":\"s\",\"locale\":{\"country\":\"US\",\"language\":\"en\"}}");
+            LinkedInUserInfo info = TestJson.Deserialize<LinkedInUserInfo>("{\"sub\":\"s\",\"locale\":{\"country\":\"US\",\"language\":\"en\"}}");
 
+            Assert.NotNull(info.Locale);
             Assert.Equal("US", info.Locale.Country);
             Assert.Equal("en", info.Locale.Language);
             Assert.Null(info.Email);
@@ -162,13 +171,16 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_LinkedInSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { LinkedIn = new LinkedInLogin { UserInfo = JsonConvert.DeserializeObject<LinkedInUserInfo>(LinkedInUserInfoSample) } };
+            SSO sso = new SSO { LinkedIn = new LinkedInLogin { UserInfo = TestJson.Deserialize<LinkedInUserInfo>(LinkedInUserInfoSample) } };
 
             BsonDocument doc = sso.ToBsonDocument();
             SSO back = BsonSerializer.Deserialize<SSO>(doc);
 
             Assert.True(doc.Contains("LinkedIn"));
+            Assert.NotNull(back.LinkedIn);
+            Assert.NotNull(back.LinkedIn.UserInfo);
             Assert.Equal("782bbtaQ", back.LinkedIn.UserInfo.Sub);
+            Assert.NotNull(back.LinkedIn.UserInfo.Locale);
             Assert.Equal("US", back.LinkedIn.UserInfo.Locale.Country);
             Assert.True(back.LinkedIn.UserInfo.EmailVerified);
         }
@@ -182,7 +194,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void TwitchUser_DeserializesDocumentedGetUsers()
         {
-            TwitchUser user = JObject.Parse(TwitchGetUsersSample)["data"][0].ToObject<TwitchUser>();
+            TwitchUser user = TestJson.ToObjectAt<TwitchUser>(TwitchGetUsersSample, "data[0]");
 
             Assert.Equal("141981764", user.Id);
             Assert.Equal("twitchdev", user.Login);
@@ -194,13 +206,13 @@ namespace AnointedAutomation.Objects.Tests
             Assert.EndsWith("channel_offline_image-1920x1080.png", user.OfflineImageUrl);
             Assert.Equal(0L, user.ViewCount);
             Assert.Equal("not-real@email.com", user.Email);
-            Assert.Equal(new DateTime(2016, 12, 14, 20, 32, 28, DateTimeKind.Utc), user.CreatedAt.Value.ToUniversalTime());
+            Assert.Equal<DateTime?>(new DateTime(2016, 12, 14, 20, 32, 28, DateTimeKind.Utc), user.CreatedAt?.ToUniversalTime());
         }
 
         [Fact]
         public void TwitchIdTokenClaims_DeserializesDocumentedSample()
         {
-            TwitchIdTokenClaims claims = JsonConvert.DeserializeObject<TwitchIdTokenClaims>(TwitchClaimsSample);
+            TwitchIdTokenClaims claims = TestJson.Deserialize<TwitchIdTokenClaims>(TwitchClaimsSample);
 
             Assert.Equal("hof5gwx0su6owfnys0nyan9c87zr6t", claims.Aud);
             Assert.Equal(1644342250L, claims.Exp);
@@ -210,7 +222,7 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal("foo@justin.tv", claims.Email);
             Assert.True(claims.EmailVerified);
             Assert.EndsWith("profile_image-150x150.png", claims.Picture);
-            Assert.Equal(new DateTime(2022, 2, 3, 16, 16, 16, 968, DateTimeKind.Utc).AddTicks(5090), claims.UpdatedAt.Value.ToUniversalTime());
+            Assert.Equal<DateTime?>(new DateTime(2022, 2, 3, 16, 16, 16, 968, DateTimeKind.Utc).AddTicks(5090), claims.UpdatedAt?.ToUniversalTime());
             Assert.Null(claims.PreferredUsername);
             Assert.Null(claims.Azp);
         }
@@ -222,8 +234,8 @@ namespace AnointedAutomation.Objects.Tests
             {
                 Twitch = new TwitchLogin
                 {
-                    User = JObject.Parse(TwitchGetUsersSample)["data"][0].ToObject<TwitchUser>(),
-                    IdToken = JsonConvert.DeserializeObject<TwitchIdTokenClaims>(TwitchClaimsSample)
+                    User = TestJson.ToObjectAt<TwitchUser>(TwitchGetUsersSample, "data[0]"),
+                    IdToken = TestJson.Deserialize<TwitchIdTokenClaims>(TwitchClaimsSample)
                 }
             };
 
@@ -231,8 +243,13 @@ namespace AnointedAutomation.Objects.Tests
             SSO back = BsonSerializer.Deserialize<SSO>(doc);
 
             Assert.True(doc.Contains("Twitch"));
+            Assert.NotNull(back.Twitch);
+            Assert.NotNull(back.Twitch.User);
             Assert.Equal("141981764", back.Twitch.User.Id);
-            Assert.Equal(sso.Twitch.User.CreatedAt.Value.ToUniversalTime(), back.Twitch.User.CreatedAt.Value.ToUniversalTime());
+            Assert.NotNull(sso.Twitch);
+            Assert.NotNull(sso.Twitch.User);
+            Assert.Equal(sso.Twitch.User.CreatedAt?.ToUniversalTime(), back.Twitch.User.CreatedAt?.ToUniversalTime());
+            Assert.NotNull(back.Twitch.IdToken);
             Assert.Equal("12345678", back.Twitch.IdToken.Sub);
             Assert.True(back.Twitch.IdToken.EmailVerified);
         }
@@ -244,8 +261,8 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void YahooUserInfo_DeserializesDocumentedIdToken_AndProfileClaims()
         {
-            YahooUserInfo token = JsonConvert.DeserializeObject<YahooUserInfo>(YahooIdTokenSample);
-            YahooUserInfo profile = JsonConvert.DeserializeObject<YahooUserInfo>("{\"sub\":\"UQIDWJNWVNQD4GXZ5NGMZUSTQ4\",\"name\":\"Jane Doe\",\"given_name\":\"Jane\",\"family_name\":\"Doe\",\"email\":\"jane@yahoo.com\",\"email_verified\":true,\"birthdate\":\"1990\",\"locale\":\"en-US\",\"picture\":\"https://s.yimg.com/x.png\",\"auth_time\":1443823500}");
+            YahooUserInfo token = TestJson.Deserialize<YahooUserInfo>(YahooIdTokenSample);
+            YahooUserInfo profile = TestJson.Deserialize<YahooUserInfo>("{\"sub\":\"UQIDWJNWVNQD4GXZ5NGMZUSTQ4\",\"name\":\"Jane Doe\",\"given_name\":\"Jane\",\"family_name\":\"Doe\",\"email\":\"jane@yahoo.com\",\"email_verified\":true,\"birthdate\":\"1990\",\"locale\":\"en-US\",\"picture\":\"https://s.yimg.com/x.png\",\"auth_time\":1443823500}");
 
             Assert.Equal("ac9bDwz5LZ9yPEiukDpgsw==", token.AtHash);
             Assert.Equal("UQIDWJNWVNQD4GXZ5NGMZUSTQ4", token.Sub);
@@ -267,7 +284,9 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_YahooSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { Yahoo = new YahooLogin { UserInfo = JsonConvert.DeserializeObject<YahooUserInfo>(YahooIdTokenSample) } };
+            SSO sso = new SSO { Yahoo = new YahooLogin { UserInfo = TestJson.Deserialize<YahooUserInfo>(YahooIdTokenSample) } };
+            Assert.NotNull(sso.Yahoo);
+            Assert.NotNull(sso.Yahoo.UserInfo);
             sso.Yahoo.UserInfo.Email = "jane@yahoo.com";
             sso.Yahoo.UserInfo.EmailVerified = true;
 
@@ -275,6 +294,8 @@ namespace AnointedAutomation.Objects.Tests
             SSO back = BsonSerializer.Deserialize<SSO>(doc);
 
             Assert.True(doc.Contains("Yahoo"));
+            Assert.NotNull(back.Yahoo);
+            Assert.NotNull(back.Yahoo.UserInfo);
             Assert.Equal("UQIDWJNWVNQD4GXZ5NGMZUSTQ4", back.Yahoo.UserInfo.Sub);
             Assert.Equal(1443827130L, back.Yahoo.UserInfo.Exp);
             Assert.Equal("jane@yahoo.com", back.Yahoo.UserInfo.Email);
@@ -287,8 +308,8 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void AmazonProfile_DeserializesDocumentedSample()
         {
-            AmazonProfile profile = JsonConvert.DeserializeObject<AmazonProfile>(AmazonProfileSample);
-            AmazonProfile idOnly = JsonConvert.DeserializeObject<AmazonProfile>("{\"user_id\":\"amznl.account.X\"}");
+            AmazonProfile profile = TestJson.Deserialize<AmazonProfile>(AmazonProfileSample);
+            AmazonProfile idOnly = TestJson.Deserialize<AmazonProfile>("{\"user_id\":\"amznl.account.X\"}");
 
             Assert.Equal("amznl.account.K2LI23KL2LK2", profile.UserId);
             Assert.Equal("mhashimoto-04@plaxo.com", profile.Email);
@@ -301,12 +322,14 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_AmazonSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { Amazon = new AmazonLogin { Profile = JsonConvert.DeserializeObject<AmazonProfile>(AmazonProfileSample) } };
+            SSO sso = new SSO { Amazon = new AmazonLogin { Profile = TestJson.Deserialize<AmazonProfile>(AmazonProfileSample) } };
 
             BsonDocument doc = sso.ToBsonDocument();
             SSO back = BsonSerializer.Deserialize<SSO>(doc);
 
             Assert.True(doc.Contains("Amazon"));
+            Assert.NotNull(back.Amazon);
+            Assert.NotNull(back.Amazon.Profile);
             Assert.Equal("amznl.account.K2LI23KL2LK2", back.Amazon.Profile.UserId);
             Assert.Equal("98052", back.Amazon.Profile.PostalCode);
         }
@@ -317,8 +340,8 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void RedditUser_DeserializesDocumentedAccount_WithoutModhash()
         {
-            RedditUser user = JsonConvert.DeserializeObject<RedditUser>(RedditAccountSample);
-            RedditUser me = JsonConvert.DeserializeObject<RedditUser>("{\"id\":\"5sryd\",\"name\":\"fooBar\",\"icon_img\":\"https://styles.redditmedia.com/x.png\",\"verified\":true,\"has_verified_email\":true,\"total_karma\":588,\"over_18\":false,\"is_employee\":false,\"inbox_count\":2}");
+            RedditUser user = TestJson.Deserialize<RedditUser>(RedditAccountSample);
+            RedditUser me = TestJson.Deserialize<RedditUser>("{\"id\":\"5sryd\",\"name\":\"fooBar\",\"icon_img\":\"https://styles.redditmedia.com/x.png\",\"verified\":true,\"has_verified_email\":true,\"total_karma\":588,\"over_18\":false,\"is_employee\":false,\"inbox_count\":2}");
 
             Assert.Equal("5sryd", user.Id);
             Assert.Equal("fooBar", user.Name);
@@ -342,12 +365,14 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void SSO_RedditSlot_BsonRoundTrips()
         {
-            SSO sso = new SSO { Reddit = new RedditLogin { User = JsonConvert.DeserializeObject<RedditUser>(RedditAccountSample) } };
+            SSO sso = new SSO { Reddit = new RedditLogin { User = TestJson.Deserialize<RedditUser>(RedditAccountSample) } };
 
             BsonDocument doc = sso.ToBsonDocument();
             SSO back = BsonSerializer.Deserialize<SSO>(doc);
 
             Assert.True(doc.Contains("Reddit"));
+            Assert.NotNull(back.Reddit);
+            Assert.NotNull(back.Reddit.User);
             Assert.Equal("5sryd", back.Reddit.User.Id);
             Assert.Equal(1315269998.0, back.Reddit.User.CreatedUtc);
             Assert.False(back.Reddit.User.HasVerifiedEmail);
@@ -360,8 +385,8 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void ShopifyCustomerAccountClaims_DeserializesSupportedClaims()
         {
-            ShopifyCustomerAccountClaims claims = JsonConvert.DeserializeObject<ShopifyCustomerAccountClaims>(ShopifyCustomerAccountClaimsSample);
-            ShopifyCustomerAccountClaims named = JsonConvert.DeserializeObject<ShopifyCustomerAccountClaims>("{\"sub\":\"s\",\"given_name\":\"Ada\",\"family_name\":\"Lovelace\"}");
+            ShopifyCustomerAccountClaims claims = TestJson.Deserialize<ShopifyCustomerAccountClaims>(ShopifyCustomerAccountClaimsSample);
+            ShopifyCustomerAccountClaims named = TestJson.Deserialize<ShopifyCustomerAccountClaims>("{\"sub\":\"s\",\"given_name\":\"Ada\",\"family_name\":\"Lovelace\"}");
 
             Assert.Equal("https://shopify.com/authentication/68761190511", claims.Iss);
             Assert.Equal("gid://shopify/Customer/23780308549743", claims.Sub);
@@ -379,7 +404,7 @@ namespace AnointedAutomation.Objects.Tests
         {
             SSO sso = new SSO
             {
-                ShopifyCustomerAccount = new ShopifyCustomerAccountLogin { IdToken = JsonConvert.DeserializeObject<ShopifyCustomerAccountClaims>(ShopifyCustomerAccountClaimsSample) },
+                ShopifyCustomerAccount = new ShopifyCustomerAccountLogin { IdToken = TestJson.Deserialize<ShopifyCustomerAccountClaims>(ShopifyCustomerAccountClaimsSample) },
                 Shopify = new AnointedAutomation.Shopify.Customer { Id = 23780308549743, Email = "customer@example.com" }
             };
 
@@ -388,8 +413,11 @@ namespace AnointedAutomation.Objects.Tests
 
             Assert.True(doc.Contains("ShopifyCustomerAccount"));
             Assert.True(doc.Contains("Shopify"));
+            Assert.NotNull(back.ShopifyCustomerAccount);
+            Assert.NotNull(back.ShopifyCustomerAccount.IdToken);
             Assert.Equal("gid://shopify/Customer/23780308549743", back.ShopifyCustomerAccount.IdToken.Sub);
             Assert.True(back.ShopifyCustomerAccount.IdToken.EmailVerified);
+            Assert.NotNull(back.Shopify);
             Assert.Equal(23780308549743L, back.Shopify.Id);
         }
 
@@ -398,13 +426,13 @@ namespace AnointedAutomation.Objects.Tests
         {
             SSO sso = new SSO
             {
-                GitHub = new GitHubLogin { User = JsonConvert.DeserializeObject<GitHubUser>(GitHubPrivateUserSample) },
-                LinkedIn = new LinkedInLogin { UserInfo = JsonConvert.DeserializeObject<LinkedInUserInfo>(LinkedInUserInfoSample) },
-                Twitch = new TwitchLogin { IdToken = JsonConvert.DeserializeObject<TwitchIdTokenClaims>(TwitchClaimsSample) },
-                Yahoo = new YahooLogin { UserInfo = JsonConvert.DeserializeObject<YahooUserInfo>(YahooIdTokenSample) },
-                Amazon = new AmazonLogin { Profile = JsonConvert.DeserializeObject<AmazonProfile>(AmazonProfileSample) },
-                Reddit = new RedditLogin { User = JsonConvert.DeserializeObject<RedditUser>(RedditAccountSample) },
-                ShopifyCustomerAccount = new ShopifyCustomerAccountLogin { IdToken = JsonConvert.DeserializeObject<ShopifyCustomerAccountClaims>(ShopifyCustomerAccountClaimsSample) }
+                GitHub = new GitHubLogin { User = TestJson.Deserialize<GitHubUser>(GitHubPrivateUserSample) },
+                LinkedIn = new LinkedInLogin { UserInfo = TestJson.Deserialize<LinkedInUserInfo>(LinkedInUserInfoSample) },
+                Twitch = new TwitchLogin { IdToken = TestJson.Deserialize<TwitchIdTokenClaims>(TwitchClaimsSample) },
+                Yahoo = new YahooLogin { UserInfo = TestJson.Deserialize<YahooUserInfo>(YahooIdTokenSample) },
+                Amazon = new AmazonLogin { Profile = TestJson.Deserialize<AmazonProfile>(AmazonProfileSample) },
+                Reddit = new RedditLogin { User = TestJson.Deserialize<RedditUser>(RedditAccountSample) },
+                ShopifyCustomerAccount = new ShopifyCustomerAccountLogin { IdToken = TestJson.Deserialize<ShopifyCustomerAccountClaims>(ShopifyCustomerAccountClaimsSample) }
             };
 
             string json = JsonConvert.SerializeObject(sso);
@@ -437,14 +465,28 @@ namespace AnointedAutomation.Objects.Tests
 
             User back = BsonSerializer.Deserialize<User>(user.ToBsonDocument());
 
+            Assert.NotNull(back.SSO);
+            Assert.NotNull(back.SSO.GitHub);
             Assert.Equal("octocat@github.com", back.SSO.GitHub.VerifiedPrimaryEmail);
             Assert.Null(back.SSO.GitHub.User);
+            Assert.NotNull(back.SSO.LinkedIn);
+            Assert.NotNull(back.SSO.LinkedIn.UserInfo);
             Assert.Equal("li", back.SSO.LinkedIn.UserInfo.Sub);
+            Assert.NotNull(back.SSO.Twitch);
+            Assert.NotNull(back.SSO.Twitch.User);
             Assert.Equal("tw", back.SSO.Twitch.User.Id);
             Assert.Null(back.SSO.Twitch.IdToken);
+            Assert.NotNull(back.SSO.Yahoo);
+            Assert.NotNull(back.SSO.Yahoo.UserInfo);
             Assert.Equal("ya", back.SSO.Yahoo.UserInfo.Sub);
+            Assert.NotNull(back.SSO.Amazon);
+            Assert.NotNull(back.SSO.Amazon.Profile);
             Assert.Equal("am", back.SSO.Amazon.Profile.UserId);
+            Assert.NotNull(back.SSO.Reddit);
+            Assert.NotNull(back.SSO.Reddit.User);
             Assert.Equal("rd", back.SSO.Reddit.User.Id);
+            Assert.NotNull(back.SSO.ShopifyCustomerAccount);
+            Assert.NotNull(back.SSO.ShopifyCustomerAccount.IdToken);
             Assert.Equal("sca", back.SSO.ShopifyCustomerAccount.IdToken.Sub);
             Assert.Null(back.SSO.Discord);
         }
@@ -454,7 +496,7 @@ namespace AnointedAutomation.Objects.Tests
         {
             string me = "{\"id\":\"80351110224678912\",\"username\":\"nelly\",\"discriminator\":\"0\",\"global_name\":\"Nelly\",\"avatar\":\"8342729096ea3675442027381ff50dfe\",\"verified\":true,\"email\":\"nelly@discord.com\",\"flags\":64,\"locale\":\"en-US\"}";
 
-            DiscordUser user = JsonConvert.DeserializeObject<DiscordUser>(me);
+            DiscordUser user = TestJson.Deserialize<DiscordUser>(me);
 
             Assert.Equal("80351110224678912", user.Id);
             Assert.Equal("nelly", user.Username);
@@ -473,7 +515,7 @@ namespace AnointedAutomation.Objects.Tests
                 + "\"collectibles\":{\"nameplate\":{\"sku_id\":\"222\",\"asset\":\"nameplates/x/\",\"label\":\"\",\"palette\":\"bubble_gum\"}},"
                 + "\"primary_guild\":{\"identity_guild_id\":\"333\",\"identity_enabled\":true,\"tag\":\"ANNT\",\"badge\":\"bdg\"}}";
 
-            DiscordUser user = JsonConvert.DeserializeObject<DiscordUser>(me);
+            DiscordUser user = TestJson.Deserialize<DiscordUser>(me);
 
             Assert.False(user.Bot);
             Assert.False(user.System);
@@ -484,10 +526,14 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal(4194304L, user.Flags);
             Assert.Equal(2, user.PremiumType);
             Assert.Equal(64L, user.PublicFlags);
+            Assert.NotNull(user.AvatarDecorationData);
             Assert.Equal("deco", user.AvatarDecorationData.Asset);
             Assert.Equal("111", user.AvatarDecorationData.SkuId);
+            Assert.NotNull(user.Collectibles);
+            Assert.NotNull(user.Collectibles.Nameplate);
             Assert.Equal("222", user.Collectibles.Nameplate.SkuId);
             Assert.Equal("bubble_gum", user.Collectibles.Nameplate.Palette);
+            Assert.NotNull(user.PrimaryGuild);
             Assert.Equal("333", user.PrimaryGuild.IdentityGuildId);
             Assert.True(user.PrimaryGuild.IdentityEnabled);
             Assert.Equal("ANNT", user.PrimaryGuild.Tag);
@@ -497,7 +543,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void DiscordPrimaryGuild_NullIdentityEnabled_StaysNull()
         {
-            DiscordUser user = JsonConvert.DeserializeObject<DiscordUser>("{\"id\":\"1\",\"primary_guild\":{\"identity_guild_id\":null,\"identity_enabled\":null,\"tag\":null,\"badge\":null},\"collectibles\":null,\"avatar_decoration_data\":null}");
+            DiscordUser user = TestJson.Deserialize<DiscordUser>("{\"id\":\"1\",\"primary_guild\":{\"identity_guild_id\":null,\"identity_enabled\":null,\"tag\":null,\"badge\":null},\"collectibles\":null,\"avatar_decoration_data\":null}");
 
             Assert.Null(user.PrimaryGuild.IdentityEnabled);
             Assert.Null(user.PrimaryGuild.IdentityGuildId);
@@ -508,7 +554,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void DiscordUser_WithoutEmailScope_LeavesEmailAndVerifiedNull()
         {
-            DiscordUser user = JsonConvert.DeserializeObject<DiscordUser>("{\"id\":\"1\",\"username\":\"u\",\"global_name\":null,\"avatar\":null}");
+            DiscordUser user = TestJson.Deserialize<DiscordUser>("{\"id\":\"1\",\"username\":\"u\",\"global_name\":null,\"avatar\":null}");
 
             Assert.Equal("1", user.Id);
             Assert.Null(user.Email);
@@ -526,6 +572,8 @@ namespace AnointedAutomation.Objects.Tests
             SSO back = BsonSerializer.Deserialize<SSO>(doc);
 
             Assert.True(doc.Contains("Discord"));
+            Assert.NotNull(back.Discord);
+            Assert.NotNull(back.Discord.User);
             Assert.Equal("d-1", back.Discord.User.Id);
             Assert.Equal("u@x.com", back.Discord.User.Email);
             Assert.False(back.Discord.User.Verified);
@@ -551,11 +599,19 @@ namespace AnointedAutomation.Objects.Tests
                 Shopify = new AnointedAutomation.Shopify.Customer { Id = 123456, Email = "s@x.com" }
             };
 
+            Assert.NotNull(sso.Google);
+            Assert.NotNull(sso.Google.UserProfile);
             Assert.Equal("g-1", sso.Google.UserProfile.id);
+            Assert.NotNull(sso.Microsoft);
             Assert.Equal("ms-oid", sso.Microsoft.Id);
             Assert.Equal("live.com", sso.Microsoft.IdentityProvider);
+            Assert.NotNull(sso.Apple);
+            Assert.NotNull(sso.Apple.IdToken);
             Assert.Equal("apple-sub", sso.Apple.IdToken.Sub);
+            Assert.NotNull(sso.Facebook);
+            Assert.NotNull(sso.Facebook.User);
             Assert.Equal("fb-id", sso.Facebook.User.Id);
+            Assert.NotNull(sso.Shopify);
             Assert.Equal(123456, sso.Shopify.Id);
         }
 
@@ -569,6 +625,9 @@ namespace AnointedAutomation.Objects.Tests
             user.SSO = new SSO { Google = new GoogleObjects(new GoogleTokenInfo(), new UserProfile { id = "g-9" }) };
             user.Meta = "{\"ShopifyCustomerId\":\"555\"}";
 
+            Assert.NotNull(user.SSO);
+            Assert.NotNull(user.SSO.Google);
+            Assert.NotNull(user.SSO.Google.UserProfile);
             Assert.Equal("g-9", user.SSO.Google.UserProfile.id);
             Assert.Equal("{\"ShopifyCustomerId\":\"555\"}", user.Meta);
         }
@@ -612,8 +671,8 @@ namespace AnointedAutomation.Objects.Tests
             string asStrings = "{\"iss\":\"https://appleid.apple.com\",\"aud\":\"com.x\",\"exp\":1700000600,\"iat\":1700000000,\"sub\":\"001.abc\",\"email\":\"r@privaterelay.appleid.com\",\"email_verified\":\"true\",\"is_private_email\":\"true\",\"nonce_supported\":\"false\",\"real_user_status\":2,\"auth_time\":1700000000,\"c_hash\":\"ch\",\"at_hash\":\"ah\",\"nonce\":\"n\",\"transfer_sub\":\"t\"}";
             string asBools = "{\"sub\":\"001.abc\",\"email_verified\":true,\"is_private_email\":false,\"nonce_supported\":true,\"real_user_status\":1}";
 
-            AppleIdTokenClaims a = JsonConvert.DeserializeObject<AppleIdTokenClaims>(asStrings);
-            AppleIdTokenClaims b = JsonConvert.DeserializeObject<AppleIdTokenClaims>(asBools);
+            AppleIdTokenClaims a = TestJson.Deserialize<AppleIdTokenClaims>(asStrings);
+            AppleIdTokenClaims b = TestJson.Deserialize<AppleIdTokenClaims>(asBools);
 
             Assert.True(a.EmailVerified);
             Assert.True(a.IsPrivateEmail);
@@ -631,8 +690,9 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void AppleUser_DeserializesFirstConsentShape()
         {
-            AppleUser user = JsonConvert.DeserializeObject<AppleUser>("{\"name\":{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"},\"email\":\"ada@x.com\"}");
+            AppleUser user = TestJson.Deserialize<AppleUser>("{\"name\":{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"},\"email\":\"ada@x.com\"}");
 
+            Assert.NotNull(user.Name);
             Assert.Equal("Ada", user.Name.FirstName);
             Assert.Equal("Lovelace", user.Name.LastName);
             Assert.Equal("ada@x.com", user.Email);
@@ -643,10 +703,12 @@ namespace AnointedAutomation.Objects.Tests
         {
             string me = "{\"id\":\"10229876543210987\",\"name\":\"Ada Lovelace\",\"first_name\":\"Ada\",\"last_name\":\"Lovelace\",\"email\":\"ada@x.com\",\"locale\":\"en_US\",\"picture\":{\"data\":{\"height\":200,\"width\":200,\"is_silhouette\":false,\"url\":\"https://p.example/a.jpg\"}}}";
 
-            FacebookUser user = JsonConvert.DeserializeObject<FacebookUser>(me);
+            FacebookUser user = TestJson.Deserialize<FacebookUser>(me);
 
             Assert.Equal("10229876543210987", user.Id);
             Assert.Equal("Ada", user.FirstName);
+            Assert.NotNull(user.Picture);
+            Assert.NotNull(user.Picture.Data);
             Assert.Equal(200, user.Picture.Data.Height);
             Assert.False(user.Picture.Data.IsSilhouette);
             Assert.Equal("https://p.example/a.jpg", user.Picture.Data.Url);
@@ -657,7 +719,7 @@ namespace AnointedAutomation.Objects.Tests
         {
             string json = "{\"data\":{\"app_id\":\"138483919580948\",\"type\":\"USER\",\"application\":\"Anointed\",\"data_access_expires_at\":1700600000,\"expires_at\":0,\"is_valid\":true,\"issued_at\":1700000000,\"scopes\":[\"email\",\"public_profile\"],\"user_id\":\"10229876543210987\"}}";
 
-            FacebookDebugTokenData data = JObject.Parse(json)["data"].ToObject<FacebookDebugTokenData>();
+            FacebookDebugTokenData data = TestJson.ToObjectAt<FacebookDebugTokenData>(json, "data");
 
             Assert.Equal("138483919580948", data.AppId);
             Assert.Equal("USER", data.Type);
@@ -672,7 +734,7 @@ namespace AnointedAutomation.Objects.Tests
         {
             string me = "{\"id\":\"1\",\"middle_name\":\"Q\",\"short_name\":\"Ada\",\"name_format\":\"{first} {last}\",\"locale\":\"en_US\",\"link\":\"https://fb/x\",\"verified\":true,\"updated_time\":\"2026-01-01T00:00:00+0000\",\"timezone\":-4.5,\"profile_pic\":\"https://p/x\",\"token_for_business\":\"AbTfB\",\"third_party_id\":\"tp\",\"age_range\":{\"min\":21}}";
 
-            FacebookUser user = JsonConvert.DeserializeObject<FacebookUser>(me);
+            FacebookUser user = TestJson.Deserialize<FacebookUser>(me);
 
             Assert.Equal("Q", user.MiddleName);
             Assert.Equal("Ada", user.ShortName);
@@ -682,6 +744,7 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal(-4.5f, user.Timezone);
             Assert.Equal("AbTfB", user.TokenForBusiness);
             Assert.Equal("tp", user.ThirdPartyId);
+            Assert.NotNull(user.AgeRange);
             Assert.Equal(21, user.AgeRange.Min);
             Assert.Null(user.AgeRange.Max);
         }
@@ -689,7 +752,7 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void MicrosoftUser_UsesGraphJsonNames()
         {
-            MicrosoftUser user = JsonConvert.DeserializeObject<MicrosoftUser>("{\"id\":\"o\",\"displayName\":\"D\",\"mail\":\"m@x.com\",\"userPrincipalName\":\"u@x.com\",\"givenName\":\"G\",\"surname\":\"S\",\"tenantId\":\"t\",\"identityProvider\":\"live.com\"}");
+            MicrosoftUser user = TestJson.Deserialize<MicrosoftUser>("{\"id\":\"o\",\"displayName\":\"D\",\"mail\":\"m@x.com\",\"userPrincipalName\":\"u@x.com\",\"givenName\":\"G\",\"surname\":\"S\",\"tenantId\":\"t\",\"identityProvider\":\"live.com\"}");
 
             Assert.Equal("o", user.Id);
             Assert.Equal("m@x.com", user.Mail);
@@ -710,8 +773,9 @@ namespace AnointedAutomation.Objects.Tests
             string events = "{\"type\":\"" + wire + "\",\"sub\":\"001.abc\",\"event_time\":1700000000123,\"email\":\"r@privaterelay.appleid.com\",\"is_private_email\":\"true\"}";
             string claims = JsonConvert.SerializeObject(new { iss = "https://appleid.apple.com", aud = "net.x", iat = 1700000000, jti = "j1", events });
 
-            AppleNotificationPayload payload = JsonConvert.DeserializeObject<AppleNotificationPayload>(claims);
-            AppleNotificationEvent evt = payload.ParseEvent();
+            AppleNotificationPayload payload = TestJson.Deserialize<AppleNotificationPayload>(claims);
+            AppleNotificationEvent? evt = payload.ParseEvent();
+            Assert.NotNull(evt);
 
             Assert.Equal("j1", payload.Jti);
             Assert.Equal(1700000000L, payload.Iat);
@@ -737,7 +801,7 @@ namespace AnointedAutomation.Objects.Tests
         [InlineData("", null)]
         [InlineData(null, null)]
         [InlineData("yes", null)]
-        public void StringOrBoolConverter_Parse(string input, bool? expected)
+        public void StringOrBoolConverter_Parse(string? input, bool? expected)
         {
             Assert.Equal(expected, StringOrBoolConverter.Parse(input));
         }

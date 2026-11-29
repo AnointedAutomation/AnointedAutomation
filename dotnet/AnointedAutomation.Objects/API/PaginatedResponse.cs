@@ -69,7 +69,7 @@ namespace AnointedAutomation.Objects
         /// <param name="currentPage">The current page number</param>
         /// <param name="pageSize">The number of items per page</param>
         /// <param name="totalItems">The total number of items</param>
-        public PaginatedResponse(List<T> data, int currentPage, int pageSize, long totalItems)
+        public PaginatedResponse(List<T>? data, int currentPage, int pageSize, long totalItems)
         {
             Data = data ?? new List<T>();
             this.currentPage = currentPage;

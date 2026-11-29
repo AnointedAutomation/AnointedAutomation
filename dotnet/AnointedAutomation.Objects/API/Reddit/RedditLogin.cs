@@ -10,6 +10,6 @@ namespace AnointedAutomation.Objects.Reddit
     public class RedditLogin
     {
         /// <summary>The <c>/api/v1/me</c> response.</summary>
-        public RedditUser User { get; set; }
+        public RedditUser? User { get; set; }
     }
 }

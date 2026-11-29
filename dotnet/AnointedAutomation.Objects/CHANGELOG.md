@@ -1,5 +1,18 @@
 # Changelog: AnointedAutomation.Objects
 
+## 5.0.0 (breaking)
+
+- `User` no longer declares `BlockedUsers` (property and full-constructor parameter removed; the full constructor now takes 24 arguments).
+  A product that keeps a block list owns it. Documents that still carry a `BlockedUsers` element deserialize fine (extra elements are
+  ignored), but a whole-document replace of a `User` drops the element.
+- Nullable reference types are enabled. Every reference-type property that can be absent is annotated nullable (`string?`, `List<T>?`,
+  `Address?`, ...), matching how the models are filled (parameterless constructor plus deserialization). Properties every constructor
+  fills stay non-nullable: `PaginatedResponse<T>.Data`, `Subscription.Usage`, `ResponseData.Timestamp`. Methods that return or accept
+  null now say so: `Bill.GetPrimaryPayment()` returns `dynamic?` and throws `InvalidOperationException` when `PaymentTypesOnFile` is not set,
+  `PaymentAuditLog.MaskSensitiveData(string?)`, `LinkedInLocaleConverter.Parse(string?)`, `AppleNotificationPayload.ParseEvent()`.
+  `Product.GetTotalQuantitySold` throws `ArgumentException` for a sale without `MenuItem` or a product without `Name`.
+  Consumers that compile with nullable enabled see new warnings until they handle null.
+
 ## 4.0.0 (breaking)
 
 BREAKING: the untyped `ResponseData.Links` key `Online Shopping` is renamed `Shopping`. Any code that reads

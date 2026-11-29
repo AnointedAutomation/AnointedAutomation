@@ -47,15 +47,15 @@ namespace AnointedAutomation.Objects.Account
             System.DateTime createdDate,
             string email,
             bool emailConfirmed,
-            List<IPInfo> ipAddresses,
+            List<IPInfo>? ipAddresses,
             System.DateTime lastActiveDate,
-            string password,
-            Profile profile,
+            string? password,
+            Profile? profile,
             string role,
             System.TimeSpan timeOnline,
             string userId,
             string username,
-            string token,
+            string? token,
             System.DateTime tokenExpiration
         )
         {
@@ -106,28 +106,28 @@ namespace AnointedAutomation.Objects.Account
         /// <param name="deletionConfirmationExpiration">Expiration of the deletion confirmation code.</param>
         public User(
             System.DateTime banned,
-            string bannedReason,
+            string? bannedReason,
             System.DateTime createdDate,
-            string email,
-            List<UserEmail> emails,
+            string? email,
+            List<UserEmail>? emails,
             bool emailConfirmed,
-            string friendId,
-            List<string> friends,
-            List<IPInfo> ipAddresses,
+            string? friendId,
+            List<string>? friends,
+            List<IPInfo>? ipAddresses,
             bool isBanned,
             System.DateTime lastActiveDate,
-            SSO sso,
-            string meta,
-            string password,
-            Profile profile,
-            string role,
+            SSO? sso,
+            string? meta,
+            string? password,
+            Profile? profile,
+            string? role,
             System.TimeSpan timeOnline,
-            string token,
+            string? token,
             System.DateTime tokenExpiration,
-            string userId,
-            string username,
+            string? userId,
+            string? username,
             System.DateTime deletionDate,
-            string deletionConfirmationCode,
+            string? deletionConfirmationCode,
             System.DateTime deletionConfirmationExpiration
         )
         {
@@ -167,7 +167,7 @@ namespace AnointedAutomation.Objects.Account
         /// <summary>
         /// Gets or sets the reason for the ban (null if not banned).
         /// </summary>
-        public string BannedReason { get; set; }
+        public string? BannedReason { get; set; }
 
         [DataMember]
         /// <summary>
@@ -180,7 +180,7 @@ namespace AnointedAutomation.Objects.Account
         /// <see cref="Emails"/> entry whose <see cref="UserEmail.IsPrimary"/> is true (kept for back-compat).
         /// </summary>
         [DataMember]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>
         /// Gets or sets every email address on the account. Exactly one entry is primary when the list is
@@ -189,7 +189,7 @@ namespace AnointedAutomation.Objects.Account
         /// writes elements in declaration order, so the stored document keeps Emails right under Email.
         /// </summary>
         [DataMember]
-        public List<UserEmail> Emails { get; set; }
+        public List<UserEmail>? Emails { get; set; }
 
         [DataMember]
         /// <summary>
@@ -201,19 +201,19 @@ namespace AnointedAutomation.Objects.Account
         /// <summary>
         /// Gets or sets the unique 6-character friend ID for social features.
         /// </summary>
-        public string FriendId { get; set; }
+        public string? FriendId { get; set; }
 
         [DataMember]
         /// <summary>
         /// Gets or sets the list of friend IDs this user has added.
         /// </summary>
-        public List<string> Friends { get; set; }
+        public List<string>? Friends { get; set; }
 
         [DataMember]
         /// <summary>
         /// Gets or sets the list of IP addresses associated with this user's account.
         /// </summary>
-        public List<IPInfo> IPAddresses { get; set; }
+        public List<IPInfo>? IPAddresses { get; set; }
 
         [DataMember]
         /// <summary>
@@ -236,31 +236,31 @@ namespace AnointedAutomation.Objects.Account
         /// back-compat mirror).
         /// </summary>
         [DataMember]
-        public SSO SSO { get; set; }
+        public SSO? SSO { get; set; }
 
         /// <summary>
         /// This will most likely be a big json
         /// </summary>
         [DataMember]
-        public string Meta { get; set; }
+        public string? Meta { get; set; }
 
         [DataMember]
         /// <summary>
         /// Gets or sets the user's password.
         /// </summary>
-        public string Password { get; set; }
+        public string? Password { get; set; }
 
         [DataMember]
         /// <summary>
         /// Gets or sets the user's profile information.
         /// </summary>
-        public Profile Profile { get; set; }
+        public Profile? Profile { get; set; }
 
         [DataMember]
         /// <summary>
         /// Gets or sets the user's role in the system.
         /// </summary>
-        public string Role { get; set; }
+        public string? Role { get; set; }
 
         [DataMember]
         /// <summary>
@@ -272,7 +272,7 @@ namespace AnointedAutomation.Objects.Account
         /// <summary>
         /// Gets or sets the user's authentication token.
         /// </summary>
-        public string Token { get; set; }
+        public string? Token { get; set; }
 
         [DataMember]
         /// <summary>
@@ -284,13 +284,13 @@ namespace AnointedAutomation.Objects.Account
         /// unique userId generated when creating account
         /// </summary>
         [DataMember]
-        public string UserId { get; set; }
+        public string? UserId { get; set; }
 
         [DataMember]
         /// <summary>
         /// Gets or sets the user's display name.
         /// </summary>
-        public string Username { get; set; }
+        public string? Username { get; set; }
 
         /// <summary>
         /// Gets or sets the date when the account is scheduled for deletion.
@@ -303,7 +303,7 @@ namespace AnointedAutomation.Objects.Account
         /// Gets or sets the 6-digit deletion confirmation code sent to user's email.
         /// </summary>
         [DataMember]
-        public string DeletionConfirmationCode { get; set; }
+        public string? DeletionConfirmationCode { get; set; }
 
         /// <summary>
         /// Gets or sets the expiration time for the deletion confirmation code (valid for 30 minutes).

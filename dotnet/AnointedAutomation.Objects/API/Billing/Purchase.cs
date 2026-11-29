@@ -67,7 +67,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <param name="time">The time of purchase (defaults to current time).</param>
         /// <param name="tip">The tip amount.</param>
         /// <exception cref="System.ArgumentNullException">Thrown when required parameters are null.</exception>
-        public Purchase(Address billing, Address shipping, string company, decimal discount, decimal discountPerc, decimal donation, bool isRefund, Product item,
+        public Purchase(Address billing, Address? shipping, string company, decimal discount, decimal discountPerc, decimal donation, bool isRefund, Product item,
             PaymentType paymentType, Contact purchaser, string taxLocation, decimal taxPercentage, System.DateTime time, decimal tip)
         {
             AddressBilling = billing ?? throw new System.ArgumentNullException(nameof(billing));
@@ -91,7 +91,7 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         [DataMember]
-        public Address AddressBilling
+        public Address? AddressBilling
         {
             get; set;
         }
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Objects.Billing
         /// For all intents and purposes this is the recipient
         /// </summary>
         [DataMember]
-        public Address AddressShipping
+        public Address? AddressShipping
         {
             get; set;
         }
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the company from which the purchase was made.
         /// </summary>
-        public string Company
+        public string? Company
         {
             get; set;
         }
@@ -160,7 +160,7 @@ namespace AnointedAutomation.Objects.Billing
         /// This is the name of the object(s) or service(s) they just purchased
         /// </summary>
         [DataMember]
-        public Product Item
+        public Product? Item
         {
             get; set;
         }
@@ -178,7 +178,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the contact information of the purchaser.
         /// </summary>
-        public Contact Purchaser
+        public Contact? Purchaser
         {
             get; set;
         }
@@ -196,7 +196,7 @@ namespace AnointedAutomation.Objects.Billing
         /// State/Province for tax purposes
         /// </summary>
         [DataMember]
-        public string TaxLocation
+        public string? TaxLocation
         {
             get; set;
         }
@@ -238,7 +238,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the unique identifier for this transaction.
         /// </summary>
-        public string TransactionId
+        public string? TransactionId
         {
             get; set;
         }
@@ -256,7 +256,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the status change history for audit purposes.
         /// </summary>
-        public List<StatusHistoryEntry> StatusHistory
+        public List<StatusHistoryEntry>? StatusHistory
         {
             get; set;
         }

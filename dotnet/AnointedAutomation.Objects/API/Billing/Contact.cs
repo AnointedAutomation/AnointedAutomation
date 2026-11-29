@@ -56,7 +56,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the person's first name.
         /// </summary>
-        public string FirstName
+        public string? FirstName
         {
             get; set;
         }
@@ -65,7 +65,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the person's last name.
         /// </summary>
-        public string LastName
+        public string? LastName
         {
             get; set;
         }
@@ -74,7 +74,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the person's middle name.
         /// </summary>
-        public string MiddleName
+        public string? MiddleName
         {
             get; set;
         }

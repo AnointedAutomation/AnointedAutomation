@@ -17,15 +17,15 @@ namespace AnointedAutomation.Objects.Yahoo
     {
         /// <summary>The user's stable Yahoo identifier (the GUID, same as <c>xoauth_yahoo_guid</c>).</summary>
         [JsonProperty("sub")]
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>Issuer (<c>https://api.login.yahoo.com</c>).</summary>
         [JsonProperty("iss")]
-        public string Iss { get; set; }
+        public string? Iss { get; set; }
 
         /// <summary>Audience: our client id.</summary>
         [JsonProperty("aud")]
-        public string Aud { get; set; }
+        public string? Aud { get; set; }
 
         /// <summary>Expiry, epoch seconds.</summary>
         [JsonProperty("exp")]
@@ -41,31 +41,31 @@ namespace AnointedAutomation.Objects.Yahoo
 
         /// <summary>The nonce from the authentication request.</summary>
         [JsonProperty("nonce")]
-        public string Nonce { get; set; }
+        public string? Nonce { get; set; }
 
         /// <summary>Hash of the access token, when issued alongside one.</summary>
         [JsonProperty("at_hash")]
-        public string AtHash { get; set; }
+        public string? AtHash { get; set; }
 
         /// <summary>Full name.</summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
         /// <summary>First name.</summary>
         [JsonProperty("given_name")]
-        public string GivenName { get; set; }
+        public string? GivenName { get; set; }
 
         /// <summary>Last name.</summary>
         [JsonProperty("family_name")]
-        public string FamilyName { get; set; }
+        public string? FamilyName { get; set; }
 
         /// <summary>Nickname.</summary>
         [JsonProperty("nickname")]
-        public string Nickname { get; set; }
+        public string? Nickname { get; set; }
 
         /// <summary>The user's email address.</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>Whether Yahoo has verified the email address.</summary>
         [JsonProperty("email_verified")]
@@ -73,14 +73,14 @@ namespace AnointedAutomation.Objects.Yahoo
 
         /// <summary>Birth date as Yahoo sends it (OIDC <c>YYYY-MM-DD</c> or <c>YYYY</c>).</summary>
         [JsonProperty("birthdate")]
-        public string Birthdate { get; set; }
+        public string? Birthdate { get; set; }
 
         /// <summary>Locale (e.g. <c>en-US</c>).</summary>
         [JsonProperty("locale")]
-        public string Locale { get; set; }
+        public string? Locale { get; set; }
 
         /// <summary>Profile picture URL.</summary>
         [JsonProperty("picture")]
-        public string Picture { get; set; }
+        public string? Picture { get; set; }
     }
 }
