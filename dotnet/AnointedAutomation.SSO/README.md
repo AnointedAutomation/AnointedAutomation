@@ -223,6 +223,10 @@ A principal without `sub` (for example a local login) is left alone.
 - [ ] Account recovery: a user who signed up only through Anointed Automation can still get back in.
 - [ ] Your server clock is NTP-synced.
 
+## Logging (2.0.0, breaking)
+
+This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. The `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` and `AddAnointedSessionStatus` no longer call `AddLogging()`. If you build either class by hand, drop the logger argument. Route the logs by subscribing to `LogMessage.LogAdded`; no token, key or user id is written to them.
+
 ## License
 
 [MIT](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE). Copyright © Anointed

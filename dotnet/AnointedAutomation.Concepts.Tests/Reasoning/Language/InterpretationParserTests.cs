@@ -4,7 +4,7 @@
 using System.Linq;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
@@ -14,9 +14,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Parse_ValidReply_Accepted()
         {
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
+            var logger = LogStoreCapture.Start();
 
-            Interpretation result = LanguageKit.Parser(logger).Parse(LanguageKit.Golden("reply-valid.json"), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json"), "prompt-x", LanguageKit.ModelName);
 
             Assert.Equal(TruthValue.True, result.Truth);
             Assert.Equal(0.9, result.Confidence);
@@ -36,19 +36,19 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [InlineData("reply-malformed.json", "malformed JSON")]
         public void Parse_BadReply_RejectedAndLoggedInFull(string fixture, string expectedReason)
         {
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
+            var logger = LogStoreCapture.Start();
             string reply = LanguageKit.Golden(fixture);
 
-            InterpretationRejected rejected = Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser(logger).Parse(reply, "prompt-x", LanguageKit.ModelName));
+            InterpretationRejected rejected = Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(reply, "prompt-x", LanguageKit.ModelName));
 
             Assert.Equal(reply, rejected.Reply);
             Assert.DoesNotContain(reply, rejected.Message);
             Assert.Contains(expectedReason, rejected.Reason);
             var entry = Assert.Single(logger.Entries);
-            Assert.Equal(LogLevel.Error, entry.Level);
-            Assert.Same(rejected, entry.Exception);
-            Assert.Contains(reply, entry.Message);
-            Assert.Contains("prompt-x", entry.Message);
+            Assert.Equal(MessageType.Error, entry.messageType);
+            Assert.Equal(rejected.GetType().FullName, entry.exceptionType);
+            Assert.Contains(reply, entry.message);
+            Assert.Contains("prompt-x", entry.message);
         }
 
         [Theory]
@@ -59,9 +59,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [InlineData("{\"truth\":\"true\"}")]
         public void Parse_EmptyOrWrongShape_Rejected(string reply)
         {
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
+            var logger = LogStoreCapture.Start();
 
-            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser(logger).Parse(reply, "prompt-x", LanguageKit.ModelName));
+            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(reply, "prompt-x", LanguageKit.ModelName));
             Assert.Single(logger.Entries);
         }
 
@@ -86,11 +86,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [InlineData("\"truth\": \"true\",", "\"truth\": \"true\", \"truth\": \"false\",")]
         public void Parse_EachViolation_Rejected(string find, string replace)
         {
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
+            var logger = LogStoreCapture.Start();
             string valid = LanguageKit.Golden("reply-valid.json");
             Assert.Contains(find, valid);
 
-            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser(logger).Parse(valid.Replace(find, replace), "prompt-x", LanguageKit.ModelName));
+            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(valid.Replace(find, replace), "prompt-x", LanguageKit.ModelName));
             Assert.Single(logger.Entries);
         }
 
@@ -99,9 +99,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [InlineData("\"truth\": \"true\"", "\"truth\": \"false\"", TruthValue.False)]
         public void Parse_OtherTruths_Accepted(string find, string replace, TruthValue expected)
         {
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
 
-            Interpretation result = LanguageKit.Parser(logger).Parse(LanguageKit.Golden("reply-valid.json").Replace(find, replace), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json").Replace(find, replace), "prompt-x", LanguageKit.ModelName);
 
             Assert.Equal(expected, result.Truth);
         }
@@ -111,17 +110,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [InlineData("1")]
         public void Parse_ConfidenceBounds_Accepted(string value)
         {
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
 
-            Interpretation result = LanguageKit.Parser(logger).Parse(LanguageKit.Golden("reply-valid.json").Replace("0.9", value), "prompt-x", LanguageKit.ModelName);
+            Interpretation result = LanguageKit.Parser().Parse(LanguageKit.Golden("reply-valid.json").Replace("0.9", value), "prompt-x", LanguageKit.ModelName);
 
             Assert.Equal(double.Parse(value, System.Globalization.CultureInfo.InvariantCulture), result.Confidence);
         }
 
-        [Fact]
-        public void Constructor_NullLogger_Throws()
-        {
-            Assert.Throws<System.ArgumentNullException>(() => new InterpretationParser(null));
-        }
     }
 }

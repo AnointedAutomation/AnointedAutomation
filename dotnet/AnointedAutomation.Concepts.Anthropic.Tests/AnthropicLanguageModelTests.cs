@@ -11,47 +11,43 @@ using Anthropic.Exceptions;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Concepts.Reasoning.Language.FreeText;
-using Microsoft.Extensions.Logging;
-using Microsoft.Extensions.Logging.Abstractions;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
     public class AnthropicLanguageModelTests
     {
-        private static (AnthropicLanguageModel Model, RecordedHandler Handler, CapturingLogger<AnthropicLanguageModel> Logger) Build(params Func<HttpResponseMessage>[] responses)
+        private static (AnthropicLanguageModel Model, RecordedHandler Handler, LogStoreCapture Logger) Build(params Func<HttpResponseMessage>[] responses)
         {
             return Build(new RecordedHandler(responses), TestKit.Options());
         }
 
-        private static (AnthropicLanguageModel Model, RecordedHandler Handler, CapturingLogger<AnthropicLanguageModel> Logger) Build(RecordedHandler handler, AnthropicLanguageModelOptions options)
+        private static (AnthropicLanguageModel Model, RecordedHandler Handler, LogStoreCapture Logger) Build(RecordedHandler handler, AnthropicLanguageModelOptions options)
         {
-            CapturingLogger<AnthropicLanguageModel> logger = new CapturingLogger<AnthropicLanguageModel>();
-            AnthropicLanguageModel model = new AnthropicLanguageModel(handler, options, logger);
+            LogStoreCapture logger = LogStoreCapture.Start();
+            AnthropicLanguageModel model = new AnthropicLanguageModel(handler, options);
             return (model, handler, logger);
         }
 
         private static LanguageReasoner Reasoner(ILanguageModel model)
         {
-            return new LanguageReasoner(model, new InterpretationParser(NullLogger<InterpretationParser>.Instance), TimeProvider.System);
+            return new LanguageReasoner(model, new InterpretationParser(), TimeProvider.System);
         }
 
-        private static void AssertKeyNeverLogged(CapturingLogger<AnthropicLanguageModel> logger)
+        private static void AssertKeyNeverLogged(LogStoreCapture logger)
         {
-            foreach ((LogLevel _, string message, Exception exception) in logger.Entries)
+            foreach (LogMessage log in logger.Entries)
             {
-                Assert.DoesNotContain(TestKit.ApiKey, message, StringComparison.Ordinal);
-                if (exception != null)
-                {
-                    Assert.DoesNotContain(TestKit.ApiKey, exception.ToString(), StringComparison.Ordinal);
-                }
+                // The message carries the full exception text, so this covers the exception too.
+                Assert.DoesNotContain(TestKit.ApiKey, log.message, StringComparison.Ordinal);
             }
         }
 
         [Fact]
         public async Task Success_ReturnsTheReplyText_FromOneStructuredOutputCall()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> logger) = Build(() => TestKit.Message(TestKit.ValidReply));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Message(TestKit.ValidReply));
 
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
@@ -79,7 +75,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public async Task Success_FlowsThroughTheCoreParser_IntoAnAnswer()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> _) = Build(() => TestKit.Message(TestKit.ValidReply));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Message(TestKit.ValidReply));
 
             Answer answer = await Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None);
 
@@ -91,7 +87,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public async Task MalformedReply_IsRejectedByTheCoreParser()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> _) = Build(() => TestKit.Message("Sure! Here is my answer: it is wrong."));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Message("Sure! Here is my answer: it is wrong."));
 
             await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model).Ask(TestKit.AbortionViolatesLove(), CancellationToken.None));
             Assert.Single(handler.Requests);
@@ -100,7 +96,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public async Task RateLimited_RetriesWithBackoff_ThenSucceeds()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> logger) = Build(
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(
                 () => TestKit.Error(429, "rate_limit_error", "slow down"),
                 () => TestKit.Message(TestKit.ValidReply));
 
@@ -108,7 +104,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.Equal(TestKit.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
-            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Warning && e.Exception != null && e.Message.Contains("429", StringComparison.Ordinal));
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.exceptionType != null && e.message.Contains("429", StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
         }
 
@@ -120,7 +116,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [InlineData(529, "overloaded_error")]
         public async Task TransientErrors_AreBounded_ThenRaisedAsTransient(int status, string type)
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> logger) = Build(
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(
                 () => TestKit.Error(status, type, "try later"),
                 () => TestKit.Error(status, type, "try later"),
                 () => TestKit.Error(status, type, "try later"));
@@ -130,8 +126,8 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             Assert.Equal(3, failed.Attempts);
             Assert.NotNull(failed.InnerException);
             Assert.Equal(3, handler.Requests.Count);
-            Assert.Equal(2, logger.Entries.Count(e => e.Level == LogLevel.Warning));
-            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Error && e.Exception == failed);
+            Assert.Equal(2, logger.Entries.Count(e => e.messageType == MessageType.Warning));
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == failed.GetType().FullName);
             AssertKeyNeverLogged(logger);
         }
 
@@ -142,13 +138,13 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
                 _ => throw new HttpRequestException("connection reset"),
                 _ => throw new HttpRequestException("connection reset"),
                 _ => throw new HttpRequestException("connection reset"));
-            (AnthropicLanguageModel model, RecordedHandler _, CapturingLogger<AnthropicLanguageModel> logger) = Build(handler, TestKit.Options());
+            (AnthropicLanguageModel model, RecordedHandler _, LogStoreCapture logger) = Build(handler, TestKit.Options());
 
             AnthropicTransientException failed = await Assert.ThrowsAsync<AnthropicTransientException>(() => model.Complete("the prompt", CancellationToken.None));
 
             Assert.Equal(3, failed.Attempts);
             Assert.Equal(3, handler.Requests.Count);
-            Assert.Equal(2, logger.Entries.Count(e => e.Level == LogLevel.Warning));
+            Assert.Equal(2, logger.Entries.Count(e => e.messageType == MessageType.Warning));
         }
 
         [Fact]
@@ -163,13 +159,13 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
                     throw new InvalidOperationException("The SDK timeout should have cancelled this call.");
                 },
                 _ => Task.FromResult(TestKit.Message(TestKit.ValidReply)));
-            (AnthropicLanguageModel model, RecordedHandler _, CapturingLogger<AnthropicLanguageModel> logger) = Build(handler, options);
+            (AnthropicLanguageModel model, RecordedHandler _, LogStoreCapture logger) = Build(handler, options);
 
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             Assert.Equal(TestKit.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
-            Assert.Single(logger.Entries, e => e.Level == LogLevel.Warning);
+            Assert.Single(logger.Entries, e => e.messageType == MessageType.Warning);
         }
 
         [Fact]
@@ -185,12 +181,12 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
                     return limited;
                 },
                 () => TestKit.Message(TestKit.ValidReply));
-            (AnthropicLanguageModel model, RecordedHandler _, CapturingLogger<AnthropicLanguageModel> logger) = Build(handler, options);
+            (AnthropicLanguageModel model, RecordedHandler _, LogStoreCapture logger) = Build(handler, options);
 
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             Assert.Equal(TestKit.ValidReply, reply);
-            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("retrying in 0 ms", StringComparison.Ordinal));
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.message.Contains("retrying in 0 ms", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -209,13 +205,13 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [InlineData(403, "permission_error")]
         public async Task AuthErrors_RaiseConfiguration_WithoutRetrying(int status, string type)
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> logger) = Build(() => TestKit.Error(status, type, "invalid x-api-key"));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Error(status, type, "invalid x-api-key"));
 
             AnthropicConfigurationException failed = await Assert.ThrowsAsync<AnthropicConfigurationException>(() => model.Complete("the prompt", CancellationToken.None));
 
             Assert.NotNull(failed.InnerException);
             Assert.Single(handler.Requests);
-            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Critical && e.Exception == failed);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.exceptionType == failed.GetType().FullName);
             Assert.DoesNotContain(TestKit.ApiKey, failed.Message, StringComparison.Ordinal);
             AssertKeyNeverLogged(logger);
         }
@@ -223,18 +219,18 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public async Task BadRequest_IsLoggedAndRethrown_WithoutRetrying()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> logger) = Build(() => TestKit.Error(400, "invalid_request_error", "bad schema"));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Error(400, "invalid_request_error", "bad schema"));
 
             AnthropicApiException failed = await Assert.ThrowsAnyAsync<AnthropicApiException>(() => model.Complete("the prompt", CancellationToken.None));
 
             Assert.Single(handler.Requests);
-            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Error && e.Exception == failed);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == failed.GetType().FullName);
         }
 
         [Fact]
         public async Task Cancellation_IsNotRetried()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> logger) = Build(() => TestKit.Message(TestKit.ValidReply));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Message(TestKit.ValidReply));
             using (CancellationTokenSource cancelled = new CancellationTokenSource())
             {
                 cancelled.Cancel();
@@ -242,7 +238,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             }
 
             Assert.True(handler.Requests.Count <= 1);
-            Assert.DoesNotContain(logger.Entries, e => e.Level == LogLevel.Warning || e.Level == LogLevel.Error);
+            Assert.DoesNotContain(logger.Entries, e => e.messageType == MessageType.Warning || e.messageType == MessageType.Error);
         }
 
         [Theory]
@@ -265,12 +261,12 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
                 default: options.RetryBaseDelayMilliseconds = 0; break;
             }
 
-            CapturingLogger<AnthropicLanguageModel> logger = new CapturingLogger<AnthropicLanguageModel>();
-            AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(() => new AnthropicLanguageModel(new RecordedHandler(), options, logger));
+            LogStoreCapture logger = LogStoreCapture.Start();
+            AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(() => new AnthropicLanguageModel(new RecordedHandler(), options));
 
             Assert.Contains(setting, failed.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(TestKit.ApiKey, failed.Message, StringComparison.Ordinal);
-            Assert.Contains(logger.Entries, e => e.Level == LogLevel.Critical && e.Exception == failed);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.exceptionType == failed.GetType().FullName);
         }
 
         [Fact]
@@ -285,7 +281,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public async Task EmptyPrompt_IsRejected_BeforeAnyCall()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> _) = Build();
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build();
 
             await Assert.ThrowsAsync<ArgumentException>(() => model.Complete(" ", CancellationToken.None));
             Assert.Empty(handler.Requests);
@@ -310,7 +306,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public async Task CallerSchema_IsSentInsteadOfTheCoreSchema()
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> logger) = Build(() => TestKit.Message("{}"), () => TestKit.Message("{}"));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture logger) = Build(() => TestKit.Message("{}"), () => TestKit.Message("{}"));
 
             await model.Complete("free text", FreeTextPromptComposer.ReplySchema, CancellationToken.None);
             await model.Complete("free text again", FreeTextPromptComposer.ReplySchema, CancellationToken.None);
@@ -336,7 +332,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [InlineData(" ")]
         public async Task CallerSchema_Blank_IsRejected_BeforeAnyCall(string replySchema)
         {
-            (AnthropicLanguageModel model, RecordedHandler handler, CapturingLogger<AnthropicLanguageModel> _) = Build(() => TestKit.Message("{}"));
+            (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Message("{}"));
 
             await Assert.ThrowsAsync<ArgumentException>(() => model.Complete("prompt", replySchema, CancellationToken.None));
             Assert.Empty(handler.Requests);

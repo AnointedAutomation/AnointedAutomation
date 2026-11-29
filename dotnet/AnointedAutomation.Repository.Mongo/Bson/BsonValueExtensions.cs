@@ -12,6 +12,7 @@
 
 using System;
 using System.Globalization;
+using AnointedAutomation.Optimization.Logging;
 using MongoDB.Bson;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
@@ -605,8 +606,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                 {
                     m = Decimal128.ToDecimal(d);
                 }
-                catch (OverflowException)
+                catch (OverflowException ex)
                 {
+                    LogMessage.Warning("BsonValueExtensions: a Decimal128 value is outside the decimal range, so it has no integer value.", ex);
                     return null;
                 }
 

@@ -206,7 +206,8 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The file stem, or null.</returns>
         internal static string? FileStem(string? file)
         {
-            if (string.IsNullOrEmpty(file))
+            // An explicit null check (not IsNullOrEmpty) so net472, which has no NotNullWhen on it, sees file as non-null below.
+            if (file == null || file.Length == 0)
             {
                 return null;
             }
@@ -618,7 +619,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="logMessage">The log message associated with this event; must not be null.</param>
         public LogMessageEventArgs(LogMessage logMessage)
         {
-            ArgumentNullException.ThrowIfNull(logMessage);
+            if (logMessage == null)
+            {
+                throw new ArgumentNullException(nameof(logMessage));
+            }
             log = logMessage;
         }
 

@@ -163,6 +163,8 @@ namespace AnointedAutomation.Optimization.Logging
             }
             catch (Exception ex)
             {
+                // Last-resort console write, kept on purpose: this catch runs inside the logging pipeline, so logging the
+                // subscriber's failure through LogMessage would re-enter Raise and could recurse without end.
                 Console.Error.WriteLine($"[AnointedAutomation.Logging] LogAdded subscriber {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.localOperationName}: {ex}");
             }
         }

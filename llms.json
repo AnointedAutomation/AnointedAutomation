@@ -175,14 +175,14 @@
     },
     {
       "id": "AnointedAutomation.Concepts",
-      "version": "2.4.0",
+      "version": "3.0.0",
       "targetFramework": "net10.0",
       "description": "Models Biblical concepts as .NET types: love as a behavior tree, a moral reality that reads acts against God's character, and an epistemics engine that checks claims for consistency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Concepts",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts/README.md",
       "dependencies": {
-        "nuget": ["Microsoft.Extensions.Logging.Abstractions"],
+        "nuget": [],
         "anointed": ["AnointedAutomation.Enums", "AnointedAutomation.Logging"]
       },
       "keyNamespaces": [
@@ -297,8 +297,8 @@
     },
     {
       "id": "AnointedAutomation.Logging",
-      "version": "2.0.0",
-      "targetFramework": "net10.0",
+      "version": "2.1.0",
+      "targetFramework": "net10.0;net472",
       "description": "A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Logging",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Logging",
@@ -327,7 +327,7 @@
     },
     {
       "id": "AnointedAutomation.Concepts.Anthropic",
-      "version": "1.1.0",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts.Anthropic",
@@ -337,8 +337,7 @@
         "nuget": [
           "Anthropic",
           "Microsoft.Extensions.Configuration.Binder",
-          "Microsoft.Extensions.Http",
-          "Microsoft.Extensions.Logging.Abstractions"
+          "Microsoft.Extensions.Http"
         ],
         "anointed": [
           "AnointedAutomation.Concepts"
@@ -684,7 +683,7 @@
     },
     {
       "id": "AnointedAutomation.SSO",
-      "version": "1.0.4",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO",
@@ -695,7 +694,7 @@
           "Microsoft.AspNetCore.Authentication.OpenIdConnect",
           "Microsoft.IdentityModel.Protocols.OpenIdConnect"
         ],
-        "anointed": []
+        "anointed": ["AnointedAutomation.Logging"]
       },
       "keyNamespaces": [
         "AnointedAutomation.SSO"
@@ -729,7 +728,7 @@
     },
     {
       "id": "AnointedAutomation.SSO.Owin",
-      "version": "1.0.3",
+      "version": "2.0.0",
       "targetFramework": "net472",
       "description": "Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO.Owin",
@@ -737,7 +736,7 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SSO.Owin/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": []
+        "anointed": ["AnointedAutomation.Logging"]
       },
       "keyNamespaces": [
         "AnointedAutomation.SSO.Owin"

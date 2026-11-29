@@ -39,6 +39,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.SSO.Owin\AnointedAutomation.SSO.Owin.csproj" />
   </ItemGroup>
 

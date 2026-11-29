@@ -9,25 +9,26 @@ using AnointedAutomation.Concepts.Epistemics;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Concepts.Tests.Reasoning.Canon;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
 {
     public class LanguageReasonerTests
     {
-        private static LanguageReasoner Reasoner(ILanguageModel model, LanguageKit.CapturingLogger<InterpretationParser> logger)
+        private static LanguageReasoner Reasoner(ILanguageModel model)
         {
-            return new LanguageReasoner(model, LanguageKit.Parser(logger), new CanonKit.FixedClock(CanonKit.Now));
+            return new LanguageReasoner(model, LanguageKit.Parser(), new CanonKit.FixedClock(CanonKit.Now));
         }
 
         [Fact]
         public async Task Ask_ValidReply_UnverifiedLanguageAnswer()
         {
             var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
+            var logger = LogStoreCapture.Start();
             Query query = LanguageKit.AbortionViolatesLove();
 
-            Answer answer = await Reasoner(model, logger).Ask(query, CancellationToken.None);
+            Answer answer = await Reasoner(model).Ask(query, CancellationToken.None);
 
             Assert.Equal(TruthValue.True, answer.Truth);
             Assert.Equal(0.9, answer.Confidence);
@@ -46,9 +47,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         public async Task Interpret_OneModelCall_ReturnsTheFullInterpretation()
         {
             var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
 
-            LanguageResult result = await Reasoner(model, logger).Interpret(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
+            LanguageResult result = await Reasoner(model).Interpret(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
 
             Assert.Single(model.Prompts);
             Assert.Equal(new[] { SinId.Abortion }, result.Interpretation.SinIds);
@@ -62,7 +62,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             string reply = LanguageKit.Golden("reply-valid.json").Replace("\"sinIds\": [\"Abortion\"]", "\"sinIds\": [\"Abortion\", \"Accusing\"]");
             var model = new LanguageKit.FakeLanguageModel(reply);
 
-            Answer answer = await Reasoner(model, new LanguageKit.CapturingLogger<InterpretationParser>()).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
+            Answer answer = await Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
 
             Assert.Equal(
                 new[] { ConceptRef.Of(SinId.Abortion), new ConceptRef(ConceptRef.MoralConceptKind, "Murder"), ConceptRef.Of(SinId.Accusing) },
@@ -73,11 +73,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         public async Task Ask_RejectedReply_ThrowsAndLogs()
         {
             var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-bad-truth.json"));
-            var logger = new LanguageKit.CapturingLogger<InterpretationParser>();
+            var logger = LogStoreCapture.Start();
 
-            await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model, logger).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None));
+            await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None));
 
-            Assert.Contains(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, Assert.Single(logger.Entries).Message);
+            Assert.Contains(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, Assert.Single(logger.Entries).message);
         }
 
         [Fact]
@@ -86,13 +86,13 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
 
             await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => Reasoner(model, new LanguageKit.CapturingLogger<InterpretationParser>()).Ask(LanguageKit.AbortionViolatesLove(), new CancellationToken(true)));
+                () => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), new CancellationToken(true)));
         }
 
         [Fact]
         public void Constructor_RequiresEveryDependency()
         {
-            var parser = LanguageKit.Parser(new LanguageKit.CapturingLogger<InterpretationParser>());
+            var parser = LanguageKit.Parser();
             var model = new LanguageKit.FakeLanguageModel("{}");
             var clock = new CanonKit.FixedClock(CanonKit.Now);
 
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         {
             var model = new LanguageKit.FakeLanguageModel("{}");
 
-            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model, new LanguageKit.CapturingLogger<InterpretationParser>()).Ask(null, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model).Ask(null, CancellationToken.None));
             Assert.Empty(model.Prompts);
         }
 
@@ -115,7 +115,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         {
             var model = new LanguageKit.FakeLanguageModel(LanguageKit.Golden("reply-valid.json"));
 
-            Answer answer = await Reasoner(model, new LanguageKit.CapturingLogger<InterpretationParser>()).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
+            Answer answer = await Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None);
 
             Assert.Equal(LanguageKit.Golden("describe-language.txt"), AnswerDescriber.Describe(answer));
         }

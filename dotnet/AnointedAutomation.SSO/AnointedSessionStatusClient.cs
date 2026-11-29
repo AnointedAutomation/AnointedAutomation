@@ -1,5 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -25,15 +25,13 @@ namespace AnointedAutomation.SSO
         private readonly AnointedSessionStatusOptions _options;
         private readonly AnointedSessionStatusCache _cache;
         private readonly TimeProvider _timeProvider;
-        private readonly ILogger<AnointedSessionStatusClient> _logger;
 
         /// <summary>Creates the client (normally through <c>AddAnointedSessionStatus</c>).</summary>
         /// <param name="httpClient">The HTTP client.</param>
         /// <param name="options">Validated settings.</param>
         /// <param name="cache">The shared token and answer cache.</param>
         /// <param name="timeProvider">The clock.</param>
-        /// <param name="logger">The logger.</param>
-        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider, ILogger<AnointedSessionStatusClient> logger)
+        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider)
         {
             if (httpClient == null)
             {
@@ -51,16 +49,11 @@ namespace AnointedAutomation.SSO
             {
                 throw new ArgumentNullException(nameof(timeProvider));
             }
-            if (logger == null)
-            {
-                throw new ArgumentNullException(nameof(logger));
-            }
             options.Validate();
             _httpClient = httpClient;
             _options = options;
             _cache = cache;
             _timeProvider = timeProvider;
-            _logger = logger;
         }
 
         /// <summary>Checks one user's session. Never throws for provider or network failures (fail open).</summary>
@@ -93,11 +86,11 @@ namespace AnointedAutomation.SSO
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.LogWarning(ex, "Anointed session status check failed; keeping the session (fail open). {Suppressed} similar failure(s) in the previous window were not logged.", suppressed);
+                    LogMessage.Warning($"Anointed session status check failed; keeping the session (fail open). {suppressed} similar failure(s) in the previous window were not logged.", ex);
                 }
                 else
                 {
-                    _logger.LogDebug(ex, "Anointed session status check failed; keeping the session (fail open).");
+                    LogMessage.Debug("Anointed session status check failed; keeping the session (fail open).", ex);
                 }
                 return AnointedSessionCheck.Unknown(ex.GetType().Name + ": " + ex.Message);
             }
@@ -106,11 +99,11 @@ namespace AnointedAutomation.SSO
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.LogWarning("Anointed session status gave no answer ({Error}); keeping the session (fail open). {Suppressed} similar failure(s) in the previous window were not logged.", answer.Error, suppressed);
+                    LogMessage.Warning($"Anointed session status gave no answer ({answer.Error}); keeping the session (fail open). {suppressed} similar failure(s) in the previous window were not logged.");
                 }
                 else
                 {
-                    _logger.LogDebug("Anointed session status gave no answer ({Error}); keeping the session (fail open).", answer.Error);
+                    LogMessage.Debug($"Anointed session status gave no answer ({answer.Error}); keeping the session (fail open).");
                 }
                 return answer;
             }

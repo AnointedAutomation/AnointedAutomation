@@ -1,10 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -76,7 +76,7 @@ namespace AnointedAutomation.SSO.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = timeout,
             };
-            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, NullLogger<AnointedSessionStatusClient>.Instance);
+            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
         }
 
         /// <summary>A client with the default 3 second timeout.</summary>
@@ -167,7 +167,7 @@ namespace AnointedAutomation.SSO.Tests
         public async Task FailOpen_Failures_WarnOncePerWindowWithSuppressedCount()
         {
             StatusResponder = request => Task.FromException<HttpResponseMessage>(new HttpRequestException("down"));
-            RecordingLogger logger = new RecordingLogger();
+            LogStoreCapture logger = LogStoreCapture.Start();
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
             {
                 ApiKey = "partner-key",
@@ -175,7 +175,7 @@ namespace AnointedAutomation.SSO.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = TimeSpan.FromSeconds(3),
             };
-            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, logger);
+            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
 
             await client.CheckAsync("u1", true, CancellationToken.None);
             await client.CheckAsync("u2", true, CancellationToken.None);
@@ -183,32 +183,11 @@ namespace AnointedAutomation.SSO.Tests
             _clock.Advance(AnointedSessionStatusCache.FailureLogWindow);
             await client.CheckAsync("u4", true, CancellationToken.None);
 
-            List<string> warnings = logger.Entries.FindAll(e => e.StartsWith("Warning:", StringComparison.Ordinal));
+            IReadOnlyList<LogMessage> warnings = logger.OfLevel(MessageType.Warning);
             Assert.Equal(2, warnings.Count);
-            Assert.Contains("0 similar failure(s)", warnings[0]);
-            Assert.Contains("2 similar failure(s)", warnings[1]);
-            Assert.Equal(2, logger.Entries.FindAll(e => e.StartsWith("Debug:", StringComparison.Ordinal)).Count);
-        }
-
-        /// <summary>Records every log entry as "Level: message".</summary>
-        private sealed class RecordingLogger : Microsoft.Extensions.Logging.ILogger<AnointedSessionStatusClient>
-        {
-            public List<string> Entries { get; } = new List<string>();
-
-            public IDisposable BeginScope<TState>(TState state) where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-            {
-                Entries.Add(logLevel.ToString() + ": " + formatter(state, exception));
-            }
+            Assert.Contains("0 similar failure(s)", warnings[0].message);
+            Assert.Contains("2 similar failure(s)", warnings[1].message);
+            Assert.Equal(2, logger.OfLevel(MessageType.Debug).Count);
         }
 
         [Fact]

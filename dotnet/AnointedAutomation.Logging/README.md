@@ -110,6 +110,10 @@ Other AnointedAutomation packages build on this one and expose their own log buf
 - [AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo)
 - [AnointedAutomation.Repository.MySql](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql)
 
+## Logging (2.1.0)
+
+The package now targets `net10.0` and `net472`, so the classic ASP.NET package `AnointedAutomation.SSO.Owin` can log through `LogMessage`. The two `Console.Error` writes inside this library (a subscriber that throws, and a property whose `ToString` throws) are deliberate last-resort output: logging them through `LogMessage` would re-enter the pipeline and could recurse.
+
 ## License
 
 MIT. See [LICENSE](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE).

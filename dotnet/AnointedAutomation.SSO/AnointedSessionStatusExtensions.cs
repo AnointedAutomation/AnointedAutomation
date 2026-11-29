@@ -36,7 +36,6 @@ namespace AnointedAutomation.SSO
             services.AddSingleton(options);
             services.TryAddSingleton(TimeProvider.System);
             services.TryAddSingleton<AnointedSessionStatusCache>();
-            services.AddLogging();
             return services.AddHttpClient<IAnointedSessionStatus, AnointedSessionStatusClient>(client =>
             {
                 client.BaseAddress = options.BaseAddress;

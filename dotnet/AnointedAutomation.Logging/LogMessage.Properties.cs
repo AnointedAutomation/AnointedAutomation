@@ -25,7 +25,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The scope; dispose it to restore the enclosing one.</returns>
         public static IDisposable Scope(params (string Key, object? Value)[] properties)
         {
-            ArgumentNullException.ThrowIfNull(properties);
+            if (properties == null)
+            {
+                throw new ArgumentNullException(nameof(properties));
+            }
             ScopeFrame frame = new ScopeFrame(CurrentScope.Value, (ValueTuple<string, object?>[])properties.Clone());
             CurrentScope.Value = frame;
             return frame;
@@ -216,10 +219,10 @@ namespace AnointedAutomation.Optimization.Logging
                 case decimal number:
                     writer.WriteNumberValue(number);
                     break;
-                case double number when double.IsFinite(number):
+                case double number when !double.IsNaN(number) && !double.IsInfinity(number):
                     writer.WriteNumberValue(number);
                     break;
-                case float number when float.IsFinite(number):
+                case float number when !float.IsNaN(number) && !float.IsInfinity(number):
                     writer.WriteNumberValue(number);
                     break;
                 case DateTime date:
@@ -247,6 +250,8 @@ namespace AnointedAutomation.Optimization.Logging
             catch (Exception ex)
             {
                 string? typeName = value.GetType().FullName;
+                // Last-resort console write, kept on purpose: this runs while a LogMessage is being built, so logging the
+                // failure through LogMessage would build another message and could recurse without end.
                 Console.Error.WriteLine($"[AnointedAutomation.Logging] ToString of a {typeName} log property threw; the type name was logged instead: {ex}");
                 return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }

@@ -26,8 +26,13 @@
 	</ItemGroup>
 
 	<ItemGroup>
+		<ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
 		<ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
 		<ProjectReference Include="..\AnointedAutomation.Serialization\AnointedAutomation.Serialization.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="AnointedAutomation.Objects.API.Tests" />
 	</ItemGroup>
 
 	<ItemGroup>

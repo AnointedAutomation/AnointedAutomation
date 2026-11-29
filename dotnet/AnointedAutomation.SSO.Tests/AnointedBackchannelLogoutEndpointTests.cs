@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -42,7 +43,7 @@ namespace AnointedAutomation.SSO.Tests
             IHost host = new HostBuilder()
                 .ConfigureWebHost(web =>
                 {
-                    web.UseTestServer();
+                    web.UseTestServer(options => options.PreserveExecutionContext = true);
                     web.ConfigureServices(services =>
                     {
                         services.AddRouting();
@@ -156,12 +157,14 @@ namespace AnointedAutomation.SSO.Tests
         [Fact]
         public async Task HandlerThrows_500_ThenRetrySucceeds()
         {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
             using (IHost host = await StartAsync())
             {
                 string token = _keys.SignRs256(_keys.ValidHeader(), TestKeys.ValidPayload(Now));
                 HandlerFails = true;
                 Assert.Equal(HttpStatusCode.InternalServerError, await PostAsync(host, token));
                 Assert.Empty(_calls);
+                Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message.Contains("handler failed", StringComparison.Ordinal));
                 HandlerFails = false;
                 Assert.Equal(HttpStatusCode.OK, await PostAsync(host, token));
                 Assert.Single(_calls);
@@ -171,12 +174,14 @@ namespace AnointedAutomation.SSO.Tests
         [Fact]
         public async Task KeysUnavailable_500()
         {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
             using (IHost host = await StartAsync())
             {
                 _configuration.Fail = true;
                 string token = _keys.SignRs256(_keys.ValidHeader(), TestKeys.ValidPayload(Now));
                 Assert.Equal(HttpStatusCode.InternalServerError, await PostAsync(host, token));
                 Assert.Empty(_calls);
+                Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message.Contains("could not be validated", StringComparison.Ordinal));
             }
         }
 

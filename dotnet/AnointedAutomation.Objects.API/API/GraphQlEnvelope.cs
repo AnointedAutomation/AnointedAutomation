@@ -8,6 +8,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Serialization.Json;
 
 namespace AnointedAutomation.Objects.API
@@ -211,7 +212,7 @@ namespace AnointedAutomation.Objects.API
         /// <summary>extensions.code from a raw extensions object, or null.</summary>
         /// <param name="extensions">Raw JSON of the extensions object, or null.</param>
         /// <returns>The code, or null.</returns>
-        private static string ExtensionsCode(string extensions)
+        internal static string ExtensionsCode(string extensions)
         {
             if (string.IsNullOrEmpty(extensions))
             {
@@ -228,9 +229,10 @@ namespace AnointedAutomation.Objects.API
                             : null;
                 }
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                // Raw text came from a parsed document, so this cannot happen; no code is the honest answer.
+                // Raw text came from a parsed document, so this should not happen; no code is the honest answer.
+                LogMessage.Warning("GraphQlEnvelope: the extensions text could not be re-parsed to read its error code.", ex);
                 return null;
             }
         }
@@ -309,6 +311,7 @@ namespace AnointedAutomation.Objects.API
             }
             catch (JsonException ex)
             {
+                LogMessage.Warning("GraphQlEnvelope: the GraphQL response body was not valid JSON" + status + " at line " + ex.LineNumber + " byte " + ex.BytePositionInLine + ".", ex);
                 return new GraphQlResult(
                     default,
                     false,

@@ -83,7 +83,7 @@ namespace YourApp
             {
                 ApiKey = Required("ANOINTED_API_KEY"), // needs the sessions:status scope; server only
                 AppName = "Your App",
-            }, app.CreateLogger<AnointedSessionStatusClient>());
+            });
 
             app.SetDefaultSignInAsAuthenticationType(CookieAuthenticationDefaults.AuthenticationType);
             app.UseCookieAuthentication(new CookieAuthenticationOptions
@@ -268,7 +268,7 @@ Processed `jti` values are remembered in memory until the token expires. On more
 `GET https://api.anointedautomation.net/api/session-status?userId=<sub>&grant=<true|false>` whether a session may
 continue. Your API key needs the `sessions:status` scope (ask us to add it). The client exchanges the key for a
 machine token, caches it, re-exchanges once on a 401, times out each request after 3 seconds and reuses each
-answer for 5 minutes. Create ONE client per app with `AnointedSessionStatusClient.Create(options, logger)`.
+answer for 5 minutes. Create ONE client per app with `AnointedSessionStatusClient.Create(options)`.
 
 **It FAILS OPEN.** Only a 200 that says `active: false` is `Ended`. A network error, a timeout, any other status
 or an unreadable body is `Unknown`: not cached, logged, and you **keep** the session.
@@ -284,6 +284,10 @@ hook: only on `Ended` does it reject the identity and sign the cookie out.
 - [ ] `AuthenticationFailed` shows a generic message and never echoes the raw provider error.
 - [ ] You honor revocation: a back-channel logout (or an `Ended` session status) ends the user's session.
 - [ ] Your server clock is NTP-synced.
+
+## Logging (2.0.0, breaking)
+
+This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`, which now also targets .NET Framework 4.7.2), never the OWIN `ILogger`. The `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors and `AnointedSessionStatusClient.Create(options)` no longer take an `ILogger`; `UseAnointedAutomation` no longer calls `app.CreateLogger`. Route the logs by subscribing to `LogMessage.LogAdded` in `Startup`; no token, key or user id is written to them.
 
 ## License
 
