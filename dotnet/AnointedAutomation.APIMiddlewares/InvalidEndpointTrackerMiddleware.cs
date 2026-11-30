@@ -88,8 +88,11 @@ namespace AnointedAutomation.APIMiddleware
                 if (trustedCaller != null)
                 {
                     // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
-                    IPBlacklistMiddleware.AddLog(LogMessage.Warning(
-                        "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                    if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
+                    {
+                        IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                            "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                    }
                 }
                 else
                 {

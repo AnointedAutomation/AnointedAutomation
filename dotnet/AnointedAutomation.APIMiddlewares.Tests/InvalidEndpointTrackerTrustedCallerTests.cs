@@ -151,5 +151,47 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Equal(1, next);
             Assert.Equal(403, untrusted.Response.StatusCode);
         }
+
+        [Fact]
+        public async Task HookAndWarning_RunOncePerRequestAcrossMiddlewares()
+        {
+            IPBlacklist.AddBannedIP(Ip, "test ban", TimeSpan.FromHours(1));
+            int calls = 0;
+            int next = 0;
+            IServiceProvider services = Services(context => { calls++; return Task.FromResult<string?>("partner-42"); });
+            InvalidEndpointTrackerMiddleware tracker = Tracker(StatusCodes.Status404NotFound, () => next++);
+            IPBlacklistMiddleware blacklist = new IPBlacklistMiddleware(context => tracker.InvokeAsync(context));
+            await blacklist.InvokeAsync(NewContext("/missing", services));
+            Assert.Equal(1, next);
+            Assert.Equal(1, calls);
+            Assert.Single(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Warning && l.message != null && l.message.Contains("partner-42"));
+            Assert.Equal(0, tracker.GetAttemptCount(Ip));
+        }
+
+        [Fact]
+        public async Task UntrustedResult_IsCachedToo()
+        {
+            int calls = 0;
+            IServiceProvider services = Services(context => { calls++; return Task.FromResult<string?>(null); });
+            DefaultHttpContext context = NewContext("/missing", services);
+            Assert.Null(await TrustedCallerResolver.ResolveFromServicesAsync(context, Ip, "test"));
+            Assert.Null(await TrustedCallerResolver.ResolveFromServicesAsync(context, Ip, "test"));
+            Assert.Equal(1, calls);
+        }
+
+        [Fact]
+        public async Task CancelledRequest_RethrowsWithoutErrorLog()
+        {
+            using (System.Threading.CancellationTokenSource cts = new System.Threading.CancellationTokenSource())
+            {
+                cts.Cancel();
+                IServiceProvider services = Services(context => throw new OperationCanceledException(context.RequestAborted));
+                DefaultHttpContext context = NewContext("/missing", services);
+                context.RequestAborted = cts.Token;
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Tracker(StatusCodes.Status404NotFound, () => { }).InvokeAsync(context));
+                Assert.DoesNotContain(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Error);
+                Assert.Equal(0, Tracker(StatusCodes.Status404NotFound, () => { }).GetAttemptCount(Ip));
+            }
+        }
     }
 }
