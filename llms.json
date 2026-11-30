@@ -115,7 +115,7 @@
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
-      "version": "3.1.1",
+      "version": "4.0.0",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",
@@ -572,7 +572,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.MySql",
-      "version": "2.0.0",
+      "version": "3.0.0",
       "targetFramework": "net10.0",
       "description": "A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.MySql",
