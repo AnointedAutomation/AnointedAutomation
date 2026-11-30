@@ -17,7 +17,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// <summary>
     /// Opt-in bot defense: temporary bans, honeypot routes, User-Agent rules with reverse-DNS verified good
     /// crawlers, and per-IP / per-route rate limits. Every block is logged at Warning with the IP, rule and path.
-    /// Order: exempt paths, verified crawlers, ban check, honeypot routes, User-Agent rules, rate limits.
+    /// Order: exempt paths, verified crawlers, ban check, honeypot routes, User-Agent rules, rate limits. The optional
+    /// <see cref="BotDefenseOptions.TrustedCaller"/> hook runs before a ban is enforced or a honeypot hit bans: a trusted caller is never banned.
     /// </summary>
     public class BotDefenseMiddleware
     {
@@ -165,6 +166,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
             if (honeypotPath)
             {
+                string? trustedCaller = await ResolveTrustedCallerAsync(context, ip);
+                if (trustedCaller != null)
+                {
+                    // Owner ruling: a request that authenticated successfully is never banned, whatever path it asked for.
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                        "BotDefense: trusted caller " + trustedCaller + " from " + (ip == null ? "(no client address)" : ip) + " hit a honeypot path "
+                        + APIUtility.DescribeRequest(context) + "; answered 404, IP NOT banned."));
+                    return;
+                }
                 if (client != null && _neverBan.Contains(client))
                 {
                     // A CDN edge or private address seen as the client is not the visitor: banning it would lock out everyone behind it.
@@ -328,6 +339,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return false;
             }
+            string? trustedCaller = await ResolveTrustedCallerAsync(context, ip);
+            if (trustedCaller != null)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                    "BotDefense: ban on " + ip + " (" + ban.Reason + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                return false;
+            }
             if (ban.Category == BanCategory.SecretsHoneypot && _options.HoneypotPaths.ZipBombOneIn > 0
                 && _random(_options.HoneypotPaths.ZipBombOneIn) == 0)
             {
@@ -337,6 +355,34 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             Block(context, StatusCodes.Status403Forbidden, ip, "IP is banned " + (ban.ExpiresAt == DateTimeOffset.MaxValue ? "permanently" : "until " + ban.ExpiresAt.ToString("u", CultureInfo.InvariantCulture)) + " (" + ban.Reason + ")");
             await WriteBannedAsync(context, NextReturnMessage());
             return true;
+        }
+
+        /// <summary>
+        /// Runs <see cref="BotDefenseOptions.TrustedCaller"/>. Null when no hook is set, the hook returns a blank id, or it throws (fail closed).
+        /// </summary>
+        private async Task<string?> ResolveTrustedCallerAsync(HttpContext context, string? ip)
+        {
+            if (_options.TrustedCaller == null)
+            {
+                return null;
+            }
+            string? id;
+            try
+            {
+                id = await _options.TrustedCaller(context);
+            }
+            catch (Exception ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Error(
+                    "BotDefense TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)
+                    + "; treating the caller as untrusted.", ex));
+                return null;
+            }
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                return null;
+            }
+            return id;
         }
 
         private async Task<bool> BanAsync(string ip, BanRecord record)
