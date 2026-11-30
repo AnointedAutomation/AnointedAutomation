@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify delivery method.</summary>
 public class DeliveryMethod
 {
     /// <summary>

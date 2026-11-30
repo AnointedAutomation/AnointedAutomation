@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify merchant request.</summary>
 public class MerchantRequest
 {
     /// <summary>

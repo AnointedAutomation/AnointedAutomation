@@ -10,14 +10,18 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify shopify payments dispute evidence fulfillment.</summary>
 public class ShopifyPaymentsDisputeEvidenceFulfillment
 {
+    /// <summary>Gets or sets the shipping carrier.</summary>
     [JsonProperty("shipping_carrier")]
     public string? ShippingCarrier { get; set; }
 
+    /// <summary>Gets or sets the shipping tracking number.</summary>
     [JsonProperty("shipping_tracking_number")]
     public long? ShippingTrackingNumber { get; set; }
 
+    /// <summary>Gets or sets the shipping date.</summary>
     [JsonProperty("shipping_date")]
     public DateTimeOffset? ShippingDate { get; set; }
 }

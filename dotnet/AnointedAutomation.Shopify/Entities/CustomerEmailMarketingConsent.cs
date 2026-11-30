@@ -6,6 +6,7 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify customer email marketing consent.</summary>
 public class CustomerEmailMarketingConsent
 {
     /// <summary>

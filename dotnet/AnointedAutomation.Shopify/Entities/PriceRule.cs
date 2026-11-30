@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify price rule.</summary>
 public class PriceRule : ShopifyObject
 {
     /**

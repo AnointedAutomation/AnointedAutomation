@@ -13,6 +13,11 @@ namespace AnointedAutomation.Search.Analysis
         private readonly int _min;
         private readonly int _max;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LengthFilter"/> class.
+        /// </summary>
+        /// <param name="min">The min.</param>
+        /// <param name="max">The max.</param>
         public LengthFilter(int min, int max)
         {
             if (min < 0)
@@ -27,6 +32,7 @@ namespace AnointedAutomation.Search.Analysis
             _max = max;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

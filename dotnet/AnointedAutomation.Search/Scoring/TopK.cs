@@ -15,6 +15,11 @@ namespace AnointedAutomation.Search.Scoring
         private readonly Comparison<T> _better;
         private readonly List<T> _heap;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TopK{T}"/> class.
+        /// </summary>
+        /// <param name="k">The k.</param>
+        /// <param name="better">The better.</param>
         public TopK(int k, Comparison<T> better)
         {
             if (k < 1)
@@ -30,6 +35,7 @@ namespace AnointedAutomation.Search.Scoring
             _heap = new List<T>(Math.Min(k, 1024));
         }
 
+        /// <summary>The number of items currently held.</summary>
         public int Count => _heap.Count;
 
         /// <summary>Offers an item; kept when the heap is not full or it beats the worst kept item.</summary>

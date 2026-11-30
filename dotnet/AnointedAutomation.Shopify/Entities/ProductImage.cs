@@ -60,12 +60,15 @@ public class ProductImage : ShopifyObject
     [JsonProperty("variant_ids")]
     public IEnumerable<long>? VariantIds { get; set; }
 
+    /// <summary>Gets or sets the height.</summary>
     [JsonProperty("height")]
     public int? Height { get; set; }
 
+    /// <summary>Gets or sets the width.</summary>
     [JsonProperty("width")]
     public int? Width { get; set; }
 
+    /// <summary>Gets or sets the alt.</summary>
     [JsonProperty("alt")]
     public string? Alt { get; set; }
 

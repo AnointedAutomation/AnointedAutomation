@@ -127,6 +127,7 @@ public class Fulfillment : ShopifyObject
     [JsonProperty("shipment_status")]
     public string? ShipmentStatus { get; set; }
 
+    /// <summary>Gets or sets the name.</summary>
     [JsonProperty("name")]
     public string? Name { get; set; }
 

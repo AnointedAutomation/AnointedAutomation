@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify customer SMS marketing consent.</summary>
 public class CustomerSmsMarketingConsent 
 {
     /// <summary>

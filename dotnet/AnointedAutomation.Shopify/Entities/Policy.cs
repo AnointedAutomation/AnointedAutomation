@@ -6,6 +6,7 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify policy.</summary>
 public class Policy
 {
     /// <summary>

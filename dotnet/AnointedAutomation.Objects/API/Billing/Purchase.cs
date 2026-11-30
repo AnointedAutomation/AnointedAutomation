@@ -67,6 +67,7 @@ namespace AnointedAutomation.Objects.Billing
             this.total = weightedPrice + this.taxAmount + this.tip + this.donation;
         }
 
+        /// <summary>The billing address of the purchase, when one was given.</summary>
         [DataMember]
         public Address? AddressBilling
         {
@@ -109,6 +110,7 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
+        /// <summary>The donation amount added to the purchase total.</summary>
         [DataMember]
         public decimal donation
         {
@@ -196,6 +198,7 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
+        /// <summary>The tip amount added to the purchase total.</summary>
         [DataMember]
         public decimal tip
         {

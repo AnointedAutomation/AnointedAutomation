@@ -9,17 +9,20 @@ namespace AnointedAutomation.Search.Query
     /// <summary>One ranked document (Lucene ScoreDoc).</summary>
     public sealed class SearchHit<TDocument>
     {
+        /// <summary>The matching document.</summary>
         public required TDocument Document { get; init; }
 
         /// <summary>The document's position in the indexed list.</summary>
         public int DocId { get; init; }
 
+        /// <summary>The relevance score of the match.</summary>
         public decimal Score { get; init; }
     }
 
     /// <summary>A page of ranked documents (Lucene TopDocs).</summary>
     public sealed class SearchResult<TDocument>
     {
+        /// <summary>The matching hits, best first.</summary>
         public required List<SearchHit<TDocument>> Hits { get; init; }
 
         /// <summary>All matching documents before limit and offset.</summary>

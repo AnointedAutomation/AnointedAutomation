@@ -6,14 +6,18 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify merchant request options.</summary>
 public class MerchantRequestOptions
 {
+    /// <summary>Gets or sets the shipping method.</summary>
     [JsonProperty("shipping_method")]
     public string? ShippingMethod { get; set; }
 
+    /// <summary>Gets or sets the note.</summary>
     [JsonProperty("note")]
     public string? Note { get; set; }
 
+    /// <summary>Gets or sets the date.</summary>
     [JsonProperty("date")]
     public DateTimeOffset? Date { get; set; }
 }

@@ -5,8 +5,10 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify prerequisite to entitlement purchase.</summary>
 public class PrerequisiteToEntitlementPurchase
 {
+    /// <summary>Gets or sets the prerequisite amount.</summary>
     [JsonProperty("prerequisite_amount")]
     public string? PrerequisiteAmount { get; set; }
 }

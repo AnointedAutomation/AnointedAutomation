@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify country.</summary>
 public class Country : ShopifyObject
 {
     /// <summary>

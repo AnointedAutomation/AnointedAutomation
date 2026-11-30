@@ -5,9 +5,11 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify shopify object GID.</summary>
 public class ShopifyObjectGid
 {
     //The GraphQL ID of the object
+    /// <summary>Gets or sets the admin graph qlapi ID.</summary>
     [JsonProperty("admin_graphql_api_id")]
     public string? AdminGraphQLAPIId { get; set; }
 }

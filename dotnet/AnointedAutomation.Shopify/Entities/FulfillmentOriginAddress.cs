@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify fulfillment origin address.</summary>
 public class FulfillmentOriginAddress
 {
     /// <summary>

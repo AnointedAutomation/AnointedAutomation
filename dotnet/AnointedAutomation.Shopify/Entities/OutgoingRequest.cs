@@ -6,6 +6,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify outgoing request.</summary>
 public class OutgoingRequest
 {
     /// <summary>
@@ -20,6 +21,7 @@ public class OutgoingRequest
     [JsonProperty("request_options")]
     public OutgoingFulfillmentRequestOptions? RequestOptions { get; set; }
 
+    /// <summary>Gets or sets the sent at.</summary>
     [JsonProperty("sent_at")]
     public DateTimeOffset? SentAt { get; set; }
 

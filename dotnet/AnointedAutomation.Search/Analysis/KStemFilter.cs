@@ -11,6 +11,7 @@ namespace AnointedAutomation.Search.Analysis
     /// shorter than 3 or 50 and longer are left alone, as in Lucene.</summary>
     public sealed class KStemFilter : ITokenFilter
     {
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

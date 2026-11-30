@@ -24,6 +24,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>The longest input phrase, in words.</summary>
         public int MaxInputWords { get; }
 
+        /// <summary>Whether the map holds no synonyms.</summary>
         public bool IsEmpty => _map.Count == 0;
 
         /// <summary>The outputs (each a word sequence) for an input word sequence; empty when none.</summary>

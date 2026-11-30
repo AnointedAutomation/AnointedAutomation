@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify delivery method branded promise.</summary>
 public class DeliveryMethodBrandedPromise
 {
     /// <summary>

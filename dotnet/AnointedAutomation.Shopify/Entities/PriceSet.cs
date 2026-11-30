@@ -5,11 +5,14 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify price set.</summary>
 public class PriceSet
 {
+    /// <summary>Gets or sets the shop money.</summary>
     [JsonProperty("shop_money")]
     public Price? ShopMoney { get; set; }
 
+    /// <summary>Gets or sets the presentment money.</summary>
     [JsonProperty("presentment_money")]
     public Price? PresentmentMoney { get; set; }
 }

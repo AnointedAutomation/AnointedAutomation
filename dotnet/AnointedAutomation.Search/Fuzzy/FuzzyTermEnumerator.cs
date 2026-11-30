@@ -13,13 +13,20 @@ namespace AnointedAutomation.Search.Fuzzy
     /// <summary>One dictionary term within the edit budget of a fuzzy query.</summary>
     public readonly struct FuzzyMatch
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FuzzyMatch"/> class.
+        /// </summary>
+        /// <param name="term">The term.</param>
+        /// <param name="distance">The distance.</param>
         public FuzzyMatch(string term, int distance)
         {
             Term = term;
             Distance = distance;
         }
 
+        /// <summary>The matching dictionary term.</summary>
         public string Term { get; }
+        /// <summary>The edit distance between the query term and the match.</summary>
         public int Distance { get; }
     }
 

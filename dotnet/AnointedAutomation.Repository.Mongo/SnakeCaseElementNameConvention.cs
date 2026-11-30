@@ -19,6 +19,10 @@ namespace AnointedAutomation.Repository.Mongo
     /// <summary>Maps member names to snake_case Mongo element names, preserving intentional non-casing mappings.</summary>
     public sealed class SnakeCaseElementNameConvention : ConventionBase, IMemberMapConvention
     {
+        /// <summary>
+        /// Names the BSON element of a member in snake case.
+        /// </summary>
+        /// <param name="memberMap">The member map to name.</param>
         public void Apply(BsonMemberMap memberMap)
         {
             string memberName = memberMap.MemberName;

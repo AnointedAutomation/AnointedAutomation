@@ -5,11 +5,14 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify refund duty.</summary>
 public class RefundDuty
 {
+    /// <summary>Gets or sets the duty ID.</summary>
     [JsonProperty("duty_id")]
     public long? DutyId { get; set; }
 
+    /// <summary>Gets or sets the amount set.</summary>
     [JsonProperty("amount_set")]
     public PriceSet? AmountSet { get; set; }
 }

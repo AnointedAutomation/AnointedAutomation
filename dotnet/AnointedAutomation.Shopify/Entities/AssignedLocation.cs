@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify assigned location.</summary>
 public class AssignedLocation
 {
     /// <summary>

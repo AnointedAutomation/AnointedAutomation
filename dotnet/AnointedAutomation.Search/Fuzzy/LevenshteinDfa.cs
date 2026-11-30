@@ -24,10 +24,18 @@ namespace AnointedAutomation.Search.Fuzzy
             InitialState = initialState;
         }
 
+        /// <summary>The state the automaton starts in.</summary>
         public int InitialState { get; }
 
+        /// <summary>The number of states in the automaton.</summary>
         public int StateCount => _defaults.Length;
 
+        /// <summary>
+        /// Gets the state reached from a state on one input character.
+        /// </summary>
+        /// <param name="state">The current state.</param>
+        /// <param name="c">The next input character.</param>
+        /// <returns>The next state.</returns>
         public int Transition(int state, char c)
         {
             Dictionary<char, int>? map = _transitions[state];
@@ -39,6 +47,11 @@ namespace AnointedAutomation.Search.Fuzzy
             return _defaults[state];
         }
 
+        /// <summary>
+        /// Gets the edit distance a state stands for.
+        /// </summary>
+        /// <param name="state">The state to look up.</param>
+        /// <returns>The distance at that state.</returns>
         public LevenshteinDistance Distance(int state) => _distances[state];
 
         /// <summary>Runs the whole string from the initial state.</summary>

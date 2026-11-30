@@ -6,17 +6,22 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify line item duty.</summary>
 public class LineItemDuty : ShopifyObject
 {
+    /// <summary>Gets or sets the harmonized system code.</summary>
     [JsonProperty("harmonized_system_code")]
     public string? HarmonizedSystemCode { get; set; }
 
+    /// <summary>Gets or sets the country code of origin.</summary>
     [JsonProperty("country_code_of_origin")]
     public string? CountryCodeOfOrigin { get; set; }
 
+    /// <summary>Gets or sets the price set.</summary>
     [JsonProperty("price_set")]
     public PriceSet? PriceSet { get; set; }
 
+    /// <summary>Gets or sets the tax lines.</summary>
     [JsonProperty("tax_lines")]
     public IEnumerable<TaxLine>? TaxLines { get; set; }
 }

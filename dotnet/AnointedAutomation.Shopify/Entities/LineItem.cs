@@ -9,6 +9,7 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify line item.</summary>
 public class LineItem : ShopifyObject
 {
     /// <summary>

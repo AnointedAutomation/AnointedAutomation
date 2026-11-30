@@ -6,6 +6,7 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify meta field.</summary>
 public class MetaField : ShopifyObject
 {
     /// <summary>

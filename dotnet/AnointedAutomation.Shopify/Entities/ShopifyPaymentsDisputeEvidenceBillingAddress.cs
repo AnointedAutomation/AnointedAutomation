@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify shopify payments dispute evidence address.</summary>
 public class ShopifyPaymentsDisputeEvidenceAddress
 {
     /// <summary>

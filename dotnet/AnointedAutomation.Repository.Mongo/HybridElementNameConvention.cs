@@ -27,6 +27,10 @@ namespace AnointedAutomation.Repository.Mongo
     /// </summary>
     public sealed class HybridElementNameConvention : ConventionBase, IMemberMapConvention
     {
+        /// <summary>
+        /// Names the BSON element of a member.
+        /// </summary>
+        /// <param name="memberMap">The member map to name.</param>
         public void Apply(BsonMemberMap memberMap)
         {
             string memberName = memberMap.MemberName;

@@ -16,6 +16,10 @@ namespace AnointedAutomation.Search.Analysis
     {
         private readonly SynonymMap _map;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SynonymGraphFilter"/> class.
+        /// </summary>
+        /// <param name="map">The map.</param>
         public SynonymGraphFilter(SynonymMap map)
         {
             if (map is null)
@@ -25,6 +29,7 @@ namespace AnointedAutomation.Search.Analysis
             _map = map;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

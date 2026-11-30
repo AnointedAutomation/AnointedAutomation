@@ -11,9 +11,11 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class CustomerMarketingConsentWebhook : ShopifyObject
 {
+    /// <summary>Gets or sets the phone.</summary>
     [JsonProperty("phone")]
     public string? Phone { get; set; }
 
+    /// <summary>Gets or sets the SMS marketing consent.</summary>
     [JsonProperty("sms_marketing_consent")]
     public CustomerSmsMarketingConsent? SmsMarketingConsent { get; set; }
 }

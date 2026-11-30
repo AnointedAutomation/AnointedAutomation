@@ -5,11 +5,14 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify prerequisite to entitlement quantity ratio.</summary>
 public class PrerequisiteToEntitlementQuantityRatio
 {
+    /// <summary>Gets or sets the prerequisite quantity.</summary>
     [JsonProperty("prerequisite_quantity")]
     public int? PrerequisiteQuantity { get; set; }
 
+    /// <summary>Gets or sets the entitled quantity.</summary>
     [JsonProperty("entitled_quantity")]
     public int? EntitledQuantity { get; set; }
 }

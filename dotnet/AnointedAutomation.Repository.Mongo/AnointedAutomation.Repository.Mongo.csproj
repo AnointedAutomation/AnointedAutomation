@@ -43,4 +43,15 @@
 	  <None Include="README.md" Pack="true" PackagePath="/" />
 	</ItemGroup>
 
+	<!-- MongoDB.Libmongocrypt's build targets add its native library as a Content item so it is copied next to this
+	     project's output. It is a transitive dependency, so consumers receive it from that package; it must not be
+	     repacked into this package (NU5100: a dll outside lib/). -->
+	<Target Name="ExcludeLibmongocryptNativeFromPack" BeforeTargets="_GetPackageFiles">
+		<ItemGroup>
+			<Content Condition="'%(Content.Filename)' == 'mongocrypt' Or '%(Content.Filename)' == 'libmongocrypt'">
+				<Pack>false</Pack>
+			</Content>
+		</ItemGroup>
+	</Target>
+
 </Project>

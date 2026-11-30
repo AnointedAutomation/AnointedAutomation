@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify applied discount.</summary>
 public class AppliedDiscount 
 {
     /// <summary>

@@ -21,6 +21,7 @@ namespace AnointedAutomation.Search.Analysis
             _preserveOriginal = preserveOriginal;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

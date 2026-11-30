@@ -6,6 +6,7 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify price rule discount code.</summary>
 public class PriceRuleDiscountCode : ShopifyObject
 {        
     /// <summary>
