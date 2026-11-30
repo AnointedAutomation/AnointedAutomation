@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
@@ -6,6 +7,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice.LoadClient
 {
@@ -22,7 +24,7 @@ namespace AnointedAutomation.Voice.LoadClient
         private readonly Dictionary<string, long> _firstArrival = new Dictionary<string, long>(StringComparer.Ordinal);
         private long _gapsOver200Ms;
         private volatile bool _paused;
-        private Task _receiveTask;
+        private Task? _receiveTask;
 
         internal SpikeParticipant(string userId, VoiceClient client)
         {
@@ -51,7 +53,14 @@ namespace AnointedAutomation.Voice.LoadClient
 
         internal Task ReceiveTask
         {
-            get { return _receiveTask; }
+            get
+            {
+                if (_receiveTask == null)
+                {
+                    throw new InvalidOperationException("StartReceiving has not been called.");
+                }
+                return _receiveTask;
+            }
         }
 
         internal async Task SendLoopAsync(int frameBytes, TimeSpan duration, CancellationToken cancellationToken)
@@ -145,7 +154,7 @@ namespace AnointedAutomation.Voice.LoadClient
                         ClosedAtTicks = now;
                         return;
                     }
-                    if (frame.Type != VoiceFrameType.AudioOut || frame.OpusLength < 8)
+                    if (frame.Type != VoiceFrameType.AudioOut || frame.SenderId == null || frame.OpusLength < 8)
                     {
                         continue;
                     }
@@ -172,13 +181,13 @@ namespace AnointedAutomation.Voice.LoadClient
             }
             catch (OperationCanceledException ex)
             {
-                Console.Error.WriteLine("Receive loop stopped for " + UserId + ": " + ex.GetType().Name);
+                LogMessage.Warning("Receive loop stopped by cancellation for user " + UserId + ".", ex);
             }
             catch (IOException ex)
             {
                 ClosedReason = VoiceCloseReason.RemoteClosed;
                 ClosedAtTicks = Stopwatch.GetTimestamp();
-                Console.Error.WriteLine("Receive loop I/O ended for " + UserId + ": " + ex.Message);
+                LogMessage.Warning("Receive loop ended on an I/O error for user " + UserId + "; the participant is marked remote-closed.", ex);
             }
         }
 

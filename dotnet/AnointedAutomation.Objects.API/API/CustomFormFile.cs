@@ -1,8 +1,10 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
 using Microsoft.AspNetCore.Http;
+using System;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -15,8 +17,12 @@ namespace AnointedAutomation.Objects.API
     /// </summary>
     public class CustomFormFile : IFormFile
     {
+        private byte[] _content = Array.Empty<byte>();
+        private string _fileName = string.Empty;
+
         /// <summary>
-        /// Initializes a new instance of the <see cref="CustomFormFile"/> class.
+        /// Initializes a new instance of the <see cref="CustomFormFile"/> class with an empty name and empty content.
+        /// Set <see cref="FileName"/> and <see cref="Content"/> afterwards.
         /// </summary>
         public CustomFormFile()
         {
@@ -27,19 +33,25 @@ namespace AnointedAutomation.Objects.API
         /// </summary>
         /// <param name="fileName">The name of the file.</param>
         /// <param name="content">The file content as a byte array.</param>
-        /// <exception cref="System.ArgumentNullException">Thrown if fileName is null.</exception>
+        /// <exception cref="ArgumentNullException">Thrown if fileName or content is null.</exception>
         public CustomFormFile(string fileName, byte[] content)
         {
-            FileName = fileName ?? throw new System.ArgumentNullException(nameof(fileName));
-            Content = content ?? new byte[0];
+            FileName = fileName ?? throw new ArgumentNullException(nameof(fileName));
+            Content = content ?? throw new ArgumentNullException(nameof(content));
         }
 
         /// <summary>
-        /// Gets or sets the file content as a byte array.
+        /// Gets or sets the file content as a byte array. Never null; an empty array is an empty file.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Thrown when set to null.</exception>
         public byte[] Content
         {
-            get; set;
+            get => _content;
+            set
+            {
+                ArgumentNullException.ThrowIfNull(value);
+                _content = value;
+            }
         }
 
         /// <summary>
@@ -52,11 +64,17 @@ namespace AnointedAutomation.Objects.API
         public string ContentType => "application/octet-stream";
 
         /// <summary>
-        /// Gets or sets the name of the file.
+        /// Gets or sets the name of the file. Never null.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Thrown when set to null.</exception>
         public string FileName
         {
-            get; set;
+            get => _fileName;
+            set
+            {
+                ArgumentNullException.ThrowIfNull(value);
+                _fileName = value;
+            }
         }
 
         /// <summary>
@@ -81,8 +99,10 @@ namespace AnointedAutomation.Objects.API
         /// Copies the file content to the specified stream.
         /// </summary>
         /// <param name="target">The stream to copy the content to.</param>
+        /// <exception cref="ArgumentNullException">Thrown when target is null.</exception>
         public void CopyTo(Stream target)
         {
+            ArgumentNullException.ThrowIfNull(target);
             target.Write(Content, 0, Content.Length);
         }
 
@@ -92,8 +112,10 @@ namespace AnointedAutomation.Objects.API
         /// <param name="target">The stream to copy the content to.</param>
         /// <param name="cancellationToken">Optional cancellation token.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when target is null.</exception>
         public Task CopyToAsync(Stream target, CancellationToken cancellationToken = default)
         {
+            ArgumentNullException.ThrowIfNull(target);
             return target.WriteAsync(Content, 0, Content.Length, cancellationToken);
         }
 

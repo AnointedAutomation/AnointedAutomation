@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -15,7 +16,7 @@ public class ArticleImage
     /// A base64 image string only used when creating an image. It will be converted to the <see cref="Src"/> property.
     /// </summary>
     [JsonProperty("attachment")]
-    public string Attachment { get; set; }
+    public string? Attachment { get; set; }
 
     /// <summary>
     /// The date and time the image was created.
@@ -27,5 +28,5 @@ public class ArticleImage
     /// The image's src URL.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
 }

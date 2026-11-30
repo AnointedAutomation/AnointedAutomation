@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -57,7 +56,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             ReasoningGuard.NotBlank(model, nameof(model));
             ReasoningGuard.NotNull(ask, nameof(ask));
             string key = owner.OwnerId + "\n" + queryKey + "\n" + model;
-            Task<InterpretationEntry> pending;
+            Task<InterpretationEntry>? pending;
             lock (gate)
             {
                 if (!inFlight.TryGetValue(key, out pending))
@@ -84,7 +83,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         {
             ReasoningGuard.NotNull(owner, nameof(owner));
             ReasoningGuard.NotBlank(entryId, nameof(entryId));
-            InterpretationEntry entry = await store.Find(owner, entryId, cancellationToken).ConfigureAwait(false);
+            InterpretationEntry? entry = await store.Find(owner, entryId, cancellationToken).ConfigureAwait(false);
             if (entry == null)
             {
                 throw new KeyNotFoundException("No ledger entry '" + entryId + "' exists for this owner.");
@@ -204,7 +203,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             Func<CancellationToken, Task<LanguageResult>> ask,
             CancellationToken cancellationToken)
         {
-            InterpretationEntry cached = await store.FindByQuery(owner, queryKey, model, cancellationToken).ConfigureAwait(false);
+            InterpretationEntry? cached = await store.FindByQuery(owner, queryKey, model, cancellationToken).ConfigureAwait(false);
             if (cached != null)
             {
                 return cached;

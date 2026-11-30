@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Probe types live OUTSIDE the AnointedAutomation namespace so registering conventions here never leaks into the
 // other tests in this assembly.
 
@@ -7,6 +8,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using AnointedAutomation.Repository.Mongo;
 using AnointedAutomation.Repository.Mongo.Bson;
+using AnointedAutomation.Repository.Mongo.Tests;
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization;
 using Xunit;
@@ -15,27 +17,27 @@ namespace HybridCasingProbe.Models
 {
     public class Account
     {
-        public string AccountId { get; set; }
-        public string DisplayName { get; set; }
+        public string? AccountId { get; set; }
+        public string? DisplayName { get; set; }
         public int LoginCount { get; set; }
-        public Nested Inner { get; set; }
+        public Nested? Inner { get; set; }
     }
 
     public class Nested
     {
-        public string Label { get; set; }
+        public string? Label { get; set; }
         public bool IsOn { get; set; }
     }
 
     public class RawBlob
     {
-        public string VendorField { get; set; }
+        public string? VendorField { get; set; }
         public int VendorCount { get; set; }
     }
 
     public abstract class AbstractThing
     {
-        public string X { get; set; }
+        public string? X { get; set; }
     }
 }
 
@@ -111,15 +113,15 @@ namespace HybridCasingProbe
             Assert.True(filter(typeof(Models.Account)));
             Assert.False(filter(typeof(Models.RawBlob)));
             Assert.False(filter(typeof(string)));
-            Assert.Throws<ArgumentNullException>(() => HybridCasing.BuildFilter(null, null));
-            Assert.Throws<ArgumentNullException>(() => HybridCasing.Register(null, null, null, null));
+            Assert.Throws<ArgumentNullException>(() => HybridCasing.BuildFilter(NullArgument.Of<string>(), null));
+            Assert.Throws<ArgumentNullException>(() => HybridCasing.Register(NullArgument.Of<string>(), null, null, null));
         }
 
         [Fact]
         public void ToleranceRegistrar_ValidatesArguments()
         {
-            Assert.Throws<ArgumentNullException>(() => BsonToleranceRegistrar.RegisterIgnoreExtraElements(null));
-            Assert.Throws<ArgumentNullException>(() => BsonToleranceRegistrar.RegisterIgnoreExtraElements(new List<Assembly>(), null));
+            Assert.Throws<ArgumentNullException>(() => BsonToleranceRegistrar.RegisterIgnoreExtraElements(NullArgument.Of<IEnumerable<Assembly>>()));
+            Assert.Throws<ArgumentNullException>(() => BsonToleranceRegistrar.RegisterIgnoreExtraElements(new List<Assembly>(), NullArgument.Of<string>()));
             BsonToleranceRegistrar.RegisterIgnoreExtraElements(new List<Assembly>(), "Nothing");
         }
     }

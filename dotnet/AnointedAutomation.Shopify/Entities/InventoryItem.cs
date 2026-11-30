@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using System;
@@ -7,13 +8,14 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify inventory item.</summary>
 public class InventoryItem : ShopifyObject
 {
     /// <summary>
     /// The unique SKU (Stock Keeping Unit) of the inventory item.
     /// </summary>
     [JsonProperty("sku")]
-    public string SKU { get; set; }
+    public string? SKU { get; set; }
 
     /// <summary>
     /// Whether the inventory item is tracked. If true, then inventory quantity changes are tracked by Shopify.
@@ -31,25 +33,25 @@ public class InventoryItem : ShopifyObject
     /// The two-digit code for the country where the inventory item was made.
     /// </summary>
     [JsonProperty("country_code_of_origin")]
-    public string CountryCodeOfOrigin { get; set; }
+    public string? CountryCodeOfOrigin { get; set; }
 
     /// <summary>
     /// The two-digit code for the province where the inventory item was made. Used only if the shipping provider for the inventory item is Canada Post.
     /// </summary>
     [JsonProperty("province_code_of_origin")]
-    public string ProvinceCodeOfOrigin { get; set; }
+    public string? ProvinceCodeOfOrigin { get; set; }
 
     /// <summary>
     /// The general Harmonized System (HS) code for the inventory item. Used if a country-specific HS code is not available.
     /// </summary>
     [JsonProperty("harmonized_system_code")]
-    public string HarmonizedSystemCode { get; set; }
+    public string? HarmonizedSystemCode { get; set; }
 
     /// <summary>
     /// An array of country-specific Harmonized System (HS) codes for the item. Used to determine duties when shipping the inventory item to certain countries.
     /// </summary>
     [JsonProperty("country_harmonized_system_codes")]
-    public IEnumerable<HSCode> CountryHarmonizedSystemCodes { get; set; }
+    public IEnumerable<HSCode>? CountryHarmonizedSystemCodes { get; set; }
 
     /// <summary>
     /// Whether a customer needs to provide a shipping address when placing an order containing the inventory item.

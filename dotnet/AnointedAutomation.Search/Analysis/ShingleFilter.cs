@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/shingle/ShingleFilter.java.
 // Translated from Java to C#: shingles are built over consecutive positions of the token list (the first
 // token at each position), joined by the separator, spanning their positions. Filler tokens for position
@@ -21,6 +22,13 @@ namespace AnointedAutomation.Search.Analysis
         private readonly bool _outputUnigrams;
         private readonly string _separator;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ShingleFilter"/> class.
+        /// </summary>
+        /// <param name="minShingleSize">The min shingle size.</param>
+        /// <param name="maxShingleSize">The max shingle size.</param>
+        /// <param name="outputUnigrams">The output unigrams.</param>
+        /// <param name="separator">The separator.</param>
         public ShingleFilter(int minShingleSize, int maxShingleSize, bool outputUnigrams, string separator)
         {
             if (minShingleSize < 2)
@@ -41,6 +49,7 @@ namespace AnointedAutomation.Search.Analysis
             _separator = separator;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

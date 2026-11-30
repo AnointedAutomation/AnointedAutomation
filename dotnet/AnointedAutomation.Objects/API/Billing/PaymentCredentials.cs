@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -30,7 +31,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the credit card payment information.
         /// </summary>
-        public CreditCard CreditCard
+        public CreditCard? CreditCard
         {
             get; set;
         }
@@ -38,7 +39,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the payee information for other payment methods.
         /// </summary>
-        public PayeeInfo PayeeInfo
+        public PayeeInfo? PayeeInfo
         {
             get; set;
         }

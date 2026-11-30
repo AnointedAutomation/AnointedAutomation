@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -35,7 +34,7 @@ namespace AnointedAutomation.Concepts
                 throw new ArgumentException("Cannot attach a consequence to an omitted entry.", nameof(id));
             }
 
-            if (!bySin.TryGetValue(id, out List<ISinConsequence<TTarget>> list))
+            if (!bySin.TryGetValue(id, out List<ISinConsequence<TTarget>>? list))
             {
                 list = new List<ISinConsequence<TTarget>>();
                 bySin.Add(id, list);
@@ -50,7 +49,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="id">The sin id.</param>
         /// <returns>The consequences in registration order; empty when none.</returns>
         public IReadOnlyList<ISinConsequence<TTarget>> For(SinId id) =>
-            bySin.TryGetValue(id, out List<ISinConsequence<TTarget>> list) ? list.AsReadOnly() : Array.AsReadOnly(new ISinConsequence<TTarget>[0]);
+            bySin.TryGetValue(id, out List<ISinConsequence<TTarget>>? list) ? list.AsReadOnly() : Array.AsReadOnly(new ISinConsequence<TTarget>[0]);
 
         /// <summary>
         /// Applies every consequence registered for a sin, in registration order.

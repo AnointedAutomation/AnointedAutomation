@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-02 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using AnointedAutomation.Concepts.Reasoning;
 
@@ -91,9 +90,9 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// </summary>
         /// <param name="obj">The object to compare with.</param>
         /// <returns>True when <paramref name="obj"/> is a proposition with the same name.</returns>
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
-            Proposition other = obj as Proposition;
+            Proposition? other = obj as Proposition;
             if (other == null)
             {
                 return false;

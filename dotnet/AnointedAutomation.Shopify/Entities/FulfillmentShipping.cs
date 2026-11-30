@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -15,7 +16,7 @@ public class FulfillmentShipping
     /// An optional message for the fulfillment request.
     /// </summary>
     [JsonProperty("message")]
-    public string Message { get; set; }
+    public string? Message { get; set; }
 
     /// <summary>
     /// A flag indicating whether the customer should be notified. If set to true, an email will be
@@ -29,17 +30,17 @@ public class FulfillmentShipping
     /// If applicable tracking details for the package.
     /// </summary>
     [JsonProperty("tracking_info")]
-    public TrackingInfo TrackingInfo { get; set; }
+    public TrackingInfo? TrackingInfo { get; set; }
 
     /// <summary>
     /// The address of the fulfillment location.
     /// </summary>
     [JsonProperty("origin_address")]
-    public FulfillmentOriginAddress OriginAddress { get; set; }
+    public FulfillmentOriginAddress? OriginAddress { get; set; }
 
     /// <summary>
     /// The fulfillment order line items that have to be fulfilled.
     /// </summary>
     [JsonProperty("line_items_by_fulfillment_order")]
-    public IEnumerable<LineItemsByFulfillmentOrder> FulfillmentRequestOrderLineItems { get; set; }
+    public IEnumerable<LineItemsByFulfillmentOrder>? FulfillmentRequestOrderLineItems { get; set; }
 }

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -6,10 +7,10 @@ using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Billing
 {
-    [System.Serializable]
     /// <summary>
     /// Represents contact information for a person including name and contact details.
     /// </summary>
+    [System.Serializable]
     public class Contact
     {
         /// <summary>
@@ -19,13 +20,6 @@ namespace AnointedAutomation.Objects.Billing
         {
         }
 
-        /// <summary>
-        /// Construct their name
-        /// </summary>
-        /// <param name="firstName">!nullable</param>
-        /// <param name="lastName">!nullable</param>
-        /// <param name="middleName"></param>
-        /// <param name="number"></param>
         /// <summary>
         /// Initializes a new instance of the <see cref="Contact"/> class with specified properties.
         /// </summary>
@@ -43,38 +37,38 @@ namespace AnointedAutomation.Objects.Billing
             this.number = number;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's date of birth.
         /// </summary>
+        [DataMember]
         public System.DateTime dob
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's first name.
         /// </summary>
-        public string FirstName
+        [DataMember]
+        public string? FirstName
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's last name.
         /// </summary>
-        public string LastName
+        [DataMember]
+        public string? LastName
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's middle name.
         /// </summary>
-        public string MiddleName
+        [DataMember]
+        public string? MiddleName
         {
             get; set;
         }

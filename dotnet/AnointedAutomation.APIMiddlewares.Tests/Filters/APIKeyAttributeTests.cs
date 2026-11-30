@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2025. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2025-06-08 13:27:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using Xunit;
 using AnointedAutomation.APIMiddleware.Filters;
@@ -21,8 +22,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
     [Collection("Sequential")]
     public class APIKeyAttributeTests : IDisposable
     {
-        private readonly string originalApiKey;
-        private readonly string originalApiKeyName;
+        private readonly string? originalApiKey;
+        private readonly string? originalApiKeyName;
         private const string TestApiKey = "test-api-key-12345";
         private const string TestApiKeyName = "X-API-Key-Test";
 
@@ -97,7 +98,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             ActionContext actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
             List<IFilterMetadata> filters = new List<IFilterMetadata>();
             Mock<ControllerBase> controllerMock = new Mock<ControllerBase>();
-            ActionExecutingContext context = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object>(), controllerMock.Object);
+            ActionExecutingContext context = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object?>(), controllerMock.Object);
             bool nextCalled = false;
             ActionExecutionDelegate next = () =>
             {
@@ -132,7 +133,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             );
             
             var filters = new List<IFilterMetadata>();
-            var actionArguments = new Dictionary<string, object>();
+            var actionArguments = new Dictionary<string, object?>();
             var controllerMock = new Mock<ControllerBase>();
             
             var context = new ActionExecutingContext(
@@ -178,7 +179,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             );
             
             var filters = new List<IFilterMetadata>();
-            var actionArguments = new Dictionary<string, object>();
+            var actionArguments = new Dictionary<string, object?>();
             var controllerMock = new Mock<ControllerBase>();
             
             var context = new ActionExecutingContext(
@@ -224,7 +225,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             );
             
             var filters = new List<IFilterMetadata>();
-            var actionArguments = new Dictionary<string, object>();
+            var actionArguments = new Dictionary<string, object?>();
             var controllerMock = new Mock<ControllerBase>();
             
             var context = new ActionExecutingContext(
@@ -278,7 +279,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
                 ActionContext actionContext = new ActionContext(httpContext, new RouteData(), new ActionDescriptor());
                 List<IFilterMetadata> filters = new List<IFilterMetadata>();
                 Mock<ControllerBase> controllerMock = new Mock<ControllerBase>();
-                ActionExecutingContext context = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object>(), controllerMock.Object);
+                ActionExecutingContext context = new ActionExecutingContext(actionContext, filters, new Dictionary<string, object?>(), controllerMock.Object);
                 ActionExecutionDelegate next = () => Task.FromResult(new ActionExecutedContext(actionContext, filters, controllerMock.Object));
 
                 await attribute.OnActionExecutionAsync(context, next);

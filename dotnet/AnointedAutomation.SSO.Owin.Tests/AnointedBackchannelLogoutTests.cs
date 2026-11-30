@@ -1,4 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO.Owin;
 using Microsoft.Owin;
 using System;
@@ -26,7 +28,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             _configuration = new FakeConfigurationManager(TestKeys.ConfigurationWith(_keys), null);
             AnointedLogoutTokenValidator validator = AnointedLogoutTokenValidatorTests.CreateValidator(_configuration, _clock);
-            AnointedBackchannelLogoutHandler handler = new AnointedBackchannelLogoutHandler(validator, new InMemoryAnointedLogoutReplayStore(_clock), new TestLogger());
+            AnointedBackchannelLogoutHandler handler = new AnointedBackchannelLogoutHandler(validator, new InMemoryAnointedLogoutReplayStore(_clock));
             _middleware = new AnointedBackchannelLogoutMiddleware(new NextMiddleware(this), new PathString(Path), handler, OnLogout);
         }
 
@@ -76,7 +78,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <param name="contentType">The content type, or null.</param>
         /// <param name="body">The body.</param>
         /// <returns>The finished context.</returns>
-        private async Task<IOwinContext> SendAsync(string method, string path, string contentType, string body)
+        private async Task<IOwinContext> SendAsync(string method, string path, string? contentType, string body)
         {
             OwinContext context = new OwinContext();
             context.Request.Method = method;
@@ -161,7 +163,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             string token = ValidToken();
             HandlerFails = true;
+            using LogStoreCapture logs = LogStoreCapture.Start();
             Assert.Equal(500, await PostAsync(token));
+            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message != null && e.message.IndexOf("handler failed", StringComparison.Ordinal) >= 0);
             HandlerFails = false;
             Assert.Equal(200, await PostAsync(token));
             Assert.Single(_calls);
@@ -171,8 +175,10 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public async Task KeysUnavailable_500()
         {
             _configuration.Fail = true;
+            using LogStoreCapture logs = LogStoreCapture.Start();
             Assert.Equal(500, await PostAsync(ValidToken()));
             Assert.Empty(_calls);
+            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message != null && e.message.IndexOf("could not be validated", StringComparison.Ordinal) >= 0);
         }
 
         [Fact]

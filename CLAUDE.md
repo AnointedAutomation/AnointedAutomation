@@ -55,9 +55,10 @@ Org: AnointedAutomation on GitHub. Umbrella site: anointed.company.
 - Any change under `js/` bumps and republishes the npm package; do not touch `js/anointed-sso/README.md` casually.
 - Adding a package: update the lists in `version-increment.yml`, `nuget-publish.yml`, `dotnet/publish-packages.sh`, root README, and `dotnet/PUBLISHING.md`.
 - Templates reference SSO and SSO.UI with `Version="*"` in `dotnet/templates/AnointedAutomation.Templates/content/*/*.csproj` (own packages are never pinned); version-increment must not pin them.
-- SSO.Owin is net472: its tests run net10.0 on Linux and net48 only on Windows (`test-owin-windows` job). All .NET tests use xunit.
+- SSO.Owin is net472: its tests target net48 only and run on Windows (`test-owin-windows` job). All .NET tests use xunit.
 - When packages, versions, or public types change, update `llms.txt`, `llms.md`, `llms.json` in the same change.
 - Publish order matters: Serialization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates.
 - NuGet README links must be absolute (relative links do not resolve on NuGet.org).
 - Consumers use TreatWarningsAsErrors: do not mark shims `[Obsolete]`.
 - Enum convention: value 0 of a public enum is `Unknown` or `None` ("not determined"). Deliberate exceptions, do not "fix" them: `MessageType.Error = 0` (AnointedAutomation.Logging, wire format; `MessageTypeTests`), `Enums.Sin.Blasphemy = 0`, and `SinId` / `SinCategory` in Concepts, which have no Unknown or None member at all because a sin is never unknown (use `SinId?` / `SinCategory?` for absence). `NoUnknownSinEnumsTests` fails if such a member is ever added.
+- Naming (IDE1006, `.editorconfig`): rules cover types, interfaces (I prefix), methods, local functions and events. Property and field casing is the Anointed hybrid (value type members camelCase, reference type members PascalCase; `Serialization.Naming.NamingRules.ToHybrid`), which depends on the member type and cannot be written as an editorconfig rule, so no property or field rule exists. A type that mirrors a third-party API keeps the API names through `[JsonProperty]` / `[BsonElement]` on a PascalCase member; never rename a wire name.

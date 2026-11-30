@@ -1,5 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -12,7 +12,7 @@ using Anthropic;
 using Anthropic.Exceptions;
 using Anthropic.Models.Messages;
 using AnointedAutomation.Concepts.Reasoning.Language;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Concepts.Anthropic
 {
@@ -33,7 +33,6 @@ namespace AnointedAutomation.Concepts.Anthropic
 
         private static readonly TimeSpan MaxBackoff = TimeSpan.FromSeconds(30);
 
-        private readonly ILogger<AnthropicLanguageModel> logger;
         private readonly AnthropicClient client;
         private readonly string model;
         private readonly int maxTokens;
@@ -48,20 +47,17 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// </summary>
         /// <param name="handler">The HTTP handler pipeline the SDK sends through (from IHttpMessageHandlerFactory in DI). Not disposed here.</param>
         /// <param name="options">The required settings.</param>
-        /// <param name="logger">Receives retries and failures; never the key.</param>
-        public AnthropicLanguageModel(HttpMessageHandler handler, AnthropicLanguageModelOptions options, ILogger<AnthropicLanguageModel> logger)
+        public AnthropicLanguageModel(HttpMessageHandler handler, AnthropicLanguageModelOptions options)
         {
             ArgumentNullException.ThrowIfNull(handler);
             ArgumentNullException.ThrowIfNull(options);
-            ArgumentNullException.ThrowIfNull(logger);
-            this.logger = logger;
 
-            IReadOnlyList<string> problems = options.Problems();
-            if (problems.Count > 0)
+            if (!options.IsValid)
             {
+                IReadOnlyList<string> problems = options.Problems();
                 AnthropicConfigurationException invalid = new AnthropicConfigurationException(
                     "Anthropic language model configuration is invalid: " + string.Join("; ", problems) + ".", null);
-                logger.LogCritical(invalid, "Anthropic language model is misconfigured: {Problems}", string.Join("; ", problems));
+                LogMessage.Critical($"Anthropic language model is misconfigured: {string.Join("; ", problems)}", invalid);
                 throw invalid;
             }
 
@@ -167,7 +163,7 @@ namespace AnointedAutomation.Concepts.Anthropic
                 }
                 catch (AnthropicApiException ex)
                 {
-                    logger.LogError(ex, "Anthropic request to model {Model} failed with a non-retryable error on attempt {Attempt}; request id {RequestId}.", model, attempt, ex.RequestID);
+                    LogMessage.Error($"Anthropic request to model {model} failed with a non-retryable error on attempt {attempt}; request id {ex.RequestID}.", ex);
                     throw;
                 }
             }
@@ -178,7 +174,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             StringBuilder text = new StringBuilder();
             foreach (ContentBlock block in message.Content)
             {
-                if (block.TryPickText(out TextBlock textBlock))
+                if (block.TryPickText(out TextBlock? textBlock))
                 {
                     text.Append(textBlock.Text);
                 }
@@ -186,7 +182,7 @@ namespace AnointedAutomation.Concepts.Anthropic
 
             if (text.Length == 0)
             {
-                logger.LogWarning("Anthropic model {Model} returned no text (message {MessageId}, stop reason {StopReason}); the parser will reject the reply.", model, message.ID, message.StopReason);
+                LogMessage.Warning($"Anthropic model {model} returned no text (message {message.ID}, stop reason {message.StopReason}); the parser will reject the reply.");
             }
 
             return text.ToString();
@@ -196,7 +192,7 @@ namespace AnointedAutomation.Concepts.Anthropic
         {
             AnthropicConfigurationException failed = new AnthropicConfigurationException(
                 "The Anthropic API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
-            logger.LogCritical(failed, "Anthropic rejected the configured credentials with HTTP {Status} for model {Model}; fix the ApiKey setting.", status, model);
+            LogMessage.Critical($"Anthropic rejected the configured credentials with HTTP {status} for model {model}; fix the ApiKey setting.", failed);
             return failed;
         }
 
@@ -208,7 +204,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             {
                 AnthropicTransientException failed = new AnthropicTransientException(
                     "The Anthropic API kept failing (" + kind + ") for model " + model + " after " + attempt + " attempts.", attempt, ex);
-                logger.LogError(failed, "Anthropic request to model {Model} failed after {Attempts} attempts; last error: {Kind}.", model, attempt, kind);
+                LogMessage.Error($"Anthropic request to model {model} failed after {attempt} attempts; last error: {kind}.", failed);
                 throw failed;
             }
 
@@ -216,7 +212,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             double wanted = retryAfter.HasValue ? retryAfter.Value.TotalMilliseconds : retryBaseDelayMilliseconds * Math.Pow(2, attempt - 1);
             double milliseconds = Math.Min(wanted, MaxBackoff.TotalMilliseconds);
             TimeSpan delay = TimeSpan.FromMilliseconds(milliseconds);
-            logger.LogWarning(ex, "Anthropic transient failure ({Kind}) on attempt {Attempt} of {MaxAttempts} for model {Model}; retrying in {DelayMs} ms.", kind, attempt, maxAttempts, model, (long)milliseconds);
+            LogMessage.Warning($"Anthropic transient failure ({kind}) on attempt {attempt} of {maxAttempts} for model {model}; retrying in {(long)milliseconds} ms.", ex);
             await Task.Delay(delay, ct).ConfigureAwait(false);
         }
     }

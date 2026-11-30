@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-10-03 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using Xunit;
 using AnointedAutomation.Concepts;
@@ -13,9 +12,9 @@ namespace AnointedAutomation.Concepts.Tests
         {
             object member = new object();
             Assert.True(Triad.Exists(member, member, member));
-            Assert.False(Triad.Exists(null, member, member));
-            Assert.False(Triad.Exists(member, null, member));
-            Assert.False(Triad.Exists(member, member, null));
+            Assert.False(Triad.Exists(NullArgument.Of<object>(), member, member));
+            Assert.False(Triad.Exists(member, NullArgument.Of<object>(), member));
+            Assert.False(Triad.Exists(member, member, NullArgument.Of<object>()));
         }
 
         [Theory]

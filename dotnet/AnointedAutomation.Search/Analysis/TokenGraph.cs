@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/core/src/java/org/apache/lucene/util/graph/GraphTokenStreamFiniteStrings.java
 // (walking one path of a token graph). Translated from Java to C#: picks a single path for query words.
 
@@ -34,7 +35,7 @@ namespace AnointedAutomation.Search.Analysis
             SortedDictionary<int, List<Token>> byPos = new SortedDictionary<int, List<Token>>();
             foreach (Token t in tokens)
             {
-                List<Token> list;
+                List<Token>? list;
                 if (!byPos.TryGetValue(t.Position, out list))
                 {
                     list = new List<Token>();
@@ -50,7 +51,7 @@ namespace AnointedAutomation.Search.Analysis
                 {
                     continue;
                 }
-                Token chosen = null;
+                Token? chosen = null;
                 foreach (Token t in pair.Value)
                 {
                     if (t.PositionLength == 1 && t.Type != TokenType.Catenation && t.Type != TokenType.Synonym)

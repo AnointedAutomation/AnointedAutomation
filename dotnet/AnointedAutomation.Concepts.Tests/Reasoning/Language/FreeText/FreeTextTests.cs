@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-13 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -34,9 +33,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public void Question_BlankText_Throws(string text)
+        public void Question_BlankText_Throws(string? text)
         {
-            Assert.ThrowsAny<ArgumentException>(() => new FreeTextQuestion(text, AskMode.BibleAnswer));
+            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
+            dynamic? blank = text;
+            Assert.ThrowsAny<ArgumentException>(() => new FreeTextQuestion(blank, AskMode.BibleAnswer));
         }
 
         [Fact]

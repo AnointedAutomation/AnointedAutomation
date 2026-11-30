@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -61,7 +62,7 @@ namespace AnointedAutomation.Objects.Billing
         /// For example, Stripe's pm_xxx, Braintree's payment method token, etc.
         /// </summary>
         [DataMember]
-        public string ProviderPaymentMethodId
+        public string? ProviderPaymentMethodId
         {
             get; set;
         }
@@ -70,7 +71,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer ID this payment method belongs to.
         /// </summary>
         [DataMember]
-        public string CustomerId
+        public string? CustomerId
         {
             get; set;
         }
@@ -88,7 +89,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the card brand (Visa, MasterCard, Amex, etc.) for card payments.
         /// </summary>
         [DataMember]
-        public string CardBrand
+        public string? CardBrand
         {
             get; set;
         }
@@ -97,7 +98,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the last four digits of the card or account.
         /// </summary>
         [DataMember]
-        public string Last4
+        public string? Last4
         {
             get; set;
         }
@@ -124,7 +125,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the cardholder name.
         /// </summary>
         [DataMember]
-        public string CardholderName
+        public string? CardholderName
         {
             get; set;
         }
@@ -133,7 +134,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the card funding type (credit, debit, prepaid).
         /// </summary>
         [DataMember]
-        public string Funding
+        public string? Funding
         {
             get; set;
         }
@@ -142,7 +143,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the card's issuing country code.
         /// </summary>
         [DataMember]
-        public string Country
+        public string? Country
         {
             get; set;
         }
@@ -151,7 +152,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the bank name for bank account payment methods.
         /// </summary>
         [DataMember]
-        public string BankName
+        public string? BankName
         {
             get; set;
         }
@@ -160,7 +161,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the bank routing number for ACH payments.
         /// </summary>
         [DataMember]
-        public string RoutingNumber
+        public string? RoutingNumber
         {
             get; set;
         }
@@ -169,7 +170,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the billing address associated with this payment method.
         /// </summary>
         [DataMember]
-        public Address BillingAddress
+        public Address? BillingAddress
         {
             get; set;
         }
@@ -179,7 +180,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Used for fraud detection and preventing duplicate cards.
         /// </summary>
         [DataMember]
-        public string Fingerprint
+        public string? Fingerprint
         {
             get; set;
         }
@@ -206,7 +207,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets custom metadata as JSON string.
         /// </summary>
         [DataMember]
-        public string Metadata
+        public string? Metadata
         {
             get; set;
         }

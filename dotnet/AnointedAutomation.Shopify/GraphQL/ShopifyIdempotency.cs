@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // The Admin GraphQL @idempotent directive (accepted from 2026-01, required on refund and inventory mutations from
 // 2026-04). The key rides a variable so the query text stays constant and a resend carries the same key, which is
@@ -44,7 +45,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>True when the document uses the @idempotent directive.</summary>
-        public static bool UsesDirective(string query) =>
+        public static bool UsesDirective(string? query) =>
             query != null && query.Contains("@idempotent", StringComparison.Ordinal);
     }
 }

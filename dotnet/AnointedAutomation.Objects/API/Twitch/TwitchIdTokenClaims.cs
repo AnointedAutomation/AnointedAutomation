@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using System;
@@ -17,11 +18,11 @@ namespace AnointedAutomation.Objects.Twitch
     {
         /// <summary>The client ID of the application that requested the user's authorization.</summary>
         [JsonProperty("aud")]
-        public string Aud { get; set; }
+        public string? Aud { get; set; }
 
         /// <summary>The client ID of the application that received the user's authorization.</summary>
         [JsonProperty("azp")]
-        public string Azp { get; set; }
+        public string? Azp { get; set; }
 
         /// <summary>Expiry, epoch seconds.</summary>
         [JsonProperty("exp")]
@@ -33,19 +34,19 @@ namespace AnointedAutomation.Objects.Twitch
 
         /// <summary>The URI of the issuing authority (<c>https://id.twitch.tv/oauth2</c>).</summary>
         [JsonProperty("iss")]
-        public string Iss { get; set; }
+        public string? Iss { get; set; }
 
         /// <summary>The ID of the user that authorized the app.</summary>
         [JsonProperty("sub")]
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>The nonce from the authorization request, when one was sent.</summary>
         [JsonProperty("nonce")]
-        public string Nonce { get; set; }
+        public string? Nonce { get; set; }
 
         /// <summary>The user's email; null when <c>email_verified</c> is false.</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>Whether Twitch has verified the user's email address.</summary>
         [JsonProperty("email_verified")]
@@ -53,11 +54,11 @@ namespace AnointedAutomation.Objects.Twitch
 
         /// <summary>A URL to the user's profile image, or a default image.</summary>
         [JsonProperty("picture")]
-        public string Picture { get; set; }
+        public string? Picture { get; set; }
 
         /// <summary>The user's display name.</summary>
         [JsonProperty("preferred_username")]
-        public string PreferredUsername { get; set; }
+        public string? PreferredUsername { get; set; }
 
         /// <summary>When the user last updated their profile (UTC).</summary>
         [JsonProperty("updated_at")]

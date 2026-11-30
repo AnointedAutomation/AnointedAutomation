@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -8,14 +9,16 @@ using AnointedAutomation.Serialization.Newtonsoft;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify checkout line item.</summary>
 public class CheckoutLineItem
 {
     /// The line item's ID.
     [JsonProperty("id")]
-    public string Id { get; set; }
+    public string? Id { get; set; }
 
+    /// <summary>Gets or sets the admin graph qlapi ID.</summary>
     [JsonProperty("admin_graphql_api_id")]
-    public string AdminGraphQLAPIId { get; set; }
+    public string? AdminGraphQLAPIId { get; set; }
 
     /// <summary>
     /// The amount available to fulfill. This is the quantity - max(refunded_quantity, fulfilled_quantity) - pending_fulfilled_quantity.
@@ -27,13 +30,13 @@ public class CheckoutLineItem
     /// Service provider who is doing the fulfillment. Valid values are either "manual" or the name of the provider. eg: "amazon", "shipwire", etc.
     /// </summary>
     [JsonProperty("fulfillment_service")]
-    public string FulfillmentService { get; set; }
+    public string? FulfillmentService { get; set; }
 
     /// <summary>
     /// The fulfillment status of this line item. Known values are 'fulfilled', 'null' and 'partial'.
     /// </summary>
     [JsonProperty("fulfillment_status")]
-    public string FulfillmentStatus { get; set; }
+    public string? FulfillmentStatus { get; set; }
 
     /// <summary>
     /// The weight of the item in grams.
@@ -76,13 +79,13 @@ public class CheckoutLineItem
     /// A unique identifier of the item in the fulfillment.
     /// </summary>
     [JsonProperty("sku")]
-    public string SKU { get; set; }
+    public string? SKU { get; set; }
 
     /// <summary>
     /// The title of the product.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The id of the product variant. Can be null if the product purchased is not a variant.
@@ -94,19 +97,19 @@ public class CheckoutLineItem
     /// The title of the product variant. Can be null if the product purchased is not a variant.
     /// </summary>
     [JsonProperty("variant_title")]
-    public string VariantTitle { get; set; }
+    public string? VariantTitle { get; set; }
 
     /// <summary>
     /// The name of the product variant.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// The name of the supplier of the item.
     /// </summary>
     [JsonProperty("vendor")]
-    public string Vendor { get; set; }
+    public string? Vendor { get; set; }
 
     /// <summary>
     /// States whether the order used a gift card.
@@ -124,19 +127,19 @@ public class CheckoutLineItem
     /// An array of <see cref="TaxLine"/> objects, each of which details the taxes applicable to this <see cref="LineItem"/>.
     /// </summary>
     [JsonProperty("tax_lines")]
-    public IEnumerable<TaxLine> TaxLines { get; set; }
+    public IEnumerable<TaxLine>? TaxLines { get; set; }
 
     /// <summary>
     /// The payment gateway used to tender the tip, such as shopify_payments. Present only on tips.
     /// </summary>
     [JsonProperty("tip_payment_gateway", NullValueHandling = NullValueHandling.Include)]
-    public string TipPaymentGateway { get; set; }
+    public string? TipPaymentGateway { get; set; }
 
     /// <summary>
     /// The payment method used to tender the tip, such as Visa. Present only on tips.
     /// </summary>
     [JsonProperty("tip_payment_method")]
-    public string TipPaymentMethod { get; set; }
+    public string? TipPaymentMethod { get; set; }
 
     /// <summary>
     /// Whether the tip_payment_gateway field is present or not.  If true, the line is a tip line.
@@ -159,19 +162,19 @@ public class CheckoutLineItem
     /// The total discount applied to the line item in shop and presentment currencies.
     /// </summary>
     [JsonProperty("total_discount_set")]
-    public PriceSet TotalDiscountSet { get; set; }
+    public PriceSet? TotalDiscountSet { get; set; }
 
     /// <summary>
     /// A list of the discounts applied to the line item.
     /// </summary>
     [JsonProperty("applied_discounts")]
-    public ICollection<CheckoutLineItemAppliedDiscount> AppliedDiscounts { get; set; }
+    public ICollection<CheckoutLineItemAppliedDiscount>? AppliedDiscounts { get; set; }
 
     /// <summary>
     /// An ordered list of amounts allocated by discount applications. Each discount allocation is associated to a particular discount application.
     /// </summary>
     [JsonProperty("discount_allocations")]
-    public IEnumerable<DiscountAllocation> DiscountAllocations { get; set; }
+    public IEnumerable<DiscountAllocation>? DiscountAllocations { get; set; }
 
     /// <summary>
     /// An array of custom information for an item that has been added to the cart.
@@ -183,13 +186,13 @@ public class CheckoutLineItem
     /// </remarks>
     [JsonProperty("properties")]
     [JsonConverter(typeof(NullOnErrorConverter))]
-    public IEnumerable<LineItemProperty> Properties { get; set; }
+    public IEnumerable<LineItemProperty>? Properties { get; set; }
 
     /// <summary>
     /// This property is undocumented by Shopify.
     /// </summary>
     [JsonProperty("variant_inventory_management")]
-    public string VariantInventoryManagement { get; set; }
+    public string? VariantInventoryManagement { get; set; }
 
     /// <summary>
     /// This property is undocumented by Shopify.
@@ -201,7 +204,7 @@ public class CheckoutLineItem
     /// The price of the line item in shop and presentment currencies
     /// </summary>
     [JsonProperty("price_set")]
-    public PriceSet PriceSet { get; set; }
+    public PriceSet? PriceSet { get; set; }
 
     /// <summary>
     /// The price per item, excluding taxes and excluding discounts.
@@ -213,13 +216,13 @@ public class CheckoutLineItem
     /// The price per item, excluding taxes and excluding discounts in shop and presentment currencies.
     /// </summary>
     [JsonProperty("pre_tax_price_set")]
-    public PriceSet PreTaxPriceSet { get; set; }
+    public PriceSet? PreTaxPriceSet { get; set; }
     
     /// <summary>
     /// A list of duty objects, each containing information about a duty on the line item
     /// </summary>
     [JsonProperty("duties")]
-    public IEnumerable<LineItemDuty> Duties { get; set; }
+    public IEnumerable<LineItemDuty>? Duties { get; set; }
 
     /// <summary>
     /// A unique identifier for a quantity of items within a single fulfillment. An order can have multiple fulfillment line items.
@@ -231,13 +234,13 @@ public class CheckoutLineItem
     /// A list of attributed staffs for this line item
     /// </summary>
     [JsonProperty("attributed_staffs")]
-    public IEnumerable<LineItemAttributedStaff> AttributedStaffs { get; set; }
+    public IEnumerable<LineItemAttributedStaff>? AttributedStaffs { get; set; }
 
     /// <summary>
     /// The key for the line item.
     /// </summary>
     [JsonProperty("key")]
-    public string Key { get; set; }
+    public string? Key { get; set; }
 
     /// <summary>
     /// The unique numeric identifier for the product in the fulfillment. Can be null if the original product associated with the order is deleted at a later date

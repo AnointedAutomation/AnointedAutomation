@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Lenient, never-throwing readers over System.Text.Json JsonElement. Moved from the Anointed API
 // (Services/Common/JsonElementExtensions.cs) and widened into a SUPERSET so every hand-rolled private reader in the
@@ -92,7 +93,7 @@ namespace AnointedAutomation.Serialization.Json
                 : default;
 
         /// <summary>Walks <paramref name="path"/> with <see cref="GetElementOrDefault"/>; default on any miss.</summary>
-        public static JsonElement GetPathOrDefault(this JsonElement element, params string[] path)
+        public static JsonElement GetPathOrDefault(this JsonElement element, params string[]? path)
         {
             JsonElement current = element;
             if (path == null)
@@ -131,9 +132,10 @@ namespace AnointedAutomation.Serialization.Json
             {
                 foreach (JsonElement e in arr.EnumerateArray())
                 {
-                    if (e.ValueKind == JsonValueKind.String)
+                    string? text = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+                    if (text != null)
                     {
-                        result.Add(e.GetString());
+                        result.Add(text);
                     }
                 }
             }
@@ -193,7 +195,7 @@ namespace AnointedAutomation.Serialization.Json
         // ------------------------------------------------------------------ strings (property level)
 
         /// <summary>The value when <paramref name="prop"/> is a JSON string (untrimmed, "" kept); otherwise null.</summary>
-        public static string GetStringOrNull(this JsonElement element, string prop) =>
+        public static string? GetStringOrNull(this JsonElement element, string prop) =>
             element.ValueKind == JsonValueKind.Object
                 && element.TryGetProperty(prop, out JsonElement v)
                 && v.ValueKind == JsonValueKind.String
@@ -201,23 +203,23 @@ namespace AnointedAutomation.Serialization.Json
                 : null;
 
         /// <summary><see cref="GetStringOrNull"/> with "" collapsed to null. Whitespace-only is KEPT (no trim).</summary>
-        public static string GetNonEmptyStringOrNull(this JsonElement element, string prop)
+        public static string? GetNonEmptyStringOrNull(this JsonElement element, string prop)
         {
-            string s = element.GetStringOrNull(prop);
+            string? s = element.GetStringOrNull(prop);
             return string.IsNullOrEmpty(s) ? null : s;
         }
 
         /// <summary><see cref="GetStringOrNull"/> with null/empty/whitespace-only collapsed to null. The value is NOT trimmed.</summary>
-        public static string GetNonBlankStringOrNull(this JsonElement element, string prop)
+        public static string? GetNonBlankStringOrNull(this JsonElement element, string prop)
         {
-            string s = element.GetStringOrNull(prop);
+            string? s = element.GetStringOrNull(prop);
             return string.IsNullOrWhiteSpace(s) ? null : s;
         }
 
         /// <summary><see cref="GetStringOrNull"/> trimmed, with an empty result collapsed to null.</summary>
-        public static string GetTrimmedStringOrNull(this JsonElement element, string prop)
+        public static string? GetTrimmedStringOrNull(this JsonElement element, string prop)
         {
-            string s = element.GetStringOrNull(prop);
+            string? s = element.GetStringOrNull(prop);
             if (s == null)
             {
                 return null;
@@ -234,7 +236,7 @@ namespace AnointedAutomation.Serialization.Json
         /// <summary>
         /// String value, or a JSON number's raw text verbatim ("12", "1.50", "1e3"). Bool/null/object/array give null.
         /// </summary>
-        public static string GetStringOrNumberStringOrNull(this JsonElement element, string prop)
+        public static string? GetStringOrNumberStringOrNull(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
@@ -256,7 +258,7 @@ namespace AnointedAutomation.Serialization.Json
         /// <summary>
         /// Like <see cref="GetStringOrNumberStringOrNull"/> but a blank (null/empty/whitespace) string gives null. Untrimmed.
         /// </summary>
-        public static string GetNonBlankStringOrNumberStringOrNull(this JsonElement element, string prop)
+        public static string? GetNonBlankStringOrNumberStringOrNull(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
@@ -270,7 +272,7 @@ namespace AnointedAutomation.Serialization.Json
 
             if (v.ValueKind == JsonValueKind.String)
             {
-                string s = v.GetString();
+                string? s = v.GetString();
                 return string.IsNullOrWhiteSpace(s) ? null : s;
             }
 
@@ -281,7 +283,7 @@ namespace AnointedAutomation.Serialization.Json
         /// String value; JSON null or missing gives null; ANY other kind gives its raw JSON text
         /// (numbers verbatim, <c>true</c>/<c>false</c> lower-case, objects and arrays as JSON).
         /// </summary>
-        public static string GetStringOrRawTextOrNull(this JsonElement element, string prop)
+        public static string? GetStringOrRawTextOrNull(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
@@ -295,7 +297,7 @@ namespace AnointedAutomation.Serialization.Json
         /// Scalar text: a string (with "" collapsed to null; whitespace kept), a number or boolean as raw JSON text
         /// ("12", "true"). Null, object, array and missing give null.
         /// </summary>
-        public static string GetScalarTextOrNull(this JsonElement element, string prop)
+        public static string? GetScalarTextOrNull(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
@@ -305,7 +307,7 @@ namespace AnointedAutomation.Serialization.Json
             switch (v.ValueKind)
             {
                 case JsonValueKind.String:
-                    string s = v.GetString();
+                    string? s = v.GetString();
                     return string.IsNullOrEmpty(s) ? null : s;
                 case JsonValueKind.Number:
                 case JsonValueKind.True:
@@ -321,7 +323,7 @@ namespace AnointedAutomation.Serialization.Json
         /// numbers/objects/arrays, "True"/"False" (capitalized) for booleans, "" for JSON null. Missing gives null.
         /// Kept for id fields that legacy code rendered this way.
         /// </summary>
-        public static string GetStringOrToString(this JsonElement element, string prop)
+        public static string? GetStringOrToString(this JsonElement element, string prop)
         {
             if (!element.TryGetPropertySafe(prop, out JsonElement v))
             {
@@ -339,7 +341,7 @@ namespace AnointedAutomation.Serialization.Json
         /// The first of <paramref name="props"/> whose <see cref="GetStringOrNull"/> value is not blank, returned
         /// UNtrimmed; null when none.
         /// </summary>
-        public static string GetFirstNonBlankStringOrNull(this JsonElement element, params string[] props)
+        public static string? GetFirstNonBlankStringOrNull(this JsonElement element, params string[]? props)
         {
             if (props == null)
             {
@@ -348,7 +350,7 @@ namespace AnointedAutomation.Serialization.Json
 
             foreach (string prop in props)
             {
-                string s = element.GetStringOrNull(prop);
+                string? s = element.GetStringOrNull(prop);
                 if (!string.IsNullOrWhiteSpace(s))
                 {
                     return s;
@@ -361,7 +363,7 @@ namespace AnointedAutomation.Serialization.Json
         // ------------------------------------------------------------------ strings (value level)
 
         /// <summary>A string's value; null/Undefined give null; any other kind gives its raw JSON text.</summary>
-        public static string AsStringOrRawTextOrNull(this JsonElement value)
+        public static string? AsStringOrRawTextOrNull(this JsonElement value)
         {
             switch (value.ValueKind)
             {
@@ -380,13 +382,13 @@ namespace AnointedAutomation.Serialization.Json
             value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.ToString();
 
         /// <summary>Raw JSON text (a string comes back QUOTED), or null for Undefined or JSON null.</summary>
-        public static string RawTextOrNull(this JsonElement value) =>
+        public static string? RawTextOrNull(this JsonElement value) =>
             value.ValueKind != JsonValueKind.Undefined && value.ValueKind != JsonValueKind.Null
                 ? value.GetRawText()
                 : null;
 
         /// <summary>Raw JSON text (a string comes back QUOTED), or null when no value, Undefined or JSON null.</summary>
-        public static string RawTextOrNull(this JsonElement? value) =>
+        public static string? RawTextOrNull(this JsonElement? value) =>
             value.HasValue ? value.Value.RawTextOrNull() : null;
 
         // ------------------------------------------------------------------ booleans
@@ -471,7 +473,7 @@ namespace AnointedAutomation.Serialization.Json
                 case JsonValueKind.False:
                     return false;
                 case JsonValueKind.String:
-                    string s = v.GetString();
+                    string? s = v.GetString();
                     return string.Equals(s, "1", StringComparison.Ordinal)
                         || string.Equals(s, "true", StringComparison.OrdinalIgnoreCase);
                 case JsonValueKind.Number:
@@ -591,7 +593,7 @@ namespace AnointedAutomation.Serialization.Json
         /// JavaScript <c>parseInt(s, 10)</c> for longs: skip leading whitespace, optional '+'/'-', then the run of ASCII
         /// digits; trailing junk ignored ("12abc" gives 12). Null when there are no digits or the value overflows.
         /// </summary>
-        public static long? ParseIntLeading(string text)
+        public static long? ParseIntLeading(string? text)
         {
             if (string.IsNullOrEmpty(text))
             {
@@ -735,7 +737,7 @@ namespace AnointedAutomation.Serialization.Json
         /// </summary>
         public static DateTime? GetUtcDateTimeOrNull(this JsonElement element, string prop)
         {
-            string raw = element.GetStringOrNull(prop);
+            string? raw = element.GetStringOrNull(prop);
             return raw != null
                 && DateTime.TryParse(raw, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out DateTime d)
                 ? d
@@ -759,7 +761,7 @@ namespace AnointedAutomation.Serialization.Json
                 return DateTimeOffset.FromUnixTimeSeconds(secs).UtcDateTime;
             }
 
-            string iso = element.GetStringOrNull(isoProp);
+            string? iso = element.GetStringOrNull(isoProp);
             if (iso != null && DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out DateTime dt))
             {
                 return dt;

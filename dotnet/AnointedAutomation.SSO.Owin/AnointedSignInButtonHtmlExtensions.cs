@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Web;
 using System.Web.Mvc;
@@ -20,9 +21,9 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>Renders the brand button linking to your start route with a return path.</summary>
         /// <param name="html">The Razor HTML helper.</param>
         /// <param name="startUrl">Your start route.</param>
-        /// <param name="returnTo">The local path to land on after sign-in.</param>
+        /// <param name="returnTo">The local path to land on after sign-in, or null to use the default landing page.</param>
         /// <returns>The button markup.</returns>
-        public static MvcHtmlString AnointedSignInButton(this HtmlHelper html, string startUrl, string returnTo)
+        public static MvcHtmlString AnointedSignInButton(this HtmlHelper html, string startUrl, string? returnTo)
         {
             return AnointedSignInButton(html, new AnointedSignInButtonOptions { StartUrl = startUrl, ReturnTo = returnTo });
         }
@@ -55,7 +56,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>Turns <c>~/path</c> into an absolute path under the app's virtual directory.</summary>
         /// <param name="url">The configured URL.</param>
         /// <returns>The resolved URL, or the input when it does not start with <c>~/</c>.</returns>
-        private static string ResolveAppRelative(string url)
+        private static string? ResolveAppRelative(string? url)
         {
             if (url != null && url.StartsWith("~/", StringComparison.Ordinal))
             {

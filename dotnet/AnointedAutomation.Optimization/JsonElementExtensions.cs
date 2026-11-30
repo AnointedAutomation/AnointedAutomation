@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).
 // Coded by Alexander Fields https://www.alexanderfields.me
 
@@ -122,9 +123,10 @@ namespace AnointedAutomation.Optimization
             {
                 foreach (JsonElement e in arr.EnumerateArray())
                 {
-                    if (e.ValueKind == JsonValueKind.String)
+                    string? value = e.ValueKind == JsonValueKind.String ? e.GetString() : null;
+                    if (value != null)
                     {
-                        result.Add(e.GetString()!);
+                        result.Add(value);
                     }
                 }
             }

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 
@@ -26,6 +27,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="format">The published format.</param>
         public IpProviderSource(string name, IReadOnlyList<string> urls, IpProviderFormat format)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(urls);
             Name = name;
             Urls = urls;
             Format = format;
@@ -78,7 +81,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="ArgumentException">Thrown for an unknown preset name.</exception>
         public static IpProviderSource GetSource(string name)
         {
-            IpProviderSource source;
+            IpProviderSource? source;
             if (name == null || !Sources.TryGetValue(name.Trim(), out source))
             {
                 throw new ArgumentException("Unknown IP provider preset '" + name + "'. Known: " + string.Join(", ", Sources.Keys) + ".", nameof(name));

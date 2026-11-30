@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -15,26 +16,26 @@ public class FulfillmentServiceEntity : ShopifyObject
     /// The name of the fulfillment service as seen by merchants and their customers.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// States the URL endpoint that Shopify needs to retrieve inventory and tracking updates.
     /// This field is necessary if either inventory_management or tracking_support is set to "true".
     /// </summary>
     [JsonProperty("callback_url")]
-    public string CallbackUrl { get; set; }
+    public string? CallbackUrl { get; set; }
 
     /// <summary>
     /// Specifies the format of the API output. Valid values are "json" and "xml".
     /// </summary>
     [JsonProperty("format")]
-    public string Format { get; set; }
+    public string? Format { get; set; }
 
     /// <summary>
     /// A human-friendly unique string for the fulfillment service generated from its title.
     /// </summary>
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 
     /// <summary>
     /// States if the fulfillment service tracks product inventory and provides updates to Shopify.
@@ -52,7 +53,7 @@ public class FulfillmentServiceEntity : ShopifyObject
     /// A unique identifier for the fulfillment service provider.
     /// </summary>
     [JsonProperty("provider_id")]
-    public string ProviderId { get; set; }
+    public string? ProviderId { get; set; }
 
     /// <summary>
     /// States if the fulfillment service requires products to be physically shipped.
@@ -77,7 +78,7 @@ public class FulfillmentServiceEntity : ShopifyObject
     /// This property is undocumented by Shopify.
     /// </summary>
     [JsonProperty("email")]
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
     /// <summary>
     /// This property is undocumented by Shopify.
@@ -89,5 +90,5 @@ public class FulfillmentServiceEntity : ShopifyObject
     /// This property is undocumented by Shopify.
     /// </summary>
     [JsonProperty("service_name")]
-    public string ServiceName { get; set; }
+    public string? ServiceName { get; set; }
 }

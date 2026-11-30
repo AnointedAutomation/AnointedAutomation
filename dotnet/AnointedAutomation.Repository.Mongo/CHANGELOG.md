@@ -1,5 +1,18 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 4.0.0 (breaking)
+
+Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. Query behaviour is unchanged.
+
+- `MongoHelper.database` throws `InvalidOperationException` when it is read before it was set (it returned null before), and assigning null throws `ArgumentNullException`. `dbName` is `string?` on `IMongoHelper`, `MongoHelper` and `DelegatingMongoHelper` (null until a factory or `MongoHelperConnector` sets it), and `MongoHelper.ReadOptions` is `MongoReadOptions?`.
+- Lookups that return null when nothing matches are annotated: `IMongoHelper.GetByIdAsync`, every `GetSingleAsync` overload, `FindOneAndUpdateAsync` and `FindOneAndDeleteAsync` return `Task<T?>`, and `MongoRepository<TDoc>.GetByIdAsync` and `GetSingleAsync` return `Task<TDoc?>`. `TestConnection` returns `List<string>?` (null when the connection fails), and `MongoHelper.GetIdFromObj` and `GetIdFromObjAsString` return `object?` and `string?`.
+- `sort` is `SortDefinition<T>?` (null keeps natural order) on `GetPagedAsync`, `GetFilteredDocumentsAsync`, `GetProjectedAsync`, the `GetPageAsync` overloads and `MongoPaging.GetPageAsync`. The `collation` of the collation overloads and the `projection` of `GetProjectedAsync` stay required.
+- `RunInTransactionAsync` callbacks take `IClientSessionHandle?` (null when no transaction is used), and `BuildTransactionOptions` returns `TransactionOptions?` (null for driver defaults). The static `MongoHelper.LogAdded` and `LogCleared` events are nullable.
+- `JObjectSerializer` and `LenientStringSerializer` derive from `SerializerBase<JObject?>` and `SerializerBase<string?>`, so `Deserialize` returns a nullable value (a BSON null).
+- `BsonValueExtensions` accept a null document or value (as they always did) and say so: the receiver is `BsonDocument?` or `BsonValue?`, the lookup helpers (`GetValueOrNull`, `GetPath`, `PickFirstNonNull`, `GetFirstPresent`) return `BsonValue?`, and the `...OrNull` string helpers return `string?`. `GetStringOr` returns a non-null string whenever its `fallback` is non-null.
+- `MongoIndexSpec.Name` and the `name` constructor argument are `string?`. `HybridCasing.Register` takes `IEnumerable<string>? denyList`, `Action? registerClassMaps` and `IEnumerable<Assembly>? toleranceAssemblies` (null means none), and `HybridCasing.BuildFilter` takes `IEnumerable<string>? denyList`. The timestamped repositories take `string? by` (null or blank records `SystemActor`) and `IReadOnlyList<string>? fields` (null records no fields).
+- Arguments that were never valid now throw up front: `MongoHelper.MongoHelperConnector` throws `ArgumentNullException` for a null helper, and a document `_id` that has no string form makes the id page methods throw `InvalidOperationException` (it was a null in the list before).
+
 ## 3.4.0
 
 Cancellation for the page-numbered reads, additive. New overloads instead of an optional parameter, so existing

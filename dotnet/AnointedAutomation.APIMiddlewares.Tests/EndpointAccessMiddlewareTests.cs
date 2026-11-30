@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2025. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2025-06-08 13:27:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using System;
 using System.Threading.Tasks;
@@ -168,7 +169,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public void HasBeenHitRecently_WithNullPath_ThrowsArgumentNullException()
         {
             // Arrange
-            string nullPath = null;
+            string nullPath = NullArgument.Of<string>();
 
             // Act & Assert - ConcurrentDictionary.TryGetValue throws ArgumentNullException for null keys
             Assert.Throws<System.ArgumentNullException>(() => EndpointAccessMiddleware.HasBeenHitRecently(nullPath));

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using System;
@@ -34,25 +35,25 @@ public class FulfillmentOrder : ShopifyObject
     /// The status of the fulfillment order.
     /// </summary>
     [JsonProperty("request_status")]
-    public string RequestStatus { get; set; }
+    public string? RequestStatus { get; set; }
 
     /// <summary>
     /// "open".
     /// </summary>
     [JsonProperty("status")]
-    public string Status { get; set; }
+    public string? Status { get; set; }
 
     /// <summary>
     /// Destination for the fulfillment.
     /// </summary>
     [JsonProperty("destination")]
-    public FulfillmentOrderDestination FulfillmentOrderDestination { get; set; }
+    public FulfillmentOrderDestination? FulfillmentOrderDestination { get; set; }
 
     /// <summary>
     /// Represents line items belonging to a fulfillment order:
     /// </summary>
     [JsonProperty("line_items")]
-    public IEnumerable<FulfillmentOrderLineItem> FulfillmentOrderLineItems { get; set; }
+    public IEnumerable<FulfillmentOrderLineItem>? FulfillmentOrderLineItems { get; set; }
 
     /// <summary>
     /// Followings actions can be performed on this fulfillment order.
@@ -62,31 +63,31 @@ public class FulfillmentOrder : ShopifyObject
     /// <br>request_cancellation</br>
     /// </summary>
     [JsonProperty("supported_actions")]
-    public IEnumerable<string> SupportedActions { get; set; }
+    public IEnumerable<string>? SupportedActions { get; set; }
 
     /// <summary>
     /// Followings actions can be performed on this fulfillment order.
     /// </summary>
     [JsonProperty("outgoing_requests")]
-    public IEnumerable<OutgoingRequest> OutgoingRequests { get; set; }
+    public IEnumerable<OutgoingRequest>? OutgoingRequests { get; set; }
 
     /// <summary>
     /// A list of requests sent by the merchant to the fulfillment service for this fulfillment order.
     /// </summary>
     [JsonProperty("merchant_requests")]
-    public IEnumerable<MerchantRequest> MerchantRequests { get; set; }
+    public IEnumerable<MerchantRequest>? MerchantRequests { get; set; }
 
     /// <summary>
     /// The fulfillment order's assigned location
     /// </summary>
     [JsonProperty("assigned_location")]
-    public AssignedLocation AssignedLocation { get; set; }
+    public AssignedLocation? AssignedLocation { get; set; }
 
     /// <summary>
     /// The type of method used to transfer a product or service to a customer
     /// </summary>
     [JsonProperty("delivery_method")]
-    public DeliveryMethod DeliveryMethod { get; set; }
+    public DeliveryMethod? DeliveryMethod { get; set; }
 
     /// <summary>
     /// The datetime (in UTC) when the fulfillment order is ready for fulfillment. When this datetime is reached, a scheduled fulfillment
@@ -105,7 +106,7 @@ public class FulfillmentOrder : ShopifyObject
     /// A list of requests sent by the merchant to the fulfillment service for this fulfillment order.
     /// </summary>
     [JsonProperty("fulfillment_holds")]
-    public IEnumerable<FulfillmentHold> FulfillmentHolds { get; set; }
+    public IEnumerable<FulfillmentHold>? FulfillmentHolds { get; set; }
 
     /// <summary>
     /// The international duties relevant to the fulfillment order. The method of duties payment.Valid values:
@@ -113,7 +114,7 @@ public class FulfillmentOrder : ShopifyObject
     /// <br>DDP: Delivered duty paid.</br>
     /// </summary>
     [JsonProperty("international_duties")]
-    public FulfillmentInternationalDuties InternationalDuties { get; set; }
+    public FulfillmentInternationalDuties? InternationalDuties { get; set; }
         
     /// <summary>
     /// The date and time when the fulfillment order was created in Shopify.

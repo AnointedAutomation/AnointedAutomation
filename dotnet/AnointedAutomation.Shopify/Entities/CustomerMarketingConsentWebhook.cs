@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -11,9 +12,11 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class CustomerMarketingConsentWebhook : ShopifyObject
 {
+    /// <summary>Gets or sets the phone.</summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
 
+    /// <summary>Gets or sets the SMS marketing consent.</summary>
     [JsonProperty("sms_marketing_consent")]
-    public CustomerSmsMarketingConsent SmsMarketingConsent { get; set; }
+    public CustomerSmsMarketingConsent? SmsMarketingConsent { get; set; }
 }

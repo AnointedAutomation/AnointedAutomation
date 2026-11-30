@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy levenshtein_automata src/parametric_dfa.rs and src/alphabet.rs by Paul Masurel (MIT).
 // Translated from Rust to C#: the UTF-8 byte DFA (src/dfa.rs Utf8DFABuilder) became a char DFA, since .NET
 // strings are UTF-16 and terms are compared char by char.
@@ -135,7 +136,7 @@ namespace AnointedAutomation.Search.Fuzzy
             int initial = GetOrAllocate(new ParametricState(1, 0));
             uint mask = (1u << _diameter) - 1u;
             List<int> defaults = new List<int>();
-            List<Dictionary<char, int>> transitions = new List<Dictionary<char, int>>();
+            List<Dictionary<char, int>?> transitions = new List<Dictionary<char, int>?>();
             List<LevenshteinDistance> distances = new List<LevenshteinDistance>();
             for (int stateId = 0; stateId < queue.Count; stateId++)
             {

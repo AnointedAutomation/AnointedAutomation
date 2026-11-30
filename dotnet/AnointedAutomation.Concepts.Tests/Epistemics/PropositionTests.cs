@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-02 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using Xunit;
 using AnointedAutomation.Concepts.Epistemics;
@@ -58,7 +57,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         public void Proposition_ThrowsOnNullOrEmptyName()
         {
             Assert.Throws<System.ArgumentException>(
-                () => new Proposition(null, "d", Testability.EmpiricallyTestable));
+                () => new Proposition(NullArgument.Of<string>(), "d", Testability.EmpiricallyTestable));
             Assert.Throws<System.ArgumentException>(
                 () => new Proposition("", "d", Testability.EmpiricallyTestable));
         }
@@ -67,7 +66,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         public void Proposition_ThrowsOnNullDescription()
         {
             Assert.Throws<System.ArgumentNullException>(
-                () => new Proposition("Creator", null, Testability.BeyondObservation));
+                () => new Proposition("Creator", NullArgument.Of<string>(), Testability.BeyondObservation));
         }
     }
 }

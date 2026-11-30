@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -8,12 +9,12 @@ using AnointedAutomation.Enums;
 
 namespace AnointedAutomation.Objects.Billing
 {
-    [System.Serializable]
     /// <summary>
     /// Represents a subscription purchase with recurring billing details.
     /// Inherits from Purchase to include base purchase information.
     /// Includes pause/resume functionality and usage tracking.
     /// </summary>
+    [System.Serializable]
     public class Subscription : Purchase
     {
         /// <summary>
@@ -25,25 +26,6 @@ namespace AnointedAutomation.Objects.Billing
             Usage = new Dictionary<string, SubscriptionUsage>();
         }
 
-        /// <summary>
-        /// Subscription Constructor
-        /// </summary>
-        /// <param name="billing">!nullable</param>
-        /// <param name="shipping">if null will assign billing addy</param>
-        /// <param name="company">
-        /// !nullable | This is the company the client has purchased from
-        /// </param>
-        /// <param name="donation"></param>
-        /// <param name="isRefund"></param>
-        /// <param name="item">!nullable</param>
-        /// <param name="purchaser">!nullable</param>
-        /// <param name="paymentType"></param>
-        /// <param name="taxAmount"></param>
-        /// <param name="taxLocation"></param>
-        /// <param name="taxPercentage"></param>
-        /// <param name="time">if null will assign now</param>
-        /// <param name="tip"></param>
-        /// <param name="total"></param>
         /// <summary>
         /// Initializes a new instance of the <see cref="Subscription"/> class with specified properties.
         /// </summary>
@@ -96,171 +78,167 @@ namespace AnointedAutomation.Objects.Billing
             Usage = new Dictionary<string, SubscriptionUsage>();
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether the subscription is currently active.
         /// </summary>
+        [DataMember]
         public bool isActive
         {
             get; set;
         }
 
         /// <summary>
-        /// </summary>
-        [DataMember]
-        /// <summary>
         /// Gets or sets a value indicating whether the subscription is billed monthly.
         /// </summary>
+        [DataMember]
         public bool isBilledMonthly
         {
             get; set;
         }
 
         /// <summary>
-        /// </summary>
-        [DataMember]
-        /// <summary>
         /// Gets or sets a value indicating whether the subscription is billed yearly.
         /// </summary>
+        [DataMember]
         public bool isBilledYearly
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether the subscription automatically renews.
         /// </summary>
+        [DataMember]
         public bool isRecurring
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the next renewal date for the subscription.
         /// </summary>
+        [DataMember]
         public System.DateTime renewalTime
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the type or tier of subscription.
         /// </summary>
-        public string TypeOfSubscription
+        [DataMember]
+        public string? TypeOfSubscription
         {
             get; set;
         }
 
         // ============ NEW PROPERTIES ============
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the subscription status.
         /// </summary>
+        [DataMember]
         public SubscriptionStatus Status
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the start of the current billing period.
         /// </summary>
+        [DataMember]
         public System.DateTime CurrentPeriodStart
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the end of the current billing period.
         /// </summary>
+        [DataMember]
         public System.DateTime CurrentPeriodEnd
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the date when the subscription was paused.
         /// </summary>
+        [DataMember]
         public System.DateTime PausedAt
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the date when a paused subscription should automatically resume.
         /// </summary>
+        [DataMember]
         public System.DateTime ResumeAt
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the date when the subscription was cancelled.
         /// </summary>
+        [DataMember]
         public System.DateTime CancelledAt
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether the subscription ends immediately on cancellation.
         /// If false, the subscription remains active until the end of the current period.
         /// </summary>
+        [DataMember]
         public bool CancelAtPeriodEnd
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the trial end date if applicable.
         /// </summary>
+        [DataMember]
         public System.DateTime TrialEnd
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the usage tracking for various metrics.
         /// Key is the metric name (e.g., "api_calls", "storage_gb").
         /// </summary>
+        [DataMember]
         public Dictionary<string, SubscriptionUsage> Usage
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the list of features included in this subscription tier.
         /// </summary>
-        public List<string> Features
+        [DataMember]
+        public List<string>? Features
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the provider's subscription ID.
         /// </summary>
-        public string ProviderSubscriptionId
+        [DataMember]
+        public string? ProviderSubscriptionId
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the payment provider.
         /// </summary>
+        [DataMember]
         public PaymentProvider Provider
         {
             get; set;

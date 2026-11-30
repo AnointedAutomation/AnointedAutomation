@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using AnointedAutomation.Objects.Account;
 using MongoDB.Bson.Serialization;
@@ -129,7 +130,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         /// </summary>
         private class TestDerivedUser : User
         {
-            public string TestProperty { get; set; }
+            public string? TestProperty { get; set; }
         }
 
         /// <summary>

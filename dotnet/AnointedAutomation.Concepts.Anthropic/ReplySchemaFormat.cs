@@ -1,5 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
@@ -29,10 +29,12 @@ namespace AnointedAutomation.Concepts.Anthropic
                 throw new System.ArgumentException("The reply schema is empty.", nameof(replySchema));
             }
 
-            JsonObject root = JsonNode.Parse(replySchema).AsObject();
+            JsonNode parsed = JsonNode.Parse(replySchema)
+                ?? throw new System.ArgumentException("The reply schema is JSON null, not an object.", nameof(replySchema));
+            JsonObject root = parsed.AsObject();
             Strip(root);
             Dictionary<string, JsonElement> schema = new Dictionary<string, JsonElement>();
-            foreach (KeyValuePair<string, JsonNode> property in root)
+            foreach (KeyValuePair<string, JsonNode?> property in root)
             {
                 schema[property.Key] = JsonSerializer.SerializeToElement(property.Value);
             }
@@ -42,7 +44,7 @@ namespace AnointedAutomation.Concepts.Anthropic
 
         private static void Strip(JsonNode node)
         {
-            JsonObject obj = node as JsonObject;
+            JsonObject? obj = node as JsonObject;
             if (obj != null)
             {
                 foreach (string keyword in UnsupportedKeywords)
@@ -50,7 +52,7 @@ namespace AnointedAutomation.Concepts.Anthropic
                     obj.Remove(keyword);
                 }
 
-                foreach (JsonNode child in obj.Select(p => p.Value).Where(v => v != null).ToList())
+                foreach (JsonNode child in obj.Select(p => p.Value).OfType<JsonNode>().ToList())
                 {
                     Strip(child);
                 }
@@ -58,10 +60,10 @@ namespace AnointedAutomation.Concepts.Anthropic
                 return;
             }
 
-            JsonArray array = node as JsonArray;
+            JsonArray? array = node as JsonArray;
             if (array != null)
             {
-                foreach (JsonNode child in array.Where(v => v != null).ToList())
+                foreach (JsonNode child in array.OfType<JsonNode>().ToList())
                 {
                     Strip(child);
                 }

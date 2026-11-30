@@ -1,8 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.Owin;
-using Microsoft.Owin.Logging;
 using Microsoft.Owin.Security;
 using Microsoft.Owin.Security.Notifications;
 using Microsoft.Owin.Security.OpenIdConnect;
@@ -58,10 +58,9 @@ namespace AnointedAutomation.SSO.Owin
             };
             AnointedLogoutTokenValidator validator = new AnointedLogoutTokenValidator(
                 validation,
-                CreateConfigurationManager(SelectBackchannelClient(options), validation.Issuer),
+                CreateConfigurationManager(SelectBackchannelClient(options), options.Issuer),
                 TimeProvider.System);
-            ILogger logger = app.CreateLogger<AnointedBackchannelLogoutHandler>();
-            app.Properties[BackchannelLogoutHandlerKey] = new AnointedBackchannelLogoutHandler(validator, options.LogoutReplayStore, logger);
+            app.Properties[BackchannelLogoutHandlerKey] = new AnointedBackchannelLogoutHandler(validator, options.LogoutReplayStore);
 
             OpenIdConnectAuthenticationOptions oidc = new OpenIdConnectAuthenticationOptions(options.AuthenticationType);
             ApplyTo(options, oidc);
@@ -90,13 +89,14 @@ namespace AnointedAutomation.SSO.Owin
         /// <param name="oidc">The middleware options to configure.</param>
         internal static void ApplyTo(AnointedAutomationOptions anointed, OpenIdConnectAuthenticationOptions oidc)
         {
-            Uri redirect = new Uri(anointed.RedirectUri, UriKind.Absolute);
+            string redirectUri = AnointedRequiredSetting.Text(anointed.RedirectUri, "AnointedAutomationOptions.RedirectUri");
+            Uri redirect = new Uri(redirectUri, UriKind.Absolute);
             oidc.Caption = anointed.Caption;
             oidc.Authority = anointed.Issuer;
             oidc.RequireHttpsMetadata = true;
-            oidc.ClientId = anointed.ClientId;
-            oidc.ClientSecret = anointed.ClientSecret;
-            oidc.RedirectUri = anointed.RedirectUri;
+            oidc.ClientId = AnointedRequiredSetting.Text(anointed.ClientId, "AnointedAutomationOptions.ClientId");
+            oidc.ClientSecret = AnointedRequiredSetting.Text(anointed.ClientSecret, "AnointedAutomationOptions.ClientSecret");
+            oidc.RedirectUri = redirectUri;
             oidc.CallbackPath = new PathString(redirect.AbsolutePath);
             oidc.ResponseType = OpenIdConnectResponseType.Code;
             oidc.ResponseMode = OpenIdConnectResponseMode.Query;
@@ -112,7 +112,7 @@ namespace AnointedAutomation.SSO.Owin
             oidc.TokenValidationParameters.ValidAlgorithms = new List<string> { AnointedAutomationDefaults.SigningAlgorithm };
             oidc.SaveTokens = anointed.SaveTokens;
 
-            OpenIdConnectAuthenticationNotifications notifications = anointed.Notifications;
+            OpenIdConnectAuthenticationNotifications? notifications = anointed.Notifications;
             if (notifications == null)
             {
                 notifications = new OpenIdConnectAuthenticationNotifications();
@@ -139,7 +139,7 @@ namespace AnointedAutomation.SSO.Owin
             {
                 if (enforce)
                 {
-                    ClaimsIdentity identity = notification.AuthenticationTicket == null ? null : notification.AuthenticationTicket.Identity;
+                    ClaimsIdentity? identity = notification.AuthenticationTicket == null ? null : notification.AuthenticationTicket.Identity;
                     EnforceVerifiedEmail(identity);
                 }
                 if (next != null)
@@ -155,7 +155,7 @@ namespace AnointedAutomation.SSO.Owin
         /// </summary>
         /// <param name="identity">The signed-in identity.</param>
         /// <exception cref="AnointedSignInRejectedException">The email is not verified.</exception>
-        internal static void EnforceVerifiedEmail(ClaimsIdentity identity)
+        internal static void EnforceVerifiedEmail(ClaimsIdentity? identity)
         {
             if (identity != null && new ClaimsPrincipal(identity).IsAnointedEmailVerified())
             {

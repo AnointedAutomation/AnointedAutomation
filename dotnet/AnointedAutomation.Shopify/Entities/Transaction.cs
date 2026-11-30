@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -21,7 +22,7 @@ public class Transaction : ShopifyObject
     /// The authorization code associated with the transaction.
     /// </summary>
     [JsonProperty("authorization")]
-    public string Authorization { get; set; }
+    public string? Authorization { get; set; }
 
     /// <summary>
     /// The date and time when the Shopify Payments authorization expires.
@@ -45,31 +46,31 @@ public class Transaction : ShopifyObject
     /// The name of the gateway the transaction was issued through.
     /// </summary>
     [JsonProperty("gateway")]
-    public string Gateway { get; set; }
+    public string? Gateway { get; set; }
 
     /// <summary>
     /// The origin of the transaction. This is set by Shopify and cannot be overridden. Example values include: 'web', 'pos', 'iphone', 'android'.
     /// </summary>
     [JsonProperty("source_name")]
-    public string SourceName { get; private set; }
+    public string? SourceName { get; private set; }
 
     /// <summary>
     /// The origin of the transaction. Set to "external" to create a cash transaction for the associated order.
     /// </summary>
     [JsonProperty("source")]
-    public string Source { get; set; }
+    public string? Source { get; set; }
 
     /// <summary>
     /// An object containing information about the credit card used for this transaction.
     /// </summary>
     [JsonProperty("payment_details")]
-    public PaymentDetails PaymentDetails { get; set; }
+    public PaymentDetails? PaymentDetails { get; set; }
 
     /// <summary>
     /// The kind of transaction. Known values are 'authorization', 'capture', 'sale', 'void' and 'refund'.
     /// </summary>
     [JsonProperty("kind")]
-    public string Kind { get; set; }
+    public string? Kind { get; set; }
 
     /// <summary>
     /// A unique numeric identifier for the order.
@@ -81,19 +82,19 @@ public class Transaction : ShopifyObject
     /// Shopify does not currently offer documentation for this object.
     /// </summary>
     [JsonProperty("receipt")]
-    public object Receipt { get; set; }
+    public object? Receipt { get; set; }
 
     /// <summary>
     /// A standardized error code, e.g. 'incorrect_number', independent of the payment provider. Value can be null. A full list of known values can be found at https://help.shopify.com/api/reference/transaction.
     /// </summary>
     [JsonProperty("error_code")]
-    public string ErrorCode { get; set; }
+    public string? ErrorCode { get; set; }
 
     /// <summary>
     /// The status of the transaction. Valid values are: pending, failure, success or error.
     /// </summary>
     [JsonProperty("status")]
-    public string Status { get; set; }
+    public string? Status { get; set; }
 
     /// <summary>
     /// Whether the transaction is for testing purposes.
@@ -111,13 +112,13 @@ public class Transaction : ShopifyObject
     /// The three letter code (ISO 4217) for the currency used for the payment.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// This property is undocumented by Shopify.
     /// </summary>
     [JsonProperty("message")]
-    public string Message { get; set; }
+    public string? Message { get; set; }
 
     /// <summary>
     /// This property is undocumented by Shopify.
@@ -148,7 +149,7 @@ public class Transaction : ShopifyObject
     /// Requires the header X-Shopify-Api-Features = include-currency-exchange-adjustments
     /// </summary>
     [JsonProperty("currency_exchange_adjustment")]
-    public CurrencyExchangeAdjustment CurrencyExchangeAdjustment { get; set; }
+    public CurrencyExchangeAdjustment? CurrencyExchangeAdjustment { get; set; }
 
     /// <summary>
     /// payments_refund_attributes are available only if the following criteria apply:
@@ -158,7 +159,7 @@ public class Transaction : ShopifyObject
     /// If the criteria isn't met, then the payments_refund_attributes property is omitted.
     /// </summary>
     [JsonProperty("payments_refund_attributes")]
-    public PaymentsRefundAttributes PaymentsRefundAttributes { get; set; }
+    public PaymentsRefundAttributes? PaymentsRefundAttributes { get; set; }
 
     /// <summary>
     /// Unique ID is now sent to payment providers when a customer pays at checkout. 
@@ -166,19 +167,17 @@ public class Transaction : ShopifyObject
     /// It only includes successful or pending payments. It does not include captures and refunds.
     /// </summary>
     [JsonProperty("payment_id")]
-    public string PaymentId { get; set; }
+    public string? PaymentId { get; set; }
 
     /// <summary>
     /// Specifies the available amount with currency to capture on the gateway in shop and presentment currencies. Only available when an amount is capturable or manually mark as paid.
     /// </summary>
     [JsonProperty("total_unsettled_set")]
-    public PriceSet TotalUnsettledSet { get; set; }
+    public PriceSet? TotalUnsettledSet { get; set; }
 
-    #nullable enable
     /// <summary>
     /// The reason for the adjustment that is associated with the transaction. If the source_type is not an adjustment, the value will be null.
     /// </summary>
     [JsonProperty("adjustment_reason")]
     public string? AdjustmentReason { get; set; }
-    #nullable disable
 }

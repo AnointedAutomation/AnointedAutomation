@@ -40,26 +40,27 @@ int size = matrix.Size;
 ```
 
 
-### AnointedAutomation.Search 1.0.0
+### AnointedAutomation.Search 2.0.0
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
 
 - Namespaces: `AnointedAutomation.Search`, `.Analysis`, `.Index`, `.Query`, `.Scoring`, `.Fuzzy`
 - Depends on: NuGet none; AnointedAutomation none
+- Notes: Breaking in 2.0.0: compiled with nullable reference types enabled; getters passed to SearchSchema.AddText, AddTextList and AddKeyword may return null (null values are skipped); QueryClause.Fields and the TermClause, PhraseClause and FuzzyClause constructors take IReadOnlyList<string>? (null searches every text field); FastFieldFilter.Keywords is nullable (null for range filters); SearchHit.Document and SearchResult.Hits are required members. See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Search (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Search/README.md)
 
 ```bash
 dotnet add package AnointedAutomation.Search
 ```
 
-### AnointedAutomation.APIMiddlewares 2.1.2
+### AnointedAutomation.APIMiddlewares 3.1.0
 
 Drop-in request guards for small ASP.NET Core APIs: API key check, IP bans, 404/401/403 tracking, idle GC. ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.
 
 - Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Memory
 - Namespaces: `AnointedAutomation.APIMiddleware`, `AnointedAutomation.APIMiddleware.BotDefense`, `AnointedAutomation.APIMiddleware.Filters`, `AnointedAutomation.APIMiddleware.Objects`, `AnointedAutomation.APIMiddleware.Security`, `AnointedAutomation.APIMiddleware.Utility`
 - Key types: `ApiKeyAuthMiddleware`, `IPBlacklistMiddleware`, `InvalidEndpointTrackerMiddleware`, `InvalidEndpointTrackerOptions`, `EndpointAccessMiddleware`, `IpAllowlistMiddleware`, `ClientIpOptions`, `ClientIpHeaderSetting`, `ClientIpExtensions`, `ClientIpResolver`, `CountryBlockMiddleware`, `CountryBlockOptions`, `CountryBlockExtensions`, `ICountryLookup`, `RirDelegatedCountryLookup`, `BotDefenseMiddleware`, `BotDefenseOptions`, `BotDefenseExtensions`, `FormBotGuard`, `HoneypotPathOptions`, `ZipBomb`, `IBanStore`, `BanRecord`, `BanCategory`, `HoneypotMatcher`, `HoneypotCategory`, `ICrawlerVerifier`, `ICaptchaVerifier`, `CaptchaVerifier`, `APIKeyAttribute`, `IPBlacklist`
-- Notes: Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. 1.2.0: ApiKeyAuthMiddleware throws ArgumentException when expectedKey is null or empty. 2.0.0 (breaking): IBanStore.BanAsync takes category, path and user agent; BanCategory added; HoneypotPathOptions members removed. 2.1.0: opt-in BotDefenseOptions.UnbanRequestUrl, UnbanLinkPaths, UnbanRequestPath and HoneypotPathOptions.Permanent (IBanStore.BanAsync gets TimeSpan.MaxValue for a permanent ban). Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP on Railway): services.AddClientIpHeader("X-Real-IP") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, APIKeyAttribute, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior.
+- Notes: Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. 1.2.0: ApiKeyAuthMiddleware throws ArgumentException when expectedKey is null or empty. 2.0.0 (breaking): IBanStore.BanAsync takes category, path and user agent; BanCategory added; HoneypotPathOptions members removed. 2.1.0: opt-in BotDefenseOptions.UnbanRequestUrl, UnbanLinkPaths, UnbanRequestPath and HoneypotPathOptions.Permanent (IBanStore.BanAsync gets TimeSpan.MaxValue for a permanent ban). Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP on Railway): services.AddClientIpHeader("X-Real-IP") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, APIKeyAttribute, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.APIMiddlewares (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.APIMiddlewares/README.md)
 
 ```bash
@@ -74,11 +75,13 @@ app.UseMiddleware<InvalidEndpointTrackerMiddleware>(trackerOptions); // InvalidE
 app.UseMiddleware<ApiKeyAuthMiddleware>("X-Api-Key", expectedKey, "/api");
 ```
 
-### AnointedAutomation.Concepts 2.4.0
+### AnointedAutomation.Concepts 4.0.0
 
 Theological concepts modeled as code, including a claim consistency engine. Models Biblical concepts as .NET types: love as a behavior tree, a moral reality that reads acts against God's character, and an epistemics engine that checks claims for consistency.
 
-- Depends on: NuGet Microsoft.Extensions.Logging.Abstractions; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Logging
+- Breaking in 3.0.0: logs only through AnointedAutomation.Logging (`LogMessage`); `new InterpretationParser()` no longer takes an `ILogger<InterpretationParser>`. Subscribe to `LogMessage.LogAdded` to route the rejection logs.
+- Breaking in 4.0.0: compiled with nullable reference types enabled; Love, Agape, SacrificialLove and SelfSeekingLove take and expose string? Lover and Beloved, Bond.Third and the LoveAction members are string?, BehaviorResult.Action is LoveAction? and Situation.Description is string?; IInterpretationStore.Find and FindByQuery return Task<InterpretationEntry?> (implementers must change their signatures) and HybridResult.Entry is nullable; CanonFacts.TryGetFact, TryGetConcept and TryGetAttribute and SinCatalog.TryGet use [NotNullWhen(true)] out T?; InterpretationRejected takes Exception? inner; new SinEntry.RequiredCategory. See the package CHANGELOG.md.
 - Namespaces: `AnointedAutomation.Concepts`, `AnointedAutomation.Concepts.Epistemics`, `AnointedAutomation.Concepts.Reasoning`, `AnointedAutomation.Concepts.Reasoning.Language`, `AnointedAutomation.Concepts.Reasoning.Hybrid`, `AnointedAutomation.Concepts.Reasoning.Language.FreeText`
 - Key types: `Love`, `LoveAction`, `Situation`, `MoralConcept`, `Trinity`, `DivinePerson`, `Presence`, `Bond`, `Creed`, `EpistemicLedger`, `FoundationalClaim`, `SinCatalog`, `SinEntry`, `SinId`, `SinCategory`, `CataloguedSin`, `ScriptureReference`, `BibleBook`, `ISinConsequence<T>`, `SinConsequenceRegistry<T>`, `TruthValue`, `TruthLogic`, `ConceptRef`, `Assertion`, `Query`, `Answer`, `Provenance`, `IReasoner`, `CanonReasoner`, `CanonFacts`, `CanonFact`, `ICanonRule`, `CanonRules`, `LanguageReasoner`, `ILanguageModel`, `PromptComposer`, `InterpretationParser`, `Interpretation`, `InterpretationRejected`, `AnswerDescriber`, `HybridReasoner`, `InterpretationLedger`, `IInterpretationStore`, `InMemoryInterpretationStore`, `IPromotionPolicy`, `OwnerScope`, `FactPromotion`, `IStructuredLanguageModel`, `FreeTextQuestion`, `AskMode`, `FreeTextPromptComposer`, `FreeTextAnswerParser`, `FreeTextReasoner`, `FreeTextAnswer`, `OriginalLanguage`, `OriginalLanguageWord`
 - Notes: Mathematics supplies a catalog of FoundationalClaim values for the EpistemicLedger. 1.1.0 adds the Trinity (one essence, three distinct Persons, undivided works), the triadic coherence rule (ground x Word x Spirit), the love triad (lover x beloved x Bond) with a binary commitment gate, and `Creed.ToJson()` / `Creed.ToPrompt()` for AI system prompts. Sin catalog (additive): `SinCatalog` holds 668 Scripture-referenced entries (stable `SinId` values, no Unknown or 0 member (use `SinId?`); `SinEntry.Category` is a `SinCategory?` (null only for the omitted placeholder), `SinCategory` has no Unknown either; #367 is an omitted placeholder; the duplicate #566 is id 668), lookups by id, `SinCategory` and coarse `Enums.Sin`; `SinCatalog.Concept(id)` returns a `CataloguedSin` MoralConcept that `Reality.Witness` reads like any vice; consumers attach effects through `ISinConsequence<T>` / `SinConsequenceRegistry<T>`. Reasoning contracts (namespace `AnointedAutomation.Concepts.Reasoning`): `TruthValue` (Unknown = 0, True, False; Unknown is never False) with Kleene `TruthLogic`, `RelationKind`, `ConceptRef.Of(SinId|MoralConcept)`, `Assertion`, `Query`, `Justification`, `AnswerSource`, `VerificationStatus`, `Provenance` (all fields required), `Answer`, and `IReasoner.Ask(Query, CancellationToken)`. 2.1.0 adds `CanonReasoner`, the deterministic offline engine: `CanonFacts.Canon` (immutable index of Scripture-grounded facts), `ICanonRule` rules (`SinViolatesRule`, `CategoryRule`, `IsInstanceOfRule`, `WitnessRule`, `FactRule`), Unknown (never False) when nothing settles a query, and `ScriptureReference.Parse`. Breaking: `Proposition.Standing` and `Examination.Standing` are now `TruthValue` (were `bool?`). Only the owner can approve promoting an AI interpretation into a permanent fact. 2.2.0 adds `LanguageReasoner` (`Reasoning.Language`): an `ILanguageModel` port (no AI SDK or network in core), a deterministic `PromptComposer` that asks once for every field as one JSON object of an exact schema, a strict `InterpretationParser` that rejects any invalid reply with `InterpretationRejected` (logged in full, never patched), Language answers that are always Unverified, and `AnswerDescriber.Describe` for any answer. 2.3.0 adds `HybridReasoner` (`Reasoning.Hybrid`): canon first, and only on Unknown one language call per owner, query and model, kept in an owner-private `InterpretationLedger` (no cross-owner listing) and never inserted into `CanonFacts`; `Promote` needs an injected `IPromotionPolicy` (no default) and returns a `FactPromotion` for a reviewed catalog PR. 2.4.0 adds free-text asks (`Reasoning.Language.FreeText`): `FreeTextQuestion` (trimmed text, 1 to 2000 characters, `AskMode` BibleAnswer, BibleStudy or DreamAnalysis), `FreeTextPromptComposer` (one prompt with its own reply schema: answer, verdict, confidence, scripture, originalLanguageWords; reasons from Hebrew, Aramaic and Greek, English as NASB, dreams weighed against Scripture only, the question JSON-encoded as data), a strict `FreeTextAnswerParser` (rejects with `InterpretationRejected`, logged through LogMessage), `FreeTextReasoner` (exactly one call), and the `IStructuredLanguageModel` port (a reply schema per call).
@@ -98,7 +101,7 @@ Situation situation = new Situation("A stranger lies beaten by the road.")
 LoveAction action = agape.Decide(situation);
 ```
 
-### AnointedAutomation.Enums 1.0.7
+### AnointedAutomation.Enums 1.0.8
 
 One shared set of payment and moderation enums so models and services agree. Shared enumerations for AnointedAutomation packages: payment types, providers, transaction and subscription statuses, payment operations, card types, webhook events, and moderation categories.
 
@@ -119,7 +122,7 @@ PaymentProvider provider = PaymentProvider.Stripe;
 TransactionStatus status = TransactionStatus.Succeeded;
 ```
 
-### AnointedAutomation.Imaging 1.0.5
+### AnointedAutomation.Imaging 2.0.0
 
 Turn a QrMatrix into SVG or PNG without System.Drawing or ImageSharp. Renders QR codes from AnointedAutomation.Algorithms to SVG and PNG using only the .NET base class library, with no third party image dependency.
 
@@ -142,11 +145,12 @@ string svg = QrRenderer.ToSvg(matrix);
 byte[] png = QrRenderer.ToPng(matrix, moduleSize: 10);
 ```
 
-### AnointedAutomation.Logging 2.0.0
+### AnointedAutomation.Logging 2.1.0
 
 A tiny log record plus a static event you can route to any sink. A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.
 
 - Depends on: NuGet Microsoft.Extensions.Logging.Abstractions; AnointedAutomation none
+- Target: net10.0 and net472 (2.1.0 added net472 so classic ASP.NET packages log through `LogMessage` too).
 - Namespaces: `AnointedAutomation.Optimization.Logging`
 - Key types: `LogMessage`, `MessageType`, `LogMessageEventArgs`, `LogSource`, `LogStoreCapture`, `LogStoreThrottle`, `LogStoreThrottleSummary`, `LogMessageLogger`, `LogMessageLoggerProvider`
 - Notes: Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). 1.1.0: Debug/Trace (MessageType 7/8), up to four inline properties per call (`LogMessage.Warning(msg, ex, ("orderId", id))`), `LogMessage.Scope(...)` (AsyncLocal), category from the caller file or `LogMessage.For<T>()`, `LogStoreCapture.Start()` per-flow test capture, `LogStoreThrottle`, `LogMessageLogger`/`LogMessageLoggerProvider` ILogger adapter, opt-in startup buffer (`LogMessage.BufferUntilFirstSubscriber()`) flushed to the first LogAdded subscriber. Timestamps are UTC; factories record caller file:line. Embedded PDBs.
@@ -163,11 +167,13 @@ LogMessage.MessageSourceSetter = "MyService";
 LogMessage msg = LogMessage.Error("Payment webhook failed");
 ```
 
-### AnointedAutomation.Concepts.Anthropic 1.1.0
+### AnointedAutomation.Concepts.Anthropic 3.0.0
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed AnthropicTransientException and AnthropicConfigurationException (401/403, missing config), and services.AddAnthropicLanguageModel(section). The core never references it. 1.1.0 also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
-- Depends on: NuGet Anthropic 13.8.0, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http, Microsoft.Extensions.Logging.Abstractions; AnointedAutomation AnointedAutomation.Concepts
+- Depends on: NuGet Anthropic 13.8.0, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http; AnointedAutomation AnointedAutomation.Concepts
+- Breaking in 2.0.0: logs only through `LogMessage`; `new AnthropicLanguageModel(handler, options)` no longer takes an `ILogger<AnthropicLanguageModel>`, and `AddAnthropicLanguageModel` no longer needs an `ILogger` registration.
+- Breaking in 3.0.0: compiled with nullable reference types enabled, against AnointedAutomation.Concepts 4.0.0; AnthropicLanguageModelOptions.ApiKey and Model are string? (Problems() reports a missing value; new IsValid and ThrowIfInvalid()); AnthropicConfigurationException takes Exception? inner; a reply schema that is the JSON literal null now throws ArgumentException. See the package CHANGELOG.md.
 - Namespaces: `AnointedAutomation.Concepts.Anthropic`
 - Key types: `AnthropicLanguageModel`, `AnthropicLanguageModelOptions`, `AnthropicServiceCollectionExtensions`, `AnthropicTransientException`, `AnthropicConfigurationException`
 - Notes: build a `HybridReasoner` from `CanonReasoner` + `LanguageReasoner(AnthropicLanguageModel)` + an `InterpretationLedger`; only the owner may promote an AI interpretation (the injected `IPromotionPolicy`). Caching stays in the ledger, not the adapter.
@@ -183,7 +189,7 @@ using AnointedAutomation.Concepts.Anthropic;
 builder.Services.AddAnthropicLanguageModel(builder.Configuration.GetSection("Anthropic"));
 ```
 
-### AnointedAutomation.Mathematics 2.0.0
+### AnointedAutomation.Mathematics 2.0.1
 
 Ready-made foundational claims to seed an EpistemicLedger. A curated catalog of laws, theories, and conjectures from logic, mathematics, physics, and chemistry, modeled as foundational claims for the AnointedAutomation.Concepts epistemics engine.
 
@@ -204,7 +210,7 @@ using AnointedAutomation.Mathematics;
 EpistemicLedger ledger = new EpistemicLedger(UniversalLaws.All);
 ```
 
-### AnointedAutomation.Memory 1.0.8
+### AnointedAutomation.Memory 2.0.0
 
 Force a full GC and memory trim after a large batch job. On demand garbage collection helper that forces a full collection and tries to return unused memory to the operating system.
 
@@ -225,14 +231,14 @@ GarbageCollection gc = new GarbageCollection();
 gc.PerformGarbageCollection(null);
 ```
 
-### AnointedAutomation.Voice 0.1.0
+### AnointedAutomation.Voice 0.2.0
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked, e.g. Railway). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Voice`
 - Key types: `VoiceServer`, `VoiceServerOptions`, `VoiceTokenIssuer`, `VoiceTokenValidator`, `VoiceControlCommand`, `VoiceControlClient`, `VoiceClient`, `VoiceRegistry`, `VoiceRoom`, `BoundedFrameQueue`
-- Notes: Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Runnable host: `dotnet/AnointedAutomation.Voice.Host` (not packed); spike client: `dotnet/AnointedAutomation.Voice.LoadClient`.
+- Notes: Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Runnable host: `dotnet/AnointedAutomation.Voice.Host` (not packed); spike client: `dotnet/AnointedAutomation.Voice.LoadClient`. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/README.md)
 
 ```bash
@@ -249,14 +255,14 @@ using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, p
 await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
 ```
 
-### AnointedAutomation.Objects 4.1.0
+### AnointedAutomation.Objects 5.0.0
 
 Shared account, billing and response models so APIs and clients agree on shape. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.
 
 - Depends on: NuGet Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Enums, AnointedAutomation.Shopify, AnointedAutomation.Serialization
 - Namespaces: `AnointedAutomation.Objects`, `AnointedAutomation.Objects.Account`, `AnointedAutomation.Objects.Billing`, `AnointedAutomation.Objects.Common`, `AnointedAutomation.Objects.Google`, `AnointedAutomation.Objects.Apple`
 - Key types: `User`, `UserEmail`, `UserEmailSource`, `Profile`, `SSO`, `ResponseData`, `AiShoppingNote`, `PaginatedResponse<T>`, `PaymentIntent`, `Subscription`
-- Notes: User.SSO holds one slot per provider: Google (GoogleObjects), Microsoft (MicrosoftUser), Apple (AppleSignIn), Facebook (FacebookLogin), Shopify (AnointedAutomation.Shopify.Customer). A null slot means never linked. User.Emails holds every address (UserEmail, UserEmailSource) and is stored directly under Email; each UserEmail may carry ShopifyCustomerId (long?, the Shopify customer it maps to) and ShopifyLinkedAt; User.Email mirrors the IsPrimary entry. User has a full constructor (every settable property including PendingFriendRequests, declaration order, assigned exactly as passed, no defaults) plus the previous 25-parameter full constructor kept for compatibility (it sets PendingFriendRequests to an empty list); 4.1.0 (additive): User.PendingFriendRequests (List<string>, friend ids of users whose friend request to this user is not yet accepted or declined); the legacy 14-parameter constructor accepts a null password and defaults dates to DateTime.UtcNow. Product (3.0.0, breaking): the full constructor requires a three-letter uppercase ISO 4217 currency (ArgumentNullException/ArgumentException, Product.RequireCurrencyCode), no USD default; the parameterless constructor leaves Currency null. 4.0.0 (breaking): the untyped ResponseData Links key "Online Shopping" is renamed "Shopping" (code reading Links["Online Shopping"] now gets KeyNotFoundException); Links also gains OpenSource. New public static class AiShoppingNote (const Text) and a Note property on ResponseData and ResponseData<T>, defaulting to AiShoppingNote.Text (an AI-agent shopping note pointing at our MCP server); set Note to null to suppress it.
+- Notes: User.SSO holds one slot per provider: Google (GoogleObjects), Microsoft (MicrosoftUser), Apple (AppleSignIn), Facebook (FacebookLogin), Shopify (AnointedAutomation.Shopify.Customer). A null slot means never linked. User.Emails holds every address (UserEmail, UserEmailSource) and is stored directly under Email; each UserEmail may carry ShopifyCustomerId (long?, the Shopify customer it maps to) and ShopifyLinkedAt; User.Email mirrors the IsPrimary entry. User has a full constructor (every settable property including PendingFriendRequests, declaration order, assigned exactly as passed, no defaults) plus the previous 25-parameter full constructor kept for compatibility (it sets PendingFriendRequests to an empty list); 4.1.0 (additive): User.PendingFriendRequests (List<string>, friend ids of users whose friend request to this user is not yet accepted or declined); the legacy 14-parameter constructor accepts a null password and defaults dates to DateTime.UtcNow. Product (3.0.0, breaking): the full constructor requires a three-letter uppercase ISO 4217 currency (ArgumentNullException/ArgumentException, Product.RequireCurrencyCode), no USD default; the parameterless constructor leaves Currency null. 4.0.0 (breaking): the untyped ResponseData Links key "Online Shopping" is renamed "Shopping" (code reading Links["Online Shopping"] now gets KeyNotFoundException); Links also gains OpenSource. New public static class AiShoppingNote (const Text) and a Note property on ResponseData and ResponseData<T>, defaulting to AiShoppingNote.Text (an AI-agent shopping note pointing at our MCP server); set Note to null to suppress it. 5.0.0 (breaking): compiled with nullable reference types enabled (it was disabled); properties that can be absent are now annotated nullable, so consumers with nullable enabled can see new warnings (errors under TreatWarningsAsErrors); the *TokenResponse types are wire-only and nullable-annotated; Product.GetTotalQuantitySold throws ArgumentNullException with ParamName sales (a sale without MenuItem) or products (a product without Name).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Objects (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Objects/README.md)
 
 ```bash
@@ -272,14 +278,14 @@ bool hasGoogle = user.SSO.Google != null;
 bool hasShopify = user.SSO.Shopify != null;
 ```
 
-### AnointedAutomation.Objects.API 1.3.3
+### AnointedAutomation.Objects.API 2.0.0
 
 Web host helpers: test-friendly IFormFile, the hybrid casing rule, GraphQL envelope parsing. ASP.NET Core helpers: an in memory IFormFile, a hybrid casing System.Text.Json naming convention, and a GraphQL response envelope reader.
 
 - Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.Objects, AnointedAutomation.Serialization
 - Namespaces: `AnointedAutomation.Objects.API`
 - Key types: `CustomFormFile`, `JsonCasingConvention`, `UtcDateTimeJsonConverter`, `GraphQlEnvelope`, `GraphQlResult`, `GraphQlError`
-- Notes: Hybrid casing: reference types serialize PascalCase, value types camelCase.
+- Notes: Hybrid casing: reference types serialize PascalCase, value types camelCase. 2.0.0 (breaking): compiled with nullable reference types enabled (it was disabled); GraphQlError.Path and Extensions, GraphQlResult.FirstError and the mutationField and body parameters are annotated nullable (behavior unchanged); CustomFormFile now rejects null: `new CustomFormFile(fileName, null)` throws ArgumentNullException (it used to become an empty array), setting Content or FileName to null throws ArgumentNullException (it used to fail later with NullReferenceException), the parameterless constructor starts with empty FileName and Content, and CopyTo and CopyToAsync throw ArgumentNullException for a null target.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Objects.API (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Objects.API/README.md)
 
 ```bash
@@ -293,7 +299,7 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => JsonCasingConvention.Configure(o.JsonSerializerOptions));
 ```
 
-### AnointedAutomation.Optimization 1.0.6
+### AnointedAutomation.Optimization 1.0.7
 
 Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe JsonElement/BsonDocument field accessors.
 
@@ -315,14 +321,14 @@ int n = Roman.RomanToInteger("XLII");     // 42
 foreach (IEnumerable<int> batch in Enumerable.Range(1, 1000).ToChunks(250)) { }
 ```
 
-### AnointedAutomation.Repository.Mongo 3.4.1
+### AnointedAutomation.Repository.Mongo 4.0.0
 
 A thin, consistent Mongo layer: helper, repository base classes, casing and tolerant BSON maps. A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.
 
 - Depends on: NuGet MongoDB.Bson 3.12.0, MongoDB.Driver 3.12.0, MongoDB.Libmongocrypt 1.12.0, Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Objects, AnointedAutomation.Serialization
 - Namespaces: `AnointedAutomation.Repository.Mongo`, `AnointedAutomation.Repository.Mongo.Bson`
 - Key types: `MongoHelper`, `IMongoHelper`, `DelegatingMongoHelper`, `MongoPaging`, `BulkWriteSummary`, `BulkWriteFailedException`, `MongoDurabilityOptions`, `MongoDurabilityPolicy`, `MongoReadOptions`, `MongoRepository<TDoc>`, `MongoDocument`, `TimestampedMongoRepository<TDoc>`, `HybridCasing`, `BsonClassMapRegistrar`
-- Notes: Call HybridCasing.Register once at startup, before any Mongo operation. MongoRepository<TDoc> is abstract (protected ctor taking IMongoHelper and a collection name). 2.0.0: MongoHelperConnector throws InvalidOperationException when the connection test fails; IMongoHelper adds GetDocumentIdsPageAsync(collection, skip, limit); GetPagedAsync rejects limit <= 0 and skip < 0. 2.1.0: DelegatingMongoHelper, an abstract IMongoHelper that forwards every member to protected abstract Current() (derive from it for routing helpers so new interface members need no code change). 2.2.0: IMongoHelper.GetAllDocumentsAsync and MongoRepository<TDoc>.GetAllAsync are [Obsolete] (warning, not error); page with GetDocumentIdsPageAsync / GetPagedAsync. 3.0.0 (major: IMongoHelper gained members; DelegatingMongoHelper subclasses need no change): BulkWriteAsync(collection, models, ordered=false) sends 1000 models per round trip and returns BulkWriteSummary; failed models raise BulkWriteFailedException (applied counts + each failure's index; unordered still runs every batch); bounded GetFilteredDocumentsAsync(collection, filter, sort, limit) and GetProjectedAsync(collection, filter, projection, sort, limit). 3.1.0 (additive, IMongoHelper unchanged; no options = 3.0.0 behavior): MongoDurabilityOptions (WriteConcern Default/W1/Majority, Journal bool?, Transactions Off/Auto/Required, ForCollections(names, MongoDurabilityPolicy.MoneyWrites)); separate MongoReadOptions(ReadPreference); MongoHelper and MongoHelperFactory constructor overloads take them; public MongoHelper.GetCollection<T> applies them; ValidateAsync runs hello and throws InvalidOperationException for Required or Majority on a standalone; RunInTransactionAsync honors the mode (Off and Auto-on-standalone: null session; transactions use the strictest configured policy's write concern, majority read concern for majority, primary reads; BuildTransactionOptions exposes them). 3.2.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling): collation overloads GetSingleAsync(collection, filter, collation), bounded GetFilteredDocumentsAsync(collection, filter, sort, limit, collation), CountAsync(collection, filter, collation), ExistsAsync(collection, filter, collation); a null collation throws ArgumentNullException. 3.3.0 (additive; default interface bodies): GetPageAsync(collection, filter, sort, page, pageSize) and ids-only GetDocumentIdPageAsync(collection, page, pageSize) return AnointedAutomation.Objects.PaginatedResponse<T> (1-based page, totalItems, totalPages); GetPageAsync counts the filter exactly (concurrently with the page read), GetDocumentIdPageAsync uses EstimatedDocumentCountAsync so totalItems is a metadata estimate; shared MongoPaging (MaxPageSize 1000) throws ArgumentOutOfRangeException on page < 1, pageSize outside 1..1000, or overflow. 3.4.0 (additive; default interface bodies): CancellationToken overloads GetPageAsync(collection, filter, sort, page, pageSize, cancellationToken) and GetDocumentIdPageAsync(collection, page, pageSize, cancellationToken) (also on MongoPaging); a cancelled token throws OperationCanceledException before any read, and the token reaches the Find, CountDocumentsAsync and EstimatedDocumentCountAsync; an oversized page (skip past int.MaxValue, computed in long) throws ArgumentOutOfRangeException, never overflows.
+- Notes: Call HybridCasing.Register once at startup, before any Mongo operation. MongoRepository<TDoc> is abstract (protected ctor taking IMongoHelper and a collection name). 2.0.0: MongoHelperConnector throws InvalidOperationException when the connection test fails; IMongoHelper adds GetDocumentIdsPageAsync(collection, skip, limit); GetPagedAsync rejects limit <= 0 and skip < 0. 2.1.0: DelegatingMongoHelper, an abstract IMongoHelper that forwards every member to protected abstract Current() (derive from it for routing helpers so new interface members need no code change). 2.2.0: IMongoHelper.GetAllDocumentsAsync and MongoRepository<TDoc>.GetAllAsync are [Obsolete] (warning, not error); page with GetDocumentIdsPageAsync / GetPagedAsync. 3.0.0 (major: IMongoHelper gained members; DelegatingMongoHelper subclasses need no change): BulkWriteAsync(collection, models, ordered=false) sends 1000 models per round trip and returns BulkWriteSummary; failed models raise BulkWriteFailedException (applied counts + each failure's index; unordered still runs every batch); bounded GetFilteredDocumentsAsync(collection, filter, sort, limit) and GetProjectedAsync(collection, filter, projection, sort, limit). 3.1.0 (additive, IMongoHelper unchanged; no options = 3.0.0 behavior): MongoDurabilityOptions (WriteConcern Default/W1/Majority, Journal bool?, Transactions Off/Auto/Required, ForCollections(names, MongoDurabilityPolicy.MoneyWrites)); separate MongoReadOptions(ReadPreference); MongoHelper and MongoHelperFactory constructor overloads take them; public MongoHelper.GetCollection<T> applies them; ValidateAsync runs hello and throws InvalidOperationException for Required or Majority on a standalone; RunInTransactionAsync honors the mode (Off and Auto-on-standalone: null session; transactions use the strictest configured policy's write concern, majority read concern for majority, primary reads; BuildTransactionOptions exposes them). 3.2.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling): collation overloads GetSingleAsync(collection, filter, collation), bounded GetFilteredDocumentsAsync(collection, filter, sort, limit, collation), CountAsync(collection, filter, collation), ExistsAsync(collection, filter, collation); a null collation throws ArgumentNullException. 3.3.0 (additive; default interface bodies): GetPageAsync(collection, filter, sort, page, pageSize) and ids-only GetDocumentIdPageAsync(collection, page, pageSize) return AnointedAutomation.Objects.PaginatedResponse<T> (1-based page, totalItems, totalPages); GetPageAsync counts the filter exactly (concurrently with the page read), GetDocumentIdPageAsync uses EstimatedDocumentCountAsync so totalItems is a metadata estimate; shared MongoPaging (MaxPageSize 1000) throws ArgumentOutOfRangeException on page < 1, pageSize outside 1..1000, or overflow. 3.4.0 (additive; default interface bodies): CancellationToken overloads GetPageAsync(collection, filter, sort, page, pageSize, cancellationToken) and GetDocumentIdPageAsync(collection, page, pageSize, cancellationToken) (also on MongoPaging); a cancelled token throws OperationCanceledException before any read, and the token reaches the Find, CountDocumentsAsync and EstimatedDocumentCountAsync; an oversized page (skip past int.MaxValue, computed in long) throws ArgumentOutOfRangeException, never overflows. Breaking in 4.0.0: compiled with nullable reference types enabled; MongoHelper.database throws InvalidOperationException when read before it is set and rejects null, dbName is string?; GetByIdAsync, GetSingleAsync, FindOneAndUpdateAsync and FindOneAndDeleteAsync return Task<T?> (repositories Task<TDoc?>); sort arguments are SortDefinition<T>? (null keeps natural order); RunInTransactionAsync callbacks take IClientSessionHandle?; TestConnection returns List<string>?. See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.Mongo (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Mongo/README.md)
 
 ```bash
@@ -340,14 +346,14 @@ HybridCasing.Register("AnointedAutomation", Array.Empty<string>(),
 IMongoHelper mongo = new MongoHelper("mydb", connectionString);
 ```
 
-### AnointedAutomation.Repository.MySql 1.0.9
+### AnointedAutomation.Repository.MySql 2.0.0
 
 Generic EF Core repository for MySQL via Pomelo. A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.
 
 - Depends on: NuGet Microsoft.EntityFrameworkCore 10.0.14, Pomelo.EntityFrameworkCore.MySql 9.0.0, MySqlConnector 2.6.2; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Repository.MySql`
 - Key types: `GenericRepository<T>`, `IGenericRepository<T>`, `MySqlHelper`, `IMySqlHelper`, `MySqlHelperFactory`, `DynamicDbContext`
-- Notes: GenericRepository<T> wraps any DbContext: GetByIdAsync, GetAllAsync, FindAsync, FindSingleAsync.
+- Notes: GenericRepository<T> wraps any DbContext: GetByIdAsync, GetAllAsync, FindAsync, FindSingleAsync. Breaking in 2.0.0: compiled with nullable reference types enabled; MySqlHelper.Database throws InvalidOperationException when read before it is set and rejects null, DbName and ConnectionString are string?; GetByIdAsync, FirstOrDefaultAsync and FindSingleAsync return Task<T?>; a predicate that means no filter is Expression<Func<T, bool>>?; GetTableNames returns List<string>?. See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Repository.MySql (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.MySql/README.md)
 
 ```bash
@@ -361,7 +367,7 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 1.0.2
+### AnointedAutomation.Serialization 2.0.0
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 
@@ -384,11 +390,12 @@ builder.Services.AddControllers()
 string snake = JsonSerializer.Serialize(payload, JsonPresets.SnakeCase);
 ```
 
-### AnointedAutomation.Shopify 2.1.0
+### AnointedAutomation.Shopify 3.0.0
 
 Shopify REST models without pulling in a whole client library. Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
 
-- Depends on: NuGet Newtonsoft.Json 13.0.4, Microsoft.Extensions.Logging.Abstractions 10.0.0; AnointedAutomation AnointedAutomation.Serialization
+- Depends on: NuGet Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Serialization, AnointedAutomation.Logging
+- Breaking in 3.0.0: logs only through `LogMessage`; `ShopifyGraphQlClient`, `ShopifyBulkOperationRunner` and `ShopifyWebhookRegistrar` constructors no longer take an `ILogger`.
 - Namespaces: `AnointedAutomation.Shopify`, `AnointedAutomation.Shopify.Converters`, `AnointedAutomation.Shopify.GraphQL`, `AnointedAutomation.Shopify.GraphQL.Models`, `AnointedAutomation.Shopify.Bulk`, `AnointedAutomation.Shopify.Webhooks`, `AnointedAutomation.Shopify.Operations`
 - Key types: `Customer`, `Order`, `Product`, `Fulfillment`, `InventoryLevel`, `Refund`, `ShopifyGraphQlClient`, `IShopifyStoreContext`, `ShopifyRetryPolicy`, `ShopifyCostBucket`, `ShopifyPager`, `ShopifyIdempotency`, `ShopifyBulkOperationRunner`, `ShopifyWebhookHmac`, `ShopifyWebhookRegistrar`, `ShopifyCatalogOperations`, `ShopifyPublishingOperations`, `ShopifyProduct`, `ShopifyOrder`, `ShopifyMoney`
 - Notes: ShopifyMoney (2.0.0, breaking): Read throws FormatException naming the missing or invalid field; TryRead(parent, setName, out decimal amount, out string currency) and TryReadAmount return false; no 0 or empty fallbacks.
@@ -407,10 +414,12 @@ Customer customer = JsonConvert.DeserializeObject<Customer>(json);
 long? id = customer.Id;
 ```
 
-### AnointedAutomation.SSO 1.0.4
+### AnointedAutomation.SSO 3.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
-- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.IdentityModel.Protocols.OpenIdConnect.
+- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
+- Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` / `AddAnointedSessionStatus` no longer call `AddLogging()`.
+- Breaking in 3.0.0: compiled with nullable reference types enabled; `AnointedLogout.Jti` is `required`; `AnointedLogout.Sub` and `Sid`, `AnointedLogoutValidationResult.Logout` and `Error`, `GetAnointedEmail`, `GetAnointedSessionId` and `AnointedSessionCheck.Reason` are nullable; config-bound options such as `AnointedAutomationOptions.ClientId` and `ClientSecret` and `AnointedSessionStatusOptions.ApiKey` are `string?` (`Validate()` still rejects a missing value). See the package CHANGELOG.md.
 
 Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.
 
@@ -420,10 +429,11 @@ builder.Services.AddAnointedSessionStatus(o => { ... });
 app.MapAnointedBackchannelLogout("/auth/anointed/backchannel-logout", async (logout, httpContext) => { ... });
 ```
 
-### AnointedAutomation.SSO.UI 1.0.1
+### AnointedAutomation.SSO.UI 2.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.UI
 - Target: net10.0. Depends on AnointedAutomation.SSO.
+- Breaking in 2.0.0: compiled with nullable reference types enabled; `AnointedUserInfo` members, tag helper and Blazor parameters such as `StartUrl`, `Action` and `ReturnTo`, and `AnointedReturnTo.SafeRelativePath` are nullable; requires AnointedAutomation.SSO 3.0.0. See the package CHANGELOG.md.
 
 Front end for Sign in with Anointed Automation in ASP.NET Core: brand-styled sign-in and sign-out buttons as a Tag Helper (Razor Pages, MVC) and Blazor components, plus MapAnointedAutomationAuth() BFF routes (start, sign-out, user info). Cookie only, no tokens in the browser; sign-out also runs RP-initiated logout when the provider publishes end_session_endpoint.
 
@@ -432,15 +442,18 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 // Razor: <anointed-sign-in start-url="/auth/anointed/start" />  <anointed-sign-out action="/auth/anointed/sign-out" />
 ```
 
-### AnointedAutomation.SSO.Owin 1.0.3
+### AnointedAutomation.SSO.Owin 3.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.Owin
-- Target: net472.
+- Target: net472. Depends on AnointedAutomation.Logging.
+- Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors, and `AnointedSessionStatusClient.Create(options)`, no longer take a `Microsoft.Owin.Logging.ILogger`.
+- Breaking in 3.0.0: compiled with nullable reference types enabled (net472 has no nullable flow attributes, so check nullable members yourself); `AnointedLogout` is built with `new AnointedLogout(jti)` and its Sub and Sid are nullable; AnointedLogoutValidationResult.Logout and Error, GetAnointedEmail, GetAnointedSessionId and AnointedSessionCheck.Reason are nullable and IsValid is Logout != null; config-bound options such as AnointedAutomationOptions.ClientId, ClientSecret and RedirectUri and AnointedSessionStatusOptions.ApiKey are string? (Validate() still rejects a missing value). See the package CHANGELOG.md.
 
 Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.
 
-### AnointedAutomation.Templates 1.0.2
+### AnointedAutomation.Templates 1.1.0
 
+- Notes: Changed in 1.1.0: new apps start with nullable reference types enabled (Nullable is enable in the generated project); existing apps are not touched.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/templates/AnointedAutomation.Templates
 - Target: net10.0. Depends on AnointedAutomation.SSO, AnointedAutomation.SSO.UI.
 

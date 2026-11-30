@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-06-11 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 namespace AnointedAutomation.Concepts
 {
@@ -45,7 +44,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets a human-readable description of the situation.
         /// </summary>
-        public string Description
+        public string? Description
         {
             get; set;
         }

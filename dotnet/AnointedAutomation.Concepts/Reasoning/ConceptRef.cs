@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 namespace AnointedAutomation.Concepts.Reasoning
 {
@@ -59,7 +58,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         public static ConceptRef Of(MoralConcept concept)
         {
             ReasoningGuard.NotNull(concept, nameof(concept));
-            CataloguedSin sin = concept as CataloguedSin;
+            CataloguedSin? sin = concept as CataloguedSin;
             if (sin != null)
             {
                 return Of(sin.Entry.Id);

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -39,7 +40,7 @@ public class OrderEdit : ShopifyObject
     /// The text of an optional note that a shop owner can attach to the order.
     /// </summary>
     [JsonProperty("staff_note")]
-    public string StaffNote { get; set; }
+    public string? StaffNote { get; set; }
 
     /// <summary>
     /// The unique numerical identifier of the user that made this edit
@@ -51,5 +52,5 @@ public class OrderEdit : ShopifyObject
     /// Changes to line items
     /// </summary>
     [JsonProperty("line_items")]
-    public OrderEditLineItems LineItems { get; set; }
+    public OrderEditLineItems? LineItems { get; set; }
 }

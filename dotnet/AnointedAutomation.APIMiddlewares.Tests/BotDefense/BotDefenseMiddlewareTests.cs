@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,7 +28,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             public bool Result;
             public int Calls;
-            public IReadOnlyList<string> LastSuffixes;
+            public IReadOnlyList<string>? LastSuffixes;
 
             public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
             {
@@ -39,12 +40,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class ThrowingBanStore : IBanStore
         {
-            public Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken)
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
             }
 
-            public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
             }
@@ -87,7 +88,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
                 new FixedWindowRateLimiter(() => _now));
         }
 
-        private static DefaultHttpContext Request(string peer, string path, string userAgent = null, string method = "GET")
+        private static DefaultHttpContext Request(string peer, string path, string? userAgent = null, string method = "GET")
         {
             DefaultHttpContext http = new DefaultHttpContext();
             http.Connection.RemoteIpAddress = IPAddress.Parse(peer);
@@ -280,6 +281,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             int next = 0;
             await Build(options, NewStore(), () => next++).InvokeAsync(Request("198.51.100.1", "/wp-admin", "Mozilla/5.0 (compatible; Googlebot/2.1)"));
             Assert.Equal(1, next);
+            Assert.NotNull(_crawlers.LastSuffixes);
             Assert.Contains(".googlebot.com", _crawlers.LastSuffixes);
             Assert.Empty(_logs.Get());
         }
@@ -424,18 +426,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await Build(options, store, () => { }).InvokeAsync(http);
             Assert.Equal(403, http.Response.StatusCode);
             List<LogMessage> logs = _logs.Get().ToList();
-            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.message.Contains("not banned"));
+            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.message != null && l.message.Contains("not banned"));
             Assert.Contains(logs, l => l.messageType == MessageType.Warning);
         }
 
         private sealed class ThrowingWriteStore : IBanStore
         {
-            public Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken)
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
-                return Task.FromResult<BanRecord>(null);
+                return Task.FromResult<BanRecord?>(null);
             }
 
-            public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("write failed");
             }
@@ -488,7 +490,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             badPath.ExemptPaths.Add("nope");
             Assert.Throws<ArgumentException>(() => badPath.Validate());
 
-            new BotDefenseOptions { HoneypotPaths = null }.Validate();
+            new BotDefenseOptions { HoneypotPaths = NullArgument.Of<HoneypotPathOptions>() }.Validate();
         }
 
         [Fact]
@@ -522,7 +524,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         public async Task ConfigurationBinding_AppendsHoneypotListsAndReplacesCrawlers()
         {
             Microsoft.Extensions.Configuration.IConfiguration config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string>
+                .AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     { "BotDefense:Enabled", "true" },
                     { "BotDefense:HoneypotPaths:Enabled", "true" },
@@ -603,7 +605,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await store.BanAsync("1.1.1.1", "a", BanCategory.Manual, null, null, TimeSpan.FromMinutes(10), CancellationToken.None);
             await store.BanAsync("1.1.1.1", "b", BanCategory.Manual, null, null, TimeSpan.FromMinutes(1), CancellationToken.None);
             _now = _now.AddMinutes(5);
-            BanRecord record = await store.GetBanAsync("1.1.1.1", CancellationToken.None);
+            BanRecord? record = await store.GetBanAsync("1.1.1.1", CancellationToken.None);
+            Assert.NotNull(record);
             Assert.NotNull(record);
             await store.UnbanAsync("1.1.1.1", CancellationToken.None);
             Assert.Null(await store.GetBanAsync("1.1.1.1", CancellationToken.None));
@@ -624,7 +627,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             return (name, token) =>
             {
                 calls.Add(name);
-                IPHostEntry entry;
+                IPHostEntry? entry;
                 if (!table.TryGetValue(name, out entry))
                 {
                     throw new System.Net.Sockets.SocketException(11001);

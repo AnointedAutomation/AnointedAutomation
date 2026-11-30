@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -98,7 +99,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         [InlineData("garbage")]
         [InlineData("123.ABCD")]
         [InlineData("notanumber.ABCD")]
-        public void MissingOrMalformedToken_IsInvalid(string token)
+        public void MissingOrMalformedToken_IsInvalid(string? token)
         {
             Assert.Equal(FormBotCheckResult.InvalidTiming, Guard().Check(Http(), "", token));
         }
@@ -151,11 +152,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             public string Body = "{}";
             public HttpStatusCode Status = HttpStatusCode.OK;
-            public Exception Throw;
-            public string LastRequest;
+            public Exception? Throw;
+            public string? LastRequest;
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
+                Assert.NotNull(request.Content);
                 LastRequest = request.RequestUri + " " + await request.Content.ReadAsStringAsync(cancellationToken);
                 if (Throw != null)
                 {
@@ -301,7 +303,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.False(limiter.TryAcquire("k0", 1, TimeSpan.FromHours(1), out retry));
             Assert.True(retry > TimeSpan.Zero);
             // A full table of live windows logs once, not per request.
-            int fullWarnings = _logs.Get().Count(l => l.message.Contains("rate limiter table is full"));
+            int fullWarnings = _logs.Get().Count(l => l.message != null && l.message.Contains("rate limiter table is full"));
             Assert.Equal(1, fullWarnings);
         }
 

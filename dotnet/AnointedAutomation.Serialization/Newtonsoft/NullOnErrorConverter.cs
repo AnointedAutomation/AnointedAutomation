@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. Moved from AnointedAutomation.Shopify.Converters (2026-09-30) and merged with
 // ShopifySharp's InvalidDateConverter.
@@ -31,7 +32,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
             if (IsInvalidDate(reader, objectType))
             {
@@ -52,7 +53,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             throw new NotImplementedException($"Unnecessary because {nameof(CanWrite)} is false.");
         }

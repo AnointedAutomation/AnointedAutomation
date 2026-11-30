@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Lenient, never-throwing BsonDocument / BsonValue readers. Superset of the Anointed API's Services/Common/BsonMap.cs
 // plus every private BSON reader catalogued in the API, each distinct semantic as its own named method.
@@ -11,7 +12,9 @@
 // these extension names into scope next to a consumer's own helpers.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using AnointedAutomation.Optimization.Logging;
 using MongoDB.Bson;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
@@ -22,21 +25,21 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         // ================================================================== presence / navigation
 
         /// <summary>True when <paramref name="doc"/> is non-null and the element exists and is not BsonNull.</summary>
-        public static bool Has(this BsonDocument doc, string name) =>
+        public static bool Has([NotNullWhen(true)] this BsonDocument? doc, string name) =>
             doc != null
             && doc.TryGetValue(name, out BsonValue value)
             && value != null
             && !value.IsBsonNull;
 
         /// <summary>The element when present and not BsonNull; otherwise null. Null doc gives null.</summary>
-        public static BsonValue GetValueOrNull(this BsonDocument doc, string name) =>
+        public static BsonValue? GetValueOrNull(this BsonDocument? doc, string name) =>
             doc.Has(name) ? doc[name] : null;
 
         /// <summary>
         /// Dotted-path lookup ("a.b.c"): a name without '.' is a direct lookup; otherwise each segment must be an
         /// embedded document. Any miss gives null. A BsonNull leaf is returned as BsonNull. Null doc gives null.
         /// </summary>
-        public static BsonValue GetPath(this BsonDocument doc, string path)
+        public static BsonValue? GetPath(this BsonDocument? doc, string? path)
         {
             if (doc == null || path == null)
             {
@@ -65,7 +68,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>The first of <paramref name="keys"/> present and not BsonNull; null when none.</summary>
-        public static BsonValue PickFirstNonNull(this BsonDocument doc, params string[] keys)
+        public static BsonValue? PickFirstNonNull(this BsonDocument? doc, params string[]? keys)
         {
             if (doc == null || keys == null)
             {
@@ -87,7 +90,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// The value of <paramref name="primaryName"/> when the key EXISTS (even BsonNull), else of
         /// <paramref name="fallbackName"/> when it exists, else null. (Pascal/camel key fallback.)
         /// </summary>
-        public static BsonValue GetFirstPresent(this BsonDocument doc, string primaryName, string fallbackName)
+        public static BsonValue? GetFirstPresent(this BsonDocument? doc, string primaryName, string fallbackName)
         {
             if (doc == null)
             {
@@ -105,32 +108,33 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         // ================================================================== strings (document)
 
         /// <summary>The element when it is a BSON string; otherwise <paramref name="fallback"/>.</summary>
-        public static string GetStringOr(this BsonDocument doc, string name, string fallback = "")
+        [return: NotNullIfNotNull(nameof(fallback))]
+        public static string? GetStringOr(this BsonDocument? doc, string name, string? fallback = "")
         {
-            BsonValue value = doc.GetValueOrNull(name);
+            BsonValue? value = doc.GetValueOrNull(name);
             return value != null && value.IsString ? value.AsString : fallback;
         }
 
         /// <summary>The element when it is a BSON string (untrimmed, "" kept); otherwise null.</summary>
-        public static string GetStringOrNull(this BsonDocument doc, string name) =>
+        public static string? GetStringOrNull(this BsonDocument? doc, string name) =>
             doc.GetStringOr(name, null);
 
         /// <summary><see cref="GetStringOrNull"/> with "" collapsed to null. Whitespace kept, no trim.</summary>
-        public static string GetNonEmptyStringOrNull(this BsonDocument doc, string name)
+        public static string? GetNonEmptyStringOrNull(this BsonDocument? doc, string name)
         {
-            string s = doc.GetStringOrNull(name);
+            string? s = doc.GetStringOrNull(name);
             return string.IsNullOrEmpty(s) ? null : s;
         }
 
         /// <summary>A BSON string trimmed, with a blank result collapsed to null; otherwise null.</summary>
-        public static string GetTrimmedStringOrNull(this BsonDocument doc, string name) =>
+        public static string? GetTrimmedStringOrNull(this BsonDocument? doc, string name) =>
             TrimmedOrNull(doc.GetValueOrNull(name));
 
         /// <summary>
         /// Two-key variant of <see cref="GetTrimmedStringOrNull(BsonDocument, string)"/>: the FIRST PRESENT key wins even
         /// when its value is BsonNull or non-string (the fallback key is consulted only when the primary is absent).
         /// </summary>
-        public static string GetTrimmedStringOrNull(this BsonDocument doc, string primaryName, string fallbackName) =>
+        public static string? GetTrimmedStringOrNull(this BsonDocument? doc, string primaryName, string fallbackName) =>
             TrimmedOrNull(doc.GetFirstPresent(primaryName, fallbackName));
 
         /// <summary>
@@ -138,7 +142,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// above 2^53 survive), Double/Decimal128 truncated toward zero (null when non-finite or out of long range).
         /// Missing, BsonNull, strings and other types give null.
         /// </summary>
-        public static string GetNumberAsStringOrNull(this BsonDocument doc, string name)
+        public static string? GetNumberAsStringOrNull(this BsonDocument? doc, string name)
         {
             long? n = doc.GetValueOrNull(name).AsInt64TruncOrNull(includeDecimal128: true);
             return n.HasValue ? n.Value.ToString(CultureInfo.InvariantCulture) : null;
@@ -148,7 +152,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// The first of the dotted <paramref name="paths"/> (see <see cref="GetPath"/>) whose value is present and not
         /// BsonNull: a string's value, otherwise the value's <see cref="object.ToString()"/> (as <c>BsonValue</c> overrides it). "" when none.
         /// </summary>
-        public static string GetStringFromPathsOrEmpty(this BsonDocument doc, params string[] paths)
+        public static string GetStringFromPathsOrEmpty(this BsonDocument? doc, params string[]? paths)
         {
             if (paths == null)
             {
@@ -157,7 +161,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
 
             foreach (string path in paths)
             {
-                BsonValue v = doc.GetPath(path);
+                BsonValue? v = doc.GetPath(path);
                 if (v == null || v.IsBsonNull)
                 {
                     continue;
@@ -175,20 +179,20 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as int; <paramref name="fallback"/> when
         /// missing, non-numeric, non-finite, or OUT OF int RANGE (legacy code wrapped silently; this does not).
         /// </summary>
-        public static int GetIntOr(this BsonDocument doc, string name, int fallback = 0) =>
+        public static int GetIntOr(this BsonDocument? doc, string name, int fallback = 0) =>
             doc.GetValueOrNull(name).AsInt32TruncOrNull(includeDecimal128: true) ?? fallback;
 
         /// <summary>
         /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as long; <paramref name="fallback"/> when
         /// missing, non-numeric, non-finite or out of long range.
         /// </summary>
-        public static long GetLongOr(this BsonDocument doc, string name, long fallback = 0) =>
+        public static long GetLongOr(this BsonDocument? doc, string name, long fallback = 0) =>
             doc.GetValueOrNull(name).AsInt64TruncOrNull(includeDecimal128: true) ?? fallback;
 
         /// <summary>Int32 or Int64 ONLY (Double, Decimal128, strings give the fallback) as long.</summary>
-        public static long GetIntegralInt64Or(this BsonDocument doc, string name, long fallback = 0)
+        public static long GetIntegralInt64Or(this BsonDocument? doc, string name, long fallback = 0)
         {
-            BsonValue v = doc.GetValueOrNull(name);
+            BsonValue? v = doc.GetValueOrNull(name);
             if (v == null)
             {
                 return fallback;
@@ -203,9 +207,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>Int32, or Int64 within int range, ONLY; anything else (including Int64 overflow) gives the fallback.</summary>
-        public static int GetIntegralInt32Or(this BsonDocument doc, string name, int fallback = 0)
+        public static int GetIntegralInt32Or(this BsonDocument? doc, string name, int fallback = 0)
         {
-            BsonValue v = doc.GetValueOrNull(name);
+            BsonValue? v = doc.GetValueOrNull(name);
             if (v == null)
             {
                 return fallback;
@@ -225,7 +229,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>Int64, Int32 or Double (truncated, range-checked) as long; strings/Decimal128/other give the fallback.</summary>
-        public static long GetInt64TruncOr(this BsonDocument doc, string name, long fallback = 0) =>
+        public static long GetInt64TruncOr(this BsonDocument? doc, string name, long fallback = 0) =>
             doc.GetValueOrNull(name).AsInt64TruncOrNull(includeDecimal128: false) ?? fallback;
 
         /// <summary>
@@ -233,7 +237,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// truncated, range-checked) or a string parsed with <see cref="NumberStyles.Integer"/> invariant. A BsonNull, an
         /// unparseable string or an out-of-range number falls through to the next path. 0 when none.
         /// </summary>
-        public static long GetInt64FromPathsOr(this BsonDocument doc, long fallback, params string[] paths)
+        public static long GetInt64FromPathsOr(this BsonDocument? doc, long fallback, params string[]? paths)
         {
             if (paths == null)
             {
@@ -242,7 +246,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
 
             foreach (string path in paths)
             {
-                BsonValue v = doc.GetPath(path);
+                BsonValue? v = doc.GetPath(path);
                 if (v == null || v.IsBsonNull)
                 {
                     continue;
@@ -264,9 +268,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>Numeric element (any BSON numeric type) as double; <paramref name="fallback"/> otherwise.</summary>
-        public static double GetDoubleOr(this BsonDocument doc, string name, double fallback = 0)
+        public static double GetDoubleOr(this BsonDocument? doc, string name, double fallback = 0)
         {
-            BsonValue v = doc.GetValueOrNull(name);
+            BsonValue? v = doc.GetValueOrNull(name);
             return v != null && v.IsNumeric ? v.ToDouble() : fallback;
         }
 
@@ -274,9 +278,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// Two-key (<see cref="GetFirstPresent"/>) double: numeric as-is, or a string TRIMMED and parsed with
         /// <see cref="NumberStyles.Any"/> invariant; <paramref name="fallback"/> when missing, BsonNull or unparseable.
         /// </summary>
-        public static double GetDoubleCoercedOr(this BsonDocument doc, string primaryName, string fallbackName, double fallback = 0)
+        public static double GetDoubleCoercedOr(this BsonDocument? doc, string primaryName, string fallbackName, double fallback = 0)
         {
-            BsonValue value = doc.GetFirstPresent(primaryName, fallbackName);
+            BsonValue? value = doc.GetFirstPresent(primaryName, fallbackName);
             if (value == null || value.IsBsonNull)
             {
                 return fallback;
@@ -297,9 +301,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// Numeric as double, or a string parsed with <paramref name="styles"/> under <paramref name="provider"/> (null means
         /// invariant); null when missing, BsonNull or unparseable.
         /// </summary>
-        public static double? GetDoubleCoercedOrNull(this BsonDocument doc, string name, NumberStyles styles = NumberStyles.Float, IFormatProvider provider = null)
+        public static double? GetDoubleCoercedOrNull(this BsonDocument? doc, string name, NumberStyles styles = NumberStyles.Float, IFormatProvider? provider = null)
         {
-            BsonValue value = doc.GetValueOrNull(name);
+            BsonValue? value = doc.GetValueOrNull(name);
             if (value == null)
             {
                 return null;
@@ -320,9 +324,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// Like <see cref="GetDoubleCoercedOrNull"/> (Float, invariant) but a NUMERIC value that is NaN or +/-Infinity gives
         /// null (commission math must never propagate them). Note: a STRING "NaN"/"Infinity" still parses, as before.
         /// </summary>
-        public static double? GetFiniteDoubleCoercedOrNull(this BsonDocument doc, string name)
+        public static double? GetFiniteDoubleCoercedOrNull(this BsonDocument? doc, string name)
         {
-            BsonValue value = doc.GetValueOrNull(name);
+            BsonValue? value = doc.GetValueOrNull(name);
             if (value == null)
             {
                 return null;
@@ -343,13 +347,13 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         // ================================================================== bool / date (document)
 
         /// <summary>A BSON boolean; otherwise <paramref name="fallback"/>.</summary>
-        public static bool GetBoolOr(this BsonDocument doc, string name, bool fallback = false) =>
+        public static bool GetBoolOr(this BsonDocument? doc, string name, bool fallback = false) =>
             doc.GetValueOrNull(name).AsBooleanOr(fallback);
 
         /// <summary>A BSON boolean, or a string accepted by <see cref="bool.TryParse(string, out bool)"/>; otherwise null.</summary>
-        public static bool? GetBoolCoercedOrNull(this BsonDocument doc, string name)
+        public static bool? GetBoolCoercedOrNull(this BsonDocument? doc, string name)
         {
-            BsonValue v = doc.GetValueOrNull(name);
+            BsonValue? v = doc.GetValueOrNull(name);
             if (v == null)
             {
                 return null;
@@ -364,11 +368,11 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>A BSON date as UTC; otherwise <paramref name="fallback"/>.</summary>
-        public static DateTime GetDateTimeOr(this BsonDocument doc, string name, DateTime fallback) =>
+        public static DateTime GetDateTimeOr(this BsonDocument? doc, string name, DateTime fallback) =>
             doc.GetValueOrNull(name).AsNullableUtcDateTime() ?? fallback;
 
         /// <summary>A BSON date as UTC; otherwise null.</summary>
-        public static DateTime? GetNullableDateTime(this BsonDocument doc, string name) =>
+        public static DateTime? GetNullableDateTime(this BsonDocument? doc, string name) =>
             doc.GetValueOrNull(name).AsNullableUtcDateTime();
 
         // ================================================================== value level
@@ -377,7 +381,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// Text of a value: null for C# null or BsonNull; a string's value; any other value's
         /// <see cref="object.ToString()"/> (as <c>BsonValue</c> overrides it). (Legacy BsonMap returned "BsonNull" for BsonNull; fixed.)
         /// </summary>
-        public static string AsStringOrNull(this BsonValue value)
+        public static string? AsStringOrNull(this BsonValue? value)
         {
             if (value == null || value.IsBsonNull)
             {
@@ -388,14 +392,14 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>A string's value; anything else (including C# null) gives null.</summary>
-        public static string AsStringStrictOrNull(this BsonValue value) =>
+        public static string? AsStringStrictOrNull(this BsonValue? value) =>
             value != null && value.IsString ? value.AsString : null;
 
         /// <summary>
         /// Long from Int64, Int32, Double (truncated, range-checked) or a string parsed with <see cref="NumberStyles.Integer"/>
         /// invariant; <paramref name="fallback"/> otherwise (C# null, BsonNull, Decimal128, non-finite, overflow).
         /// </summary>
-        public static long AsInt64Or(this BsonValue value, long fallback = 0)
+        public static long AsInt64Or(this BsonValue? value, long fallback = 0)
         {
             long? n = value.AsInt64TruncOrNull(includeDecimal128: false);
             if (n.HasValue)
@@ -410,14 +414,14 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>Long from Int64, Int32 or Double (truncated, range-checked); <paramref name="fallback"/> otherwise (strings too).</summary>
-        public static long AsInt64TruncOr(this BsonValue value, long fallback = 0) =>
+        public static long AsInt64TruncOr(this BsonValue? value, long fallback = 0) =>
             value.AsInt64TruncOrNull(includeDecimal128: false) ?? fallback;
 
         /// <summary>
         /// Int64 or Int32 exactly, or a string parsed with <see cref="NumberStyles.Integer"/> invariant; <paramref name="fallback"/>
         /// for everything else INCLUDING Double (a legacy id stored as long-or-string).
         /// </summary>
-        public static long AsIntegralOrNumericStringInt64Or(this BsonValue value, long fallback = 0)
+        public static long AsIntegralOrNumericStringInt64Or(this BsonValue? value, long fallback = 0)
         {
             if (value == null)
             {
@@ -443,7 +447,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// Int from Int32, Int64 (range-checked) or Double (truncated, range-checked); null otherwise. (Legacy copies
         /// wrapped on overflow; fixed.)
         /// </summary>
-        public static int? AsNullableInt32Trunc(this BsonValue value) =>
+        public static int? AsNullableInt32Trunc(this BsonValue? value) =>
             value.AsInt32TruncOrNull(includeDecimal128: false);
 
         /// <summary>
@@ -451,7 +455,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// last '/' (whole string when none, so "gid://shopify/X/5" and "5" both work) parses with
         /// <see cref="NumberStyles.Integer"/> invariant. Null for C# null, BsonNull and anything else.
         /// </summary>
-        public static long? AsInt64OrGidTailOrNull(this BsonValue value)
+        public static long? AsInt64OrGidTailOrNull(this BsonValue? value)
         {
             if (value == null || value.IsBsonNull)
             {
@@ -470,7 +474,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// <summary>
         /// Like <see cref="AsInt64OrGidTailOrNull"/> but integral-only: Int64, Int32 or a gid-tail string; a Double gives null.
         /// </summary>
-        public static long? AsIntegralOrGidTailInt64OrNull(this BsonValue value)
+        public static long? AsIntegralOrGidTailInt64OrNull(this BsonValue? value)
         {
             if (value == null || value.IsBsonNull)
             {
@@ -494,7 +498,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// A quantity: Int32; Int64 within int range; a Double within 0.0001 of an integer (rounded, range-checked); a string
         /// parsed with <see cref="NumberStyles.Integer"/> invariant into int. Null otherwise (1.5, overflow, BsonNull).
         /// </summary>
-        public static int? AsQuantityInt32OrNull(this BsonValue value)
+        public static int? AsQuantityInt32OrNull(this BsonValue? value)
         {
             if (value == null || value.IsBsonNull)
             {
@@ -530,16 +534,16 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>A BSON boolean; otherwise <paramref name="fallback"/>.</summary>
-        public static bool AsBooleanOr(this BsonValue value, bool fallback = false) =>
+        public static bool AsBooleanOr(this BsonValue? value, bool fallback = false) =>
             value != null && value.IsBoolean ? value.AsBoolean : fallback;
 
         /// <summary>A BSON date as UTC; otherwise null.</summary>
-        public static DateTime? AsNullableUtcDateTime(this BsonValue value) =>
+        public static DateTime? AsNullableUtcDateTime(this BsonValue? value) =>
             value != null && value.IsValidDateTime ? value.ToUniversalTime() : (DateTime?)null;
 
         // ================================================================== helpers
 
-        private static string TrimmedOrNull(BsonValue value)
+        private static string? TrimmedOrNull(BsonValue? value)
         {
             if (value == null || value.IsBsonNull || !value.IsString)
             {
@@ -550,7 +554,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
             return s.Length == 0 ? null : s;
         }
 
-        private static long? ParseGidTail(string s)
+        private static long? ParseGidTail(string? s)
         {
             if (s == null)
             {
@@ -570,7 +574,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// <param name="value">The value.</param>
         /// <param name="includeDecimal128">True to accept Decimal128 values.</param>
         /// <returns>The truncated long, or null.</returns>
-        private static long? AsInt64TruncOrNull(this BsonValue value, bool includeDecimal128)
+        private static long? AsInt64TruncOrNull(this BsonValue? value, bool includeDecimal128)
         {
             if (value == null)
             {
@@ -605,8 +609,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                 {
                     m = Decimal128.ToDecimal(d);
                 }
-                catch (OverflowException)
+                catch (OverflowException ex)
                 {
+                    LogMessage.Warning("BsonValueExtensions: a Decimal128 value is outside the decimal range, so it has no integer value.", ex);
                     return null;
                 }
 
@@ -617,7 +622,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
             return null;
         }
 
-        private static int? AsInt32TruncOrNull(this BsonValue value, bool includeDecimal128)
+        private static int? AsInt32TruncOrNull(this BsonValue? value, bool includeDecimal128)
         {
             long? n = value.AsInt64TruncOrNull(includeDecimal128);
             return n.HasValue && n.Value >= int.MinValue && n.Value <= int.MaxValue ? (int)n.Value : (int?)null;

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/synonym/SynonymMap.java
 // (SynonymMap.Builder). Translated from Java to C#: the FST of input word sequences became a dictionary
 // keyed by the space joined analyzed words, with the longest input length kept for greedy matching.
@@ -24,13 +25,14 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>The longest input phrase, in words.</summary>
         public int MaxInputWords { get; }
 
+        /// <summary>Whether the map holds no synonyms.</summary>
         public bool IsEmpty => _map.Count == 0;
 
         /// <summary>The outputs (each a word sequence) for an input word sequence; empty when none.</summary>
         public IReadOnlyList<string[]> Lookup(IReadOnlyList<string> words, int start, int count)
         {
             string key = Key(words, start, count);
-            List<string[]> outputs;
+            List<string[]>? outputs;
             if (_map.TryGetValue(key, out outputs))
             {
                 return outputs;
@@ -122,7 +124,7 @@ namespace AnointedAutomation.Search.Analysis
             {
                 return 0;
             }
-            HashSet<string> values;
+            HashSet<string>? values;
             if (!seen.TryGetValue(key, out values))
             {
                 values = new HashSet<string>(StringComparer.Ordinal);

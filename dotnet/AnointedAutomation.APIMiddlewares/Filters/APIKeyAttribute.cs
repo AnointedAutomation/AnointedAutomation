@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-10-13 01:57:25 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 using AnointedAutomation.APIMiddleware.Utility;
@@ -11,12 +12,12 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.APIMiddleware.Filters
 {
-    [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
     /// <summary>
     /// Attribute that enforces API key authentication on controllers or actions.
     /// The API key should be provided in the request headers with the name specified in the API_KEY_NAME environment variable.
     /// The correct API key value should be stored in the API_KEY environment variable.
     /// </summary>
+    [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
     public class APIKeyAttribute : System.Attribute, IAsyncActionFilter
     {
         private readonly string _apiKeyHeaderName;
@@ -79,7 +80,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
         /// <exception cref="InvalidOperationException">Thrown when the variable is unset or empty.</exception>
         private static string RequireEnvironmentVariable(string name)
         {
-            string value = Environment.GetEnvironmentVariable(name);
+            string? value = Environment.GetEnvironmentVariable(name);
             if (string.IsNullOrEmpty(value))
             {
                 throw new InvalidOperationException($"Environment variable {name} must be set to use APIKeyAttribute");

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Unit tests for the additive standard query methods on GenericRepository and MySqlHelper, exercised against
 // the EF Core InMemory provider. Raw-SQL (ExecuteRawSqlAsync) and transactions (ExecuteInTransactionAsync)
@@ -78,7 +79,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             using TestDbContext context = await SeededContextAsync();
             GenericRepository<TestEntity> repo = new GenericRepository<TestEntity>(context);
 
-            List<string> names = (await repo.SelectAsync(e => e.Description == "x", e => e.Name)).ToList();
+            List<string?> names = (await repo.SelectAsync(e => e.Description == "x", e => e.Name)).ToList();
 
             Assert.Equal(2, names.Count);
             Assert.Contains("a", names);
@@ -134,8 +135,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             MySqlHelper helper = await SeededHelperAsync();
 
-            TestEntity match = await helper.FirstOrDefaultAsync<TestEntity>(e => e.Name == "a");
-            TestEntity none = await helper.FirstOrDefaultAsync<TestEntity>(e => e.Name == "zzz");
+            TestEntity? match = await helper.FirstOrDefaultAsync<TestEntity>(e => e.Name == "a");
+            TestEntity? none = await helper.FirstOrDefaultAsync<TestEntity>(e => e.Name == "zzz");
 
             Assert.NotNull(match);
             Assert.Equal(2, match.Id);
@@ -159,7 +160,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             MySqlHelper helper = await SeededHelperAsync();
 
-            List<TestEntity> ordered = await helper.GetOrderedAsync<TestEntity, string>(e => e.Name, false);
+            List<TestEntity> ordered = await helper.GetOrderedAsync<TestEntity, string?>(e => e.Name, false);
 
             Assert.Equal(new[] { "a", "b", "c", "d" }, ordered.Select(e => e.Name).ToArray());
         }

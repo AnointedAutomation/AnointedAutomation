@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using AnointedAutomation.SSO.Owin;
 using System;
 using Xunit;
@@ -53,7 +54,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [InlineData("/\\evil.test")]
         [InlineData("auth/start")]
         [InlineData("~/auth/start")]
-        public void BadStartUrl_Throws(string startUrl)
+        public void BadStartUrl_Throws(string? startUrl)
         {
             Assert.Throws<ArgumentException>(() => AnointedSignInButtonMarkup.Render(new AnointedSignInButtonOptions { StartUrl = startUrl }));
         }

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using Newtonsoft.Json;
@@ -14,11 +15,11 @@ namespace AnointedAutomation.Objects.Apple
     {
         /// <summary>The user's name as entered on first consent.</summary>
         [JsonProperty("name")]
-        public AppleUserName Name { get; set; }
+        public AppleUserName? Name { get; set; }
 
         /// <summary>The email shared on first consent.</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
     }
 
     /// <summary>The <c>name</c> member of Apple's first-consent <see cref="AppleUser"/> object.</summary>
@@ -26,10 +27,10 @@ namespace AnointedAutomation.Objects.Apple
     {
         /// <summary>Given name.</summary>
         [JsonProperty("firstName")]
-        public string FirstName { get; set; }
+        public string? FirstName { get; set; }
 
         /// <summary>Family name.</summary>
         [JsonProperty("lastName")]
-        public string LastName { get; set; }
+        public string? LastName { get; set; }
     }
 }

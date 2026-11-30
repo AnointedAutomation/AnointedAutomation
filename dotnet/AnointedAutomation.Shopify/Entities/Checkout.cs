@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -16,13 +17,13 @@ public class Checkout : ShopifyObject
     /// The full recovery URL to be sent to a customer to recover their abandoned checkout.
     /// </summary>
     [JsonProperty("abandoned_checkout_url")]
-    public string AbandonedCheckoutUrl { get; set; }
+    public string? AbandonedCheckoutUrl { get; set; }
         
     /// <summary>
     /// The mailing address associated with the payment method.
     /// </summary>
     [JsonProperty("billing_address")]
-    public Address BillingAddress { get; set; }
+    public Address? BillingAddress { get; set; }
         
     /// <summary>
     /// Indicates whether or not the person who placed the order would like to receive email 
@@ -36,7 +37,7 @@ public class Checkout : ShopifyObject
     /// Unique identifier for a particular cart that is attached to a particular order.
     /// </summary>
     [JsonProperty("cart_token")]
-    public string CartToken { get; set; }
+    public string? CartToken { get; set; }
         
     /// <summary>
     /// The date and time when the abandoned cart was completed. The API returns this value in ISO 8601 format.
@@ -60,19 +61,19 @@ public class Checkout : ShopifyObject
     /// The three letter code (ISO 4217) for the currency used for the payment.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
         
     /// <summary>
     /// Information about the customer.
     /// </summary>
     [JsonProperty("customer")]
-    public Customer Customer { get; set; }
+    public Customer? Customer { get; set; }
         
     /// <summary>
     /// The two or three-letter language code, optionally followed by a region modifier. Example values: en, en-CA. 
     /// </summary>
     [JsonProperty("customer_locale")]
-    public string CustomerLocale { get; set; }
+    public string? CustomerLocale { get; set; }
         
     /// <summary>
     /// The ID of the Shopify POS device that created the checkout.
@@ -84,31 +85,31 @@ public class Checkout : ShopifyObject
     /// Applicable discount codes that can be applied to the order. If no codes exist the value will default to blank. 
     /// </summary>
     [JsonProperty("discount_codes")]
-    public IEnumerable<DiscountCode> DiscountCodes { get; set; }
+    public IEnumerable<DiscountCode>? DiscountCodes { get; set; }
         
     /// <summary>
     /// The customer's email address.
     /// </summary>
     [JsonProperty("email")]
-    public string Email { get; set; }
+    public string? Email { get; set; }
         
     /// <summary>
     /// The payment gateway used.
     /// </summary>
     [JsonProperty("gateway")]
-    public string Gateway { get; set; }
+    public string? Gateway { get; set; }
         
     /// <summary>
     /// The URL for the page where the buyer landed when entering the shop.
     /// </summary>
     [JsonProperty("landing_site")]
-    public string LandingSite { get; set; }
+    public string? LandingSite { get; set; }
         
     /// <summary>
     /// A list of line item objects, each one containing information about an item in the order. 
     /// </summary>
     [JsonProperty("line_items")]
-    public IEnumerable<CheckoutLineItem> LineItems { get; set; }
+    public IEnumerable<CheckoutLineItem>? LineItems { get; set; }
         
     /// <summary>
     /// The ID of the physical location where the checkout was processed.
@@ -120,43 +121,43 @@ public class Checkout : ShopifyObject
     /// The text of an optional note that a shop owner can attach to the order.
     /// </summary>
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
         
     /// <summary>
     /// The customer's phone number for receiving SMS notifications.
     /// </summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
         
     /// <summary>
     /// The three-letter code (ISO 4217 format) of the currency that the customer used at checkout.
     /// </summary>
     [JsonProperty("presentment_currency")]
-    public string PresentmentCurrency { get; set; }
+    public string? PresentmentCurrency { get; set; }
         
     /// <summary>
     /// The website that the customer clicked on to come to the shop.
     /// </summary>
     [JsonProperty("referring_site")]
-    public string ReferringSite { get; set; }
+    public string? ReferringSite { get; set; }
         
     /// <summary>
     /// The mailing address to where the order will be shipped. This address is optional and will not be available on orders that do not require one.
     /// </summary>
     [JsonProperty("shipping_address")]
-    public Address ShippingAddress { get; set; }
+    public Address? ShippingAddress { get; set; }
         
     /// <summary>
     /// An array of shipping line objects, each of which details the shipping methods used.
     /// </summary>
     [JsonProperty("shipping_lines")]
-    public IEnumerable<ShippingLine> ShippingLines { get; set; }
+    public IEnumerable<ShippingLine>? ShippingLines { get; set; }
         
     /// <summary>
     /// Where the checkout originated. Known values are: "web", "pos", "iphone", and "android"
     /// </summary>
     [JsonProperty("source_name")]
-    public string SourceName { get; set; }
+    public string? SourceName { get; set; }
         
     /// <summary>
     /// Price of the order before shipping and taxes
@@ -168,7 +169,7 @@ public class Checkout : ShopifyObject
     /// An array of tax line objects, each of which details the taxes applicable to the order. 
     /// </summary>
     [JsonProperty("tax_lines")]
-    public IEnumerable<TaxLine> TaxLines { get; set; }
+    public IEnumerable<TaxLine>? TaxLines { get; set; }
         
     /// <summary>
     /// Whether taxes are included in the price.
@@ -180,7 +181,7 @@ public class Checkout : ShopifyObject
     /// Unique identifier for a particular order.
     /// </summary>
     [JsonProperty("token")]
-    public string Token { get; set; }
+    public string? Token { get; set; }
         
     /// <summary>
     /// The total amount of the discounts to be applied to the price of the order.

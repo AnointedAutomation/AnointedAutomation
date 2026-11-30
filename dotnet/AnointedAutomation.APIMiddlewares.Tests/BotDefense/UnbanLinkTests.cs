@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -31,12 +32,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             public TimeSpan LastDuration;
 
-            public Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken)
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
-                return Task.FromResult<BanRecord>(null);
+                return Task.FromResult<BanRecord?>(null);
             }
 
-            public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 LastDuration = duration;
                 return Task.CompletedTask;
@@ -48,7 +49,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             }
         }
 
-        private static BotDefenseMiddleware Build(Action<BotDefenseOptions> configure, IBanStore bans, Action onNext = null, Func<int, int> random = null)
+        private static BotDefenseMiddleware Build(Action<BotDefenseOptions> configure, IBanStore bans, Action? onNext = null, Func<int, int>? random = null)
         {
             BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
             options.HoneypotPaths.Enabled = true;
@@ -58,7 +59,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
                 new FixedWindowRateLimiter(() => DateTimeOffset.UtcNow), random == null ? (max => 1) : random);
         }
 
-        private static DefaultHttpContext Request(string path, string accept = null)
+        private static DefaultHttpContext Request(string path, string? accept = null)
         {
             DefaultHttpContext context = new DefaultHttpContext();
             context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(Peer);
@@ -182,11 +183,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             InMemoryBanStore bans = new InMemoryBanStore(() => clock);
             await bans.BanAsync(Peer, "perm", BanCategory.Honeypot, "/.env", "probe/1.0", TimeSpan.MaxValue, CancellationToken.None);
             clock = now.AddYears(500);
-            BanRecord ban = await bans.GetBanAsync(Peer, CancellationToken.None);
+            BanRecord? ban = await bans.GetBanAsync(Peer, CancellationToken.None);
             Assert.NotNull(ban);
             Assert.Equal(DateTimeOffset.MaxValue, ban.ExpiresAt);
             await bans.BanAsync(Peer, "again", BanCategory.Honeypot, "/.env", "probe/1.0", TimeSpan.FromDays(1), CancellationToken.None);
-            Assert.Equal(DateTimeOffset.MaxValue, (await bans.GetBanAsync(Peer, CancellationToken.None)).ExpiresAt);
+            BanRecord? again = await bans.GetBanAsync(Peer, CancellationToken.None);
+            Assert.NotNull(again);
+            Assert.Equal(DateTimeOffset.MaxValue, again.ExpiresAt);
         }
 
         [Fact]

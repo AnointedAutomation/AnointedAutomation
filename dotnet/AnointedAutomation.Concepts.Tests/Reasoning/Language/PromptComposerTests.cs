@@ -1,8 +1,8 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Security.Cryptography;
 using System.Text;
+using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Xunit;
 
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Compose_NullQuery_Throws()
         {
-            Assert.Throws<System.ArgumentNullException>(() => PromptComposer.Compose(null));
+            Assert.Throws<System.ArgumentNullException>(() => { PromptComposer.Compose(NullArgument.Of<Query>()); });
         }
     }
 }

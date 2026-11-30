@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -6,6 +7,7 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify gift card adjustment.</summary>
 public class GiftCardAdjustment : ShopifyObject
 {
     /// <summary>
@@ -31,21 +33,21 @@ public class GiftCardAdjustment : ShopifyObject
     /// This value is not visible to customers.
     /// </summary>
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
 
     /// <summary>
     /// The text of an optional reference note that can be attached to the adjustment. 
     /// This value is not visible to customers.
     /// </summary>
     [JsonProperty("remote_transaction_ref")]
-    public string RemoteTransactionRef { get; set; }
+    public string? RemoteTransactionRef { get; set; }
 
     /// <summary>
     /// An optional reference URL that can be attached to the adjustment. 
     /// This value is not visible to customers.
     /// </summary>
     [JsonProperty("remote_transaction_url")]
-    public string RemoteTransactionUrl { get; set; }
+    public string? RemoteTransactionUrl { get; set; }
 
     /// <summary>
     /// A unique numeric identifier of the application that issued the adjustment (if it was issued by an application).

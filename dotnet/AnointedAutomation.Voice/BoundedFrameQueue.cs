@@ -1,5 +1,7 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -12,7 +14,7 @@ namespace AnointedAutomation.Voice
     /// </summary>
     public sealed class BoundedFrameQueue
     {
-        private readonly byte[][] _items;
+        private readonly byte[]?[] _items;
         private readonly object _lock = new object();
         private readonly SemaphoreSlim _signal = new SemaphoreSlim(0, 1);
         private int _head;
@@ -95,7 +97,7 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>Takes the oldest frame, or returns false when empty.</summary>
-        public bool TryDequeue(out byte[] frame)
+        public bool TryDequeue([NotNullWhen(true)] out byte[]? frame)
         {
             lock (_lock)
             {
@@ -105,6 +107,10 @@ namespace AnointedAutomation.Voice
                     return false;
                 }
                 frame = _items[_head];
+                if (frame == null)
+                {
+                    throw new InvalidOperationException("The frame ring holds a null slot below its count.");
+                }
                 _items[_head] = null;
                 _head = (_head + 1) % _items.Length;
                 _count--;

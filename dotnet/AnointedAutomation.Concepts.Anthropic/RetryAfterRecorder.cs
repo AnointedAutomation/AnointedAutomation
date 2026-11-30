@@ -1,5 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Net.Http;
 using System.Net.Http.Headers;
@@ -14,14 +14,14 @@ namespace AnointedAutomation.Concepts.Anthropic
     /// </summary>
     internal sealed class RetryAfterRecorder : DelegatingHandler
     {
-        internal static readonly AsyncLocal<RetryAfterSlot> Current = new AsyncLocal<RetryAfterSlot>();
+        internal static readonly AsyncLocal<RetryAfterSlot?> Current = new AsyncLocal<RetryAfterSlot?>();
 
         public RetryAfterRecorder(HttpMessageHandler inner)
             : base(inner)
         {
         }
 
-        internal static TimeSpan? Read(RetryConditionHeaderValue header, DateTimeOffset now)
+        internal static TimeSpan? Read(RetryConditionHeaderValue? header, DateTimeOffset now)
         {
             if (header == null)
             {
@@ -45,7 +45,7 @@ namespace AnointedAutomation.Concepts.Anthropic
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             HttpResponseMessage response = await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
-            RetryAfterSlot slot = Current.Value;
+            RetryAfterSlot? slot = Current.Value;
             if (slot != null)
             {
                 slot.Delay = Read(response.Headers.RetryAfter, DateTimeOffset.UtcNow);

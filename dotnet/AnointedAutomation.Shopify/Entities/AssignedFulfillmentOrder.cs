@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -21,13 +22,13 @@ public class AssignedFulfillmentOrder : ShopifyObject
     /// The destination where the items should be sent upon fulfillment.
     /// </summary>
     [JsonProperty("destination")]
-    public FulfillmentOrderDestination Destination { get; set; }
+    public FulfillmentOrderDestination? Destination { get; set; }
 
     /// <summary>
     /// Represents line items belonging to a fulfillment order:
     /// </summary>
     [JsonProperty("line_items")]
-    public IEnumerable<AssignedFulfillmentOrderLineItem> LineItems { get; set; }
+    public IEnumerable<AssignedFulfillmentOrderLineItem>? LineItems { get; set; }
 
     /// <summary>
     /// The ID of the order that's associated with the fulfillment order.
@@ -47,7 +48,7 @@ public class AssignedFulfillmentOrder : ShopifyObject
     ///     closed: The fulfillment service closed the fulfillment order without completing it.
     /// </summary>
     [JsonProperty("request_status")]
-    public string RequestStatus { get; set; }
+    public string? RequestStatus { get; set; }
 
     /// <summary>
     /// The ID of the shop that's associated with the fulfillment order.
@@ -64,5 +65,5 @@ public class AssignedFulfillmentOrder : ShopifyObject
     ///     closed: The fulfillment order has been completed and closed.
     /// </summary>
     [JsonProperty("status")]
-    public string Status { get; set; }
+    public string? Status { get; set; }
 }

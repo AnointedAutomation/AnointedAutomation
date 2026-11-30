@@ -297,7 +297,7 @@ using AnointedAutomation.Concepts.Reasoning.Language;
 
 public interface ILanguageModel { string Name { get; } Task<string> Complete(string prompt, CancellationToken ct); }
 
-LanguageReasoner language = new LanguageReasoner(myModel, new InterpretationParser(logger), TimeProvider.System);
+LanguageReasoner language = new LanguageReasoner(myModel, new InterpretationParser(), TimeProvider.System);
 LanguageResult result = await language.Interpret(query, CancellationToken.None); // one model call
 Console.WriteLine(AnswerDescriber.Describe(result.Answer));
 ```
@@ -330,10 +330,22 @@ FactPromotion promotion = await ledger.Promote(new OwnerScope(chatId), result.En
 | `IPromotionPolicy` | Who may promote or reject. Required, with no implementation in core, so there is no permissive default. Only the canon's owner should be allowed to promote. |
 | `FactPromotion` | What `Promote` returns: the assertion, truth and Scripture to add to the source catalog in a reviewed PR. The entry becomes `VerifiedPendingCatalog`; the running `CanonFacts` never change. |
 
+## Logging (3.0.0, breaking)
+
+This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. `new InterpretationParser()` no longer takes an `ILogger`, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Every rejected reply is logged at Error with the full reply; route those logs by subscribing to `LogMessage.LogAdded`.
+
 ## Related packages
 
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics): a curated catalog of laws, theories and conjectures built on this engine.
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums): shared enums, including the `Sin` moderation categories.
+
+## Nullable reference types (4.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts/CHANGELOG.md).
+
+- `Love.Lover`, `Love.Beloved`, `Bond.Third`, `LoveAction.Deed`/`Virtue`/`Reference`/`Exhortation`, `BehaviorResult.Action` and `Situation.Description` are nullable.
+- `IInterpretationStore.Find` and `FindByQuery` return `Task<InterpretationEntry?>`, and `HybridResult.Entry` is `InterpretationEntry?`.
+- The `CanonFacts.TryGet*` methods and `SinCatalog.TryGet` use `[NotNullWhen(true)] out T?`.
 
 ## License
 

@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using AnointedAutomation.Concepts.Epistemics;
 
@@ -28,11 +27,11 @@ namespace AnointedAutomation.Concepts.Reasoning
                 return CanonProof.Unknown(out steps, out grounds);
             }
 
-            facts.TryGetConcept(asked.Subject, out MoralConcept concept);
-            CataloguedSin sin = concept as CataloguedSin;
+            facts.TryGetConcept(asked.Subject, out MoralConcept? concept);
+            CataloguedSin? sin = concept as CataloguedSin;
             if (sin == null)
             {
-                if (facts.TryGetFact(asked, out CanonFact stated))
+                if (facts.TryGetFact(asked, out CanonFact? stated))
                 {
                     steps = CanonProof.Steps(CanonProof.Describe(asked), "The canon states it (" + stated.Scripture[0] + ").");
                     grounds = new[] { stated };
@@ -42,8 +41,8 @@ namespace AnointedAutomation.Concepts.Reasoning
                 return CanonProof.Unknown(out steps, out grounds);
             }
 
-            ConceptRef actual = CanonFacts.Category(sin.Entry.Category.Value);
-            if (!facts.TryGetFact(new Assertion(asked.Subject, RelationKind.InCategory, actual), out CanonFact categoryFact))
+            ConceptRef actual = CanonFacts.Category(sin.Entry.RequiredCategory);
+            if (!facts.TryGetFact(new Assertion(asked.Subject, RelationKind.InCategory, actual), out CanonFact? categoryFact))
             {
                 return CanonProof.Unknown(out steps, out grounds);
             }

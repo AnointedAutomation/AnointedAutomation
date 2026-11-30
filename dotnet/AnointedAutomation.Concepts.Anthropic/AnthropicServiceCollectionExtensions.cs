@@ -1,11 +1,10 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Net.Http;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging;
 
 namespace AnointedAutomation.Concepts.Anthropic
 {
@@ -32,7 +31,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             ArgumentNullException.ThrowIfNull(services);
             ArgumentNullException.ThrowIfNull(section);
 
-            AnthropicLanguageModelOptions options = section.Get<AnthropicLanguageModelOptions>();
+            AnthropicLanguageModelOptions? options = section.Get<AnthropicLanguageModelOptions>();
             if (options == null)
             {
                 throw new AnthropicConfigurationException("Configuration section '" + section.Path + "' is missing or empty; ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts and RetryBaseDelayMilliseconds are required.", null);
@@ -44,8 +43,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             services.AddHttpClient(HttpClientName);
             services.AddTransient<ILanguageModel>(provider => new AnthropicLanguageModel(
                 provider.GetRequiredService<IHttpMessageHandlerFactory>().CreateHandler(HttpClientName),
-                provider.GetRequiredService<AnthropicLanguageModelOptions>(),
-                provider.GetRequiredService<ILogger<AnthropicLanguageModel>>()));
+                provider.GetRequiredService<AnthropicLanguageModelOptions>()));
             return services;
         }
     }

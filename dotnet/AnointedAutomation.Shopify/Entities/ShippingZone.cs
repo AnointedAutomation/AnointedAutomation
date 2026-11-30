@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using System.Collections.Generic;
@@ -15,29 +16,29 @@ public class ShippingZone : ShopifyObject
     /// The name of the shipping zone, specified by the user.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// A list of countries that belong to the shipping zone.
     /// </summary>
     [JsonProperty("countries")]
-    public IEnumerable<Country> Countries { get; set; }
+    public IEnumerable<Country>? Countries { get; set; }
 
     /// <summary>
     /// Information about weight based shipping rates used.
     /// </summary>
     [JsonProperty("weight_based_shipping_rates")]
-    public IEnumerable<WeightBasedShippingRate> WeightBasedShippingRates { get; set; }
+    public IEnumerable<WeightBasedShippingRate>? WeightBasedShippingRates { get; set; }
 
     /// <summary>
     /// Information about price based shipping rates used.
     /// </summary>
     [JsonProperty("price_based_shipping_rates")]
-    public IEnumerable<PriceBasedShippingRate> PriceBasedShippingRates { get; set; }
+    public IEnumerable<PriceBasedShippingRate>? PriceBasedShippingRates { get; set; }
 
     /// <summary>
     /// Information about carrier shipping providers and the rates used.
     /// </summary>
     [JsonProperty("carrier_shipping_rate_providers")]
-    public IEnumerable<CarrierShippingRateProvider> CarrierShippingRateProviders { get; set; }
+    public IEnumerable<CarrierShippingRateProvider>? CarrierShippingRateProviders { get; set; }
 }

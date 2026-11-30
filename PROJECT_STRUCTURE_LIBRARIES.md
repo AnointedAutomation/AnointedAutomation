@@ -408,8 +408,8 @@ All billing models include complete XML documentation
 
 **Dependencies:**
 - **Internal:** AnointedAutomation.Concepts (the core never references this package; ArchitectureTests check it)
-- **External:** Anthropic, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http,
-  Microsoft.Extensions.Logging.Abstractions
+- **External:** Anthropic, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http
+- **Logging:** only through AnointedAutomation.Logging (`LogMessage`), never Microsoft.Extensions.Logging (2.0.0)
 
 ### 10. AnointedAutomation.Mathematics v1.0.0
 

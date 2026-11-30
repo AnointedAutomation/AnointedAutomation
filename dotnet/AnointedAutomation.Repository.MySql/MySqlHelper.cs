@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Stewarded by Alexander Fields
 
@@ -37,6 +38,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="connectionString">The MySQL connection string.</param>
         public MySqlHelper(string connectionString)
         {
+            ArgumentNullException.ThrowIfNull(connectionString);
             ConnectionString = connectionString;
             Database = CreateDbContext(connectionString);
         }
@@ -52,34 +54,42 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Event triggered when a log message is added.
         /// </summary>
-        public static event EventHandler<LogMessageEventArgs> LogAdded;
+        public static event EventHandler<LogMessageEventArgs>? LogAdded;
 
         /// <summary>
         /// Event triggered when logs are cleared.
         /// </summary>
-        public static event EventHandler LogCleared;
+        public static event EventHandler? LogCleared;
+
+        private DbContext? _database;
 
         /// <summary>
         /// Gets or sets the Entity Framework DbContext instance.
         /// </summary>
-        public DbContext Database { get; set; }
+        /// <exception cref="InvalidOperationException">Reading it before a constructor or the caller set it.</exception>
+        /// <exception cref="ArgumentNullException">Setting it to null.</exception>
+        public DbContext Database
+        {
+            get => _database ?? throw new InvalidOperationException("MySqlHelper.Database has not been set. Use the MySqlHelper(connectionString) constructor or assign Database before using the helper.");
+            set => _database = value ?? throw new ArgumentNullException(nameof(value));
+        }
 
         /// <summary>
         /// Gets or sets the name of the database.
         /// </summary>
-        public string DbName { get; set; }
+        public string? DbName { get; set; }
 
         /// <summary>
         /// Gets or sets the connection string.
         /// </summary>
-        public string ConnectionString { get; set; }
+        public string? ConnectionString { get; set; }
 
         /// <summary>
         /// Clears all MySQL operation logs and triggers the LogCleared event.
         /// </summary>
         public static void ClearLogs()
         {
-            mysqlLogs?.Clear();
+            mysqlLogs.Clear();
             LogCleared?.Invoke(null, EventArgs.Empty);
         }
 
@@ -120,6 +130,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <returns>The configured MySQL helper.</returns>
         public static IMySqlHelper MySqlHelperConnector(IMySqlHelper mySqlHelper, string connectionString)
         {
+            ArgumentNullException.ThrowIfNull(mySqlHelper);
             mySqlHelper.Database = mySqlHelper.CreateDbContext(connectionString);
             mySqlHelper.ConnectionString = connectionString;
 
@@ -152,7 +163,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets an entity by its primary key.
         /// </summary>
-        public async Task<T> GetByIdAsync<T>(object id) where T : class
+        public async Task<T?> GetByIdAsync<T>(object id) where T : class
         {
             return await Database.Set<T>().FindAsync(id);
         }
@@ -188,7 +199,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         public async Task<bool> DeleteAsync<T>(object id) where T : class
         {
-            T entity = await Database.Set<T>().FindAsync(id);
+            T? entity = await Database.Set<T>().FindAsync(id);
             if (entity == null)
             {
                 return false;
@@ -210,7 +221,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Counts entities that match the specified predicate.
         /// </summary>
-        public async Task<int> CountAsync<T>(Expression<Func<T, bool>> predicate = null) where T : class
+        public async Task<int> CountAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
         {
             if (predicate == null)
             {
@@ -222,7 +233,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets the first entity matching the predicate, or null if none matches.
         /// </summary>
-        public async Task<T> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class
+        public async Task<T?> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class
         {
             return await Database.Set<T>().FirstOrDefaultAsync(predicate);
         }
@@ -230,7 +241,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets a page of entities: filter (optional), order by a key, then skip/take.
         /// </summary>
-        public async Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>> predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class
+        public async Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class
         {
             IQueryable<T> query = Database.Set<T>();
             if (predicate != null)
@@ -244,7 +255,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets entities (optionally filtered) ordered by a key.
         /// </summary>
-        public async Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>> predicate = null) where T : class
+        public async Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null) where T : class
         {
             IQueryable<T> query = Database.Set<T>();
             if (predicate != null)
@@ -258,7 +269,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Projects matching entities to a smaller shape, selecting only what you need.
         /// </summary>
-        public async Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>> predicate, Expression<Func<T, TResult>> selector) where T : class
+        public async Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector) where T : class
         {
             IQueryable<T> query = Database.Set<T>();
             if (predicate != null)
@@ -271,7 +282,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Returns true if any entity exists (optionally matching the predicate).
         /// </summary>
-        public async Task<bool> AnyAsync<T>(Expression<Func<T, bool>> predicate = null) where T : class
+        public async Task<bool> AnyAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class
         {
             if (predicate == null)
             {
@@ -302,8 +313,15 @@ namespace AnointedAutomation.Repository.MySql
                     await action();
                     await transaction.CommitAsync();
                 }
-                catch
+                catch (OperationCanceledException)
                 {
+                    // Cancellation (shutdown) is the one quiet case: roll back and rethrow without an error log.
+                    await transaction.RollbackAsync();
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    LogMessage.Error("MySqlHelper.ExecuteInTransactionAsync: the transaction work failed; rolling back.", ex);
                     await transaction.RollbackAsync();
                     throw;
                 }
@@ -349,7 +367,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets a list of all table names in the database.
         /// </summary>
-        public List<string> GetTableNames()
+        public List<string>? GetTableNames()
         {
             try
             {
@@ -386,7 +404,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="connectionString">The connection string, or null.</param>
         /// <returns>The description.</returns>
-        internal static string DescribeTarget(string connectionString)
+        internal static string DescribeTarget(string? connectionString)
         {
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -395,13 +413,15 @@ namespace AnointedAutomation.Repository.MySql
             try
             {
                 System.Data.Common.DbConnectionStringBuilder builder = new System.Data.Common.DbConnectionStringBuilder { ConnectionString = connectionString };
-                string database = builder.TryGetValue("Database", out object db) ? Convert.ToString(db, System.Globalization.CultureInfo.InvariantCulture) : "(unset)";
-                string server = builder.TryGetValue("Server", out object srv) ? Convert.ToString(srv, System.Globalization.CultureInfo.InvariantCulture) : "(unset)";
-                string port = builder.TryGetValue("Port", out object prt) ? ":" + Convert.ToString(prt, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+                string? database = builder.TryGetValue("Database", out object? db) ? Convert.ToString(db, System.Globalization.CultureInfo.InvariantCulture) : "(unset)";
+                string? server = builder.TryGetValue("Server", out object? srv) ? Convert.ToString(srv, System.Globalization.CultureInfo.InvariantCulture) : "(unset)";
+                string port = builder.TryGetValue("Port", out object? prt) ? ":" + Convert.ToString(prt, System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
                 return $"database '{database}' on server '{server}{port}'";
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
+                // The connection string itself is never logged: it holds the user and password.
+                LogMessage.Warning("MySqlHelper.DescribeTarget: the connection string could not be parsed.", ex);
                 return "(unparseable connection string)";
             }
         }
@@ -412,7 +432,7 @@ namespace AnointedAutomation.Repository.MySql
         protected static void AddLog(LogMessage logMessage)
         {
             mysqlLogs.Enqueue(logMessage);
-            while (mysqlLogs.Count > MaxBufferedLogs && mysqlLogs.TryDequeue(out LogMessage _))
+            while (mysqlLogs.Count > MaxBufferedLogs && mysqlLogs.TryDequeue(out _))
             {
             }
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));

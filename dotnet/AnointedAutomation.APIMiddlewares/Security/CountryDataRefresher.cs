@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Net.Http;
@@ -34,6 +35,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="client">The HTTP client.</param>
         public HttpCountryDataFetcher(HttpClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
             _client = client;
         }
 
@@ -67,6 +69,9 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="options">The options.</param>
         public CountryDataRefresher(CountryDataState state, ICountryDataFetcher fetcher, CountryBlockOptions options)
         {
+            ArgumentNullException.ThrowIfNull(state);
+            ArgumentNullException.ThrowIfNull(fetcher);
+            ArgumentNullException.ThrowIfNull(options);
             _state = state;
             _fetcher = fetcher;
             _options = options;
@@ -127,6 +132,10 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="registeredLookup">The lookup the middleware uses.</param>
         public CountryDataRefreshService(CountryBlockOptions options, CountryDataState state, CountryDataRefresher refresher, ICountryLookup registeredLookup)
         {
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(state);
+            ArgumentNullException.ThrowIfNull(refresher);
+            ArgumentNullException.ThrowIfNull(registeredLookup);
             _options = options;
             _state = state;
             _refresher = refresher;

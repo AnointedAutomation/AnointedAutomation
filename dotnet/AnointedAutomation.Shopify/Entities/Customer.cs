@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -7,13 +8,14 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify customer.</summary>
 public class Customer : ShopifyObject
 {
     /// <summary>
     /// A list of addresses for the customer.
     /// </summary>
     [JsonProperty("addresses")]
-    public IEnumerable<Address> Addresses { get; set; }
+    public IEnumerable<Address>? Addresses { get; set; }
 
     /// <summary>
     /// The date and time when the customer was created. 
@@ -25,37 +27,37 @@ public class Customer : ShopifyObject
     /// Currency used for customer's last order
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// The default address for the customer.
     /// </summary>
     [JsonProperty("default_address")]
-    public Address DefaultAddress { get; set; }
+    public Address? DefaultAddress { get; set; }
 
     /// <summary>
     /// The email address of the customer.
     /// </summary>
     [JsonProperty("email")]
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
     /// <summary>
     /// The customer's first name.
     /// </summary>
     [JsonProperty("first_name")]
-    public string FirstName { get; set; }
+    public string? FirstName { get; set; }
 
     /// <summary>
     /// The customer's identifier used with Multipass login
     /// </summary>
     [JsonProperty("multipass_identifier")]
-    public string MultipassIdentifier { get; set; }
+    public string? MultipassIdentifier { get; set; }
 
     /// <summary>
     /// The customer's last name.
     /// </summary>
     [JsonProperty("last_name")]
-    public string LastName { get; set; }
+    public string? LastName { get; set; }
 
     /// <summary>
     /// The id of the customer's last order. 
@@ -70,13 +72,13 @@ public class Customer : ShopifyObject
     /// **Note**: this value is deprecated specifically when the customer is returned using the Orders API. In that case, the value will always be null. The property is still available via the Customers API.
     /// </summary>
     [JsonProperty("last_order_name")]
-    public string LastOrderName { get; set; }
+    public string? LastOrderName { get; set; }
 
     /// <summary>
     /// A note about the customer.
     /// </summary>
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
 
     /// <summary>
     /// The number of orders associated with this customer.
@@ -99,19 +101,19 @@ public class Customer : ShopifyObject
     /// +1 613-555-1212
     /// </summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
 
     /// <summary>
     /// The state of the customer in a shop. Valid values are 'disabled', 'decline', 'invited' and 'enabled'.
     /// </summary>
     [JsonProperty("state")]
-    public string State { get; set; }
+    public string? State { get; set; }
 
     /// <summary>
     /// Tags are additional short descriptors formatted as a string of comma-separated values.
     /// </summary>
     [JsonProperty("tags")]
-    public string Tags { get; set; }
+    public string? Tags { get; set; }
 
     /// <summary>
     /// Indicates whether the customer should be charged taxes when placing orders. 
@@ -123,7 +125,7 @@ public class Customer : ShopifyObject
     /// Whether the customer is exempt from paying specific taxes on their order. Canadian taxes only
     /// </summary>
     [JsonProperty("tax_exemptions")]
-    public string[] TaxExemptions { get; set; }
+    public string[]? TaxExemptions { get; set; }
 
     /// <summary>
     /// The total amount of money that the customer has spent at the shop.
@@ -149,19 +151,19 @@ public class Customer : ShopifyObject
     /// The marketing consent information when the customer consented to receiving marketing material by SMS. The phone property is required to create a customer with SMS consent information and to perform an SMS update on a customer that doesn't have a phone number recorded. 
     /// </summary>
     [JsonProperty("sms_marketing_consent")]
-    public CustomerSmsMarketingConsent SmsMarketingConsent { get; set; }
+    public CustomerSmsMarketingConsent? SmsMarketingConsent { get; set; }
 
     /// <summary>
     /// Additional metadata about the <see cref="Customer"/>. Note: This is not naturally returned with a <see cref="Customer"/> response, as
-    /// Shopify will not return <see cref="Customer"/> metafields unless specified. Instead, you need to query metafields with <see cref="MetaFieldService"/>. 
-    /// Uses include: Creating, updating, & deserializing webhook bodies that include them.
+    /// Shopify will not return <see cref="Customer"/> metafields unless specified. Instead, you need to query metafields through the Shopify metafields API. 
+    /// Uses include: Creating, updating, and deserializing webhook bodies that include them.
     /// </summary>
     [JsonProperty("metafields")]
-    public IEnumerable<MetaField> Metafields { get; set; }
+    public IEnumerable<MetaField>? Metafields { get; set; }
 
     /// <summary>
     /// The marketing consent information when the customer consented to receiving marketing material by email. The email property is required to create a customer with email consent information and to update a customer for email consent that doesn't have an email recorded.
     /// </summary>
     [JsonProperty("email_marketing_consent")]
-    public CustomerEmailMarketingConsent EmailMarketingConsent { get; set; }
+    public CustomerEmailMarketingConsent? EmailMarketingConsent { get; set; }
 }

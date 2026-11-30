@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Readers for a Shopify GraphQL MoneyBag ("<setName>": { "shopMoney": { "amount", "currencyCode" } }). Moved from the
 // Anointed API (Services/Common/ShopMoney.cs) and widened with the double-typed variants the order-sync code uses.
@@ -6,6 +7,7 @@
 // TryRead/TryReadAmount or a FormatException from Read naming the missing field.
 
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Text.Json;
 using AnointedAutomation.Serialization.Json;
@@ -21,9 +23,17 @@ namespace AnointedAutomation.Shopify
         /// currency null, both meaningless) when the set or shopMoney is missing or not an object, the amount is missing or
         /// unparseable, or the currency is missing or empty. Never fabricates a value.
         /// </summary>
-        public static bool TryRead(JsonElement parent, string setName, out decimal amount, out string currency)
+        public static bool TryRead(JsonElement parent, string setName, out decimal amount, [NotNullWhen(true)] out string? currency)
         {
-            return TryReadCore(parent, setName, out amount, out currency) == null;
+            string? failure = TryReadCore(parent, setName, out amount, out string? read);
+            if (failure == null && read != null)
+            {
+                currency = read;
+                return true;
+            }
+
+            currency = null;
+            return false;
         }
 
         /// <summary>
@@ -34,10 +44,15 @@ namespace AnointedAutomation.Shopify
         /// <exception cref="FormatException">The MoneyBag, its amount or its currency is missing or invalid.</exception>
         public static (decimal Amount, string Currency) Read(JsonElement parent, string setName)
         {
-            string failure = TryReadCore(parent, setName, out decimal amount, out string currency);
+            string? failure = TryReadCore(parent, setName, out decimal amount, out string? currency);
             if (failure != null)
             {
                 throw new FormatException(failure);
+            }
+
+            if (currency == null)
+            {
+                throw new InvalidOperationException("The MoneyBag read succeeded without a currency.");
             }
 
             return (amount, currency);
@@ -54,7 +69,7 @@ namespace AnointedAutomation.Shopify
             return parsed.HasValue;
         }
 
-        private static string TryReadCore(JsonElement parent, string setName, out decimal amount, out string currency)
+        private static string? TryReadCore(JsonElement parent, string setName, out decimal amount, out string? currency)
         {
             amount = 0m;
             currency = null;
@@ -75,7 +90,7 @@ namespace AnointedAutomation.Shopify
                 return "Shopify MoneyBag field '" + setName + ".shopMoney.amount' is not a parseable decimal.";
             }
 
-            string code = money.GetStringOrNull("currencyCode");
+            string? code = money.GetStringOrNull("currencyCode");
             if (string.IsNullOrEmpty(code))
             {
                 return "Shopify MoneyBag field '" + setName + ".shopMoney.currencyCode' is missing or empty.";
@@ -112,7 +127,7 @@ namespace AnointedAutomation.Shopify
         }
 
         /// <summary><c>parent.setName.shopMoney.currencyCode</c> when it is a JSON string; otherwise null.</summary>
-        public static string ReadCurrencyOrNull(JsonElement parent, string setName) =>
+        public static string? ReadCurrencyOrNull(JsonElement parent, string setName) =>
             ShopMoneyElement(parent, setName).GetStringOrNull("currencyCode");
 
         private static JsonElement ShopMoneyElement(JsonElement parent, string setName)

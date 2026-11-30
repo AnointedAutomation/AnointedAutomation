@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy src/core/searcher.rs (Searcher: an immutable snapshot of segment readers) and
 // src/core/segment_reader.rs, with Apache Lucene lucene/core/src/java/org/apache/lucene/index/DirectoryReader.java
 // (point in time reader). Translated from Rust and Java to C#: one in-memory segment holding the documents,
@@ -23,17 +24,24 @@ namespace AnointedAutomation.Search.Index
             Generation = generation;
         }
 
+        /// <summary>The indexed documents, addressed by document id.</summary>
         public IReadOnlyList<TDocument> Documents { get; }
 
+        /// <summary>The inverted index over the text fields.</summary>
         public InvertedIndex Index { get; }
 
         /// <summary>Increases by one on every rebuild.</summary>
         public long Generation { get; }
 
+        /// <summary>
+        /// Gets a fast field column by name.
+        /// </summary>
+        /// <param name="name">The fast field name.</param>
+        /// <returns>The column.</returns>
         public FastFieldColumn Column(string name)
         {
-            FastFieldColumn column;
-            if (name is null || !_columns.TryGetValue(name, out column))
+            FastFieldColumn? column;
+            if (name == null || !_columns.TryGetValue(name, out column))
             {
                 throw new ArgumentException("Unknown fast field '" + name + "'.", nameof(name));
             }
@@ -65,10 +73,10 @@ namespace AnointedAutomation.Search.Index
                 for (int f = 0; f < textFields.Count; f++)
                 {
                     List<string> values = new List<string>();
-                    IEnumerable<string> raw = textFields[f].Values(doc);
-                    if (raw is not null)
+                    IEnumerable<string?>? raw = textFields[f].Values(doc);
+                    if (raw != null)
                     {
-                        foreach (string v in raw)
+                        foreach (string? v in raw)
                         {
                             if (!string.IsNullOrWhiteSpace(v))
                             {

@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -197,8 +196,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         {
             foreach (var rule in CanonRules.Default)
             {
-                Assert.Throws<ArgumentNullException>(() => rule.Apply(null, Facts, out _, out _));
-                Assert.Throws<ArgumentNullException>(() => rule.Apply(CanonKit.Ask(CanonKit.Abortion, rule.Relation, CanonKit.Love), null, out _, out _));
+                Assert.Throws<ArgumentNullException>(() => { rule.Apply(NullArgument.Of<Query>(), Facts, out _, out _); });
+                Assert.Throws<ArgumentNullException>(() => { rule.Apply(CanonKit.Ask(CanonKit.Abortion, rule.Relation, CanonKit.Love), NullArgument.Of<CanonFacts>(), out _, out _); });
             }
         }
     }

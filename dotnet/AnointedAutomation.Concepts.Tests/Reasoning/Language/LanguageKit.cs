@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Stewarded by Alexander Fields
 
 using System;
@@ -9,12 +10,11 @@ using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using AnointedAutomation.Concepts.Tests.Reasoning.Canon;
-using Microsoft.Extensions.Logging;
 
 namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
 {
     /// <summary>
-    /// Shared fixtures for the language engine tests: golden files, a fake model and a capturing logger.
+    /// Shared fixtures for the language engine tests: golden files and a fake model.
     /// No test touches the network.
     /// </summary>
     internal static class LanguageKit
@@ -41,9 +41,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             return File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Reasoning", "Language", "Golden", name)).Replace("\r\n", "\n");
         }
 
-        public static InterpretationParser Parser(CapturingLogger<InterpretationParser> logger)
+        public static InterpretationParser Parser()
         {
-            return new InterpretationParser(logger);
+            return new InterpretationParser();
         }
 
         /// <summary>A model that returns a fixed reply and records every prompt it was sent.</summary>
@@ -65,27 +65,6 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
                 ct.ThrowIfCancellationRequested();
                 Prompts.Add(prompt);
                 return Task.FromResult(reply);
-            }
-        }
-
-        /// <summary>A logger that keeps every entry for assertions.</summary>
-        internal sealed class CapturingLogger<T> : ILogger<T>
-        {
-            public List<(LogLevel Level, string Message, Exception Exception)> Entries { get; } = new List<(LogLevel, string, Exception)>();
-
-            public IDisposable BeginScope<TState>(TState state)
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-            {
-                Entries.Add((logLevel, formatter(state, exception), exception));
             }
         }
     }

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // One GraphQL document plus its variables. Knows whether it is a mutation and whether that mutation carries an
 // @idempotent key, which is what the retry policy needs to decide if a resend is safe.
@@ -13,7 +14,7 @@ namespace AnointedAutomation.Shopify.GraphQL
     public sealed class ShopifyGraphQlRequest
     {
         /// <summary>Create a request. <paramref name="variables"/> may be null (no variables).</summary>
-        public ShopifyGraphQlRequest(string query, IReadOnlyDictionary<string, object> variables)
+        public ShopifyGraphQlRequest(string query, IReadOnlyDictionary<string, object?>? variables)
         {
             if (string.IsNullOrWhiteSpace(query))
             {
@@ -30,7 +31,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         public string Query { get; }
 
         /// <summary>The variables, or null.</summary>
-        public IReadOnlyDictionary<string, object> Variables { get; }
+        public IReadOnlyDictionary<string, object?>? Variables { get; }
 
         /// <summary>The operation name ("mutation RefundCreate" = RefundCreate), else the first field.</summary>
         public string OperationName { get; }
@@ -48,7 +49,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// <summary>The JSON body POSTed to graphql.json.</summary>
         public string ToJson()
         {
-            Dictionary<string, object> body = new Dictionary<string, object> { ["query"] = Query };
+            Dictionary<string, object?> body = new Dictionary<string, object?> { ["query"] = Query };
             if (Variables != null)
             {
                 body["variables"] = Variables;
@@ -208,9 +209,9 @@ namespace AnointedAutomation.Shopify.GraphQL
             return -1;
         }
 
-        private static bool HasKey(IReadOnlyDictionary<string, object> variables)
+        private static bool HasKey(IReadOnlyDictionary<string, object?>? variables)
         {
-            if (variables == null || !variables.TryGetValue(ShopifyIdempotency.KeyVariable, out object key) || key == null)
+            if (variables == null || !variables.TryGetValue(ShopifyIdempotency.KeyVariable, out object? key) || key == null)
             {
                 return false;
             }

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using MongoDB.Driver;
@@ -54,7 +55,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         /// <param name="id">The document's <c>_id</c> value.</param>
         /// <returns>The matching document, or null if none matches.</returns>
-        public Task<TDoc> GetByIdAsync(string id)
+        public Task<TDoc?> GetByIdAsync(string id)
         {
             return Mongo.GetByIdAsync<TDoc>(CollectionName, id);
         }
@@ -64,7 +65,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         /// <param name="filter">The match predicate.</param>
         /// <returns>The first matching document, or null.</returns>
-        public Task<TDoc> GetSingleAsync(Expression<Func<TDoc, bool>> filter)
+        public Task<TDoc?> GetSingleAsync(Expression<Func<TDoc, bool>> filter)
         {
             return Mongo.GetSingleAsync(CollectionName, filter);
         }
@@ -101,7 +102,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="skip">The number of documents to skip (offset).</param>
         /// <param name="limit">The maximum number of documents to return.</param>
         /// <returns>The page of matching documents.</returns>
-        public Task<List<TDoc>> GetPagedAsync(FilterDefinition<TDoc> filter, SortDefinition<TDoc> sort, int skip, int limit)
+        public Task<List<TDoc>> GetPagedAsync(FilterDefinition<TDoc> filter, SortDefinition<TDoc>? sort, int skip, int limit)
         {
             return Mongo.GetPagedAsync(CollectionName, filter, sort, skip, limit);
         }

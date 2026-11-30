@@ -195,6 +195,7 @@ app.UseBotDefense();
   ```json
   "BotDefense": { "UnbanRequestUrl": "https://example.com/api/unban-request", "UnbanLinkPaths": [ "/api" ], "UnbanRequestPath": "/api/unban-request" }
   ```
+- Trusted callers (opt-in, 3.1.0): set `TrustedCaller` in code (`services.Configure<BotDefenseOptions>(o => o.TrustedCaller = ...)` or `AddBotDefense(o => ...)`) to a `Func<HttpContext, Task<string?>>` that validates the request's own credentials (API key, session) and returns the caller id, or null. It is awaited only when a request would be blocked by an existing ban, would trip a honeypot, or would be counted by the tracker (any uncredentialed `404`, `401` or `403` response), and at most once per request (the result is cached in `HttpContext.Items`). A trusted caller is never banned: the ban is not enforced (logged at Warning with the caller id and IP) and a honeypot hit answers `404` with no ban and no zip bomb. A hook that throws is logged at Error and counts as untrusted (fail closed); a cancelled request rethrows. Do not allow-list IPs for partners on dynamic cloud addresses; trust the credentials instead. The same hook also covers `InvalidEndpointTrackerMiddleware` (a trusted caller's failures are not counted) and `IPBlacklistMiddleware` (its `IPBlacklist` ban is not enforced, logged at Warning), so register it once on `BotDefenseOptions` even when only the tracker is used.
 - Ban store: `IBanStore` (`GetBanAsync`, `BanAsync`, `UnbanAsync`). The default `InMemoryBanStore` is per process and capped at 100,000 bans. For bans that survive restarts or are shared between instances, implement `IBanStore` (`BanAsync` receives the reason, `BanCategory` Unknown (0, not set), Manual, Honeypot (WordPress, Php, Recon, custom) or SecretsHoneypot, path and User-Agent; `BanRecord` carries them back with `CreatedAt` and `ExpiresAt` set by the store) over Mongo, Redis or any store and register it before `AddBotDefense`. If the store throws, the failure is logged at Error and `BlockWhenBanStoreFails` decides (false lets the request through, true answers `503`).
 - Client IP and exempt paths follow the same trusted proxy rules as the IP allowlist.
 
@@ -424,6 +425,15 @@ app.UseCountryBlock();
 - Other data sources considered: MaxMind GeoLite2 (free, but needs an account and license key to download, and its EULA restricts redistribution), DB-IP Lite (CC BY 4.0, needs attribution), IP2Location LITE (account and attribution). To use one, implement `ICountryLookup` (one method, `string Lookup(IPAddress)`), register it before `AddCountryBlock`, and set `DownloadRirData` to false. Keep any database file out of source control and point your implementation at its path from your own configuration.
 - `UseCfIpCountryHeader`: behind Cloudflare, uses the `CF-IPCountry` header, but only when the direct peer is a trusted proxy (`ClientIp.TrustedProxies` or `TrustedProxyProviders`) AND a Cloudflare edge address (the refreshed Cloudflare list when `AddIpAllowlist` is registered, otherwise the ranges shipped with the package); from any other peer, including a trusted non-Cloudflare load balancer, the header is ignored. `XX` and `T1` mean unknown and fall back to the lookup.
 - Client IP resolution, `ExemptPaths` and trusted proxy rules are the same as the IP allowlist (`ClientIp`, `ExemptPaths`). Loopback and private-network clients have no country and skip the check unless you set `AllowPrivateAddresses` to false.
+
+## Nullable reference types (3.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.APIMiddlewares/CHANGELOG.md).
+
+- `BanRecord.Ip`, `BanRecord.Reason`, `GoodCrawler.Name`, `GoodCrawler.UserAgentFragment` and `RouteRateLimit.PathPrefix` are `required`.
+- `IBanStore.GetBanAsync` returns `Task<BanRecord?>`, and `ICountryLookup.Lookup` returns `string?`; implementers must change their signatures.
+- `ClientIpResolver.Resolve` returns `IPAddress?`, and `ClientIpHeaderSetting.Current` is `string?`.
+- Options that are validated at startup (`InvalidEndpointTrackerOptions.AuthCookieName`, `FormBotGuardOptions.SigningKey`, `CaptchaOptions.SecretKey`) are `string?`; `Validate()` still rejects a missing value.
 
 ## Related packages
 

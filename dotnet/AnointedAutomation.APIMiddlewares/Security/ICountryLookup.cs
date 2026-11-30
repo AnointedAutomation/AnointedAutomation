@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System.Net;
 
 namespace AnointedAutomation.APIMiddleware.Security
@@ -14,6 +15,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="address">The address.</param>
         /// <returns>The upper-case two-letter code, or null when the country is unknown.</returns>
-        string Lookup(IPAddress address);
+        string? Lookup(IPAddress address);
     }
 }

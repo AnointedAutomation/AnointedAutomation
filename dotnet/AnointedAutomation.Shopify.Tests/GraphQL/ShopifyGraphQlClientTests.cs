@@ -10,7 +10,7 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Shopify.GraphQL;
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Shopify.Tests.GraphQL
@@ -25,17 +25,19 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, Bodies.Ok);
             ShopifyGraphQlResponse r = await h.Client().SendAsync(
-                new ShopifyGraphQlRequest(Bodies.Query, new Dictionary<string, object> { ["a"] = 1 }), CancellationToken.None);
+                new ShopifyGraphQlRequest(Bodies.Query, new Dictionary<string, object?> { ["a"] = 1 }), CancellationToken.None);
 
             HttpRequestMessage sent = h.Handler.Requests[0].Request;
             Assert.Equal(HttpMethod.Post, sent.Method);
+            Assert.NotNull(sent.RequestUri);
             Assert.Equal("https://example.myshopify.com/admin/api/2026-04/graphql.json", sent.RequestUri.ToString());
             Assert.Equal("shpat_secret_token", sent.Headers.GetValues(ShopifyGraphQlClient.AccessTokenHeader).Single());
-            using JsonDocument body = JsonDocument.Parse(h.Handler.Requests[0].Body);
+            using JsonDocument body = JsonDocument.Parse(h.Handler.BodyOf(0));
             Assert.Equal(Bodies.Query, body.RootElement.GetProperty("query").GetString());
             Assert.Equal(1, body.RootElement.GetProperty("variables").GetProperty("a").GetInt32());
             Assert.Equal(200, r.StatusCode);
             Assert.True(r.HasData);
+            Assert.NotNull(r.Cost);
             Assert.Equal(990, r.Cost.CurrentlyAvailable);
             Assert.Equal(new[] { "ShopName" }, h.Scheduler.Operations);
             Assert.True(h.Bucket.IsKnown);
@@ -49,7 +51,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Store.ShopDomain = " ";
             await Assert.ThrowsAsync<ArgumentException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
             h.Store.ShopDomain = "example.myshopify.com";
-            h.Store.ApiVersion = null;
+            h.Store.ApiVersion = " ";
             await Assert.ThrowsAsync<ArgumentException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
             h.Store.ApiVersion = "2026-04";
             h.Store.Token = "";
@@ -60,17 +62,19 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         [Fact]
         public void Constructor_RequiresEverything()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Harness h = new Harness();
             HttpClient http = new HttpClient(h.Handler);
-            Assert.Throws<ArgumentNullException>(() => new ShopifyGraphQlClient(null, h.Store, h.Logger));
-            Assert.Throws<ArgumentNullException>(() => new ShopifyGraphQlClient(http, null, h.Logger));
-            Assert.Throws<ArgumentNullException>(() => new ShopifyGraphQlClient(http, h.Store, null));
-            Assert.Throws<ArgumentNullException>(() => new ShopifyGraphQlClient(http, h.Store, h.Logger, null));
-            Assert.Throws<ArgumentException>(() => new ShopifyGraphQlClient(http, h.Store, h.Logger, new ShopifyGraphQlClientOptions()));
+            Assert.Throws<ArgumentNullException>(() => { new ShopifyGraphQlClient(nullArg, h.Store); });
+            Assert.Throws<ArgumentNullException>(() => { new ShopifyGraphQlClient(http, nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { new ShopifyGraphQlClient(http, h.Store, nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { new ShopifyGraphQlClient(http, h.Store, nullArg); });
             ShopifyGraphQlClientOptions std = ShopifyGraphQlClientOptions.Standard(new ShopifyCostBucket());
-            Assert.Throws<ArgumentOutOfRangeException>(() => new ShopifyGraphQlClient(http, h.Store, h.Logger, new ShopifyGraphQlClientOptions { RetryPolicy = std.RetryPolicy, CostBucket = std.CostBucket, Scheduler = std.Scheduler, Delay = std.Delay, Clock = std.Clock, MaxPreThrottleWait = TimeSpan.FromSeconds(-1) }));
-            Assert.Throws<ArgumentNullException>(() => ShopifyGraphQlClientOptions.Standard(null));
-            Assert.NotNull(new ShopifyGraphQlClient(http, h.Store, h.Logger));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new ShopifyGraphQlClient(http, h.Store, new ShopifyGraphQlClientOptions { RetryPolicy = std.RetryPolicy, CostBucket = std.CostBucket, Scheduler = std.Scheduler, Delay = std.Delay, Clock = std.Clock, MaxPreThrottleWait = TimeSpan.FromSeconds(-1) }));
+            Assert.Throws<ArgumentNullException>(() => { ShopifyGraphQlClientOptions.Standard(nullArg); });
+            Assert.NotNull(new ShopifyGraphQlClient(http, h.Store));
         }
 
         [Fact]
@@ -82,7 +86,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.True(r.HasData);
             Assert.Equal(2, h.Handler.Requests.Count);
             Assert.Contains(TimeSpan.FromSeconds(2), h.Delays); // (100 - 0) / 50 per second
-            Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("THROTTLED"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.message).Contains("THROTTLED"));
         }
 
         [Fact]
@@ -94,7 +98,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Equal(ShopifyCallOutcome.Failed, ex.Outcome);
             Assert.Contains("THROTTLED after 3 rounds", ex.Reason);
             Assert.Equal(3, h.Handler.Requests.Count);
-            Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("ShopName"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.message).Contains("ShopName"));
         }
 
         [Fact]
@@ -151,7 +155,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             {
                 k.Handler.Json(HttpStatusCode.ServiceUnavailable, Bodies.Throttled);
             }
-            Dictionary<string, object> vars = new Dictionary<string, object> { [ShopifyIdempotency.KeyVariable] = "k" };
+            Dictionary<string, object?> vars = new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k" };
             ShopifyGraphQlException ex2 = await Assert.ThrowsAsync<ShopifyGraphQlException>(
                 () => k.Client().SendAsync(new ShopifyGraphQlRequest(Bodies.KeyedMutation, vars), CancellationToken.None));
             Assert.Equal(503, ex2.StatusCode);
@@ -186,7 +190,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
             Assert.Equal(500, ex.StatusCode);
             Assert.Equal(new[] { TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2) }, h.Delays);
-            Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Error && e.Message.Contains("HTTP 500"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.message).Contains("HTTP 500"));
         }
 
         [Fact]
@@ -198,7 +202,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
                 () => h.Client().MutateAsync(new ShopifyGraphQlRequest(Bodies.Mutation, null), "tagsAdd", CancellationToken.None));
             Assert.Equal(ShopifyCallOutcome.Indeterminate, ex.Outcome);
             Assert.Single(h.Handler.Requests);
-            Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Critical && e.Message.Contains("TagsAdd"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Critical && Assert.IsType<string>(e.message).Contains("TagsAdd"));
         }
 
         [Fact]
@@ -221,7 +225,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Throw(new HttpRequestException("reset"))
                 .Throw(new TaskCanceledException("timeout"))
                 .Json(HttpStatusCode.OK, "{\"data\":{\"refundCreate\":{\"refund\":{\"id\":\"1\"},\"userErrors\":[]}}}");
-            Dictionary<string, object> vars = new Dictionary<string, object> { ["input"] = new { orderId = "1" }, [ShopifyIdempotency.KeyVariable] = "k-1" };
+            Dictionary<string, object?> vars = new Dictionary<string, object?> { ["input"] = new { orderId = "1" }, [ShopifyIdempotency.KeyVariable] = "k-1" };
             JsonElement payload = await h.Client().MutateAsync(new ShopifyGraphQlRequest(Bodies.KeyedMutation, vars), "refundCreate", CancellationToken.None);
             Assert.Equal("1", payload.GetProperty("refund").GetProperty("id").GetString());
             Assert.Equal(3, h.Handler.Requests.Count);
@@ -256,7 +260,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Json(HttpStatusCode.OK, "not json");
             ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
             Assert.IsAssignableFrom<JsonException>(ex.InnerException);
-            Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Error && e.Exception != null);
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType != null);
         }
 
         [Fact]
@@ -275,7 +279,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             using CancellationTokenSource cts = new CancellationTokenSource();
             cts.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Client().SendAsync(Query(), cts.Token));
-            Assert.DoesNotContain(h.Logger.Entries, e => e.Level >= LogLevel.Warning);
+            Assert.DoesNotContain(h.Logger.Entries, e => Harness.AtLeastWarning(e));
             Assert.Equal(0, h.Bucket.PendingCost);
         }
 
@@ -286,7 +290,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             using CancellationTokenSource cts = new CancellationTokenSource();
             h.Handler.Answer(_ => { cts.Cancel(); return new HttpResponseMessage(HttpStatusCode.BadGateway) { Content = new StringContent("{}") }; });
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => h.Client().SendAsync(Query(), cts.Token));
-            Assert.DoesNotContain(h.Logger.Entries, e => e.Level >= LogLevel.Error);
+            Assert.DoesNotContain(h.Logger.Entries, e => Harness.AtLeastError(e));
         }
 
         [Fact]
@@ -306,7 +310,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Json(HttpStatusCode.OK, Bodies.AccessDenied);
             ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().QueryAsync(Query(), CancellationToken.None));
             Assert.Equal("ACCESS_DENIED: Access denied", ex.Reason);
-            Assert.DoesNotContain(h.Logger.Entries, e => e.Message.Contains("shpat_secret_token"));
+            Assert.DoesNotContain(h.Logger.Entries, e => Assert.IsType<string>(e.message).Contains("shpat_secret_token"));
         }
 
         [Fact]
@@ -316,7 +320,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"shop\":null},\"errors\":[{\"message\":\"denied\"}]}");
             ShopifyGraphQlResponse r = await h.Client().QueryAsync(Query(), CancellationToken.None);
             Assert.True(r.HasData);
-            Assert.Contains(h.Logger.Entries, e => e.Level == LogLevel.Warning && e.Message.Contains("partial"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.message).Contains("partial"));
         }
 
         [Fact]
@@ -341,15 +345,18 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         [Fact]
         public async Task Mutate_MissingPayload_AndArgs()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Harness h = new Harness();
             h.Handler.Json(HttpStatusCode.OK, "{\"data\":{}}");
             ShopifyGraphQlClient c = h.Client();
             ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(
                 () => c.MutateAsync(new ShopifyGraphQlRequest(Bodies.Mutation, null), "tagsAdd", CancellationToken.None));
             Assert.Equal("no tagsAdd result returned", ex.Reason);
-            await Assert.ThrowsAsync<ArgumentNullException>(() => c.MutateAsync(null, "f", CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => c.MutateAsync(nullArg, "f", CancellationToken.None));
             await Assert.ThrowsAsync<ArgumentException>(() => c.MutateAsync(Query(), " ", CancellationToken.None));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => c.SendAsync(null, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => c.SendAsync(nullArg, CancellationToken.None));
         }
 
         [Fact]

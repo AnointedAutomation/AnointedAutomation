@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Buffers.Binary;
 using System.IO;
@@ -51,7 +52,7 @@ namespace AnointedAutomation.Voice
         /// Ids are opaque to the server: Perilous party, guild and proximity ids and Anointed room slugs all fit.
         /// '|' (the token field separator) is never allowed, so an id cannot forge token fields.
         /// </summary>
-        public static bool IsValidId(string id)
+        public static bool IsValidId(string? id)
         {
             if (id == null || id.Length == 0 || id.Length > MaxIdLength)
             {

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -15,21 +16,21 @@ public class Asset
     /// An asset attached to a store's theme.
     /// </summary>
     [JsonProperty("attachment")]
-    public string Attachment { get; set; }
+    public string? Attachment { get; set; }
 
     /// <summary>
     /// The MD5 representation of the content, consisting of a string of 32 hexadecimal digits.
     /// May be null if an asset has not been updated recently.
     /// </summary>
     [JsonProperty("checksum")]
-    public string Checksum { get; set; }
+    public string? Checksum { get; set; }
 
     /// <summary>
     /// MIME representation of the content, consisting of the type and subtype of the asset, 
     /// e.g. "image/gif"
     /// </summary>
     [JsonProperty("content_type")]
-    public string ContentType { get; set; }
+    public string? ContentType { get; set; }
 
     /// <summary>
     /// The date and time when the asset was created.
@@ -42,13 +43,13 @@ public class Asset
     ///  e.g. 'templates/index.liquid' or 'assets/bg-body.gif'.
     /// </summary>
     [JsonProperty("key")]
-    public string Key { get; set; }
+    public string? Key { get; set; }
 
     /// <summary>
     /// The public facing URL of the asset.
     /// </summary>
     [JsonProperty("public_url")]
-    public string PublicUrl { get; set; }
+    public string? PublicUrl { get; set; }
 
     /// <summary>
     /// The asset size in bytes.
@@ -61,13 +62,13 @@ public class Asset
     /// a new asset will be created and copied from an asset with the key matching this source key.
     /// </summary>
     [JsonProperty("source_key")]
-    public string SourceKey { get; set; }
+    public string? SourceKey { get; set; }
 
     /// <summary>
     /// Specifies the location of an asset.
     /// </summary>
     [JsonProperty("src")]
-    public string Src { get; set; }
+    public string? Src { get; set; }
 
     /// <summary>
     /// A unique numeric identifier for the theme.
@@ -85,5 +86,5 @@ public class Asset
     /// The asset that you are adding.
     /// </summary>
     [JsonProperty("value")]
-    public string Value { get; set; }
+    public string? Value { get; set; }
 }

@@ -1,5 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System.Collections.Generic;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Microsoft.Extensions.Configuration;
@@ -10,14 +10,14 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
     public class ServiceCollectionTests
     {
-        private static IConfigurationSection Section(Dictionary<string, string> values)
+        private static IConfigurationSection Section(Dictionary<string, string?> values)
         {
             return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("Anthropic");
         }
 
-        private static Dictionary<string, string> Complete()
+        private static Dictionary<string, string?> Complete()
         {
-            return new Dictionary<string, string>
+            return new Dictionary<string, string?>
             {
                 ["Anthropic:ApiKey"] = TestKit.ApiKey,
                 ["Anthropic:Model"] = TestKit.ModelId,
@@ -32,7 +32,6 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         public void AddAnthropicLanguageModel_ResolvesTheAdapter_AsTheLanguageModel()
         {
             ServiceCollection services = new ServiceCollection();
-            services.AddLogging();
             services.AddAnthropicLanguageModel(Section(Complete()));
 
             using (ServiceProvider provider = services.BuildServiceProvider())
@@ -47,7 +46,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         public void AddAnthropicLanguageModel_FailsFast_WhenTheSectionIsMissing()
         {
             AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(
-                () => new ServiceCollection().AddAnthropicLanguageModel(Section(new Dictionary<string, string>())));
+                () => new ServiceCollection().AddAnthropicLanguageModel(Section(new Dictionary<string, string?>())));
 
             Assert.Contains("Anthropic", failed.Message, System.StringComparison.Ordinal);
         }
@@ -55,7 +54,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public void AddAnthropicLanguageModel_FailsFast_WhenTheKeyIsMissing()
         {
-            Dictionary<string, string> values = Complete();
+            Dictionary<string, string?> values = Complete();
             values.Remove("Anthropic:ApiKey");
 
             AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(

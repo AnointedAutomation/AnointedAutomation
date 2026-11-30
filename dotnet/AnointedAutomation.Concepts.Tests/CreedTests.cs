@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-10-03 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
 using Xunit;
@@ -33,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(types.Count, Creed.MoralConcepts().Count);
             foreach (System.Type type in types)
             {
-                MoralConcept concept = (MoralConcept)System.Activator.CreateInstance(type);
+                MoralConcept concept = ConceptInstances.Create<MoralConcept>(type);
                 Assert.Contains("\"name\": \"" + concept.Name + "\"", json);
                 Assert.Contains("\"scripture\": \"" + concept.Scripture + "\"", json);
             }
@@ -49,7 +48,7 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(types.Count, Creed.Attributes().Count);
             foreach (System.Type type in types)
             {
-                DivineAttribute attribute = (DivineAttribute)System.Activator.CreateInstance(type);
+                DivineAttribute attribute = ConceptInstances.Create<DivineAttribute>(type);
                 Assert.Contains("\"" + attribute.Name + "\"", json);
                 Assert.Contains(attribute.Name, prompt);
             }
@@ -103,7 +102,7 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal("virtue", Creed.KindOf(new Compassion()));
             Assert.Equal("sin", Creed.KindOf(new Idolatry()));
             Assert.Equal("mystery", Creed.KindOf(new Incarnation()));
-            Assert.Throws<System.ArgumentNullException>(() => Creed.KindOf(null));
+            Assert.Throws<System.ArgumentNullException>(() => { Creed.KindOf(NullArgument.Of<MoralConcept>()); });
         }
 
         [Fact]

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // The Objects.API types are back-compat shims over AnointedAutomation.Serialization; they must behave identically.
 
 using System;
@@ -12,7 +13,7 @@ namespace AnointedAutomation.Objects.API.Tests
     {
         private class Dto
         {
-            public string Name { get; set; }
+            public string Name { get; set; } = string.Empty;
             public int Count { get; set; }
             public DateTime At { get; set; }
         }

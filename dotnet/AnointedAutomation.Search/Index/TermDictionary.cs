@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy src/termdict/ (TermDictionary: sorted terms, range by prefix) and Apache Lucene
 // lucene/core/src/java/org/apache/lucene/index/TermsEnum.java (seekCeil). Translated from Rust and Java to
 // C#: a sorted string array with binary search replaces the FST/sstable, ample for in-memory indexes.
@@ -11,6 +12,10 @@ namespace AnointedAutomation.Search.Index
     /// <summary>An immutable, ordinally sorted set of terms.</summary>
     public sealed class TermDictionary
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TermDictionary"/> class.
+        /// </summary>
+        /// <param name="terms">The terms.</param>
         public TermDictionary(IEnumerable<string> terms)
         {
             if (terms is null)
@@ -23,8 +28,10 @@ namespace AnointedAutomation.Search.Index
             Terms = array;
         }
 
+        /// <summary>Gets the terms.</summary>
         public IReadOnlyList<string> Terms { get; }
 
+        /// <summary>The number of terms in the dictionary.</summary>
         public int Count => Terms.Count;
 
         /// <summary>Index of the first term &gt;= <paramref name="term"/> (Lucene seekCeil).</summary>
@@ -55,6 +62,11 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
+        /// <summary>
+        /// Tells whether a term is in the dictionary.
+        /// </summary>
+        /// <param name="term">The term to look up.</param>
+        /// <returns><c>true</c> if the term exists.</returns>
         public bool Contains(string term)
         {
             int i = SeekCeil(term);

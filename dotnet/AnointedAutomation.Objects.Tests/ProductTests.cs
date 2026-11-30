@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using AnointedAutomation.Objects.Billing;
 using Xunit;
 
@@ -21,7 +22,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void Constructor_NullCurrency_Throws()
         {
-            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => new Product("Shirt", 1m, null, 2m, "p1", 1));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => { new Product("Shirt", 1m, nullArg, 2m, "p1", 1); });
             Assert.Equal("currency", ex.ParamName);
         }
 
@@ -41,7 +45,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void Constructor_NullName_StillThrows()
         {
-            Assert.Throws<ArgumentNullException>(() => new Product(null, 1m, "USD", 2m, "p1", 1));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<ArgumentNullException>(() => { new Product(nullArg, 1m, "USD", 2m, "p1", 1); });
         }
 
         [Fact]
@@ -56,6 +63,24 @@ namespace AnointedAutomation.Objects.Tests
         public void RequireCurrencyCode_ReturnsValidCode()
         {
             Assert.Equal("GBP", Product.RequireCurrencyCode("GBP", "c"));
+        }
+
+        [Fact]
+        public void GetTotalQuantitySold_SaleWithoutMenuItem_ThrowsNamingSales()
+        {
+            List<Product> products = new List<Product> { new Product("Shirt", 1m, "USD", 2m, "p1", 1) };
+            List<Sale> sales = new List<Sale> { new Sale() };
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => Product.GetTotalQuantitySold(products, sales));
+            Assert.Equal("sales", ex.ParamName);
+        }
+
+        [Fact]
+        public void GetTotalQuantitySold_ProductWithoutName_ThrowsNamingProducts()
+        {
+            List<Product> products = new List<Product> { new Product() };
+            List<Sale> sales = new List<Sale>();
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => Product.GetTotalQuantitySold(products, sales));
+            Assert.Equal("products", ex.ParamName);
         }
     }
 }

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-10-12 10:20:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -26,7 +27,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>
         /// Gets or sets the name of the MongoDB database.
         /// </summary>
-        public string dbName { get; set; }
+        public string? dbName { get; set; }
 
         /// <summary>
         /// Creates a new document in the specified collection.
@@ -112,7 +113,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// Tests the connection to the database
         /// </summary>
         /// <returns>Will return a List of Collection Names if it worked otherwise returns null</returns>
-        List<string> TestConnection();
+        List<string>? TestConnection();
 
         /// <summary>
         /// Updates a document in the specified collection that matches the filter.
@@ -134,7 +135,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="id">The document's <c>_id</c> value.</param>
         /// <returns>The matching document, or the type default (null) if none matches.</returns>
-        Task<T> GetByIdAsync<T>(string collectionName, string id);
+        Task<T?> GetByIdAsync<T>(string collectionName, string id);
 
         /// <summary>
         /// Gets the first document matching the filter, or the type default (null) if none matches.
@@ -143,7 +144,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <returns>The first matching document, or null.</returns>
-        Task<T> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter);
+        Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter);
 
         /// <summary>
         /// Counts documents matching the filter WITHOUT loading them. Pass
@@ -174,7 +175,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="skip">The number of documents to skip (offset).</param>
         /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
         /// <returns>The page of matching documents.</returns>
-        Task<List<T>> GetPagedAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int skip, int limit);
+        Task<List<T>> GetPagedAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int skip, int limit);
 
         /// <summary>
         /// Gets documents matching the filter, projected to a smaller shape (fetch only needed fields).
@@ -195,7 +196,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match.</param>
         /// <param name="sort">The sort definition, or null for natural order.</param>
         /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
-        Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int limit);
+        Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit);
 
         /// <summary>
         /// Gets the first document matching the filter under the given collation (for example case-insensitive
@@ -204,7 +205,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <param name="collation">The collation used to compare strings; required.</param>
-        async Task<T> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
+        async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
             return await database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
@@ -219,7 +220,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="sort">The sort definition, or null for natural order.</param>
         /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
         /// <param name="collation">The collation used to compare strings; required.</param>
-        async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int limit, Collation collation)
+        async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
             ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
@@ -265,7 +266,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="projection">The projection definition.</param>
         /// <param name="sort">The sort definition, or null for natural order.</param>
         /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
-        Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T> sort, int limit);
+        Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit);
 
         /// <summary>
         /// Runs many inserts, updates, replaces and deletes as bulk writes, <see cref="MongoHelper.MaxBulkWriteBatch"/> models per
@@ -353,7 +354,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="returnUpdated">True to return the post-update document; false for the pre-update document.</param>
         /// <param name="upsert">True to insert the document when none matches.</param>
         /// <returns>The matched document (before or after the update), or null.</returns>
-        Task<T> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, bool returnUpdated = true, bool upsert = false);
+        Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, bool returnUpdated = true, bool upsert = false);
 
         /// <summary>
         /// Atomically finds one document matching the filter and deletes it, returning the deleted
@@ -363,7 +364,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match the document.</param>
         /// <returns>The deleted document, or null.</returns>
-        Task<T> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter);
+        Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter);
 
         // ---- Convenience: write-by-id (additive) ---------------------------
 
@@ -411,7 +412,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="predicate">The match predicate.</param>
         /// <returns>The first matching document, or null.</returns>
-        Task<T> GetSingleAsync<T>(string collectionName, Expression<Func<T, bool>> predicate);
+        Task<T?> GetSingleAsync<T>(string collectionName, Expression<Func<T, bool>> predicate);
 
         /// <summary>
         /// Gets documents matching the predicate. Convenience overload over the
@@ -485,7 +486,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="page">The 1-based page number (1 or more; less throws).</param>
         /// <param name="pageSize">The number of items per page (1 to <see cref="MongoPaging.MaxPageSize"/>; outside throws).</param>
         /// <returns>The page of documents with currentPage, pageSize, totalItems and totalPages.</returns>
-        Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize)
+        Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize)
         {
             return MongoPaging.GetPageAsync(database.GetCollection<T>(collectionName), filter, sort, page, pageSize);
         }
@@ -519,7 +520,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="pageSize">The number of items per page (1 to <see cref="MongoPaging.MaxPageSize"/>; outside throws).</param>
         /// <param name="cancellationToken">Cancels the page read and the count.</param>
         /// <returns>The page of documents with currentPage, pageSize, totalItems and totalPages.</returns>
-        Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize, System.Threading.CancellationToken cancellationToken)
+        Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize, System.Threading.CancellationToken cancellationToken)
         {
             return MongoPaging.GetPageAsync(database.GetCollection<T>(collectionName), filter, sort, page, pageSize, cancellationToken);
         }

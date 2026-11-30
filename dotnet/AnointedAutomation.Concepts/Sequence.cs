@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-05-28 12:05:18 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-05-28 12:05:18
 //Stewarded by Alexander Fields
 
@@ -31,7 +32,7 @@ namespace AnointedAutomation.Concepts
         /// <returns>The sequence result.</returns>
         public override BehaviorResult Tick(Situation situation)
         {
-            LoveAction action = null;
+            LoveAction? action = null;
             foreach (BehaviorNode child in children)
             {
                 BehaviorResult result = child.Tick(situation);

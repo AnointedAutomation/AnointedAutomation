@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2025. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2025-06-08 13:27:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using Xunit;
 using AnointedAutomation.APIMiddleware.Objects;
@@ -86,7 +87,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             string ip = "192.168.1.100"; // Assuming this IP is not blacklisted
             
             // Act
-            string reason = IPBlacklist.GetBlockReason(ip);
+            string? reason = IPBlacklist.GetBlockReason(ip);
             
             // Assert
             Assert.Null(reason);
@@ -132,7 +133,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_WithNullIP_DoesNotAddToBlacklist()
         {
             // Arrange
-            string ip = null;
+            string? ip = null;
             string reason = "Test reason";
 
             // Act
@@ -165,7 +166,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         {
             // Arrange
             string ip = "192.168.1.200";
-            string reason = null;
+            string? reason = null;
 
             // Act
             IPBlacklist.AddBannedIP(ip, reason);
@@ -194,10 +195,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void GetBlockReason_WithNullIP_ReturnsNull()
         {
             // Arrange
-            string ip = null;
+            string? ip = null;
 
             // Act
-            string reason = IPBlacklist.GetBlockReason(ip);
+            string? reason = IPBlacklist.GetBlockReason(ip);
 
             // Assert
             // FIXED: Now validates input and returns null instead of throwing exception
@@ -211,7 +212,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             string ip = "";
 
             // Act
-            string reason = IPBlacklist.GetBlockReason(ip);
+            string? reason = IPBlacklist.GetBlockReason(ip);
 
             // Assert
             Assert.Null(reason);
@@ -221,7 +222,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void IsIPBlocked_WithNullIP_ReturnsFalse()
         {
             // Arrange
-            string ip = null;
+            string? ip = null;
 
             // Act
             bool isBlocked = IPBlacklist.IsIPBlocked(ip);

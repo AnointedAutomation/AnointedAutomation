@@ -116,11 +116,11 @@ jobs:
       - name: Run SSO Tests
         run: dotnet test AnointedAutomation.SSO.Tests/AnointedAutomation.SSO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
-      - name: Run SSO.Owin Tests (net10.0)
-        run: dotnet test AnointedAutomation.SSO.Owin.Tests/AnointedAutomation.SSO.Owin.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
-
       - name: Run SSO.UI Tests
         run: dotnet test AnointedAutomation.SSO.UI.Tests/AnointedAutomation.SSO.UI.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run Templates Tests
+        run: dotnet test templates/AnointedAutomation.Templates.Tests/AnointedAutomation.Templates.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
       - name: Publish Test Results
         if: always()
@@ -129,7 +129,7 @@ jobs:
           name: test-results
           path: 'dotnet/**/TestResults/*'
 
-  # AnointedAutomation.SSO.Owin targets .NET Framework 4.7.2; its tests also run on net48, which needs Windows.
+  # AnointedAutomation.SSO.Owin targets .NET Framework 4.7.2; its tests target net48, which needs Windows.
   test-owin-windows:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -148,5 +148,5 @@ jobs:
         with:
           dotnet-version: '10.x'
 
-      - name: Run SSO.Owin Tests (net48 and net10.0)
+      - name: Run SSO.Owin Tests (net48)
         run: dotnet test AnointedAutomation.SSO.Owin.Tests/AnointedAutomation.SSO.Owin.Tests.csproj --configuration Release

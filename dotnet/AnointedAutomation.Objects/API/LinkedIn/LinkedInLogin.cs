@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 namespace AnointedAutomation.Objects.LinkedIn
@@ -10,6 +11,6 @@ namespace AnointedAutomation.Objects.LinkedIn
     public class LinkedInLogin
     {
         /// <summary>The OIDC userinfo response.</summary>
-        public LinkedInUserInfo UserInfo { get; set; }
+        public LinkedInUserInfo? UserInfo { get; set; }
     }
 }

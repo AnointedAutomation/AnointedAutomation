@@ -21,7 +21,8 @@ namespace AnointedAutomation.Shopify.Tests
         [InlineData("{\"Flag\":\"false\"}", false)]
         public void ReadJson_MapsNullAndEmptyToFalse(string json, bool expected)
         {
-            Holder holder = JsonConvert.DeserializeObject<Holder>(json);
+            Holder? holder = JsonConvert.DeserializeObject<Holder>(json);
+            Assert.NotNull(holder);
 
             Assert.Equal(expected, holder.Flag);
         }

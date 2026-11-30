@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // BACK-COMPAT SHIM. The convention moved to AnointedAutomation.Serialization.SystemTextJson.JsonCasingConvention
 // (package AnointedAutomation.Serialization). This type keeps existing consumers compiling unchanged and simply

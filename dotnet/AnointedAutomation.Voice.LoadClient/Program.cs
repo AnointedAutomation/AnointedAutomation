@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -11,6 +12,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Voice.LoadClient
 {
@@ -26,6 +28,9 @@ namespace AnointedAutomation.Voice.LoadClient
         /// <summary>Entry point. Exit code 0 when every hard check passes.</summary>
         public static async Task<int> Main(string[] args)
         {
+            // The report goes to stdout; every log message goes to stderr, so a piped report stays pure JSON.
+            LogMessage.MessageSourceSetter = "AnointedVoiceLoadClient";
+            LogMessage.LogAdded += (sender, e) => Console.Error.WriteLine("[" + e.log.messageType.ToString() + "] " + e.log.message);
             Dictionary<string, string> options = ParseArgs(args);
             string host = RequireArg(options, "host");
             int port = int.Parse(RequireArg(options, "port"), NumberStyles.None, CultureInfo.InvariantCulture);
@@ -36,8 +41,8 @@ namespace AnointedAutomation.Voice.LoadClient
             {
                 throw new ArgumentException("Need --clients >= 4, --seconds >= 5 and --frame-bytes 8 to 1275.");
             }
-            RemoteCertificateValidationCallback validation = null;
-            string pin;
+            RemoteCertificateValidationCallback? validation = null;
+            string? pin;
             if (options.TryGetValue("pin-sha256", out pin))
             {
                 validation = (sender, certificate, chain, errors) =>
@@ -137,7 +142,7 @@ namespace AnointedAutomation.Voice.LoadClient
             return pass ? 0 : 1;
         }
 
-        private static async Task<VoiceCloseReason> TryJoin(string host, int port, string token, RemoteCertificateValidationCallback validation, CancellationToken cancellationToken)
+        private static async Task<VoiceCloseReason> TryJoin(string host, int port, string token, RemoteCertificateValidationCallback? validation, CancellationToken cancellationToken)
         {
             try
             {
@@ -148,7 +153,7 @@ namespace AnointedAutomation.Voice.LoadClient
             }
             catch (VoiceRejectedException ex)
             {
-                Console.Error.WriteLine("Join refused as expected check: " + ex.Reason.ToString());
+                LogMessage.Warning("Join refused as the check expects (host " + host + ", port " + port.ToString(CultureInfo.InvariantCulture) + "): " + ex.Reason.ToString(), ex);
                 return ex.Reason;
             }
         }
@@ -188,7 +193,7 @@ namespace AnointedAutomation.Voice.LoadClient
 
         private static string RequireArg(Dictionary<string, string> options, string name)
         {
-            string value;
+            string? value;
             if (!options.TryGetValue(name, out value))
             {
                 throw new ArgumentException("Missing --" + name + ".");
@@ -198,7 +203,7 @@ namespace AnointedAutomation.Voice.LoadClient
 
         private static string RequireEnv(string name)
         {
-            string value = Environment.GetEnvironmentVariable(name);
+            string? value = Environment.GetEnvironmentVariable(name);
             if (string.IsNullOrWhiteSpace(value))
             {
                 throw new InvalidOperationException("Missing required environment variable " + name + ".");

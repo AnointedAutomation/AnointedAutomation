@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-10-12 10:20:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using System.Collections.Concurrent;
 
@@ -31,8 +32,8 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         private readonly ConcurrentDictionary<string, IMongoHelper> _cache = new ConcurrentDictionary<string, IMongoHelper>();
 
-        private readonly MongoDurabilityOptions _durability;
-        private readonly MongoReadOptions _readOptions;
+        private readonly MongoDurabilityOptions? _durability;
+        private readonly MongoReadOptions? _readOptions;
 
         /// <summary>Creates a factory whose helpers use no durability or read overrides (the driver defaults).</summary>
         public MongoHelperFactory()
@@ -77,7 +78,7 @@ namespace AnointedAutomation.Repository.Mongo
             string cacheKey = $"{connectionString}-{dbName}";
 
             // Check if the MongoHelper is already cached for the given dbName and connectionString
-            if (!_cache.TryGetValue(cacheKey, out IMongoHelper cachedMongoHelper))
+            if (!_cache.TryGetValue(cacheKey, out IMongoHelper? cachedMongoHelper))
             {
                 // If not found in cache, create a new instance
                 MongoHelper mongoHelper = NewHelper();

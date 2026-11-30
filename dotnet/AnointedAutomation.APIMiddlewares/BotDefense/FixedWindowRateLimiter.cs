@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -48,6 +49,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="clock">The clock.</param>
         public FixedWindowRateLimiter(Func<DateTimeOffset> clock)
         {
+            ArgumentNullException.ThrowIfNull(clock);
             _clock = clock;
         }
 
@@ -62,7 +64,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public bool TryAcquire(string key, int limit, TimeSpan window, out TimeSpan retryAfter)
         {
             DateTimeOffset now = _clock();
-            Window entry;
+            Window? entry;
             if (!_windows.TryGetValue(key, out entry))
             {
                 if (_windows.Count >= MaxKeys)
@@ -117,7 +119,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 }
                 if (expired)
                 {
-                    Window removed;
+                    Window? removed;
                     _windows.TryRemove(pair.Key, out removed);
                 }
             }

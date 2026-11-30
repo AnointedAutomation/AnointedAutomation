@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // The raw envelope of one Shopify Admin GraphQL answer: status, body, parsed root (data, errors, extensions.cost).
 
@@ -42,9 +43,9 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>Short description of the top-level errors, or null when there are none.</summary>
-        public string ErrorSummary => ShopifyGraphQlErrors.Describe(Root);
+        public string? ErrorSummary => ShopifyGraphQlErrors.Describe(Root);
 
         /// <summary>extensions.cost, or null when absent.</summary>
-        public ShopifyQueryCost Cost => ShopifyQueryCost.Read(Root);
+        public ShopifyQueryCost? Cost => ShopifyQueryCost.Read(Root);
     }
 }

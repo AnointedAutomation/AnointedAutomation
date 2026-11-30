@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 namespace AnointedAutomation.Objects.Reddit
@@ -10,6 +11,6 @@ namespace AnointedAutomation.Objects.Reddit
     public class RedditLogin
     {
         /// <summary>The <c>/api/v1/me</c> response.</summary>
-        public RedditUser User { get; set; }
+        public RedditUser? User { get; set; }
     }
 }

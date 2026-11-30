@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-10-15 18:02:13 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 ﻿using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Optimization.Memory;
@@ -22,7 +23,7 @@ namespace AnointedAutomation.APIMiddleware
         private readonly GarbageCollection _garbageCollection;
         private readonly RequestDelegate _next;
         private readonly TimeSpan? _timeout;
-        private readonly Timer _timer;
+        private readonly Timer? _timer;
 
         /// <summary>
         /// Middleware for checking if all endpoints have been idle for a certain amount of time and optionally clean memory.
@@ -32,6 +33,7 @@ namespace AnointedAutomation.APIMiddleware
         /// <param name="cleanMem">Whether memory cleaning should be performed. Defaults to false.</param>
         public EndpointAccessMiddleware(RequestDelegate next, TimeSpan? timeout, bool cleanMem = false)
         {
+            ArgumentNullException.ThrowIfNull(next);
             _next = next;
             _timeout = timeout;
             _cleanMem = cleanMem;
@@ -51,6 +53,7 @@ namespace AnointedAutomation.APIMiddleware
         /// <returns>True if the endpoint has been accessed recently, false otherwise.</returns>
         public static bool HasBeenHitRecently(string path)
         {
+            ArgumentNullException.ThrowIfNull(path);
             if (_lastAccessed.TryGetValue(path, out DateTime lastAccessed))
             {
                 return (DateTime.UtcNow - lastAccessed) < TimeSpan.FromMinutes(5);
@@ -102,7 +105,7 @@ namespace AnointedAutomation.APIMiddleware
         /// Timer callback to check if garbage collection should be performed based on endpoint idle time.
         /// </summary>
         /// <param name="state">The state object (unused).</param>
-        private void CheckForGarbageCollection(object state)
+        private void CheckForGarbageCollection(object? state)
         {
             // A timer callback that throws crashes the process, so every failure is caught and logged here.
             try

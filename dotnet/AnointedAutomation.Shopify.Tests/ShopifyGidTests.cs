@@ -12,6 +12,9 @@ namespace AnointedAutomation.Shopify.Tests
         [Fact]
         public void Formatting()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal("gid://shopify/Order/5", ShopifyGid.ToGid("Order", 5));
             Assert.Equal("gid://shopify/Order/ x", ShopifyGid.ToGid("Order", " x"));
             Assert.Equal("gid://shopify/Order/5", ShopifyGid.ToGidOrNull("Order", 5));
@@ -20,7 +23,7 @@ namespace AnointedAutomation.Shopify.Tests
             Assert.Equal("gid://shopify/Product/7", ShopifyGid.EnsureGid("Product", "gid://shopify/Product/7"));
             Assert.Equal("gid://shopify/Product/ 7", ShopifyGid.EnsureGid("Product", " 7"));
             Assert.Equal("gid://shopify/Product/GID://x", ShopifyGid.EnsureGid("Product", "GID://x"));
-            Assert.Throws<ArgumentNullException>(() => ShopifyGid.EnsureGid("Product", null));
+            Assert.Throws<ArgumentNullException>(() => { ShopifyGid.EnsureGid("Product", nullArg); });
         }
 
         [Fact]
@@ -39,7 +42,7 @@ namespace AnointedAutomation.Shopify.Tests
         [InlineData(" junk ", "junk")]
         [InlineData("-5", "-5")]
         [InlineData(null, null)]
-        public void NormalizeNumericToGid(string input, string expected) =>
+        public void NormalizeNumericToGid(string? input, string? expected) =>
             Assert.Equal(expected, ShopifyGid.NormalizeNumericToGid("ProductVariant", input));
 
         [Theory]
@@ -57,9 +60,9 @@ namespace AnointedAutomation.Shopify.Tests
         [InlineData("123", null, null)]
         [InlineData(" gid://shopify/Order/1", null, null)]
         [InlineData(null, null, null)]
-        public void TryParse_IsStrict(string gid, string resource, long? id)
+        public void TryParse_IsStrict(string? gid, string? resource, long? id)
         {
-            bool ok = ShopifyGid.TryParse(gid, out string r, out long n);
+            bool ok = ShopifyGid.TryParse(gid, out string? r, out long n);
             Assert.Equal(resource != null, ok);
             Assert.Equal(resource, r);
             Assert.Equal(id ?? 0, n);
@@ -93,7 +96,7 @@ namespace AnointedAutomation.Shopify.Tests
         [InlineData("12345678901234567890", null, null)]
         [InlineData(" ", null, null)]
         [InlineData(null, null, null)]
-        public void NormalizePositive_MatchesFulfillmentGid(string input, string gid, long? id)
+        public void NormalizePositive_MatchesFulfillmentGid(string? input, string? gid, long? id)
         {
             Assert.Equal(gid, ShopifyGid.NormalizePositive("Fulfillment", input));
             Assert.Equal(id, ShopifyGid.ToPositiveNumericIdOrNull("Fulfillment", input));
@@ -109,7 +112,7 @@ namespace AnointedAutomation.Shopify.Tests
         [InlineData("123", "", null, null)]
         [InlineData("", "", null, null)]
         [InlineData(null, "", null, null)]
-        public void ParseNumericIdFamily(string gid, string raw, string orNull, long? int64)
+        public void ParseNumericIdFamily(string? gid, string raw, string? orNull, long? int64)
         {
             Assert.Equal(raw, ShopifyGid.ParseNumericId(gid));
             Assert.Equal(orNull, ShopifyGid.ParseNumericIdOrNull(gid));
@@ -127,7 +130,7 @@ namespace AnointedAutomation.Shopify.Tests
         [InlineData("abc", null, 0L)]
         [InlineData("  ", null, 0L)]
         [InlineData(null, null, 0L)]
-        public void TailParsers(string input, long? lenient, long slashRequired)
+        public void TailParsers(string? input, long? lenient, long slashRequired)
         {
             Assert.Equal(lenient, ShopifyGid.ParseTailInt64OrNull(input));
             Assert.Equal(slashRequired, ShopifyGid.ParseSlashTailInt64OrZero(input));
@@ -148,7 +151,7 @@ namespace AnointedAutomation.Shopify.Tests
         [InlineData("gid://shopify/Product/1?x", "1?x", null)]
         [InlineData("", null, null)]
         [InlineData(null, null, null)]
-        public void StringTails(string input, string tail, string digitTail)
+        public void StringTails(string? input, string? tail, string? digitTail)
         {
             Assert.Equal(tail, ShopifyGid.TailOrNull(input));
             Assert.Equal(digitTail, ShopifyGid.DigitTailOrNull(input));
@@ -181,7 +184,7 @@ namespace AnointedAutomation.Shopify.Tests
         {
             FormatException ex = Assert.Throws<FormatException>(() => ShopifyMoney.Read(P(json), "totalSet"));
             Assert.Contains("'" + field + "'", ex.Message);
-            Assert.False(ShopifyMoney.TryRead(P(json), "totalSet", out decimal amount, out string currency));
+            Assert.False(ShopifyMoney.TryRead(P(json), "totalSet", out decimal amount, out string? currency));
             Assert.Equal(0m, amount);
             Assert.Null(currency);
         }
@@ -190,13 +193,13 @@ namespace AnointedAutomation.Shopify.Tests
         public void Read_DefaultElement_Throws()
         {
             Assert.Throws<FormatException>(() => ShopifyMoney.Read(default, "totalSet"));
-            Assert.False(ShopifyMoney.TryRead(default, "totalSet", out decimal _, out string _));
+            Assert.False(ShopifyMoney.TryRead(default, "totalSet", out decimal _, out string? _));
         }
 
         [Fact]
         public void TryRead_Success()
         {
-            Assert.True(ShopifyMoney.TryRead(P("{\"s\":{\"shopMoney\":{\"amount\":\"7.25\",\"currencyCode\":\"EUR\"}}}"), "s", out decimal amount, out string currency));
+            Assert.True(ShopifyMoney.TryRead(P("{\"s\":{\"shopMoney\":{\"amount\":\"7.25\",\"currencyCode\":\"EUR\"}}}"), "s", out decimal amount, out string? currency));
             Assert.Equal(7.25m, amount);
             Assert.Equal("EUR", currency);
         }

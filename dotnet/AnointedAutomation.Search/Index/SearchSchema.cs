@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy src/schema/schema.rs (SchemaBuilder: fixed fields declared up front, text vs fast
 // fields) and src/schema/numeric_options.rs. Translated from Rust to C#: fields read from the caller's own
 // document type through getters instead of a dynamic Document.
@@ -12,44 +13,66 @@ namespace AnointedAutomation.Search.Index
     /// <summary>The kind of a fast (columnar) field. Zero is reserved.</summary>
     public enum FastFieldKind
     {
+        /// <summary>The kind is not set.</summary>
         Unknown = 0,
+        /// <summary>Whole numbers.</summary>
         Integer = 1,
+        /// <summary>Decimal numbers.</summary>
         Decimal = 2,
+        /// <summary>Exact-match keywords, possibly several per document.</summary>
         Keyword = 3,
     }
 
     /// <summary>A text field: its name, getter (one or many values) and options.</summary>
     public sealed class TextFieldDefinition<TDocument>
     {
-        internal TextFieldDefinition(string name, Func<TDocument, IEnumerable<string>> values, TextFieldOptions options)
+        internal TextFieldDefinition(string name, Func<TDocument, IEnumerable<string?>?> values, TextFieldOptions options)
         {
             Name = name;
             Values = values;
             Options = options;
         }
 
+        /// <summary>The field name.</summary>
         public string Name { get; }
-        public Func<TDocument, IEnumerable<string>> Values { get; }
+        /// <summary>Reads the field texts from a document.</summary>
+        public Func<TDocument, IEnumerable<string?>?> Values { get; }
+        /// <summary>How the field is analyzed and scored.</summary>
         public TextFieldOptions Options { get; }
     }
 
     /// <summary>A fast field: one value per document read by filters and sorts.</summary>
     public sealed class FastFieldDefinition<TDocument>
     {
-        internal FastFieldDefinition(string name, FastFieldKind kind, Func<TDocument, long?> integer, Func<TDocument, decimal?> decimalValue, Func<TDocument, IEnumerable<string>> keywords)
+        private readonly Func<TDocument, long?>? _integer;
+        private readonly Func<TDocument, decimal?>? _decimal;
+        private readonly Func<TDocument, IEnumerable<string?>?>? _keywords;
+
+        internal FastFieldDefinition(string name, FastFieldKind kind, Func<TDocument, long?>? integer, Func<TDocument, decimal?>? decimalValue, Func<TDocument, IEnumerable<string?>?>? keywords)
         {
             Name = name;
             Kind = kind;
-            Integer = integer;
-            Decimal = decimalValue;
-            Keywords = keywords;
+            _integer = integer;
+            _decimal = decimalValue;
+            _keywords = keywords;
         }
 
+        /// <summary>The field name.</summary>
         public string Name { get; }
+        /// <summary>The kind of value the field holds.</summary>
         public FastFieldKind Kind { get; }
-        internal Func<TDocument, long?> Integer { get; }
-        internal Func<TDocument, decimal?> Decimal { get; }
-        internal Func<TDocument, IEnumerable<string>> Keywords { get; }
+        internal Func<TDocument, long?> Integer => Require(_integer, FastFieldKind.Integer);
+        internal Func<TDocument, decimal?> Decimal => Require(_decimal, FastFieldKind.Decimal);
+        internal Func<TDocument, IEnumerable<string?>?> Keywords => Require(_keywords, FastFieldKind.Keyword);
+
+        private Func<TDocument, T> Require<T>(Func<TDocument, T>? getter, FastFieldKind expected)
+        {
+            if (getter == null)
+            {
+                throw new InvalidOperationException("Fast field '" + Name + "' is " + Kind + ", not " + expected + ".");
+            }
+            return getter;
+        }
     }
 
     /// <summary>The fixed field layout of an index over <typeparamref name="TDocument"/>.</summary>
@@ -72,14 +95,24 @@ namespace AnointedAutomation.Search.Index
             Analyzer = analyzer;
         }
 
+        /// <summary>The analyzer applied to every text field.</summary>
         public TextAnalyzer Analyzer { get; }
 
 
+        /// <summary>The text fields added so far.</summary>
         public IReadOnlyList<TextFieldDefinition<TDocument>> TextFields => _text;
 
+        /// <summary>The fast fields added so far.</summary>
         public IReadOnlyList<FastFieldDefinition<TDocument>> FastFields => _fast;
 
-        public SearchSchema<TDocument> AddText(string name, Func<TDocument, string> value, TextFieldOptions options)
+        /// <summary>
+        /// Adds a single-valued text field to the schema.
+        /// </summary>
+        /// <param name="name">The field name.</param>
+        /// <param name="value">Reads the field text from a document.</param>
+        /// <param name="options">How the field is analyzed and scored.</param>
+        /// <returns>This schema, for chaining.</returns>
+        public SearchSchema<TDocument> AddText(string name, Func<TDocument, string?> value, TextFieldOptions options)
         {
             if (value is null)
             {
@@ -88,7 +121,14 @@ namespace AnointedAutomation.Search.Index
             return AddTextList(name, doc => new[] { value(doc) }, options);
         }
 
-        public SearchSchema<TDocument> AddTextList(string name, Func<TDocument, IEnumerable<string>> values, TextFieldOptions options)
+        /// <summary>
+        /// Adds a multi-valued text field to the schema.
+        /// </summary>
+        /// <param name="name">The field name.</param>
+        /// <param name="values">Reads the field texts from a document.</param>
+        /// <param name="options">How the field is analyzed and scored.</param>
+        /// <returns>This schema, for chaining.</returns>
+        public SearchSchema<TDocument> AddTextList(string name, Func<TDocument, IEnumerable<string?>?> values, TextFieldOptions options)
         {
             CheckName(name);
             if (values is null)
@@ -104,6 +144,12 @@ namespace AnointedAutomation.Search.Index
             return this;
         }
 
+        /// <summary>
+        /// Adds an integer fast field to the schema.
+        /// </summary>
+        /// <param name="name">The field name.</param>
+        /// <param name="value">Reads the value from a document, or null when it has none.</param>
+        /// <returns>This schema, for chaining.</returns>
         public SearchSchema<TDocument> AddInteger(string name, Func<TDocument, long?> value)
         {
             CheckName(name);
@@ -115,6 +161,12 @@ namespace AnointedAutomation.Search.Index
             return this;
         }
 
+        /// <summary>
+        /// Adds a decimal fast field to the schema.
+        /// </summary>
+        /// <param name="name">The field name.</param>
+        /// <param name="value">Reads the value from a document, or null when it has none.</param>
+        /// <returns>This schema, for chaining.</returns>
         public SearchSchema<TDocument> AddDecimal(string name, Func<TDocument, decimal?> value)
         {
             CheckName(name);
@@ -127,7 +179,7 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>Exact match keywords (store ids, lanes, tags) compared ordinally, unanalyzed.</summary>
-        public SearchSchema<TDocument> AddKeyword(string name, Func<TDocument, IEnumerable<string>> values)
+        public SearchSchema<TDocument> AddKeyword(string name, Func<TDocument, IEnumerable<string?>?> values)
         {
             CheckName(name);
             if (values is null)

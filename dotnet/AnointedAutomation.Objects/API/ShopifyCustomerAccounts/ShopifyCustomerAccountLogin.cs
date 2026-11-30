@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 namespace AnointedAutomation.Objects.ShopifyCustomerAccounts
@@ -11,6 +12,6 @@ namespace AnointedAutomation.Objects.ShopifyCustomerAccounts
     public class ShopifyCustomerAccountLogin
     {
         /// <summary>The verified id_token claims.</summary>
-        public ShopifyCustomerAccountClaims IdToken { get; set; }
+        public ShopifyCustomerAccountClaims? IdToken { get; set; }
     }
 }

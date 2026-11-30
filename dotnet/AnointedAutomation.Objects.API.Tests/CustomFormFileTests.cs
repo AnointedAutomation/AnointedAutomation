@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 using System;
 using System.IO;
@@ -48,25 +49,37 @@ namespace AnointedAutomation.Objects.API.Tests
         public void Constructor_WithNullFileName_ThrowsArgumentNullException()
         {
             // Arrange
-            string fileName = null;
             byte[] content = new byte[] { 1, 2, 3 };
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
 
             // Act & Assert
-            Assert.Throws<ArgumentNullException>(() => new CustomFormFile(fileName, content));
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => { new CustomFormFile(nullArg, content); });
+            Assert.Equal("fileName", ex.ParamName);
         }
 
         [Fact]
-        public void Constructor_WithNullContent_SetsEmptyByteArray()
+        public void Constructor_WithNullContent_ThrowsArgumentNullException()
         {
             // Arrange
-            string fileName = "test.txt";
-            byte[] content = null;
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
 
+            // Act & Assert
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => { new CustomFormFile("test.txt", nullArg); });
+            Assert.Equal("content", ex.ParamName);
+        }
+
+        [Fact]
+        public void DefaultConstructor_StartsWithEmptyNameAndContent()
+        {
             // Act
-            CustomFormFile formFile = new CustomFormFile(fileName, content);
+            CustomFormFile formFile = new CustomFormFile();
 
             // Assert
-            Assert.NotNull(formFile.Content);
+            Assert.Equal(string.Empty, formFile.FileName);
             Assert.Empty(formFile.Content);
             Assert.Equal(0, formFile.Length);
         }
@@ -501,49 +514,61 @@ namespace AnointedAutomation.Objects.API.Tests
         }
 
         [Fact]
-        public void Length_WithNullContent_ThrowsNullReferenceException()
+        public void Content_SetToNull_ThrowsArgumentNullException()
         {
             // Arrange
             CustomFormFile formFile = new CustomFormFile();
-            formFile.Content = null;
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
 
             // Act & Assert
-            Assert.Throws<NullReferenceException>(() => { long length = formFile.Length; });
+            dynamic dynamicFile = formFile;
+            Assert.Throws<ArgumentNullException>(() => { dynamicFile.Content = nullArg; });
+            Assert.Empty(formFile.Content);
         }
 
         [Fact]
-        public void CopyTo_WithNullContent_ThrowsNullReferenceException()
+        public void FileName_SetToNull_ThrowsArgumentNullException()
         {
             // Arrange
-            CustomFormFile formFile = new CustomFormFile();
-            formFile.Content = null;
-            MemoryStream targetStream = new MemoryStream();
+            CustomFormFile formFile = new CustomFormFile("keep.txt", new byte[] { 1 });
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
 
             // Act & Assert
-            Assert.Throws<NullReferenceException>(() => formFile.CopyTo(targetStream));
+            dynamic dynamicFile = formFile;
+            Assert.Throws<ArgumentNullException>(() => { dynamicFile.FileName = nullArg; });
+            Assert.Equal("keep.txt", formFile.FileName);
         }
 
         [Fact]
-        public async Task CopyToAsync_WithNullContent_ThrowsNullReferenceException()
+        public void CopyTo_NullTarget_ThrowsArgumentNullException()
         {
             // Arrange
-            CustomFormFile formFile = new CustomFormFile();
-            formFile.Content = null;
-            MemoryStream targetStream = new MemoryStream();
+            CustomFormFile formFile = new CustomFormFile("a.txt", new byte[] { 1 });
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
 
             // Act & Assert
-            await Assert.ThrowsAsync<NullReferenceException>(() => formFile.CopyToAsync(targetStream));
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => { formFile.CopyTo(nullArg); });
+            Assert.Equal("target", ex.ParamName);
         }
 
         [Fact]
-        public void OpenReadStream_WithNullContent_ThrowsArgumentNullException()
+        public async Task CopyToAsync_NullTarget_ThrowsArgumentNullException()
         {
             // Arrange
-            CustomFormFile formFile = new CustomFormFile();
-            formFile.Content = null;
+            CustomFormFile formFile = new CustomFormFile("a.txt", new byte[] { 1 });
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
 
             // Act & Assert
-            Assert.Throws<ArgumentNullException>(() => formFile.OpenReadStream());
+            ArgumentNullException ex = await Assert.ThrowsAsync<ArgumentNullException>(async () => { await formFile.CopyToAsync(nullArg); });
+            Assert.Equal("target", ex.ParamName);
         }
 
         #endregion

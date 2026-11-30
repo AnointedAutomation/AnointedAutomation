@@ -87,6 +87,14 @@ SearchResult<Book> result = index.Search(request);
 - No fallback defaults: options are `required`, a missing snapshot throws, invalid input throws.
 - Enums reserve 0 for `Unknown`.
 
+## Nullable reference types (2.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Search/CHANGELOG.md).
+
+- Field getters (`AddText`, `AddTextList`, `AddKeyword`) may return null; a null value is skipped.
+- `QueryClause.Fields` is `IReadOnlyList<string>?` (null searches every text field).
+- `SearchHit<TDocument>.Document` and `SearchResult<TDocument>.Hits` are `required`.
+
 ## License
 
 Apache License 2.0 for the portions translated from Apache Lucene, MIT for the portions translated from

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Typed builders for the repeated non-money publishing, selling plan and fulfillment order operations: publishablePublish,
 // publishableUnpublish, resourcePublicationsV2 reads for products and collections, sellingPlanGroupCreate / Update /
@@ -74,7 +75,7 @@ namespace AnointedAutomation.Shopify.Operations
         {
             ShopifyCatalogOperations.Require(id, nameof(id));
             return ShopifyCatalogOperations.Op<ShopifyPublishedResource>(ProductPublicationsQuery, "product",
-                new Dictionary<string, object> { ["id"] = id });
+                new Dictionary<string, object?> { ["id"] = id });
         }
 
         /// <summary>Read a collection with its publications (null when not found).</summary>
@@ -82,18 +83,18 @@ namespace AnointedAutomation.Shopify.Operations
         {
             ShopifyCatalogOperations.Require(id, nameof(id));
             return ShopifyCatalogOperations.Op<ShopifyCollection>(CollectionPublicationsQuery, "collection",
-                new Dictionary<string, object> { ["id"] = id });
+                new Dictionary<string, object?> { ["id"] = id });
         }
 
         /// <summary>Create a selling plan group. <paramref name="input"/> is any JSON-serializable SellingPlanGroupInput
         /// (a dictionary or your own record with camelCase names); <paramref name="resources"/> may be null.</summary>
-        public static ShopifyOperation<ShopifySellingPlanGroupPayload> SellingPlanGroupCreate(object input, object resources)
+        public static ShopifyOperation<ShopifySellingPlanGroupPayload> SellingPlanGroupCreate(object input, object? resources)
         {
             if (input == null)
             {
                 throw new ArgumentNullException(nameof(input));
             }
-            Dictionary<string, object> variables = new Dictionary<string, object>(StringComparer.Ordinal) { ["input"] = input };
+            Dictionary<string, object?> variables = new Dictionary<string, object?>(StringComparer.Ordinal) { ["input"] = input };
             if (resources != null)
             {
                 variables["resources"] = resources;
@@ -110,7 +111,7 @@ namespace AnointedAutomation.Shopify.Operations
                 throw new ArgumentNullException(nameof(input));
             }
             return ShopifyCatalogOperations.Op<ShopifySellingPlanGroupPayload>(SellingPlanGroupUpdateMutation, "sellingPlanGroupUpdate",
-                new Dictionary<string, object> { ["id"] = id, ["input"] = input });
+                new Dictionary<string, object?> { ["id"] = id, ["input"] = input });
         }
 
         /// <summary>Delete a selling plan group.</summary>
@@ -118,7 +119,7 @@ namespace AnointedAutomation.Shopify.Operations
         {
             ShopifyCatalogOperations.Require(id, nameof(id));
             return ShopifyCatalogOperations.Op<ShopifySellingPlanGroupDeletePayload>(SellingPlanGroupDeleteMutation, "sellingPlanGroupDelete",
-                new Dictionary<string, object> { ["id"] = id });
+                new Dictionary<string, object?> { ["id"] = id });
         }
 
         /// <summary>Read the fulfillment orders of an order (null when not found).</summary>
@@ -126,13 +127,13 @@ namespace AnointedAutomation.Shopify.Operations
         {
             ShopifyCatalogOperations.Require(orderId, nameof(orderId));
             return ShopifyCatalogOperations.Op<ShopifyOrderFulfillmentOrders>(OrderFulfillmentOrdersQuery, "order",
-                new Dictionary<string, object> { ["id"] = orderId });
+                new Dictionary<string, object?> { ["id"] = orderId });
         }
 
         private static ShopifyOperation<ShopifyUserErrorsPayload> Publication(string mutation, string field, string id, IEnumerable<string> publicationIds)
         {
             ShopifyCatalogOperations.Require(id, nameof(id));
-            List<string> list = publicationIds == null ? null : publicationIds.ToList();
+            List<string>? list = publicationIds == null ? null : publicationIds.ToList();
             if (list == null || list.Count == 0
                 || list.Any(p => string.IsNullOrWhiteSpace(p) || !p.StartsWith(PublicationGidPrefix, StringComparison.Ordinal)))
             {
@@ -140,7 +141,7 @@ namespace AnointedAutomation.Shopify.Operations
             }
             List<ShopifyPublicationInput> input = list.Select(p => new ShopifyPublicationInput(p)).ToList();
             return ShopifyCatalogOperations.Op<ShopifyUserErrorsPayload>(mutation, field,
-                new Dictionary<string, object> { ["id"] = id, ["input"] = input });
+                new Dictionary<string, object?> { ["id"] = id, ["input"] = input });
         }
     }
 }

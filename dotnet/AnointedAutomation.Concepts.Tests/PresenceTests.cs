@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-10-03 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using Xunit;
 using AnointedAutomation.Concepts;
@@ -76,7 +75,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             Assert.Equal(1.0, Presence.HolySpirit().Empowerment);
             Assert.Equal(0.0, Presence.Absent().Empowerment);
-            Assert.Throws<System.ArgumentNullException>(() => Presence.HolySpirit().Complete(null));
+            Assert.Throws<System.ArgumentNullException>(() => { Presence.HolySpirit().Complete(NullArgument.Of<Resolution>()); });
         }
 
         [Fact]
@@ -91,7 +90,7 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Witness_RejectsNullPresence()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Reality.Revealed().Witness(Mercy(), Grounding.InGod(), null));
+            Assert.Throws<System.ArgumentNullException>(() => { Reality.Revealed().Witness(Mercy(), Grounding.InGod(), NullArgument.Of<Presence>()); });
         }
     }
 }

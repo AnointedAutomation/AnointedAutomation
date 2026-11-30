@@ -1,10 +1,12 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify draft shipping line.</summary>
 public class DraftShippingLine
 {
     /// <summary>
@@ -17,13 +19,13 @@ public class DraftShippingLine
     /// The handle of the shipping rate which was selected and applied. Required for regular shipping lines.
     /// </summary>
     [JsonProperty("handle")]
-    public string Handle { get; set; }
+    public string? Handle { get; set; }
 
     /// <summary>
     /// The title of the shipping method. Required for custom shipping lines. (maximum: 255 characters)
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The price of the shipping method. Required for custom shipping lines.

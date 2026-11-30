@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -18,12 +19,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
 
         private sealed class FailingWriteStore : IBanStore
         {
-            public Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken)
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
             {
-                return Task.FromResult<BanRecord>(null);
+                return Task.FromResult<BanRecord?>(null);
             }
 
-            public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
             {
                 throw new InvalidOperationException("store down");
             }
@@ -42,7 +43,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             }
         }
 
-        private static BotDefenseMiddleware Build(Action<BotDefenseOptions> configure, IBanStore bans, Func<int, int> random = null)
+        private static BotDefenseMiddleware Build(Action<BotDefenseOptions> configure, IBanStore bans, Func<int, int>? random = null)
         {
             BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
             options.HoneypotPaths.Enabled = true;
@@ -135,7 +136,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             InMemoryBanStore bans = Store();
             DateTimeOffset before = DateTimeOffset.UtcNow;
             await Build(o => o.HoneypotPaths.BanDuration = TimeSpan.FromDays(30), bans).InvokeAsync(Request("/wp-login.php", userAgent: "zgrab/0.x"));
-            BanRecord record = await bans.GetBanAsync("198.51.100.9", CancellationToken.None);
+            BanRecord? record = await bans.GetBanAsync("198.51.100.9", CancellationToken.None);
+            Assert.NotNull(record);
             Assert.Equal(BanCategory.Honeypot, record.Category);
             Assert.Equal("/wp-login.php", record.Path);
             Assert.Equal("zgrab/0.x", record.UserAgent);
@@ -235,7 +237,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await store.BanAsync("1.1.1.1", "a", BanCategory.Honeypot, "/a", "ua", TimeSpan.FromHours(1), CancellationToken.None);
             now = now.AddMinutes(10);
             await store.BanAsync("1.1.1.1", "b", BanCategory.Honeypot, "/b", "ua", TimeSpan.FromHours(1), CancellationToken.None);
-            BanRecord record = await store.GetBanAsync("1.1.1.1", CancellationToken.None);
+            BanRecord? record = await store.GetBanAsync("1.1.1.1", CancellationToken.None);
+            Assert.NotNull(record);
             Assert.Equal(now.AddHours(1), record.ExpiresAt);
             Assert.Equal(now.AddMinutes(-10), record.CreatedAt);
         }

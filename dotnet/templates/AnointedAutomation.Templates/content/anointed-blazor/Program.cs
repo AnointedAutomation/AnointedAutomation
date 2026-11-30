@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using AnointedAutomation.SSO;
 using AnointedAutomation.SSO.UI;
 using AnointedBlazorApp.Components;
@@ -58,7 +59,7 @@ app.Run();
 
 static string Required(IConfiguration configuration, string key)
 {
-    string value = configuration[key];
+    string? value = configuration[key];
     if (string.IsNullOrWhiteSpace(value))
     {
         throw new InvalidOperationException(key + " is not set. Run: dotnet user-secrets set \"" + key + "\" \"<value>\"");

@@ -105,7 +105,7 @@ namespace AnointedAutomation.SSO
             oidc.SaveTokens = anointed.SaveTokens;
             oidc.GetClaimsFromUserInfoEndpoint = false;
 
-            OpenIdConnectEvents events = anointed.Events;
+            OpenIdConnectEvents? events = anointed.Events;
             if (events == null)
             {
                 events = new OpenIdConnectEvents();
@@ -126,7 +126,7 @@ namespace AnointedAutomation.SSO
         /// <param name="anointed">Validated settings.</param>
         private static void ChainTokenValidated(OpenIdConnectEvents events, AnointedAutomationOptions anointed)
         {
-            Func<TokenValidatedContext, Task> next = events.OnTokenValidated;
+            Func<TokenValidatedContext, Task>? next = events.OnTokenValidated;
             bool enforce = anointed.RequestEmail && anointed.RequireVerifiedEmail;
             events.OnTokenValidated = async context =>
             {
@@ -174,11 +174,10 @@ namespace AnointedAutomation.SSO
 
             services.AddHttpClient(MetadataHttpClientName);
             services.TryAddSingleton(TimeProvider.System);
-            services.AddLogging();
             services.TryAddSingleton<IAnointedLogoutReplayStore, InMemoryAnointedLogoutReplayStore>();
             services.TryAddSingleton(serviceProvider => new AnointedLogoutTokenValidator(
                 validation,
-                CreateConfigurationManager(serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(MetadataHttpClientName), validation.Issuer),
+                CreateConfigurationManager(serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient(MetadataHttpClientName), anointed.Issuer),
                 serviceProvider.GetRequiredService<TimeProvider>()));
             services.TryAddSingleton<AnointedBackchannelLogoutHandler>();
         }

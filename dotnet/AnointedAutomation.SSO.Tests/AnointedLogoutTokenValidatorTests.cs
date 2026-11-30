@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO;
 using System;
 using System.Collections.Generic;
@@ -262,6 +263,21 @@ namespace AnointedAutomation.SSO.Tests
         {
             AnointedLogoutValidationResult result = await Validate(token);
             Assert.False(result.IsValid);
+        }
+
+        [Fact]
+        public async Task MalformedToken_LogsAWarningWithoutTheToken()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                AnointedLogoutValidationResult result = await Validate("a.b.c");
+
+                Assert.False(result.IsValid);
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.NotNull(log.exceptionType);
+                Assert.NotNull(log.message);
+                Assert.DoesNotContain("a.b.c", log.message.Split('\n')[0]);
+            }
         }
 
         [Fact]

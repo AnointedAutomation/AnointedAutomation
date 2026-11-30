@@ -146,6 +146,13 @@ public static class MySqlSetup
 
 `AddDbContext` comes from Microsoft.EntityFrameworkCore; the `IServiceCollection` extension style assumes an ASP.NET Core or Generic Host app.
 
+## Nullable reference types (2.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.MySql/CHANGELOG.md).
+
+- `MySqlHelper.Database` throws `InvalidOperationException` when read before it is set, and rejects null; `DbName` and `ConnectionString` are `string?`.
+- `GetByIdAsync`, `FirstOrDefaultAsync` and `FindSingleAsync` return `T?` (null when nothing matches); a predicate that means "no filter" is `Expression<Func<T, bool>>?`.
+
 ## Related packages
 
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging): the `LogMessage` type used for the log buffer.

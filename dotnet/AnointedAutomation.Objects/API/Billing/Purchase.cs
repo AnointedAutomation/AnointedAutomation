@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -8,11 +9,11 @@ using AnointedAutomation.Enums;
 
 namespace AnointedAutomation.Objects.Billing
 {
-    [System.Serializable]
     /// <summary>
     /// Represents a purchase transaction with billing, shipping, and payment details.
     /// Includes status history tracking for audit purposes.
     /// </summary>
+    [System.Serializable]
     public class Purchase
     {
         /// <summary>
@@ -26,29 +27,6 @@ namespace AnointedAutomation.Objects.Billing
             this.OrderStatus = TransactionStatus.Pending;
         }
 
-        /// <summary>
-        /// Purchase Constructor
-        /// </summary>
-        /// <param name="billing">!nullable</param>
-        /// <param name="shipping">
-        /// if null will assign billing addy : For all intents and purposes this is the recipient
-        /// </param>
-        /// <param name="company">
-        /// !nullable | This is the company the client has purchased from
-        /// </param>
-        /// <param name="discount"></param>
-        /// <param name="discountPerc"></param>
-        /// <param name="donation"></param>
-        /// <param name="isRefund"></param>
-        /// <param name="item">!nullable</param>
-        /// <param name="purchaser">!nullable</param>
-        /// <param name="paymentType"></param>
-        /// <param name="taxAmount"></param>
-        /// <param name="taxLocation"></param>
-        /// <param name="taxPercentage"></param>
-        /// <param name="time">if null will assign now</param>
-        /// <param name="tip"></param>
-        /// <param name="total"></param>
         /// <summary>
         /// Initializes a new instance of the <see cref="Purchase"/> class with specified properties.
         /// </summary>
@@ -90,8 +68,9 @@ namespace AnointedAutomation.Objects.Billing
             this.total = weightedPrice + this.taxAmount + this.tip + this.donation;
         }
 
+        /// <summary>The billing address of the purchase, when one was given.</summary>
         [DataMember]
-        public Address AddressBilling
+        public Address? AddressBilling
         {
             get; set;
         }
@@ -100,16 +79,16 @@ namespace AnointedAutomation.Objects.Billing
         /// For all intents and purposes this is the recipient
         /// </summary>
         [DataMember]
-        public Address AddressShipping
+        public Address? AddressShipping
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the company from which the purchase was made.
         /// </summary>
-        public string Company
+        [DataMember]
+        public string? Company
         {
             get; set;
         }
@@ -132,25 +111,26 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
+        /// <summary>The donation amount added to the purchase total.</summary>
         [DataMember]
         public decimal donation
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether this purchase is a gift.
         /// </summary>
+        [DataMember]
         public bool isGift
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether this purchase is a refund.
         /// </summary>
+        [DataMember]
         public bool isRefund
         {
             get; set;
@@ -160,25 +140,25 @@ namespace AnointedAutomation.Objects.Billing
         /// This is the name of the object(s) or service(s) they just purchased
         /// </summary>
         [DataMember]
-        public Product Item
+        public Product? Item
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the type of payment used for the purchase.
         /// </summary>
+        [DataMember]
         public PaymentType paymentType
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the contact information of the purchaser.
         /// </summary>
-        public Contact Purchaser
+        [DataMember]
+        public Contact? Purchaser
         {
             get; set;
         }
@@ -196,7 +176,7 @@ namespace AnointedAutomation.Objects.Billing
         /// State/Province for tax purposes
         /// </summary>
         [DataMember]
-        public string TaxLocation
+        public string? TaxLocation
         {
             get; set;
         }
@@ -219,6 +199,7 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
+        /// <summary>The tip amount added to the purchase total.</summary>
         [DataMember]
         public decimal tip
         {
@@ -234,29 +215,29 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the unique identifier for this transaction.
         /// </summary>
+        [DataMember]
         public string TransactionId
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the current order status.
         /// </summary>
+        [DataMember]
         public TransactionStatus OrderStatus
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the status change history for audit purposes.
         /// </summary>
-        public List<StatusHistoryEntry> StatusHistory
+        [DataMember]
+        public List<StatusHistoryEntry>? StatusHistory
         {
             get; set;
         }

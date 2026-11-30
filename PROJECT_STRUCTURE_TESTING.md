@@ -206,6 +206,15 @@ Approximately 25 tests (approximate; not independently re-counted file by file i
   nothing), invalidate drops a live connection, expired token refused, wrong control secret refused, oversize audio
   closes the connection, control mute, ping.
 
+### 11. AnointedAutomation.Templates.Tests (`dotnet/templates/AnointedAutomation.Templates.Tests/`)
+- `TemplatePackTests.cs`: runs `dotnet pack` on the Templates project into a temporary folder and opens the nupkg as a zip:
+  `content/anointed-razor` and `content/anointed-blazor` must each carry a parsable `.template.config/template.json` with the
+  expected `shortName` and `sourceName`. Also runs `git check-ignore` on both template.json paths (skipped with a stated reason
+  when git is not on PATH) and checks each content folder name matches its `shortName` and its project name matches `sourceName`.
+  Guards the 1.0.0 to 1.0.2 regression where `.gitignore` hid every template.json and the pack shipped no templates.
+
+**Testing Framework:** Xunit (.NET 10.0)
+
 ### Missing Test Projects
 The following libraries do not have corresponding test projects:
 - **AnointedAutomation.Enums** - No test project found (enum definitions - no tests needed)

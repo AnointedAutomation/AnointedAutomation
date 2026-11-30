@@ -15,7 +15,7 @@ long? id = customer.Id;
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `Newtonsoft.Json`, `Microsoft.Extensions.Logging.Abstractions`, `AnointedAutomation.Serialization`
+- Dependencies: `Newtonsoft.Json`, `AnointedAutomation.Serialization`, `AnointedAutomation.Logging` (every log goes through `LogMessage`; subscribe to `LogMessage.LogAdded` to route them)
 - Namespace: `AnointedAutomation.Shopify` (converters in `AnointedAutomation.Shopify.Converters`)
 
 ## GraphQL client (`AnointedAutomation.Shopify.GraphQL`)
@@ -25,7 +25,7 @@ A transport-neutral Admin GraphQL client over your own `HttpClient`. Tenancy and
 ```csharp
 using AnointedAutomation.Shopify.GraphQL;
 
-ShopifyGraphQlClient client = new ShopifyGraphQlClient(httpClient, storeContext, logger);
+ShopifyGraphQlClient client = new ShopifyGraphQlClient(httpClient, storeContext);
 ShopifyGraphQlResponse shop = await client.QueryAsync(new ShopifyGraphQlRequest("query Shop { shop { name } }", null), ct);
 
 await foreach (JsonElement order in ShopifyPager.EnumerateNodesAsync(client,
@@ -44,7 +44,7 @@ await foreach (JsonElement order in ShopifyPager.EnumerateNodesAsync(client,
 ## Bulk operations (`AnointedAutomation.Shopify.Bulk`)
 
 ```csharp
-ShopifyBulkOperationRunner bulk = new ShopifyBulkOperationRunner(client, plainHttpClient, logger);
+ShopifyBulkOperationRunner bulk = new ShopifyBulkOperationRunner(client, plainHttpClient);
 ShopifyBulkOperation op = await bulk.RunQueryAsync("{ products { edges { node { id title } } } }", ct);
 await foreach (JsonElement line in bulk.ReadResultsAsync(op, ct)) { }        // streamed, never loaded whole
 
@@ -74,6 +74,22 @@ await foreach (ShopifyOrder o in ShopifyCatalogOperations.EnumerateOrdersAsync(c
 - Schema target 2026-10. On older versions: `productUpdate(product:)` needs 2024-10+; `@idempotent` is accepted from 2026-01 and required for the inventory mutations from 2026-04; `changeFromQuantity` replaces `ignoreCompareQuantity` from 2026-04.
 - Models (`ShopifyProduct`, `ShopifyProductVariant`, `ShopifyMetafield`, `ShopifyCustomer`, `ShopifyOrder`, `ShopifyUserError`, `ShopifyConnection<T>` with `ShopifyPageInfo`, `ShopifyMoneyV2`/`ShopifyMoneyBag`; cost stays `ShopifyQueryCost`) read with `ShopifyGraphQlJson.Options`. Money is `decimal`; `NumericId` uses `ShopifyGid`.
 - Hand-written, not schema-generated (decision): a generated Admin schema is thousands of types and changes every quarter, while consumers only need the fields these operations select. Small hand-written models stay stable, reviewable and dependency-free. Revisit if the operation set grows past what is reasonable to keep by hand.
+
+## Nullable reference types (3.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
+
+- Entities (`Order`, `Customer`, `Product`, `Address`, every REST object): each scalar and reference property that Shopify may omit or null is now nullable (`string?`, a nested entity `T?`). Collections the constructor fills stay non-null. Read nested objects with a null check or `?.`.
+- `ShopifyGraphQlClientOptions` and `ShopifyBulkOperationRunnerOptions`: every collaborator property is now a `required` non-nullable member, so an object initializer that omits one no longer compiles (before, the constructor threw `ArgumentException` at run time). Use `Standard(...)`.
+- `ShopifyGraphQlRequest(string query, IReadOnlyDictionary<string, object?>? variables)`: values may be null (a GraphQL variable can be null); build the dictionary as `Dictionary<string, object?>`. `ShopifyPager.EnumerateNodesAsync` and `ShopifyCatalogOperations.Enumerate*Async` take the same nullable dictionary or `string? search`.
+- `ShopifyGraphQlResponse.ErrorSummary` is `string?` and `Cost` is `ShopifyQueryCost?`; `ShopifyGraphQlException.Reason` is `string?` and its constructor takes `string? reason, Exception? inner`.
+- `ShopifyBulkOperation`: `Type`, `ErrorCode`, `Url`, `PartialDataUrl`, `ResultUrl` are `string?`; `ShopifyBulkOperationRunner.GetAsync` and `GetCurrentAsync` return `ShopifyBulkOperation?`. `ShopifyStagedTarget.ResourceUrl` is `string?`.
+- `ShopifyPageInfo.EndCursor` and `ShopifyRetryDecision.Reason` are `string?`; `ShopifyPager.WalkAsync` takes `Func<string?, Task<ShopifyPageInfo>>`.
+- `ShopifyWebhookOutcome.SubscriptionId` and `Error` are `string?`. `ShopifyWebhookRegistrar.ListAsync` throws `InvalidOperationException` for a subscription without id, topic or uri (before it passed null on).
+- `ShopifyGid` parsers accept `string?` (`TryParse` has `[NotNullWhen(true)] out string? resource`); `ShopifyMoney.TryRead` has `[NotNullWhen(true)] out string? currency`.
+- `ShopifyCatalogOperations.ExecuteAsync<T>` returns `Task<T?>`; a null node in `Enumerate*Async` now throws `InvalidOperationException`. `ShopifyMetafieldsSetInput.Type`, `ShopifyInventorySetQuantitiesInput.ReferenceDocumentUri` and `SellingPlanGroupCreate(resources)` are nullable.
+- `ShopifyCostBucket.EstimateCost`, `ShopifyIdempotency.UsesDirective`, `ShopifyGraphQlErrors.OperationName` and `ShopifyWebhookHmac.Verify(..., string? hmacHeader, ...)` accept null.
+- `FalseToNullConverter` overrides match `JsonConverter`. XML doc fixes only otherwise.
 
 ## License
 

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -14,10 +15,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     public sealed class GoodCrawler
     {
         /// <summary>Gets or sets a label for logs.</summary>
-        public string Name { get; set; }
+        public required string Name { get; set; }
 
         /// <summary>Gets or sets the User-Agent fragment that claims to be this crawler (case-insensitive).</summary>
-        public string UserAgentFragment { get; set; }
+        public required string UserAgentFragment { get; set; }
 
         /// <summary>Gets or sets the host name suffixes the crawler's reverse DNS must end with (for example ".googlebot.com").</summary>
         public List<string> HostSuffixes { get; set; } = new List<string>();
@@ -59,6 +60,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="resolve">Resolves an address or host name to a host entry.</param>
         public ReverseDnsCrawlerVerifier(TimeSpan cacheFor, Func<DateTimeOffset> clock, Func<string, CancellationToken, Task<IPHostEntry>> resolve)
         {
+            ArgumentNullException.ThrowIfNull(clock);
+            ArgumentNullException.ThrowIfNull(resolve);
             _cacheFor = cacheFor;
             _clock = clock;
             _resolve = resolve;
@@ -67,6 +70,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <inheritdoc />
         public async Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
         {
+            ArgumentNullException.ThrowIfNull(address);
+            ArgumentNullException.ThrowIfNull(hostSuffixes);
             if (address.IsIPv4MappedToIPv6)
             {
                 address = address.MapToIPv4();
@@ -138,7 +143,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private async Task<bool> ResolveAndConfirmAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
         {
             IPHostEntry reverse = await _resolve(address.ToString(), cancellationToken).ConfigureAwait(false);
-            string host = reverse.HostName == null ? null : reverse.HostName.TrimEnd('.');
+            string? host = reverse.HostName == null ? null : reverse.HostName.TrimEnd('.');
             if (string.IsNullOrEmpty(host) || !HostMatches(host, hostSuffixes))
             {
                 return false;

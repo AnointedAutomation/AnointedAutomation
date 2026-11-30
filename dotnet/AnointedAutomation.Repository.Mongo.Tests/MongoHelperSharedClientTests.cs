@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-17 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using MongoDB.Driver;
 using System;
 using Xunit;
@@ -34,12 +35,17 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         /// <summary>A null or empty connection string fails fast.</summary>
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        public void GetSharedClient_MissingConnectionString_Throws(string connectionString)
+        [Fact]
+        public void GetSharedClient_NullConnectionString_Throws()
         {
-            Assert.Throws<ArgumentException>(() => MongoHelper.GetSharedClient(connectionString));
+            Assert.Throws<ArgumentException>(() => MongoHelper.GetSharedClient(NullArgument.Of<string>()));
+        }
+
+        /// <summary>An empty connection string fails fast.</summary>
+        [Fact]
+        public void GetSharedClient_EmptyConnectionString_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => MongoHelper.GetSharedClient(string.Empty));
         }
 
         /// <summary>CreateMongoDbInstance called repeatedly shares the client behind the returned databases.</summary>

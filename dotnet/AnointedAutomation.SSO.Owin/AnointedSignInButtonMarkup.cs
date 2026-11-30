@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Globalization;
 using System.Net;
@@ -13,10 +14,10 @@ namespace AnointedAutomation.SSO.Owin
         /// Required. Your server's start route (the action that challenges the Anointed scheme), as a root-relative
         /// path (<c>/auth/anointed/start</c>) or an absolute http(s) URL. The MVC and Web Forms helpers also resolve <c>~/</c>.
         /// </summary>
-        public string StartUrl { get; set; }
+        public string? StartUrl { get; set; }
 
         /// <summary>Optional local path (<c>/account</c>) to land on after sign-in. Your start route must check it again.</summary>
-        public string ReturnTo { get; set; }
+        public string? ReturnTo { get; set; }
 
         /// <summary>The query parameter that carries <see cref="ReturnTo"/>. Default <c>returnTo</c>.</summary>
         public string ReturnToParam { get; set; } = AnointedAutomationDefaults.ReturnToParam;
@@ -25,7 +26,7 @@ namespace AnointedAutomation.SSO.Owin
         public string Label { get; set; } = AnointedAutomationDefaults.SignInLabel;
 
         /// <summary>When set, the built-in inline look is dropped so your CSS owns the button.</summary>
-        public string CssClass { get; set; }
+        public string? CssClass { get; set; }
     }
 
     /// <summary>
@@ -76,8 +77,8 @@ namespace AnointedAutomation.SSO.Owin
         /// <returns>The unencoded URL.</returns>
         internal static string BuildHref(AnointedSignInButtonOptions options)
         {
-            string start = options.StartUrl;
-            if (string.IsNullOrWhiteSpace(start))
+            string? start = options.StartUrl;
+            if (start == null || string.IsNullOrWhiteSpace(start))
             {
                 throw new ArgumentException("AnointedSignInButtonOptions.StartUrl is required (your server's start route).", nameof(options));
             }
@@ -85,11 +86,12 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new ArgumentException("AnointedSignInButtonOptions.StartUrl must be a root-relative path or an absolute http(s) URL.", nameof(options));
             }
-            if (string.IsNullOrEmpty(options.ReturnTo))
+            string? returnTo = options.ReturnTo;
+            if (returnTo == null || returnTo.Length == 0)
             {
                 return start;
             }
-            if (!IsRootRelative(options.ReturnTo))
+            if (!IsRootRelative(returnTo))
             {
                 throw new ArgumentException("AnointedSignInButtonOptions.ReturnTo must be a local path starting with a single /.", nameof(options));
             }
@@ -98,7 +100,7 @@ namespace AnointedAutomation.SSO.Owin
                 throw new ArgumentException("AnointedSignInButtonOptions.ReturnToParam is required when ReturnTo is set.", nameof(options));
             }
             string separator = start.IndexOf('?') >= 0 ? "&" : "?";
-            return string.Format(CultureInfo.InvariantCulture, "{0}{1}{2}={3}", start, separator, Uri.EscapeDataString(options.ReturnToParam), Uri.EscapeDataString(options.ReturnTo));
+            return string.Format(CultureInfo.InvariantCulture, "{0}{1}{2}={3}", start, separator, Uri.EscapeDataString(options.ReturnToParam), Uri.EscapeDataString(returnTo));
         }
 
         /// <summary>Whether the value is a path on this site (one leading slash, no backslash tricks).</summary>

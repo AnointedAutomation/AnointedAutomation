@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy levenshtein_automata src/lib.rs (LevenshteinAutomatonBuilder) by Paul Masurel (MIT),
 // with the caching role of Apache Lucene lucene/core/src/java/org/apache/lucene/util/automaton/LevenshteinAutomata.java
 // (one parametric description per distance and transposition setting). Translated from Rust and Java to C#.
@@ -33,8 +34,10 @@ namespace AnointedAutomation.Search.Fuzzy
             _parametric = Cache.GetOrAdd(key, _ => ParametricDfa.FromNfa(new LevenshteinNfa(maxDistance, transposition)));
         }
 
+        /// <summary>The largest edit distance the automaton recognises.</summary>
         public int MaxDistance { get; }
 
+        /// <summary>Whether swapping two adjacent characters counts as one edit.</summary>
         public bool Transposition { get; }
 
         /// <summary>DFA matching strings within MaxDistance of <paramref name="query"/>.</summary>

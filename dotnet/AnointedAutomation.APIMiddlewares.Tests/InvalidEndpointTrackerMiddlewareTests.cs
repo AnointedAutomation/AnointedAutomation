@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2025. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2025-06-08 13:27:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using System;
 using System.Threading.Tasks;
@@ -251,7 +252,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var logs = IPBlacklistMiddleware.GetLogs();
             Assert.NotEmpty(logs);
             var lastLog = logs[logs.Count - 1];
-            Assert.Contains("unauthorized", lastLog.message.ToLower());
+            Assert.Contains("unauthorized", lastLog.message?.ToLower());
         }
 
         [Fact]
@@ -289,7 +290,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var logs = IPBlacklistMiddleware.GetLogs();
             Assert.NotEmpty(logs);
             var lastLog = logs[logs.Count - 1];
-            Assert.Contains("forbidden", lastLog.message.ToLower());
+            Assert.Contains("forbidden", lastLog.message?.ToLower());
         }
 
         [Fact]
@@ -325,7 +326,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             // Assert
             // Check that the IP was banned
-            string blockReason = IPBlacklist.GetBlockReason(testIP);
+            string? blockReason = IPBlacklist.GetBlockReason(testIP);
             Assert.NotNull(blockReason);
             Assert.Contains(".env", blockReason);
         }
@@ -391,7 +392,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             }
 
             // Assert
-            string blockReason = IPBlacklist.GetBlockReason(testIP);
+            string? blockReason = IPBlacklist.GetBlockReason(testIP);
             Assert.NotNull(blockReason);
             Assert.Contains("repeated unauthorized attempts", blockReason.ToLower());
         }
@@ -531,7 +532,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             await middleware.InvokeAsync(context);
 
             // Assert - Should ban for any path ending in .env
-            string blockReason = IPBlacklist.GetBlockReason(testIP);
+            string? blockReason = IPBlacklist.GetBlockReason(testIP);
             // Note: The code checks for paths ending with ".env", so ".env.local" may not match
             // This tests the actual behavior
             // The check is: requestedPath.EndsWith(".env")
@@ -568,7 +569,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             // Assert - The check is case-sensitive (.EndsWith(".env")), so uppercase should NOT be blocked immediately
             // However, it will be recorded as a failed attempt
-            string blockReason = IPBlacklist.GetBlockReason(testIP);
+            string? blockReason = IPBlacklist.GetBlockReason(testIP);
             Assert.Null(blockReason); // .ENV is different from .env
         }
 

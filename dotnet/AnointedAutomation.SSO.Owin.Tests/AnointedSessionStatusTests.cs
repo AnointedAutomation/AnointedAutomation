@@ -1,4 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO.Owin;
 using Microsoft.Owin;
 using Microsoft.Owin.Security;
@@ -52,8 +54,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <param name="request">The request.</param>
         /// <param name="body">The request body.</param>
         /// <returns>The response.</returns>
-        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string body)
+        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
         {
+            Assert.NotNull(request.RequestUri);
             if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
             {
                 _exchanges++;
@@ -74,7 +77,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = timeout,
             };
-            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, new TestLogger());
+            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
         }
 
         /// <summary>A client with the default 3 second timeout.</summary>
@@ -92,7 +95,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Equal("active", check.Reason);
             Assert.False(check.ShouldEndSession);
             HttpRequestMessage status = _http.Requests[1];
+            Assert.NotNull(status.RequestUri);
             Assert.Equal("https://api.test/api/session-status?userId=user%201&grant=true", status.RequestUri.AbsoluteUri);
+            Assert.NotNull(status.Headers.Authorization);
             Assert.Equal("Bearer", status.Headers.Authorization.Scheme);
             Assert.Equal("tok-1", status.Headers.Authorization.Parameter);
         }
@@ -102,12 +107,16 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             await Create().CheckAsync("u1", false, CancellationToken.None);
             Assert.Equal(HttpMethod.Post, _http.Requests[0].Method);
-            using (JsonDocument body = JsonDocument.Parse(_http.Bodies[0]))
+            string? exchangeBody = _http.Bodies[0];
+            Assert.NotNull(exchangeBody);
+            using (JsonDocument body = JsonDocument.Parse(exchangeBody))
             {
                 Assert.Equal("partner-key", body.RootElement.GetProperty("apiKey").GetString());
                 Assert.Equal("Test App", body.RootElement.GetProperty("name").GetString());
             }
-            Assert.EndsWith("grant=false", _http.Requests[1].RequestUri.Query, StringComparison.Ordinal);
+            Uri? statusUri = _http.Requests[1].RequestUri;
+            Assert.NotNull(statusUri);
+            Assert.EndsWith("grant=false", statusUri.Query, StringComparison.Ordinal);
         }
 
         [Theory]
@@ -165,7 +174,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public async Task FailOpen_Failures_WarnOncePerWindowWithSuppressedCount()
         {
             StatusResponder = request => Task.FromException<HttpResponseMessage>(new HttpRequestException("down"));
-            TestLogger logger = new TestLogger();
+            LogStoreCapture logger = LogStoreCapture.Start();
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
             {
                 ApiKey = "partner-key",
@@ -173,7 +182,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = TimeSpan.FromSeconds(3),
             };
-            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, logger);
+            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
 
             await client.CheckAsync("u1", true, CancellationToken.None);
             await client.CheckAsync("u2", true, CancellationToken.None);
@@ -181,11 +190,11 @@ namespace AnointedAutomation.SSO.Owin.Tests
             _clock.Advance(AnointedSessionStatusCache.FailureLogWindow);
             await client.CheckAsync("u4", true, CancellationToken.None);
 
-            List<string> warnings = logger.Messages.FindAll(m => m.StartsWith("Warning:", StringComparison.Ordinal));
+            IReadOnlyList<LogMessage> warnings = logger.OfLevel(MessageType.Warning);
             Assert.Equal(2, warnings.Count);
-            Assert.Contains("0 similar failure(s)", warnings[0]);
-            Assert.Contains("2 similar failure(s)", warnings[1]);
-            Assert.Equal(2, logger.Messages.FindAll(m => m.StartsWith("Verbose:", StringComparison.Ordinal)).Count);
+            Assert.Contains("0 similar failure(s)", warnings[0].message);
+            Assert.Contains("2 similar failure(s)", warnings[1].message);
+            Assert.Equal(2, logger.OfLevel(MessageType.Debug).Count);
         }
 
         [Fact]
@@ -236,7 +245,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
             Assert.Equal(2, _exchanges);
             Assert.Equal(2, _http.Count(StatusPath));
-            Assert.Equal("tok-2", _http.Requests[3].Headers.Authorization.Parameter);
+            HttpRequestMessage retried = _http.Requests[3];
+            Assert.NotNull(retried.Headers.Authorization);
+            Assert.Equal("tok-2", retried.Headers.Authorization.Parameter);
         }
 
         [Fact]
@@ -340,10 +351,10 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [InlineData("", "App")]
         [InlineData("key", null)]
         [InlineData("key", " ")]
-        public void Create_MissingRequired_Throws(string apiKey, string appName)
+        public void Create_MissingRequired_Throws(string? apiKey, string? appName)
         {
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = apiKey, AppName = appName };
-            Assert.Throws<InvalidOperationException>(() => AnointedSessionStatusClient.Create(options, new TestLogger()));
+            Assert.Throws<InvalidOperationException>(() => AnointedSessionStatusClient.Create(options));
         }
 
         [Fact]
@@ -357,14 +368,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public void Create_ValidOptions_ReturnsClient()
         {
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a" };
-            Assert.NotNull(AnointedSessionStatusClient.Create(options, new TestLogger()));
-        }
-
-        [Fact]
-        public void Create_NullLogger_Throws()
-        {
-            AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = "k", AppName = "a" };
-            Assert.Throws<ArgumentNullException>(() => AnointedSessionStatusClient.Create(options, null));
+            Assert.NotNull(AnointedSessionStatusClient.Create(options));
         }
     }
 

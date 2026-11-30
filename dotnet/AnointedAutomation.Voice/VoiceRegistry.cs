@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited 2026-11-28: host-pushed allowed sets and mutes live in the room until a host revoke or per-user expiry (330 s
 // after the later of the user's last push and last disconnect). A room is evicted once it has no members and no host state.
 using System;
@@ -60,16 +61,16 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>Returns the room or null.</summary>
-        public VoiceRoom FindRoom(string roomId)
+        public VoiceRoom? FindRoom(string roomId)
         {
-            VoiceRoom room;
+            VoiceRoom? room;
             return _rooms.TryGetValue(roomId, out room) ? room : null;
         }
 
         /// <summary>Returns the room, creating it, or null when the room cap is reached.</summary>
-        public VoiceRoom GetOrCreateRoom(string roomId)
+        public VoiceRoom? GetOrCreateRoom(string roomId)
         {
-            VoiceRoom room;
+            VoiceRoom? room;
             if (_rooms.TryGetValue(roomId, out room))
             {
                 return room;
@@ -112,7 +113,7 @@ namespace AnointedAutomation.Voice
         /// Admits a connection whose token was validated. Returns the room, or null when the user was invalidated after the
         /// token was minted or the room cap is reached. A previous connection of the same user in the room is closed.
         /// </summary>
-        public VoiceRoom Admit(IVoiceConnection connection, long issuedAtUnixSeconds, out VoiceCloseReason rejectReason)
+        public VoiceRoom? Admit(IVoiceConnection connection, long issuedAtUnixSeconds, out VoiceCloseReason rejectReason)
         {
             rejectReason = VoiceCloseReason.None;
             if (IsInvalidated(connection.UserId, issuedAtUnixSeconds))
@@ -122,13 +123,13 @@ namespace AnointedAutomation.Voice
             }
             while (true)
             {
-                VoiceRoom room = GetOrCreateRoom(connection.RoomId);
+                VoiceRoom? room = GetOrCreateRoom(connection.RoomId);
                 if (room == null)
                 {
                     rejectReason = VoiceCloseReason.ServerFull;
                     return null;
                 }
-                IVoiceConnection previous;
+                IVoiceConnection? previous;
                 if (!room.Attach(connection, out previous))
                 {
                     // Evicted between lookup and attach; the dictionary entry is already gone, so resolve again.
@@ -163,7 +164,7 @@ namespace AnointedAutomation.Voice
         /// </summary>
         public void Remove(IVoiceConnection connection)
         {
-            VoiceRoom room = FindRoom(connection.RoomId);
+            VoiceRoom? room = FindRoom(connection.RoomId);
             if (room != null && room.Detach(connection, _clock()))
             {
                 EvictIfEmpty(room, HostStateCutoff());
@@ -198,10 +199,10 @@ namespace AnointedAutomation.Voice
                     return ApplyToRoom(command);
                 case VoiceControlOp.Kick:
                 {
-                    VoiceRoom room = FindRoom(command.RoomId);
+                    VoiceRoom? room = FindRoom(command.RoomId);
                     if (room != null)
                     {
-                        IVoiceConnection connection = room.Revoke(command.UserId, _clock());
+                        IVoiceConnection? connection = room.Revoke(command.UserId, _clock());
                         if (connection != null)
                         {
                             _metrics.CountKick();
@@ -216,7 +217,7 @@ namespace AnointedAutomation.Voice
                     return VoiceControlStatus.Ok;
                 case VoiceControlOp.CloseRoom:
                 {
-                    VoiceRoom room;
+                    VoiceRoom? room;
                     if (_rooms.TryRemove(command.RoomId, out room))
                     {
                         List<IVoiceConnection> members = room.RemoveAllMembers();
@@ -245,7 +246,7 @@ namespace AnointedAutomation.Voice
             long hostStateCutoff = now - EmptyRoomMaxAgeSeconds;
             foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
             {
-                IVoiceConnection connection = pair.Value.Revoke(userId, now);
+                IVoiceConnection? connection = pair.Value.Revoke(userId, now);
                 if (connection != null)
                 {
                     connection.Close(VoiceCloseReason.Invalidated);
@@ -283,7 +284,7 @@ namespace AnointedAutomation.Voice
         {
             while (true)
             {
-                VoiceRoom room = GetOrCreateRoom(command.RoomId);
+                VoiceRoom? room = GetOrCreateRoom(command.RoomId);
                 if (room == null)
                 {
                     return VoiceControlStatus.RoomLimitReached;

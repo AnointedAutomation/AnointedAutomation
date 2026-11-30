@@ -1,6 +1,6 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Diagnostics.CodeAnalysis;
 using AnointedAutomation.Concepts.Epistemics;
 
 namespace AnointedAutomation.Concepts.Reasoning
@@ -33,9 +33,9 @@ namespace AnointedAutomation.Concepts.Reasoning
         {
             Assertion asked = ReasoningGuard.NotNull(query, nameof(query)).Assertion;
             ReasoningGuard.NotNull(facts, nameof(facts));
-            bool stated = facts.TryGetFact(asked, out CanonFact fact);
-            bool contradicted = TryContrary(asked, facts, out CanonFact contrary);
-            if (stated && !contradicted)
+            facts.TryGetFact(asked, out CanonFact? fact);
+            TryContrary(asked, facts, out CanonFact? contrary);
+            if (fact != null && contrary == null)
             {
                 steps = CanonProof.Steps(
                     CanonProof.Describe(asked),
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Reasoning
                 return TruthValue.True;
             }
 
-            if (contradicted && !stated)
+            if (contrary != null && fact == null)
             {
                 steps = CanonProof.Steps(
                     CanonProof.Describe(contrary.Assertion),
@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <param name="facts">The canon index.</param>
         /// <param name="contrary">The contrary fact, when found.</param>
         /// <returns>True when a contrary fact is stated.</returns>
-        private static bool TryContrary(Assertion asked, CanonFacts facts, out CanonFact contrary)
+        private static bool TryContrary(Assertion asked, CanonFacts facts, [NotNullWhen(true)] out CanonFact? contrary)
         {
             switch (asked.Relation)
             {

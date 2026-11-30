@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using System;
@@ -11,18 +12,20 @@ namespace AnointedAutomation.Shopify.Converters;
 /// </summary>
 public class FalseToNullConverter : JsonConverter
 {
+    /// <inheritdoc/>
     public override bool CanConvert(Type objectType)
     {
         return (objectType == typeof(string) || objectType == typeof(bool) || objectType == typeof(bool?));
     }
 
-    public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+    /// <inheritdoc/>
+    public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
-        object rawValue = reader.Value;
+        object? rawValue = reader.Value;
         if (rawValue == null)
             return false;
 
-        string text = rawValue.ToString();
+        string? text = rawValue.ToString();
         if (string.Equals(text, string.Empty, StringComparison.Ordinal))
             return false;
 
@@ -32,7 +35,8 @@ public class FalseToNullConverter : JsonConverter
         throw new JsonReaderException("Unable to convert JSON value.");
     }
 
-    public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+    /// <inheritdoc/>
+    public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
     {
         if (value == null)
         {

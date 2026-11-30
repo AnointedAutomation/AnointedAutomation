@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 
@@ -30,7 +31,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// whole process with <see cref="ClientIpExtensions.AddClientIpHeader"/>; a section value overrides it for this
         /// section only. Only set it when every request reaches the service through that edge.
         /// </summary>
-        public string ClientIpHeader { get; set; }
+        public string? ClientIpHeader { get; set; }
 
         /// <summary>
         /// Throws when the options cannot work: an unusable trusted proxy entry, preset name or header name.

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using Newtonsoft.Json;
@@ -17,15 +18,15 @@ namespace AnointedAutomation.Objects.ShopifyCustomerAccounts
     {
         /// <summary>Issuer (<c>https://shopify.com/authentication/{shopId}</c>).</summary>
         [JsonProperty("iss")]
-        public string Iss { get; set; }
+        public string? Iss { get; set; }
 
         /// <summary>The customer's stable id for this shop.</summary>
         [JsonProperty("sub")]
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>Audience: our Customer Account API client id.</summary>
         [JsonProperty("aud")]
-        public string Aud { get; set; }
+        public string? Aud { get; set; }
 
         /// <summary>Expiry, epoch seconds.</summary>
         [JsonProperty("exp")]
@@ -37,15 +38,15 @@ namespace AnointedAutomation.Objects.ShopifyCustomerAccounts
 
         /// <summary>The nonce from the authorization request.</summary>
         [JsonProperty("nonce")]
-        public string Nonce { get; set; }
+        public string? Nonce { get; set; }
 
         /// <summary>The Shopify session id (used for logout).</summary>
         [JsonProperty("sid")]
-        public string Sid { get; set; }
+        public string? Sid { get; set; }
 
         /// <summary>The customer's email (<c>email</c> scope).</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>Whether Shopify has verified the email.</summary>
         [JsonProperty("email_verified")]
@@ -53,10 +54,10 @@ namespace AnointedAutomation.Objects.ShopifyCustomerAccounts
 
         /// <summary>The customer's first name, when sent.</summary>
         [JsonProperty("given_name")]
-        public string GivenName { get; set; }
+        public string? GivenName { get; set; }
 
         /// <summary>The customer's last name, when sent.</summary>
         [JsonProperty("family_name")]
-        public string FamilyName { get; set; }
+        public string? FamilyName { get; set; }
     }
 }

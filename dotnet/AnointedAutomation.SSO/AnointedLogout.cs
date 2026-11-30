@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 using System;
+using System.Diagnostics.CodeAnalysis;
 
 namespace AnointedAutomation.SSO
 {
@@ -10,13 +11,13 @@ namespace AnointedAutomation.SSO
     public class AnointedLogout
     {
         /// <summary>The Anointed Automation user id, or null when the token named only a sid.</summary>
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>The grant id, or null when the token named only a sub.</summary>
-        public string Sid { get; set; }
+        public string? Sid { get; set; }
 
         /// <summary>The token id. The same logout retried by the provider carries the same jti.</summary>
-        public string Jti { get; set; }
+        public required string Jti { get; set; }
 
         /// <summary>When the Logout Token expires.</summary>
         public DateTimeOffset ExpiresAt { get; set; }
@@ -29,10 +30,10 @@ namespace AnointedAutomation.SSO
     public class AnointedLogoutValidationOptions
     {
         /// <summary>The exact expected <c>iss</c>.</summary>
-        public string Issuer { get; set; }
+        public string? Issuer { get; set; }
 
         /// <summary>Your client_id; it must be in <c>aud</c>.</summary>
-        public string ClientId { get; set; }
+        public string? ClientId { get; set; }
 
         /// <summary>How old a token may be, measured from <c>iat</c>. Default 5 minutes.</summary>
         public TimeSpan MaxTokenAge { get; set; } = TimeSpan.FromMinutes(5);
@@ -66,13 +67,15 @@ namespace AnointedAutomation.SSO
     public class AnointedLogoutValidationResult
     {
         /// <summary>Whether the token passed every rule.</summary>
+        [MemberNotNullWhen(true, nameof(Logout))]
+        [MemberNotNullWhen(false, nameof(Error))]
         public bool IsValid { get; private set; }
 
         /// <summary>The validated logout when <see cref="IsValid"/>; otherwise null.</summary>
-        public AnointedLogout Logout { get; private set; }
+        public AnointedLogout? Logout { get; private set; }
 
         /// <summary>The first rule that failed when not valid (for your logs, never for the caller); otherwise null.</summary>
-        public string Error { get; private set; }
+        public string? Error { get; private set; }
 
         /// <summary>A successful result.</summary>
         /// <param name="logout">The validated logout.</param>

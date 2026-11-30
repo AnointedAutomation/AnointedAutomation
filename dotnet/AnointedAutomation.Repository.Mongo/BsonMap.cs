@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-//Stewarded by Alexander Fields
 
-#nullable enable
+//Stewarded by Alexander Fields
 
 using MongoDB.Bson;
 using System;

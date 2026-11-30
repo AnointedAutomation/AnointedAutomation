@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // The Mongo conventions now delegate to NamingRules; these pin their observable output.
 
 using AnointedAutomation.Repository.Mongo;
@@ -9,9 +10,9 @@ namespace ConventionProbe
 {
     public class Sample
     {
-        public string URLValue { get; set; }
+        public string? URLValue { get; set; }
         public int IDNumber { get; set; }
-        public string LineItems { get; set; }
+        public string? LineItems { get; set; }
         public int? Address1 { get; set; }
     }
 

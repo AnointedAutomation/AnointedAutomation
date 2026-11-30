@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // ONE bootstrap for the hybrid BSON setup every Anointed process (API, tools, test fixtures) needs, in the ONLY safe
 // order. The order is load-bearing:
@@ -43,9 +44,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// </param>
         public static void Register(
             string namespacePrefix,
-            IEnumerable<string> denyList,
-            Action registerClassMaps,
-            IEnumerable<Assembly> toleranceAssemblies,
+            IEnumerable<string>? denyList,
+            Action? registerClassMaps,
+            IEnumerable<Assembly>? toleranceAssemblies,
             bool ignoreExtraElements = false)
         {
             if (namespacePrefix == null)
@@ -71,7 +72,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>The type filter <see cref="Register"/> uses: namespace starts with the prefix and simple name not denied.</summary>
-        public static Func<Type, bool> BuildFilter(string namespacePrefix, IEnumerable<string> denyList)
+        public static Func<Type, bool> BuildFilter(string namespacePrefix, IEnumerable<string>? denyList)
         {
             if (namespacePrefix == null)
             {

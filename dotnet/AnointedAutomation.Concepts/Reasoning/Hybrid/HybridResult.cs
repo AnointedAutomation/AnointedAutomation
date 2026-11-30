@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 namespace AnointedAutomation.Concepts.Reasoning.Hybrid
 {
@@ -8,7 +7,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
     /// </summary>
     public sealed record HybridResult
     {
-        private HybridResult(Answer answer, InterpretationEntry entry)
+        private HybridResult(Answer answer, InterpretationEntry? entry)
         {
             Answer = answer;
             Entry = entry;
@@ -18,7 +17,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         public Answer Answer { get; }
 
         /// <summary>Gets the ledger entry; null exactly when <see cref="IsLanguageDerived"/> is false.</summary>
-        public InterpretationEntry Entry { get; }
+        public InterpretationEntry? Entry { get; }
 
         /// <summary>Gets whether the answer came from the language engine.</summary>
         public bool IsLanguageDerived => Answer.Provenance.Source == AnswerSource.Language;

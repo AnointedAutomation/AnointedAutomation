@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-05-28 11:08:54 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-05-28 12:05:18
 //Stewarded by Alexander Fields
 
@@ -118,7 +119,7 @@ namespace AnointedAutomation.Concepts.Tests
             Love love = new SacrificialLove();
 
             // Assert
-            Assert.Throws<System.ArgumentNullException>(() => love.Decide(null));
+            Assert.Throws<System.ArgumentNullException>(() => { love.Decide(NullArgument.Of<Situation>()); });
         }
 
         [Fact]

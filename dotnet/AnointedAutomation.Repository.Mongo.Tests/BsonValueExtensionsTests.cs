@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Repository.Mongo.Bson;
 using MongoDB.Bson;
 using Xunit;
@@ -9,6 +10,20 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class BsonValueExtensionsTests
     {
+        [Fact]
+        public void GetLongOr_Decimal128OutsideTheDecimalRange_LogsAWarningAndUsesTheFallback()
+        {
+            BsonDocument doc = new BsonDocument { { "huge", Decimal128.Parse("1E+100") } };
+
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                Assert.Equal(5L, doc.GetLongOr("huge", 5L));
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.Equal(typeof(OverflowException).FullName, log.exceptionType);
+            }
+        }
+
         private static readonly DateTime When = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
 
         private static BsonDocument Doc() => new BsonDocument
@@ -42,19 +57,19 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.True(d.Has("s"));
             Assert.False(d.Has("nul"));
             Assert.False(d.Has("missing"));
-            Assert.False(((BsonDocument)null).Has("s"));
+            Assert.False(((BsonDocument?)null).Has("s"));
             Assert.Null(d.GetValueOrNull("nul"));
-            Assert.Equal(3, d.GetPath("nested.inner.x").AsInt32);
-            Assert.True(d.GetPath("nested.nul").IsBsonNull);
+            Assert.Equal(3, d.GetPath("nested.inner.x")?.AsInt32);
+            Assert.True(d.GetPath("nested.nul")?.IsBsonNull);
             Assert.Null(d.GetPath("nested.inner.x.y"));
             Assert.Null(d.GetPath("nested.zz.x"));
-            Assert.Equal("text", d.GetPath("s").AsString);
+            Assert.Equal("text", d.GetPath("s")?.AsString);
             Assert.Null(d.GetPath("missing"));
-            Assert.Null(((BsonDocument)null).GetPath("s"));
-            Assert.Equal(7, d.PickFirstNonNull("missing", "nul", "i32", "s").AsInt32);
+            Assert.Null(((BsonDocument?)null).GetPath("s"));
+            Assert.Equal(7, d.PickFirstNonNull("missing", "nul", "i32", "s")?.AsInt32);
             Assert.Null(d.PickFirstNonNull("missing", "nul"));
-            Assert.True(d.GetFirstPresent("nul", "s").IsBsonNull);
-            Assert.Equal("text", d.GetFirstPresent("missing", "s").AsString);
+            Assert.True(d.GetFirstPresent("nul", "s")?.IsBsonNull);
+            Assert.Equal("text", d.GetFirstPresent("missing", "s")?.AsString);
             Assert.Null(d.GetFirstPresent("missing", "missing2"));
         }
 
@@ -75,7 +90,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(d.GetTrimmedStringOrNull("i32"));
             Assert.Null(d.GetTrimmedStringOrNull("nul", "s"));
             Assert.Equal("hi", d.GetTrimmedStringOrNull("missing", "pad"));
-            Assert.Null(((BsonDocument)null).GetStringOrNull("s"));
+            Assert.Null(((BsonDocument?)null).GetStringOrNull("s"));
         }
 
         [Fact]
@@ -156,7 +171,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(1.5, d.GetDoubleCoercedOrNull("floatStr"));
             Assert.Equal(15.0, d.GetDoubleCoercedOrNull("numStr"));
             Assert.Null(d.GetDoubleCoercedOrNull("t"));
-            Assert.True(double.IsNaN(d.GetDoubleCoercedOrNull("nan").Value));
+            Assert.True(double.IsNaN(d.GetDoubleCoercedOrNull("nan").GetValueOrDefault()));
             Assert.Null(d.GetFiniteDoubleCoercedOrNull("nan"));
             Assert.Equal(12.9, d.GetFiniteDoubleCoercedOrNull("dbl"));
             Assert.Equal(1.5, d.GetFiniteDoubleCoercedOrNull("floatStr"));
@@ -182,19 +197,19 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public void ValueLevel()
         {
-            Assert.Null(((BsonValue)null).AsStringOrNull());
+            Assert.Null(((BsonValue?)null).AsStringOrNull());
             Assert.Null(BsonNull.Value.AsStringOrNull());
             Assert.Equal("x", new BsonString("x").AsStringOrNull());
             Assert.Equal("5", new BsonInt32(5).AsStringOrNull());
             Assert.Null(new BsonInt32(5).AsStringStrictOrNull());
             Assert.Equal("x", new BsonString("x").AsStringStrictOrNull());
-            Assert.Null(((BsonValue)null).AsStringStrictOrNull());
+            Assert.Null(((BsonValue?)null).AsStringStrictOrNull());
 
             Assert.Equal(12L, new BsonDouble(12.9).AsInt64Or());
             Assert.Equal(15L, new BsonString(" 15 ").AsInt64Or());
             Assert.Equal(-1L, new BsonDouble(1e30).AsInt64Or(-1));
             Assert.Equal(-1L, BsonNull.Value.AsInt64Or(-1));
-            Assert.Equal(-1L, ((BsonValue)null).AsInt64Or(-1));
+            Assert.Equal(-1L, ((BsonValue?)null).AsInt64Or(-1));
             Assert.Equal(12L, new BsonDouble(12.9).AsInt64TruncOr());
             Assert.Equal(0L, new BsonString("15").AsInt64TruncOr());
 
@@ -232,7 +247,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(5L, new BsonInt32(5).AsIntegralOrGidTailInt64OrNull());
             Assert.Equal(5L, new BsonInt64(5).AsInt64OrGidTailOrNull());
             Assert.Null(BsonNull.Value.AsInt64OrGidTailOrNull());
-            Assert.Null(((BsonValue)null).AsIntegralOrGidTailInt64OrNull());
+            Assert.Null(((BsonValue?)null).AsIntegralOrGidTailInt64OrNull());
             Assert.Null(new BsonBoolean(true).AsInt64OrGidTailOrNull());
         }
 
@@ -249,7 +264,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(4, new BsonString(" 4 ").AsQuantityInt32OrNull());
             Assert.Null(new BsonString("4.0").AsQuantityInt32OrNull());
             Assert.Null(BsonNull.Value.AsQuantityInt32OrNull());
-            Assert.Null(((BsonValue)null).AsQuantityInt32OrNull());
+            Assert.Null(((BsonValue?)null).AsQuantityInt32OrNull());
         }
     }
 }

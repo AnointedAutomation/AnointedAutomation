@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <PackageId>AnointedAutomation.Templates</PackageId>
     <Title>AnointedAutomation.Templates</Title>
-    <Version>1.0.2</Version>
+    <Version>1.1.0</Version>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
@@ -21,12 +21,13 @@
     <IncludeBuildOutput>false</IncludeBuildOutput>
     <ContentTargetFolders>content</ContentTargetFolders>
     <NoDefaultExcludes>true</NoDefaultExcludes>
-    <NoWarn>$(NoWarn);NU5128;NU5110;NU5111</NoWarn>
+    <!-- A template pack has no assemblies, so it declares no framework dependency group (avoids NU5128). -->
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <EnableDefaultItems>false</EnableDefaultItems>
   </PropertyGroup>
 
   <ItemGroup>
-    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" />
+    <Content Include="content\**\*" Exclude="content\**\bin\**;content\**\obj\**" PackagePath="content" />
     <None Include="README.md" Pack="true" PackagePath="/" />
   </ItemGroup>
 

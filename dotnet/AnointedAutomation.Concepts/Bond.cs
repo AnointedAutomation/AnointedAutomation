@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-10-03 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 namespace AnointedAutomation.Concepts
 {
@@ -73,7 +72,7 @@ namespace AnointedAutomation.Concepts
         /// Gets the third this love is shared toward (condilectio), or <c>null</c> when it has not been
         /// shared.
         /// </summary>
-        public string Third
+        public string? Third
         {
             get; private set;
         }
@@ -130,7 +129,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="lover">The one who loves.</param>
         /// <param name="beloved">The one who is loved.</param>
         /// <returns><c>true</c> when this is love shared toward a third.</returns>
-        public bool IsCondilectio(string lover, string beloved)
+        public bool IsCondilectio(string? lover, string? beloved)
         {
             if (!IsCommitted || string.IsNullOrEmpty(lover) || string.IsNullOrEmpty(beloved) || string.IsNullOrEmpty(Third))
             {

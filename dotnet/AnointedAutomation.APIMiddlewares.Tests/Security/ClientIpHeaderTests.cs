@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-29 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -53,7 +54,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             InvalidEndpointTrackerMiddleware.ClearFailedAttempts();
         }
 
-        private static DefaultHttpContext Make(string peer, string realIp, string xff)
+        private static DefaultHttpContext Make(string? peer, string? realIp, string? xff)
         {
             DefaultHttpContext context = new DefaultHttpContext();
             context.Request.Method = "GET";
@@ -121,8 +122,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal("True-Client-IP", ClientIpHeaderSetting.Current);
         }
 
+        [Fact]
+        public void Setting_RejectsANullName()
+        {
+            Assert.Throws<ArgumentException>(() => ClientIpHeaderSetting.Configure(NullArgument.Of<string>()));
+            Assert.Null(ClientIpHeaderSetting.Current);
+        }
+
         [Theory]
-        [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
         [InlineData("X Real IP")]
@@ -140,7 +147,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             ServiceCollection services = new ServiceCollection();
             Assert.Same(services, services.AddClientIpHeader(Header));
             Assert.Equal(Header, ClientIpHeaderSetting.Current);
-            Assert.Throws<ArgumentNullException>(() => ((IServiceCollection)null).AddClientIpHeader(Header));
+            Assert.Throws<ArgumentNullException>(() => NullArgument.Of<IServiceCollection>().AddClientIpHeader(Header));
             Assert.Throws<ArgumentException>(() => services.AddClientIpHeader(""));
         }
 
@@ -176,14 +183,14 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void Resolver_UsesTheHeaderWhenSet()
         {
             DefaultHttpContext context = Make(Edge, Client, null);
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
         }
 
         [Fact]
         public void Resolver_IgnoresXForwardedForWhenTheHeaderIsSet_EvenFromATrustedProxy()
         {
             DefaultHttpContext context = Make(Edge, Client, "198.51.100.77, " + Edge);
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, true, ClientIpResolver.CloudflareEdge, Header).ToString());
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, true, ClientIpResolver.CloudflareEdge, Header)?.ToString());
         }
 
         [Fact]
@@ -192,7 +199,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             DefaultHttpContext context = Make(Edge, null, "198.51.100.77");
             using (WarningCapture capture = new WarningCapture(context.Request.Path))
             {
-                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
                 LogMessage warning = Assert.Single(capture.Seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
                 Assert.Contains(Header, warning.message);
@@ -228,7 +235,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             DefaultHttpContext context = Make(Edge, garbled, "198.51.100.77");
             using (WarningCapture capture = new WarningCapture(context.Request.Path))
             {
-                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
                 LogMessage warning = Assert.Single(capture.Seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
                 Assert.Contains("is not a single IP address", warning.message);
@@ -267,8 +274,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void Resolver_NormalizesIpv6MappedIpv4BracketsPortsAndScope(string sent, string expected)
         {
             DefaultHttpContext context = Make(Edge, sent, null);
-            IPAddress resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
-            Assert.Equal(expected, resolved.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+            Assert.Equal(expected, resolved?.ToString());
             Assert.Equal(IPAddress.Parse(expected), resolved);
         }
 
@@ -276,17 +283,17 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void Resolver_MappedPeerFallbackIsNormalizedToo()
         {
             DefaultHttpContext context = Make("::ffff:89.222.1.7", null, null);
-            Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header).ToString());
+            Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
         }
 
         [Fact]
         public void Resolver_WithoutAHeader_BehavesAsBefore()
         {
             DefaultHttpContext trusted = Make(Edge, Client, "198.51.100.77");
-            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false, ClientIpResolver.CloudflareEdge, null).ToString());
-            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false).ToString());
+            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false, ClientIpResolver.CloudflareEdge, null)?.ToString());
+            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false)?.ToString());
             DefaultHttpContext untrusted = Make("203.0.113.9", Client, "198.51.100.77");
-            Assert.Equal("203.0.113.9", ClientIpResolver.Resolve(untrusted, Proxies, false).ToString());
+            Assert.Equal("203.0.113.9", ClientIpResolver.Resolve(untrusted, Proxies, false)?.ToString());
         }
 
         [Fact]
@@ -294,8 +301,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             ClientIpHeaderSetting.Configure(Header);
             DefaultHttpContext context = Make(Edge, Client, "198.51.100.77");
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false).ToString());
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge).ToString());
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false)?.ToString());
+            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge)?.ToString());
         }
 
         [Fact]
@@ -500,7 +507,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             return new ActionExecutingContext(
                 new ActionContext(http, new RouteData(), new ActionDescriptor()),
                 new List<IFilterMetadata>(),
-                new Dictionary<string, object>(),
+                new Dictionary<string, object?>(),
                 new object());
         }
 

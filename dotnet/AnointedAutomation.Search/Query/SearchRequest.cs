@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // The request side of the query API. Shaped after Apache Lucene IndexSearcher.search(Query, n, Sort) with a
 // BooleanQuery of clauses, and tantivy's TopDocs collector (limit, offset, order by fast field). Translated
 // from Java and Rust concepts to C#.
@@ -12,6 +13,11 @@ namespace AnointedAutomation.Search.Query
     /// sorts. <see cref="Limit"/> is required.</summary>
     public sealed class SearchRequest<TDocument>
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SearchRequest{TDocument}"/> class.
+        /// </summary>
+        /// <param name="limit">The limit.</param>
+        /// <param name="offset">The offset.</param>
         public SearchRequest(int limit, int offset)
         {
             if (limit < 1)
@@ -26,8 +32,10 @@ namespace AnointedAutomation.Search.Query
             Offset = offset;
         }
 
+        /// <summary>The maximum number of hits to return.</summary>
         public int Limit { get; }
 
+        /// <summary>The number of leading hits to skip.</summary>
         public int Offset { get; }
 
         /// <summary>The clauses of the boolean query (Lucene BooleanClause list).</summary>

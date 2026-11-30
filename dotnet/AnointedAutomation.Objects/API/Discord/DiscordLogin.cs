@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 namespace AnointedAutomation.Objects.Discord
@@ -9,6 +10,6 @@ namespace AnointedAutomation.Objects.Discord
     public class DiscordLogin
     {
         /// <summary>The <c>/users/@me</c> response.</summary>
-        public DiscordUser User { get; set; }
+        public DiscordUser? User { get; set; }
     }
 }

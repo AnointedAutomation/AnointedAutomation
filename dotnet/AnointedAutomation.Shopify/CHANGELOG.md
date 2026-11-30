@@ -1,5 +1,26 @@
 # Changelog: AnointedAutomation.Shopify
 
+## 3.0.0 (breaking)
+
+Logging (#591): the package logs only through `AnointedAutomation.Logging` (`LogMessage`), never `Microsoft.Extensions.Logging`. It no longer references `Microsoft.Extensions.Logging.Abstractions`.
+
+- `ShopifyGraphQlClient(HttpClient, IShopifyStoreContext[, options])`, `ShopifyBulkOperationRunner(ShopifyGraphQlClient, HttpClient[, options])` and `ShopifyWebhookRegistrar(ShopifyGraphQlClient)` no longer take an `ILogger`. Drop that argument.
+- Every log line is now a `LogMessage` at the same level (Information, Warning, Error, Critical) with the full exception; route them by subscribing to `LogMessage.LogAdded`. No token or key is logged.
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
+
+- Entities (`Order`, `Customer`, `Product`, `Address`, every REST object): each scalar and reference property that Shopify may omit or null is now nullable (`string?`, a nested entity `T?`). Collections the constructor fills stay non-null. Read nested objects with a null check or `?.`.
+- `ShopifyGraphQlClientOptions` and `ShopifyBulkOperationRunnerOptions`: every collaborator property is now a `required` non-nullable member, so an object initializer that omits one no longer compiles (before, the constructor threw `ArgumentException` at run time). Use `Standard(...)`.
+- `ShopifyGraphQlRequest(string query, IReadOnlyDictionary<string, object?>? variables)`: values may be null (a GraphQL variable can be null); build the dictionary as `Dictionary<string, object?>`. `ShopifyPager.EnumerateNodesAsync` and `ShopifyCatalogOperations.Enumerate*Async` take the same nullable dictionary or `string? search`.
+- `ShopifyGraphQlResponse.ErrorSummary` is `string?` and `Cost` is `ShopifyQueryCost?`; `ShopifyGraphQlException.Reason` is `string?` and its constructor takes `string? reason, Exception? inner`.
+- `ShopifyBulkOperation`: `Type`, `ErrorCode`, `Url`, `PartialDataUrl`, `ResultUrl` are `string?`; `ShopifyBulkOperationRunner.GetAsync` and `GetCurrentAsync` return `ShopifyBulkOperation?`. `ShopifyStagedTarget.ResourceUrl` is `string?`.
+- `ShopifyPageInfo.EndCursor` and `ShopifyRetryDecision.Reason` are `string?`; `ShopifyPager.WalkAsync` takes `Func<string?, Task<ShopifyPageInfo>>`.
+- `ShopifyWebhookOutcome.SubscriptionId` and `Error` are `string?`. `ShopifyWebhookRegistrar.ListAsync` throws `InvalidOperationException` for a subscription without id, topic or uri (before it passed null on).
+- `ShopifyGid` parsers accept `string?` (`TryParse` has `[NotNullWhen(true)] out string? resource`); `ShopifyMoney.TryRead` has `[NotNullWhen(true)] out string? currency`.
+- `ShopifyCatalogOperations.ExecuteAsync<T>` returns `Task<T?>`; a null node in `Enumerate*Async` now throws `InvalidOperationException`. `ShopifyMetafieldsSetInput.Type`, `ShopifyInventorySetQuantitiesInput.ReferenceDocumentUri` and `SellingPlanGroupCreate(resources)` are nullable.
+- `ShopifyCostBucket.EstimateCost`, `ShopifyIdempotency.UsesDirective`, `ShopifyGraphQlErrors.OperationName` and `ShopifyWebhookHmac.Verify(..., string? hmacHeader, ...)` accept null.
+- `FalseToNullConverter` overrides match `JsonConverter`. XML doc fixes only otherwise.
+
 ## 2.0.0 (breaking)
 
 Money readers no longer fabricate values. Missing or invalid financial data is an explicit failure.

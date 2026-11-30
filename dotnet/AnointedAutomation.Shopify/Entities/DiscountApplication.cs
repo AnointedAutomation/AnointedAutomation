@@ -1,10 +1,12 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify discount application.</summary>
 public class DiscountApplication
 {
     /// <summary>
@@ -14,25 +16,25 @@ public class DiscountApplication
     /// discount_code: The discount was applied by a discount code.
     /// </summary>
     [JsonProperty("type")]
-    public string Type { get; set; }
+    public string? Type { get; set; }
 
     /// <summary>
     /// The discount code that was used to apply the discount. Available only for discount code applications.
     /// </summary>
     [JsonProperty("code")]
-    public string Code { get; set; }
+    public string? Code { get; set; }
 
     /// <summary>
     /// The title of the discount application, as defined by the merchant. Available only for manual discount applications.
     /// </summary>
     [JsonProperty("title")]
-    public string Title { get; set; }
+    public string? Title { get; set; }
 
     /// <summary>
     /// The description of the discount application, as defined by the merchant or the Shopify Script. Available only for manual and script discount applications.
     /// </summary>
     [JsonProperty("description")]
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>
     /// The value of the discount application as a decimal. This represents the intention of the discount application.
@@ -40,7 +42,7 @@ public class DiscountApplication
     /// If the intent was to apply a $15 discount, then the value will be 15.0.
     /// </summary>
     [JsonProperty("value")]
-    public string Value { get; set; }
+    public string? Value { get; set; }
 
     /// <summary>
     /// The type of the value. Valid values:
@@ -48,7 +50,7 @@ public class DiscountApplication
     /// percentage: A percentage discount value.
     /// </summary>
     [JsonProperty("value_type")]
-    public string ValueType { get; set; }
+    public string? ValueType { get; set; }
 
     /// <summary>
     /// The method by which the discount application value has been allocated to entitled lines. Valid values:
@@ -57,7 +59,7 @@ public class DiscountApplication
     /// one: The value is applied onto a single line.
     /// </summary>
     [JsonProperty("allocation_method")]
-    public string AllocationMethod { get; set; }
+    public string? AllocationMethod { get; set; }
 
     /// <summary>
     /// The lines on the order, of the type defined by target_type, that the discount is allocated over. Valid values:
@@ -66,7 +68,7 @@ public class DiscountApplication
     /// explicit: The discount is allocated onto explicitly selected lines.
     /// </summary>
     [JsonProperty("target_selection")]
-    public string TargetSelection { get; set; }
+    public string? TargetSelection { get; set; }
 
     /// <summary>
     /// The type of line on the order that the discount is applicable on. Valid values:
@@ -74,5 +76,5 @@ public class DiscountApplication
     /// shipping_line: The discount applies to shipping lines.
     /// </summary>
     [JsonProperty("target_type")]
-    public string TargetType { get; set; }
+    public string? TargetType { get; set; }
 }

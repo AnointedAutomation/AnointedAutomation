@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Unit tests for BsonMap: pure BSON-to-plain-object conversion, no database required.
 
@@ -34,7 +35,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public void ToPlain_DateTime_ReturnsUtcDateTime()
         {
             DateTime utc = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
-            object result = BsonMap.ToPlain(new BsonDateTime(utc));
+            object? result = BsonMap.ToPlain(new BsonDateTime(utc));
             Assert.Equal(utc, Assert.IsType<DateTime>(result));
         }
 
@@ -48,7 +49,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public void ToPlain_UnknownType_FallsBackToString()
         {
-            object result = BsonMap.ToPlain(new BsonRegularExpression("abc", "i"));
+            object? result = BsonMap.ToPlain(new BsonRegularExpression("abc", "i"));
             Assert.IsType<string>(result);
         }
 
@@ -76,20 +77,20 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 { "tags", new BsonArray { "a", "b" } }
             };
 
-            Dictionary<string, object> result = BsonMap.ToDictionary(document);
+            Dictionary<string, object?> result = BsonMap.ToDictionary(document);
 
             Assert.Equal("widget", result["name"]);
             Assert.Equal(7, result["count"]);
-            Dictionary<string, object> child = Assert.IsType<Dictionary<string, object>>(result["child"]);
+            Dictionary<string, object?> child = Assert.IsType<Dictionary<string, object?>>(result["child"]);
             Assert.Equal(true, child["flag"]);
-            List<object> tags = Assert.IsType<List<object>>(result["tags"]);
-            Assert.Equal(new List<object> { "a", "b" }, tags);
+            List<object?> tags = Assert.IsType<List<object?>>(result["tags"]);
+            Assert.Equal(new List<object?> { "a", "b" }, tags);
         }
 
         [Fact]
         public void ToDictionary_NullDocument_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => BsonMap.ToDictionary(null));
+            Assert.Throws<ArgumentNullException>(() => BsonMap.ToDictionary(NullArgument.Of<BsonDocument>()));
         }
     }
 }

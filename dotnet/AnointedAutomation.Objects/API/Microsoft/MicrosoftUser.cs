@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using Newtonsoft.Json;
@@ -15,34 +16,34 @@ namespace AnointedAutomation.Objects.Microsoft
     {
         /// <summary>The object id (<c>oid</c> claim), falling back to <c>sub</c> when <c>oid</c> is absent.</summary>
         [JsonProperty("id")]
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
         /// <summary>Display name (<c>name</c> claim).</summary>
         [JsonProperty("displayName")]
-        public string DisplayName { get; set; }
+        public string? DisplayName { get; set; }
 
         /// <summary>Email (<c>email</c> claim), absent when the email scope or claim was not granted.</summary>
         [JsonProperty("mail")]
-        public string Mail { get; set; }
+        public string? Mail { get; set; }
 
         /// <summary>Sign-in name (<c>preferred_username</c> claim).</summary>
         [JsonProperty("userPrincipalName")]
-        public string UserPrincipalName { get; set; }
+        public string? UserPrincipalName { get; set; }
 
         /// <summary>Given name (<c>given_name</c> claim).</summary>
         [JsonProperty("givenName")]
-        public string GivenName { get; set; }
+        public string? GivenName { get; set; }
 
         /// <summary>Surname (<c>family_name</c> claim).</summary>
         [JsonProperty("surname")]
-        public string Surname { get; set; }
+        public string? Surname { get; set; }
 
         /// <summary>The directory tenant id (<c>tid</c> claim). Personal accounts carry 9188040d-6c67-4c5b-b112-36a304b66dad.</summary>
         [JsonProperty("tenantId")]
-        public string TenantId { get; set; }
+        public string? TenantId { get; set; }
 
         /// <summary>The identity provider that authenticated the user (<c>idp</c> claim), e.g. <c>live.com</c> for personal accounts.</summary>
         [JsonProperty("identityProvider")]
-        public string IdentityProvider { get; set; }
+        public string? IdentityProvider { get; set; }
     }
 }

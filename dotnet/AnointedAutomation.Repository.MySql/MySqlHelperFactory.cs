@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Stewarded by Alexander Fields
 
@@ -51,7 +52,7 @@ namespace AnointedAutomation.Repository.MySql
         public IMySqlHelper Create(string connectionString)
         {
             // Check if the MySqlHelper is already cached for the given connection string
-            if (!_cache.TryGetValue(connectionString, out IMySqlHelper cachedMySqlHelper))
+            if (!_cache.TryGetValue(connectionString, out IMySqlHelper? cachedMySqlHelper))
             {
                 // If not found in cache, create a new instance
                 MySqlHelper mySqlHelper = new MySqlHelper(connectionString);

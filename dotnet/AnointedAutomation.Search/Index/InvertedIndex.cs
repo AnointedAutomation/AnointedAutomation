@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy src/postings/ (postings_writer.rs, recorder.rs: per term doc, term frequency and
 // position recording; segment_postings.rs) and src/fieldnorm/ (per document field lengths), and Apache
 // Lucene lucene/core/src/java/org/apache/lucene/index/ (FreqProxTermsWriterPerField, per field docFreq
@@ -15,6 +16,12 @@ namespace AnointedAutomation.Search.Index
     /// <summary>One document's occurrences of one term in one field.</summary>
     public readonly struct Posting
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="Posting"/> class.
+        /// </summary>
+        /// <param name="docId">The doc ID.</param>
+        /// <param name="termFreq">The term freq.</param>
+        /// <param name="positions">The positions.</param>
         public Posting(int docId, int termFreq, int[] positions)
         {
             DocId = docId;
@@ -22,7 +29,9 @@ namespace AnointedAutomation.Search.Index
             Positions = positions;
         }
 
+        /// <summary>The id of the document the term occurs in.</summary>
         public int DocId { get; }
+        /// <summary>How many times the term occurs in the document.</summary>
         public int TermFreq { get; }
 
         /// <summary>Sorted positions; empty for fields that do not keep them.</summary>
@@ -37,11 +46,11 @@ namespace AnointedAutomation.Search.Index
 
         private sealed class FieldIndex
         {
-            public Dictionary<string, Posting[]> Postings;
-            public TermDictionary Terms;
-            public int[] Lengths;
-            public decimal AverageLength;
-            public decimal[] Norm;
+            public required Dictionary<string, Posting[]> Postings;
+            public required TermDictionary Terms;
+            public required int[] Lengths;
+            public required decimal AverageLength;
+            public required decimal[] Norm;
         }
 
         private readonly FieldIndex[] _fields;
@@ -73,7 +82,7 @@ namespace AnointedAutomation.Search.Index
                         {
                             int position = basePosition + token.Position;
                             end = Math.Max(end, token.Position + token.PositionLength);
-                            List<int> list;
+                            List<int>? list;
                             if (!occurrences.TryGetValue(token.Term, out list))
                             {
                                 list = new List<int>();
@@ -92,7 +101,7 @@ namespace AnointedAutomation.Search.Index
                     foreach (KeyValuePair<string, List<int>> pair in occurrences)
                     {
                         pair.Value.Sort();
-                        List<Posting> postings;
+                        List<Posting>? postings;
                         if (!building.TryGetValue(pair.Key, out postings))
                         {
                             postings = new List<Posting>();
@@ -128,10 +137,13 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
+        /// <summary>The options of each indexed text field, in field order.</summary>
         public IReadOnlyList<TextFieldOptions> Fields { get; }
 
+        /// <summary>The names of the indexed text fields, in field order.</summary>
         public IReadOnlyList<string> FieldNames { get; }
 
+        /// <summary>The number of documents in the index.</summary>
         public int DocCount { get; }
 
         /// <summary>The sorted terms of a field (fuzzy and prefix queries enumerate it).</summary>
@@ -143,8 +155,8 @@ namespace AnointedAutomation.Search.Index
         /// <summary>The postings of a term in one field, sorted by doc id (empty when absent).</summary>
         public Posting[] Postings(int field, string term)
         {
-            Posting[] list;
-            return term is not null && _fields[field].Postings.TryGetValue(term, out list) ? list : NoPostings;
+            Posting[]? list;
+            return term != null && _fields[field].Postings.TryGetValue(term, out list) ? list : NoPostings;
         }
 
         /// <summary>One document's posting (binary search), or null.</summary>
@@ -163,8 +175,19 @@ namespace AnointedAutomation.Search.Index
             return null;
         }
 
+        /// <summary>
+        /// Gets the number of terms a document holds in a text field.
+        /// </summary>
+        /// <param name="field">The text field index.</param>
+        /// <param name="docId">The document id.</param>
+        /// <returns>The term count of that field in that document.</returns>
         public int FieldLength(int field, int docId) => _fields[field].Lengths[docId];
 
+        /// <summary>
+        /// Gets the average term count of a text field across all documents.
+        /// </summary>
+        /// <param name="field">The text field index.</param>
+        /// <returns>The average field length.</returns>
         public decimal AverageFieldLength(int field) => _fields[field].AverageLength;
 
         /// <summary>BM25 tf factor of a document from the precomputed length norm.</summary>

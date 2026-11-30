@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -39,7 +40,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the name of the metric being tracked (e.g., "api_calls", "storage_gb", "users").
         /// </summary>
         [DataMember]
-        public string MetricName
+        public string? MetricName
         {
             get; set;
         }
@@ -67,7 +68,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the unit of measurement (e.g., "calls", "GB", "users").
         /// </summary>
         [DataMember]
-        public string Unit
+        public string? Unit
         {
             get; set;
         }

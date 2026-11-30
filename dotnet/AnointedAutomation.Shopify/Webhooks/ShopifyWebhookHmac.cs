@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Shopify webhook signature check: X-Shopify-Hmac-Sha256 is base64(HMAC-SHA256(app secret, raw request body)).
 // Verify the RAW bytes as received (never a re-serialized body) and compare in constant time.
@@ -29,7 +30,7 @@ namespace AnointedAutomation.Shopify.Webhooks
         /// <summary>True only when <paramref name="hmacHeader"/> is the signature of <paramref name="body"/> under
         /// <paramref name="secret"/>. A missing, blank or non-base64 header is false. The comparison is constant time.
         /// A missing secret throws (a configuration error must never read as "unsigned").</summary>
-        public static bool Verify(byte[] body, string hmacHeader, string secret)
+        public static bool Verify(byte[] body, string? hmacHeader, string secret)
         {
             if (body == null)
             {
@@ -52,7 +53,7 @@ namespace AnointedAutomation.Shopify.Webhooks
 
         /// <summary><see cref="Verify(byte[], string, string)"/> over the UTF-8 bytes of <paramref name="body"/>. Prefer
         /// the byte overload with the raw request bytes.</summary>
-        public static bool Verify(string body, string hmacHeader, string secret)
+        public static bool Verify(string body, string? hmacHeader, string secret)
         {
             if (body == null)
             {

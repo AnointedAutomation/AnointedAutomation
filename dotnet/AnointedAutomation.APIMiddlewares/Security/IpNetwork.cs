@@ -1,5 +1,7 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 
@@ -31,7 +33,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="text">The address or CIDR text.</param>
         /// <param name="network">The parsed network, or null when parsing fails.</param>
         /// <returns>True when the text is a valid address or CIDR range.</returns>
-        public static bool TryParse(string text, out IpNetwork network)
+        public static bool TryParse(string? text, [NotNullWhen(true)] out IpNetwork? network)
         {
             network = null;
             if (string.IsNullOrWhiteSpace(text))
@@ -58,7 +60,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return false;
             }
-            IPAddress address;
+            IPAddress? address;
             if (!IPAddress.TryParse(addressPart, out address))
             {
                 return false;
@@ -94,7 +96,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="FormatException">Thrown when the text is not an address or CIDR range.</exception>
         public static IpNetwork Parse(string text)
         {
-            IpNetwork network;
+            IpNetwork? network;
             if (!TryParse(text, out network))
             {
                 throw new FormatException("Not a valid IP address or CIDR range: '" + text + "'.");
@@ -107,7 +109,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="address">The address to test.</param>
         /// <returns>True when the address is inside the network.</returns>
-        public bool Contains(IPAddress address)
+        public bool Contains(IPAddress? address)
         {
             if (address == null)
             {

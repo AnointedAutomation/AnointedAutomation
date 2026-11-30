@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/miscellaneous/WordDelimiterGraphFilter.java.
 // Translated from Java to C#: the flag int became WordDelimiterOptions, the attribute stream became a
 // token list with absolute positions; bufferWordParts, the concatenation rules and the part sort (start
@@ -14,14 +15,23 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Which word delimiter outputs to produce (Lucene's WordDelimiterGraphFilter flags).</summary>
     public sealed class WordDelimiterOptions
     {
+        /// <summary>Whether to emit the word parts of a split term.</summary>
         public bool GenerateWordParts { get; init; }
+        /// <summary>Whether to emit the number parts of a split term.</summary>
         public bool GenerateNumberParts { get; init; }
+        /// <summary>Whether to emit the word parts joined into one token.</summary>
         public bool CatenateWords { get; init; }
+        /// <summary>Whether to emit the number parts joined into one token.</summary>
         public bool CatenateNumbers { get; init; }
+        /// <summary>Whether to emit all parts joined into one token.</summary>
         public bool CatenateAll { get; init; }
+        /// <summary>Whether to also emit the original term.</summary>
         public bool PreserveOriginal { get; init; }
+        /// <summary>Whether to split where letter case changes.</summary>
         public bool SplitOnCaseChange { get; init; }
+        /// <summary>Whether to split between letters and digits.</summary>
         public bool SplitOnNumerics { get; init; }
+        /// <summary>Whether to remove a trailing possessive "s".</summary>
         public bool StemEnglishPossessive { get; init; }
     }
 
@@ -30,6 +40,10 @@ namespace AnointedAutomation.Search.Analysis
     {
         private readonly WordDelimiterOptions _options;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="WordDelimiterGraphFilter"/> class.
+        /// </summary>
+        /// <param name="options">The options.</param>
         public WordDelimiterGraphFilter(WordDelimiterOptions options)
         {
             if (options is null)
@@ -41,7 +55,7 @@ namespace AnointedAutomation.Search.Analysis
 
         private sealed class Part
         {
-            public string Term;
+            public string? Term;
             public int StartPos;
             public int EndPos;
             public int StartPart;
@@ -79,12 +93,13 @@ namespace AnointedAutomation.Search.Analysis
             public readonly List<Part> Parts = new List<Part>();
             public readonly Concatenation Concat = new Concatenation();
             public readonly Concatenation ConcatAll = new Concatenation();
-            public WordDelimiterIterator Iterator;
-            public char[] Text;
+            public required WordDelimiterIterator Iterator;
+            public char[] Text = Array.Empty<char>();
             public int WordPos;
             public int LastConcatCount;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)
@@ -151,7 +166,7 @@ namespace AnointedAutomation.Search.Analysis
             st.ConcatAll.Clear();
             st.WordPos = 0;
             st.LastConcatCount = 0;
-            Part original = null;
+            Part? original = null;
             if (_options.PreserveOriginal)
             {
                 original = Buffer(st, null, 0, 1, 0, termLength);
@@ -253,7 +268,7 @@ namespace AnointedAutomation.Search.Analysis
             return a.Order.CompareTo(b.Order);
         }
 
-        private static Part Buffer(State st, string term, int startPos, int endPos, int startPart, int endPart)
+        private static Part Buffer(State st, string? term, int startPos, int endPos, int startPart, int endPart)
         {
             Part part = new Part
             {

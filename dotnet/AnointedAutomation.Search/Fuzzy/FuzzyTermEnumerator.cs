@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/core/src/java/org/apache/lucene/search/FuzzyTermsEnum.java (prefix
 // length, max edits, transpositions) and tantivy src/query/fuzzy_query.rs with src/query/automaton_weight.rs
 // (running a Levenshtein DFA over the term dictionary). Translated from Java and Rust to C#: the FST walk
@@ -13,13 +14,20 @@ namespace AnointedAutomation.Search.Fuzzy
     /// <summary>One dictionary term within the edit budget of a fuzzy query.</summary>
     public readonly struct FuzzyMatch
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="FuzzyMatch"/> class.
+        /// </summary>
+        /// <param name="term">The term.</param>
+        /// <param name="distance">The distance.</param>
         public FuzzyMatch(string term, int distance)
         {
             Term = term;
             Distance = distance;
         }
 
+        /// <summary>The matching dictionary term.</summary>
         public string Term { get; }
+        /// <summary>The edit distance between the query term and the match.</summary>
         public int Distance { get; }
     }
 

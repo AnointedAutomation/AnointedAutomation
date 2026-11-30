@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-03 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.IO;
 using System.Linq;
@@ -15,7 +16,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
     {
         private static string RepoRoot()
         {
-            DirectoryInfo dir = new DirectoryInfo(AppContext.BaseDirectory);
+            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
             while (dir != null && !File.Exists(Path.Combine(dir.FullName, "llms.json")))
             {
                 dir = dir.Parent;
@@ -25,6 +26,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 throw new InvalidOperationException("llms.json not found above " + AppContext.BaseDirectory + ".");
             }
             return dir.FullName;
+        }
+
+        private static string RequireString(JsonElement element, string property)
+        {
+            string? value = element.GetProperty(property).GetString();
+            Assert.False(string.IsNullOrWhiteSpace(value), "llms.json package has no " + property + ".");
+            return value;
         }
 
         [Fact]
@@ -47,8 +55,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             {
                 foreach (JsonElement package in doc.RootElement.GetProperty("packages").EnumerateArray())
                 {
-                    string id = package.GetProperty("id").GetString();
-                    string version = package.GetProperty("version").GetString();
+                    string id = RequireString(package, "id");
+                    string version = RequireString(package, "version");
                     string heading = "### " + id + " " + version;
                     Assert.True(md.Any(line => string.Equals(line.Trim(), heading, StringComparison.Ordinal)), "llms.md has no \"" + heading + "\" heading.");
                     string link = "- [" + id + "](";

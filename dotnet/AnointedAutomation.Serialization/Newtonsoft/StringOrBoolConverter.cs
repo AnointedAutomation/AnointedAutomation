@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Moved from AnointedAutomation.Objects.Apple (2026-09-30).
 
 using System;
@@ -20,14 +21,14 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
             switch (reader.TokenType)
             {
                 case JsonToken.Boolean:
-                    return (bool)reader.Value;
+                    return (bool?)reader.Value ?? throw new JsonSerializationException("Boolean token without a value.");
                 case JsonToken.String:
-                    return Parse((string)reader.Value);
+                    return Parse((string?)reader.Value);
                 case JsonToken.Null:
                     return null;
                 default:
@@ -36,7 +37,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         }
 
         /// <inheritdoc />
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
             if (value == null)
             {
@@ -51,7 +52,7 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         /// Parses a claim value that may be "true"/"false" (any case). Returns null for null, empty or any
         /// other text, so an unexpected value is recorded as unknown rather than guessed.
         /// </summary>
-        public static bool? Parse(string value)
+        public static bool? Parse(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {

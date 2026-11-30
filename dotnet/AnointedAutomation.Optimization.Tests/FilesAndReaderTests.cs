@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).
 
 using System;
@@ -51,6 +52,28 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal("a", reader[1]);
             object[] values = new object[reader.FieldCount];
             Assert.Equal(3, reader.GetValues(values));
+        }
+
+        [Fact]
+        public void NullCell_ReadsAsDBNull_AndTypedGetterThrowsInvalidCast()
+        {
+            ChunkDataReader reader = BuildReader();
+            reader.Read();
+            reader.Read();
+            Assert.Equal(DBNull.Value, reader.GetValue(1));
+            object[] values = new object[reader.FieldCount];
+            reader.GetValues(values);
+            Assert.Equal(DBNull.Value, values[1]);
+            InvalidCastException failure = Assert.Throws<InvalidCastException>(() => reader.GetString(1));
+            Assert.Contains("name", failure.Message);
+        }
+
+        [Fact]
+        public void TypedGetter_WrongType_ThrowsInvalidCast()
+        {
+            ChunkDataReader reader = BuildReader();
+            reader.Read();
+            Assert.Throws<InvalidCastException>(() => reader.GetString(0));
         }
     }
 

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-05-28 12:05:18 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-05-28 12:05:18
 //Stewarded by Alexander Fields
 
@@ -22,7 +23,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="succeeded">Whether the node succeeded.</param>
         /// <param name="action">The deed the node produced, if any.</param>
-        public BehaviorResult(bool succeeded, LoveAction action)
+        public BehaviorResult(bool succeeded, LoveAction? action)
         {
             this.succeeded = succeeded;
             Action = action;
@@ -39,7 +40,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the deed the node produced, if any.
         /// </summary>
-        public LoveAction Action
+        public LoveAction? Action
         {
             get; set;
         }
@@ -49,7 +50,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="action">The deed produced.</param>
         /// <returns>A successful <see cref="BehaviorResult"/>.</returns>
-        public static BehaviorResult Succeed(LoveAction action)
+        public static BehaviorResult Succeed(LoveAction? action)
         {
             return new BehaviorResult(true, action);
         }

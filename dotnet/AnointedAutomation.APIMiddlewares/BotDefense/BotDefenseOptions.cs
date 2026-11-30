@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.APIMiddleware.Security;
@@ -72,7 +73,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public int ResponseStatus { get; set; } = 403;
 
         /// <summary>Gets or sets the message answered on the first honeypot hit, the one that bans. Leave empty for <see cref="DefaultFirstBanMessage"/>.</summary>
-        public string FirstBanMessage { get; set; }
+        public string? FirstBanMessage { get; set; }
 
         /// <summary>
         /// Gets or sets how often ANY later request (whatever path it asks for now) from an IP banned by a Secrets-category
@@ -139,7 +140,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     public class RouteRateLimit
     {
         /// <summary>Gets or sets the path prefix.</summary>
-        public string PathPrefix { get; set; }
+        public required string PathPrefix { get; set; }
 
         /// <summary>Gets or sets the requests allowed per window per IP.</summary>
         public int Limit { get; set; }
@@ -230,7 +231,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// visit) on a request whose path is under <see cref="UnbanLinkPaths"/> or whose Accept header asks for application/json carries
         /// <c>{"message":...,"unbanRequestUrl":...,"note":...}</c>. The secrets zip bomb still wins its die roll.
         /// </summary>
-        public string UnbanRequestUrl { get; set; }
+        public string? UnbanRequestUrl { get; set; }
 
         /// <summary>
         /// Gets or sets the path prefixes (by segment, case-insensitive, each starting with "/", for example "/api") whose banned
@@ -243,7 +244,20 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// unban request. Null (the default) is none. Ban enforcement and honeypot checks are skipped for that path; User-Agent and
         /// rate-limit rules still apply.
         /// </summary>
-        public string UnbanRequestPath { get; set; }
+        public string? UnbanRequestPath { get; set; }
+
+        /// <summary>
+        /// Gets or sets an optional caller-trust hook (code only, not bound from configuration). Null (the default) changes nothing.
+        /// When set it is awaited only when a request would be blocked by an existing ban, would trip a honeypot route, or would be
+        /// counted by <see cref="InvalidEndpointTrackerMiddleware"/> (any uncredentialed 404, 401 or 403 response), at most once
+        /// per request (the result is cached in HttpContext.Items and shared by BotDefense, the tracker and
+        /// <see cref="IPBlacklistMiddleware"/>, which read this option from the request services). It returns the id of a caller that authenticated successfully (for example an API key or session owner), or null when the
+        /// caller is not trusted. A trusted caller is never banned: an existing ban is not enforced (logged at Warning with the
+        /// caller id and IP), and a honeypot hit answers 404 with no ban and no zip bomb. A hook that throws is logged at Error and
+        /// the caller is treated as untrusted (fail closed); a cancelled request rethrows. A blank id counts as untrusted. Never allow-list IPs here: trust must
+        /// come from the request's own credentials.
+        /// </summary>
+        public Func<Microsoft.AspNetCore.Http.HttpContext, System.Threading.Tasks.Task<string?>>? TrustedCaller { get; set; }
 
         /// <summary>
         /// The crawlers allowed by default, verified by reverse DNS.
@@ -278,7 +292,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
             ClientIp.Validate();
-            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri? unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
                 && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");

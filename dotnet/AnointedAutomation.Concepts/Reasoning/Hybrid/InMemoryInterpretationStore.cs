@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -30,7 +29,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
                     throw new InvalidOperationException("An entry with id '" + entry.Id + "' already exists.");
                 }
 
-                if (!byOwner.TryGetValue(entry.Owner.OwnerId, out List<InterpretationEntry> list))
+                if (!byOwner.TryGetValue(entry.Owner.OwnerId, out List<InterpretationEntry>? list))
                 {
                     list = new List<InterpretationEntry>();
                     byOwner.Add(entry.Owner.OwnerId, list);
@@ -44,7 +43,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         }
 
         /// <inheritdoc/>
-        public Task<InterpretationEntry> Find(OwnerScope owner, string entryId, CancellationToken cancellationToken)
+        public Task<InterpretationEntry?> Find(OwnerScope owner, string entryId, CancellationToken cancellationToken)
         {
             ReasoningGuard.NotNull(owner, nameof(owner));
             ReasoningGuard.NotBlank(entryId, nameof(entryId));
@@ -56,7 +55,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         }
 
         /// <inheritdoc/>
-        public Task<InterpretationEntry> FindByQuery(OwnerScope owner, string queryKey, string model, CancellationToken cancellationToken)
+        public Task<InterpretationEntry?> FindByQuery(OwnerScope owner, string queryKey, string model, CancellationToken cancellationToken)
         {
             ReasoningGuard.NotNull(owner, nameof(owner));
             ReasoningGuard.NotBlank(queryKey, nameof(queryKey));
@@ -64,19 +63,19 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             cancellationToken.ThrowIfCancellationRequested();
             lock (gate)
             {
-                if (byOwner.TryGetValue(owner.OwnerId, out List<InterpretationEntry> list))
+                if (byOwner.TryGetValue(owner.OwnerId, out List<InterpretationEntry>? list))
                 {
                     foreach (InterpretationEntry entry in list)
                     {
                         if (string.Equals(entry.QueryKey, queryKey, StringComparison.Ordinal)
                             && string.Equals(entry.Provenance.Model, model, StringComparison.Ordinal))
                         {
-                            return Task.FromResult(entry);
+                            return Task.FromResult<InterpretationEntry?>(entry);
                         }
                     }
                 }
 
-                return Task.FromResult<InterpretationEntry>(null);
+                return Task.FromResult<InterpretationEntry?>(null);
             }
         }
 
@@ -97,7 +96,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             cancellationToken.ThrowIfCancellationRequested();
             lock (gate)
             {
-                if (!byOwner.TryGetValue(owner.OwnerId, out List<InterpretationEntry> list))
+                if (!byOwner.TryGetValue(owner.OwnerId, out List<InterpretationEntry>? list))
                 {
                     return Task.FromResult(new InterpretationPage(new List<InterpretationEntry>(), 0));
                 }
@@ -115,7 +114,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             cancellationToken.ThrowIfCancellationRequested();
             lock (gate)
             {
-                InterpretationEntry stored = FindLocked(entry.Owner, entry.Id, out int index);
+                InterpretationEntry? stored = FindLocked(entry.Owner, entry.Id, out int index);
                 if (stored == null)
                 {
                     throw new InvalidOperationException("No entry '" + entry.Id + "' exists for this owner.");
@@ -131,10 +130,10 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
             }
         }
 
-        private InterpretationEntry FindLocked(OwnerScope owner, string entryId, out int index)
+        private InterpretationEntry? FindLocked(OwnerScope owner, string entryId, out int index)
         {
             index = -1;
-            if (!ownerById.TryGetValue(entryId, out string ownerId) || !string.Equals(ownerId, owner.OwnerId, StringComparison.Ordinal))
+            if (!ownerById.TryGetValue(entryId, out string? ownerId) || !string.Equals(ownerId, owner.OwnerId, StringComparison.Ordinal))
             {
                 return null;
             }

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/ngram/EdgeNGramTokenFilter.java
 // and tantivy src/tokenizer/ngram_tokenizer.rs (prefix_only). Translated from Java and Rust to C#.
 
@@ -15,6 +16,12 @@ namespace AnointedAutomation.Search.Analysis
         private readonly int _maxGram;
         private readonly bool _preserveOriginal;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="EdgeNGramTokenFilter"/> class.
+        /// </summary>
+        /// <param name="minGram">The min gram.</param>
+        /// <param name="maxGram">The max gram.</param>
+        /// <param name="preserveOriginal">The preserve original.</param>
         public EdgeNGramTokenFilter(int minGram, int maxGram, bool preserveOriginal)
         {
             if (minGram < 1)
@@ -30,6 +37,7 @@ namespace AnointedAutomation.Search.Analysis
             _preserveOriginal = preserveOriginal;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

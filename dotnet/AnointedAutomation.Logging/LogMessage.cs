@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-06-12 11:23:55 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 // Edited 2026-10-28: UTC timestamps, caller file:line, exception overloads, isolated LogAdded subscribers, long ids.
 // Edited 2026-11-12: Debug/Trace, structured properties, scopes, categories, LogStoreCapture, pre-subscription buffer.
@@ -206,7 +207,8 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>The file stem, or null.</returns>
         internal static string? FileStem(string? file)
         {
-            if (string.IsNullOrEmpty(file))
+            // An explicit null check (not IsNullOrEmpty) so net472, which has no NotNullWhen on it, sees file as non-null below.
+            if (file == null || file.Length == 0)
             {
                 return null;
             }
@@ -618,7 +620,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="logMessage">The log message associated with this event; must not be null.</param>
         public LogMessageEventArgs(LogMessage logMessage)
         {
-            ArgumentNullException.ThrowIfNull(logMessage);
+            if (logMessage == null)
+            {
+                throw new ArgumentNullException(nameof(logMessage));
+            }
             log = logMessage;
         }
 

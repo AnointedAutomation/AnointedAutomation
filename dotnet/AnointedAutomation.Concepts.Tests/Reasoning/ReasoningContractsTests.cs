@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
 using AnointedAutomation.Concepts.Epistemics;
@@ -61,8 +60,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         public void ConceptRef_RejectsMissingParts()
         {
             Assert.Throws<System.ArgumentException>(() => new ConceptRef(" ", "id"));
-            Assert.Throws<System.ArgumentException>(() => new ConceptRef("kind", null));
-            Assert.Throws<System.ArgumentNullException>(() => ConceptRef.Of((MoralConcept)null));
+            Assert.Throws<System.ArgumentException>(() => { new ConceptRef("kind", NullArgument.Of<string>()); });
+            Assert.Throws<System.ArgumentNullException>(() => ConceptRef.Of(NullArgument.Of<MoralConcept>()));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => ConceptRef.Of((SinId)999999));
         }
 
@@ -71,8 +70,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         {
             ConceptRef sin = ConceptRef.Of(SinId.Abortion);
 
-            Assert.Throws<System.ArgumentNullException>(() => new Assertion(null, RelationKind.Violates, sin));
-            Assert.Throws<System.ArgumentNullException>(() => new Assertion(sin, RelationKind.Violates, null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Assertion(NullArgument.Of<ConceptRef>(), RelationKind.Violates, sin); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Assertion(sin, RelationKind.Violates, NullArgument.Of<ConceptRef>()); });
             Assert.Throws<System.ArgumentOutOfRangeException>(() => new Assertion(sin, RelationKind.None, sin));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => new Assertion(sin, (RelationKind)42, sin));
             Assert.Equal(AbortionViolatesJustice(), AbortionViolatesJustice());
@@ -86,9 +85,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             context.Add(new Circumstance("Ignorance"));
 
             Assert.Single(query.Context);
-            Assert.Throws<System.ArgumentNullException>(() => new Query(null, new List<Circumstance>()));
-            Assert.Throws<System.ArgumentNullException>(() => new Query(AbortionViolatesJustice(), null));
-            Assert.Throws<System.ArgumentException>(() => new Query(AbortionViolatesJustice(), new List<Circumstance> { null }));
+            Assert.Throws<System.ArgumentNullException>(() => { new Query(NullArgument.Of<Assertion>(), new List<Circumstance>()); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Query(AbortionViolatesJustice(), NullArgument.Of<IReadOnlyList<Circumstance>>()); });
+            Assert.Throws<System.ArgumentException>(() => new Query(AbortionViolatesJustice(), new List<Circumstance> { NullArgument.Of<Circumstance>() }));
         }
 
         [Fact]
@@ -99,9 +98,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             List<Assertion> facts = new List<Assertion>();
 
             Assert.Equal("Why.", new Justification(steps, scripture, facts, "Why.").Explanation);
-            Assert.Throws<System.ArgumentNullException>(() => new Justification(null, scripture, facts, "Why."));
-            Assert.Throws<System.ArgumentNullException>(() => new Justification(steps, null, facts, "Why."));
-            Assert.Throws<System.ArgumentNullException>(() => new Justification(steps, scripture, null, "Why."));
+            Assert.Throws<System.ArgumentNullException>(() => { new Justification(NullArgument.Of<IReadOnlyList<ProofStep>>(), scripture, facts, "Why."); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Justification(steps, NullArgument.Of<IReadOnlyList<ScriptureReference>>(), facts, "Why."); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Justification(steps, scripture, NullArgument.Of<IReadOnlyList<Assertion>>(), "Why."); });
             Assert.Throws<System.ArgumentException>(() => new Justification(steps, scripture, facts, " "));
         }
 
@@ -117,7 +116,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new Provenance(AnswerSource.Language, "m", Now, VerificationStatus.Unknown, "r"));
             Assert.Throws<System.ArgumentException>(
-                () => new Provenance(AnswerSource.Language, "m", Now, VerificationStatus.Rejected, null));
+                () => new Provenance(AnswerSource.Language, "m", Now, VerificationStatus.Rejected, NullArgument.Of<string>()));
         }
 
         [Fact]
@@ -127,7 +126,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
 
             Assert.Equal(TruthValue.Unknown, answer.Truth);
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(null, TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
+                () => new Answer(NullArgument.Of<Query>(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new Answer(AnyQuery(), (TruthValue)9, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentOutOfRangeException>(
@@ -135,11 +134,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new Answer(AnyQuery(), TruthValue.True, double.NaN, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, null, AnyJustification(), AnyProvenance()));
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, NullArgument.Of<IReadOnlyList<ConceptRef>>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), null, AnyProvenance()));
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), NullArgument.Of<Justification>(), AnyProvenance()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), null));
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), NullArgument.Of<Provenance>()));
         }
 
         [Fact]

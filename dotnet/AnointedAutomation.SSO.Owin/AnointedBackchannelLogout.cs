@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.Owin;
-using Microsoft.Owin.Logging;
 using Owin;
 using System;
 using System.Collections.Generic;
@@ -18,13 +19,11 @@ namespace AnointedAutomation.SSO.Owin
         private const string FormContentType = "application/x-www-form-urlencoded";
         private readonly AnointedLogoutTokenValidator _validator;
         private readonly IAnointedLogoutReplayStore _replayStore;
-        private readonly ILogger _logger;
 
         /// <summary>Creates the handler.</summary>
         /// <param name="validator">The Logout Token validator.</param>
         /// <param name="replayStore">Where processed jti values are remembered.</param>
-        /// <param name="logger">The logger.</param>
-        public AnointedBackchannelLogoutHandler(AnointedLogoutTokenValidator validator, IAnointedLogoutReplayStore replayStore, ILogger logger)
+        public AnointedBackchannelLogoutHandler(AnointedLogoutTokenValidator validator, IAnointedLogoutReplayStore replayStore)
         {
             if (validator == null)
             {
@@ -34,13 +33,8 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new ArgumentNullException(nameof(replayStore));
             }
-            if (logger == null)
-            {
-                throw new ArgumentNullException(nameof(logger));
-            }
             _validator = validator;
             _replayStore = replayStore;
-            _logger = logger;
         }
 
         /// <summary>The validator, for callers that want to validate a token themselves.</summary>
@@ -68,7 +62,7 @@ namespace AnointedAutomation.SSO.Owin
             string contentType = context.Request.ContentType;
             if (contentType == null || !contentType.StartsWith(FormContentType, StringComparison.OrdinalIgnoreCase))
             {
-                _logger.WriteInformation("Anointed back-channel logout rejected: the request is not a form post.");
+                LogMessage.Info("Anointed back-channel logout rejected: the request is not a form post.");
                 context.Response.StatusCode = 400;
                 return;
             }
@@ -76,7 +70,7 @@ namespace AnointedAutomation.SSO.Owin
             IList<string> values = form.GetValues(AnointedAutomationDefaults.LogoutTokenFormField);
             if (values == null || values.Count != 1 || string.IsNullOrWhiteSpace(values[0]))
             {
-                _logger.WriteInformation("Anointed back-channel logout rejected: logout_token is missing or repeated.");
+                LogMessage.Info("Anointed back-channel logout rejected: logout_token is missing or repeated.");
                 context.Response.StatusCode = 400;
                 return;
             }
@@ -88,23 +82,22 @@ namespace AnointedAutomation.SSO.Owin
             }
             catch (Exception ex)
             {
-                _logger.WriteError("Anointed back-channel logout could not be validated (provider keys unavailable); answering 500 so it is retried.", ex);
+                LogMessage.Error("Anointed back-channel logout could not be validated (provider keys unavailable); answering 500 so it is retried.", ex);
                 context.Response.StatusCode = 500;
                 return;
             }
-            if (!result.IsValid)
+            AnointedLogout? logout = result.Logout;
+            if (logout == null)
             {
-                _logger.WriteWarning("Anointed back-channel logout rejected: " + result.Error);
+                LogMessage.Warning("Anointed back-channel logout rejected: " + result.Error);
                 context.Response.StatusCode = 400;
                 return;
             }
-
-            AnointedLogout logout = result.Logout;
             DateTimeOffset rememberUntil = logout.ExpiresAt + _validator.Options.ClockSkew;
             bool isNew = await _replayStore.TryAddAsync(logout.Jti, rememberUntil, context.Request.CallCancelled).ConfigureAwait(false);
             if (!isNew)
             {
-                _logger.WriteInformation("Anointed back-channel logout " + logout.Jti + " was already processed.");
+                LogMessage.Info("Anointed back-channel logout " + logout.Jti + " was already processed.");
                 context.Response.StatusCode = 200;
                 return;
             }
@@ -115,8 +108,8 @@ namespace AnointedAutomation.SSO.Owin
             }
             catch (Exception ex)
             {
+                LogMessage.Error("Anointed back-channel logout " + logout.Jti + " handler failed; answering 500 so it is retried.", ex);
                 await _replayStore.RemoveAsync(logout.Jti, context.Request.CallCancelled).ConfigureAwait(false);
-                _logger.WriteError("Anointed back-channel logout " + logout.Jti + " handler failed; answering 500 so it is retried.", ex);
                 context.Response.StatusCode = 500;
                 return;
             }

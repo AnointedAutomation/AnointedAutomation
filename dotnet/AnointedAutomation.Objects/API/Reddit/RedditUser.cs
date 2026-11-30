@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using Newtonsoft.Json;
@@ -17,11 +18,11 @@ namespace AnointedAutomation.Objects.Reddit
     {
         /// <summary>ID of the account; prepend <c>t2_</c> to get the fullname.</summary>
         [JsonProperty("id")]
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
         /// <summary>The account's username.</summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
         /// <summary>Creation time, epoch seconds (local server time).</summary>
         [JsonProperty("created")]
@@ -81,10 +82,10 @@ namespace AnointedAutomation.Objects.Reddit
 
         /// <summary>The user's avatar image URL.</summary>
         [JsonProperty("icon_img")]
-        public string IconImg { get; set; }
+        public string? IconImg { get; set; }
 
         /// <summary>The user's Snoovatar image URL, when one is set.</summary>
         [JsonProperty("snoovatar_img")]
-        public string SnoovatarImg { get; set; }
+        public string? SnoovatarImg { get; set; }
     }
 }

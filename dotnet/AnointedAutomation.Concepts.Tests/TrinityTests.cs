@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-10-03 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using Xunit;
 using AnointedAutomation.Concepts;
@@ -103,7 +102,7 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Constructor_RejectsNullReality()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Trinity(null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Trinity(NullArgument.Of<Reality>()); });
         }
     }
 }

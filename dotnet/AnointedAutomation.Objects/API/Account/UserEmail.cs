@@ -15,7 +15,7 @@ namespace AnointedAutomation.Objects.Account
         /// Gets or sets the email address. Stored lower-cased and trimmed.
         /// </summary>
         [DataMember]
-        public string Address { get; set; }
+        public string? Address { get; set; }
 
         /// <summary>
         /// Gets or sets whether ownership of the address has been proven.

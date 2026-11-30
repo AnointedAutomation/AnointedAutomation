@@ -141,3 +141,7 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 ## Moved to AnointedAutomation.Serialization (1.3.0)
 
 `JsonCasingConvention` and `UtcDateTimeJsonConverter` now live in `AnointedAutomation.Serialization.SystemTextJson`. The types in this package are thin delegating shims kept so existing code compiles unchanged; prefer the Serialization types (and `AnointedJson.ConfigureApi`) in new code.
+
+## Nullable reference types (2.0.0, breaking)
+
+The package is now compiled with nullable reference types enabled and builds with no warnings. `CustomFormFile` no longer accepts null: the constructor, the `Content` and `FileName` setters and `CopyTo` / `CopyToAsync` throw `ArgumentNullException` for null (a null `content` used to become an empty array; a null `Content` used to fail later with `NullReferenceException`). The parameterless constructor starts with an empty name and empty content. `GraphQlError.Path`, `GraphQlError.Extensions` and `GraphQlResult.FirstError` are annotated nullable, and `GraphQlEnvelope.Read` and the `mutationField` parameters accept null as before. Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.

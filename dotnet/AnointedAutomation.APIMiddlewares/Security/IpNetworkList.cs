@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -46,7 +47,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="entries">The configured entries.</param>
         /// <returns>The list.</returns>
         /// <exception cref="FormatException">Thrown when an entry is invalid.</exception>
-        public static IpNetworkList Parse(IEnumerable<string> entries)
+        public static IpNetworkList Parse(IEnumerable<string>? entries)
         {
             List<IpNetwork> parsed = new List<IpNetwork>();
             if (entries != null)
@@ -64,7 +65,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="address">The address.</param>
         /// <returns>The matching network, or null when none matches.</returns>
-        public IpNetwork FindMatch(IPAddress address)
+        public IpNetwork? FindMatch(IPAddress? address)
         {
             for (int i = 0; i < _networks.Length; i++)
             {
@@ -81,7 +82,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="address">The address.</param>
         /// <returns>True when one does.</returns>
-        public bool Contains(IPAddress address)
+        public bool Contains(IPAddress? address)
         {
             return FindMatch(address) != null;
         }

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -64,7 +65,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the provider's refund ID.
         /// </summary>
         [DataMember]
-        public string ProviderRefundId
+        public string? ProviderRefundId
         {
             get; set;
         }
@@ -73,7 +74,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the original payment intent/transaction ID.
         /// </summary>
         [DataMember]
-        public string PaymentIntentId
+        public string? PaymentIntentId
         {
             get; set;
         }
@@ -82,7 +83,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the provider's original charge/payment ID.
         /// </summary>
         [DataMember]
-        public string ProviderChargeId
+        public string? ProviderChargeId
         {
             get; set;
         }
@@ -100,7 +101,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the currency code.
         /// </summary>
         [DataMember]
-        public string Currency
+        public string? Currency
         {
             get; set;
         }
@@ -119,7 +120,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Common values: duplicate, fraudulent, requested_by_customer, etc.
         /// </summary>
         [DataMember]
-        public string Reason
+        public string? Reason
         {
             get; set;
         }
@@ -128,7 +129,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the detailed reason description.
         /// </summary>
         [DataMember]
-        public string Description
+        public string? Description
         {
             get; set;
         }
@@ -137,7 +138,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the receipt number for the refund.
         /// </summary>
         [DataMember]
-        public string ReceiptNumber
+        public string? ReceiptNumber
         {
             get; set;
         }
@@ -146,7 +147,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets custom metadata as JSON string.
         /// </summary>
         [DataMember]
-        public string Metadata
+        public string? Metadata
         {
             get; set;
         }
@@ -155,7 +156,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the failure reason if refund failed.
         /// </summary>
         [DataMember]
-        public string FailureReason
+        public string? FailureReason
         {
             get; set;
         }

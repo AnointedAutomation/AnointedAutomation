@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Http;
@@ -17,7 +18,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="prefixes">Prefixes such as "/health"; each must start with "/". Matching is by path segment, case-insensitive.</param>
         /// <exception cref="ArgumentException">Thrown when a prefix does not start with "/".</exception>
-        public PathExemptions(IEnumerable<string> prefixes)
+        public PathExemptions(IEnumerable<string>? prefixes)
         {
             List<PathString> list = new List<PathString>();
             if (prefixes != null)

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-05-28 10:42:10 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-05-28 10:42:10
 //Stewarded by Alexander Fields
 
@@ -25,7 +26,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="virtue">The Biblical virtue (or its absence) that drives the deed.</param>
         /// <param name="reference">The Scripture the deed answers to.</param>
         /// <param name="exhortation">The call the Scripture leaves us with.</param>
-        public LoveAction(bool acts, string deed, string virtue, string reference, string exhortation)
+        public LoveAction(bool acts, string deed, string virtue, string reference, string? exhortation)
         {
             this.acts = acts;
             Deed = deed;
@@ -45,7 +46,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets what love does.
         /// </summary>
-        public string Deed
+        public string? Deed
         {
             get; set;
         }
@@ -53,7 +54,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the call the Scripture leaves us with (for example, "Go and do likewise.").
         /// </summary>
-        public string Exhortation
+        public string? Exhortation
         {
             get; set;
         }
@@ -61,7 +62,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the Scripture the deed answers to.
         /// </summary>
-        public string Reference
+        public string? Reference
         {
             get; set;
         }
@@ -70,7 +71,7 @@ namespace AnointedAutomation.Concepts
         /// Gets or sets the Biblical virtue (or, for loveless responses, the vice) that drives the
         /// deed.
         /// </summary>
-        public string Virtue
+        public string? Virtue
         {
             get; set;
         }

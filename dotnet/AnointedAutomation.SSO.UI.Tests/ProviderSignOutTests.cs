@@ -28,7 +28,7 @@ namespace AnointedAutomation.SSO.UI.Tests
     {
         private const string EndSession = "https://idp.example/connect/logout";
 
-        private static async Task<IHost> StartAsync(string endSessionEndpoint, bool signOutOfProvider)
+        private static async Task<IHost> StartAsync(string? endSessionEndpoint, bool signOutOfProvider)
         {
             return await new HostBuilder()
                 .ConfigureWebHost(web => web
@@ -104,6 +104,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             HttpResponseMessage response = await client.SendAsync(request);
 
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
             Assert.StartsWith(EndSession + "?", response.Headers.Location.ToString(), StringComparison.Ordinal);
             Assert.Contains("post_logout_redirect_uri=", response.Headers.Location.ToString());
             Assert.Contains("expires=Thu, 01 Jan 1970", string.Join(",", response.Headers.GetValues("Set-Cookie")));
@@ -118,6 +119,7 @@ namespace AnointedAutomation.SSO.UI.Tests
 
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.Null(response.Headers.Location);
+            Assert.NotNull(response.Headers.CacheControl);
             Assert.True(response.Headers.CacheControl.NoStore);
             Assert.Contains("expires=Thu, 01 Jan 1970", string.Join(",", response.Headers.GetValues("Set-Cookie")));
             JsonElement body = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -11,23 +12,23 @@ namespace AnointedAutomation.Objects.Billing
     /// </summary>
     public class PayeeInfo
     {
-        [DataMember(Name = "client_id")]
         /// <summary>
         /// Gets or sets the client identifier.
         /// </summary>
-        public string ClientId;
+        [DataMember(Name = "client_id")]
+        public string? ClientId;
 
-        [DataMember(Name = "email_address")]
         /// <summary>
         /// Gets or sets the payee's email address.
         /// </summary>
-        public string Email;
+        [DataMember(Name = "email_address")]
+        public string? Email;
 
-        [DataMember(Name = "merchant_id")]
         /// <summary>
         /// Gets or sets the merchant identifier.
         /// </summary>
-        public string MerchantId;
+        [DataMember(Name = "merchant_id")]
+        public string? MerchantId;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="PayeeInfo"/> class.

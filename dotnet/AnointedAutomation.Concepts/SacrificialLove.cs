@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-05-28 11:08:54 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-05-28 12:05:18
 //Stewarded by Alexander Fields
 
@@ -32,7 +33,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="lover">The one who loves.</param>
         /// <param name="beloved">The one (or thing) who is loved.</param>
-        public SacrificialLove(string lover, string beloved) : base(lover, beloved)
+        public SacrificialLove(string? lover, string? beloved) : base(lover, beloved)
         {
         }
 

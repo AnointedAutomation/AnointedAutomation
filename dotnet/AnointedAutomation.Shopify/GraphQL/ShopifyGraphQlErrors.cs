@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Readers over a Shopify Admin GraphQL answer's failure channels: top-level "errors" (THROTTLED, ACCESS_DENIED, a bad
 // query; Shopify answers those with HTTP 200 and no data) and a mutation payload's "userErrors". Only messages and
@@ -27,7 +28,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             @"\{\s*([A-Za-z_][A-Za-z0-9_]*)", RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
 
         /// <summary>The operation name of a document ("query OrdersPage" = OrdersPage), else its first field.</summary>
-        public static string OperationName(string query)
+        public static string OperationName(string? query)
         {
             if (string.IsNullOrWhiteSpace(query))
             {
@@ -43,7 +44,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>The top-level errors as "CODE: message; ..." (capped), or null when there are none.</summary>
-        public static string Describe(JsonElement root)
+        public static string? Describe(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("errors", out JsonElement errors))
             {
@@ -51,7 +52,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
             if (errors.ValueKind == JsonValueKind.String)
             {
-                string text = errors.GetString();
+                string? text = errors.GetString();
                 return string.IsNullOrWhiteSpace(text) ? null : Cap(text);
             }
             if (errors.ValueKind != JsonValueKind.Array || errors.GetArrayLength() == 0)
@@ -65,9 +66,9 @@ namespace AnointedAutomation.Shopify.GraphQL
                 {
                     continue;
                 }
-                string message = e.TryGetProperty("message", out JsonElement m) && m.ValueKind == JsonValueKind.String
-                    && !string.IsNullOrEmpty(m.GetString()) ? m.GetString() : "error";
-                string code = ErrorCode(e);
+                string? raw = e.TryGetProperty("message", out JsonElement m) && m.ValueKind == JsonValueKind.String ? m.GetString() : null;
+                string message = string.IsNullOrEmpty(raw) ? "error" : raw;
+                string? code = ErrorCode(e);
                 parts.Add(string.IsNullOrEmpty(code) ? message : code + ": " + message);
             }
             return Cap(parts.Count == 0 ? "errors" : string.Join("; ", parts));
@@ -110,7 +111,11 @@ namespace AnointedAutomation.Shopify.GraphQL
                 if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty("message", out JsonElement m)
                     && m.ValueKind == JsonValueKind.String)
                 {
-                    messages.Add(m.GetString());
+                    string? text = m.GetString();
+                    if (text != null)
+                    {
+                        messages.Add(text);
+                    }
                 }
             }
             return messages;
@@ -131,9 +136,9 @@ namespace AnointedAutomation.Shopify.GraphQL
 
         /// <summary>Why the mutation did not run, or null when it ran: top-level errors first, then the first userError,
         /// then a missing data.&lt;field&gt; payload.</summary>
-        public static string FirstMutationError(JsonElement root, string mutationField)
+        public static string? FirstMutationError(JsonElement root, string mutationField)
         {
-            string top = Describe(root);
+            string? top = Describe(root);
             if (top != null)
             {
                 return top;
@@ -146,7 +151,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             return TryGetPayload(root, mutationField, out _) ? null : "no " + mutationField + " result returned";
         }
 
-        private static string ErrorCode(JsonElement e) =>
+        private static string? ErrorCode(JsonElement e) =>
             e.ValueKind == JsonValueKind.Object
             && e.TryGetProperty("extensions", out JsonElement ext) && ext.ValueKind == JsonValueKind.Object
             && ext.TryGetProperty("code", out JsonElement c) && c.ValueKind == JsonValueKind.String

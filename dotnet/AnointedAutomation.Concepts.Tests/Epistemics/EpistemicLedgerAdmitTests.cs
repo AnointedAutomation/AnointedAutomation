@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-02 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
 using Xunit;
@@ -100,9 +99,9 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         {
             EpistemicLedger ledger = EmptyLedger();
 
-            Assert.Throws<System.ArgumentNullException>(() => ledger.Admit(null));
-            Assert.Throws<System.ArgumentNullException>(() => ledger.ClaimsAbout(null));
-            Assert.Throws<System.ArgumentException>(() => ledger.ClaimsFrom(null));
+            Assert.Throws<System.ArgumentNullException>(() => { ledger.Admit(NullArgument.Of<TheologicalClaim>()); });
+            Assert.Throws<System.ArgumentNullException>(() => { ledger.ClaimsAbout(NullArgument.Of<Proposition>()); });
+            Assert.Throws<System.ArgumentException>(() => { ledger.ClaimsFrom(NullArgument.Of<string>()); });
         }
     }
 }

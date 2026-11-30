@@ -1,45 +1,47 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify fulfillment origin address.</summary>
 public class FulfillmentOriginAddress
 {
     /// <summary>
     /// The street address of the fulfillment location.
     /// </summary>
     [JsonProperty("address1")]
-    public string Address1 { get; set; }
+    public string? Address1 { get; set; }
 
     /// <summary>
     /// The second line of the address. Typically the number of the apartment, suite, or unit.
     /// </summary>
     [JsonProperty("address2")]
-    public string Address2 { get; set; }
+    public string? Address2 { get; set; }
 
     /// <summary>
     /// The city of the fulfillment location.
     /// </summary>
     [JsonProperty("city")]
-    public string City { get; set; }
+    public string? City { get; set; }
 
     /// <summary>
     /// (Required) The two-letter country code (ISO 3166-1 alpha-2 format) of the fulfillment location.
     /// </summary>
     [JsonProperty("country_code")]
-    public string CountryCode { get; set; }
+    public string? CountryCode { get; set; }
 
     /// <summary>
     /// The province of the fulfillment location.
     /// </summary>
     [JsonProperty("province_code")]
-    public string ProvinceCode { get; set; }
+    public string? ProvinceCode { get; set; }
 
     /// <summary>
     /// The zip code of the fulfillment location.
     /// </summary>
     [JsonProperty("zip")]
-    public string Zip { get; set; }
+    public string? Zip { get; set; }
 }

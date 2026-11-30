@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Net.Http;
 using Microsoft.AspNetCore.Builder;
@@ -23,6 +24,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The services.</returns>
         public static IServiceCollection AddCountryBlock(this IServiceCollection services, IConfiguration section)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(section);
             services.Configure<CountryBlockOptions>(section);
             return AddCore(services);
         }
@@ -35,6 +38,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The services.</returns>
         public static IServiceCollection AddCountryBlock(this IServiceCollection services, Action<CountryBlockOptions> configure)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
             services.Configure(configure);
             return AddCore(services);
         }
@@ -46,11 +51,12 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The builder.</returns>
         public static IApplicationBuilder UseCountryBlock(this IApplicationBuilder app)
         {
+            ArgumentNullException.ThrowIfNull(app);
             CountryBlockOptions options = app.ApplicationServices.GetRequiredService<IOptions<CountryBlockOptions>>().Value;
             options.Validate();
             // When the IP allowlist is registered its refreshed Cloudflare list decides which peers are Cloudflare;
             // otherwise the ranges shipped with the package do.
-            IpAllowlistState allowlist = app.ApplicationServices.GetService<IpAllowlistState>();
+            IpAllowlistState? allowlist = app.ApplicationServices.GetService<IpAllowlistState>();
             Func<IpNetworkList> cloudflareEdge = allowlist == null
                 ? () => ClientIpResolver.CloudflareEdge
                 : () => allowlist.CloudflareEdge;

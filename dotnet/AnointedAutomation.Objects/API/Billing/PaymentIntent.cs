@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -67,7 +68,7 @@ namespace AnointedAutomation.Objects.Billing
         /// For example, Stripe's pi_xxx, PayPal's order ID, etc.
         /// </summary>
         [DataMember]
-        public string ProviderPaymentId
+        public string? ProviderPaymentId
         {
             get; set;
         }
@@ -104,7 +105,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the three-letter ISO currency code (e.g., "USD", "EUR", "GBP").
         /// </summary>
         [DataMember]
-        public string Currency
+        public string? Currency
         {
             get; set;
         }
@@ -122,7 +123,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer ID from the payment provider.
         /// </summary>
         [DataMember]
-        public string CustomerId
+        public string? CustomerId
         {
             get; set;
         }
@@ -131,7 +132,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the payment method ID used.
         /// </summary>
         [DataMember]
-        public string PaymentMethodId
+        public string? PaymentMethodId
         {
             get; set;
         }
@@ -140,7 +141,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the description of the payment.
         /// </summary>
         [DataMember]
-        public string Description
+        public string? Description
         {
             get; set;
         }
@@ -149,7 +150,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the client secret for frontend confirmation (Stripe, Checkout.com).
         /// </summary>
         [DataMember]
-        public string ClientSecret
+        public string? ClientSecret
         {
             get; set;
         }
@@ -167,7 +168,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets custom metadata as JSON string.
         /// </summary>
         [DataMember]
-        public string Metadata
+        public string? Metadata
         {
             get; set;
         }
@@ -176,7 +177,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the receipt email address.
         /// </summary>
         [DataMember]
-        public string ReceiptEmail
+        public string? ReceiptEmail
         {
             get; set;
         }
@@ -185,7 +186,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the statement descriptor that appears on customer's statement.
         /// </summary>
         [DataMember]
-        public string StatementDescriptor
+        public string? StatementDescriptor
         {
             get; set;
         }
@@ -212,7 +213,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the error message if payment failed.
         /// </summary>
         [DataMember]
-        public string ErrorMessage
+        public string? ErrorMessage
         {
             get; set;
         }
@@ -221,7 +222,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the error code from the provider.
         /// </summary>
         [DataMember]
-        public string ErrorCode
+        public string? ErrorCode
         {
             get; set;
         }

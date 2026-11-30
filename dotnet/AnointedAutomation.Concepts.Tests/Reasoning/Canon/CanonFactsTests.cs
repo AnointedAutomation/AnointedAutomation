@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -95,8 +94,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         [Fact]
         public void With_Null_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => CanonFacts.Canon.With(null));
-            Assert.Throws<ArgumentNullException>(() => CanonFacts.Canon.With(new CanonFact[] { null }));
+            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Canon.With(NullArgument.Of<IEnumerable<CanonFact>>()); });
+            Assert.Throws<ArgumentNullException>(() => CanonFacts.Canon.With(new CanonFact[] { NullArgument.Of<CanonFact>() }));
         }
 
         [Fact]
@@ -104,8 +103,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         {
             var assertion = new Assertion(CanonKit.Compassion, RelationKind.Upholds, CanonKit.Love);
             Assert.Throws<ArgumentException>(() => new CanonFact(assertion, new ScriptureReference[0]));
-            Assert.Throws<ArgumentNullException>(() => new CanonFact(null, new[] { new ScriptureReference(BibleBook.Luke, 6, 36, 0) }));
-            Assert.Throws<ArgumentNullException>(() => new CanonFact(assertion, null));
+            Assert.Throws<ArgumentNullException>(() => new CanonFact(NullArgument.Of<Assertion>(), new[] { new ScriptureReference(BibleBook.Luke, 6, 36, 0) }));
+            Assert.Throws<ArgumentNullException>(() => { new CanonFact(assertion, NullArgument.Of<IReadOnlyList<ScriptureReference>>()); });
         }
 
         [Fact]
@@ -114,7 +113,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
             Assert.Equal(new ConceptRef(CanonFacts.CategoryKind, "Speech"), CanonFacts.Category(SinCategory.Speech));
             Assert.Equal(new ConceptRef(CanonFacts.CoarseSinKind, "Murder"), CanonFacts.CoarseSin(AnointedAutomation.Enums.Sin.Murder));
             Assert.Throws<ArgumentOutOfRangeException>(() => CanonFacts.Category((SinCategory)999));
-            Assert.Throws<ArgumentNullException>(() => CanonFacts.Attribute(null));
+            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Attribute(NullArgument.Of<DivineAttribute>()); });
         }
 
         [Theory]

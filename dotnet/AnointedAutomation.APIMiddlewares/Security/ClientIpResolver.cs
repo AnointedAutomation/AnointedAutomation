@@ -1,5 +1,7 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
 using AnointedAutomation.APIMiddleware.Utility;
@@ -29,7 +31,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="trustedProxies">The trusted proxies.</param>
         /// <param name="honorCfConnectingIp">Whether CF-Connecting-IP may be used.</param>
         /// <returns>The client IP, or null when the request has no peer address.</returns>
-        public static IPAddress Resolve(HttpContext context, IpNetworkList trustedProxies, bool honorCfConnectingIp)
+        public static IPAddress? Resolve(HttpContext context, IpNetworkList? trustedProxies, bool honorCfConnectingIp)
         {
             return Resolve(context, trustedProxies, honorCfConnectingIp, CloudflareEdge);
         }
@@ -46,7 +48,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="cloudflareRanges">The Cloudflare edge ranges (for example a refreshed list).</param>
         /// <returns>The client IP, or null when the request has no peer address.</returns>
         /// <exception cref="ArgumentNullException">Thrown when CF-Connecting-IP is honored and <paramref name="cloudflareRanges"/> is null.</exception>
-        public static IPAddress Resolve(HttpContext context, IpNetworkList trustedProxies, bool honorCfConnectingIp, IpNetworkList cloudflareRanges)
+        public static IPAddress? Resolve(HttpContext context, IpNetworkList? trustedProxies, bool honorCfConnectingIp, IpNetworkList? cloudflareRanges)
         {
             return Resolve(context, trustedProxies, honorCfConnectingIp, cloudflareRanges, ClientIpHeaderSetting.Current);
         }
@@ -64,8 +66,9 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="clientIpHeader">The header the host's edge overwrites with the client address, or null.</param>
         /// <returns>The client IP, or null when the request has no usable address.</returns>
         /// <exception cref="ArgumentNullException">Thrown when CF-Connecting-IP is honored and <paramref name="cloudflareRanges"/> is null.</exception>
-        public static IPAddress Resolve(HttpContext context, IpNetworkList trustedProxies, bool honorCfConnectingIp, IpNetworkList cloudflareRanges, string clientIpHeader)
+        public static IPAddress? Resolve(HttpContext context, IpNetworkList? trustedProxies, bool honorCfConnectingIp, IpNetworkList? cloudflareRanges, string? clientIpHeader)
         {
+            ArgumentNullException.ThrowIfNull(context);
             if (!string.IsNullOrWhiteSpace(clientIpHeader))
             {
                 return ResolveFromHeader(context, clientIpHeader.Trim());
@@ -74,15 +77,15 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 throw new ArgumentNullException(nameof(cloudflareRanges));
             }
-            IPAddress peer = context.Connection.RemoteIpAddress;
+            IPAddress? peer = context.Connection.RemoteIpAddress;
             if (peer == null || trustedProxies == null || !trustedProxies.Contains(peer))
             {
                 return peer;
             }
-            if (honorCfConnectingIp && cloudflareRanges.Contains(peer))
+            if (honorCfConnectingIp && cloudflareRanges != null && cloudflareRanges.Contains(peer))
             {
                 string cf = context.Request.Headers["CF-Connecting-IP"].ToString();
-                IPAddress cfAddress;
+                IPAddress? cfAddress;
                 if (TryParseEntry(cf, out cfAddress))
                 {
                     return cfAddress;
@@ -94,10 +97,10 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return peer;
             }
             string[] entries = forwarded.Split(',');
-            IPAddress leftMost = null;
+            IPAddress? leftMost = null;
             for (int i = entries.Length - 1; i >= 0; i--)
             {
-                IPAddress parsed;
+                IPAddress? parsed;
                 if (!TryParseEntry(entries[i], out parsed))
                 {
                     // A garbled hop cannot be trusted past; stop at the last good address we know of.
@@ -121,7 +124,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="context">The request.</param>
         /// <param name="headerName">The header name.</param>
         /// <returns>The client IP, the socket peer when the header is unusable, or null when there is neither.</returns>
-        internal static IPAddress ResolveFromHeader(HttpContext context, string headerName)
+        internal static IPAddress? ResolveFromHeader(HttpContext context, string headerName)
         {
             string problem;
             string raw = context.Request.Headers[headerName].ToString();
@@ -129,7 +132,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 problem = "is missing";
             }
-            else if (TryParseSingleAddress(raw, out IPAddress parsed))
+            else if (TryParseSingleAddress(raw, out IPAddress? parsed))
             {
                 return Normalize(parsed);
             }
@@ -137,7 +140,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 problem = "is not a single IP address";
             }
-            IPAddress peer = Normalize(context.Connection.RemoteIpAddress);
+            IPAddress? peer = Normalize(context.Connection.RemoteIpAddress);
             if (HeaderProblemThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
             {
                 IPBlacklistMiddleware.AddLog(
@@ -156,7 +159,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="address">The address, or null.</param>
         /// <returns>The canonical address, or null.</returns>
-        internal static IPAddress Normalize(IPAddress address)
+        internal static IPAddress? Normalize(IPAddress? address)
         {
             if (address == null)
             {
@@ -177,7 +180,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// Parses one address, with an optional port or brackets, and nothing looser: a dotted IPv4 must have four
         /// parts (so "1" or "127.1" are rejected) and a list is rejected.
         /// </summary>
-        private static bool TryParseSingleAddress(string text, out IPAddress address)
+        private static bool TryParseSingleAddress(string text, [NotNullWhen(true)] out IPAddress? address)
         {
             if (!TryParseEntry(text, out address))
             {
@@ -202,9 +205,10 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="context">The request.</param>
         /// <param name="trustedProxies">The trusted proxies.</param>
         /// <returns>True when the peer is trusted.</returns>
-        public static bool IsPeerTrusted(HttpContext context, IpNetworkList trustedProxies)
+        public static bool IsPeerTrusted(HttpContext context, IpNetworkList? trustedProxies)
         {
-            IPAddress peer = context.Connection.RemoteIpAddress;
+            ArgumentNullException.ThrowIfNull(context);
+            IPAddress? peer = context.Connection.RemoteIpAddress;
             return peer != null && trustedProxies != null && trustedProxies.Contains(peer);
         }
 
@@ -218,14 +222,12 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="cloudflareRanges">The Cloudflare edge ranges (for example a refreshed list).</param>
         /// <returns>True when the peer is a trusted Cloudflare edge.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="cloudflareRanges"/> is null.</exception>
-        public static bool IsPeerCloudflare(HttpContext context, IpNetworkList trustedProxies, IpNetworkList cloudflareRanges)
+        public static bool IsPeerCloudflare(HttpContext context, IpNetworkList? trustedProxies, IpNetworkList cloudflareRanges)
         {
-            if (cloudflareRanges == null)
-            {
-                throw new ArgumentNullException(nameof(cloudflareRanges));
-            }
-            IPAddress peer = context.Connection.RemoteIpAddress;
-            return IsPeerTrusted(context, trustedProxies) && cloudflareRanges.Contains(peer);
+            ArgumentNullException.ThrowIfNull(context);
+            ArgumentNullException.ThrowIfNull(cloudflareRanges);
+            IPAddress? peer = context.Connection.RemoteIpAddress;
+            return peer != null && IsPeerTrusted(context, trustedProxies) && cloudflareRanges.Contains(peer);
         }
 
         /// <summary>
@@ -234,7 +236,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="text">The entry.</param>
         /// <param name="address">The parsed address.</param>
         /// <returns>True when parsed.</returns>
-        internal static bool TryParseEntry(string text, out IPAddress address)
+        internal static bool TryParseEntry(string? text, [NotNullWhen(true)] out IPAddress? address)
         {
             address = null;
             if (string.IsNullOrWhiteSpace(text))

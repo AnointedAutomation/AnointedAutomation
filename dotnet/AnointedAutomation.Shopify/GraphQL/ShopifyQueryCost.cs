@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // extensions.cost of a Shopify Admin GraphQL answer (requestedQueryCost and throttleStatus).
 
@@ -25,7 +26,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         public double RestoreRate { get; init; }
 
         /// <summary>Read extensions.cost off a parsed root, or null when it has none.</summary>
-        public static ShopifyQueryCost Read(JsonElement root)
+        public static ShopifyQueryCost? Read(JsonElement root)
         {
             if (root.ValueKind != JsonValueKind.Object
                 || !root.TryGetProperty("extensions", out JsonElement ext) || ext.ValueKind != JsonValueKind.Object

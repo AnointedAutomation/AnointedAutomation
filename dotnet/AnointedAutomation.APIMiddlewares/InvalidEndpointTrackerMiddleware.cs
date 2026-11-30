@@ -1,5 +1,7 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-10-13 01:57:25 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-11-29 00:00:00
+using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Optimization.Logging;
@@ -47,6 +49,8 @@ namespace AnointedAutomation.APIMiddleware
         private static readonly ConcurrentDictionary<string, Offense> _offenses = new ConcurrentDictionary<string, Offense>(StringComparer.Ordinal);
         private static long _lastSweepTicks;
 
+        private const string Source = "InvalidEndpointTracker";
+
         private readonly RequestDelegate _next;
         private readonly InvalidEndpointTrackerOptions _options;
 
@@ -59,10 +63,8 @@ namespace AnointedAutomation.APIMiddleware
         /// <exception cref="InvalidOperationException">Thrown when an option is missing or unusable.</exception>
         public InvalidEndpointTrackerMiddleware(RequestDelegate next, InvalidEndpointTrackerOptions options)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(next);
+            ArgumentNullException.ThrowIfNull(options);
             options.Validate();
             _next = next;
             _options = options;
@@ -80,11 +82,25 @@ namespace AnointedAutomation.APIMiddleware
             string clientIP = APIUtility.GetClientPublicIPAddress(context);
             string requestedPath = context.Request.Path;
 
+            string? trustedCaller = null;
             if (IPBlacklist.IsIPBlocked(clientIP))
             {
-                context.Items[IPBlacklistMiddleware.SelfProducedForbiddenKey] = true;
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                return;
+                trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
+                if (trustedCaller != null)
+                {
+                    // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
+                    if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
+                    {
+                        IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                            "InvalidEndpointTracker: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                    }
+                }
+                else
+                {
+                    context.Items[IPBlacklistMiddleware.SelfProducedForbiddenKey] = true;
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
             }
 
             // In ASP.NET Core 2.x, we need to track the original response body
@@ -126,11 +142,15 @@ namespace AnointedAutomation.APIMiddleware
             // Only track if we believe this is a non-existent endpoint
             if (isNonExistentEndpoint)
             {
+                if (await IsTrustedAsync(context, clientIP, trustedCaller))
+                {
+                    return;
+                }
                 RecordFailedAttempt(clientIP, requestedPath);
             }
             else if (context.Response.StatusCode == StatusCodes.Status401Unauthorized)
             {
-                if (CarriedCredentials(context.Request))
+                if (CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
                 {
                     return;
                 }
@@ -143,7 +163,7 @@ namespace AnointedAutomation.APIMiddleware
             }
             else if (context.Response.StatusCode == StatusCodes.Status403Forbidden)
             {
-                if (context.Items.ContainsKey(IPBlacklistMiddleware.SelfProducedForbiddenKey) || CarriedCredentials(context.Request))
+                if (context.Items.ContainsKey(IPBlacklistMiddleware.SelfProducedForbiddenKey) || CarriedCredentials(context.Request) || await IsTrustedAsync(context, clientIP, trustedCaller))
                 {
                     return;
                 }
@@ -156,6 +176,17 @@ namespace AnointedAutomation.APIMiddleware
             }
         }
 
+        // A trusted caller (BotDefenseOptions.TrustedCaller) is never counted toward a ban. The hook runs at most once per request.
+        private static async Task<bool> IsTrustedAsync(HttpContext context, string clientIP, string? alreadyResolved)
+        {
+            if (alreadyResolved != null)
+            {
+                return true;
+            }
+            string? trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, Source);
+            return trustedCaller != null;
+        }
+
         // A signed-in caller that is refused is not probing, so it must not count toward a ban.
         private bool CarriedCredentials(HttpRequest request)
         {
@@ -163,8 +194,8 @@ namespace AnointedAutomation.APIMiddleware
             {
                 return true;
             }
-            string cookie;
-            return request.Cookies.TryGetValue(_options.AuthCookieName, out cookie) && !string.IsNullOrEmpty(cookie);
+            string? cookie;
+            return request.Cookies.TryGetValue(_options.RequireAuthCookieName(), out cookie) && !string.IsNullOrEmpty(cookie);
         }
 
         /// <summary>
@@ -315,7 +346,7 @@ namespace AnointedAutomation.APIMiddleware
         /// <returns>The count, 0 when none.</returns>
         internal int GetAttemptCount(string ipAddress)
         {
-            IpAttempts attempts;
+            IpAttempts? attempts;
             if (!_failedAttempts.TryGetValue(ipAddress, out attempts))
             {
                 return 0;

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-06-20 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using Microsoft.AspNetCore.Http;
 using System;
 using System.Security.Cryptography;
@@ -20,12 +21,22 @@ namespace AnointedAutomation.APIMiddleware
         private readonly byte[] _expectedKey;
         private readonly string _protectedPathPrefix;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ApiKeyAuthMiddleware"/> class.
+        /// </summary>
+        /// <param name="next">The next middleware in the pipeline.</param>
+        /// <param name="headerName">The request header that carries the API key.</param>
+        /// <param name="expectedKey">The API key a request must present.</param>
+        /// <param name="protectedPathPrefix">The path prefix the key is required for.</param>
         public ApiKeyAuthMiddleware(RequestDelegate next, string headerName, string expectedKey, string protectedPathPrefix)
         {
             if (string.IsNullOrEmpty(expectedKey))
             {
                 throw new ArgumentException("expectedKey must be set; an empty key would lock every protected path", nameof(expectedKey));
             }
+            ArgumentNullException.ThrowIfNull(next);
+            ArgumentException.ThrowIfNullOrEmpty(headerName);
+            ArgumentNullException.ThrowIfNull(protectedPathPrefix);
             _next = next;
             _headerName = headerName;
             _expectedKey = Encoding.UTF8.GetBytes(expectedKey);
@@ -33,8 +44,9 @@ namespace AnointedAutomation.APIMiddleware
         }
 
         /// <summary>Constant-time comparison of a presented key against the expected bytes.</summary>
-        public static bool IsAuthorized(string presentedKey, byte[] expectedKey)
+        public static bool IsAuthorized(string? presentedKey, byte[] expectedKey)
         {
+            ArgumentNullException.ThrowIfNull(expectedKey);
             if (string.IsNullOrEmpty(presentedKey))
             {
                 return false;
@@ -43,6 +55,11 @@ namespace AnointedAutomation.APIMiddleware
             return CryptographicOperations.FixedTimeEquals(presented, expectedKey);
         }
 
+        /// <summary>
+        /// Rejects a request under the protected path that lacks the expected API key, and passes every other request on.
+        /// </summary>
+        /// <param name="context">The current HTTP context.</param>
+        /// <returns>A task that completes when the request has been handled.</returns>
         public async Task InvokeAsync(HttpContext context)
         {
             if (context.Request.Path.StartsWithSegments(_protectedPathPrefix))

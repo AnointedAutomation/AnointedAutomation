@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,7 +27,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         /// <param name="entryId">The entry id.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
         /// <returns>The entry, or null when the owner has no entry with that id (another owner's entry is never returned).</returns>
-        Task<InterpretationEntry> Find(OwnerScope owner, string entryId, CancellationToken cancellationToken);
+        Task<InterpretationEntry?> Find(OwnerScope owner, string entryId, CancellationToken cancellationToken);
 
         /// <summary>
         /// Finds <paramref name="owner"/>'s entry for a query hash and model, for the cache.
@@ -38,7 +37,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         /// <param name="model">The model name.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
         /// <returns>The entry, or null when the owner never asked that query of that model.</returns>
-        Task<InterpretationEntry> FindByQuery(OwnerScope owner, string queryKey, string model, CancellationToken cancellationToken);
+        Task<InterpretationEntry?> FindByQuery(OwnerScope owner, string queryKey, string model, CancellationToken cancellationToken);
 
         /// <summary>
         /// Lists one page of <paramref name="owner"/>'s entries, oldest first.

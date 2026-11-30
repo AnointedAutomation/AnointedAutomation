@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Moved from the Anointed API (Services/Common/ResponseJson.cs).
 // Safe parsing of a third-party HTTP response body.
 //
@@ -16,6 +17,7 @@
 
 using System;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Serialization.Json
 {
@@ -29,7 +31,7 @@ namespace AnointedAutomation.Serialization.Json
         /// Parse a response body, or return null when it is missing, blank, or not JSON at all.
         /// The caller owns the returned document.
         /// </summary>
-        public static JsonDocument TryParse(string body)
+        public static JsonDocument? TryParse(string? body)
         {
             if (string.IsNullOrWhiteSpace(body))
             {
@@ -39,8 +41,10 @@ namespace AnointedAutomation.Serialization.Json
             {
                 return JsonDocument.Parse(body);
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                // The body is never logged here (it can hold customer data); Snippet is the caller's choice.
+                LogMessage.Warning("ResponseJson.TryParse: the response body is not JSON.", ex);
                 return null;
             }
         }
@@ -64,9 +68,9 @@ namespace AnointedAutomation.Serialization.Json
         /// True when the body is not JSON, i.e. an upstream error page/plain-text failure rather than
         /// a payload worth inspecting. Convenience for the common "log it and move on" branch.
         /// </summary>
-        public static bool IsNotJson(string body)
+        public static bool IsNotJson(string? body)
         {
-            using JsonDocument parsed = TryParse(body);
+            using JsonDocument? parsed = TryParse(body);
             return parsed is null;
         }
     }

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/synonym/SynonymGraphFilter.java.
 // Translated from Java to C#: greedy longest match of input word sequences over the main path; every
 // output phrase is emitted at the match start with type Synonym. A single word output spans the whole
@@ -16,6 +17,10 @@ namespace AnointedAutomation.Search.Analysis
     {
         private readonly SynonymMap _map;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SynonymGraphFilter"/> class.
+        /// </summary>
+        /// <param name="map">The map.</param>
         public SynonymGraphFilter(SynonymMap map)
         {
             if (map is null)
@@ -25,6 +30,7 @@ namespace AnointedAutomation.Search.Analysis
             _map = map;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)
@@ -99,7 +105,7 @@ namespace AnointedAutomation.Search.Analysis
             {
                 merged.Add(tokens[i]);
                 bool lastAtPosition = i + 1 == tokens.Count || tokens[i + 1].Position != tokens[i].Position;
-                List<Token> add;
+                List<Token>? add;
                 if (lastAtPosition && injected.TryGetValue(tokens[i].Position, out add))
                 {
                     merged.AddRange(add);

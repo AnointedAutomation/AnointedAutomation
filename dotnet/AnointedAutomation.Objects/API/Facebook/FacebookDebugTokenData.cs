@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using System.Collections.Generic;
@@ -14,15 +15,15 @@ namespace AnointedAutomation.Objects.Facebook
     {
         /// <summary>The app the token was issued for.</summary>
         [JsonProperty("app_id")]
-        public string AppId { get; set; }
+        public string? AppId { get; set; }
 
         /// <summary>Token type, e.g. USER.</summary>
         [JsonProperty("type")]
-        public string Type { get; set; }
+        public string? Type { get; set; }
 
         /// <summary>The app's name.</summary>
         [JsonProperty("application")]
-        public string Application { get; set; }
+        public string? Application { get; set; }
 
         /// <summary>Token expiry, epoch seconds (0 = never).</summary>
         [JsonProperty("expires_at")]
@@ -42,15 +43,15 @@ namespace AnointedAutomation.Objects.Facebook
 
         /// <summary>Permissions granted to the token.</summary>
         [JsonProperty("scopes")]
-        public List<string> Scopes { get; set; }
+        public List<string>? Scopes { get; set; }
 
         /// <summary>The app-scoped user id the token belongs to.</summary>
         [JsonProperty("user_id")]
-        public string UserId { get; set; }
+        public string? UserId { get; set; }
 
         /// <summary>Per-permission grants, each optionally limited to specific target ids (pages, groups).</summary>
         [JsonProperty("granular_scopes")]
-        public List<FacebookGranularScope> GranularScopes { get; set; }
+        public List<FacebookGranularScope>? GranularScopes { get; set; }
     }
 
     /// <summary>One <c>granular_scopes</c> entry of <c>/debug_token</c>: <c>{ scope, target_ids }</c>.</summary>
@@ -58,10 +59,10 @@ namespace AnointedAutomation.Objects.Facebook
     {
         /// <summary>The permission name.</summary>
         [JsonProperty("scope")]
-        public string Scope { get; set; }
+        public string? Scope { get; set; }
 
         /// <summary>Object ids the permission is limited to; absent means all.</summary>
         [JsonProperty("target_ids")]
-        public List<string> TargetIds { get; set; }
+        public List<string>? TargetIds { get; set; }
     }
 }

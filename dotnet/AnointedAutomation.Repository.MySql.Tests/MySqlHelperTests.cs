@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Stewarded by Alexander Fields
 
@@ -20,8 +21,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
     public class TestEntity
     {
         public int Id { get; set; }
-        public string Name { get; set; }
-        public string Description { get; set; }
+        public string? Name { get; set; }
+        public string? Description { get; set; }
         public DateTime CreatedAt { get; set; }
     }
 
@@ -84,7 +85,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await repository.AddAsync(entity);
 
             // Act
-            TestEntity result = await repository.GetByIdAsync(entity.Id);
+            TestEntity? result = await repository.GetByIdAsync(entity.Id);
 
             // Assert
             Assert.NotNull(result);
@@ -100,7 +101,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             GenericRepository<TestEntity> repository = new GenericRepository<TestEntity>(context);
 
             // Act
-            TestEntity result = await repository.GetByIdAsync(999);
+            TestEntity? result = await repository.GetByIdAsync(999);
 
             // Assert
             Assert.Null(result);
@@ -135,7 +136,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await repository.AddAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
 
             // Act
-            IEnumerable<TestEntity> result = await repository.FindAsync(e => e.Name.StartsWith("Alpha"));
+            IEnumerable<TestEntity> result = await repository.FindAsync(e => e.Name != null && e.Name.StartsWith("Alpha"));
 
             // Assert
             Assert.NotNull(result);
@@ -152,7 +153,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await repository.AddAsync(new TestEntity { Name = "Beta", Description = "Desc2", CreatedAt = DateTime.Now });
 
             // Act
-            TestEntity result = await repository.FindSingleAsync(e => e.Name == "Beta");
+            TestEntity? result = await repository.FindSingleAsync(e => e.Name == "Beta");
 
             // Assert
             Assert.NotNull(result);
@@ -177,7 +178,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             Assert.Equal("Updated", result.Name);
 
             // Verify in database
-            TestEntity fromDb = await repository.GetByIdAsync(entity.Id);
+            TestEntity? fromDb = await repository.GetByIdAsync(entity.Id);
+            Assert.NotNull(fromDb);
             Assert.Equal("Updated", fromDb.Name);
         }
 
@@ -197,7 +199,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             Assert.True(result);
 
             // Verify deletion
-            TestEntity fromDb = await repository.GetByIdAsync(entity.Id);
+            TestEntity? fromDb = await repository.GetByIdAsync(entity.Id);
             Assert.Null(fromDb);
         }
 
@@ -242,7 +244,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await repository.AddAsync(new TestEntity { Name = "Delete2", Description = "Desc3", CreatedAt = DateTime.Now });
 
             // Act
-            int deletedCount = await repository.DeleteRangeAsync(e => e.Name.StartsWith("Delete"));
+            int deletedCount = await repository.DeleteRangeAsync(e => e.Name != null && e.Name.StartsWith("Delete"));
 
             // Assert
             Assert.Equal(2, deletedCount);
@@ -309,7 +311,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await repository.AddAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
 
             // Act
-            int result = await repository.CountAsync(e => e.Name.StartsWith("Alpha"));
+            int result = await repository.CountAsync(e => e.Name != null && e.Name.StartsWith("Alpha"));
 
             // Assert
             Assert.Equal(2, result);
@@ -462,7 +464,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Assert
             Assert.NotNull(helper);
-            Assert.Null(helper.Database);
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => helper.Database);
+            Assert.Contains("has not been set", error.Message);
             Assert.Null(helper.DbName);
             Assert.Null(helper.ConnectionString);
         }
@@ -503,8 +506,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_EmptiesLogQueue()
         {
             // Arrange - Add some logs using reflection
-            System.Reflection.MethodInfo addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log 1") });
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log 2") });
 
@@ -539,8 +543,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(addLogMethod);
 
             // Act
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test message") });
@@ -556,7 +561,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Arrange
             MySqlHelper.ClearLogs();
             bool eventRaised = false;
-            LogMessage capturedLog = null;
+            LogMessage? capturedLog = null;
 
             EventHandler<LogMessageEventArgs> handler = (sender, e) =>
             {
@@ -565,8 +570,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             };
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(addLogMethod);
 
             // Act
             LogMessage testLog = LogMessage.Error("Test error");
@@ -777,7 +783,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await helper.CreateAsync(entity);
 
             // Act
-            TestEntity result = await helper.GetByIdAsync<TestEntity>(entity.Id);
+            TestEntity? result = await helper.GetByIdAsync<TestEntity>(entity.Id);
 
             // Assert
             Assert.NotNull(result);
@@ -792,7 +798,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             helper.Database = CreateInMemoryContext();
 
             // Act
-            TestEntity result = await helper.GetByIdAsync<TestEntity>(999);
+            TestEntity? result = await helper.GetByIdAsync<TestEntity>(999);
 
             // Assert
             Assert.Null(result);
@@ -842,7 +848,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await helper.CreateAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
 
             // Act
-            List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name.StartsWith("Alpha"));
+            List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Alpha"));
 
             // Assert
             Assert.NotNull(result);
@@ -858,7 +864,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await helper.CreateAsync(new TestEntity { Name = "Alpha", Description = "Desc1", CreatedAt = DateTime.Now });
 
             // Act
-            List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name.StartsWith("Beta"));
+            List<TestEntity> result = await helper.GetFilteredAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Beta"));
 
             // Assert
             Assert.NotNull(result);
@@ -883,7 +889,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             Assert.Equal("Updated", result.Name);
 
             // Verify in database
-            TestEntity fromDb = await helper.GetByIdAsync<TestEntity>(entity.Id);
+            TestEntity? fromDb = await helper.GetByIdAsync<TestEntity>(entity.Id);
+            Assert.NotNull(fromDb);
             Assert.Equal("Updated", fromDb.Name);
         }
 
@@ -903,7 +910,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             Assert.True(result);
 
             // Verify deletion
-            TestEntity fromDb = await helper.GetByIdAsync<TestEntity>(entity.Id);
+            TestEntity? fromDb = await helper.GetByIdAsync<TestEntity>(entity.Id);
             Assert.Null(fromDb);
         }
 
@@ -930,7 +937,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await helper.CreateAsync(new TestEntity { Name = "Exists", Description = "Desc", CreatedAt = DateTime.Now });
 
             // Act
-            bool result = await helper.ExistsAsync<TestEntity>(e => e.Name.Equals("Exists"));
+            bool result = await helper.ExistsAsync<TestEntity>(e => e.Name != null && e.Name.Equals("Exists"));
 
             // Assert
             Assert.True(result);
@@ -944,7 +951,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             helper.Database = CreateInMemoryContext();
 
             // Act
-            bool result = await helper.ExistsAsync<TestEntity>(e => e.Name.Equals("DoesNotExist"));
+            bool result = await helper.ExistsAsync<TestEntity>(e => e.Name != null && e.Name.Equals("DoesNotExist"));
 
             // Assert
             Assert.False(result);
@@ -978,7 +985,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             await helper.CreateAsync(new TestEntity { Name = "Alpha2", Description = "Desc3", CreatedAt = DateTime.Now });
 
             // Act
-            int result = await helper.CountAsync<TestEntity>(e => e.Name.StartsWith("Alpha"));
+            int result = await helper.CountAsync<TestEntity>(e => e.Name != null && e.Name.StartsWith("Alpha"));
 
             // Assert
             Assert.Equal(2, result);
@@ -1006,7 +1013,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Arrange
             MySqlHelper helper = new MySqlHelper();
             helper.Database = CreateInMemoryContext();
-            TestEntity entity = null;
+            TestEntity entity = NullArgument.Of<TestEntity>();
 
             // Act & Assert - EF Core throws NullReferenceException for null entities
             await Assert.ThrowsAsync<NullReferenceException>(() => helper.CreateAsync(entity));
@@ -1018,7 +1025,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Arrange
             MySqlHelper helper = new MySqlHelper();
             helper.Database = CreateInMemoryContext();
-            TestEntity entity = null;
+            TestEntity entity = NullArgument.Of<TestEntity>();
 
             // Act & Assert - EF Core throws NullReferenceException for null entities
             await Assert.ThrowsAsync<NullReferenceException>(() => helper.UpdateAsync(entity));
@@ -1033,7 +1040,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Act & Assert - EF Core throws ArgumentNullException for null predicate in Where
             await Assert.ThrowsAsync<ArgumentNullException>(() =>
-                helper.GetFilteredAsync<TestEntity>(null));
+                helper.GetFilteredAsync<TestEntity>(NullArgument.Of<System.Linq.Expressions.Expression<Func<TestEntity, bool>>>()));
         }
 
         [Fact]
@@ -1045,7 +1052,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Act & Assert - EF Core throws ArgumentNullException for null predicate in AnyAsync
             await Assert.ThrowsAsync<ArgumentNullException>(() =>
-                helper.ExistsAsync<TestEntity>(null));
+                helper.ExistsAsync<TestEntity>(NullArgument.Of<System.Linq.Expressions.Expression<Func<TestEntity, bool>>>()));
         }
 
         [Fact]
@@ -1072,8 +1079,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Database is not set (null)
             TestEntity entity = new TestEntity { Name = "Test", Description = "Desc", CreatedAt = DateTime.Now };
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() => helper.CreateAsync(entity));
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() => helper.CreateAsync(entity));
         }
 
         [Fact]
@@ -1083,8 +1090,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             MySqlHelper helper = new MySqlHelper();
             // Database is not set (null)
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() =>
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 helper.GetByIdAsync<TestEntity>(1));
         }
 
@@ -1095,8 +1102,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             MySqlHelper helper = new MySqlHelper();
             // Database is not set (null)
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() =>
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 helper.GetAllAsync<TestEntity>());
         }
 
@@ -1108,8 +1115,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Database is not set (null)
             TestEntity entity = new TestEntity { Id = 1, Name = "Test", Description = "Desc", CreatedAt = DateTime.Now };
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() => helper.UpdateAsync(entity));
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() => helper.UpdateAsync(entity));
         }
 
         [Fact]
@@ -1119,8 +1126,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             MySqlHelper helper = new MySqlHelper();
             // Database is not set (null)
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() =>
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 helper.DeleteAsync<TestEntity>(1));
         }
 
@@ -1131,9 +1138,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             MySqlHelper helper = new MySqlHelper();
             // Database is not set (null)
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() =>
-                helper.GetFilteredAsync<TestEntity>(e => e.Name.Equals("Test")));
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                helper.GetFilteredAsync<TestEntity>(e => e.Name != null && e.Name.Equals("Test")));
         }
 
         [Fact]
@@ -1143,9 +1150,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             MySqlHelper helper = new MySqlHelper();
             // Database is not set (null)
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() =>
-                helper.ExistsAsync<TestEntity>(e => e.Name.Equals("Test")));
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                helper.ExistsAsync<TestEntity>(e => e.Name != null && e.Name.Equals("Test")));
         }
 
         [Fact]
@@ -1155,8 +1162,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
             MySqlHelper helper = new MySqlHelper();
             // Database is not set (null)
 
-            // Act & Assert - Throws NullReferenceException when Database property is null
-            await Assert.ThrowsAsync<NullReferenceException>(() =>
+            // Act & Assert - Throws InvalidOperationException when the Database property was never set
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 helper.CountAsync<TestEntity>());
         }
 
@@ -1233,10 +1240,12 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=testserver;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field and pre-populate it
-            System.Reflection.FieldInfo cacheField = typeof(MySqlHelperFactory)
+            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
                 .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            ConcurrentDictionary<string, IMySqlHelper> cache =
-                (ConcurrentDictionary<string, IMySqlHelper>)cacheField.GetValue(factory);
+            Assert.NotNull(cacheField);
+            ConcurrentDictionary<string, IMySqlHelper>? cache =
+                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            Assert.NotNull(cache);
 
             // Create a mock MySqlHelper to add to cache
             Mock<IMySqlHelper> mockHelper = new Mock<IMySqlHelper>();
@@ -1258,10 +1267,12 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString2 = "Server=server2;Database=db2;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
-            System.Reflection.FieldInfo cacheField = typeof(MySqlHelperFactory)
+            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
                 .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            ConcurrentDictionary<string, IMySqlHelper> cache =
-                (ConcurrentDictionary<string, IMySqlHelper>)cacheField.GetValue(factory);
+            Assert.NotNull(cacheField);
+            ConcurrentDictionary<string, IMySqlHelper>? cache =
+                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            Assert.NotNull(cache);
 
             // Create mock MySqlHelpers to add to cache
             Mock<IMySqlHelper> mockHelper1 = new Mock<IMySqlHelper>();
@@ -1287,10 +1298,12 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=testserver;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
-            System.Reflection.FieldInfo cacheField = typeof(MySqlHelperFactory)
+            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
                 .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            ConcurrentDictionary<string, IMySqlHelper> cache =
-                (ConcurrentDictionary<string, IMySqlHelper>)cacheField.GetValue(factory);
+            Assert.NotNull(cacheField);
+            ConcurrentDictionary<string, IMySqlHelper>? cache =
+                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            Assert.NotNull(cache);
 
             // Add a mock to the cache
             Mock<IMySqlHelper> mockHelper = new Mock<IMySqlHelper>();
@@ -1313,10 +1326,12 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString2 = "Server=server2;Database=db2;User=root;Password=pass;";
 
             // Use reflection to access the private _cache field
-            System.Reflection.FieldInfo cacheField = typeof(MySqlHelperFactory)
+            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
                 .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            ConcurrentDictionary<string, IMySqlHelper> cache =
-                (ConcurrentDictionary<string, IMySqlHelper>)cacheField.GetValue(factory);
+            Assert.NotNull(cacheField);
+            ConcurrentDictionary<string, IMySqlHelper>? cache =
+                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            Assert.NotNull(cache);
 
             // Add mocks to the cache
             Mock<IMySqlHelper> mockHelper1 = new Mock<IMySqlHelper>();
@@ -1339,10 +1354,12 @@ namespace AnointedAutomation.Repository.MySql.Tests
             string connectionString = "Server=cached;Database=testdb;User=root;Password=pass;";
 
             // Use reflection to pre-populate cache
-            System.Reflection.FieldInfo cacheField = typeof(MySqlHelperFactory)
+            System.Reflection.FieldInfo? cacheField = typeof(MySqlHelperFactory)
                 .GetField("_cache", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-            ConcurrentDictionary<string, IMySqlHelper> cache =
-                (ConcurrentDictionary<string, IMySqlHelper>)cacheField.GetValue(factory);
+            Assert.NotNull(cacheField);
+            ConcurrentDictionary<string, IMySqlHelper>? cache =
+                (ConcurrentDictionary<string, IMySqlHelper>?)cacheField.GetValue(factory);
+            Assert.NotNull(cache);
 
             Mock<IMySqlHelper> mockHelper = new Mock<IMySqlHelper>();
             cache.TryAdd(connectionString, mockHelper.Object);
@@ -1576,8 +1593,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test log") });
 
             // Act
@@ -1593,8 +1611,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            System.Reflection.MethodInfo addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(addLogMethod);
 
             // Act
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("First") });
@@ -1626,8 +1645,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void ClearLogs_MultipleTimes_DoesNotThrow()
         {
             // Arrange
-            System.Reflection.MethodInfo addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(addLogMethod);
             addLogMethod.Invoke(null, new object[] { LogMessage.Informational("Test") });
 
             // Act - Clear multiple times in a row
@@ -1647,7 +1667,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void LogCleared_WithNoHandlers_DoesNotThrow()
         {
             // Arrange - Ensure no handlers are attached
-            System.Reflection.EventInfo eventInfo = typeof(MySqlHelper).GetEvent("LogCleared",
+            System.Reflection.EventInfo? eventInfo = typeof(MySqlHelper).GetEvent("LogCleared",
                 System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
             // Event handlers could be attached from other tests, so we verify the behavior doesn't throw
 
@@ -1663,12 +1683,13 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             // Arrange
             MySqlHelper.ClearLogs();
-            LogMessageEventArgs capturedArgs = null;
+            LogMessageEventArgs? capturedArgs = null;
             EventHandler<LogMessageEventArgs> handler = (sender, e) => capturedArgs = e;
             MySqlHelper.LogAdded += handler;
 
-            System.Reflection.MethodInfo addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
+            System.Reflection.MethodInfo? addLogMethod = typeof(MySqlHelper).GetMethod("AddLog",
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(addLogMethod);
             LogMessage testMessage = LogMessage.Warning("Test warning");
 
             // Act
@@ -1686,8 +1707,8 @@ namespace AnointedAutomation.Repository.MySql.Tests
         public void LogCleared_RaisedWithNullSender()
         {
             // Arrange
-            object capturedSender = new object(); // Initialize with non-null to verify it becomes null
-            EventArgs capturedArgs = null;
+            object? capturedSender = new object(); // Initialize with non-null to verify it becomes null
+            EventArgs? capturedArgs = null;
             EventHandler handler = (sender, e) =>
             {
                 capturedSender = sender;
@@ -1767,7 +1788,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
         }
 
         [Fact]
-        public void Database_CanBeSetToNull()
+        public void Database_RejectsNull_AndKeepsThePreviousValue()
         {
             // Arrange
             MySqlHelper helper = new MySqlHelper();
@@ -1775,10 +1796,10 @@ namespace AnointedAutomation.Repository.MySql.Tests
             helper.Database = mockContext.Object;
 
             // Act
-            helper.Database = null;
+            Assert.Throws<ArgumentNullException>(() => helper.Database = NullArgument.Of<DbContext>());
 
             // Assert
-            Assert.Null(helper.Database);
+            Assert.Same(mockContext.Object, helper.Database);
         }
 
         [Fact]
@@ -1824,6 +1845,20 @@ namespace AnointedAutomation.Repository.MySql.Tests
         {
             Assert.Equal("(no connection string)", MySqlHelper.DescribeTarget(null));
             Assert.Equal("(unparseable connection string)", MySqlHelper.DescribeTarget("no-equals-sign"));
+        }
+
+        [Fact]
+        public void DescribeTarget_Unparseable_LogsAWarningWithoutTheConnectionString()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                MySqlHelper.DescribeTarget("secret-no-equals-sign");
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.NotNull(log.exceptionType);
+                Assert.NotNull(log.message);
+                Assert.DoesNotContain("secret-no-equals-sign", log.message.Split('\n')[0]);
+            }
         }
     }
 }

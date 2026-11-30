@@ -29,7 +29,7 @@ namespace AnointedAutomation.SSO.UI.Tests
         [InlineData(null)]
         [InlineData("")]
         [InlineData("  ")]
-        public void BuildStartUrl_MissingStartUrl_Throws(string startUrl)
+        public void BuildStartUrl_MissingStartUrl_Throws(string? startUrl)
         {
             Assert.Throws<InvalidOperationException>(() => AnointedButtonLook.BuildStartUrl(startUrl, null, "returnTo"));
         }
@@ -50,7 +50,7 @@ namespace AnointedAutomation.SSO.UI.Tests
         [InlineData("/a\nb", null)]
         [InlineData("", null)]
         [InlineData(null, null)]
-        public void SafeRelativePath_OnlyKeepsSameSitePaths(string input, string expected)
+        public void SafeRelativePath_OnlyKeepsSameSitePaths(string? input, string? expected)
         {
             Assert.Equal(expected, AnointedReturnTo.SafeRelativePath(input));
         }

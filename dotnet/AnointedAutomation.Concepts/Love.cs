@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-05-28 09:52:39 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-05-28 10:42:10
 //Stewarded by Alexander Fields
 
@@ -42,7 +43,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="lover">The one who loves.</param>
         /// <param name="beloved">The one (or thing) who is loved.</param>
-        protected Love(string lover, string beloved)
+        protected Love(string? lover, string? beloved)
         {
             Lover = lover;
             Beloved = beloved;
@@ -114,7 +115,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the one (or thing) who is loved (Matthew 22:39).
         /// </summary>
-        public string Beloved
+        public string? Beloved
         {
             get; set;
         }
@@ -195,7 +196,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets the one who loves (Matthew 22:37-39).
         /// </summary>
-        public string Lover
+        public string? Lover
         {
             get; set;
         }
@@ -311,7 +312,7 @@ namespace AnointedAutomation.Concepts
             get; set;
         }
 
-        private BehaviorNode behavior;
+        private BehaviorNode? behavior;
 
         /// <summary>
         /// Decides what this love does in a concrete <see cref="Situation"/> by walking its behavior
@@ -372,7 +373,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="lover">The one who loves.</param>
         /// <param name="beloved">The one (or thing) who is loved.</param>
         /// <returns>An <see cref="Agape"/> conformed to the full Biblical standard.</returns>
-        public static Love Agape(string lover = null, string beloved = null)
+        public static Love Agape(string? lover = null, string? beloved = null)
         {
             return new Agape(lover, beloved);
         }

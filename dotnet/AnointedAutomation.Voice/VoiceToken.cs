@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Buffers.Text;
 using System.Globalization;
@@ -117,7 +118,7 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>Checks shape, signature (constant time), ids, issue time, expiry and the 5 minute lifetime cap.</summary>
-        public VoiceTokenError Validate(string token, DateTimeOffset now, out VoiceToken claims)
+        public VoiceTokenError Validate(string? token, DateTimeOffset now, out VoiceToken? claims)
         {
             claims = null;
             if (token == null || token.Length == 0 || token.Length > VoiceProtocol.MaxTokenBytes)

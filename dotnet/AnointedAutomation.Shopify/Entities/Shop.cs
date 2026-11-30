@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -6,43 +7,44 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify shop.</summary>
 public class Shop: ShopifyObject
 {
     /// <summary>
     /// The shop's street address.
     /// </summary>
     [JsonProperty("address1")]
-    public string Address1 { get; set; }
+    public string? Address1 { get; set; }
         
     /// <summary>
     /// The optional second line of the shop's street address.
     /// </summary>
     [JsonProperty("address2")]
-    public string Address2 { get; set; }
+    public string? Address2 { get; set; }
 
     /// <summary>
     /// The city in which the shop is located.
     /// </summary>
     [JsonProperty("city")]
-    public string City { get; set; }
+    public string? City { get; set; }
 
     /// <summary>
     /// The shop's country (by default equal to the two-letter country code).
     /// </summary>
     [JsonProperty("country")]
-    public string Country { get; set; }
+    public string? Country { get; set; }
 
     /// <summary>
     /// The two-letter country code corresponding to the shop's country.
     /// </summary>
     [JsonProperty("country_code")]
-    public string CountryCode { get; set; }
+    public string? CountryCode { get; set; }
 
     /// <summary>
     /// The shop's normalized country name.
     /// </summary>
     [JsonProperty("country_name")]
-    public string CountryName { get; set; }
+    public string? CountryName { get; set; }
 
     /// <summary>
     /// The date and time when the shop was created.
@@ -54,49 +56,49 @@ public class Shop: ShopifyObject
     /// The customer's email.
     /// </summary>
     [JsonProperty("customer_email")]
-    public string CustomerEmail { get; set; }
+    public string? CustomerEmail { get; set; }
 
     /// <summary>
     /// The three-letter code for the currency that the shop accepts.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// The shop's description.
     /// </summary>
     [JsonProperty("description")]
-    public string Description { get; set; }
+    public string? Description { get; set; }
 
     /// <summary>
     /// The shop's domain.
     /// </summary>
     [JsonProperty("domain")]
-    public string Domain { get; set; }
+    public string? Domain { get; set; }
 
     /// <summary>
     /// The contact email address for the shop.
     /// </summary>
     [JsonProperty("email")]
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
     /// <summary>
     /// Enabled currencies
     /// </summary>
     [JsonProperty("enabled_presentment_currencies")]
-    public string[] EnabledPresentmentCurrencies { get; set; }
+    public string[]? EnabledPresentmentCurrencies { get; set; }
 
     /// <summary>
     /// Present when a shop has a google app domain. It will be returned as a URL, else null.
     /// </summary>
     [JsonProperty("google_apps_domain")]
-    public string GoogleAppsDomain { get; set; }
+    public string? GoogleAppsDomain { get; set; }
 
     /// <summary>
     /// Present if a shop has google apps enabled. Those shops with this feature will be able to login to the google apps login.
     /// </summary>
     [JsonProperty("google_apps_login_enabled")]
-    public string GoogleAppsLoginEnabled { get; set; }
+    public string? GoogleAppsLoginEnabled { get; set; }
         
     /// <summary>
     /// Whether the shop is eligible to receive a free credit card reader from Shopify.
@@ -132,37 +134,37 @@ public class Shop: ShopifyObject
     /// Geographic coordinate specifying the north/south location of a shop.
     /// </summary>
     [JsonProperty("latitude")]
-    public string Latitude { get; set; }
+    public string? Latitude { get; set; }
 
     /// <summary>
     /// Geographic coordinate specifying the east/west location of a shop.
     /// </summary>
     [JsonProperty("longitude")]
-    public string Longitude { get; set; }
+    public string? Longitude { get; set; }
 
     /// <summary>
     /// A string representing the way currency is formatted when the currency isn't specified.
     /// </summary>
     [JsonProperty("money_format")]
-    public string MoneyFormat { get; set; }
+    public string? MoneyFormat { get; set; }
         
     /// <summary>
     /// A string representing the way currency is formatted in email notifications when the currency isn't specified.
     /// </summary>
     [JsonProperty("money_in_emails_format")]
-    public string MoneyInEmailsFormat { get; set; }
+    public string? MoneyInEmailsFormat { get; set; }
         
     /// <summary>
     /// A string representing the way currency is formatted when the currency is specified.
     /// </summary>
     [JsonProperty("money_with_currency_format")]
-    public string MoneyWithCurrencyFormat { get; set; }
+    public string? MoneyWithCurrencyFormat { get; set; }
         
     /// <summary>
     /// A string representing the way currency is formatted in email notifications when the currency is specified.
     /// </summary>
     [JsonProperty("money_with_currency_in_emails_format")]
-    public string MoneyWithCurrencyInEmailsFormat { get; set; }
+    public string? MoneyWithCurrencyInEmailsFormat { get; set; }
         
         
 
@@ -188,25 +190,25 @@ public class Shop: ShopifyObject
     /// The shop's 'myshopify.com' domain.
     /// </summary>
     [JsonProperty("myshopify_domain")]
-    public string MyShopifyDomain { get; set; }
+    public string? MyShopifyDomain { get; set; }
 
     /// <summary>
     /// The name of the shop.
     /// </summary>
     [JsonProperty("name")]
-    public string Name { get; set; }
+    public string? Name { get; set; }
 
     /// <summary>
     /// The name of the Shopify plan the shop is on.
     /// </summary>
     [JsonProperty("plan_name")]
-    public string PlanName { get; set; }
+    public string? PlanName { get; set; }
 
     /// <summary>
     /// The display name of the Shopify plan the shop is on.
     /// </summary>
     [JsonProperty("plan_display_name")]
-    public string PlanDisplayName { get; set; }
+    public string? PlanDisplayName { get; set; }
 
     /// <summary>
     /// Indicates whether the Storefront password protection is enabled.
@@ -218,43 +220,43 @@ public class Shop: ShopifyObject
     /// The contact phone number for the shop.
     /// </summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
 
     /// <summary>
     /// The shop's primary locale.
     /// </summary>
     [JsonProperty("primary_locale")]
-    public string PrimaryLocale { get; set; }
+    public string? PrimaryLocale { get; set; }
 
     /// <summary>
     /// The shop's normalized province or state name.
     /// </summary>
     [JsonProperty("province")]
-    public string Province { get; set; }
+    public string? Province { get; set; }
 
     /// <summary>
     /// The two-letter code for the shop's province or state.
     /// </summary>
     [JsonProperty("province_code")]
-    public string ProvinceCode { get; set; }
+    public string? ProvinceCode { get; set; }
 
     /// <summary>
     /// A list of countries the shop ships products to, separated by a comma.
     /// </summary>
     [JsonProperty("ships_to_countries")]
-    public string ShipsToCountries { get; set; }
+    public string? ShipsToCountries { get; set; }
 
     /// <summary>
     /// The username of the shop owner.
     /// </summary>
     [JsonProperty("shop_owner")]
-    public string ShopOwner { get; set; }
+    public string? ShopOwner { get; set; }
 
     /// <summary>
     /// Unkown. Shopify documentation does not currently indicate what this property actually is.
     /// </summary>
     [JsonProperty("source")]
-    public string Source { get; set; }
+    public string? Source { get; set; }
 
     /// <summary>
     /// Specifies whether or not taxes were charged for shipping.
@@ -279,19 +281,19 @@ public class Shop: ShopifyObject
     /// The name of the timezone the shop is in.
     /// </summary>
     [JsonProperty("timezone")]
-    public string Timezone { get; set; }
+    public string? Timezone { get; set; }
 
     /// <summary>
     /// The named timezone assigned by the IANA.
     /// </summary>
     [JsonProperty("iana_timezone")]
-    public string IANATimezone { get; set; }
+    public string? IANATimezone { get; set; }
 
     /// <summary>
     /// The zip or postal code of the shop's address.
     /// </summary>
     [JsonProperty("zip")]
-    public string Zip { get; set; }
+    public string? Zip { get; set; }
 
     /// <summary>
     /// Indicates whether the shop has web-based storefront or not.
@@ -309,7 +311,7 @@ public class Shop: ShopifyObject
     /// The default unit of weight measurement 
     /// </summary>
     [JsonProperty("weight_unit")]
-    public string WeightUnit { get; set; }
+    public string? WeightUnit { get; set; }
 
     /// <summary>
     /// The date and time when the shop was last updated. 

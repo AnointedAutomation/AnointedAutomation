@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -62,7 +61,7 @@ namespace AnointedAutomation.Concepts.Reasoning
                 }
 
                 RelationKind relation = ReasoningGuard.DefinedAndSet(rule.Relation, nameof(rules));
-                if (!grouped.TryGetValue(relation, out List<ICanonRule> list))
+                if (!grouped.TryGetValue(relation, out List<ICanonRule>? list))
                 {
                     list = new List<ICanonRule>();
                     grouped.Add(relation, list);
@@ -98,11 +97,11 @@ namespace AnointedAutomation.Concepts.Reasoning
         public Answer Decide(Query query)
         {
             ReasoningGuard.NotNull(query, nameof(query));
-            ICanonRule chosen = null;
+            ICanonRule? chosen = null;
             TruthValue truth = TruthValue.Unknown;
             ProofStep[] steps = CanonProof.NoSteps;
             CanonFact[] grounds = CanonProof.NoGrounds;
-            if (rulesByRelation.TryGetValue(query.Assertion.Relation, out IReadOnlyList<ICanonRule> rules))
+            if (rulesByRelation.TryGetValue(query.Assertion.Relation, out IReadOnlyList<ICanonRule>? rules))
             {
                 foreach (ICanonRule rule in rules)
                 {
@@ -153,7 +152,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <param name="steps">The proof steps.</param>
         /// <param name="grounds">The grounding facts.</param>
         /// <returns>The answer.</returns>
-        private Answer Compose(Query query, ICanonRule chosen, TruthValue truth, ProofStep[] steps, CanonFact[] grounds)
+        private Answer Compose(Query query, ICanonRule? chosen, TruthValue truth, ProofStep[] steps, CanonFact[] grounds)
         {
             ConceptRef subject = query.Assertion.Subject;
             List<ConceptRef> classification = new List<ConceptRef>();

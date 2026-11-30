@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-06-11 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using Xunit;
 using AnointedAutomation.Concepts;
@@ -78,7 +77,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             Situation situation = new Situation();
 
-            Assert.Throws<System.ArgumentNullException>(() => situation.With(null));
+            Assert.Throws<System.ArgumentNullException>(() => { situation.With(NullArgument.Of<Circumstance>()); });
         }
 
         [Fact]
@@ -86,13 +85,13 @@ namespace AnointedAutomation.Concepts.Tests
         {
             Situation situation = new Situation();
 
-            Assert.Throws<System.ArgumentNullException>(() => situation.Has(null));
+            Assert.Throws<System.ArgumentNullException>(() => { situation.Has(NullArgument.Of<Circumstance>()); });
         }
 
         [Fact]
         public void Circumstance_WithNullName_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Circumstance(null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Circumstance(NullArgument.Of<string>()); });
         }
 
         [Fact]

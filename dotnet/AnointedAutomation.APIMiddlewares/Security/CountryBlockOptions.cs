@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -101,6 +102,34 @@ namespace AnointedAutomation.APIMiddleware.Security
         public TimeSpan RefreshTimeout { get; set; } = TimeSpan.FromMinutes(2);
 
         /// <summary>
+        /// Returns the mode, throwing when it has not been set.
+        /// </summary>
+        /// <returns>The mode.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the mode is not set.</exception>
+        internal CountryBlockMode RequireMode()
+        {
+            if (!Mode.HasValue)
+            {
+                throw new InvalidOperationException("CountryBlock is enabled but Mode is not set (Block or AllowOnly).");
+            }
+            return Mode.Value;
+        }
+
+        /// <summary>
+        /// Returns the unknown-country action, throwing when it has not been set.
+        /// </summary>
+        /// <returns>The action.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the action is not set.</exception>
+        internal UnknownCountryAction RequireUnknownCountry()
+        {
+            if (!UnknownCountry.HasValue)
+            {
+                throw new InvalidOperationException("CountryBlock is enabled but UnknownCountry is not set (Block or Allow).");
+            }
+            return UnknownCountry.Value;
+        }
+
+        /// <summary>
         /// Normalizes and returns the configured country codes.
         /// </summary>
         /// <returns>Upper-case codes.</returns>
@@ -134,14 +163,8 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 return;
             }
-            if (!Mode.HasValue)
-            {
-                throw new InvalidOperationException("CountryBlock is enabled but Mode is not set (Block or AllowOnly).");
-            }
-            if (!UnknownCountry.HasValue)
-            {
-                throw new InvalidOperationException("CountryBlock is enabled but UnknownCountry is not set (Block or Allow).");
-            }
+            _ = RequireMode();
+            _ = RequireUnknownCountry();
             if (BuildCountrySet().Count == 0)
             {
                 throw new InvalidOperationException("CountryBlock is enabled but Countries is empty.");
@@ -156,7 +179,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             {
                 foreach (string url in ResolveDataUrls())
                 {
-                    Uri parsed;
+                    Uri? parsed;
                     if (!Uri.TryCreate(url, UriKind.Absolute, out parsed))
                     {
                         throw new FormatException("DataUrls entry is not an absolute URL: '" + url + "'.");

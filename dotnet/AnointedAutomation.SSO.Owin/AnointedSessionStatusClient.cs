@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-using Microsoft.Owin.Logging;
+
+using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -25,15 +26,13 @@ namespace AnointedAutomation.SSO.Owin
         private readonly AnointedSessionStatusOptions _options;
         private readonly AnointedSessionStatusCache _cache;
         private readonly TimeProvider _timeProvider;
-        private readonly ILogger _logger;
 
         /// <summary>Creates the client. <see cref="Create"/> builds one with its own HttpClient and cache.</summary>
         /// <param name="httpClient">The HTTP client.</param>
         /// <param name="options">Validated settings.</param>
         /// <param name="cache">The shared token and answer cache.</param>
         /// <param name="timeProvider">The clock.</param>
-        /// <param name="logger">The logger.</param>
-        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider, ILogger logger)
+        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider)
         {
             if (httpClient == null)
             {
@@ -51,16 +50,11 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new ArgumentNullException(nameof(timeProvider));
             }
-            if (logger == null)
-            {
-                throw new ArgumentNullException(nameof(logger));
-            }
             options.Validate();
             _httpClient = httpClient;
             _options = options;
             _cache = cache;
             _timeProvider = timeProvider;
-            _logger = logger;
         }
 
         /// <summary>
@@ -69,9 +63,8 @@ namespace AnointedAutomation.SSO.Owin
         /// field set in Startup): the machine token and the answers are cached on it.
         /// </summary>
         /// <param name="options">Settings; validated here, so a missing ApiKey or AppName throws at startup.</param>
-        /// <param name="logger">The logger, for example <c>app.CreateLogger&lt;AnointedSessionStatusClient&gt;()</c>.</param>
         /// <returns>The client.</returns>
-        public static AnointedSessionStatusClient Create(AnointedSessionStatusOptions options, ILogger logger)
+        public static AnointedSessionStatusClient Create(AnointedSessionStatusOptions options)
         {
             if (options == null)
             {
@@ -83,7 +76,7 @@ namespace AnointedAutomation.SSO.Owin
                 BaseAddress = options.BaseAddress,
                 Timeout = options.Timeout + options.Timeout,
             };
-            return new AnointedSessionStatusClient(httpClient, options, new AnointedSessionStatusCache(), TimeProvider.System, logger);
+            return new AnointedSessionStatusClient(httpClient, options, new AnointedSessionStatusCache(), TimeProvider.System);
         }
 
         /// <summary>Checks one user's session. Never throws for provider or network failures (fail open).</summary>
@@ -98,7 +91,8 @@ namespace AnointedAutomation.SSO.Owin
                 throw new ArgumentException("A user id (the sub claim) is required.", nameof(userId));
             }
             string cacheKey = (grant ? "1|" : "0|") + userId;
-            if (_cache.TryGetAnswer(cacheKey, _timeProvider.GetUtcNow(), out AnointedSessionCheck cached))
+            AnointedSessionCheck? cached = _cache.GetAnswer(cacheKey, _timeProvider.GetUtcNow());
+            if (cached != null)
             {
                 return cached;
             }
@@ -116,11 +110,11 @@ namespace AnointedAutomation.SSO.Owin
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.WriteWarning("Anointed session status check failed; keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.", ex);
+                    LogMessage.Warning("Anointed session status check failed; keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.", ex);
                 }
                 else
                 {
-                    _logger.WriteVerbose("Anointed session status check failed; keeping the session (fail open): " + ex.GetType().Name + ": " + ex.Message);
+                    LogMessage.Debug("Anointed session status check failed; keeping the session (fail open).", ex);
                 }
                 return AnointedSessionCheck.Unknown(ex.GetType().Name + ": " + ex.Message);
             }
@@ -129,11 +123,11 @@ namespace AnointedAutomation.SSO.Owin
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.WriteWarning("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.");
+                    LogMessage.Warning("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open). " + suppressed + " similar failure(s) in the previous window were not logged.");
                 }
                 else
                 {
-                    _logger.WriteVerbose("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open).");
+                    LogMessage.Debug("Anointed session status gave no answer (" + answer.Error + "); keeping the session (fail open).");
                 }
                 return answer;
             }
@@ -226,7 +220,7 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
                 }
-                string reason = null;
+                string? reason = null;
                 if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
                 {
                     reason = reasonElement.GetString();
@@ -242,16 +236,15 @@ namespace AnointedAutomation.SSO.Owin
         /// <param name="rejectedToken">A token the API just refused with 401, or null.</param>
         /// <param name="cancellationToken">The caller's token.</param>
         /// <returns>A machine token.</returns>
-        private async Task<string> GetMachineTokenAsync(string rejectedToken, CancellationToken cancellationToken)
+        private async Task<string> GetMachineTokenAsync(string? rejectedToken, CancellationToken cancellationToken)
         {
             await _cache.TokenGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 DateTimeOffset now = _timeProvider.GetUtcNow();
-                string current = _cache.MachineToken;
-                bool usable = current != null && now < _cache.MachineTokenRefreshAt;
+                string? current = _cache.MachineToken;
                 bool refused = rejectedToken != null && string.Equals(current, rejectedToken, StringComparison.Ordinal);
-                if (usable && !refused)
+                if (current != null && now < _cache.MachineTokenRefreshAt && !refused)
                 {
                     return current;
                 }
@@ -274,8 +267,8 @@ namespace AnointedAutomation.SSO.Owin
         {
             Dictionary<string, string> payload = new Dictionary<string, string>
             {
-                { "apiKey", _options.ApiKey },
-                { "name", _options.AppName },
+                { "apiKey", AnointedRequiredSetting.Text(_options.ApiKey, "AnointedSessionStatusOptions.ApiKey") },
+                { "name", AnointedRequiredSetting.Text(_options.AppName, "AnointedSessionStatusOptions.AppName") },
             };
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, new Uri(_options.BaseAddress, AnointedAutomationDefaults.MachineTokenPath)))
             using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
@@ -307,7 +300,12 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("machine-token body has no Data object");
                 }
-                if (!TryFind(data, "token", out JsonElement tokenElement) || tokenElement.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(tokenElement.GetString()))
+                string? token = null;
+                if (TryFind(data, "token", out JsonElement tokenElement) && tokenElement.ValueKind == JsonValueKind.String)
+                {
+                    token = tokenElement.GetString();
+                }
+                if (token == null || token.Length == 0)
                 {
                     throw new AnointedSessionStatusException("machine-token body has no token");
                 }
@@ -316,7 +314,7 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("machine-token body has no readable expiresAt");
                 }
-                return new MachineToken(tokenElement.GetString(), expiresAt);
+                return new MachineToken(token, expiresAt);
             }
         }
 
@@ -401,7 +399,7 @@ namespace AnointedAutomation.SSO.Owin
         internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
 
         /// <summary>The current machine token, or null.</summary>
-        internal string MachineToken { get; set; }
+        internal string? MachineToken { get; set; }
 
         /// <summary>When the current machine token must be re-exchanged.</summary>
         internal DateTimeOffset MachineTokenRefreshAt { get; set; }
@@ -409,17 +407,14 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>Reads a cached answer that has not expired.</summary>
         /// <param name="key">The (grant, userId) key.</param>
         /// <param name="now">The current time.</param>
-        /// <param name="answer">The answer when found.</param>
-        /// <returns>True when a live answer exists.</returns>
-        internal bool TryGetAnswer(string key, DateTimeOffset now, out AnointedSessionCheck answer)
+        /// <returns>The live answer, or null when none is cached.</returns>
+        internal AnointedSessionCheck? GetAnswer(string key, DateTimeOffset now)
         {
             if (_answers.TryGetValue(key, out CachedAnswer entry) && now < entry.ExpiresAt)
             {
-                answer = entry.Answer;
-                return true;
+                return entry.Answer;
             }
-            answer = null;
-            return false;
+            return null;
         }
 
         /// <summary>Stores an answer and prunes expired ones.</summary>

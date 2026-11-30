@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 
 using System.Collections.Generic;
@@ -39,26 +40,26 @@ namespace AnointedAutomation.Objects.Billing
             this.Subscriptions = subscriptions ?? new List<Subscription>();
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the unique identifier for the billing record (user ID).
         /// </summary>
-        public string _id { get; set; }
+        [DataMember]
+        public string? _id { get; set; }
 
         /// <summary>
         /// Keep a billign address on file
         /// </summary>
         [DataMember]
-        public Address AdressBilling
+        public Address? AdressBilling
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the list of order IDs associated with this billing record.
         /// </summary>
-        public List<string> Orders
+        [DataMember]
+        public List<string>? Orders
         {
             get; set;
         }
@@ -67,7 +68,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Credit cards, billing, etc
         /// </summary>
         [DataMember]
-        public PaymentCredentials PaymentTypesOnFile
+        public PaymentCredentials? PaymentTypesOnFile
         {
             get; set;
         }
@@ -76,7 +77,7 @@ namespace AnointedAutomation.Objects.Billing
         /// All purchases made
         /// </summary>
         [DataMember]
-        public List<Purchase> Purchases
+        public List<Purchase>? Purchases
         {
             get; set;
         }
@@ -85,7 +86,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Purchases that have been refunded
         /// </summary>
         [DataMember]
-        public List<Purchase> Refunds
+        public List<Purchase>? Refunds
         {
             get; set;
         }
@@ -94,7 +95,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Subscriptions
         /// </summary>
         [DataMember]
-        public List<Subscription> Subscriptions
+        public List<Subscription>? Subscriptions
         {
             get; set;
         }
@@ -103,8 +104,13 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets the primary payment method on file (credit card or payee info).
         /// </summary>
         /// <returns>The primary payment method, or null if none exists.</returns>
-        public dynamic GetPrimaryPayment()
+        public dynamic? GetPrimaryPayment()
         {
+            if (PaymentTypesOnFile == null)
+            {
+                return null;
+            }
+
             if (PaymentTypesOnFile.CreditCard != null)
             {
                 return PaymentTypesOnFile.CreditCard;

@@ -1,5 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -9,7 +9,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Reasoning;
-using Microsoft.Extensions.Logging;
 
 namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
@@ -54,12 +53,12 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
                 type = "message",
                 role = "assistant",
                 model = ModelId,
-                content = new object[] { new { type = "text", text, citations = (object)null } },
+                content = new object[] { new { type = "text", text, citations = (object?)null } },
                 stop_reason = "end_turn",
-                stop_sequence = (string)null,
-                stop_details = (object)null,
-                container = (object)null,
-                usage = new { input_tokens = 812, output_tokens = 164, cache_creation_input_tokens = 0, cache_read_input_tokens = 0, server_tool_use = (object)null, service_tier = "standard" },
+                stop_sequence = (string?)null,
+                stop_details = (object?)null,
+                container = (object?)null,
+                usage = new { input_tokens = 812, output_tokens = 164, cache_creation_input_tokens = 0, cache_read_input_tokens = 0, server_tool_use = (object?)null, service_tier = "standard" },
             });
             return Json(HttpStatusCode.OK, body);
         }
@@ -121,33 +120,14 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request);
-            Bodies.Add(await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+            HttpContent content = request.Content ?? throw new InvalidOperationException("The adapter sent a request without a body.");
+            Bodies.Add(await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
             if (responses.Count == 0)
             {
                 throw new InvalidOperationException("No recorded response left: the adapter made an unexpected call.");
             }
 
             return await responses.Dequeue()(cancellationToken).ConfigureAwait(false);
-        }
-    }
-
-    internal sealed class CapturingLogger<T> : ILogger<T>
-    {
-        public List<(LogLevel Level, string Message, Exception Exception)> Entries { get; } = new List<(LogLevel, string, Exception)>();
-
-        public IDisposable BeginScope<TState>(TState state)
-        {
-            return null;
-        }
-
-        public bool IsEnabled(LogLevel logLevel)
-        {
-            return true;
-        }
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-        {
-            Entries.Add((logLevel, formatter(state, exception), exception));
         }
     }
 }

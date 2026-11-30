@@ -1,5 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 
 namespace AnointedAutomation.Concepts.Anthropic
@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// </summary>
         /// <param name="message">What is wrong, without any secret value.</param>
         /// <param name="inner">The SDK error that revealed it, or null for a local validation failure.</param>
-        public AnthropicConfigurationException(string message, Exception inner)
+        public AnthropicConfigurationException(string message, Exception? inner)
             : base(message, inner)
         {
         }

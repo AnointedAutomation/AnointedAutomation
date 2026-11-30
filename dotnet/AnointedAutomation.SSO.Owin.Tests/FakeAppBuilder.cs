@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using Owin;
 using System;
 using System.Collections.Generic;
@@ -20,7 +21,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <returns>This builder.</returns>
         public IAppBuilder Use(object middleware, params object[] args)
         {
-            Type type = middleware as Type;
+            Type? type = middleware as Type;
             Registered.Add(type == null ? middleware.GetType() : type);
             return this;
         }

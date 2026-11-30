@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // The in-memory index: atomic snapshot swap, BooleanQuery clauses (term, phrase, fuzzy; must, should, must not),
 // per field BM25, fast field filters and sorts.
 
@@ -18,10 +19,10 @@ namespace AnointedAutomation.Search.Tests
     {
         public sealed class Book
         {
-            public string Title { get; init; }
-            public string Body { get; init; }
+            public required string Title { get; init; }
+            public required string Body { get; init; }
             public decimal? Price { get; init; }
-            public string Shelf { get; init; }
+            public string? Shelf { get; init; }
         }
 
         private static TextAnalyzer Analyzer() =>

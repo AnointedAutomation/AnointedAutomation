@@ -19,11 +19,11 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
     {
         /// <summary>Required. The sign-out route, for example <c>/auth/anointed/sign-out</c>.</summary>
         [HtmlAttributeName("action")]
-        public string Action { get; set; }
+        public string? Action { get; set; }
 
         /// <summary>Where to land after sign-out. Omit for the server's default.</summary>
         [HtmlAttributeName("return-to")]
-        public string ReturnTo { get; set; }
+        public string? ReturnTo { get; set; }
 
         /// <summary>The form field your server reads. Default <c>returnTo</c>.</summary>
         [HtmlAttributeName("return-to-param")]
@@ -36,7 +36,7 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
         /// <summary>The current view context (set by Razor).</summary>
         [ViewContext]
         [HtmlAttributeNotBound]
-        public ViewContext ViewContext { get; set; }
+        public ViewContext? ViewContext { get; set; }
 
         /// <inheritdoc />
         public override void Process(TagHelperContext context, TagHelperOutput output)
@@ -60,7 +60,12 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
             HttpContext http = ViewContext.HttpContext;
             IAntiforgery antiforgery = http.RequestServices.GetRequiredService<IAntiforgery>();
             AntiforgeryTokenSet tokens = antiforgery.GetAndStoreTokens(http);
-            Render(output, Action, ReturnTo, ReturnToParam, Label, tokens.FormFieldName, tokens.RequestToken);
+            string? requestToken = tokens.RequestToken;
+            if (requestToken == null)
+            {
+                throw new InvalidOperationException("AnointedAutomation.SSO.UI: the antiforgery service gave no request token for <anointed-sign-out>.");
+            }
+            Render(output, Action, ReturnTo, ReturnToParam, Label, tokens.FormFieldName, requestToken);
         }
 
         /// <summary>Writes the form markup.</summary>
@@ -71,11 +76,20 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
         /// <param name="label">The button text.</param>
         /// <param name="tokenField">The antiforgery form field name.</param>
         /// <param name="token">The antiforgery request token.</param>
-        internal static void Render(TagHelperOutput output, string action, string returnTo, string returnToParam, string label, string tokenField, string token)
+        internal static void Render(TagHelperOutput output, string action, string? returnTo, string returnToParam, string label, string tokenField, string token)
         {
             HtmlEncoder encoder = HtmlEncoder.Default;
             bool styled = !output.Attributes.ContainsName("class");
-            string buttonClass = styled ? string.Empty : " class=\"" + encoder.Encode(output.Attributes["class"].Value.ToString()) + "\"";
+            string buttonClass = string.Empty;
+            if (!styled)
+            {
+                string? classText = output.Attributes["class"].Value.ToString();
+                if (classText == null)
+                {
+                    throw new InvalidOperationException("AnointedAutomation.SSO.UI: the class attribute of <anointed-sign-out> has no text.");
+                }
+                buttonClass = " class=\"" + encoder.Encode(classText) + "\"";
+            }
             if (!styled)
             {
                 output.Attributes.RemoveAll("class");

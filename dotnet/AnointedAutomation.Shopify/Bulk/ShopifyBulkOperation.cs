@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // The state of one Shopify bulk operation as read back from node(id:) or currentBulkOperation.
 
@@ -9,8 +10,8 @@ using System.Text.Json;
 namespace AnointedAutomation.Shopify.Bulk
 {
     /// <summary>One bulk operation (query or mutation).</summary>
-    public sealed record ShopifyBulkOperation(string Id, string Type, string Status, string ErrorCode, long? ObjectCount,
-        string Url, string PartialDataUrl)
+    public sealed record ShopifyBulkOperation(string Id, string? Type, string Status, string? ErrorCode, long? ObjectCount,
+        string? Url, string? PartialDataUrl)
     {
         /// <summary>Status values.</summary>
         public const string Created = "CREATED", Running = "RUNNING", Canceling = "CANCELING", Completed = "COMPLETED",
@@ -29,18 +30,18 @@ namespace AnointedAutomation.Shopify.Bulk
 
         /// <summary>Where the result JSONL is: url when COMPLETED, else partialDataUrl (lines that ran before a failure
         /// or cancel), else url. Null when there is no file (e.g. nothing matched).</summary>
-        public string ResultUrl => IsCompleted ? Url : (!string.IsNullOrEmpty(PartialDataUrl) ? PartialDataUrl : Url);
+        public string? ResultUrl => IsCompleted ? Url : (!string.IsNullOrEmpty(PartialDataUrl) ? PartialDataUrl : Url);
 
         /// <summary>Read one BulkOperation object. Returns null for a JSON null (no operation); throws when the object
         /// has no id or status.</summary>
-        public static ShopifyBulkOperation Read(JsonElement op)
+        public static ShopifyBulkOperation? Read(JsonElement op)
         {
             if (op.ValueKind == JsonValueKind.Null || op.ValueKind == JsonValueKind.Undefined)
             {
                 return null;
             }
-            string id = ShopifyStagedUploads.Str(op, "id");
-            string status = ShopifyStagedUploads.Str(op, "status");
+            string? id = ShopifyStagedUploads.Str(op, "id");
+            string? status = ShopifyStagedUploads.Str(op, "status");
             if (string.IsNullOrEmpty(id) || string.IsNullOrEmpty(status))
             {
                 throw new InvalidOperationException("The bulk operation has no id or status.");

@@ -66,6 +66,10 @@ app.MapGet("/qr", (string text) =>
 app.Run();
 ```
 
+## Nullable reference types (2.0.0)
+
+The package is compiled with nullable reference types enabled. `QrRenderer.ToSvg` and `ToPng` declare `QrMatrix matrix` non-null and still throw `ArgumentNullException` for null, so a consumer with nullable enabled now gets a warning for a null literal or a possibly null matrix.
+
 ## Related packages
 
 - [AnointedAutomation.Algorithms](https://www.nuget.org/packages/AnointedAutomation.Algorithms): the QR encoder that produces the `QrMatrix` this package renders.

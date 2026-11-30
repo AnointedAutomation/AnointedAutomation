@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
 using Xunit;
@@ -70,12 +69,14 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public void Proof_RejectsMissingSymbolicForm(string symbolic)
+        public void Proof_RejectsMissingSymbolicForm(string? symbolic)
         {
+            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
+            dynamic? blank = symbolic;
             Assert.Throws<System.ArgumentException>(() => new Proof(
                 "Test",
                 "plain",
-                symbolic,
+                blank,
                 SingleEntryGlossary(),
                 new List<ProofStep>(),
                 "so"));
@@ -89,7 +90,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
                 "plain",
                 "∃",
                 SingleEntryGlossary(),
-                null,
+                NullArgument.Of<IEnumerable<ProofStep>>(),
                 "so"));
         }
 

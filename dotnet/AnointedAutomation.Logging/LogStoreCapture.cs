@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -81,10 +82,13 @@ namespace AnointedAutomation.Optimization.Logging
         /// <returns>True when one was recorded.</returns>
         public bool Contains(MessageType messageType, string fragment)
         {
-            ArgumentNullException.ThrowIfNull(fragment);
+            if (fragment == null)
+            {
+                throw new ArgumentNullException(nameof(fragment));
+            }
             foreach (LogMessage log in OfLevel(messageType))
             {
-                if (log.message != null && log.message.Contains(fragment, StringComparison.Ordinal))
+                if (log.message != null && log.message.IndexOf(fragment, StringComparison.Ordinal) >= 0)
                 {
                     return true;
                 }

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using AnointedAutomation.Objects.Microsoft;
@@ -53,7 +54,9 @@ namespace AnointedAutomation.Objects.Tests
             string json = JsonConvert.SerializeObject(Sample());
             Assert.Contains("\"userPrincipalName\"", json);
             Assert.Contains("\"identityProvider\"", json);
-            AssertSame(Sample(), JsonConvert.DeserializeObject<MicrosoftUser>(json));
+            MicrosoftUser? parsed = JsonConvert.DeserializeObject<MicrosoftUser>(json);
+            Assert.NotNull(parsed);
+            AssertSame(Sample(), parsed);
         }
     }
 }

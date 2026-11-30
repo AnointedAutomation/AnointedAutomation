@@ -1,10 +1,12 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify user.</summary>
 public class User : ShopifyObject
 {
     /// <summary>
@@ -17,31 +19,31 @@ public class User : ShopifyObject
     /// User specified description of oneself.
     /// </summary>
     [JsonProperty("bio")]
-    public string Bio { get; set; }
+    public string? Bio { get; set; }
 
     /// <summary>
     /// Email address associated with this account.
     /// </summary>
     [JsonProperty("email")]
-    public string Email { get; set; }
+    public string? Email { get; set; }
 
     /// <summary>
     /// The first name of the account user.
     /// </summary>
     [JsonProperty("first_name")]
-    public string FirstName { get; set; }
+    public string? FirstName { get; set; }
 
     /// <summary>
     /// The IM account address.
     /// </summary>
     [JsonProperty("im")]
-    public string IM { get; set; }
+    public string? IM { get; set; }
 
     /// <summary>
     /// The last name of the account user.
     /// </summary>
     [JsonProperty("last_name")]
-    public string LastName { get; set; }
+    public string? LastName { get; set; }
 
     /// <summary>
     /// The permissions that the account has. Users will either have "full" or "limited" permissions.
@@ -67,13 +69,13 @@ public class User : ShopifyObject
     /// <para>staff_management_delete: The user can delete staff from the store.</para>
     /// </summary>
     [JsonProperty("permissions")]
-    public string[] Permissions { get; set; }
+    public string[]? Permissions { get; set; }
 
     /// <summary>
     /// Phone number associated with the account.
     /// </summary>
     [JsonProperty("phone")]
-    public string Phone { get; set; }
+    public string? Phone { get; set; }
 
 
     /// <summary>
@@ -86,7 +88,7 @@ public class User : ShopifyObject
     /// Homepage or other web address
     /// </summary>
     [JsonProperty("url")]
-    public string Url { get; set; }
+    public string? Url { get; set; }
 
     /// <summary>
     /// The type that the account is:
@@ -94,5 +96,5 @@ public class User : ShopifyObject
     /// <para>restricted - A user account that cannot access the web admin</para> 
     /// </summary>
     [JsonProperty("user_type")]
-    public string UserType { get; set; }
+    public string? UserType { get; set; }
 }

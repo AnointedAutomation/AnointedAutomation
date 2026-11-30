@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-26 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using AnointedAutomation.Objects.Account;
@@ -41,7 +42,8 @@ namespace AnointedAutomation.Objects.Tests
             };
 
             string json = JsonConvert.SerializeObject(token);
-            GoogleTokenInfo restored = JsonConvert.DeserializeObject<GoogleTokenInfo>(json);
+            GoogleTokenInfo? restored = JsonConvert.DeserializeObject<GoogleTokenInfo>(json);
+            Assert.NotNull(restored);
 
             Assert.Equal("google-123", restored.sub);
             Assert.Equal("user@example.com", restored.email);
@@ -63,11 +65,14 @@ namespace AnointedAutomation.Objects.Tests
             };
 
             string json = JsonConvert.SerializeObject(user);
-            User restored = JsonConvert.DeserializeObject<User>(json);
+            User? restored = JsonConvert.DeserializeObject<User>(json);
+            Assert.NotNull(restored);
 
             Assert.NotNull(restored.SSO);
             Assert.NotNull(restored.SSO.Google);
+            Assert.NotNull(restored.SSO.Google.GoogleTokenInfo);
             Assert.Equal("google-123", restored.SSO.Google.GoogleTokenInfo.sub);
+            Assert.NotNull(restored.SSO.Google.UserProfile);
             Assert.Equal("https://pic.example/x.png", restored.SSO.Google.UserProfile.picture);
         }
 

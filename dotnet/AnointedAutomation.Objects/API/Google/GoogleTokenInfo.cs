@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-02-03 13:40:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -11,77 +12,77 @@ namespace AnointedAutomation.Objects.Google
     /// </summary>
     public class GoogleTokenInfo
     {
-        [JsonProperty("access_token")]
         /// <summary>
         /// Gets or sets the access token for API requests.
         /// </summary>
-        public string accessToken { get; set; }
+        [JsonProperty("access_token")]
+        public string? accessToken { get; set; }
 
-        [JsonProperty("token_type")]
         /// <summary>
         /// Gets or sets the type of token (usually "Bearer").
         /// </summary>
-        public string tokenType { get; set; }
+        [JsonProperty("token_type")]
+        public string? tokenType { get; set; }
 
-        [JsonProperty("id_token")]
         /// <summary>
         /// Gets or sets the ID token containing user information.
         /// </summary>
-        public string idToken { get; set; }
+        [JsonProperty("id_token")]
+        public string? idToken { get; set; }
 
-        [JsonProperty("azp")]
         /// <summary>
         /// Gets or sets the authorized party that requested the token.
         /// </summary>
-        public string azp { get; set; }
+        [JsonProperty("azp")]
+        public string? azp { get; set; }
 
-        [JsonProperty("aud")]
         /// <summary>
         /// Gets or sets the audience the token is intended for.
         /// </summary>
-        public string aud { get; set; }
+        [JsonProperty("aud")]
+        public string? aud { get; set; }
 
-        [JsonProperty("sub")]
         /// <summary>
         /// Gets or sets the subject identifier for the user.
         /// </summary>
-        public string sub { get; set; }
+        [JsonProperty("sub")]
+        public string? sub { get; set; }
 
-        [JsonProperty("scope")]
         /// <summary>
         /// Gets or sets the scope of access granted by the token.
         /// </summary>
-        public string scope { get; set; }
+        [JsonProperty("scope")]
+        public string? scope { get; set; }
 
-        [JsonProperty("exp")]
         /// <summary>
         /// Gets or sets the token expiration timestamp.
         /// </summary>
+        [JsonProperty("exp")]
         public long exp { get; set; }
 
-        [JsonProperty("expires_in")]
         /// <summary>
         /// Gets or sets the number of seconds until token expiration.
         /// </summary>
+        [JsonProperty("expires_in")]
         public long expires_in { get; set; }
 
-        [JsonProperty("email")]
         /// <summary>
         /// Gets or sets the user's email address.
         /// </summary>
-        public string email { get; set; }
+        [JsonProperty("email")]
+        public string? email { get; set; }
 
-        [JsonProperty("email_verified")]
         /// <summary>
         /// Gets or sets whether the user's email has been verified.
         /// </summary>
-        public string emailVerified { get; set; }
+        [JsonProperty("email_verified")]
+        public string? emailVerified { get; set; }
 
-        [JsonProperty("access_type")]
         /// <summary>
         /// Gets or sets the type of access granted (offline/online).
         /// </summary>
-        public string accessType { get; set; }
+        [JsonProperty("access_type")]
+        public string? accessType { get; set; }
 
         // Parameterless constructor
         /// <summary>

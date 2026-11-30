@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using Microsoft.Extensions.Logging;
@@ -20,7 +21,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// Creates the adapter.
         /// </summary>
         /// <param name="category">Category stamped on every message (usually the SDK's logger name).</param>
-        /// <param name="minimumLevel">Lowest level written; <see cref="LogLevel.None"/> writes nothing.</param>
+        /// <param name="minimumLevel">Lowest level written; <see cref="Microsoft.Extensions.Logging.LogLevel.None"/> writes nothing.</param>
         public LogMessageLogger(string category, LogLevel minimumLevel)
         {
             if (string.IsNullOrEmpty(category))
@@ -61,7 +62,10 @@ namespace AnointedAutomation.Optimization.Logging
         /// <inheritdoc />
         public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
         {
-            ArgumentNullException.ThrowIfNull(formatter);
+            if (formatter == null)
+            {
+                throw new ArgumentNullException(nameof(formatter));
+            }
             if (!IsEnabled(logLevel))
             {
                 return;

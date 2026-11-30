@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -14,7 +15,7 @@ namespace AnointedAutomation.Objects.Billing
     [System.Serializable]
     public class CreditCard
     {
-        private string _cardNumber;
+        private string? _cardNumber;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="CreditCard"/> class with specified properties.
@@ -43,7 +44,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the name of the card holder.
         /// </summary>
         [DataMember]
-        public string CardHolderName
+        public string? CardHolderName
         {
             get; set;
         }
@@ -52,7 +53,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the credit card number.
         /// </summary>
         [DataMember]
-        public string CardNumber
+        public string? CardNumber
         {
             get { return _cardNumber; }
             set
@@ -71,7 +72,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the last four digits of the card number.
         /// </summary>
         [DataMember]
-        public string LastFourDigits
+        public string? LastFourDigits
         {
             get; set;
         }
@@ -80,7 +81,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the masked card number (e.g., "****-****-****-1234").
         /// </summary>
         [DataMember]
-        public string MaskedNumber
+        public string? MaskedNumber
         {
             get; set;
         }
@@ -134,7 +135,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the card funding type (credit, debit, prepaid).
         /// </summary>
         [DataMember]
-        public string Funding
+        public string? Funding
         {
             get; set;
         }
@@ -143,7 +144,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the issuing bank name.
         /// </summary>
         [DataMember]
-        public string IssuingBank
+        public string? IssuingBank
         {
             get; set;
         }
@@ -152,7 +153,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the card's country of issue (ISO 2-letter code).
         /// </summary>
         [DataMember]
-        public string Country
+        public string? Country
         {
             get; set;
         }
@@ -194,7 +195,7 @@ namespace AnointedAutomation.Objects.Billing
         /// </summary>
         /// <param name="cardNumber">The card number to validate.</param>
         /// <returns>True if the card number passes the Luhn check, false otherwise.</returns>
-        public static bool ValidateLuhn(string cardNumber)
+        public static bool ValidateLuhn(string? cardNumber)
         {
             if (string.IsNullOrWhiteSpace(cardNumber))
             {
@@ -235,7 +236,7 @@ namespace AnointedAutomation.Objects.Billing
         /// </summary>
         /// <param name="cardNumber">The card number to check.</param>
         /// <returns>The detected card type.</returns>
-        public static CardType DetectCardType(string cardNumber)
+        public static CardType DetectCardType(string? cardNumber)
         {
             if (string.IsNullOrWhiteSpace(cardNumber))
             {

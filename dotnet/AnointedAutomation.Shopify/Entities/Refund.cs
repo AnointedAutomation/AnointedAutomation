@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -7,6 +8,7 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify refund.</summary>
 public class Refund : ShopifyObject
 {
     /// <summary>
@@ -31,19 +33,19 @@ public class Refund : ShopifyObject
     /// Specify how much shipping to refund.
     /// </summary>
     [JsonProperty("shipping")]
-    public Shipping Shipping { get; set; }
+    public Shipping? Shipping { get; set; }
 
     /// <summary>
     /// The three-letter code (ISO 4217 format) for the currency used for the refund. Note: Required whenever the shipping amount property is provided.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// The list of <see cref="RefundOrderAdjustment"/> objects
     /// </summary>
     [JsonProperty("order_adjustments")]
-    public IEnumerable<RefundOrderAdjustment> OrderAdjustments { get; set; }
+    public IEnumerable<RefundOrderAdjustment>? OrderAdjustments { get; set; }
 
     /// <summary>
     /// The date and time when the refund was imported.
@@ -58,7 +60,7 @@ public class Refund : ShopifyObject
     /// The optional note attached to a refund.
     /// </summary>
     [JsonProperty("note")]
-    public string Note { get; set; }
+    public string? Note { get; set; }
 
     /// <summary>
     /// An optional comment that explains a discrepancy between calculated and actual refund amounts. 
@@ -66,19 +68,19 @@ public class Refund : ShopifyObject
     /// </summary>
     /// <value>restock, damage, customer, and other.</value>
     [JsonProperty("discrepancy_reason")]
-    public string DiscrepancyReason { get; set; }
+    public string? DiscrepancyReason { get; set; }
 
     /// <summary>
     /// The list of <see cref="RefundLineItem"/> objects
     /// </summary>
     [JsonProperty("refund_line_items")]
-    public IEnumerable<RefundLineItem> RefundLineItems { get; set; }
+    public IEnumerable<RefundLineItem>? RefundLineItems { get; set; }
 
     /// <summary>
     /// The list of <see cref="Transaction"/> objects
     /// </summary>
     [JsonProperty("transactions")]
-    public IEnumerable<Transaction> Transactions { get; set; }
+    public IEnumerable<Transaction>? Transactions { get; set; }
 
     /// <summary>
     /// The unique identifier of the user who performed the refund.
@@ -90,21 +92,22 @@ public class Refund : ShopifyObject
     /// A list of duties that have been returned as part of the refund.
     /// </summary>
     [JsonProperty("duties")]
-    public IEnumerable<RefundDuty> Duties { get; set; }
+    public IEnumerable<RefundDuty>? Duties { get; set; }
 
     /// <summary>
     /// A list of refunded duties
     /// </summary>
     [JsonProperty("refund_duties")]
-    public IEnumerable<RefundDutyType> RefundDuties { get; set; }
+    public IEnumerable<RefundDutyType>? RefundDuties { get; set; }
 
     /// <summary>
     /// Unique identifiers for the return.
     /// </summary>
     [JsonProperty("return")]
-    public Return Return { get; set; }
+    public Return? Return { get; set; }
 }
 
+/// <summary>Represents a Shopify shipping.</summary>
 public class Shipping
 {
     /// <summary>

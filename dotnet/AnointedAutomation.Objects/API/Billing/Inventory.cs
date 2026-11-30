@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -72,7 +73,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the item description.
         /// </summary>
-        public string Description
+        public string? Description
         {
             get; set;
         }
@@ -80,7 +81,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the total value of the inventory.
         /// </summary>
-        public string InventoryValue
+        public string? InventoryValue
         {
             get; set;
         }
@@ -96,7 +97,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the item number or SKU.
         /// </summary>
-        public string ItemNo
+        public string? ItemNo
         {
             get; set;
         }
@@ -112,7 +113,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the manufacturer of the item.
         /// </summary>
-        public string Manufacturer
+        public string? Manufacturer
         {
             get; set;
         }
@@ -120,7 +121,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the name of the item.
         /// </summary>
-        public string Name
+        public string? Name
         {
             get; set;
         }
@@ -128,7 +129,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the reorder status or information.
         /// </summary>
-        public string Reorder
+        public string? Reorder
         {
             get; set;
         }
@@ -152,7 +153,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the supplier of the item.
         /// </summary>
-        public string Supplier
+        public string? Supplier
         {
             get; set;
         }
@@ -160,7 +161,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the unique identifier for the inventory item.
         /// </summary>
-        public string UID
+        public string? UID
         {
             get; set;
         }

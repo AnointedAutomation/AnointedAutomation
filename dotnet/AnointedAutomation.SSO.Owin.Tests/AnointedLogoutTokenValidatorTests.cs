@@ -1,4 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO.Owin;
 using System;
 using System.Collections.Generic;
@@ -55,10 +57,12 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Dictionary<string, object> payload = TestKeys.ValidPayload(Now);
             AnointedLogoutValidationResult result = await Validate(Sign(payload));
             Assert.True(result.IsValid, result.Error);
-            Assert.Equal("user-1", result.Logout.Sub);
-            Assert.Equal("grant-1", result.Logout.Sid);
-            Assert.Equal((string)payload["jti"], result.Logout.Jti);
-            Assert.Equal(Now.AddMinutes(2), result.Logout.ExpiresAt);
+            AnointedLogout? logout = result.Logout;
+            Assert.NotNull(logout);
+            Assert.Equal("user-1", logout.Sub);
+            Assert.Equal("grant-1", logout.Sid);
+            Assert.Equal((string)payload["jti"], logout.Jti);
+            Assert.Equal(Now.AddMinutes(2), logout.ExpiresAt);
         }
 
         [Fact]
@@ -77,8 +81,10 @@ namespace AnointedAutomation.SSO.Owin.Tests
             payload.Remove("sub");
             AnointedLogoutValidationResult result = await Validate(Sign(payload));
             Assert.True(result.IsValid, result.Error);
-            Assert.Null(result.Logout.Sub);
-            Assert.Equal("grant-1", result.Logout.Sid);
+            AnointedLogout? logout = result.Logout;
+            Assert.NotNull(logout);
+            Assert.Null(logout.Sub);
+            Assert.Equal("grant-1", logout.Sid);
         }
 
         [Fact]
@@ -262,6 +268,22 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             AnointedLogoutValidationResult result = await Validate(token);
             Assert.False(result.IsValid);
+        }
+
+        [Fact]
+        public async Task MalformedToken_LogsAWarningWithoutTheToken()
+        {
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                AnointedLogoutValidationResult result = await Validate("a.b.c");
+
+                Assert.False(result.IsValid);
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.NotNull(log.exceptionType);
+                string? logText = log.message;
+                Assert.NotNull(logText);
+                Assert.DoesNotContain("a.b.c", logText.Split('\n')[0]);
+            }
         }
 
         [Fact]

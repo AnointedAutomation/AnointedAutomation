@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-29 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
@@ -88,11 +89,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         [Fact]
         public void TimedBan_CarriesItsExpiryInTheEvent()
         {
-            BannedIP seen = null;
+            BannedIP? seen = null;
             IPBlacklist.IPBanned += (sender, ban) => seen = ban;
 
             IPBlacklist.AddBannedIP("192.0.2.5", "temp", TimeSpan.FromMinutes(10));
 
+            Assert.NotNull(seen);
             Assert.Equal(_clock.GetUtcNow().AddMinutes(10), seen.ExpiresAt);
         }
 
@@ -169,8 +171,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         {
             IPBlacklist.AddBannedIP("192.0.2.16", "keep");
 
-            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(null));
-            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(new BannedIP[] { null }));
+            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(NullArgument.Of<IEnumerable<BannedIP>>()));
+            Assert.Throws<ArgumentNullException>(() => IPBlacklist.ReplaceAll(new BannedIP[] { NullArgument.Of<BannedIP>() }));
             Assert.Throws<ArgumentException>(() => IPBlacklist.ReplaceAll(new[] { new BannedIP("id", null, null, "no ip") }));
 
             Assert.True(IPBlacklist.IsIPBlocked("192.0.2.16"));

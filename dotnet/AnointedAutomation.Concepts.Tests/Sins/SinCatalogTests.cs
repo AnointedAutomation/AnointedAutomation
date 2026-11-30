@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
 using System.Collections.Generic;
@@ -123,7 +122,7 @@ namespace AnointedAutomation.Concepts.Tests.Sins
             Assert.Equal(SinCatalog.All.Count(e => !e.IsOmitted), categorized);
             foreach (Sin s in Enum.GetValues<Sin>())
             {
-                Assert.All(SinCatalog.UnderCoarseSin(s), e => Assert.Equal(s, e.CoarseSin.Value));
+                Assert.All(SinCatalog.UnderCoarseSin(s), e => Assert.Equal<Sin?>(s, e.CoarseSin));
             }
 
             Assert.Contains(SinCatalog.Get(SinId.Adultery), SinCatalog.UnderCoarseSin(Sin.SexualImmorality));
@@ -147,7 +146,7 @@ namespace AnointedAutomation.Concepts.Tests.Sins
             Assert.Equal(hasCoarse, e.CoarseSin.HasValue);
             if (hasCoarse)
             {
-                Assert.Equal(coarse, e.CoarseSin.Value);
+                Assert.Equal<Sin?>(coarse, e.CoarseSin);
             }
         }
 
@@ -212,7 +211,7 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         public void ConsequenceRegistry_RejectsNullOmittedAndZero()
         {
             var registry = new SinConsequenceRegistry<List<SinId>>();
-            Assert.Throws<ArgumentNullException>(() => registry.Register(SinId.Adultery, null));
+            Assert.Throws<ArgumentNullException>(() => { registry.Register(SinId.Adultery, NullArgument.Of<ISinConsequence<List<SinId>>>()); });
             Assert.Throws<ArgumentException>(() => registry.Register(SinId.Omitted367, new Recorder()));
             Assert.Throws<KeyNotFoundException>(() => registry.Register(default, new Recorder()));
             Assert.Throws<KeyNotFoundException>(() => registry.Apply(default, new List<SinId>()));

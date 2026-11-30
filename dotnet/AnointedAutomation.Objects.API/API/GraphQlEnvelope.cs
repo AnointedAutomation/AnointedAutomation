@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Vendor-neutral GraphQL response envelope reader. Consolidates the duplicated top-level errors[]
 // checks and data.{mutation}.userErrors[] parsers that were hand-rolled across consuming apps
@@ -8,6 +9,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Serialization.Json;
 
 namespace AnointedAutomation.Objects.API
@@ -23,7 +25,7 @@ namespace AnointedAutomation.Objects.API
         /// <param name="message">Human-readable error message</param>
         /// <param name="path">Raw JSON of the error's path array, or null when absent</param>
         /// <param name="extensions">Raw JSON of the error's extensions object, or null when absent</param>
-        public GraphQlError(string message, string path, string extensions)
+        public GraphQlError(string message, string? path, string? extensions)
         {
             Message = message;
             Path = path;
@@ -38,12 +40,12 @@ namespace AnointedAutomation.Objects.API
         /// <summary>
         /// Raw JSON text of the error's path array, or null when the error carried no path.
         /// </summary>
-        public string Path { get; }
+        public string? Path { get; }
 
         /// <summary>
         /// Raw JSON text of the error's extensions object, or null when the error carried no extensions.
         /// </summary>
-        public string Extensions { get; }
+        public string? Extensions { get; }
     }
 
     /// <summary>
@@ -88,7 +90,7 @@ namespace AnointedAutomation.Objects.API
         /// </summary>
         /// <param name="mutationField">Name of the mutation field under "data" (e.g. "productUpdate")</param>
         /// <returns>User error messages, or an empty list when none exist</returns>
-        public IReadOnlyList<string> UserErrors(string mutationField)
+        public IReadOnlyList<string> UserErrors(string? mutationField)
         {
             JsonElement? payload = Payload(mutationField);
             if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object)
@@ -109,7 +111,7 @@ namespace AnointedAutomation.Objects.API
                     && error.TryGetProperty("message", out JsonElement message)
                     && message.ValueKind == JsonValueKind.String)
                 {
-                    messages.Add(message.GetString());
+                    messages.Add(message.ToString());
                 }
             }
             return messages;
@@ -121,7 +123,7 @@ namespace AnointedAutomation.Objects.API
         /// </summary>
         /// <param name="mutationField">Name of the mutation field under "data"</param>
         /// <returns>Described user errors, or an empty list when none exist</returns>
-        public IReadOnlyList<string> UserErrorDetails(string mutationField)
+        public IReadOnlyList<string> UserErrorDetails(string? mutationField)
         {
             JsonElement? payload = Payload(mutationField);
             if (!payload.HasValue || payload.Value.ValueKind != JsonValueKind.Object
@@ -140,14 +142,14 @@ namespace AnointedAutomation.Objects.API
                 {
                     continue;
                 }
-                string text = message.GetString();
+                string text = message.ToString();
                 if (error.TryGetProperty("field", out JsonElement field) && field.ValueKind != JsonValueKind.Null && field.ValueKind != JsonValueKind.Undefined)
                 {
                     text += " [field=" + DescribeField(field) + "]";
                 }
                 if (error.TryGetProperty("code", out JsonElement code) && code.ValueKind == JsonValueKind.String)
                 {
-                    text += " [code=" + code.GetString() + "]";
+                    text += " [code=" + code.ToString() + "]";
                 }
                 described.Add(text);
             }
@@ -162,7 +164,7 @@ namespace AnointedAutomation.Objects.API
         /// </summary>
         /// <param name="mutationField">Name of the mutation field under "data"</param>
         /// <returns>The first error, or null when there are none</returns>
-        public string FirstError(string mutationField)
+        public string? FirstError(string? mutationField)
         {
             if (TransportErrors.Count > 0)
             {
@@ -170,7 +172,7 @@ namespace AnointedAutomation.Objects.API
                 if (Errors.Count > 0)
                 {
                     GraphQlError error = Errors[0];
-                    string code = ExtensionsCode(error.Extensions);
+                    string? code = ExtensionsCode(error.Extensions);
                     if (code != null)
                     {
                         first += " [code=" + code + "]";
@@ -198,12 +200,12 @@ namespace AnointedAutomation.Objects.API
         {
             if (field.ValueKind != JsonValueKind.Array)
             {
-                return field.ValueKind == JsonValueKind.String ? field.GetString() : field.GetRawText();
+                return field.ValueKind == JsonValueKind.String ? field.ToString() : field.GetRawText();
             }
             List<string> parts = new List<string>();
             foreach (JsonElement part in field.EnumerateArray())
             {
-                parts.Add(part.ValueKind == JsonValueKind.String ? part.GetString() : part.GetRawText());
+                parts.Add(part.ValueKind == JsonValueKind.String ? part.ToString() : part.GetRawText());
             }
             return string.Join(".", parts);
         }
@@ -211,7 +213,7 @@ namespace AnointedAutomation.Objects.API
         /// <summary>extensions.code from a raw extensions object, or null.</summary>
         /// <param name="extensions">Raw JSON of the extensions object, or null.</param>
         /// <returns>The code, or null.</returns>
-        private static string ExtensionsCode(string extensions)
+        internal static string? ExtensionsCode(string? extensions)
         {
             if (string.IsNullOrEmpty(extensions))
             {
@@ -224,13 +226,14 @@ namespace AnointedAutomation.Objects.API
                     return document.RootElement.ValueKind == JsonValueKind.Object
                         && document.RootElement.TryGetProperty("code", out JsonElement code)
                         && code.ValueKind == JsonValueKind.String
-                            ? code.GetString()
+                            ? code.ToString()
                             : null;
                 }
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
-                // Raw text came from a parsed document, so this cannot happen; no code is the honest answer.
+                // Raw text came from a parsed document, so this should not happen; no code is the honest answer.
+                LogMessage.Warning("GraphQlEnvelope: the extensions text could not be re-parsed to read its error code.", ex);
                 return null;
             }
         }
@@ -240,7 +243,7 @@ namespace AnointedAutomation.Objects.API
         /// </summary>
         /// <param name="mutationField">Name of the mutation field under "data"</param>
         /// <returns>True on success</returns>
-        public bool Succeeded(string mutationField) =>
+        public bool Succeeded(string? mutationField) =>
             TransportErrors.Count == 0 && UserErrors(mutationField).Count == 0;
 
         /// <summary>
@@ -248,7 +251,7 @@ namespace AnointedAutomation.Objects.API
         /// </summary>
         /// <param name="mutationField">Name of the mutation field under "data"</param>
         /// <returns>The mutation payload element, or null</returns>
-        public JsonElement? Payload(string mutationField)
+        public JsonElement? Payload(string? mutationField)
         {
             if (!HasData || string.IsNullOrEmpty(mutationField))
             {
@@ -277,7 +280,7 @@ namespace AnointedAutomation.Objects.API
         /// </summary>
         /// <param name="body">Raw HTTP response body; may be null, empty, or malformed</param>
         /// <returns>The parsed result</returns>
-        public static GraphQlResult Read(string body)
+        public static GraphQlResult Read(string? body)
         {
             return Read(body, null);
         }
@@ -290,7 +293,7 @@ namespace AnointedAutomation.Objects.API
         /// <param name="body">Raw HTTP response body; may be null, empty, or malformed</param>
         /// <param name="httpStatus">The HTTP status code of the response, or null when unknown</param>
         /// <returns>The parsed result</returns>
-        public static GraphQlResult Read(string body, int? httpStatus)
+        public static GraphQlResult Read(string? body, int? httpStatus)
         {
             string status = httpStatus.HasValue ? " (HTTP " + httpStatus.Value + ")" : string.Empty;
             if (string.IsNullOrWhiteSpace(body))
@@ -309,6 +312,7 @@ namespace AnointedAutomation.Objects.API
             }
             catch (JsonException ex)
             {
+                LogMessage.Warning("GraphQlEnvelope: the GraphQL response body was not valid JSON" + status + " at line " + ex.LineNumber + " byte " + ex.BytePositionInLine + ".", ex);
                 return new GraphQlResult(
                     default,
                     false,
@@ -352,13 +356,13 @@ namespace AnointedAutomation.Objects.API
 
                         string message = error.TryGetProperty("message", out JsonElement messageElement)
                             && messageElement.ValueKind == JsonValueKind.String
-                                ? messageElement.GetString()
+                                ? messageElement.ToString()
                                 : "GraphQL error without a message";
-                        string path = error.TryGetProperty("path", out JsonElement pathElement)
+                        string? path = error.TryGetProperty("path", out JsonElement pathElement)
                             && pathElement.ValueKind != JsonValueKind.Null
                                 ? pathElement.GetRawText()
                                 : null;
-                        string extensions = error.TryGetProperty("extensions", out JsonElement extensionsElement)
+                        string? extensions = error.TryGetProperty("extensions", out JsonElement extensionsElement)
                             && extensionsElement.ValueKind != JsonValueKind.Null
                                 ? extensionsElement.GetRawText()
                                 : null;

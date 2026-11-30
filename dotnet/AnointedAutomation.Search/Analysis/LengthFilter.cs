@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/miscellaneous/LengthFilter.java
 // and tantivy src/tokenizer/remove_long.rs. Translated from Java and Rust to C#.
 
@@ -13,6 +14,11 @@ namespace AnointedAutomation.Search.Analysis
         private readonly int _min;
         private readonly int _max;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="LengthFilter"/> class.
+        /// </summary>
+        /// <param name="min">The min.</param>
+        /// <param name="max">The max.</param>
         public LengthFilter(int min, int max)
         {
             if (min < 0)
@@ -27,6 +33,7 @@ namespace AnointedAutomation.Search.Analysis
             _max = max;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

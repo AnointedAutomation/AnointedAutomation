@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 namespace AnointedAutomation.Objects.Twitch
@@ -10,9 +11,9 @@ namespace AnointedAutomation.Objects.Twitch
     public class TwitchLogin
     {
         /// <summary>The token owner's entry of the Get Users response.</summary>
-        public TwitchUser User { get; set; }
+        public TwitchUser? User { get; set; }
 
         /// <summary>The verified id_token (or userinfo) claims.</summary>
-        public TwitchIdTokenClaims IdToken { get; set; }
+        public TwitchIdTokenClaims? IdToken { get; set; }
     }
 }

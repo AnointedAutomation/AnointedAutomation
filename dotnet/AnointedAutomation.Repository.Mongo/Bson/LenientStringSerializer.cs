@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Reads a BSON field as string even when older writers stored it numerically (e.g. a Python-built corpus storing
 // productId as Int32 while the native pipeline writes Shopify gid strings). Without it, deserializing such a document
@@ -18,10 +19,10 @@ namespace AnointedAutomation.Repository.Mongo.Bson
     /// <see cref="BsonSerializationException"/>. Always writes a string (or null).
     /// Use with <c>[BsonSerializer(typeof(LenientStringSerializer))]</c>.
     /// </summary>
-    public sealed class LenientStringSerializer : SerializerBase<string>
+    public sealed class LenientStringSerializer : SerializerBase<string?>
     {
         /// <inheritdoc />
-        public override string Deserialize(BsonDeserializationContext context, BsonDeserializationArgs args)
+        public override string? Deserialize(BsonDeserializationContext context, BsonDeserializationArgs args)
         {
             IBsonReader reader = context.Reader;
             switch (reader.GetCurrentBsonType())
@@ -44,7 +45,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <inheritdoc />
-        public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, string value)
+        public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, string? value)
         {
             if (value is null)
             {

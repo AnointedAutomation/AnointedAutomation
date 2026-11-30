@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Stewarded by Alexander Fields
 
@@ -21,7 +22,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="id">The primary key value.</param>
         /// <returns>The entity if found, otherwise null.</returns>
-        Task<T> GetByIdAsync(object id);
+        Task<T?> GetByIdAsync(object id);
 
         /// <summary>
         /// Gets all entities of type T.
@@ -41,7 +42,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression.</param>
         /// <returns>The first matching entity, or null if none found.</returns>
-        Task<T> FindSingleAsync(Expression<Func<T, bool>> predicate);
+        Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate);
 
         /// <summary>
         /// Adds a new entity to the database.
@@ -97,7 +98,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression, or null to count all.</param>
         /// <returns>The count of matching entities.</returns>
-        Task<int> CountAsync(Expression<Func<T, bool>> predicate = null);
+        Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null);
 
         // ---- Standard read queries (additive) ------------------------------
 
@@ -111,7 +112,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="skip">The number of entities to skip (offset).</param>
         /// <param name="take">The maximum number of entities to return.</param>
         /// <returns>The requested page of entities.</returns>
-        Task<IEnumerable<T>> GetPagedAsync<TKey>(Expression<Func<T, bool>> predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take);
+        Task<IEnumerable<T>> GetPagedAsync<TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take);
 
         /// <summary>
         /// Gets entities (optionally filtered) ordered by a key.
@@ -121,7 +122,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="descending">True to order descending; false for ascending.</param>
         /// <param name="predicate">The filter expression, or null for no filter.</param>
         /// <returns>The ordered entities.</returns>
-        Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>> predicate = null);
+        Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null);
 
         /// <summary>
         /// Projects matching entities to a smaller shape, selecting only what you need.
@@ -130,14 +131,14 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="predicate">The filter expression, or null for no filter.</param>
         /// <param name="selector">The projection selector.</param>
         /// <returns>The projected results.</returns>
-        Task<IEnumerable<TResult>> SelectAsync<TResult>(Expression<Func<T, bool>> predicate, Expression<Func<T, TResult>> selector);
+        Task<IEnumerable<TResult>> SelectAsync<TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector);
 
         /// <summary>
         /// Returns true if any entity exists (optionally matching the predicate).
         /// </summary>
         /// <param name="predicate">The filter expression, or null to test for any row.</param>
         /// <returns>True if any matching entity exists.</returns>
-        Task<bool> AnyAsync(Expression<Func<T, bool>> predicate = null);
+        Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null);
 
         // ---- Standard write queries (additive) -----------------------------
 

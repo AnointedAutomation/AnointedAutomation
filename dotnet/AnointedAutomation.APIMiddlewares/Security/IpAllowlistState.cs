@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -33,10 +34,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="options">The options.</param>
         public IpAllowlistState(IpAllowlistOptions options)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(options);
             options.Validate();
             Options = options;
             _configured = IpNetworkList.Parse(options.Allowlist);
@@ -44,7 +42,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             Exemptions = new PathExemptions(options.ExemptPaths);
             AddProviders(options.Providers, _allowProviders);
             AddProviders(options.ClientIp.TrustedProxyProviders, _proxyProviders);
-            RebuildTrusted();
+            _trusted = BuildTrusted();
         }
 
         /// <summary>Gets the options.</summary>
@@ -67,7 +65,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         {
             get
             {
-                IpNetworkList refreshed;
+                IpNetworkList? refreshed;
                 if (_lists.TryGetValue(IpProviderPresets.Cloudflare, out refreshed))
                 {
                     return refreshed;
@@ -88,16 +86,16 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="client">The resolved client address (matched against <c>Allowlist</c>).</param>
         /// <param name="peer">The direct peer address (matched against <c>Providers</c>).</param>
         /// <returns>The matched rule text ("203.0.113.0/24" or "Cloudflare:173.245.48.0/20"), or null when none allows it.</returns>
-        public string FindAllowingRule(IPAddress client, IPAddress peer)
+        public string? FindAllowingRule(IPAddress client, IPAddress? peer)
         {
-            IpNetwork configured = _configured.FindMatch(client);
+            IpNetwork? configured = _configured.FindMatch(client);
             if (configured != null)
             {
                 return configured.Text;
             }
             foreach (string name in _allowProviders)
             {
-                IpNetwork match = _lists[name].FindMatch(peer);
+                IpNetwork? match = _lists[name].FindMatch(peer);
                 if (match != null)
                 {
                     return name + ":" + match.Text;
@@ -137,11 +135,11 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The count, or 0 when the provider is not in use.</returns>
         public int GetProviderRangeCount(string providerName)
         {
-            IpNetworkList list;
+            IpNetworkList? list;
             return _lists.TryGetValue(providerName, out list) ? list.Count : 0;
         }
 
-        private void AddProviders(List<string> providers, HashSet<string> target)
+        private void AddProviders(List<string>? providers, HashSet<string> target)
         {
             if (providers == null)
             {
@@ -157,13 +155,18 @@ namespace AnointedAutomation.APIMiddleware.Security
 
         private void RebuildTrusted()
         {
+            Volatile.Write(ref _trusted, BuildTrusted());
+        }
+
+        private IpNetworkList BuildTrusted()
+        {
             List<IpNetwork> all = new List<IpNetwork>();
             all.AddRange(_configuredProxies.All);
             foreach (string name in _proxyProviders)
             {
                 all.AddRange(_lists[name].All);
             }
-            Volatile.Write(ref _trusted, new IpNetworkList(all));
+            return new IpNetworkList(all);
         }
     }
 }

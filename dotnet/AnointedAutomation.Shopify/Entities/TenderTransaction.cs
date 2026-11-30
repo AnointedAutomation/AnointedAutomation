@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -31,7 +32,7 @@ public class TenderTransaction : ShopifyObject
     /// The three letter code (ISO 4217) for the currency used for the tender transaction.
     /// </summary>
     [JsonProperty("currency")]
-    public string Currency { get; set; }
+    public string? Currency { get; set; }
 
     /// <summary>
     /// The ID of the user logged into the Shopify POS device that processed the tender transaction, if applicable.
@@ -55,17 +56,17 @@ public class TenderTransaction : ShopifyObject
     /// The remote (gateway) reference associated with the tender.
     /// </summary>
     [JsonProperty("remote_reference")]
-    public string RemoteReference { get; set; }
+    public string? RemoteReference { get; set; }
 
     /// <summary>
     /// An object containing information about the payment instrument used for this transaction.
     /// </summary>
     [JsonProperty("payment_details")]
-    public PaymentDetails PaymentDetails { get; set; }
+    public PaymentDetails? PaymentDetails { get; set; }
 
     /// <summary>
     /// The payment method used for this transaction.
     /// </summary>
     [JsonProperty("payment_method")]
-    public string PaymentMethod { get; set; }
+    public string? PaymentMethod { get; set; }
 }

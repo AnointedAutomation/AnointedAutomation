@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -110,6 +111,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The lookup.</returns>
         public static RirDelegatedCountryLookup FromStats(IEnumerable<string> statsTexts)
         {
+            ArgumentNullException.ThrowIfNull(statsTexts);
             List<V4> v4 = new List<V4>();
             List<V6> v6 = new List<V6>();
             foreach (string text in statsTexts)
@@ -120,7 +122,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <inheritdoc />
-        public string Lookup(IPAddress address)
+        public string? Lookup(IPAddress? address)
         {
             if (address == null)
             {
@@ -190,7 +192,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         {
             using (StringReader reader = new StringReader(text))
             {
-                string line;
+                string? line;
                 while ((line = reader.ReadLine()) != null)
                 {
                     if (line.Length == 0 || line[0] == '#')
@@ -213,7 +215,7 @@ namespace AnointedAutomation.APIMiddleware.Security
                     ushort code = (ushort)((char.ToUpperInvariant(country[0]) << 8) | char.ToUpperInvariant(country[1]));
                     if (string.Equals(type, "ipv4", StringComparison.Ordinal))
                     {
-                        IPAddress start;
+                        IPAddress? start;
                         uint count;
                         if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetwork
                             && uint.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out count) && count > 0)
@@ -229,7 +231,7 @@ namespace AnointedAutomation.APIMiddleware.Security
                     }
                     else if (string.Equals(type, "ipv6", StringComparison.Ordinal))
                     {
-                        IPAddress start;
+                        IPAddress? start;
                         int prefix;
                         if (IPAddress.TryParse(f[3], out start) && start.AddressFamily == AddressFamily.InterNetworkV6
                             && int.TryParse(f[4], NumberStyles.None, CultureInfo.InvariantCulture, out prefix) && prefix >= 0 && prefix <= 128)

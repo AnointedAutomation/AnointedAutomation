@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -163,6 +164,8 @@ namespace AnointedAutomation.Optimization.Logging
             }
             catch (Exception ex)
             {
+                // Last-resort console write, kept on purpose: this catch runs inside the logging pipeline, so logging the
+                // subscriber's failure through LogMessage would re-enter Raise and could recurse without end.
                 Console.Error.WriteLine($"[AnointedAutomation.Logging] LogAdded subscriber {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.localOperationName}: {ex}");
             }
         }

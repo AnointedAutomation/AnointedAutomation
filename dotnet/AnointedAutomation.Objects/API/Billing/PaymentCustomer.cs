@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -61,7 +62,7 @@ namespace AnointedAutomation.Objects.Billing
         /// For example, Stripe's cus_xxx, PayPal's customer ID, etc.
         /// </summary>
         [DataMember]
-        public string ProviderCustomerId
+        public string? ProviderCustomerId
         {
             get; set;
         }
@@ -70,7 +71,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's email address.
         /// </summary>
         [DataMember]
-        public string Email
+        public string? Email
         {
             get; set;
         }
@@ -79,7 +80,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's full name.
         /// </summary>
         [DataMember]
-        public string Name
+        public string? Name
         {
             get; set;
         }
@@ -88,7 +89,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's phone number.
         /// </summary>
         [DataMember]
-        public string Phone
+        public string? Phone
         {
             get; set;
         }
@@ -97,7 +98,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's description or notes.
         /// </summary>
         [DataMember]
-        public string Description
+        public string? Description
         {
             get; set;
         }
@@ -106,7 +107,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's billing address.
         /// </summary>
         [DataMember]
-        public Address BillingAddress
+        public Address? BillingAddress
         {
             get; set;
         }
@@ -115,7 +116,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's shipping address.
         /// </summary>
         [DataMember]
-        public Address ShippingAddress
+        public Address? ShippingAddress
         {
             get; set;
         }
@@ -124,7 +125,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the default payment method ID.
         /// </summary>
         [DataMember]
-        public string DefaultPaymentMethodId
+        public string? DefaultPaymentMethodId
         {
             get; set;
         }
@@ -133,7 +134,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets custom metadata as JSON string.
         /// </summary>
         [DataMember]
-        public string Metadata
+        public string? Metadata
         {
             get; set;
         }
@@ -142,7 +143,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's preferred currency code.
         /// </summary>
         [DataMember]
-        public string Currency
+        public string? Currency
         {
             get; set;
         }
@@ -151,7 +152,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer's preferred language/locale.
         /// </summary>
         [DataMember]
-        public string Locale
+        public string? Locale
         {
             get; set;
         }

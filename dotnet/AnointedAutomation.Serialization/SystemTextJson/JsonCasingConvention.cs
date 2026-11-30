@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Central JSON naming convention for AnointedAutomation APIs. The Mongo layer
 // (AnointedAutomation.Repository.Mongo.HybridElementNameConvention) applies the SAME rule via NamingRules.
@@ -81,7 +82,7 @@ namespace AnointedAutomation.Serialization.SystemTextJson
 
         private static bool HasExplicitName(JsonPropertyInfo property)
         {
-            ICustomAttributeProvider provider = property.AttributeProvider;
+            ICustomAttributeProvider? provider = property.AttributeProvider;
             return provider != null
                 && provider.GetCustomAttributes(typeof(JsonPropertyNameAttribute), inherit: true).Length > 0;
         }

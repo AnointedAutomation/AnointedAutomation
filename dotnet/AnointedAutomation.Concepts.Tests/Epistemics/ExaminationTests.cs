@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-02 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
 using Xunit;
@@ -77,9 +76,9 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         public void Examination_ThrowsOnNullArguments()
         {
             Assert.Throws<System.ArgumentNullException>(() => new Examination(
-                null, Verdict.Consistent, 0.8, new List<DerivationStep>()));
+                NullArgument.Of<TheologicalClaim>(), Verdict.Consistent, 0.8, new List<DerivationStep>()));
             Assert.Throws<System.ArgumentNullException>(() => new Examination(
-                AnyClaim(), Verdict.Consistent, 0.8, null));
+                AnyClaim(), Verdict.Consistent, 0.8, NullArgument.Of<IReadOnlyList<DerivationStep>>()));
         }
     }
 }

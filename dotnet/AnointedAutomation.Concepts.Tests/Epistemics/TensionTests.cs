@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-02 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
 using Xunit;
@@ -39,9 +38,9 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
             TheologicalClaim claim = new TheologicalClaim(
                 "s", "src", 0.5, new List<Proposition> { created }, new List<Proposition>());
 
-            Assert.Throws<System.ArgumentNullException>(() => new Tension(null, claim, created));
-            Assert.Throws<System.ArgumentNullException>(() => new Tension(claim, null, created));
-            Assert.Throws<System.ArgumentNullException>(() => new Tension(claim, claim, null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(NullArgument.Of<TheologicalClaim>(), claim, created); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, NullArgument.Of<TheologicalClaim>(), created); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, claim, NullArgument.Of<Proposition>()); });
         }
     }
 }

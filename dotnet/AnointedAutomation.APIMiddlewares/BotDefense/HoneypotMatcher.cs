@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 00:00:00 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.APIMiddleware.Security;
@@ -51,6 +52,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
         public HoneypotMatcher(HoneypotPathOptions options)
         {
+            ArgumentNullException.ThrowIfNull(options);
             if (options.Secrets)
             {
                 _rules.Add(new Rule(HoneypotCategory.Secrets, null, SecretsNames));
@@ -99,7 +101,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             private readonly List<string> _namePrefixes = new List<string>();
 
-            public Rule(HoneypotCategory category, IEnumerable<string> paths, IEnumerable<string> names)
+            public Rule(HoneypotCategory category, IEnumerable<string>? paths, IEnumerable<string>? names)
             {
                 Category = category;
                 _paths = new PathExemptions(paths);

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-06-20 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using Xunit;
 using AnointedAutomation.APIMiddleware;
 using Microsoft.AspNetCore.Http;
@@ -11,13 +12,19 @@ namespace AnointedAutomation.APIMiddlewares.Tests
     {
         private static byte[] Key(string s) => Encoding.UTF8.GetBytes(s);
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        public void Constructor_MissingExpectedKey_Throws(string expectedKey)
+        [Fact]
+        public void Constructor_NullExpectedKey_Throws()
         {
             System.ArgumentException ex = Assert.Throws<System.ArgumentException>(() =>
-                new ApiKeyAuthMiddleware(_ => Task.CompletedTask, "X-Api-Key", expectedKey, "/api"));
+                new ApiKeyAuthMiddleware(_ => Task.CompletedTask, "X-Api-Key", NullArgument.Of<string>(), "/api"));
+            Assert.Equal("expectedKey", ex.ParamName);
+        }
+
+        [Fact]
+        public void Constructor_EmptyExpectedKey_Throws()
+        {
+            System.ArgumentException ex = Assert.Throws<System.ArgumentException>(() =>
+                new ApiKeyAuthMiddleware(_ => Task.CompletedTask, "X-Api-Key", string.Empty, "/api"));
             Assert.Equal("expectedKey", ex.ParamName);
         }
 

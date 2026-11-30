@@ -1,10 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SSO;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -54,8 +54,9 @@ namespace AnointedAutomation.SSO.Tests
         /// <param name="request">The request.</param>
         /// <param name="body">The request body.</param>
         /// <returns>The response.</returns>
-        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string body)
+        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
         {
+            Assert.NotNull(request.RequestUri);
             if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
             {
                 _exchanges++;
@@ -76,7 +77,7 @@ namespace AnointedAutomation.SSO.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = timeout,
             };
-            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, NullLogger<AnointedSessionStatusClient>.Instance);
+            return new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
         }
 
         /// <summary>A client with the default 3 second timeout.</summary>
@@ -94,6 +95,8 @@ namespace AnointedAutomation.SSO.Tests
             Assert.Equal("active", check.Reason);
             Assert.False(check.ShouldEndSession);
             HttpRequestMessage status = _http.Requests[1];
+            Assert.NotNull(status.RequestUri);
+            Assert.NotNull(status.Headers.Authorization);
             Assert.Equal("https://api.test/api/session-status?userId=user%201&grant=true", status.RequestUri.AbsoluteUri);
             Assert.Equal("Bearer", status.Headers.Authorization.Scheme);
             Assert.Equal("tok-1", status.Headers.Authorization.Parameter);
@@ -104,12 +107,16 @@ namespace AnointedAutomation.SSO.Tests
         {
             await Create().CheckAsync("u1", false, CancellationToken.None);
             Assert.Equal(HttpMethod.Post, _http.Requests[0].Method);
-            using (JsonDocument body = JsonDocument.Parse(_http.Bodies[0]))
+            string? exchangeBody = _http.Bodies[0];
+            Assert.NotNull(exchangeBody);
+            using (JsonDocument body = JsonDocument.Parse(exchangeBody))
             {
                 Assert.Equal("partner-key", body.RootElement.GetProperty("apiKey").GetString());
                 Assert.Equal("Test App", body.RootElement.GetProperty("name").GetString());
             }
-            Assert.EndsWith("grant=false", _http.Requests[1].RequestUri.Query, StringComparison.Ordinal);
+            Uri? statusUri = _http.Requests[1].RequestUri;
+            Assert.NotNull(statusUri);
+            Assert.EndsWith("grant=false", statusUri.Query, StringComparison.Ordinal);
         }
 
         [Theory]
@@ -167,7 +174,7 @@ namespace AnointedAutomation.SSO.Tests
         public async Task FailOpen_Failures_WarnOncePerWindowWithSuppressedCount()
         {
             StatusResponder = request => Task.FromException<HttpResponseMessage>(new HttpRequestException("down"));
-            RecordingLogger logger = new RecordingLogger();
+            LogStoreCapture logger = LogStoreCapture.Start();
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions
             {
                 ApiKey = "partner-key",
@@ -175,7 +182,7 @@ namespace AnointedAutomation.SSO.Tests
                 BaseAddress = new Uri("https://api.test/"),
                 Timeout = TimeSpan.FromSeconds(3),
             };
-            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock, logger);
+            AnointedSessionStatusClient client = new AnointedSessionStatusClient(new HttpClient(_http), options, _cache, _clock);
 
             await client.CheckAsync("u1", true, CancellationToken.None);
             await client.CheckAsync("u2", true, CancellationToken.None);
@@ -183,32 +190,11 @@ namespace AnointedAutomation.SSO.Tests
             _clock.Advance(AnointedSessionStatusCache.FailureLogWindow);
             await client.CheckAsync("u4", true, CancellationToken.None);
 
-            List<string> warnings = logger.Entries.FindAll(e => e.StartsWith("Warning:", StringComparison.Ordinal));
+            IReadOnlyList<LogMessage> warnings = logger.OfLevel(MessageType.Warning);
             Assert.Equal(2, warnings.Count);
-            Assert.Contains("0 similar failure(s)", warnings[0]);
-            Assert.Contains("2 similar failure(s)", warnings[1]);
-            Assert.Equal(2, logger.Entries.FindAll(e => e.StartsWith("Debug:", StringComparison.Ordinal)).Count);
-        }
-
-        /// <summary>Records every log entry as "Level: message".</summary>
-        private sealed class RecordingLogger : Microsoft.Extensions.Logging.ILogger<AnointedSessionStatusClient>
-        {
-            public List<string> Entries { get; } = new List<string>();
-
-            public IDisposable BeginScope<TState>(TState state) where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception exception, Func<TState, Exception, string> formatter)
-            {
-                Entries.Add(logLevel.ToString() + ": " + formatter(state, exception));
-            }
+            Assert.Contains("0 similar failure(s)", warnings[0].message);
+            Assert.Contains("2 similar failure(s)", warnings[1].message);
+            Assert.Equal(2, logger.OfLevel(MessageType.Debug).Count);
         }
 
         [Fact]
@@ -259,7 +245,9 @@ namespace AnointedAutomation.SSO.Tests
             Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
             Assert.Equal(2, _exchanges);
             Assert.Equal(2, _http.Count(StatusPath));
-            Assert.Equal("tok-2", _http.Requests[3].Headers.Authorization.Parameter);
+            System.Net.Http.Headers.AuthenticationHeaderValue? retryAuth = _http.Requests[3].Headers.Authorization;
+            Assert.NotNull(retryAuth);
+            Assert.Equal("tok-2", retryAuth.Parameter);
         }
 
         [Fact]
@@ -363,7 +351,7 @@ namespace AnointedAutomation.SSO.Tests
         [InlineData("", "App")]
         [InlineData("key", null)]
         [InlineData("key", " ")]
-        public void AddAnointedSessionStatus_MissingRequired_Throws(string apiKey, string appName)
+        public void AddAnointedSessionStatus_MissingRequired_Throws(string? apiKey, string? appName)
         {
             ServiceCollection services = new ServiceCollection();
             Assert.Throws<InvalidOperationException>(() => services.AddAnointedSessionStatus(options =>
@@ -434,13 +422,13 @@ namespace AnointedAutomation.SSO.Tests
         private sealed class RecordingAuthenticationService : IAuthenticationService
         {
             /// <summary>Schemes signed out.</summary>
-            public List<string> SignedOut { get; } = new List<string>();
+            public List<string?> SignedOut { get; } = new List<string?>();
 
             /// <summary>Not used.</summary>
             /// <param name="context">The context.</param>
             /// <param name="scheme">The scheme.</param>
             /// <returns>No result.</returns>
-            public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string scheme)
+            public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme)
             {
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
@@ -450,7 +438,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="scheme">The scheme.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task ChallengeAsync(HttpContext context, string scheme, AuthenticationProperties properties)
+            public Task ChallengeAsync(HttpContext context, string? scheme, AuthenticationProperties? properties)
             {
                 return Task.CompletedTask;
             }
@@ -460,7 +448,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="scheme">The scheme.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task ForbidAsync(HttpContext context, string scheme, AuthenticationProperties properties)
+            public Task ForbidAsync(HttpContext context, string? scheme, AuthenticationProperties? properties)
             {
                 return Task.CompletedTask;
             }
@@ -471,7 +459,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="principal">The principal.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task SignInAsync(HttpContext context, string scheme, ClaimsPrincipal principal, AuthenticationProperties properties)
+            public Task SignInAsync(HttpContext context, string? scheme, ClaimsPrincipal principal, AuthenticationProperties? properties)
             {
                 return Task.CompletedTask;
             }
@@ -481,7 +469,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="scheme">The scheme.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task SignOutAsync(HttpContext context, string scheme, AuthenticationProperties properties)
+            public Task SignOutAsync(HttpContext context, string? scheme, AuthenticationProperties? properties)
             {
                 SignedOut.Add(scheme);
                 return Task.CompletedTask;

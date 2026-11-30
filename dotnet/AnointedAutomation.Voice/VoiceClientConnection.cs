@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Diagnostics;
 using System.IO;
@@ -68,11 +69,30 @@ namespace AnointedAutomation.Voice
         internal async Task RunAsync(VoiceRoom room, VoiceRegistry registry)
         {
             Task writer = WriteLoopAsync();
-            await ReadLoopAsync(room).ConfigureAwait(false);
-            Close(VoiceCloseReason.RemoteClosed);
-            await writer.ConfigureAwait(false);
-            registry.Remove(this);
-            LogMessage.Info("Voice connection closed", ("connectionId", ConnectionId), ("reason", CloseReason.ToString()));
+            try
+            {
+                await ReadLoopAsync(room).ConfigureAwait(false);
+            }
+            finally
+            {
+                // Every exit path, including an unexpected read-loop exception: close, let the writer flush and dispose the
+                // stream, then leave the room. A writer fault is logged by its own catch and must not skip the room removal.
+                Close(VoiceCloseReason.RemoteClosed);
+                try
+                {
+                    await writer.ConfigureAwait(false);
+                }
+                catch (Exception ex)
+                {
+                    LogMessage.Error("Voice write loop faulted", ex, ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId));
+                }
+                finally
+                {
+                    _stream.Dispose();
+                    registry.Remove(this);
+                }
+            }
+            LogMessage.Info("Voice connection closed", ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId), ("reason", CloseReason.ToString()));
         }
 
         private async Task ReadLoopAsync(VoiceRoom room)
@@ -144,21 +164,24 @@ namespace AnointedAutomation.Voice
                         _metrics.CountForwarded(delivered, dropped);
                     }
                 }
-                catch (OperationCanceledException ex)
+                catch (OperationCanceledException)
                 {
+                    // Expected: Close() cancels _closeCts to unblock this read (kick, replace, invalidate, room close, server
+                    // shutdown, write failure), and the idle timer cancels it when the client sends nothing. Not a fault, so
+                    // one Warning with the ids and the reason and no exception text or stack.
                     if (!_closeCts.IsCancellationRequested)
                     {
                         Close(VoiceCloseReason.IdleTimeout);
                     }
-                    LogMessage.Warning("Voice read loop ended", ex, ("connectionId", ConnectionId), ("reason", CloseReason.ToString()));
+                    LogMessage.Warning("Voice read loop ended by close or idle timeout", ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId), ("reason", CloseReason.ToString()));
                 }
                 catch (IOException ex)
                 {
-                    LogMessage.Warning("Voice read failed", ex, ("connectionId", ConnectionId));
+                    LogMessage.Warning("Voice read failed", ex, ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId));
                 }
                 catch (ObjectDisposedException ex)
                 {
-                    LogMessage.Warning("Voice read on a disposed stream", ex, ("connectionId", ConnectionId));
+                    LogMessage.Warning("Voice read on a disposed stream", ex, ("connectionId", ConnectionId), ("userId", UserId), ("roomId", RoomId));
                 }
             }
         }
@@ -173,7 +196,7 @@ namespace AnointedAutomation.Voice
                     while (true)
                     {
                         int used = 0;
-                        byte[] frame;
+                        byte[]? frame;
                         while (used < CoalesceBufferSize - (VoiceProtocol.HeaderSize + VoiceProtocol.MaxAudioOutPayload) && _queue.TryDequeue(out frame))
                         {
                             Buffer.BlockCopy(frame, 0, buffer, used, frame.Length);

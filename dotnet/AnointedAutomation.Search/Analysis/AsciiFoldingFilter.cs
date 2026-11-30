@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/miscellaneous/ASCIIFoldingFilter.java
 // and tantivy src/tokenizer/ascii_folding_filter.rs. Translated from Java and Rust to C#: Lucene's
 // foldToASCII switch (1242 cases) became the lookup table below, generated from that switch.
@@ -21,6 +22,7 @@ namespace AnointedAutomation.Search.Analysis
             _preserveOriginal = preserveOriginal;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)
@@ -66,7 +68,7 @@ namespace AnointedAutomation.Search.Analysis
             for (; i < text.Length; i++)
             {
                 char c = text[i];
-                string mapped;
+                string? mapped;
                 if (c >= '\u0080' && Table.TryGetValue(c, out mapped))
                 {
                     sb.Append(mapped);

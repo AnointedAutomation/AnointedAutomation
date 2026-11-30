@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.ComponentModel;
 using System.Web.UI;
@@ -15,11 +16,11 @@ namespace AnointedAutomation.SSO.Owin.WebForms
     {
         /// <summary>Required. Your start route; <c>~/</c> is resolved against the app root.</summary>
         [Bindable(true)]
-        public string StartUrl { get; set; }
+        public string? StartUrl { get; set; }
 
         /// <summary>Optional local path to land on after sign-in.</summary>
         [Bindable(true)]
-        public string ReturnTo { get; set; }
+        public string? ReturnTo { get; set; }
 
         /// <summary>The query parameter that carries <see cref="ReturnTo"/>. Default <c>returnTo</c>.</summary>
         public string ReturnToParam { get; set; } = AnointedAutomationDefaults.ReturnToParam;
@@ -28,7 +29,7 @@ namespace AnointedAutomation.SSO.Owin.WebForms
         public string Label { get; set; } = AnointedAutomationDefaults.SignInLabel;
 
         /// <summary>When set, the built-in inline look is dropped so your CSS owns the button.</summary>
-        public string CssClass { get; set; }
+        public string? CssClass { get; set; }
 
         /// <summary>Writes the button markup.</summary>
         /// <param name="writer">The page writer.</param>
@@ -38,7 +39,7 @@ namespace AnointedAutomation.SSO.Owin.WebForms
             {
                 throw new ArgumentNullException(nameof(writer));
             }
-            string start = StartUrl;
+            string? start = StartUrl;
             if (start != null && start.StartsWith("~/", StringComparison.Ordinal))
             {
                 start = ResolveUrl(start);

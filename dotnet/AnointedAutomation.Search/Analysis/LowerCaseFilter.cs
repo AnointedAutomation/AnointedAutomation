@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from Apache Lucene lucene/core/src/java/org/apache/lucene/analysis/LowerCaseFilter.java and tantivy
 // src/tokenizer/lower_caser.rs. Translated from Java and Rust to C#.
 
@@ -10,6 +11,7 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Lowercases every term (invariant culture, like Lucene's Character.toLowerCase).</summary>
     public sealed class LowerCaseFilter : ITokenFilter
     {
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy src/collector/top_score_collector.rs (TopNComputer) and Apache Lucene
 // lucene/core/src/java/org/apache/lucene/util/PriorityQueue.java with HitQueue.java. Translated from Rust and
 // Java to C#: a bounded binary heap whose root is the worst kept item.
@@ -15,6 +16,11 @@ namespace AnointedAutomation.Search.Scoring
         private readonly Comparison<T> _better;
         private readonly List<T> _heap;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TopK{T}"/> class.
+        /// </summary>
+        /// <param name="k">The k.</param>
+        /// <param name="better">The better.</param>
         public TopK(int k, Comparison<T> better)
         {
             if (k < 1)
@@ -30,6 +36,7 @@ namespace AnointedAutomation.Search.Scoring
             _heap = new List<T>(Math.Min(k, 1024));
         }
 
+        /// <summary>The number of items currently held.</summary>
         public int Count => _heap.Count;
 
         /// <summary>Offers an item; kept when the heap is not full or it beats the worst kept item.</summary>

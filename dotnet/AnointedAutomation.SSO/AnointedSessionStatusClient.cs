@@ -1,8 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-using Microsoft.Extensions.Logging;
+using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
@@ -25,15 +26,13 @@ namespace AnointedAutomation.SSO
         private readonly AnointedSessionStatusOptions _options;
         private readonly AnointedSessionStatusCache _cache;
         private readonly TimeProvider _timeProvider;
-        private readonly ILogger<AnointedSessionStatusClient> _logger;
 
         /// <summary>Creates the client (normally through <c>AddAnointedSessionStatus</c>).</summary>
         /// <param name="httpClient">The HTTP client.</param>
         /// <param name="options">Validated settings.</param>
         /// <param name="cache">The shared token and answer cache.</param>
         /// <param name="timeProvider">The clock.</param>
-        /// <param name="logger">The logger.</param>
-        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider, ILogger<AnointedSessionStatusClient> logger)
+        public AnointedSessionStatusClient(HttpClient httpClient, AnointedSessionStatusOptions options, AnointedSessionStatusCache cache, TimeProvider timeProvider)
         {
             if (httpClient == null)
             {
@@ -51,16 +50,11 @@ namespace AnointedAutomation.SSO
             {
                 throw new ArgumentNullException(nameof(timeProvider));
             }
-            if (logger == null)
-            {
-                throw new ArgumentNullException(nameof(logger));
-            }
             options.Validate();
             _httpClient = httpClient;
             _options = options;
             _cache = cache;
             _timeProvider = timeProvider;
-            _logger = logger;
         }
 
         /// <summary>Checks one user's session. Never throws for provider or network failures (fail open).</summary>
@@ -75,7 +69,7 @@ namespace AnointedAutomation.SSO
                 throw new ArgumentException("A user id (the sub claim) is required.", nameof(userId));
             }
             string cacheKey = (grant ? "1|" : "0|") + userId;
-            if (_cache.TryGetAnswer(cacheKey, _timeProvider.GetUtcNow(), out AnointedSessionCheck cached))
+            if (_cache.TryGetAnswer(cacheKey, _timeProvider.GetUtcNow(), out AnointedSessionCheck? cached))
             {
                 return cached;
             }
@@ -93,11 +87,11 @@ namespace AnointedAutomation.SSO
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.LogWarning(ex, "Anointed session status check failed; keeping the session (fail open). {Suppressed} similar failure(s) in the previous window were not logged.", suppressed);
+                    LogMessage.Warning($"Anointed session status check failed; keeping the session (fail open). {suppressed} similar failure(s) in the previous window were not logged.", ex);
                 }
                 else
                 {
-                    _logger.LogDebug(ex, "Anointed session status check failed; keeping the session (fail open).");
+                    LogMessage.Debug("Anointed session status check failed; keeping the session (fail open).", ex);
                 }
                 return AnointedSessionCheck.Unknown(ex.GetType().Name + ": " + ex.Message);
             }
@@ -106,11 +100,11 @@ namespace AnointedAutomation.SSO
             {
                 if (_cache.TryStartFailureLogWindow(_timeProvider.GetUtcNow(), out int suppressed))
                 {
-                    _logger.LogWarning("Anointed session status gave no answer ({Error}); keeping the session (fail open). {Suppressed} similar failure(s) in the previous window were not logged.", answer.Error, suppressed);
+                    LogMessage.Warning($"Anointed session status gave no answer ({answer.Error}); keeping the session (fail open). {suppressed} similar failure(s) in the previous window were not logged.");
                 }
                 else
                 {
-                    _logger.LogDebug("Anointed session status gave no answer ({Error}); keeping the session (fail open).", answer.Error);
+                    LogMessage.Debug($"Anointed session status gave no answer ({answer.Error}); keeping the session (fail open).");
                 }
                 return answer;
             }
@@ -203,7 +197,7 @@ namespace AnointedAutomation.SSO
                 {
                     throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
                 }
-                string reason = null;
+                string? reason = null;
                 if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
                 {
                     reason = reasonElement.GetString();
@@ -219,16 +213,15 @@ namespace AnointedAutomation.SSO
         /// <param name="rejectedToken">A token the API just refused with 401, or null.</param>
         /// <param name="cancellationToken">The caller's token.</param>
         /// <returns>A machine token.</returns>
-        private async Task<string> GetMachineTokenAsync(string rejectedToken, CancellationToken cancellationToken)
+        private async Task<string> GetMachineTokenAsync(string? rejectedToken, CancellationToken cancellationToken)
         {
             await _cache.TokenGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 DateTimeOffset now = _timeProvider.GetUtcNow();
-                string current = _cache.MachineToken;
-                bool usable = current != null && now < _cache.MachineTokenRefreshAt;
+                string? current = _cache.MachineToken;
                 bool refused = rejectedToken != null && string.Equals(current, rejectedToken, StringComparison.Ordinal);
-                if (usable && !refused)
+                if (current != null && now < _cache.MachineTokenRefreshAt && !refused)
                 {
                     return current;
                 }
@@ -249,7 +242,7 @@ namespace AnointedAutomation.SSO
         /// <exception cref="AnointedSessionStatusException">The exchange did not answer 200 with a token.</exception>
         private async Task<MachineToken> ExchangeAsync(CancellationToken cancellationToken)
         {
-            Dictionary<string, string> payload = new Dictionary<string, string>
+            Dictionary<string, string?> payload = new Dictionary<string, string?>
             {
                 { "apiKey", _options.ApiKey },
                 { "name", _options.AppName },
@@ -284,7 +277,12 @@ namespace AnointedAutomation.SSO
                 {
                     throw new AnointedSessionStatusException("machine-token body has no Data object");
                 }
-                if (!TryFind(data, "token", out JsonElement tokenElement) || tokenElement.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(tokenElement.GetString()))
+                if (!TryFind(data, "token", out JsonElement tokenElement) || tokenElement.ValueKind != JsonValueKind.String)
+                {
+                    throw new AnointedSessionStatusException("machine-token body has no token");
+                }
+                string? token = tokenElement.GetString();
+                if (string.IsNullOrEmpty(token))
                 {
                     throw new AnointedSessionStatusException("machine-token body has no token");
                 }
@@ -293,7 +291,7 @@ namespace AnointedAutomation.SSO
                 {
                     throw new AnointedSessionStatusException("machine-token body has no readable expiresAt");
                 }
-                return new MachineToken(tokenElement.GetString(), expiresAt);
+                return new MachineToken(token, expiresAt);
             }
         }
 
@@ -378,7 +376,7 @@ namespace AnointedAutomation.SSO
         internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
 
         /// <summary>The current machine token, or null.</summary>
-        internal string MachineToken { get; set; }
+        internal string? MachineToken { get; set; }
 
         /// <summary>When the current machine token must be re-exchanged.</summary>
         internal DateTimeOffset MachineTokenRefreshAt { get; set; }
@@ -388,9 +386,9 @@ namespace AnointedAutomation.SSO
         /// <param name="now">The current time.</param>
         /// <param name="answer">The answer when found.</param>
         /// <returns>True when a live answer exists.</returns>
-        internal bool TryGetAnswer(string key, DateTimeOffset now, out AnointedSessionCheck answer)
+        internal bool TryGetAnswer(string key, DateTimeOffset now, [NotNullWhen(true)] out AnointedSessionCheck? answer)
         {
-            if (_answers.TryGetValue(key, out CachedAnswer entry) && now < entry.ExpiresAt)
+            if (_answers.TryGetValue(key, out CachedAnswer? entry) && now < entry.ExpiresAt)
             {
                 answer = entry.Answer;
                 return true;

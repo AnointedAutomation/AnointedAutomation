@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using Microsoft.Owin.Security.OpenIdConnect;
 using System;
 using System.Collections.Generic;
@@ -17,16 +18,16 @@ namespace AnointedAutomation.SSO.Owin
         public string Issuer { get; set; } = AnointedAutomationDefaults.Issuer;
 
         /// <summary>Your client_id, <c>aa_&lt;your key id&gt;</c>. Required.</summary>
-        public string ClientId { get; set; }
+        public string? ClientId { get; set; }
 
         /// <summary>Your client secret. Required. Server only: read it from a secret store, never ship it to a browser or device.</summary>
-        public string ClientSecret { get; set; }
+        public string? ClientSecret { get; set; }
 
         /// <summary>
         /// The full https callback URL, for example <c>https://www.example.com/auth/anointed/callback</c>. Required;
         /// it must be registered exactly. Its path becomes the middleware's callback path.
         /// </summary>
-        public string RedirectUri { get; set; }
+        public string? RedirectUri { get; set; }
 
         /// <summary>The OWIN authentication type (scheme). Default <see cref="AnointedAutomationDefaults.AuthenticationType"/>.</summary>
         public string AuthenticationType { get; set; } = AnointedAutomationDefaults.AuthenticationType;
@@ -38,7 +39,7 @@ namespace AnointedAutomation.SSO.Owin
         /// The cookie authentication type the signed-in identity is handed to. When null, the app's default
         /// (<c>app.SetDefaultSignInAsAuthenticationType(...)</c>) is used, and Katana throws if none was set.
         /// </summary>
-        public string SignInAsAuthenticationType { get; set; }
+        public string? SignInAsAuthenticationType { get; set; }
 
         /// <summary>Request the <c>email</c> scope. Default true (the default scope is <c>openid email</c>).</summary>
         public bool RequestEmail { get; set; } = true;
@@ -56,7 +57,7 @@ namespace AnointedAutomation.SSO.Owin
         public bool SaveTokens { get; set; }
 
         /// <summary>Your own notifications. They are kept and chained after this package's checks, never overwritten.</summary>
-        public OpenIdConnectAuthenticationNotifications Notifications { get; set; }
+        public OpenIdConnectAuthenticationNotifications? Notifications { get; set; }
 
         /// <summary>How old a back-channel Logout Token may be (from its <c>iat</c>). Default 5 minutes.</summary>
         public TimeSpan BackchannelLogoutMaxAge { get; set; } = TimeSpan.FromMinutes(5);
@@ -71,13 +72,13 @@ namespace AnointedAutomation.SSO.Owin
         public IAnointedLogoutReplayStore LogoutReplayStore { get; set; } = new InMemoryAnointedLogoutReplayStore(TimeProvider.System);
 
         /// <summary>Optional last word on the produced <see cref="OpenIdConnectAuthenticationOptions"/> (runs after this package configured them).</summary>
-        public Action<OpenIdConnectAuthenticationOptions> ConfigureOpenIdConnect { get; set; }
+        public Action<OpenIdConnectAuthenticationOptions>? ConfigureOpenIdConnect { get; set; }
 
         /// <summary>
         /// Optional caller-owned client for the back-channel logout key discovery (OIDC discovery and JWKS). Use it to set a
         /// proxy, timeout or handler. The host owns its lifetime. When null, one shared client is reused for every registration.
         /// </summary>
-        public System.Net.Http.HttpClient BackchannelHttpClient { get; set; }
+        public System.Net.Http.HttpClient? BackchannelHttpClient { get; set; }
 
         /// <summary>
         /// Throws <see cref="InvalidOperationException"/> naming the first missing or invalid setting.
@@ -92,7 +93,7 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new InvalidOperationException("AnointedAutomationOptions.Issuer must be an absolute https URL.");
             }
-            if (string.IsNullOrWhiteSpace(ClientId))
+            if (ClientId == null || string.IsNullOrWhiteSpace(ClientId))
             {
                 throw new InvalidOperationException("AnointedAutomationOptions.ClientId is required (it looks like aa_<your key id>).");
             }
@@ -100,11 +101,11 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new InvalidOperationException("AnointedAutomationOptions.ClientId must start with \"aa_\" followed by your key id.");
             }
-            if (string.IsNullOrWhiteSpace(ClientSecret))
+            if (ClientSecret == null || string.IsNullOrWhiteSpace(ClientSecret))
             {
                 throw new InvalidOperationException("AnointedAutomationOptions.ClientSecret is required. Read it from your server's secret store.");
             }
-            if (string.IsNullOrWhiteSpace(RedirectUri))
+            if (RedirectUri == null || string.IsNullOrWhiteSpace(RedirectUri))
             {
                 throw new InvalidOperationException("AnointedAutomationOptions.RedirectUri is required, for example https://www.example.com/auth/anointed/callback.");
             }

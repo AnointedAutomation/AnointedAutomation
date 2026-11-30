@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //Stewarded by Alexander Fields
 
 using AnointedAutomation.Serialization.Newtonsoft;
@@ -16,11 +17,11 @@ namespace AnointedAutomation.Objects.Apple
     {
         /// <summary>Issuer, always <c>https://appleid.apple.com</c>.</summary>
         [JsonProperty("iss")]
-        public string Iss { get; set; }
+        public string? Iss { get; set; }
 
         /// <summary>Audience: our client (services) id.</summary>
         [JsonProperty("aud")]
-        public string Aud { get; set; }
+        public string? Aud { get; set; }
 
         /// <summary>Expiry, epoch seconds.</summary>
         [JsonProperty("exp")]
@@ -32,11 +33,11 @@ namespace AnointedAutomation.Objects.Apple
 
         /// <summary>Apple's stable, team-scoped user id (the durable link key).</summary>
         [JsonProperty("sub")]
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>The nonce passed in the authorization request, when one was sent.</summary>
         [JsonProperty("nonce")]
-        public string Nonce { get; set; }
+        public string? Nonce { get; set; }
 
         /// <summary>Whether the platform supports nonces.</summary>
         [JsonProperty("nonce_supported")]
@@ -45,11 +46,11 @@ namespace AnointedAutomation.Objects.Apple
 
         /// <summary>Hash of the authorization code, when issued alongside one.</summary>
         [JsonProperty("c_hash")]
-        public string CHash { get; set; }
+        public string? CHash { get; set; }
 
         /// <summary>Hash of the access token, when issued alongside one.</summary>
         [JsonProperty("at_hash")]
-        public string AtHash { get; set; }
+        public string? AtHash { get; set; }
 
         /// <summary>Time the user authenticated, epoch seconds.</summary>
         [JsonProperty("auth_time")]
@@ -57,7 +58,7 @@ namespace AnointedAutomation.Objects.Apple
 
         /// <summary>The user's email (may be a private relay address).</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>Whether Apple verified the email.</summary>
         [JsonProperty("email_verified")]
@@ -75,7 +76,7 @@ namespace AnointedAutomation.Objects.Apple
 
         /// <summary>The user's id under the previous team, present only during an app transfer.</summary>
         [JsonProperty("transfer_sub")]
-        public string TransferSub { get; set; }
+        public string? TransferSub { get; set; }
     }
 
     /// <summary>

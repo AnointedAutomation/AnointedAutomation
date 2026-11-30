@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2025. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2025-06-08 13:27:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using System;
 using Xunit;
@@ -32,7 +33,7 @@ namespace AnointedAutomation.Memory.Tests
         {
             // Arrange
             var gc = new GarbageCollection();
-            object state = null;
+            object? state = null;
 
             // Act & Assert
             var exception = Record.Exception(() => gc.PerformGarbageCollection(state));
@@ -62,7 +63,7 @@ namespace AnointedAutomation.Memory.Tests
         {
             // Arrange
             var gc = new GarbageCollection();
-            object state = null;
+            object? state = null;
 
             // Act & Assert
             var exception1 = Record.Exception(() => gc.PerformGarbageCollection(state));
@@ -83,7 +84,7 @@ namespace AnointedAutomation.Memory.Tests
         {
             // Arrange
             var gc = new GarbageCollection();
-            object state = null;
+            object? state = null;
 
             // Get initial GC collection counts for all generations
             int gen0Before = GC.CollectionCount(0);

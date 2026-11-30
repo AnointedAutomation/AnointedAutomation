@@ -1,5 +1,4 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-07-02 Jesus is King ✝️
-// Stewarded by Alexander Fields
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
 using Xunit;
@@ -95,14 +94,14 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         public void FoundationalClaim_ThrowsOnNullArguments()
         {
             Assert.Throws<System.ArgumentException>(() => new FoundationalClaim(
-                null, "s", LawDomain.IntraUniverse,
+                NullArgument.Of<string>(), "s", LawDomain.IntraUniverse,
                 new List<Proposition> { Causality() }, new List<Proposition>(), 0.5));
             Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
                 "Causality", "s", LawDomain.IntraUniverse,
-                null, new List<Proposition>(), 0.5));
+                NullArgument.Of<IEnumerable<Proposition>>(), new List<Proposition>(), 0.5));
             Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
                 "Causality", "s", LawDomain.IntraUniverse,
-                new List<Proposition> { Causality() }, null, 0.5));
+                new List<Proposition> { Causality() }, NullArgument.Of<IEnumerable<Proposition>>(), 0.5));
         }
     }
 }

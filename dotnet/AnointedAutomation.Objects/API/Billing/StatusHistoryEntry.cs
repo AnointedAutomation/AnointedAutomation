@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -52,7 +53,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the previous status before the change.
         /// </summary>
         [DataMember]
-        public string PreviousStatus
+        public string? PreviousStatus
         {
             get; set;
         }
@@ -61,7 +62,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the new status after the change.
         /// </summary>
         [DataMember]
-        public string NewStatus
+        public string? NewStatus
         {
             get; set;
         }
@@ -71,7 +72,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Can be a user ID, "system", "webhook", etc.
         /// </summary>
         [DataMember]
-        public string ChangedBy
+        public string? ChangedBy
         {
             get; set;
         }
@@ -80,7 +81,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the reason for the status change.
         /// </summary>
         [DataMember]
-        public string Reason
+        public string? Reason
         {
             get; set;
         }
@@ -98,7 +99,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets additional metadata about the change as JSON string.
         /// </summary>
         [DataMember]
-        public string Metadata
+        public string? Metadata
         {
             get; set;
         }
@@ -107,7 +108,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the IP address from which the change was made.
         /// </summary>
         [DataMember]
-        public string IpAddress
+        public string? IpAddress
         {
             get; set;
         }

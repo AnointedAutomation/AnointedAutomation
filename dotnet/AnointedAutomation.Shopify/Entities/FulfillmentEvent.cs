@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Derived from ShopifySharp (https://github.com/nozzlegear/ShopifySharp), Copyright (c) 2015 Joshua Harms, MIT License.
 // Adapted by Anointed Automation Corporation. See THIRD-PARTY-NOTICES.md.
 using Newtonsoft.Json;
@@ -40,7 +41,7 @@ public class FulfillmentEvent : ShopifyObject
     /// 'out_for_delivery', 'delivered' and 'failure'
     /// </summary>
     [JsonProperty("status")]
-    public string Status { get; set; }
+    public string? Status { get; set; }
 
     /// <summary>
     /// The date and time when the fulfillment event occurred
@@ -52,37 +53,37 @@ public class FulfillmentEvent : ShopifyObject
     /// An arbitrary message describing the status.
     /// </summary>
     [JsonProperty("message")]
-    public string Message { get; set; }
+    public string? Message { get; set; }
 
     /// <summary>
     /// The city in which the fulfillment event occurred.
     /// </summary>
     [JsonProperty("city")]
-    public string City { get; set; }
+    public string? City { get; set; }
 
     /// <summary>
     /// The province in which the fulfillment event occurred.
     /// </summary>
     [JsonProperty("province")]
-    public string Province { get; set; }
+    public string? Province { get; set; }
 
     /// <summary>
     /// The zip code in the location in which the fulfillment event occurred.
     /// </summary>
     [JsonProperty("zip")]
-    public string Zip { get; set; }
+    public string? Zip { get; set; }
 
     /// <summary>
     /// The country in which the fulfillment event occurred.
     /// </summary>
     [JsonProperty("country")]
-    public string Country { get; set; }
+    public string? Country { get; set; }
 
     /// <summary>
     /// The fulfillment event's street address.
     /// </summary>
     [JsonProperty("address1")]
-    public string Address1 { get; set; }
+    public string? Address1 { get; set; }
 
     /// <summary>
     /// Geographic coordinate specifying the north/south location of a fulfillment event.

@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me
 // Unit tests for the MongoRepository base class: constructor validation and verification that every
 // method delegates to IMongoHelper with the repository's collection name (Moq substitute, no database).
@@ -11,8 +12,6 @@ using System.Linq.Expressions;
 using System.Threading.Tasks;
 using Xunit;
 
-// These tests cover GetAllDocumentsAsync, which is [Obsolete] (#253) but still shipped.
-#pragma warning disable CS0618
 namespace AnointedAutomation.Repository.Mongo.Tests
 {
     /// <summary>Concrete subclass so the abstract base can be instantiated in tests.</summary>
@@ -40,13 +39,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public void Constructor_NullHelper_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new TestDocRepository(null, Collection));
+            Assert.Throws<ArgumentNullException>(() => new TestDocRepository(NullArgument.Of<IMongoHelper>(), Collection));
         }
 
         [Fact]
         public void Constructor_MissingCollectionName_Throws()
         {
-            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, null));
+            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, NullArgument.Of<string>()));
             Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, "  "));
         }
 
@@ -79,16 +78,6 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _mongo.Setup(m => m.GetFilteredDocumentsAsync(Collection, filter)).ReturnsAsync(docs);
 
             Assert.Same(docs, await _repository.GetFilteredAsync(filter));
-            _mongo.VerifyAll();
-        }
-
-        [Fact]
-        public async Task GetAllAsync_DelegatesWithCollectionName()
-        {
-            List<TestDoc> docs = new List<TestDoc>();
-            _mongo.Setup(m => m.GetAllDocumentsAsync<TestDoc>(Collection)).ReturnsAsync(docs);
-
-            Assert.Same(docs, await _repository.GetAllAsync());
             _mongo.VerifyAll();
         }
 

@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 using System;
 using System.Buffers.Binary;
 using System.Net.Security;
@@ -17,7 +18,7 @@ namespace AnointedAutomation.Voice
         /// <summary>AudioOut, Pong, Closing or HelloOk.</summary>
         public VoiceFrameType Type;
         /// <summary>Server-stamped sender (AudioOut only).</summary>
-        public string SenderId;
+        public string? SenderId;
         /// <summary>Sender's sequence number (AudioOut only).</summary>
         public uint Sequence;
         /// <summary>Offset of the Opus packet in the buffer (AudioOut only).</summary>
@@ -53,7 +54,7 @@ namespace AnointedAutomation.Voice
         /// sends the token and waits for HelloOk. Returns the client, or throws <see cref="VoiceRejectedException"/> with the
         /// server's close reason.
         /// </summary>
-        public static Task<VoiceClient> ConnectAsync(string host, int port, string token, RemoteCertificateValidationCallback certificateValidation, CancellationToken cancellationToken)
+        public static Task<VoiceClient> ConnectAsync(string host, int port, string token, RemoteCertificateValidationCallback? certificateValidation, CancellationToken cancellationToken)
         {
             return ConnectAsync(host, port, token, DefaultTlsOptions(host, certificateValidation), cancellationToken);
         }
@@ -89,7 +90,7 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>TLS 1.2 or 1.3 options for host with the given validation callback (null means the system trust store).</summary>
-        public static SslClientAuthenticationOptions DefaultTlsOptions(string host, RemoteCertificateValidationCallback certificateValidation)
+        public static SslClientAuthenticationOptions DefaultTlsOptions(string host, RemoteCertificateValidationCallback? certificateValidation)
         {
             SslClientAuthenticationOptions tls = new SslClientAuthenticationOptions();
             tls.TargetHost = host;
@@ -101,7 +102,7 @@ namespace AnointedAutomation.Voice
         /// <summary>Connects TCP and completes TLS. On failure the stream and socket are disposed, then the exception rethrown.</summary>
         internal static async Task<SslStream> OpenTlsAsync(TcpClient tcp, string host, int port, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
         {
-            SslStream ssl = null;
+            SslStream? ssl = null;
             try
             {
                 tcp.NoDelay = true;
@@ -252,7 +253,7 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>Connects and authenticates. Throws <see cref="VoiceRejectedException"/> when the secret is refused.</summary>
-        public static Task<VoiceControlClient> ConnectAsync(string host, int port, byte[] controlSecret, RemoteCertificateValidationCallback certificateValidation, CancellationToken cancellationToken)
+        public static Task<VoiceControlClient> ConnectAsync(string host, int port, byte[] controlSecret, RemoteCertificateValidationCallback? certificateValidation, CancellationToken cancellationToken)
         {
             return ConnectAsync(host, port, controlSecret, VoiceClient.DefaultTlsOptions(host, certificateValidation), cancellationToken);
         }

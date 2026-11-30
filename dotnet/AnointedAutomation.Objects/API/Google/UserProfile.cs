@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-01-16 19:19:01 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
@@ -50,99 +51,99 @@ namespace AnointedAutomation.Objects.Google
             this.hd = hd;
         }
 
-        [JsonProperty("id")]
         /// <summary>
         /// Gets or sets the user's Google ID.
         /// </summary>
-        public string id
+        [JsonProperty("id")]
+        public string? id
         {
             get; set;
         }
 
-        [JsonProperty("email")]
         /// <summary>
         /// Gets or sets the user's email address.
         /// </summary>
-        public string email
+        [JsonProperty("email")]
+        public string? email
         {
             get; set;
         }
 
-        [JsonProperty("verified_email")]
         /// <summary>
         /// Gets or sets a value indicating whether the user's email is verified.
         /// </summary>
+        [JsonProperty("verified_email")]
         public bool verifiedEmail
         {
             get; set;
         }
 
-        [JsonProperty("name")]
         /// <summary>
         /// Gets or sets the user's full name.
         /// </summary>
-        public string name
+        [JsonProperty("name")]
+        public string? name
         {
             get; set;
         }
 
-        [JsonProperty("given_name")]
         /// <summary>
         /// Gets or sets the user's given (first) name.
         /// </summary>
-        public string givenName
+        [JsonProperty("given_name")]
+        public string? givenName
         {
             get; set;
         }
 
-        [JsonProperty("family_name")]
         /// <summary>
         /// Gets or sets the user's family (last) name.
         /// </summary>
-        public string familyName
+        [JsonProperty("family_name")]
+        public string? familyName
         {
             get; set;
         }
 
-        [JsonProperty("link")]
         /// <summary>
         /// Gets or sets the URL to the user's Google profile.
         /// </summary>
-        public string link
+        [JsonProperty("link")]
+        public string? link
         {
             get; set;
         }
 
-        [JsonProperty("picture")]
         /// <summary>
         /// Gets or sets the URL to the user's profile picture.
         /// </summary>
-        public string picture
+        [JsonProperty("picture")]
+        public string? picture
         {
             get; set;
         }
 
-        [JsonProperty("gender")]
         /// <summary>
         /// Gets or sets the user's gender.
         /// </summary>
-        public string gender
+        [JsonProperty("gender")]
+        public string? gender
         {
             get; set;
         }
 
-        [JsonProperty("locale")]
         /// <summary>
         /// Gets or sets the user's locale preference.
         /// </summary>
-        public string locale
+        [JsonProperty("locale")]
+        public string? locale
         {
             get; set;
         }
-        [JsonProperty("hd")]
         /// <summary>
         /// Gets or sets the hosted domain for G Suite users.
         /// </summary>
-        public string hd { get; set; }
+        [JsonProperty("hd")]
+        public string? hd { get; set; }
     }
 }
