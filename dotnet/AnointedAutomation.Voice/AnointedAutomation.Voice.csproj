@@ -4,7 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ImplicitUsings>disable</ImplicitUsings>
-    <Nullable>disable</Nullable>
+    <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
     <Title>AnointedAutomation.Voice</Title>
@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>0.1.1</Version>
+    <Version>0.2.0</Version>
     <PackageTags>voice;opus;tls;tcp;relay;voip;game</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Voice</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

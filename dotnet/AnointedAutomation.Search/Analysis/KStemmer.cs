@@ -533,9 +533,9 @@ public sealed class KStemmer
 
   private sealed class DictEntry {
     public readonly bool exception;
-    public readonly string root;
+    public readonly string? root;
 
-    public DictEntry(string root, bool isException) {
+    public DictEntry(string? root, bool isException) {
       this.root = root;
       this.exception = isException;
     }
@@ -546,8 +546,8 @@ public sealed class KStemmer
   private static readonly Dictionary<string, DictEntry>.AlternateLookup<ReadOnlySpan<char>> dict_lookup =
       dict_ht.GetAlternateLookup<ReadOnlySpan<char>>();
 
-  private static DictEntry DictGet(ReadOnlySpan<char> key) {
-    DictEntry found;
+  private static DictEntry? DictGet(ReadOnlySpan<char> key) {
+    DictEntry? found;
     return dict_lookup.TryGetValue(key, out found) ? found : null;
   }
 
@@ -770,7 +770,7 @@ public sealed class KStemmer
     return false;
   }
 
-  private DictEntry wordInDict() {
+  private DictEntry? wordInDict() {
     /*
      * if (matchedEntry is not null) { if (dict_ht.get(word.getArray(), 0,
      * word.Length) != matchedEntry) {
@@ -778,7 +778,7 @@ public sealed class KStemmer
      * matchedEntry; }
      */
     if (matchedEntry is not null) return matchedEntry;
-    DictEntry e = DictGet(word.AsSpan());
+    DictEntry? e = DictGet(word.AsSpan());
     if (e is not null && !e.exception) {
       matchedEntry = e; // only cache if it's not an exception.
     }
@@ -859,7 +859,7 @@ public sealed class KStemmer
   // almost all uses of lookup() return immediately and are
   // followed by another lookup in the dict. Store the match
   // to avoid this double lookup.
-  private DictEntry matchedEntry = null;
+  private DictEntry? matchedEntry = null;
 
   private bool lookup() {
     /*
@@ -904,7 +904,7 @@ public sealed class KStemmer
       word.SetLength(j + 2);
       k = j + 1;
 
-      DictEntry entry = wordInDict();
+      DictEntry? entry = wordInDict();
       if (entry is not null) if (!entry.exception) /*
                                                 * if it's in the dictionary and
                                                 * not an exception
@@ -991,7 +991,7 @@ public sealed class KStemmer
       word.SetLength(j + 2);
       k = j + 1;
 
-      DictEntry entry = wordInDict();
+      DictEntry? entry = wordInDict();
       if (entry is not null) {
         if (!entry.exception) /* if it's in the dictionary and not an exception */ return;
       }
@@ -1670,19 +1670,19 @@ public sealed class KStemmer
 
   /** Returns the result of the stem (assuming the word was changed) as a string. */
   internal string asString() {
-    string s = getString();
+    string? s = getString();
     if (s is not null) return s;
     return word.ToString();
   }
 
 
-  private string getString() {
+  private string? getString() {
     return result;
   }
 
 
 
-  private string result;
+  private string? result;
 
   private bool matched() {
     /*
@@ -1706,7 +1706,7 @@ public sealed class KStemmer
 
     // first check the stemmer dictionaries, and avoid using the
     // cache if it's in there.
-    DictEntry entry = DictGet(new ReadOnlySpan<char>(term, 0, len));
+    DictEntry? entry = DictGet(new ReadOnlySpan<char>(term, 0, len));
     if (entry is not null) {
       if (entry.root is not null) {
         result = entry.root;

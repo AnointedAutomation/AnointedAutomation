@@ -28,9 +28,9 @@ namespace AnointedAutomation.Voice
         private readonly byte[] _controlSecretHash;
         private readonly ConcurrentDictionary<IPAddress, int> _perAddress = new ConcurrentDictionary<IPAddress, int>();
         private readonly CancellationTokenSource _stopCts = new CancellationTokenSource();
-        private TcpListener _listener;
-        private Task _acceptTask;
-        private Task _sweepTask;
+        private TcpListener? _listener;
+        private Task? _acceptTask;
+        private Task? _sweepTask;
         private long _nextConnectionId;
         private int _open;
 
@@ -62,7 +62,19 @@ namespace AnointedAutomation.Voice
         /// <summary>The bound port (useful when <see cref="VoiceServerOptions.Port"/> is 0).</summary>
         public int LocalPort
         {
-            get { return ((IPEndPoint)_listener.LocalEndpoint).Port; }
+            get { return ((IPEndPoint)Listener.LocalEndpoint).Port; }
+        }
+
+        private TcpListener Listener
+        {
+            get
+            {
+                if (_listener == null)
+                {
+                    throw new InvalidOperationException("The voice server is not started.");
+                }
+                return _listener;
+            }
         }
 
         /// <summary>Starts listening on all addresses (IPv4 and IPv6).</summary>
@@ -87,8 +99,12 @@ namespace AnointedAutomation.Voice
         public async Task StopAsync()
         {
             _stopCts.Cancel();
-            _listener.Stop();
+            Listener.Stop();
             Registry.CloseAll(VoiceCloseReason.ServerShutdown);
+            if (_acceptTask == null || _sweepTask == null)
+            {
+                throw new InvalidOperationException("The voice server is not started.");
+            }
             await _acceptTask.ConfigureAwait(false);
             await _sweepTask.ConfigureAwait(false);
         }
@@ -109,7 +125,7 @@ namespace AnointedAutomation.Voice
             {
                 while (!_stopCts.IsCancellationRequested)
                 {
-                    Socket socket = await _listener.AcceptSocketAsync(_stopCts.Token).ConfigureAwait(false);
+                    Socket socket = await Listener.AcceptSocketAsync(_stopCts.Token).ConfigureAwait(false);
                     _ = HandleSocketAsync(socket);
                 }
             }
@@ -152,7 +168,12 @@ namespace AnointedAutomation.Voice
         private async Task HandleSocketAsync(Socket socket)
         {
             long connectionId = Interlocked.Increment(ref _nextConnectionId);
-            IPAddress address = ((IPEndPoint)socket.RemoteEndPoint).Address;
+            EndPoint? remote = socket.RemoteEndPoint;
+            if (remote == null)
+            {
+                throw new InvalidOperationException("The accepted voice socket has no remote endpoint.");
+            }
+            IPAddress address = ((IPEndPoint)remote).Address;
             int open = Interlocked.Increment(ref _open);
             int fromAddress = _perAddress.AddOrUpdate(address, 1, (key, value) => value + 1);
             Metrics.ConnectionOpened();
@@ -233,9 +254,9 @@ namespace AnointedAutomation.Voice
                         return;
                     }
 
-                    VoiceToken token;
+                    VoiceToken? token;
                     VoiceTokenError error = _validator.Validate(Encoding.ASCII.GetString(payload), DateTimeOffset.UtcNow, out token);
-                    if (error != VoiceTokenError.None)
+                    if (error != VoiceTokenError.None || token == null)
                     {
                         Metrics.CountAuthFailure();
                         LogMessage.Warning("Voice token rejected", ("connectionId", connectionId), ("error", error.ToString()));
@@ -245,7 +266,7 @@ namespace AnointedAutomation.Voice
                     VoiceClientConnection connection = new VoiceClientConnection(connectionId, token, ssl, _options, Metrics);
                     connection.Enqueue(VoiceProtocol.BuildFrame(VoiceFrameType.HelloOk, ReadOnlySpan<byte>.Empty));
                     VoiceCloseReason rejectReason;
-                    VoiceRoom room = Registry.Admit(connection, token.IssuedAtUnixSeconds, out rejectReason);
+                    VoiceRoom? room = Registry.Admit(connection, token.IssuedAtUnixSeconds, out rejectReason);
                     if (room == null)
                     {
                         Metrics.CountAuthFailure();
@@ -309,7 +330,7 @@ namespace AnointedAutomation.Voice
                     {
                         return;
                     }
-                    VoiceControlCommand command;
+                    VoiceControlCommand? command;
                     VoiceControlStatus status;
                     if (VoiceControlCodec.TryDecode(payload.AsSpan(0, length), out command))
                     {

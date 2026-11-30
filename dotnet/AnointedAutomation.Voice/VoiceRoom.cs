@@ -76,7 +76,7 @@ namespace AnointedAutomation.Voice
         /// Adds a member. Returns false when the room was evicted (the caller re-resolves the room). previous is the older
         /// connection of the same user it replaced (to be closed), or null.
         /// </summary>
-        public bool Attach(IVoiceConnection connection, out IVoiceConnection previous)
+        public bool Attach(IVoiceConnection connection, out IVoiceConnection? previous)
         {
             lock (_lock)
             {
@@ -89,7 +89,7 @@ namespace AnointedAutomation.Voice
                 _members[connection.UserId] = connection;
                 if (previous == null)
                 {
-                    HashSet<string> hearable;
+                    HashSet<string>? hearable;
                     if (_hearable.TryGetValue(connection.UserId, out hearable))
                     {
                         foreach (string speaker in hearable)
@@ -111,7 +111,7 @@ namespace AnointedAutomation.Voice
         {
             lock (_lock)
             {
-                IVoiceConnection current;
+                IVoiceConnection? current;
                 if (_members.TryGetValue(connection.UserId, out current) && object.ReferenceEquals(current, connection))
                 {
                     RemoveLiveLocked(connection.UserId, now);
@@ -124,11 +124,11 @@ namespace AnointedAutomation.Voice
         /// Host revoke (Kick, Invalidate): removes the user's allowed set and returns the user's live connection, or null
         /// when not connected. Mutes stay, since a mute is the host's decision about that speaker in this room.
         /// </summary>
-        public IVoiceConnection Revoke(string userId, long now)
+        public IVoiceConnection? Revoke(string userId, long now)
         {
             lock (_lock)
             {
-                IVoiceConnection current;
+                IVoiceConnection? current;
                 if (_members.TryGetValue(userId, out current))
                 {
                     RemoveLiveLocked(userId, now);
@@ -142,7 +142,7 @@ namespace AnointedAutomation.Voice
         {
             _members.Remove(userId);
             _stateStamp[userId] = now;
-            HashSet<string> hearable;
+            HashSet<string>? hearable;
             if (_hearable.TryGetValue(userId, out hearable))
             {
                 foreach (string speaker in hearable)
@@ -230,7 +230,7 @@ namespace AnointedAutomation.Voice
                     return false;
                 }
                 _stateStamp[listenerId] = now;
-                HashSet<string> current;
+                HashSet<string>? current;
                 if (_hearable.TryGetValue(listenerId, out current))
                 {
                     foreach (string speaker in current)
@@ -269,7 +269,7 @@ namespace AnointedAutomation.Voice
                     return false;
                 }
                 _stateStamp[listenerId] = now;
-                HashSet<string> current;
+                HashSet<string>? current;
                 if (!_hearable.TryGetValue(listenerId, out current))
                 {
                     current = new HashSet<string>();
@@ -302,7 +302,7 @@ namespace AnointedAutomation.Voice
         {
             lock (_lock)
             {
-                HashSet<string> current;
+                HashSet<string>? current;
                 return _hearable.TryGetValue(listenerId, out current) && current.Contains(speakerId);
             }
         }
@@ -352,14 +352,14 @@ namespace AnointedAutomation.Voice
                 {
                     return 0;
                 }
-                HashSet<string> listeners;
+                HashSet<string>? listeners;
                 if (!_audience.TryGetValue(speakerId, out listeners))
                 {
                     return 0;
                 }
                 foreach (string listenerId in listeners)
                 {
-                    IVoiceConnection connection;
+                    IVoiceConnection? connection;
                     if (_members.TryGetValue(listenerId, out connection))
                     {
                         droppedFromQueues += connection.Enqueue(frame);
@@ -384,7 +384,7 @@ namespace AnointedAutomation.Voice
 
         private void AddAudience(string speakerId, string listenerId)
         {
-            HashSet<string> listeners;
+            HashSet<string>? listeners;
             if (!_audience.TryGetValue(speakerId, out listeners))
             {
                 listeners = new HashSet<string>();
@@ -395,7 +395,7 @@ namespace AnointedAutomation.Voice
 
         private void RemoveAudience(string speakerId, string listenerId)
         {
-            HashSet<string> listeners;
+            HashSet<string>? listeners;
             if (_audience.TryGetValue(speakerId, out listeners))
             {
                 listeners.Remove(listenerId);

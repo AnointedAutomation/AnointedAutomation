@@ -195,7 +195,7 @@ namespace AnointedAutomation.Voice
                     while (true)
                     {
                         int used = 0;
-                        byte[] frame;
+                        byte[]? frame;
                         while (used < CoalesceBufferSize - (VoiceProtocol.HeaderSize + VoiceProtocol.MaxAudioOutPayload) && _queue.TryDequeue(out frame))
                         {
                             Buffer.BlockCopy(frame, 0, buffer, used, frame.Length);

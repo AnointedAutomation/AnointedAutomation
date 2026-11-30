@@ -21,7 +21,7 @@ namespace AnointedAutomation.Search.Index
     /// <summary>A text field: its name, getter (one or many values) and options.</summary>
     public sealed class TextFieldDefinition<TDocument>
     {
-        internal TextFieldDefinition(string name, Func<TDocument, IEnumerable<string>> values, TextFieldOptions options)
+        internal TextFieldDefinition(string name, Func<TDocument, IEnumerable<string?>?> values, TextFieldOptions options)
         {
             Name = name;
             Values = values;
@@ -29,27 +29,40 @@ namespace AnointedAutomation.Search.Index
         }
 
         public string Name { get; }
-        public Func<TDocument, IEnumerable<string>> Values { get; }
+        public Func<TDocument, IEnumerable<string?>?> Values { get; }
         public TextFieldOptions Options { get; }
     }
 
     /// <summary>A fast field: one value per document read by filters and sorts.</summary>
     public sealed class FastFieldDefinition<TDocument>
     {
-        internal FastFieldDefinition(string name, FastFieldKind kind, Func<TDocument, long?> integer, Func<TDocument, decimal?> decimalValue, Func<TDocument, IEnumerable<string>> keywords)
+        private readonly Func<TDocument, long?>? _integer;
+        private readonly Func<TDocument, decimal?>? _decimal;
+        private readonly Func<TDocument, IEnumerable<string?>?>? _keywords;
+
+        internal FastFieldDefinition(string name, FastFieldKind kind, Func<TDocument, long?>? integer, Func<TDocument, decimal?>? decimalValue, Func<TDocument, IEnumerable<string?>?>? keywords)
         {
             Name = name;
             Kind = kind;
-            Integer = integer;
-            Decimal = decimalValue;
-            Keywords = keywords;
+            _integer = integer;
+            _decimal = decimalValue;
+            _keywords = keywords;
         }
 
         public string Name { get; }
         public FastFieldKind Kind { get; }
-        internal Func<TDocument, long?> Integer { get; }
-        internal Func<TDocument, decimal?> Decimal { get; }
-        internal Func<TDocument, IEnumerable<string>> Keywords { get; }
+        internal Func<TDocument, long?> Integer => Require(_integer, FastFieldKind.Integer);
+        internal Func<TDocument, decimal?> Decimal => Require(_decimal, FastFieldKind.Decimal);
+        internal Func<TDocument, IEnumerable<string?>?> Keywords => Require(_keywords, FastFieldKind.Keyword);
+
+        private Func<TDocument, T> Require<T>(Func<TDocument, T>? getter, FastFieldKind expected)
+        {
+            if (getter == null)
+            {
+                throw new InvalidOperationException("Fast field '" + Name + "' is " + Kind + ", not " + expected + ".");
+            }
+            return getter;
+        }
     }
 
     /// <summary>The fixed field layout of an index over <typeparamref name="TDocument"/>.</summary>
@@ -79,7 +92,7 @@ namespace AnointedAutomation.Search.Index
 
         public IReadOnlyList<FastFieldDefinition<TDocument>> FastFields => _fast;
 
-        public SearchSchema<TDocument> AddText(string name, Func<TDocument, string> value, TextFieldOptions options)
+        public SearchSchema<TDocument> AddText(string name, Func<TDocument, string?> value, TextFieldOptions options)
         {
             if (value is null)
             {
@@ -88,7 +101,7 @@ namespace AnointedAutomation.Search.Index
             return AddTextList(name, doc => new[] { value(doc) }, options);
         }
 
-        public SearchSchema<TDocument> AddTextList(string name, Func<TDocument, IEnumerable<string>> values, TextFieldOptions options)
+        public SearchSchema<TDocument> AddTextList(string name, Func<TDocument, IEnumerable<string?>?> values, TextFieldOptions options)
         {
             CheckName(name);
             if (values is null)
@@ -127,7 +140,7 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>Exact match keywords (store ids, lanes, tags) compared ordinally, unanalyzed.</summary>
-        public SearchSchema<TDocument> AddKeyword(string name, Func<TDocument, IEnumerable<string>> values)
+        public SearchSchema<TDocument> AddKeyword(string name, Func<TDocument, IEnumerable<string?>?> values)
         {
             CheckName(name);
             if (values is null)

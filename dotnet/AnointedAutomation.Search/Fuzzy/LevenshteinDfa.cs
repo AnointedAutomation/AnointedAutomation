@@ -13,10 +13,10 @@ namespace AnointedAutomation.Search.Fuzzy
         public const int SinkState = 0;
 
         private readonly int[] _defaults;
-        private readonly Dictionary<char, int>[] _transitions;
+        private readonly Dictionary<char, int>?[] _transitions;
         private readonly LevenshteinDistance[] _distances;
 
-        internal LevenshteinDfa(int[] defaults, Dictionary<char, int>[] transitions, LevenshteinDistance[] distances, int initialState)
+        internal LevenshteinDfa(int[] defaults, Dictionary<char, int>?[] transitions, LevenshteinDistance[] distances, int initialState)
         {
             _defaults = defaults;
             _transitions = transitions;
@@ -30,9 +30,9 @@ namespace AnointedAutomation.Search.Fuzzy
 
         public int Transition(int state, char c)
         {
-            Dictionary<char, int> map = _transitions[state];
+            Dictionary<char, int>? map = _transitions[state];
             int next;
-            if (map is not null && map.TryGetValue(c, out next))
+            if (map != null && map.TryGetValue(c, out next))
             {
                 return next;
             }

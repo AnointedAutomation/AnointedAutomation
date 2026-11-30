@@ -34,7 +34,7 @@ namespace AnointedAutomation.Search.Analysis
             SortedDictionary<int, List<Token>> byPos = new SortedDictionary<int, List<Token>>();
             foreach (Token t in tokens)
             {
-                List<Token> list;
+                List<Token>? list;
                 if (!byPos.TryGetValue(t.Position, out list))
                 {
                     list = new List<Token>();
@@ -50,7 +50,7 @@ namespace AnointedAutomation.Search.Analysis
                 {
                     continue;
                 }
-                Token chosen = null;
+                Token? chosen = null;
                 foreach (Token t in pair.Value)
                 {
                     if (t.PositionLength == 1 && t.Type != TokenType.Catenation && t.Type != TokenType.Synonym)

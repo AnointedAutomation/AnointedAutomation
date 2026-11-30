@@ -13,7 +13,7 @@ namespace AnointedAutomation.Voice.Tests
     internal sealed class FakeConnection : IVoiceConnection
     {
         private readonly string _roomId;
-        private Action _onFirstRoomIdRead;
+        private Action? _onFirstRoomIdRead;
 
         public FakeConnection(string userId, string roomId)
         {
@@ -37,7 +37,7 @@ namespace AnointedAutomation.Voice.Tests
         {
             get
             {
-                Action hook = _onFirstRoomIdRead;
+                Action? hook = _onFirstRoomIdRead;
                 _onFirstRoomIdRead = null;
                 if (hook != null)
                 {
@@ -73,8 +73,9 @@ namespace AnointedAutomation.Voice.Tests
         public void ValidToken_RoundTripsClaims()
         {
             string token = new VoiceTokenIssuer(Secret).Issue("user-1", "party:42", Now, TimeSpan.FromMinutes(5));
-            VoiceToken claims;
+            VoiceToken? claims;
             Assert.Equal(VoiceTokenError.None, new VoiceTokenValidator(Secret).Validate(token, Now.AddSeconds(10), out claims));
+            Assert.NotNull(claims);
             Assert.Equal("user-1", claims.UserId);
             Assert.Equal("party:42", claims.RoomId);
             Assert.Equal(300, claims.ExpiresAtUnixSeconds - claims.IssuedAtUnixSeconds);
@@ -84,7 +85,7 @@ namespace AnointedAutomation.Voice.Tests
         public void WrongSecret_IsBadSignature()
         {
             string token = new VoiceTokenIssuer(Secret).Issue("user-1", "room", Now, TimeSpan.FromMinutes(1));
-            VoiceToken claims;
+            VoiceToken? claims;
             byte[] other = Encoding.UTF8.GetBytes("ffffffffffffffffffffffffffffffff");
             Assert.Equal(VoiceTokenError.BadSignature, new VoiceTokenValidator(other).Validate(token, Now, out claims));
             Assert.Null(claims);
@@ -97,7 +98,7 @@ namespace AnointedAutomation.Voice.Tests
             string a = issuer.Issue("user-1", "room", Now, TimeSpan.FromMinutes(1));
             string b = issuer.Issue("user-2", "room", Now, TimeSpan.FromMinutes(1));
             string forged = b.Substring(0, b.IndexOf('.')) + a.Substring(a.IndexOf('.'));
-            VoiceToken claims;
+            VoiceToken? claims;
             Assert.Equal(VoiceTokenError.BadSignature, new VoiceTokenValidator(Secret).Validate(forged, Now, out claims));
         }
 
@@ -105,7 +106,7 @@ namespace AnointedAutomation.Voice.Tests
         public void ExpiredToken_IsRejected()
         {
             string token = new VoiceTokenIssuer(Secret).Issue("user-1", "room", Now, TimeSpan.FromMinutes(5));
-            VoiceToken claims;
+            VoiceToken? claims;
             Assert.Equal(VoiceTokenError.Expired, new VoiceTokenValidator(Secret).Validate(token, Now.AddSeconds(300), out claims));
         }
 
@@ -113,7 +114,7 @@ namespace AnointedAutomation.Voice.Tests
         public void FutureToken_IsNotYetValid()
         {
             string token = new VoiceTokenIssuer(Secret).Issue("user-1", "room", Now.AddMinutes(2), TimeSpan.FromMinutes(1));
-            VoiceToken claims;
+            VoiceToken? claims;
             Assert.Equal(VoiceTokenError.NotYetValid, new VoiceTokenValidator(Secret).Validate(token, Now, out claims));
         }
 
@@ -126,7 +127,7 @@ namespace AnointedAutomation.Voice.Tests
         [InlineData("!!!.???")]
         public void MalformedToken_IsRejectedWithoutThrowing(string token)
         {
-            VoiceToken claims;
+            VoiceToken? claims;
             VoiceTokenError error = new VoiceTokenValidator(Secret).Validate(token, Now, out claims);
             Assert.NotEqual(VoiceTokenError.None, error);
             Assert.Null(claims);
@@ -234,9 +235,9 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(0, queue.Enqueue(b));
             Assert.Equal(1, queue.Enqueue(c));
             Assert.Equal(1, queue.DroppedCount);
-            byte[] first;
-            byte[] second;
-            byte[] none;
+            byte[]? first;
+            byte[]? second;
+            byte[]? none;
             Assert.True(queue.TryDequeue(out first));
             Assert.True(queue.TryDequeue(out second));
             Assert.False(queue.TryDequeue(out none));
@@ -274,7 +275,7 @@ namespace AnointedAutomation.Voice.Tests
             Assert.False(wait.IsCompleted);
             queue.Enqueue(new byte[1]);
             await wait.WaitAsync(TimeSpan.FromSeconds(5));
-            byte[] frame;
+            byte[]? frame;
             Assert.True(queue.TryDequeue(out frame));
         }
 
@@ -435,7 +436,7 @@ namespace AnointedAutomation.Voice.Tests
             VoiceRoom room = new VoiceRoom("r", 16);
             FakeConnection first = new FakeConnection("a", "r");
             FakeConnection second = new FakeConnection("a", "r");
-            IVoiceConnection previous;
+            IVoiceConnection? previous;
             Assert.True(room.Attach(first, out previous));
             Assert.Null(previous);
             Assert.True(room.Attach(second, out previous));
@@ -547,7 +548,7 @@ namespace AnointedAutomation.Voice.Tests
             Assert.False(room.TryEvict(9));
             Assert.True(room.TryEvict(10));
             Assert.True(room.IsEvicted);
-            IVoiceConnection previous;
+            IVoiceConnection? previous;
             Assert.False(room.Attach(new FakeConnection("a", "r"), out previous));
             Assert.False(room.SetAllowed("a", new[] { "b" }, 0));
             Assert.False(room.ChangeAllowed("a", new[] { "b" }, new string[0], 0));
@@ -564,7 +565,7 @@ namespace AnointedAutomation.Voice.Tests
 
         internal static void Join(VoiceRoom room, IVoiceConnection connection)
         {
-            IVoiceConnection previous;
+            IVoiceConnection? previous;
             Assert.True(room.Attach(connection, out previous));
         }
     }
@@ -645,7 +646,7 @@ namespace AnointedAutomation.Voice.Tests
             _now += VoiceRegistry.EmptyRoomMaxAgeSeconds - 1;
             Assert.Equal(0, registry.SweepEmptyRooms());
             FakeConnection listener = new FakeConnection("listener", "party:p");
-            VoiceRoom room = registry.Admit(listener, 1, out reason);
+            VoiceRoom? room = registry.Admit(listener, 1, out reason);
             Assert.NotNull(room);
             Assert.True(room.IsAllowed("listener", "speaker"));
             Assert.True(room.IsMuted("loud"));
@@ -664,8 +665,9 @@ namespace AnointedAutomation.Voice.Tests
             registry.Remove(old);
             Assert.Equal(1, registry.RoomCount);
             FakeConnection fresh = new FakeConnection("listener", "party:r");
-            VoiceRoom room = registry.Admit(fresh, 1, out reason);
+            VoiceRoom? room = registry.Admit(fresh, 1, out reason);
             int dropped;
+            Assert.NotNull(room);
             Assert.Equal(1, room.Forward("speaker", new byte[1], out dropped));
             Assert.Single(fresh.Frames);
         }
@@ -690,7 +692,7 @@ namespace AnointedAutomation.Voice.Tests
             registry.Apply(VoiceControlCommand.Mute("party:m", "loud"), 1);
             registry.Remove(loud);
             _now += 10;
-            VoiceRoom room = registry.Admit(new FakeConnection("loud", "party:m"), 1, out reason);
+            VoiceRoom? room = registry.Admit(new FakeConnection("loud", "party:m"), 1, out reason);
             Assert.NotNull(room);
             Assert.True(room.IsMuted("loud"));
         }
@@ -749,7 +751,9 @@ namespace AnointedAutomation.Voice.Tests
             FakeConnection racer = new FakeConnection("racer", "party:race", () => registry.Invalidate("racer", 1010));
             Assert.Null(registry.Admit(racer, 1000, out reason));
             Assert.Equal(VoiceCloseReason.Invalidated, reason);
-            Assert.Equal(1, registry.FindRoom("party:race").MemberCount);
+            VoiceRoom? raceRoom = registry.FindRoom("party:race");
+            Assert.NotNull(raceRoom);
+            Assert.Equal(1, raceRoom.MemberCount);
         }
 
         [Fact]
@@ -820,10 +824,11 @@ namespace AnointedAutomation.Voice.Tests
             VoiceRegistry registry = NewRegistry(10);
             FakeConnection b = new FakeConnection("b", "r");
             VoiceCloseReason reason;
-            VoiceRoom room = registry.Admit(b, 1, out reason);
+            VoiceRoom? room = registry.Admit(b, 1, out reason);
             registry.Apply(VoiceControlCommand.SetAllowed("r", "b", new[] { "a" }), 1);
             registry.Apply(VoiceControlCommand.Mute("r", "a"), 1);
             int dropped;
+            Assert.NotNull(room);
             Assert.Equal(0, room.Forward("a", new byte[1], out dropped));
             registry.Apply(VoiceControlCommand.Unmute("r", "a"), 1);
             Assert.Equal(1, room.Forward("a", new byte[1], out dropped));
@@ -836,7 +841,7 @@ namespace AnointedAutomation.Voice.Tests
         public void ChangeAllowed_RoundTrips()
         {
             VoiceControlCommand command = VoiceControlCommand.ChangeAllowed("prox:s1:scene", "listener", new[] { "a", "b" }, new[] { "c" });
-            VoiceControlCommand decoded;
+            VoiceControlCommand? decoded;
             Assert.True(VoiceControlCodec.TryDecode(VoiceControlCodec.Encode(command), out decoded));
             Assert.Equal(VoiceControlOp.ChangeAllowed, decoded.Op);
             Assert.Equal("prox:s1:scene", decoded.RoomId);
@@ -850,7 +855,7 @@ namespace AnointedAutomation.Voice.Tests
         [Fact]
         public void Invalidate_AndCloseRoom_RoundTrip()
         {
-            VoiceControlCommand decoded;
+            VoiceControlCommand? decoded;
             Assert.True(VoiceControlCodec.TryDecode(VoiceControlCodec.Encode(VoiceControlCommand.Invalidate("u")), out decoded));
             Assert.Equal(VoiceControlOp.Invalidate, decoded.Op);
             Assert.True(VoiceControlCodec.TryDecode(VoiceControlCodec.Encode(VoiceControlCommand.CloseRoom("room-slug")), out decoded));
@@ -873,7 +878,7 @@ namespace AnointedAutomation.Voice.Tests
         [InlineData(new byte[] { 3, 9, (byte)'r' })]
         public void TryDecode_RejectsMalformed(byte[] payload)
         {
-            VoiceControlCommand decoded;
+            VoiceControlCommand? decoded;
             Assert.False(VoiceControlCodec.TryDecode(payload, out decoded));
             Assert.Null(decoded);
         }
@@ -881,7 +886,7 @@ namespace AnointedAutomation.Voice.Tests
         [Fact]
         public void TryDecode_AcceptsMinimalMute()
         {
-            VoiceControlCommand decoded;
+            VoiceControlCommand? decoded;
             Assert.True(VoiceControlCodec.TryDecode(new byte[] { 3, 1, (byte)'r', 1, (byte)'u', 0, 0, 0, 0 }, out decoded));
             Assert.Equal(VoiceControlOp.Mute, decoded.Op);
         }

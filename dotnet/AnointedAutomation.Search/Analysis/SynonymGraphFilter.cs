@@ -99,7 +99,7 @@ namespace AnointedAutomation.Search.Analysis
             {
                 merged.Add(tokens[i]);
                 bool lastAtPosition = i + 1 == tokens.Count || tokens[i + 1].Position != tokens[i].Position;
-                List<Token> add;
+                List<Token>? add;
                 if (lastAtPosition && injected.TryGetValue(tokens[i].Position, out add))
                 {
                     merged.AddRange(add);

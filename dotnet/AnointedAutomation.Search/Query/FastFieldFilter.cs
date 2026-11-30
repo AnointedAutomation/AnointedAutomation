@@ -12,7 +12,7 @@ namespace AnointedAutomation.Search.Query
     /// <summary>A filter over one fast field. Documents without a value fail range and AnyKeyword filters and pass NoKeyword.</summary>
     public sealed class FastFieldFilter
     {
-        private FastFieldFilter(string field, decimal? min, decimal? max, IReadOnlyList<string> keywords, bool exclude)
+        private FastFieldFilter(string field, decimal? min, decimal? max, IReadOnlyList<string>? keywords, bool exclude)
         {
             if (string.IsNullOrWhiteSpace(field))
             {
@@ -34,7 +34,7 @@ namespace AnointedAutomation.Search.Query
         public decimal? Max { get; }
 
         /// <summary>For keyword filters: the accepted keywords (any of).</summary>
-        public IReadOnlyList<string> Keywords { get; }
+        public IReadOnlyList<string>? Keywords { get; }
 
         /// <summary>For keyword filters: reject documents having any of the keywords instead.</summary>
         public bool Exclude { get; }
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Search.Query
 
         internal Func<int, bool> Compile(FastFieldColumn column)
         {
-            if (Keywords is not null)
+            if (Keywords != null)
             {
                 if (column.Kind != FastFieldKind.Keyword)
                 {

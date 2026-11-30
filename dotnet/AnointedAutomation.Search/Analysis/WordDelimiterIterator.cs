@@ -2,6 +2,7 @@
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/miscellaneous/WordDelimiterIterator.java.
 // Translated from Java to C#: Character.getType became CharUnicodeInfo.GetUnicodeCategory; the logic is unchanged.
 
+using System;
 using System.Globalization;
 
 namespace AnointedAutomation.Search.Analysis
@@ -20,7 +21,7 @@ namespace AnointedAutomation.Search.Analysis
 
         private static readonly byte[] DefaultTable = BuildDefaultTable();
 
-        private char[] _text;
+        private char[] _text = Array.Empty<char>();
         private int _length;
         private int _startBounds;
         private int _endBounds;

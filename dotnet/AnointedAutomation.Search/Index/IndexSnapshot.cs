@@ -32,8 +32,8 @@ namespace AnointedAutomation.Search.Index
 
         public FastFieldColumn Column(string name)
         {
-            FastFieldColumn column;
-            if (name is null || !_columns.TryGetValue(name, out column))
+            FastFieldColumn? column;
+            if (name == null || !_columns.TryGetValue(name, out column))
             {
                 throw new ArgumentException("Unknown fast field '" + name + "'.", nameof(name));
             }
@@ -65,10 +65,10 @@ namespace AnointedAutomation.Search.Index
                 for (int f = 0; f < textFields.Count; f++)
                 {
                     List<string> values = new List<string>();
-                    IEnumerable<string> raw = textFields[f].Values(doc);
-                    if (raw is not null)
+                    IEnumerable<string?>? raw = textFields[f].Values(doc);
+                    if (raw != null)
                     {
-                        foreach (string v in raw)
+                        foreach (string? v in raw)
                         {
                             if (!string.IsNullOrWhiteSpace(v))
                             {

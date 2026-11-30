@@ -25,7 +25,7 @@ namespace AnointedAutomation.Search
         private readonly TextFieldDefinition<TDocument>[] _textFields;
         private readonly FastFieldDefinition<TDocument>[] _fastFields;
         private readonly object _rebuildLock = new object();
-        private IndexSnapshot<TDocument> _current;
+        private IndexSnapshot<TDocument>? _current;
 
         /// <param name="schema">Field layout; copied, later changes to it are ignored.</param>
         public SearchIndex(SearchSchema<TDocument> schema)
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Search
             }
             lock (_rebuildLock)
             {
-                IndexSnapshot<TDocument> previous = Volatile.Read(ref _current);
+                IndexSnapshot<TDocument>? previous = Volatile.Read(ref _current);
                 long generation = previous is null ? 1 : previous.Generation + 1;
                 IndexSnapshot<TDocument> snapshot = IndexSnapshot<TDocument>.Build(_schema, _textFields, _fastFields, documents, generation);
                 Interlocked.Exchange(ref _current, snapshot);
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Search
             IndexSnapshot<TDocument> snapshot = Current();
             InvertedIndex index = snapshot.Index;
             int n = snapshot.Documents.Count;
-            bool[] allowed = BuildAllowed(snapshot, request);
+            bool[]? allowed = BuildAllowed(snapshot, request);
 
             List<Dictionary<int, decimal>> must = new List<Dictionary<int, decimal>>();
             List<Dictionary<int, decimal>> should = new List<Dictionary<int, decimal>>();
@@ -167,19 +167,19 @@ namespace AnointedAutomation.Search
         }
 
         /// <summary>Documents matching one clause, with its score.</summary>
-        private Dictionary<int, decimal> ScoreClause(InvertedIndex index, QueryClause clause, bool[] fields)
+        private Dictionary<int, decimal> ScoreClause(InvertedIndex index, QueryClause clause, bool[]? fields)
         {
-            TermClause term = clause as TermClause;
+            TermClause? term = clause as TermClause;
             if (term is not null)
             {
                 return AllWords(index, Words(term.Text), fields, (f, w) => TermScores(index, f, w, 1m));
             }
-            FuzzyClause fuzzy = clause as FuzzyClause;
+            FuzzyClause? fuzzy = clause as FuzzyClause;
             if (fuzzy is not null)
             {
                 return AllWords(index, Words(fuzzy.Term), fields, (f, w) => FuzzyScores(index, f, w, fuzzy));
             }
-            PhraseClause phrase = clause as PhraseClause;
+            PhraseClause? phrase = clause as PhraseClause;
             if (phrase is not null)
             {
                 return PhraseScores(index, Words(phrase.Text), phrase.Slop, fields);
@@ -190,9 +190,9 @@ namespace AnointedAutomation.Search
         private List<string> Words(string text) => TokenGraph.MainPath(_schema.Analyzer.Analyze(text));
 
         /// <summary>Every word must match; a word scores its best field (DisjunctionMaxQuery, tie breaker 0).</summary>
-        private static Dictionary<int, decimal> AllWords(InvertedIndex index, List<string> words, bool[] fields, Func<int, string, Dictionary<int, decimal>> score)
+        private static Dictionary<int, decimal> AllWords(InvertedIndex index, List<string> words, bool[]? fields, Func<int, string, Dictionary<int, decimal>> score)
         {
-            Dictionary<int, decimal> result = null;
+            Dictionary<int, decimal>? result = null;
             foreach (string word in words)
             {
                 Dictionary<int, decimal> best = new Dictionary<int, decimal>();
@@ -262,7 +262,7 @@ namespace AnointedAutomation.Search
 
         /// <summary>PhraseQuery: the words in order within <paramref name="slop"/> in one positions field; the
         /// score is the sum of the words' BM25 in that field, best field kept.</summary>
-        private static Dictionary<int, decimal> PhraseScores(InvertedIndex index, List<string> words, int slop, bool[] fields)
+        private static Dictionary<int, decimal> PhraseScores(InvertedIndex index, List<string> words, int slop, bool[]? fields)
         {
             Dictionary<int, decimal> result = new Dictionary<int, decimal>();
             if (words.Count == 0)
@@ -298,7 +298,7 @@ namespace AnointedAutomation.Search
 
         private IndexSnapshot<TDocument> Current()
         {
-            IndexSnapshot<TDocument> snapshot = Volatile.Read(ref _current);
+            IndexSnapshot<TDocument>? snapshot = Volatile.Read(ref _current);
             if (snapshot is null)
             {
                 throw new InvalidOperationException("The index has no snapshot yet; call Rebuild first.");
@@ -306,7 +306,7 @@ namespace AnointedAutomation.Search
             return snapshot;
         }
 
-        private bool[] FieldMask(IReadOnlyList<string> fields)
+        private bool[]? FieldMask(IReadOnlyList<string>? fields)
         {
             if (fields is null)
             {
@@ -320,7 +320,7 @@ namespace AnointedAutomation.Search
             return mask;
         }
 
-        private static bool[] BuildAllowed(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
+        private static bool[]? BuildAllowed(IndexSnapshot<TDocument> snapshot, SearchRequest<TDocument> request)
         {
             if (request.Filters.Count == 0)
             {

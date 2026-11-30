@@ -2,6 +2,7 @@
 using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 
 namespace AnointedAutomation.Voice
@@ -15,7 +16,7 @@ namespace AnointedAutomation.Voice
         private static readonly string[] Empty = new string[0];
 
         /// <summary>Creates a command.</summary>
-        public VoiceControlCommand(VoiceControlOp op, string roomId, string userId, IReadOnlyList<string> add, IReadOnlyList<string> remove)
+        public VoiceControlCommand(VoiceControlOp op, string roomId, string userId, IReadOnlyList<string>? add, IReadOnlyList<string>? remove)
         {
             Op = op;
             RoomId = roomId;
@@ -42,7 +43,7 @@ namespace AnointedAutomation.Voice
         /// <summary>Replace a listener's allowed set.</summary>
         public static VoiceControlCommand SetAllowed(string roomId, string listenerId, IReadOnlyList<string> speakerIds) { return new VoiceControlCommand(VoiceControlOp.SetAllowed, roomId, listenerId, speakerIds, null); }
         /// <summary>Add and remove speakers.</summary>
-        public static VoiceControlCommand ChangeAllowed(string roomId, string listenerId, IReadOnlyList<string> add, IReadOnlyList<string> remove) { return new VoiceControlCommand(VoiceControlOp.ChangeAllowed, roomId, listenerId, add, remove); }
+        public static VoiceControlCommand ChangeAllowed(string roomId, string listenerId, IReadOnlyList<string>? add, IReadOnlyList<string>? remove) { return new VoiceControlCommand(VoiceControlOp.ChangeAllowed, roomId, listenerId, add, remove); }
         /// <summary>Mute a user in a room.</summary>
         public static VoiceControlCommand Mute(string roomId, string userId) { return new VoiceControlCommand(VoiceControlOp.Mute, roomId, userId, null, null); }
         /// <summary>Unmute a user in a room.</summary>
@@ -89,7 +90,7 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>Decodes and validates a command payload. Returns false on any malformed or invalid field.</summary>
-        public static bool TryDecode(ReadOnlySpan<byte> payload, out VoiceControlCommand command)
+        public static bool TryDecode(ReadOnlySpan<byte> payload, [NotNullWhen(true)] out VoiceControlCommand? command)
         {
             command = null;
             int offset = 0;
@@ -102,14 +103,14 @@ namespace AnointedAutomation.Voice
             {
                 return false;
             }
-            string room;
-            string user;
+            string? room;
+            string? user;
             if (!TryReadString(payload, ref offset, out room) || !TryReadString(payload, ref offset, out user))
             {
                 return false;
             }
-            string[] add;
-            string[] remove;
+            string[]? add;
+            string[]? remove;
             if (!TryReadList(payload, ref offset, out add) || !TryReadList(payload, ref offset, out remove) || offset != payload.Length)
             {
                 return false;
@@ -172,7 +173,7 @@ namespace AnointedAutomation.Voice
             return offset;
         }
 
-        private static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, out string value)
+        private static bool TryReadString(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string? value)
         {
             value = null;
             if (offset >= payload.Length)
@@ -189,7 +190,7 @@ namespace AnointedAutomation.Voice
             return true;
         }
 
-        private static bool TryReadList(ReadOnlySpan<byte> payload, ref int offset, out string[] values)
+        private static bool TryReadList(ReadOnlySpan<byte> payload, ref int offset, [NotNullWhen(true)] out string[]? values)
         {
             values = null;
             if (offset + 2 > payload.Length)
@@ -205,10 +206,12 @@ namespace AnointedAutomation.Voice
             string[] list = new string[count];
             for (int i = 0; i < count; i++)
             {
-                if (!TryReadString(payload, ref offset, out list[i]))
+                string? item;
+                if (!TryReadString(payload, ref offset, out item))
                 {
                     return false;
                 }
+                list[i] = item;
             }
             values = list;
             return true;

@@ -117,7 +117,7 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>Checks shape, signature (constant time), ids, issue time, expiry and the 5 minute lifetime cap.</summary>
-        public VoiceTokenError Validate(string token, DateTimeOffset now, out VoiceToken claims)
+        public VoiceTokenError Validate(string? token, DateTimeOffset now, out VoiceToken? claims)
         {
             claims = null;
             if (token == null || token.Length == 0 || token.Length > VoiceProtocol.MaxTokenBytes)

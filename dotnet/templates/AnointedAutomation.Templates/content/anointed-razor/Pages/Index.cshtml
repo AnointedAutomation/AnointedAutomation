@@ -5,7 +5,7 @@
     ViewData["Title"] = "Home";
 }
 <h1>Welcome</h1>
-@if (User.Identity.IsAuthenticated)
+@if (User.Identity != null && User.Identity.IsAuthenticated)
 {
     <p>Signed in as @User.GetAnointedEmail() (Anointed Automation id @User.GetAnointedSubject()).</p>
 }

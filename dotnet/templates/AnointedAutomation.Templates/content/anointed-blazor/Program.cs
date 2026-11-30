@@ -58,7 +58,7 @@ app.Run();
 
 static string Required(IConfiguration configuration, string key)
 {
-    string value = configuration[key];
+    string? value = configuration[key];
     if (string.IsNullOrWhiteSpace(value))
     {
         throw new InvalidOperationException(key + " is not set. Run: dotnet user-secrets set \"" + key + "\" \"<value>\"");
