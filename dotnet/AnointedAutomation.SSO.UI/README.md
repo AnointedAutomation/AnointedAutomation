@@ -126,4 +126,6 @@ Compiled with nullable reference types enabled (nullable was disabled before). C
 - The tag helper and Blazor parameters (`StartUrl`, `Action`, `ReturnTo`, `Class`) are nullable; a missing `StartUrl` or `Action` still throws `InvalidOperationException`.
 - `AnointedReturnTo.SafeRelativePath` takes and returns `string?`.
 
+## License
+
 MIT.
