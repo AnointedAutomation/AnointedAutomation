@@ -16,23 +16,23 @@ namespace AnointedAutomation.SSO.UI
 
         /// <summary>The Anointed Automation user id (<c>sub</c>), or null when signed out.</summary>
         [JsonPropertyName("sub")]
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>The verified email, or null.</summary>
         [JsonPropertyName("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>The display name (profile scope), or null.</summary>
         [JsonPropertyName("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
         /// <summary>The handle (profile scope), or null.</summary>
         [JsonPropertyName("preferredUsername")]
-        public string PreferredUsername { get; set; }
+        public string? PreferredUsername { get; set; }
 
         /// <summary>The avatar URL (profile scope), or null.</summary>
         [JsonPropertyName("picture")]
-        public string Picture { get; set; }
+        public string? Picture { get; set; }
 
         /// <summary>The signed-out answer.</summary>
         /// <returns>An unauthenticated user info.</returns>
@@ -65,9 +65,9 @@ namespace AnointedAutomation.SSO.UI
         /// <param name="principal">The principal.</param>
         /// <param name="type">The claim type.</param>
         /// <returns>The value or null.</returns>
-        private static string Value(ClaimsPrincipal principal, string type)
+        private static string? Value(ClaimsPrincipal principal, string type)
         {
-            Claim claim = principal.FindFirst(type);
+            Claim? claim = principal.FindFirst(type);
             if (claim == null || string.IsNullOrEmpty(claim.Value))
             {
                 return null;

@@ -18,7 +18,7 @@ namespace AnointedAutomation.SSO.UI
         /// </summary>
         /// <param name="value">The requested target.</param>
         /// <returns>The value, or null when it is unsafe or empty.</returns>
-        public static string SafeRelativePath(string value)
+        public static string? SafeRelativePath(string? value)
         {
             if (string.IsNullOrEmpty(value) || value.Length > MaxLength)
             {

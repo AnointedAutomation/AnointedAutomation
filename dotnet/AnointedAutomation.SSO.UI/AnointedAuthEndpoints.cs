@@ -50,7 +50,7 @@ namespace AnointedAutomation.SSO.UI
         /// <param name="configure">Optional settings changes.</param>
         /// <returns>The route group, for adding conventions such as rate limiting.</returns>
         /// <exception cref="InvalidOperationException">A setting is invalid (fail fast at startup).</exception>
-        public static RouteGroupBuilder MapAnointedAutomationAuth(this IEndpointRouteBuilder endpoints, string prefix, Action<AnointedAuthEndpointOptions> configure)
+        public static RouteGroupBuilder MapAnointedAutomationAuth(this IEndpointRouteBuilder endpoints, string prefix, Action<AnointedAuthEndpointOptions>? configure)
         {
             if (endpoints == null)
             {
@@ -80,7 +80,7 @@ namespace AnointedAutomation.SSO.UI
         /// <returns>The challenge.</returns>
         internal static Task StartAsync(HttpContext context, AnointedAuthEndpointOptions options)
         {
-            string requested = context.Request.Query[options.ReturnToParam];
+            string? requested = context.Request.Query[options.ReturnToParam];
             string target = ResolveReturn(requested, options);
             AuthenticationProperties properties = new AuthenticationProperties { RedirectUri = target };
             return context.ChallengeAsync(options.ChallengeScheme, properties);
@@ -93,10 +93,10 @@ namespace AnointedAutomation.SSO.UI
         internal static async Task SignOutAsync(HttpContext context, AnointedAuthEndpointOptions options)
         {
             bool fromScript = context.Request.Headers.ContainsKey(AnointedAuthEndpointOptions.CsrfHeaderName);
-            string requested = context.Request.Query[options.ReturnToParam];
+            string? requested = context.Request.Query[options.ReturnToParam];
             if (!fromScript)
             {
-                IAntiforgery antiforgery = context.RequestServices.GetService<IAntiforgery>();
+                IAntiforgery? antiforgery = context.RequestServices.GetService<IAntiforgery>();
                 if (antiforgery == null || !context.Request.HasFormContentType)
                 {
                     context.Response.StatusCode = StatusCodes.Status400BadRequest;
@@ -108,7 +108,7 @@ namespace AnointedAutomation.SSO.UI
                     return;
                 }
                 IFormCollection form = await context.Request.ReadFormAsync().ConfigureAwait(false);
-                string posted = form[options.ReturnToParam];
+                string? posted = form[options.ReturnToParam];
                 if (posted != null)
                 {
                     requested = posted;
@@ -124,7 +124,7 @@ namespace AnointedAutomation.SSO.UI
                 await context.SignOutAsync(options.ChallengeScheme, properties).ConfigureAwait(false);
                 if (fromScript)
                 {
-                    string location = context.Response.Headers.Location;
+                    string? location = context.Response.Headers.Location;
                     context.Response.Headers.Remove("Location");
                     context.Response.StatusCode = StatusCodes.Status200OK;
                     await context.Response.WriteAsJsonAsync(new SignOutRedirect { Redirect = location }).ConfigureAwait(false);
@@ -153,15 +153,19 @@ namespace AnointedAutomation.SSO.UI
                 return false;
             }
             IAuthenticationSchemeProvider schemes = context.RequestServices.GetRequiredService<IAuthenticationSchemeProvider>();
-            AuthenticationScheme scheme = await schemes.GetSchemeAsync(options.ChallengeScheme).ConfigureAwait(false);
+            AuthenticationScheme? scheme = await schemes.GetSchemeAsync(options.ChallengeScheme).ConfigureAwait(false);
             if (scheme == null || !typeof(OpenIdConnectHandler).IsAssignableFrom(scheme.HandlerType))
             {
                 return false;
             }
             OpenIdConnectOptions oidc = context.RequestServices.GetRequiredService<IOptionsMonitor<OpenIdConnectOptions>>().Get(options.ChallengeScheme);
-            OpenIdConnectConfiguration configuration = oidc.Configuration;
+            OpenIdConnectConfiguration? configuration = oidc.Configuration;
             if (configuration == null)
             {
+                if (oidc.ConfigurationManager == null)
+                {
+                    throw new InvalidOperationException("AnointedAutomation.SSO.UI: the OpenID Connect scheme \"" + options.ChallengeScheme + "\" has no ConfigurationManager, so the provider sign-out address cannot be read.");
+                }
                 configuration = await oidc.ConfigurationManager.GetConfigurationAsync(context.RequestAborted).ConfigureAwait(false);
             }
             return !string.IsNullOrEmpty(configuration.EndSessionEndpoint);
@@ -172,7 +176,7 @@ namespace AnointedAutomation.SSO.UI
         {
             /// <summary>The provider end-session URL to navigate to.</summary>
             [System.Text.Json.Serialization.JsonPropertyName("redirect")]
-            public string Redirect { get; set; }
+            public string? Redirect { get; set; }
         }
 
         /// <summary>Writes the signed-in user (or the signed-out answer) as JSON. Never a token.</summary>
@@ -193,9 +197,9 @@ namespace AnointedAutomation.SSO.UI
         /// <param name="requested">The requested target, possibly null.</param>
         /// <param name="options">Validated settings.</param>
         /// <returns>A same-site path.</returns>
-        internal static string ResolveReturn(string requested, AnointedAuthEndpointOptions options)
+        internal static string ResolveReturn(string? requested, AnointedAuthEndpointOptions options)
         {
-            string safe = AnointedReturnTo.SafeRelativePath(requested);
+            string? safe = AnointedReturnTo.SafeRelativePath(requested);
             if (safe == null)
             {
                 return options.DefaultReturnPath;

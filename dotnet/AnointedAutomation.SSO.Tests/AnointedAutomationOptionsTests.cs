@@ -71,7 +71,7 @@ namespace AnointedAutomation.SSO.Tests
         [InlineData("aa_key1", null, "/cb", "ClientSecret")]
         [InlineData("aa_key1", " ", "/cb", "ClientSecret")]
         [InlineData("aa_key1", "secret", null, "CallbackPath")]
-        public void Validate_Invalid_ThrowsNamingSetting(string clientId, string secret, string callback, string named)
+        public void Validate_Invalid_ThrowsNamingSetting(string? clientId, string? secret, string? callback, string named)
         {
             AnointedAutomationOptions options = new AnointedAutomationOptions { ClientId = clientId, ClientSecret = secret };
             if (callback != null)
@@ -205,7 +205,7 @@ namespace AnointedAutomation.SSO.Tests
         [Theory]
         [InlineData("false")]
         [InlineData(null)]
-        public async Task UnverifiedEmail_FailsAndSkipsUserHandler(string verified)
+        public async Task UnverifiedEmail_FailsAndSkipsUserHandler(string? verified)
         {
             bool userHandlerCalled = false;
             OpenIdConnectOptions oidc = Resolve(options =>
@@ -322,7 +322,7 @@ namespace AnointedAutomation.SSO.Tests
         [Fact]
         public void NullPrincipal_Throws()
         {
-            ClaimsPrincipal principal = null;
+            ClaimsPrincipal principal = NullArgument.Of<ClaimsPrincipal>();
             Assert.Throws<ArgumentNullException>(() => principal.GetAnointedEmail());
         }
     }

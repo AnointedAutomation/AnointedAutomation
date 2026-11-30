@@ -227,6 +227,15 @@ A principal without `sub` (for example a local login) is left alone.
 
 This package logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`), never `Microsoft.Extensions.Logging`. The `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` and `AddAnointedSessionStatus` no longer call `AddLogging()`. If you build either class by hand, drop the logger argument. Route the logs by subscribing to `LogMessage.LogAdded`; no token, key or user id is written to them.
 
+## Nullable reference types (3.0.0, breaking)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SSO/CHANGELOG.md). Validation behavior is unchanged.
+
+- `AnointedLogout.Jti` is `required`; `Sub` and `Sid` are `string?`.
+- `AnointedLogoutValidationResult.Logout` and `Error` are nullable; `IsValid` tells the compiler which one is set.
+- `GetAnointedEmail`, `GetAnointedSessionId` and `AnointedSessionCheck.Reason` return `string?`.
+- Options validated at startup (`AnointedAutomationOptions.ClientId` and `ClientSecret`, `AnointedSessionStatusOptions.ApiKey` and `AppName`) are `string?`; `Validate()` still rejects a missing value.
+
 ## License
 
 [MIT](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE). Copyright © Anointed

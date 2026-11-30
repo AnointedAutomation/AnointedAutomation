@@ -24,12 +24,21 @@ namespace AnointedAutomation.SSO.UI.Tests
 {
     public class AuthEndpointTests : IAsyncLifetime
     {
-        private IHost _host;
-        private HttpClient _client;
+        private readonly IHost _host;
+        private HttpClient? _clientOrNull;
 
-        public async Task InitializeAsync()
+        private HttpClient _client
         {
-            _host = await new HostBuilder()
+            get
+            {
+                Assert.NotNull(_clientOrNull);
+                return _clientOrNull;
+            }
+        }
+
+        public AuthEndpointTests()
+        {
+            _host = new HostBuilder()
                 .ConfigureWebHost(web => web
                     .UseTestServer()
                     .ConfigureServices(services =>
@@ -66,8 +75,13 @@ namespace AnointedAutomation.SSO.UI.Tests
                             });
                         });
                     }))
-                .StartAsync();
-            _client = _host.GetTestClient();
+                .Build();
+        }
+
+        public async Task InitializeAsync()
+        {
+            await _host.StartAsync();
+            _clientOrNull = _host.GetTestClient();
         }
 
         public async Task DisposeAsync()
@@ -88,7 +102,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             return Cookies(response);
         }
 
-        private async Task<JsonElement> UserAsync(string cookie)
+        private async Task<JsonElement> UserAsync(string? cookie)
         {
             HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, "/auth/anointed/user");
             if (cookie != null)
@@ -97,6 +111,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             }
             HttpResponseMessage response = await _client.SendAsync(request);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.NotNull(response.Headers.CacheControl);
             Assert.True(response.Headers.CacheControl.NoStore);
             string body = await response.Content.ReadAsStringAsync();
             Assert.DoesNotContain("SECRET-TOKEN", body);
@@ -111,6 +126,7 @@ namespace AnointedAutomation.SSO.UI.Tests
         {
             HttpResponseMessage response = await _client.GetAsync("/auth/anointed/start?returnTo=" + Uri.EscapeDataString(returnTo));
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
             string location = response.Headers.Location.ToString();
             Assert.Contains("/idp?ReturnUrl=" + expectedEncoded, location);
             Assert.EndsWith("ReturnUrl=" + expectedEncoded, location, StringComparison.Ordinal);
@@ -178,6 +194,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             });
             HttpResponseMessage response = await _client.SendAsync(request);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
             Assert.Equal(expected, response.Headers.Location.ToString());
         }
 

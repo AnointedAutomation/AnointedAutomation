@@ -68,7 +68,7 @@ namespace AnointedAutomation.SSO
             {
                 return;
             }
-            Claim sub = context.Principal.FindFirst(AnointedClaims.Subject);
+            Claim? sub = context.Principal.FindFirst(AnointedClaims.Subject);
             if (sub == null || string.IsNullOrEmpty(sub.Value))
             {
                 return;
