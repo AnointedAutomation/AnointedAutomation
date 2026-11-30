@@ -9,6 +9,6 @@ root = true
 dotnet_diagnostic.IDE1006.severity = none
 
 # File header standard (owner directive 2026-09-30). Every source file starts with this line.
-# Severity is suggestion so TreatWarningsAsErrors builds are not broken by older dated headers.
+# Severity is warning (IDE0073): the header is the single template line followed by a blank line; any other leading comment goes below that blank line.
 file_header_template = Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-dotnet_diagnostic.IDE0073.severity = suggestion
+dotnet_diagnostic.IDE0073.severity = warning

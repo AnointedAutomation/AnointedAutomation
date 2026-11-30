@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Copyright 2024 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).
 // Originally created by Alexander Fields. Ported and modernized for the AnointedAutomation monorepo.
 
@@ -51,14 +52,39 @@ namespace AnointedAutomation.Optimization
         /// <inheritdoc />
         public object this[string name] => GetValue(GetOrdinal(name));
 
-        /// <inheritdoc />
-        public object GetValue(int i) => _rows[_currentRowIndex][i]!;
+        /// <summary>Returns the cell value; a null cell is reported as <see cref="DBNull.Value"/> per the <see cref="IDataRecord"/> contract.</summary>
+        public object GetValue(int i)
+        {
+            object? value = _rows[_currentRowIndex][i];
+            if (value == null)
+            {
+                return DBNull.Value;
+            }
+            return value;
+        }
 
         /// <inheritdoc />
         public int GetValues(object[] values)
         {
-            Array.Copy(_rows[_currentRowIndex], values, FieldCount);
+            for (int index = 0; index < FieldCount; index++)
+            {
+                values[index] = GetValue(index);
+            }
             return FieldCount;
+        }
+
+        /// <summary>
+        /// Returns the cell as <typeparamref name="T"/>. A null or <see cref="DBNull"/> cell throws
+        /// <see cref="InvalidCastException"/> like every ADO.NET typed getter; check <see cref="IsDBNull"/> first.
+        /// </summary>
+        private T GetTyped<T>(int i)
+        {
+            object value = GetValue(i);
+            if (value == DBNull.Value)
+            {
+                throw new InvalidCastException($"Column {i} ({_columnNames[i]}) is null and cannot be read as {typeof(T).Name}.");
+            }
+            return (T)value;
         }
 
         /// <inheritdoc />
@@ -105,40 +131,40 @@ namespace AnointedAutomation.Optimization
         public void Dispose() => Close();
 
         /// <inheritdoc />
-        public bool GetBoolean(int i) => (bool)GetValue(i)!;
+        public bool GetBoolean(int i) => GetTyped<bool>(i);
 
         /// <inheritdoc />
-        public byte GetByte(int i) => (byte)GetValue(i)!;
+        public byte GetByte(int i) => GetTyped<byte>(i);
 
         /// <inheritdoc />
-        public char GetChar(int i) => (char)GetValue(i)!;
+        public char GetChar(int i) => GetTyped<char>(i);
 
         /// <inheritdoc />
-        public Guid GetGuid(int i) => (Guid)GetValue(i)!;
+        public Guid GetGuid(int i) => GetTyped<Guid>(i);
 
         /// <inheritdoc />
-        public short GetInt16(int i) => (short)GetValue(i)!;
+        public short GetInt16(int i) => GetTyped<short>(i);
 
         /// <inheritdoc />
-        public int GetInt32(int i) => (int)GetValue(i)!;
+        public int GetInt32(int i) => GetTyped<int>(i);
 
         /// <inheritdoc />
-        public long GetInt64(int i) => (long)GetValue(i)!;
+        public long GetInt64(int i) => GetTyped<long>(i);
 
         /// <inheritdoc />
-        public float GetFloat(int i) => (float)GetValue(i)!;
+        public float GetFloat(int i) => GetTyped<float>(i);
 
         /// <inheritdoc />
-        public double GetDouble(int i) => (double)GetValue(i)!;
+        public double GetDouble(int i) => GetTyped<double>(i);
 
         /// <inheritdoc />
-        public string GetString(int i) => (string)GetValue(i)!;
+        public string GetString(int i) => GetTyped<string>(i);
 
         /// <inheritdoc />
-        public decimal GetDecimal(int i) => (decimal)GetValue(i)!;
+        public decimal GetDecimal(int i) => GetTyped<decimal>(i);
 
         /// <inheritdoc />
-        public DateTime GetDateTime(int i) => (DateTime)GetValue(i)!;
+        public DateTime GetDateTime(int i) => GetTyped<DateTime>(i);
 
         /// <inheritdoc />
         public string GetDataTypeName(int i) => _columnTypes[i].Name;

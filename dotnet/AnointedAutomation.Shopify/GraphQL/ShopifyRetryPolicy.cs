@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Pure retry decisions for Shopify Admin GraphQL: 429 (Retry-After), 5xx and network failures (backoff), and HTTP 200
 // THROTTLED answers (wait what throttleStatus says the query needs). A 429 or a THROTTLED answer means Shopify did not

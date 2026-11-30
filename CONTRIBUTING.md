@@ -19,10 +19,10 @@ Every source file starts with the Anointed copyright line, using the comment syn
 ```
 
 - Shell and YAML: `# ...`. CSS: `/* ... */`. HTML: `<!-- ... -->` (after `<!doctype html>`).
-- A dated variant (`... https://www.alexanderfields.me on <date> Jesus is King ✝️`) is also fine.
-- Files derived from third party code (for example ShopifySharp) keep their derivation and MIT notice on the line right below the copyright line.
+- A dated variant (`... https://www.alexanderfields.me on <date> Jesus is King ✝️`) is fine in non-C# files. C# files must use the exact template line, because IDE0073 checks it.
+- In C# files the copyright line is followed by one blank line (IDE0073 expects the template and then a blank line). Any other leading comments, such as the derivation and MIT notice that files derived from third party code (for example ShopifySharp) keep, go below that blank line.
 - Every README.md carries "Jesus is King ✝️" on its own line right under the title.
-- `.editorconfig` sets `file_header_template` (IDE0073, severity suggestion) so the IDE inserts the line for new C# files.
+- `.editorconfig` sets `file_header_template` (IDE0073, severity warning) so the IDE inserts the line for new C# files.
 
 ## Keep llms.* in sync
 

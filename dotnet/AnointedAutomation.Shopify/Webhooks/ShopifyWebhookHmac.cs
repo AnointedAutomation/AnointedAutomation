@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Shopify webhook signature check: X-Shopify-Hmac-Sha256 is base64(HMAC-SHA256(app secret, raw request body)).
 // Verify the RAW bytes as received (never a re-serialized body) and compare in constant time.
