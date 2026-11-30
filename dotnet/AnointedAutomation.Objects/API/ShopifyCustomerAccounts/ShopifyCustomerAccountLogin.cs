@@ -11,6 +11,6 @@ namespace AnointedAutomation.Objects.ShopifyCustomerAccounts
     public class ShopifyCustomerAccountLogin
     {
         /// <summary>The verified id_token claims.</summary>
-        public ShopifyCustomerAccountClaims IdToken { get; set; }
+        public ShopifyCustomerAccountClaims? IdToken { get; set; }
     }
 }

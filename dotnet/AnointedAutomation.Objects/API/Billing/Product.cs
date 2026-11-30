@@ -88,7 +88,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the currency code for the product's pricing.
         /// </summary>
-        public string Currency
+        public string? Currency
         {
             get; set;
         }
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the name of the product.
         /// </summary>
-        public string Name
+        public string? Name
         {
             get; set;
         }
@@ -118,7 +118,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the unique identifier for the product.
         /// </summary>
-        public string ProductId
+        public string? ProductId
         {
             get; set;
         }
@@ -144,19 +144,21 @@ namespace AnointedAutomation.Objects.Billing
 
             foreach (Sale sale in sales)
             {
-                if (quantities.ContainsKey(sale.MenuItem))
+                string menuItem = sale.MenuItem ?? throw new System.ArgumentNullException(nameof(sales), "A sale has no MenuItem.");
+                if (quantities.ContainsKey(menuItem))
                 {
-                    quantities[sale.MenuItem] += sale.quantitySold;
+                    quantities[menuItem] += sale.quantitySold;
                 }
                 else
                 {
-                    quantities.Add(sale.MenuItem, sale.quantitySold);
+                    quantities.Add(menuItem, sale.quantitySold);
                 }
             }
 
             foreach (Product product in products)
             {
-                if (quantities.TryGetValue(product.Name, out int soldQuantity))
+                string productName = product.Name ?? throw new System.ArgumentNullException(nameof(products), "A product has no Name.");
+                if (quantities.TryGetValue(productName, out int soldQuantity))
                 {
                     product.quantitySold = soldQuantity;
                 }

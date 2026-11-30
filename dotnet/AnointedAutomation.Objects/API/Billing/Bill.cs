@@ -43,13 +43,13 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the unique identifier for the billing record (user ID).
         /// </summary>
-        public string _id { get; set; }
+        public string? _id { get; set; }
 
         /// <summary>
         /// Keep a billign address on file
         /// </summary>
         [DataMember]
-        public Address AdressBilling
+        public Address? AdressBilling
         {
             get; set;
         }
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the list of order IDs associated with this billing record.
         /// </summary>
-        public List<string> Orders
+        public List<string>? Orders
         {
             get; set;
         }
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Credit cards, billing, etc
         /// </summary>
         [DataMember]
-        public PaymentCredentials PaymentTypesOnFile
+        public PaymentCredentials? PaymentTypesOnFile
         {
             get; set;
         }
@@ -76,7 +76,7 @@ namespace AnointedAutomation.Objects.Billing
         /// All purchases made
         /// </summary>
         [DataMember]
-        public List<Purchase> Purchases
+        public List<Purchase>? Purchases
         {
             get; set;
         }
@@ -85,7 +85,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Purchases that have been refunded
         /// </summary>
         [DataMember]
-        public List<Purchase> Refunds
+        public List<Purchase>? Refunds
         {
             get; set;
         }
@@ -94,7 +94,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Subscriptions
         /// </summary>
         [DataMember]
-        public List<Subscription> Subscriptions
+        public List<Subscription>? Subscriptions
         {
             get; set;
         }
@@ -103,8 +103,13 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets the primary payment method on file (credit card or payee info).
         /// </summary>
         /// <returns>The primary payment method, or null if none exists.</returns>
-        public dynamic GetPrimaryPayment()
+        public dynamic? GetPrimaryPayment()
         {
+            if (PaymentTypesOnFile == null)
+            {
+                return null;
+            }
+
             if (PaymentTypesOnFile.CreditCard != null)
             {
                 return PaymentTypesOnFile.CreditCard;

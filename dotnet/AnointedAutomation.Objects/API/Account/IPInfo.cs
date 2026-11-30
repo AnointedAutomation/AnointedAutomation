@@ -48,7 +48,7 @@ namespace AnointedAutomation.Objects.Account
         /// <summary>
         /// Gets or sets the IP address.
         /// </summary>
-        public string IpAddress
+        public string? IpAddress
         {
             get; set;
         }

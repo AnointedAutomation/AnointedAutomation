@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.Objects
 
+## 5.0.0 (breaking)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Properties that can be absent are now annotated nullable, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
+
 ## 4.1.0 (additive)
 
 - `User.PendingFriendRequests` (`List<string>`): friend ids of users who sent this user a friend request that is not yet

@@ -10,9 +10,9 @@ namespace AnointedAutomation.Objects.Facebook
     public class FacebookLogin
     {
         /// <summary>The Graph <c>/me</c> response.</summary>
-        public FacebookUser User { get; set; }
+        public FacebookUser? User { get; set; }
 
         /// <summary>The <c>/debug_token</c> data, null if not captured.</summary>
-        public FacebookDebugTokenData DebugToken { get; set; }
+        public FacebookDebugTokenData? DebugToken { get; set; }
     }
 }

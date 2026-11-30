@@ -10,6 +10,6 @@ namespace AnointedAutomation.Objects.LinkedIn
     public class LinkedInLogin
     {
         /// <summary>The OIDC userinfo response.</summary>
-        public LinkedInUserInfo UserInfo { get; set; }
+        public LinkedInUserInfo? UserInfo { get; set; }
     }
 }

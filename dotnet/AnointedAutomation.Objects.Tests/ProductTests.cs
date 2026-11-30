@@ -21,7 +21,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void Constructor_NullCurrency_Throws()
         {
-            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => new Product("Shirt", 1m, null, 2m, "p1", 1));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => { new Product("Shirt", 1m, nullArg, 2m, "p1", 1); });
             Assert.Equal("currency", ex.ParamName);
         }
 
@@ -41,7 +44,10 @@ namespace AnointedAutomation.Objects.Tests
         [Fact]
         public void Constructor_NullName_StillThrows()
         {
-            Assert.Throws<ArgumentNullException>(() => new Product(null, 1m, "USD", 2m, "p1", 1));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<ArgumentNullException>(() => { new Product(nullArg, 1m, "USD", 2m, "p1", 1); });
         }
 
         [Fact]

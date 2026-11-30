@@ -39,7 +39,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the name of the metric being tracked (e.g., "api_calls", "storage_gb", "users").
         /// </summary>
         [DataMember]
-        public string MetricName
+        public string? MetricName
         {
             get; set;
         }
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the unit of measurement (e.g., "calls", "GB", "users").
         /// </summary>
         [DataMember]
-        public string Unit
+        public string? Unit
         {
             get; set;
         }

@@ -77,7 +77,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the original event ID from the payment provider.
         /// </summary>
         [DataMember]
-        public string ProviderEventId
+        public string? ProviderEventId
         {
             get; set;
         }
@@ -87,7 +87,7 @@ namespace AnointedAutomation.Objects.Billing
         /// For example, "payment_intent.succeeded" for Stripe or "PAYMENT.CAPTURE.COMPLETED" for PayPal.
         /// </summary>
         [DataMember]
-        public string ProviderEventType
+        public string? ProviderEventType
         {
             get; set;
         }
@@ -96,7 +96,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the ID of the related resource (payment intent, customer, subscription, etc.).
         /// </summary>
         [DataMember]
-        public string ResourceId
+        public string? ResourceId
         {
             get; set;
         }
@@ -105,7 +105,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the raw JSON payload from the webhook for custom processing.
         /// </summary>
         [DataMember]
-        public string RawPayload
+        public string? RawPayload
         {
             get; set;
         }
@@ -141,7 +141,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets any error message if processing failed.
         /// </summary>
         [DataMember]
-        public string ProcessingError
+        public string? ProcessingError
         {
             get; set;
         }
@@ -150,7 +150,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the webhook signature for verification.
         /// </summary>
         [DataMember]
-        public string Signature
+        public string? Signature
         {
             get; set;
         }

@@ -17,6 +17,6 @@ namespace AnointedAutomation.Objects.Common
         public List<TItem> Items { get; set; } = new List<TItem>();
 
         /// <summary>An optional human comment shown in the job's status and list views.</summary>
-        public string Comment { get; set; }
+        public string? Comment { get; set; }
     }
 }

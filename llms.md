@@ -252,7 +252,7 @@ using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, p
 await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
 ```
 
-### AnointedAutomation.Objects 4.1.0
+### AnointedAutomation.Objects 5.0.0
 
 Shared account, billing and response models so APIs and clients agree on shape. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.
 

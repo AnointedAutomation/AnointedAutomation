@@ -42,6 +42,6 @@ namespace AnointedAutomation.Objects.Account
         /// <summary>
         /// Gets or sets the JSON object containing user account settings.
         /// </summary>
-        public JObject AccountSettings { get; set; }
+        public JObject? AccountSettings { get; set; }
     }
 }

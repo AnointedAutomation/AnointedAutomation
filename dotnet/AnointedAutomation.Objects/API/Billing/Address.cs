@@ -54,7 +54,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Do they put on for their...
         /// </summary>
         [DataMember]
-        public string City
+        public string? City
         {
             get; set;
         }
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the contact information associated with this address.
         /// </summary>
-        public Contact Contact
+        public Contact? Contact
         {
             get; set;
         }
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Their Country/State (not to be confused with individual states in U.S.)
         /// </summary>
         [DataMember]
-        public string Country
+        public string? Country
         {
             get; set;
         }
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Objects.Billing
         /// This isn't required if sending to a person
         /// </summary>
         [DataMember]
-        public string Name
+        public string? Name
         {
             get; set;
         }
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Objects.Billing
         /// State/Province
         /// </summary>
         [DataMember]
-        public string State
+        public string? State
         {
             get; set;
         }
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Objects.Billing
         /// street address
         /// </summary>
         [DataMember]
-        public string Street
+        public string? Street
         {
             get; set;
         }

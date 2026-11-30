@@ -64,7 +64,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the transaction ID from the payment processor.
         /// </summary>
         [DataMember]
-        public string TransactionId
+        public string? TransactionId
         {
             get; set;
         }
@@ -91,7 +91,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the HTTP method used (GET, POST, PUT, DELETE, etc.).
         /// </summary>
         [DataMember]
-        public string RequestMethod
+        public string? RequestMethod
         {
             get; set;
         }
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the API endpoint called.
         /// </summary>
         [DataMember]
-        public string RequestEndpoint
+        public string? RequestEndpoint
         {
             get; set;
         }
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the request headers (with sensitive values masked).
         /// </summary>
         [DataMember]
-        public string RequestHeaders
+        public string? RequestHeaders
         {
             get; set;
         }
@@ -118,7 +118,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the request body (with sensitive data masked).
         /// </summary>
         [DataMember]
-        public string RequestBody
+        public string? RequestBody
         {
             get; set;
         }
@@ -145,7 +145,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the response headers.
         /// </summary>
         [DataMember]
-        public string ResponseHeaders
+        public string? ResponseHeaders
         {
             get; set;
         }
@@ -154,7 +154,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the response body (with sensitive data masked).
         /// </summary>
         [DataMember]
-        public string ResponseBody
+        public string? ResponseBody
         {
             get; set;
         }
@@ -173,7 +173,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Stored for PCI-DSS compliance. Contains masked sensitive data.
         /// </summary>
         [DataMember]
-        public string RawResponse
+        public string? RawResponse
         {
             get; set;
         }
@@ -191,7 +191,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the error message if the operation failed.
         /// </summary>
         [DataMember]
-        public string ErrorMessage
+        public string? ErrorMessage
         {
             get; set;
         }
@@ -200,7 +200,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the error code from the payment processor.
         /// </summary>
         [DataMember]
-        public string ErrorCode
+        public string? ErrorCode
         {
             get; set;
         }
@@ -218,7 +218,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the user ID who initiated the operation.
         /// </summary>
         [DataMember]
-        public string UserId
+        public string? UserId
         {
             get; set;
         }
@@ -227,7 +227,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the customer ID in the payment system.
         /// </summary>
         [DataMember]
-        public string CustomerId
+        public string? CustomerId
         {
             get; set;
         }
@@ -236,7 +236,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the IP address of the request originator.
         /// </summary>
         [DataMember]
-        public string IpAddress
+        public string? IpAddress
         {
             get; set;
         }
@@ -245,7 +245,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets the user agent string.
         /// </summary>
         [DataMember]
-        public string UserAgent
+        public string? UserAgent
         {
             get; set;
         }
@@ -254,7 +254,7 @@ namespace AnointedAutomation.Objects.Billing
         /// Gets or sets additional metadata as JSON string.
         /// </summary>
         [DataMember]
-        public string Metadata
+        public string? Metadata
         {
             get; set;
         }

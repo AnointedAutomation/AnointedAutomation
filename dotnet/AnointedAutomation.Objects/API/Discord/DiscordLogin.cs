@@ -9,6 +9,6 @@ namespace AnointedAutomation.Objects.Discord
     public class DiscordLogin
     {
         /// <summary>The <c>/users/@me</c> response.</summary>
-        public DiscordUser User { get; set; }
+        public DiscordUser? User { get; set; }
     }
 }
