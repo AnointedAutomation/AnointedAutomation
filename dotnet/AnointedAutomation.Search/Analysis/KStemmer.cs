@@ -778,9 +778,9 @@ public sealed class KStemmer
      * System.out.println("Uh oh... cached entry doesn't match"); } return
      * matchedEntry; }
      */
-    if (matchedEntry is not null) return matchedEntry;
+    if (matchedEntry != null) return matchedEntry;
     DictEntry? e = DictGet(word.AsSpan());
-    if (e is not null && !e.exception) {
+    if (e != null && !e.exception) {
       matchedEntry = e; // only cache if it's not an exception.
     }
     // lookups.add(word.ToString());
@@ -874,7 +874,7 @@ public sealed class KStemmer
      */
 
     matchedEntry = DictGet(word.AsSpan());
-    return matchedEntry is not null;
+    return matchedEntry != null;
   }
 
   // Set<string> lookups = new HashSet<>();
@@ -906,7 +906,7 @@ public sealed class KStemmer
       k = j + 1;
 
       DictEntry? entry = WordInDict();
-      if (entry is not null) if (!entry.exception) /*
+      if (entry != null) if (!entry.exception) /*
                                                 * if it's in the dictionary and
                                                 * not an exception
                                                 */ return;
@@ -993,7 +993,7 @@ public sealed class KStemmer
       k = j + 1;
 
       DictEntry? entry = WordInDict();
-      if (entry is not null) {
+      if (entry != null) {
         if (!entry.exception) /* if it's in the dictionary and not an exception */ return;
       }
 
@@ -1660,7 +1660,7 @@ public sealed class KStemmer
 
   /// <summary>True when <paramref name="word"/> is an entry of the KStem dictionary (Lucene's dict_ht lookup).</summary>
   public static bool InDictionary(string word) {
-    return !string.IsNullOrEmpty(word) && DictGet(word.AsSpan()) is not null;
+    return !string.IsNullOrEmpty(word) && DictGet(word.AsSpan()) != null;
   }
 
   /// <summary>The KStem stem of <paramref name="term"/> (the term itself when unchanged).</summary>
@@ -1673,7 +1673,7 @@ public sealed class KStemmer
   /** Returns the result of the stem (assuming the word was changed) as a string. */
   internal string AsString() {
     string? s = GetString();
-    if (s is not null) return s;
+    if (s != null) return s;
     return word.ToString();
   }
 
@@ -1693,7 +1693,7 @@ public sealed class KStemmer
      * }
      */
     // Lookup();
-    return matchedEntry is not null;
+    return matchedEntry != null;
   }
 
   /** Stems the text in the token. Returns true if changed. */
@@ -1709,8 +1709,8 @@ public sealed class KStemmer
     // first check the stemmer dictionaries, and avoid using the
     // cache if it's in there.
     DictEntry? entry = DictGet(new ReadOnlySpan<char>(term, 0, len));
-    if (entry is not null) {
-      if (entry.Root is not null) {
+    if (entry != null) {
+      if (entry.Root != null) {
         result = entry.Root;
         return true;
       }
@@ -1792,7 +1792,7 @@ public sealed class KStemmer
      * `Italians'->`Italy')
      */
     entry = matchedEntry;
-    if (entry is not null) {
+    if (entry != null) {
       result = entry.Root; // may be null, which means that "word" is the stem
     }
 
