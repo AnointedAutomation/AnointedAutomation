@@ -208,7 +208,7 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Condition_WithNullPredicate_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => { new Condition(NullArgument.Of<System.<Situation, bool>>()); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Condition(NullArgument.Of<System.Func<Situation, bool>>()); });
         }
 
         [Fact]
