@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Copyright © Anointed Automation Corporation., 2025. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-30 Jesus is King ✝️
 # Discovers every test project under dotnet/ and runs the ones for the given runner kind.
 #   portable   : projects with at least one non-.NET-Framework target (run on Linux)
 #   framework  : projects that target only .NET Framework (net4x), which need Windows

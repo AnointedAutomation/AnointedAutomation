@@ -152,6 +152,8 @@ relative to `dotnet/`.
 - **Python**: `python-anointed-sso.yml` (pytest), `pypi-publish.yml` (Trusted Publishing on master).
 - **PHP**: `php-anointed-sso.yml` (PHPUnit core + Laravel, plus `composer validate --strict` on the root `composer.json`).
 - **.NET Framework**: `build-and-test.yml` job `test-owin-windows` runs SSO.Owin tests on net48 only (the library uses .NET Framework-only OWIN, MVC 5 and System.Web packages).
+  `nuget-publish.yml` job `test-framework-windows` runs the same net48 tests and gates `publish-release`; both publish test
+  steps go through `.github/scripts/run-dotnet-tests.sh` (`portable` on Linux, `framework` on Windows, discovered by target framework).
 - **Publishing**: `.github/workflows/npm-publish.yml` on push to `master` (paths `js/**`): for each non-private
   `js/*/package.json` whose version is not on npm, `npm test` then `npm publish --access public` over npm
   Trusted Publishing (OIDC, `id-token: write`, npm 11.5.1+). First publish of a new package is manual, then
