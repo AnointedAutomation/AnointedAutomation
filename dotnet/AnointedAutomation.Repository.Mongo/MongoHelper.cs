@@ -134,7 +134,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <exception cref="ArgumentNullException">Setting it to null.</exception>
         public IMongoDatabase Database
         {
-            get => _database ?? throw new InvalidOperationException("MongoHelper.database has not been set. Use the MongoHelper(dbName, connectionString) constructor or assign database before using the helper.");
+            get => _database ?? throw new InvalidOperationException("MongoHelper.Database has not been set. Use the MongoHelper(dbName, connectionString) constructor or assign Database before using the helper.");
             set => _database = value ?? throw new ArgumentNullException(nameof(value));
         }
 

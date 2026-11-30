@@ -344,7 +344,8 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Gets or sets the structured properties (active scopes first, call-site values win on a repeated key), or null
         /// when there are none. <see cref="Properties"/> holds the same values as JSON, and is the field to persist: this one
-        /// is in-memory only (internal setter, ignored by JSON) so existing document mappings of LogMessage do not change.
+        /// is in-memory only (internal setter, ignored by System.Text.Json; Newtonsoft.Json and the Mongo driver do write it), so persist <see cref="Properties"/> instead.
+        /// Stored names of LogMessage changed in 3.0.0 with the PascalCase rename.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore]
         public IReadOnlyDictionary<string, object?>? StructuredProperties { get; internal set; }
