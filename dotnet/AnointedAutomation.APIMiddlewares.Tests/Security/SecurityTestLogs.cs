@@ -45,7 +45,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         /// <returns>The entries.</returns>
         public static List<LogMessage> Get()
         {
-            return IPBlacklistMiddleware.GetLogs().Where(l => l.message != null && Prefixes.Any(p => l.message.StartsWith(p, StringComparison.Ordinal))).ToList();
+            return IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && Prefixes.Any(p => l.Message.StartsWith(p, StringComparison.Ordinal))).ToList();
         }
     }
 }

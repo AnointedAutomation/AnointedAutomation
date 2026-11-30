@@ -21,13 +21,13 @@ dotnet add package AnointedAutomation.Logging
 using System;
 using AnointedAutomation.Optimization.Logging;
 
-// Name your program once at startup; every LogMessage copies it into messageSource.
+// Name your program once at startup; every LogMessage copies it into MessageSource.
 LogMessage.MessageSourceSetter = "MyApplication";
 
 // Subscribe once; the event fires from every LogMessage constructor.
 LogMessage.LogAdded += (sender, e) =>
 {
-    Console.WriteLine($"{e.log.timeStamp:O} [{e.log.messageType}] {e.log.localOperationName}: {e.log.message}");
+    Console.WriteLine($"{e.Log.timeStamp:O} [{e.Log.messageType}] {e.Log.LocalOperationName}: {e.Log.Message}");
 };
 
 LogMessage.Info("Application started.");
@@ -52,19 +52,19 @@ All types are in the `AnointedAutomation.Optimization.Logging` namespace.
 | Member | Description |
 |---|---|
 | `LogMessage()` | Empty instance for object initializers. **Raises no event and stamps nothing: a message built this way never reaches a `LogAdded` subscriber (your log store or alerts).** |
-| `LogMessage(MessageType messageType, string message)` | Sets `timeStamp` (`DateTime.UtcNow`), `messageSource`, `localOperationName` (stack walk) and raises `LogAdded`. |
+| `LogMessage(MessageType messageType, string message)` | Sets `timeStamp` (`DateTime.UtcNow`), `MessageSource`, `LocalOperationName` (stack walk) and raises `LogAdded`. |
 | `LogMessage(long id, MessageType messageType, string message)` | Same as above, with an id. |
-| `static string MessageSourceSetter` | Program name copied into every new message's `messageSource`. |
+| `static string MessageSourceSetter` | Program name copied into every new message's `MessageSource`. |
 | `static event LogAddedEventHandler LogAdded` | Raised whenever a message is constructed with a type and text. Each subscriber runs in isolation: one that throws is reported on `Console.Error` and never breaks the caller. |
 | `long id` | Optional identifier. |
-| `string localOperationName` | Factories: the exact call site as `File.Member:line` (compiler caller info, no stack walk). Typed constructors: the calling method from the stack (`Namespace.Class.Method`). |
-| `string message` | The log text. |
-| `string messageSource` | Program name (from `MessageSourceSetter`). |
+| `string LocalOperationName` | Factories: the exact call site as `File.Member:line` (compiler caller info, no stack walk). Typed constructors: the calling method from the stack (`Namespace.Class.Method`). |
+| `string Message` | The log text. |
+| `string MessageSource` | Program name (from `MessageSourceSetter`). |
 | `MessageType messageType` | Severity. |
 | `DateTime timeStamp` | UTC creation time. |
-| `string exceptionType` | Full type name of the exception passed to an exception overload. |
-| `string callerMemberName` / `callerFilePath` / `int callerLineNumber` | Call site recorded by the factories. |
-| `string category` / `storeSlug` / `properties` | Optional context for bridges and multi-tenant apps (category, tenant, JSON properties). |
+| `string ExceptionType` | Full type name of the exception passed to an exception overload. |
+| `string CallerMemberName` / `CallerFilePath` / `int callerLineNumber` | Call site recorded by the factories. |
+| `string Category` / `StoreSlug` / `Properties` | Optional context for bridges and multi-tenant apps (category, tenant, JSON properties). |
 
 Static factory methods, each with a `(string message)` and a `(long id, string message)` overload. `Critical`, `Error` and `Warning` also take `(string message, Exception exception)`, which appends the full exception (type, inner exceptions, stack with file:line) to the message:
 
@@ -74,13 +74,13 @@ Static factory methods, each with a `(string message)` and a `(long id, string m
 | `LogMessage.Critical` | `MessageType.Critical` |
 | `LogMessage.Error` | `MessageType.Error` |
 | `LogMessage.Info` / `LogMessage.Informational` | `MessageType.Informational` |
-| `LogMessage.Message` | `MessageType.Message` |
+| `LogMessage.General` | `MessageType.Message` (named `General` because a property and a method cannot both be called `Message`) |
 | `LogMessage.Success` | `MessageType.Success` |
 | `LogMessage.Warning` | `MessageType.Warning` |
 
 ### `LogMessageEventArgs`
 
-`EventArgs` passed to `LogAdded`; the message is exposed as the `log` property. The delegate is `LogMessage.LogAddedEventHandler(object sender, LogMessageEventArgs e)`.
+`EventArgs` passed to `LogAdded`; the message is exposed as the `Log` property. The delegate is `LogMessage.LogAddedEventHandler(object sender, LogMessageEventArgs e)`.
 
 ### `MessageType`
 
@@ -131,14 +131,14 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 ## Structured logging (1.1.0)
 
 ```csharp
-// Up to four properties inline; they land in structuredProperties and, as JSON, in properties.
+// Up to four properties inline; they land in StructuredProperties and, as JSON, in Properties.
 LogMessage.Warning($"Refund failed for order {orderId}", ex, ("orderId", orderId), ("store", storeSlug));
 LogMessage.Debug($"cache miss {key}");          // MessageType.Debug = 7, Trace = 8 (appended, never renumbered)
 
 // Scopes flow through awaits and tasks (AsyncLocal); inner scopes and call-site values win on a repeated key.
 using IDisposable scope = LogMessage.Scope(("orderId", orderId));
 
-// category is the caller file name ("OrderService") by default; For<T>() stamps the type's full name instead.
+// Category is the caller file name ("OrderService") by default; For<T>() stamps the type's full name instead.
 private static readonly LogSource Log = LogMessage.For<OrderService>();
 Log.Error("capture failed", ex, ("orderId", orderId));
 ```
@@ -154,6 +154,19 @@ first `LogAdded` subscriber attaches are then buffered (up to `LogMessage.PreSub
 dropped) and delivered to that subscriber, followed by one Warning with the dropped count if any were dropped. Off by
 default, so libraries and test runs never hold or replay stale messages. `LogAdded` handlers run synchronously on the logging thread: keep them fast and
 queue any I/O.
+
+## PascalCase members (3.0.0, breaking)
+
+`LogMessage` follows the Anointed hybrid casing rule: reference-type members are PascalCase, value-type members stay camelCase.
+
+| Before | Now |
+|---|---|
+| `localOperationName`, `message`, `messageSource`, `exceptionType`, `callerMemberName`, `callerFilePath`, `category`, `storeSlug`, `properties`, `structuredProperties` | `LocalOperationName`, `Message`, `MessageSource`, `ExceptionType`, `CallerMemberName`, `CallerFilePath`, `Category`, `StoreSlug`, `Properties`, `StructuredProperties` |
+| `LogMessageEventArgs.log` | `LogMessageEventArgs.Log` |
+| `LogMessage.Message(...)` factory (every overload) | `LogMessage.General(...)`, because a type cannot have a property and a method both named `Message` |
+| `id`, `messageType`, `timeStamp`, `callerLineNumber` | unchanged |
+
+The serialized names change with the members, and nothing pins the old ones. Under the Anointed hybrid casing (plain System.Text.Json, Newtonsoft.Json with the default resolver, `JsonCasingConvention`, MongoDB with `HybridElementNameConvention`) the reference members are written `Message`, `MessageSource`, `LocalOperationName`, `ExceptionType`, `CallerMemberName`, `CallerFilePath`, `Category`, `StoreSlug` and `Properties`, and the value members stay `id`, `messageType`, `timeStamp` and `callerLineNumber`. A camelCase naming policy or resolver writes all of them camelCase (`message` and so on). Consumers that read raw logs, for example Perilous APILogging output, must switch to the new field names, and documents stored under the old lowercase names no longer match. `StructuredProperties` is still ignored by System.Text.Json and still written by Newtonsoft.Json and the MongoDB driver.
 
 ## Nullable reference types (2.0.0)
 

@@ -44,9 +44,9 @@ namespace AnointedAutomation.Objects.API.Tests
                 GraphQlEnvelope.Read("<html>502 Bad Gateway</html>");
 
                 LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.NotNull(log.exceptionType);
-                Assert.Contains("not valid JSON", Assert.IsType<string>(log.message));
-                Assert.DoesNotContain("502 Bad Gateway", log.message.Split('\n')[0]);
+                Assert.NotNull(log.ExceptionType);
+                Assert.Contains("not valid JSON", Assert.IsType<string>(log.Message));
+                Assert.DoesNotContain("502 Bad Gateway", log.Message.Split('\n')[0]);
             }
         }
 
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Objects.API.Tests
                 Assert.Null(GraphQlResult.ExtensionsCode("{not json"));
 
                 LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.NotNull(log.exceptionType);
+                Assert.NotNull(log.ExceptionType);
             }
         }
 

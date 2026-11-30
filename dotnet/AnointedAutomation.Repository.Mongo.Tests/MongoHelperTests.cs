@@ -28,7 +28,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.NotNull(mongoHelper);
-            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => mongoHelper.database);
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => mongoHelper.Database);
             Assert.Contains("has not been set", error.Message);
         }
 
@@ -37,11 +37,11 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             MongoHelper mongoHelper = new MongoHelper();
             Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
-            mongoHelper.database = mockDatabase.Object;
+            mongoHelper.Database = mockDatabase.Object;
 
-            Assert.Throws<ArgumentNullException>(() => mongoHelper.database = NullArgument.Of<IMongoDatabase>());
+            Assert.Throws<ArgumentNullException>(() => mongoHelper.Database = NullArgument.Of<IMongoDatabase>());
 
-            Assert.Same(mockDatabase.Object, mongoHelper.database);
+            Assert.Same(mockDatabase.Object, mongoHelper.Database);
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.NotNull(mongoHelper);
-            Assert.NotNull(mongoHelper.database);
+            Assert.NotNull(mongoHelper.Database);
         }
 
         [Fact]
@@ -277,15 +277,15 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
             mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
                 .Returns(mockDatabase.Object);
-            mockHelper.SetupProperty(x => x.database);
-            mockHelper.SetupProperty(x => x.dbName);
+            mockHelper.SetupProperty(x => x.Database);
+            mockHelper.SetupProperty(x => x.DbName);
             mockHelper.Setup(x => x.TestConnection()).Returns(new List<string> { "users" });
 
             IMongoHelper result = MongoHelper.MongoHelperConnector(
                 mockHelper.Object, "test-db", "user", "pass", "cluster", "region");
 
-            Assert.Same(mockDatabase.Object, result.database);
-            Assert.Equal("test-db", result.dbName);
+            Assert.Same(mockDatabase.Object, result.Database);
+            Assert.Equal("test-db", result.DbName);
         }
 
         [Fact]
@@ -295,8 +295,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
             mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
                 .Returns(mockDatabase.Object);
-            mockHelper.SetupProperty(x => x.database);
-            mockHelper.SetupProperty(x => x.dbName);
+            mockHelper.SetupProperty(x => x.Database);
+            mockHelper.SetupProperty(x => x.DbName);
             Exception cause = new Exception("Connection failed");
             mockHelper.Setup(x => x.TestConnection()).Throws(cause);
 
@@ -317,8 +317,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
             mockHelper.Setup(x => x.CreateMongoDbInstance(It.IsAny<string>(), It.IsAny<string>()))
                 .Returns(mockDatabase.Object);
-            mockHelper.SetupProperty(x => x.database);
-            mockHelper.SetupProperty(x => x.dbName);
+            mockHelper.SetupProperty(x => x.Database);
+            mockHelper.SetupProperty(x => x.DbName);
             mockHelper.Setup(x => x.TestConnection()).Returns((List<string>?)null);
 
             MongoHelper.ClearLogs();
@@ -391,10 +391,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
 
             // Act
-            mongoHelper.database = mockDatabase.Object;
+            mongoHelper.Database = mockDatabase.Object;
 
             // Assert
-            Assert.Equal(mockDatabase.Object, mongoHelper.database);
+            Assert.Equal(mockDatabase.Object, mongoHelper.Database);
         }
 
         [Fact]
@@ -405,10 +405,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             string expectedDbName = "test-database-name";
 
             // Act
-            mongoHelper.dbName = expectedDbName;
+            mongoHelper.DbName = expectedDbName;
 
             // Assert
-            Assert.Equal(expectedDbName, mongoHelper.dbName);
+            Assert.Equal(expectedDbName, mongoHelper.DbName);
         }
     }
 
@@ -444,7 +444,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             MongoTestDoc doc = new MongoTestDoc { _id = "test-id", Name = "Test" };
 
@@ -474,7 +474,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "test-id");
 
@@ -537,7 +537,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             // Act
             List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
@@ -573,7 +573,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d.Name, "Alpha");
 
@@ -603,7 +603,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             MongoTestDoc doc = new MongoTestDoc { _id = "test-id", Name = "Updated" };
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "test-id");
@@ -633,7 +633,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "test-id");
             UpdateDefinition<MongoTestDoc> update = Builders<MongoTestDoc>.Update.Set(d => d.Name, "NewName");
@@ -681,7 +681,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             // Act
             List<string> result = await helper.GetAllDocumentIdsAsync("testCollection");
@@ -710,7 +710,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCursor.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             // Act
             List<string>? result = helper.TestConnection();
@@ -738,7 +738,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             MongoTestDoc doc = new MongoTestDoc { _id = "test-id", Name = "Test" };
 
@@ -763,7 +763,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
 
@@ -792,7 +792,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
             UpdateDefinition<MongoTestDoc> update = Builders<MongoTestDoc>.Update.Set(d => d.Name, "NewName");
@@ -822,7 +822,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             MongoTestDoc doc = new MongoTestDoc { _id = "nonexistent", Name = "Updated" };
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d._id, "nonexistent");
@@ -862,7 +862,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             // Act
             List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
@@ -896,7 +896,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             FilterDefinition<MongoTestDoc> filter = Builders<MongoTestDoc>.Filter.Eq(d => d.Name, "NonExistent");
 
@@ -932,7 +932,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockCollection.Object);
 
             MongoHelper helper = new MongoHelper();
-            helper.database = mockDb.Object;
+            helper.Database = mockDb.Object;
 
             // Act
             List<string> result = await helper.GetAllDocumentIdsAsync("testCollection");

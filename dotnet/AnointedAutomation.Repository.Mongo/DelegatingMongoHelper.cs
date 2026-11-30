@@ -22,19 +22,19 @@ namespace AnointedAutomation.Repository.Mongo
 
         /// <summary>The message of the <see cref="InvalidOperationException"/> thrown by the default setters.</summary>
         protected virtual string NeverSetMessage =>
-            GetType().Name + " routes each call to its current helper; database and dbName are never set on it.";
+            GetType().Name + " routes each call to its current helper; Database and DbName are never set on it.";
 
         /// <inheritdoc/>
-        public virtual IMongoDatabase database
+        public virtual IMongoDatabase Database
         {
-            get => Current().database;
+            get => Current().Database;
             set => throw new InvalidOperationException(NeverSetMessage);
         }
 
         /// <inheritdoc/>
-        public virtual string? dbName
+        public virtual string? DbName
         {
-            get => Current().dbName;
+            get => Current().DbName;
             set => throw new InvalidOperationException(NeverSetMessage);
         }
 

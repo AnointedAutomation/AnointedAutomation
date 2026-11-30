@@ -41,7 +41,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             foreach (LogMessage log in logger.Entries)
             {
                 // The message carries the full exception text, so this covers the exception too.
-                Assert.DoesNotContain(TestKit.ApiKey, log.message, StringComparison.Ordinal);
+                Assert.DoesNotContain(TestKit.ApiKey, log.Message, StringComparison.Ordinal);
             }
         }
 
@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.Equal(TestKit.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.exceptionType != null && e.message != null && e.message.Contains("429", StringComparison.Ordinal));
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.ExceptionType != null && e.Message != null && e.Message.Contains("429", StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
         }
 
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             Assert.NotNull(failed.InnerException);
             Assert.Equal(3, handler.Requests.Count);
             Assert.Equal(2, logger.Entries.Count(e => e.messageType == MessageType.Warning));
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == failed.GetType().FullName);
             AssertKeyNeverLogged(logger);
         }
 
@@ -189,7 +189,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             Assert.Equal(TestKit.ValidReply, reply);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.message != null && e.message.Contains("retrying in 0 ms", StringComparison.Ordinal));
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.Message != null && e.Message.Contains("retrying in 0 ms", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -214,7 +214,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.NotNull(failed.InnerException);
             Assert.Single(handler.Requests);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.exceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.ExceptionType == failed.GetType().FullName);
             Assert.DoesNotContain(TestKit.ApiKey, failed.Message, StringComparison.Ordinal);
             AssertKeyNeverLogged(logger);
         }
@@ -227,7 +227,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             AnthropicApiException failed = await Assert.ThrowsAnyAsync<AnthropicApiException>(() => model.Complete("the prompt", CancellationToken.None));
 
             Assert.Single(handler.Requests);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == failed.GetType().FullName);
         }
 
         [Fact]
@@ -269,7 +269,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.Contains(setting, failed.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(TestKit.ApiKey, failed.Message, StringComparison.Ordinal);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.exceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.ExceptionType == failed.GetType().FullName);
         }
 
         [Fact]

@@ -113,7 +113,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             EventHandler<LogMessageEventArgs> handler = (sender, e) => 
             {
                 eventRaised = true;
-                Assert.Equal(logMessage, e.log);
+                Assert.Equal(logMessage, e.Log);
             };
             
             IPBlacklistMiddleware.LogAdded += handler;

@@ -97,7 +97,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.False(op.IsCompleted);
             Assert.True(op.IsTerminal);
             Assert.Equal("https://files.example/partial", op.ResultUrl);
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.message).Contains(status, StringComparison.Ordinal));
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.Message).Contains(status, StringComparison.Ordinal));
         }
 
         [Fact]
@@ -153,7 +153,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 .Json(HttpStatusCode.OK, Node("COMPLETED", url: "https://f/x"));
             ShopifyBulkOperation op = await r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None);
             Assert.True(op.IsCompleted);
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && e.exceptionType == typeof(ShopifyGraphQlException).FullName);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Warning && e.ExceptionType == typeof(ShopifyGraphQlException).FullName);
         }
 
         [Fact]
@@ -166,7 +166,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
             Assert.Contains("ACCESS_DENIED", ex.Reason, StringComparison.Ordinal);
             Assert.Single(r.H.Handler.Requests);
             Assert.Single(r.Waits);
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == ex.GetType().FullName);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == ex.GetType().FullName);
         }
 
         [Fact]
@@ -202,7 +202,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 r.H.Handler.Json(HttpStatusCode.OK, Node("RUNNING"));
             }
             await Assert.ThrowsAsync<TimeoutException>(() => r.Runner().WaitForCompletionAsync("gid://shopify/BulkOperation/1", CancellationToken.None));
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == typeof(TimeoutException).FullName);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == typeof(TimeoutException).FullName);
         }
 
         [Fact]
@@ -253,7 +253,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 + "\"parameters\":[{\"name\":\"key\",\"value\":\"k\"}]}],\"userErrors\":[]}}}");
             r.Files.Answer(_ => new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new StringContent("denied") });
             await Assert.ThrowsAsync<HttpRequestException>(() => r.Runner().UploadJsonlAsync(new MemoryStream(new byte[] { 1 }), "a.jsonl", CancellationToken.None));
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType == typeof(HttpRequestException).FullName);
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == typeof(HttpRequestException).FullName);
         }
 
         [Fact]
@@ -275,7 +275,7 @@ namespace AnointedAutomation.Shopify.Tests.Bulk
                 {
                 }
             });
-            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.message).Contains("line 2", StringComparison.Ordinal));
+            Assert.Contains(r.H.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.Message).Contains("line 2", StringComparison.Ordinal));
         }
 
         [Fact]

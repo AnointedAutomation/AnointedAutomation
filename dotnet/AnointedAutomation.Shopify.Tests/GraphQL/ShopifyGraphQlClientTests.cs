@@ -86,7 +86,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.True(r.HasData);
             Assert.Equal(2, h.Handler.Requests.Count);
             Assert.Contains(TimeSpan.FromSeconds(2), h.Delays); // (100 - 0) / 50 per second
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.message).Contains("THROTTLED"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.Message).Contains("THROTTLED"));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Equal(ShopifyCallOutcome.Failed, ex.Outcome);
             Assert.Contains("THROTTLED after 3 rounds", ex.Reason);
             Assert.Equal(3, h.Handler.Requests.Count);
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.message).Contains("ShopName"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.Message).Contains("ShopName"));
         }
 
         [Fact]
@@ -190,7 +190,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
             Assert.Equal(500, ex.StatusCode);
             Assert.Equal(new[] { TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2) }, h.Delays);
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.message).Contains("HTTP 500"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && Assert.IsType<string>(e.Message).Contains("HTTP 500"));
         }
 
         [Fact]
@@ -202,7 +202,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
                 () => h.Client().MutateAsync(new ShopifyGraphQlRequest(Bodies.Mutation, null), "tagsAdd", CancellationToken.None));
             Assert.Equal(ShopifyCallOutcome.Indeterminate, ex.Outcome);
             Assert.Single(h.Handler.Requests);
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Critical && Assert.IsType<string>(e.message).Contains("TagsAdd"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Critical && Assert.IsType<string>(e.Message).Contains("TagsAdd"));
         }
 
         [Fact]
@@ -260,7 +260,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Json(HttpStatusCode.OK, "not json");
             ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().SendAsync(Query(), CancellationToken.None));
             Assert.IsAssignableFrom<JsonException>(ex.InnerException);
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && e.exceptionType != null);
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType != null);
         }
 
         [Fact]
@@ -310,7 +310,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Json(HttpStatusCode.OK, Bodies.AccessDenied);
             ShopifyGraphQlException ex = await Assert.ThrowsAsync<ShopifyGraphQlException>(() => h.Client().QueryAsync(Query(), CancellationToken.None));
             Assert.Equal("ACCESS_DENIED: Access denied", ex.Reason);
-            Assert.DoesNotContain(h.Logger.Entries, e => Assert.IsType<string>(e.message).Contains("shpat_secret_token"));
+            Assert.DoesNotContain(h.Logger.Entries, e => Assert.IsType<string>(e.Message).Contains("shpat_secret_token"));
         }
 
         [Fact]
@@ -320,7 +320,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Json(HttpStatusCode.OK, "{\"data\":{\"shop\":null},\"errors\":[{\"message\":\"denied\"}]}");
             ShopifyGraphQlResponse r = await h.Client().QueryAsync(Query(), CancellationToken.None);
             Assert.True(r.HasData);
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.message).Contains("partial"));
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Warning && Assert.IsType<string>(e.Message).Contains("partial"));
         }
 
         [Fact]

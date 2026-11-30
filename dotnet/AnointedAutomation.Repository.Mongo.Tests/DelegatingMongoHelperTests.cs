@@ -122,12 +122,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
             Mock<IMongoHelper> inner = new Mock<IMongoHelper>();
-            inner.SetupGet(h => h.database).Returns(database.Object);
-            inner.SetupGet(h => h.dbName).Returns("tenant-db");
+            inner.SetupGet(h => h.Database).Returns(database.Object);
+            inner.SetupGet(h => h.DbName).Returns("tenant-db");
             TestHelper helper = new TestHelper(inner.Object);
 
-            Assert.Same(database.Object, helper.database);
-            Assert.Equal("tenant-db", helper.dbName);
+            Assert.Same(database.Object, helper.Database);
+            Assert.Equal("tenant-db", helper.DbName);
             Assert.Equal(2, helper.CurrentCalls);
         }
 
@@ -137,8 +137,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Mock<IMongoHelper> inner = new Mock<IMongoHelper>(MockBehavior.Strict);
             TestHelper helper = new TestHelper(inner.Object);
 
-            InvalidOperationException dbError = Assert.Throws<InvalidOperationException>(() => helper.database = new Mock<IMongoDatabase>().Object);
-            InvalidOperationException nameError = Assert.Throws<InvalidOperationException>(() => helper.dbName = "x");
+            InvalidOperationException dbError = Assert.Throws<InvalidOperationException>(() => helper.Database = new Mock<IMongoDatabase>().Object);
+            InvalidOperationException nameError = Assert.Throws<InvalidOperationException>(() => helper.DbName = "x");
 
             Assert.Contains("TestHelper", dbError.Message);
             Assert.Equal(dbError.Message, nameError.Message);
@@ -150,8 +150,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             CustomMessageHelper helper = new CustomMessageHelper();
 
-            Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.database = NullArgument.Of<IMongoDatabase>()).Message);
-            Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.dbName = null).Message);
+            Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.Database = NullArgument.Of<IMongoDatabase>()).Message);
+            Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.DbName = null).Message);
         }
 
         [Fact]

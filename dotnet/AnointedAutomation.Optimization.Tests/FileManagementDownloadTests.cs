@@ -199,11 +199,11 @@ namespace AnointedAutomation.Optimization.Tests
             List<LogMessage> errors = new List<LogMessage>();
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (e.log.messageType == MessageType.Error && e.log.message != null && e.log.message.Contains(path, StringComparison.Ordinal))
+                if (e.Log.messageType == MessageType.Error && e.Log.Message != null && e.Log.Message.Contains(path, StringComparison.Ordinal))
                 {
                     lock (errors)
                     {
-                        errors.Add(e.log);
+                        errors.Add(e.Log);
                     }
                 }
             };

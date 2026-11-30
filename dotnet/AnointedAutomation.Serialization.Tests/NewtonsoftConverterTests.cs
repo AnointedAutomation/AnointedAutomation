@@ -158,11 +158,11 @@ namespace AnointedAutomation.Serialization.Tests
             System.Collections.Generic.List<AnointedAutomation.Optimization.Logging.LogMessage> seen = new System.Collections.Generic.List<AnointedAutomation.Optimization.Logging.LogMessage>();
             AnointedAutomation.Optimization.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (e.log.message != null && e.log.message.StartsWith("NullOnErrorConverter:", StringComparison.Ordinal))
+                if (e.Log.Message != null && e.Log.Message.StartsWith("NullOnErrorConverter:", StringComparison.Ordinal))
                 {
                     lock (seen)
                     {
-                        seen.Add(e.log);
+                        seen.Add(e.Log);
                     }
                 }
             };
@@ -171,10 +171,10 @@ namespace AnointedAutomation.Serialization.Tests
             {
                 JsonConvert.DeserializeObject<ErrorHolder>("{\"At\":\"0000-12-31T18:09:24-05:50\",\"Number\":\"xyz-dropped\",\"Text\":\"ok\"}");
 
-                AnointedAutomation.Optimization.Logging.LogMessage only = Assert.Single(seen, l => l.message != null && l.message.Contains("'Number'", StringComparison.Ordinal));
+                AnointedAutomation.Optimization.Logging.LogMessage only = Assert.Single(seen, l => l.Message != null && l.Message.Contains("'Number'", StringComparison.Ordinal));
                 Assert.Equal(AnointedAutomation.Optimization.Logging.MessageType.Warning, only.messageType);
-                Assert.Contains("Int32 at path 'Number'", only.message);
-                Assert.DoesNotContain(seen, l => l.message != null && l.message.Contains("'At'", StringComparison.Ordinal));
+                Assert.Contains("Int32 at path 'Number'", only.Message);
+                Assert.DoesNotContain(seen, l => l.Message != null && l.Message.Contains("'At'", StringComparison.Ordinal));
             }
             finally
             {

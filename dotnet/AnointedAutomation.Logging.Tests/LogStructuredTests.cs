@@ -17,8 +17,8 @@ namespace AnointedAutomation.Logging.Tests
     {
         private static IReadOnlyDictionary<string, object?> Props(LogMessage log)
         {
-            Assert.NotNull(log.structuredProperties);
-            return log.structuredProperties;
+            Assert.NotNull(log.StructuredProperties);
+            return log.StructuredProperties;
         }
 
         private sealed class OrderService
@@ -35,7 +35,7 @@ namespace AnointedAutomation.Logging.Tests
         {
             LogMessage log = LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
 
-            Assert.Contains("ToString threw InvalidOperationException", log.properties);
+            Assert.Contains("ToString threw InvalidOperationException", log.Properties);
         }
 
         [Fact]
@@ -49,8 +49,8 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(MessageType.Debug, debug.messageType);
             Assert.Equal(MessageType.Trace, trace.messageType);
             Assert.Equal(7, trace.id);
-            Assert.Equal("LogStructuredTests", debug.category);
-            Assert.StartsWith("LogStructuredTests.DebugAndTrace_FactoriesSetLevelAndFileCategory:", debug.localOperationName);
+            Assert.Equal("LogStructuredTests", debug.Category);
+            Assert.StartsWith("LogStructuredTests.DebugAndTrace_FactoriesSetLevelAndFileCategory:", debug.LocalOperationName);
             Assert.Equal(2, capture.Entries.Count);
         }
 
@@ -59,8 +59,8 @@ namespace AnointedAutomation.Logging.Tests
         {
             LogMessage log = LogMessage.Info("plain");
 
-            Assert.Null(log.properties);
-            Assert.Null(log.structuredProperties);
+            Assert.Null(log.Properties);
+            Assert.Null(log.StructuredProperties);
         }
 
         [Fact]
@@ -71,11 +71,11 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage log = LogMessage.Warning("Refund failed", ex, ("orderId", 42L), ("store", "aaa"));
 
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Equal(typeof(InvalidOperationException).FullName, log.exceptionType);
-            Assert.Contains("boom", log.message);
+            Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
+            Assert.Contains("boom", log.Message);
             Assert.Equal(42L, Props(log)["orderId"]);
             Assert.Equal("aaa", Props(log)["store"]);
-            Assert.Equal("{\"orderId\":42,\"store\":\"aaa\"}", log.properties);
+            Assert.Equal("{\"orderId\":42,\"store\":\"aaa\"}", log.Properties);
         }
 
         [Fact]
@@ -85,7 +85,7 @@ namespace AnointedAutomation.Logging.Tests
 
             LogMessage log = LogMessage.Error("kinds", ("nan", double.NaN), ("when", when), ("level", MessageType.Debug), ("none", null));
 
-            Assert.Equal("{\"nan\":\"NaN\",\"when\":\"2026-11-12T01:02:03.0000000Z\",\"level\":\"Debug\",\"none\":null}", log.properties);
+            Assert.Equal("{\"nan\":\"NaN\",\"when\":\"2026-11-12T01:02:03.0000000Z\",\"level\":\"Debug\",\"none\":null}", log.Properties);
         }
 
         [Fact]
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Logging.Tests
                 Assert.Equal("inner", Props(log)["store"]);
             }
 
-            Assert.Null(LogMessage.Info("after").structuredProperties);
+            Assert.Null(LogMessage.Info("after").StructuredProperties);
         }
 
         [Fact]
@@ -140,12 +140,12 @@ namespace AnointedAutomation.Logging.Tests
 
             LogMessage message = log.Warning("late", new TimeoutException("t"), ("orderId", 5));
 
-            Assert.Equal(typeof(OrderService).FullName, message.category);
+            Assert.Equal(typeof(OrderService).FullName, message.Category);
             Assert.Equal(MessageType.Warning, message.messageType);
-            Assert.Equal(typeof(TimeoutException).FullName, message.exceptionType);
+            Assert.Equal(typeof(TimeoutException).FullName, message.ExceptionType);
             Assert.Equal(5, Props(message)["orderId"]);
-            Assert.StartsWith("LogStructuredTests.", message.localOperationName);
-            Assert.Equal("Custom", LogMessage.For("Custom").Debug("x").category);
+            Assert.StartsWith("LogStructuredTests.", message.LocalOperationName);
+            Assert.Equal("Custom", LogMessage.For("Custom").Debug("x").Category);
             Assert.Throws<ArgumentException>(() => LogMessage.For(""));
         }
 
@@ -162,9 +162,9 @@ namespace AnointedAutomation.Logging.Tests
             IReadOnlyList<LogMessage> entriesA = await a;
             IReadOnlyList<LogMessage> entriesB = await b;
             Assert.Single(entriesA);
-            Assert.Equal(markerA, entriesA[0].message);
+            Assert.Equal(markerA, entriesA[0].Message);
             Assert.Single(entriesB);
-            Assert.Equal(markerB, entriesB[0].message);
+            Assert.Equal(markerB, entriesB[0].Message);
         }
 
         private static IReadOnlyList<LogMessage> CaptureWhileOtherLogs(string marker, Barrier barrier)
@@ -200,7 +200,7 @@ namespace AnointedAutomation.Logging.Tests
             int handlerThread = -1;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (string.Equals(e.log.message, marker, StringComparison.Ordinal))
+                if (string.Equals(e.Log.Message, marker, StringComparison.Ordinal))
                 {
                     handlerThread = Environment.CurrentManagedThreadId;
                 }
@@ -229,10 +229,10 @@ namespace AnointedAutomation.Logging.Tests
 
             LogMessage log = Assert.Single(capture.Entries);
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Equal("Sdk.Client", log.category);
-            Assert.Equal("Sdk.Client", log.localOperationName);
-            Assert.StartsWith("Retry 3 for https://a", log.message);
-            Assert.Equal(typeof(InvalidOperationException).FullName, log.exceptionType);
+            Assert.Equal("Sdk.Client", log.Category);
+            Assert.Equal("Sdk.Client", log.LocalOperationName);
+            Assert.StartsWith("Retry 3 for https://a", log.Message);
+            Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
             Assert.Equal(3, Props(log)["Attempt"]);
             Assert.Equal("Retry {Attempt} for {Url}", Props(log)["template"]);
             Assert.Equal(12, Props(log)["eventId"]);
@@ -271,7 +271,7 @@ namespace AnointedAutomation.Logging.Tests
 
             provider.CreateLogger("Third.Party").LogDebug("hello");
 
-            Assert.Equal("Third.Party", Assert.Single(capture.Entries).category);
+            Assert.Equal("Third.Party", Assert.Single(capture.Entries).Category);
         }
     }
 }

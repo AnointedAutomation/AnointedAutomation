@@ -236,7 +236,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>The message.</returns>
-        public static LogMessage Message(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage General(string? message, Exception? exception, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Message, message, exception, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -253,7 +253,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>The message.</returns>
-        public static LogMessage Message(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage General(string? message, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Message, message, null, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -271,7 +271,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>The message.</returns>
-        public static LogMessage Message(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage General(string? message, Exception? exception, (string Key, object? Value) p1, (string Key, object? Value) p2 = default, (string Key, object? Value) p3 = default, (string Key, object? Value) p4 = default, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Message, message, exception, null, Pack(p1, p2, p3, p4), callerMemberName, callerFilePath, callerLineNumber);
         }

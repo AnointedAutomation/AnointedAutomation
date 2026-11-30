@@ -158,16 +158,16 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.NotNull(await bans.GetBanAsync("198.51.100.1", CancellationToken.None));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("198.51.100.1", log.message);
-            Assert.Contains("honeypot", log.message);
-            Assert.Contains(path, log.message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("198.51.100.1", log.Message);
+            Assert.Contains("honeypot", log.Message);
+            Assert.Contains(path, log.Message, StringComparison.OrdinalIgnoreCase);
 
             // Next, perfectly normal request from the banned IP is refused.
             DefaultHttpContext second = Request("198.51.100.1", "/api/products");
             await middleware.InvokeAsync(second);
             Assert.Equal(403, second.Response.StatusCode);
             Assert.Equal(0, next);
-            Assert.Contains("banned", _logs.Get().Last().message);
+            Assert.Contains("banned", _logs.Get().Last().Message);
 
             // Another IP is unaffected.
             await middleware.InvokeAsync(Request("198.51.100.2", "/api/products"));
@@ -233,7 +233,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await Build(options, NewStore(), () => next++).InvokeAsync(http);
             Assert.Equal(403, http.Response.StatusCode);
             Assert.Equal(0, next);
-            Assert.Contains("bad bot", _logs.Get().Single().message);
+            Assert.Contains("bad bot", _logs.Get().Single().Message);
         }
 
         [Fact]
@@ -298,8 +298,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(403, http.Response.StatusCode);
             Assert.Equal(0, next);
             LogMessage log = _logs.Get().Single();
-            Assert.Contains("spoofed crawler", log.message);
-            Assert.Contains("198.51.100.1", log.message);
+            Assert.Contains("spoofed crawler", log.Message);
+            Assert.Contains("198.51.100.1", log.Message);
         }
 
         [Fact]
@@ -320,7 +320,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(429, limited.Response.StatusCode);
             Assert.Equal("60", limited.Response.Headers["Retry-After"].ToString());
             Assert.Equal(3, next);
-            Assert.Contains("rate limit", _logs.Get().Single().message);
+            Assert.Contains("rate limit", _logs.Get().Single().Message);
 
             await middleware.InvokeAsync(Request("198.51.100.2", "/x"));
             Assert.Equal(4, next);
@@ -404,7 +404,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(1, next);
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("InvalidOperationException", log.exceptionType);
+            Assert.Contains("InvalidOperationException", log.ExceptionType);
 
             options.BlockWhenBanStoreFails = true;
             DefaultHttpContext blocked = Request("198.51.100.1", "/ok");
@@ -426,7 +426,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             await Build(options, store, () => { }).InvokeAsync(http);
             Assert.Equal(403, http.Response.StatusCode);
             List<LogMessage> logs = _logs.Get().ToList();
-            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.message != null && l.message.Contains("not banned"));
+            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
             Assert.Contains(logs, l => l.messageType == MessageType.Warning);
         }
 
@@ -676,7 +676,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.False(await verifier.VerifyAsync(IPAddress.Parse("192.0.2.1"), new string[] { ".googlebot.com" }, CancellationToken.None));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("SocketException", log.exceptionType);
+            Assert.Contains("SocketException", log.ExceptionType);
         }
 
         [Fact]

@@ -274,9 +274,9 @@ namespace AnointedAutomation.SSO.Tests
 
                 Assert.False(result.IsValid);
                 LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.NotNull(log.exceptionType);
-                Assert.NotNull(log.message);
-                Assert.DoesNotContain("a.b.c", log.message.Split('\n')[0]);
+                Assert.NotNull(log.ExceptionType);
+                Assert.NotNull(log.Message);
+                Assert.DoesNotContain("a.b.c", log.Message.Split('\n')[0]);
             }
         }
 

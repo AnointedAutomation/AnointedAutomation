@@ -503,7 +503,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 new TestDoc { Name = "Gamma", Value = 7 },
                 new TestDoc { Name = "gamma", Value = 8 });
             Moq.Mock<IMongoHelper> legacy = new Moq.Mock<IMongoHelper> { CallBase = true };
-            legacy.SetupGet(h => h.database).Returns(_helper.database);
+            legacy.SetupGet(h => h.Database).Returns(_helper.Database);
             IMongoHelper helper = legacy.Object;
 
             TestDoc? single = await helper.GetSingleAsync(coll, NameIs("GAMMA"), CaseInsensitive);

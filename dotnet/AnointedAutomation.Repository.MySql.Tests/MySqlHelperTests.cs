@@ -566,7 +566,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
             EventHandler<LogMessageEventArgs> handler = (sender, e) =>
             {
                 eventRaised = true;
-                capturedLog = e.log;
+                capturedLog = e.Log;
             };
             MySqlHelper.LogAdded += handler;
 
@@ -1623,9 +1623,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
             // Assert
             IList<LogMessage> logs = MySqlHelper.GetLogs();
             Assert.Equal(3, logs.Count);
-            Assert.Equal("First", logs[0].message);
-            Assert.Equal("Second", logs[1].message);
-            Assert.Equal("Third", logs[2].message);
+            Assert.Equal("First", logs[0].Message);
+            Assert.Equal("Second", logs[1].Message);
+            Assert.Equal("Third", logs[2].Message);
         }
 
         [Fact]
@@ -1697,7 +1697,7 @@ namespace AnointedAutomation.Repository.MySql.Tests
 
             // Assert
             Assert.NotNull(capturedArgs);
-            Assert.Equal(testMessage, capturedArgs.log);
+            Assert.Equal(testMessage, capturedArgs.Log);
 
             // Cleanup
             MySqlHelper.LogAdded -= handler;
@@ -1855,9 +1855,9 @@ namespace AnointedAutomation.Repository.MySql.Tests
                 MySqlHelper.DescribeTarget("secret-no-equals-sign");
 
                 LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.NotNull(log.exceptionType);
-                Assert.NotNull(log.message);
-                Assert.DoesNotContain("secret-no-equals-sign", log.message.Split('\n')[0]);
+                Assert.NotNull(log.ExceptionType);
+                Assert.NotNull(log.Message);
+                Assert.DoesNotContain("secret-no-equals-sign", log.Message.Split('\n')[0]);
             }
         }
     }

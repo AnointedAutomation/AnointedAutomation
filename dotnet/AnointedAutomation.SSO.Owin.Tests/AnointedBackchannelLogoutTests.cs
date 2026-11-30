@@ -165,7 +165,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
             HandlerFails = true;
             using LogStoreCapture logs = LogStoreCapture.Start();
             Assert.Equal(500, await PostAsync(token));
-            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message != null && e.message.IndexOf("handler failed", StringComparison.Ordinal) >= 0);
+            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.ExceptionType != null && e.Message != null && e.Message.IndexOf("handler failed", StringComparison.Ordinal) >= 0);
             HandlerFails = false;
             Assert.Equal(200, await PostAsync(token));
             Assert.Single(_calls);
@@ -178,7 +178,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
             using LogStoreCapture logs = LogStoreCapture.Start();
             Assert.Equal(500, await PostAsync(ValidToken()));
             Assert.Empty(_calls);
-            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message != null && e.message.IndexOf("could not be validated", StringComparison.Ordinal) >= 0);
+            Assert.Contains(logs.OfLevel(MessageType.Error), e => e.ExceptionType != null && e.Message != null && e.Message.IndexOf("could not be validated", StringComparison.Ordinal) >= 0);
         }
 
         [Fact]

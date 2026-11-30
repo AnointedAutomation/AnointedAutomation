@@ -68,10 +68,10 @@ All types are in the `AnointedAutomation.Repository.Mongo` namespace.
 
 | Member | Description |
 |---|---|
-| `new MongoHelper(string dbName, string connectionString)` | Connects and sets `database`. (Does not set `dbName`.) |
-| `IMongoHelperFactory.Create(string dbName, string connectionString)` | `MongoHelperFactory` returns one cached `IMongoHelper` per connection string and database, with `database` and `dbName` set. |
+| `new MongoHelper(string dbName, string connectionString)` | Connects and sets `Database`. (Does not set `DbName`.) |
+| `IMongoHelperFactory.Create(string dbName, string connectionString)` | `MongoHelperFactory` returns one cached `IMongoHelper` per connection string and database, with `Database` and `DbName` set. |
 | `MongoHelper.ConnectionStringBuilder(username, password, cluster, region)` | Builds `mongodb+srv://user:pass@{cluster}.{region}.mongodb.net/?retryWrites=true&w=majority`, URL encoding the password. |
-| `MongoHelper.MongoHelperConnector(IMongoHelper, dbName, username, password, cluster, region)` | Builds the connection string, connects, tests the connection and sets `dbName`. |
+| `MongoHelper.MongoHelperConnector(IMongoHelper, dbName, username, password, cluster, region)` | Builds the connection string, connects, tests the connection and sets `DbName`. |
 | `IMongoHelper.TestConnection()` | Returns the collection names, or null (and logs an error) if the connection fails. |
 
 ### `IMongoHelper` operations
@@ -238,21 +238,25 @@ using System;
 using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Repository.Mongo;
 
-MongoHelper.LogAdded += (sender, e) => Console.WriteLine(e.log.message);
+MongoHelper.LogAdded += (sender, e) => Console.WriteLine(e.Log.Message);
 
 foreach (LogMessage log in MongoHelper.GetLogs())
 {
-    Console.WriteLine($"[{log.messageType}] {log.message}");
+    Console.WriteLine($"[{log.messageType}] {log.Message}");
 }
 
 MongoHelper.ClearLogs(); // raises LogCleared
 ```
 
+## PascalCase members (5.0.0, breaking)
+
+`IMongoHelper.database` and `dbName` are now `Database` and `DbName` (also on `MongoHelper` and `DelegatingMongoHelper`), and the package uses the PascalCase `LogMessage` of AnointedAutomation.Logging 3.0.0. Stored `LogMessage` names change with the members and nothing pins the old ones: `Message`, `MessageSource`, `LocalOperationName` and so on are stored PascalCase (with the driver defaults and with `HybridElementNameConvention` alike), and `_id`, `messageType`, `timeStamp` and `callerLineNumber` as before. `BsonClassMapRegistrar.RegisterClassMaps()` does not map `LogMessage`. Documents stored under the old lowercase names no longer match: migrate them, or read them with your own class map. Details: [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Mongo/CHANGELOG.md).
+
 ## Nullable reference types (4.0.0)
 
 Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Mongo/CHANGELOG.md).
 
-- `MongoHelper.database` throws `InvalidOperationException` when read before it is set, and rejects null; `dbName` is `string?`.
+- `MongoHelper.Database` (named `database` in 4.0.0) throws `InvalidOperationException` when read before it is set, and rejects null; `DbName` is `string?`.
 - `GetByIdAsync`, `GetSingleAsync`, `FindOneAndUpdateAsync` and `FindOneAndDeleteAsync` return `T?` (null when nothing matches); `sort` arguments are `SortDefinition<T>?` (null keeps natural order).
 - `RunInTransactionAsync` callbacks take `IClientSessionHandle?` (null when no transaction is used).
 

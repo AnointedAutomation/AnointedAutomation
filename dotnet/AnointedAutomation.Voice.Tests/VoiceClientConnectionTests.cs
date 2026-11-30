@@ -77,7 +77,7 @@ namespace AnointedAutomation.Voice.Tests
             {
                 lock (logs)
                 {
-                    logs.Add(e.log);
+                    logs.Add(e.Log);
                 }
             };
             LogMessage.LogAdded += handler;
@@ -118,11 +118,11 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(VoiceCloseReason.Kicked, connection.CloseReason);
             Assert.True(stream.Disposed);
             Assert.Equal(0, room.MemberCount);
-            List<LogMessage> ended = logs.FindAll(l => l.message != null && l.message.Contains("Voice read loop ended") && l.properties != null && l.properties.Contains(userId) && l.properties.Contains(roomId));
+            List<LogMessage> ended = logs.FindAll(l => l.Message != null && l.Message.Contains("Voice read loop ended") && l.Properties != null && l.Properties.Contains(userId) && l.Properties.Contains(roomId));
             Assert.Single(ended);
             Assert.Equal(MessageType.Warning, ended[0].messageType);
-            Assert.Null(ended[0].exceptionType);
-            Assert.DoesNotContain("OperationCanceledException", ended[0].message);
+            Assert.Null(ended[0].ExceptionType);
+            Assert.DoesNotContain("OperationCanceledException", ended[0].Message);
         }
 
         [Fact]
