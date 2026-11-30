@@ -242,9 +242,8 @@ namespace AnointedAutomation.SSO.Owin
             {
                 DateTimeOffset now = _timeProvider.GetUtcNow();
                 string? current = _cache.MachineToken;
-                bool usable = current != null && now < _cache.MachineTokenRefreshAt;
                 bool refused = rejectedToken != null && string.Equals(current, rejectedToken, StringComparison.Ordinal);
-                if (usable && !refused)
+                if (current != null && now < _cache.MachineTokenRefreshAt && !refused)
                 {
                     return current;
                 }

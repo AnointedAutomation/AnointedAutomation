@@ -244,8 +244,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
             Assert.Equal(2, _exchanges);
             Assert.Equal(2, _http.Count(StatusPath));
-            Assert.NotNull(_http.Requests[3].Headers.Authorization);
-            Assert.Equal("tok-2", _http.Requests[3].Headers.Authorization.Parameter);
+            HttpRequestMessage retried = _http.Requests[3];
+            Assert.NotNull(retried.Headers.Authorization);
+            Assert.Equal("tok-2", retried.Headers.Authorization.Parameter);
         }
 
         [Fact]
