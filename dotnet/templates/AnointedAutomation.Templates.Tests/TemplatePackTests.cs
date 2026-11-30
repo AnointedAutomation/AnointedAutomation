@@ -68,7 +68,7 @@ namespace AnointedAutomation.Templates.Tests
             }
         }
 
-        [GitTheory]
+        [Theory]
         [InlineData("anointed-razor")]
         [InlineData("anointed-blazor")]
         public async Task TemplateJson_IsNotIgnoredByGit(string shortName)
@@ -112,39 +112,6 @@ namespace AnointedAutomation.Templates.Tests
                 Directory.Delete(_outputDirectory, true);
             }
             return Task.CompletedTask;
-        }
-    }
-
-    /// <summary>A theory that is skipped, with a stated reason, when git is not on PATH.</summary>
-    public sealed class GitTheoryAttribute : TheoryAttribute
-    {
-        public GitTheoryAttribute()
-        {
-            if (GitOnPath() == false)
-            {
-                Skip = "git is not on PATH, so git check-ignore cannot run.";
-            }
-        }
-
-        private static bool GitOnPath()
-        {
-            string? pathVariable = Environment.GetEnvironmentVariable("PATH");
-            if (pathVariable == null)
-            {
-                return false;
-            }
-            string[] names = { "git", "git.exe" };
-            foreach (string directory in pathVariable.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
-            {
-                foreach (string name in names)
-                {
-                    if (File.Exists(Path.Combine(directory, name)))
-                    {
-                        return true;
-                    }
-                }
-            }
-            return false;
         }
     }
 
