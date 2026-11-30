@@ -346,4 +346,4 @@ Key test files:
 
 ## File Header Standard (2026-09-30)
 
-Every source file starts with `// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️` (or the language's comment syntax). Every README has "Jesus is King ✝️" under its title. Enforced via `.editorconfig` `file_header_template` (IDE0073, suggestion) and documented in CONTRIBUTING.md.
+Every source file starts with `// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️` (or the language's comment syntax). Every README has "Jesus is King ✝️" under its title. Enforced via `.editorconfig` `file_header_template` (IDE0073, warning) and documented in CONTRIBUTING.md.
