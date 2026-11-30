@@ -47,6 +47,14 @@ A ready-to-run host (environment `PORT`, `VOICE_TCP_PORT`, `VOICE_TOKEN_SECRET`,
 
 `dotnet/AnointedAutomation.Voice.Host/Dockerfile` builds and runs the host as a non-root user. Build it with the repository root as the context, for example `docker build -f dotnet/AnointedAutomation.Voice.Host/Dockerfile .`. On Railway, point the service's Dockerfile path at that file, expose `PORT` for the HTTP health check, and add a TCP proxy to `VOICE_TCP_PORT` (Railway has no inbound UDP). Each product runs its own deployment with its own secrets and certificate.
 
+## Nullable reference types (0.2.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/CHANGELOG.md).
+
+- `VoiceRegistry.FindRoom`, `GetOrCreateRoom` and `Admit` return `VoiceRoom?`; `VoiceTokenValidator.Validate` and `VoiceControlCodec.TryDecode` return nullable `out` values.
+- `VoiceReceivedFrame.SenderId` is `string?` (set for audio frames only).
+- `VoiceServer.LocalPort` and `StopAsync` throw `InvalidOperationException` before `Start`.
+
 ## License
 
 MIT. No third-party code is included.

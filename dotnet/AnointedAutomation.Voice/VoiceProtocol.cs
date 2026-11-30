@@ -51,7 +51,7 @@ namespace AnointedAutomation.Voice
         /// Ids are opaque to the server: Perilous party, guild and proximity ids and Anointed room slugs all fit.
         /// '|' (the token field separator) is never allowed, so an id cannot forge token fields.
         /// </summary>
-        public static bool IsValidId(string id)
+        public static bool IsValidId(string? id)
         {
             if (id == null || id.Length == 0 || id.Length > MaxIdLength)
             {

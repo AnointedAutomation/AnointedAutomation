@@ -40,8 +40,8 @@ namespace AnointedAutomation.Voice.LoadClient
             {
                 throw new ArgumentException("Need --clients >= 4, --seconds >= 5 and --frame-bytes 8 to 1275.");
             }
-            RemoteCertificateValidationCallback validation = null;
-            string pin;
+            RemoteCertificateValidationCallback? validation = null;
+            string? pin;
             if (options.TryGetValue("pin-sha256", out pin))
             {
                 validation = (sender, certificate, chain, errors) =>
@@ -141,7 +141,7 @@ namespace AnointedAutomation.Voice.LoadClient
             return pass ? 0 : 1;
         }
 
-        private static async Task<VoiceCloseReason> TryJoin(string host, int port, string token, RemoteCertificateValidationCallback validation, CancellationToken cancellationToken)
+        private static async Task<VoiceCloseReason> TryJoin(string host, int port, string token, RemoteCertificateValidationCallback? validation, CancellationToken cancellationToken)
         {
             try
             {
@@ -192,7 +192,7 @@ namespace AnointedAutomation.Voice.LoadClient
 
         private static string RequireArg(Dictionary<string, string> options, string name)
         {
-            string value;
+            string? value;
             if (!options.TryGetValue(name, out value))
             {
                 throw new ArgumentException("Missing --" + name + ".");
@@ -202,7 +202,7 @@ namespace AnointedAutomation.Voice.LoadClient
 
         private static string RequireEnv(string name)
         {
-            string value = Environment.GetEnvironmentVariable(name);
+            string? value = Environment.GetEnvironmentVariable(name);
             if (string.IsNullOrWhiteSpace(value))
             {
                 throw new InvalidOperationException("Missing required environment variable " + name + ".");

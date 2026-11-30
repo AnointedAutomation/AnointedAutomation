@@ -135,7 +135,7 @@ namespace AnointedAutomation.Search.Fuzzy
             int initial = GetOrAllocate(new ParametricState(1, 0));
             uint mask = (1u << _diameter) - 1u;
             List<int> defaults = new List<int>();
-            List<Dictionary<char, int>> transitions = new List<Dictionary<char, int>>();
+            List<Dictionary<char, int>?> transitions = new List<Dictionary<char, int>?>();
             List<LevenshteinDistance> distances = new List<LevenshteinDistance>();
             for (int stateId = 0; stateId < queue.Count; stateId++)
             {

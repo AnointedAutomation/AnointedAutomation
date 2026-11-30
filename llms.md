@@ -40,12 +40,13 @@ int size = matrix.Size;
 ```
 
 
-### AnointedAutomation.Search 1.0.0
+### AnointedAutomation.Search 2.0.0
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
 
 - Namespaces: `AnointedAutomation.Search`, `.Analysis`, `.Index`, `.Query`, `.Scoring`, `.Fuzzy`
 - Depends on: NuGet none; AnointedAutomation none
+- Notes: Breaking in 2.0.0: compiled with nullable reference types enabled; getters passed to SearchSchema.AddText, AddTextList and AddKeyword may return null (null values are skipped); QueryClause.Fields and the TermClause, PhraseClause and FuzzyClause constructors take IReadOnlyList<string>? (null searches every text field); FastFieldFilter.Keywords is nullable (null for range filters); SearchHit.Document and SearchResult.Hits are required members. See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Search (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Search/README.md)
 
 ```bash
@@ -228,14 +229,14 @@ GarbageCollection gc = new GarbageCollection();
 gc.PerformGarbageCollection(null);
 ```
 
-### AnointedAutomation.Voice 0.1.1
+### AnointedAutomation.Voice 0.2.0
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked, e.g. Railway). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Voice`
 - Key types: `VoiceServer`, `VoiceServerOptions`, `VoiceTokenIssuer`, `VoiceTokenValidator`, `VoiceControlCommand`, `VoiceControlClient`, `VoiceClient`, `VoiceRegistry`, `VoiceRoom`, `BoundedFrameQueue`
-- Notes: Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Runnable host: `dotnet/AnointedAutomation.Voice.Host` (not packed); spike client: `dotnet/AnointedAutomation.Voice.LoadClient`.
+- Notes: Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Runnable host: `dotnet/AnointedAutomation.Voice.Host` (not packed); spike client: `dotnet/AnointedAutomation.Voice.LoadClient`. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/README.md)
 
 ```bash
@@ -445,8 +446,9 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 
 Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.
 
-### AnointedAutomation.Templates 1.0.2
+### AnointedAutomation.Templates 1.1.0
 
+- Notes: Changed in 1.1.0: new apps start with nullable reference types enabled (Nullable is enable in the generated project); existing apps are not touched.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/templates/AnointedAutomation.Templates
 - Target: net10.0. Depends on AnointedAutomation.SSO, AnointedAutomation.SSO.UI.
 

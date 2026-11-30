@@ -18,10 +18,10 @@ namespace AnointedAutomation.Search.Tests
     {
         public sealed class Book
         {
-            public string Title { get; init; }
-            public string Body { get; init; }
+            public required string Title { get; init; }
+            public required string Body { get; init; }
             public decimal? Price { get; init; }
-            public string Shelf { get; init; }
+            public string? Shelf { get; init; }
         }
 
         private static TextAnalyzer Analyzer() =>

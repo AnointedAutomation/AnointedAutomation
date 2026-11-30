@@ -9,7 +9,7 @@
 <body style="font-family: system-ui, sans-serif; margin: 2rem;">
     <header style="display:flex; justify-content:space-between; align-items:center;">
         <a href="/">AnointedRazorApp</a>
-        @if (User.Identity.IsAuthenticated)
+        @if (User.Identity != null && User.Identity.IsAuthenticated)
         {
             <anointed-sign-out action="/auth/anointed/sign-out" />
         }

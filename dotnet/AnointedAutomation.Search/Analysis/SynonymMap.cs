@@ -30,7 +30,7 @@ namespace AnointedAutomation.Search.Analysis
         public IReadOnlyList<string[]> Lookup(IReadOnlyList<string> words, int start, int count)
         {
             string key = Key(words, start, count);
-            List<string[]> outputs;
+            List<string[]>? outputs;
             if (_map.TryGetValue(key, out outputs))
             {
                 return outputs;
@@ -122,7 +122,7 @@ namespace AnointedAutomation.Search.Analysis
             {
                 return 0;
             }
-            HashSet<string> values;
+            HashSet<string>? values;
             if (!seen.TryGetValue(key, out values))
             {
                 values = new HashSet<string>(StringComparer.Ordinal);

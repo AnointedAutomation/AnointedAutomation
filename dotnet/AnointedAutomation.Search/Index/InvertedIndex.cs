@@ -37,11 +37,11 @@ namespace AnointedAutomation.Search.Index
 
         private sealed class FieldIndex
         {
-            public Dictionary<string, Posting[]> Postings;
-            public TermDictionary Terms;
-            public int[] Lengths;
-            public decimal AverageLength;
-            public decimal[] Norm;
+            public required Dictionary<string, Posting[]> Postings;
+            public required TermDictionary Terms;
+            public required int[] Lengths;
+            public required decimal AverageLength;
+            public required decimal[] Norm;
         }
 
         private readonly FieldIndex[] _fields;
@@ -73,7 +73,7 @@ namespace AnointedAutomation.Search.Index
                         {
                             int position = basePosition + token.Position;
                             end = Math.Max(end, token.Position + token.PositionLength);
-                            List<int> list;
+                            List<int>? list;
                             if (!occurrences.TryGetValue(token.Term, out list))
                             {
                                 list = new List<int>();
@@ -92,7 +92,7 @@ namespace AnointedAutomation.Search.Index
                     foreach (KeyValuePair<string, List<int>> pair in occurrences)
                     {
                         pair.Value.Sort();
-                        List<Posting> postings;
+                        List<Posting>? postings;
                         if (!building.TryGetValue(pair.Key, out postings))
                         {
                             postings = new List<Posting>();
@@ -143,8 +143,8 @@ namespace AnointedAutomation.Search.Index
         /// <summary>The postings of a term in one field, sorted by doc id (empty when absent).</summary>
         public Posting[] Postings(int field, string term)
         {
-            Posting[] list;
-            return term is not null && _fields[field].Postings.TryGetValue(term, out list) ? list : NoPostings;
+            Posting[]? list;
+            return term != null && _fields[field].Postings.TryGetValue(term, out list) ? list : NoPostings;
         }
 
         /// <summary>One document's posting (binary search), or null.</summary>

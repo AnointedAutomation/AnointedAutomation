@@ -66,7 +66,7 @@ namespace AnointedAutomation.Search.Analysis
             for (; i < text.Length; i++)
             {
                 char c = text[i];
-                string mapped;
+                string? mapped;
                 if (c >= '\u0080' && Table.TryGetValue(c, out mapped))
                 {
                     sb.Append(mapped);

@@ -77,7 +77,7 @@ namespace AnointedAutomation.Voice.Host
 
         private static string Require(string name)
         {
-            string value = Environment.GetEnvironmentVariable(name);
+            string? value = Environment.GetEnvironmentVariable(name);
             if (string.IsNullOrWhiteSpace(value))
             {
                 throw new InvalidOperationException("Missing required environment variable " + name + ".");

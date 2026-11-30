@@ -66,11 +66,11 @@ namespace AnointedAutomation.Search.Index
         }
 
         /// <summary>The keyword ordinal, or -1 when the keyword never occurs in the column.</summary>
-        public int Ordinal(string keyword)
+        public int Ordinal(string? keyword)
         {
             RequireKind(FastFieldKind.Keyword);
             int ord;
-            return keyword is not null && _dictionary.TryGetValue(keyword, out ord) ? ord : -1;
+            return keyword != null && _dictionary.TryGetValue(keyword, out ord) ? ord : -1;
         }
 
         public bool HasOrdinal(int docId, int ordinal)
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Search.Index
                             has[d] = true;
                         }
                     }
-                    return new FastFieldColumn(def.Name, def.Kind, values, null, has, null, null);
+                    return new FastFieldColumn(def.Name, def.Kind, values, Array.Empty<decimal>(), has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
                 }
                 case FastFieldKind.Decimal:
                 {
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Search.Index
                             has[d] = true;
                         }
                     }
-                    return new FastFieldColumn(def.Name, def.Kind, null, values, has, null, null);
+                    return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), values, has, Array.Empty<int[]>(), new Dictionary<string, int>(StringComparer.Ordinal));
                 }
                 case FastFieldKind.Keyword:
                 {
@@ -131,10 +131,10 @@ namespace AnointedAutomation.Search.Index
                     for (int d = 0; d < n; d++)
                     {
                         buffer.Clear();
-                        IEnumerable<string> values = def.Keywords(docs[d]);
-                        if (values is not null)
+                        IEnumerable<string?>? values = def.Keywords(docs[d]);
+                        if (values != null)
                         {
-                            foreach (string v in values)
+                            foreach (string? v in values)
                             {
                                 if (v is null)
                                 {
@@ -155,7 +155,7 @@ namespace AnointedAutomation.Search.Index
                         buffer.Sort();
                         ordinals[d] = buffer.ToArray();
                     }
-                    return new FastFieldColumn(def.Name, def.Kind, null, null, null, ordinals, dictionary);
+                    return new FastFieldColumn(def.Name, def.Kind, Array.Empty<long>(), Array.Empty<decimal>(), Array.Empty<bool>(), ordinals, dictionary);
                 }
                 default:
                     throw new InvalidOperationException("Unsupported fast field kind " + def.Kind + ".");

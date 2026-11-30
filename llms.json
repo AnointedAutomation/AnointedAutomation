@@ -84,7 +84,7 @@
     },
     {
       "id": "AnointedAutomation.Search",
-      "version": "1.0.0",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
       "description": "In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Search",
@@ -111,7 +111,7 @@
         "FuzzyClause",
         "FastFieldFilter"
       ],
-      "notes": "new SearchIndex<T>(schema).Rebuild(docs), then Search(new SearchRequest<T>(limit, offset) with TermClause/PhraseClause/FuzzyClause). Lucene and tantivy ports only; no product ranking rules."
+      "notes": "new SearchIndex<T>(schema).Rebuild(docs), then Search(new SearchRequest<T>(limit, offset) with TermClause/PhraseClause/FuzzyClause). Lucene and tantivy ports only; no product ranking rules. Breaking in 2.0.0: compiled with nullable reference types enabled; getters passed to SearchSchema.AddText, AddTextList and AddKeyword may return null (null values are skipped); QueryClause.Fields and the TermClause, PhraseClause and FuzzyClause constructors take IReadOnlyList<string>? (null searches every text field); FastFieldFilter.Keywords is nullable (null for range filters); SearchHit.Document and SearchResult.Hits are required members. See the package CHANGELOG.md."
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
@@ -402,7 +402,7 @@
     },
     {
       "id": "AnointedAutomation.Voice",
-      "version": "0.1.1",
+      "version": "0.2.0",
       "targetFramework": "net10.0",
       "description": "Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Voice",
@@ -427,7 +427,7 @@
         "VoiceRoom",
         "BoundedFrameQueue"
       ],
-      "notes": "Rooms are opaque host-supplied ids; user id only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Runnable host in dotnet/AnointedAutomation.Voice.Host, spike client in dotnet/AnointedAutomation.Voice.LoadClient."
+      "notes": "Rooms are opaque host-supplied ids; user id only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Runnable host in dotnet/AnointedAutomation.Voice.Host, spike client in dotnet/AnointedAutomation.Voice.LoadClient. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md."
     },
     {
       "id": "AnointedAutomation.Objects",
@@ -752,9 +752,10 @@
     },
     {
       "id": "AnointedAutomation.Templates",
-      "version": "1.0.2",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
       "description": "dotnet new templates: anointed-razor (Razor Pages) and anointed-blazor (Blazor Web App, interactive server), wired to AnointedAutomation.SSO and AnointedAutomation.SSO.UI with the client id and secret in user-secrets.",
+      "notes": "Changed in 1.1.0: new apps start with nullable reference types enabled (Nullable is enable in the generated project); existing apps are not touched.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Templates",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/templates/AnointedAutomation.Templates",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/templates/AnointedAutomation.Templates/README.md",

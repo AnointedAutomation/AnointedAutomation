@@ -13,9 +13,9 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>A stream whose reads wait until cancelled (or fail on demand) and whose writes are swallowed.</summary>
     internal sealed class StallingStream : Stream
     {
-        private readonly Exception _readFailure;
+        private readonly Exception? _readFailure;
 
-        public StallingStream(Exception readFailure)
+        public StallingStream(Exception? readFailure)
         {
             _readFailure = readFailure;
         }
@@ -63,8 +63,9 @@ namespace AnointedAutomation.Voice.Tests
         {
             VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken(userId, roomId, 1, 2), stream, options, new VoiceMetrics());
             VoiceCloseReason reject;
-            room = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
-            Assert.NotNull(room);
+            VoiceRoom? admitted = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
+            Assert.NotNull(admitted);
+            room = admitted;
             return connection;
         }
 

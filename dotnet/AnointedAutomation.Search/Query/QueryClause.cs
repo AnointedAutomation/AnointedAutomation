@@ -23,7 +23,7 @@ namespace AnointedAutomation.Search.Query
     /// <summary>A typed query clause.</summary>
     public abstract class QueryClause
     {
-        protected QueryClause(Occur occur, IReadOnlyList<string> fields)
+        protected QueryClause(Occur occur, IReadOnlyList<string>? fields)
         {
             if (occur == Occur.Unknown)
             {
@@ -36,13 +36,13 @@ namespace AnointedAutomation.Search.Query
         public Occur Occur { get; }
 
         /// <summary>Text fields to search; null searches every text field.</summary>
-        public IReadOnlyList<string> Fields { get; }
+        public IReadOnlyList<string>? Fields { get; }
     }
 
     /// <summary>Every analyzed word of <see cref="Text"/> must match (a BooleanQuery of MUST TermQuery).</summary>
     public sealed class TermClause : QueryClause
     {
-        public TermClause(string text, Occur occur, IReadOnlyList<string> fields)
+        public TermClause(string text, Occur occur, IReadOnlyList<string>? fields)
             : base(occur, fields)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Search.Query
     /// positions of the previous, in one positions enabled field.</summary>
     public sealed class PhraseClause : QueryClause
     {
-        public PhraseClause(string text, int slop, Occur occur, IReadOnlyList<string> fields)
+        public PhraseClause(string text, int slop, Occur occur, IReadOnlyList<string>? fields)
             : base(occur, fields)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Search.Query
     /// <summary>Terms within <see cref="MaxEdits"/> of <see cref="Term"/> (Levenshtein automaton).</summary>
     public sealed class FuzzyClause : QueryClause
     {
-        public FuzzyClause(string term, int maxEdits, bool transpositions, int prefixLength, Occur occur, IReadOnlyList<string> fields)
+        public FuzzyClause(string term, int maxEdits, bool transpositions, int prefixLength, Occur occur, IReadOnlyList<string>? fields)
             : base(occur, fields)
         {
             if (string.IsNullOrWhiteSpace(term))

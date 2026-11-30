@@ -41,6 +41,10 @@ the Keys tab, then turn on sign-in on the Sign in tab and register your exact ca
 | `POST /auth/anointed/sign-out` | End the local session |
 | `GET /auth/anointed/user` | Signed-in user as JSON (no tokens) |
 
+## Nullable reference types (1.1.0)
+
+Generated apps start with nullable reference types enabled (`<Nullable>enable</Nullable>` in the project file). Apps you already generated are not changed. Set `<Nullable>disable</Nullable>` in a new app to opt out.
+
 ## Uninstall
 
 ```bash
