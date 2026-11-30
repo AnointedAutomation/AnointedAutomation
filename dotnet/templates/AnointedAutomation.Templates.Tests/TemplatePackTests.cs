@@ -210,7 +210,22 @@ namespace AnointedAutomation.Templates.Tests
                 Task<string> error = process.StandardError.ReadToEndAsync();
                 using (CancellationTokenSource timeout = new CancellationTokenSource(Timeout))
                 {
-                    await process.WaitForExitAsync(timeout.Token);
+                    try
+                    {
+                        await process.WaitForExitAsync(timeout.Token);
+                    }
+                    catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
+                    {
+                        if (!process.HasExited)
+                        {
+                            process.Kill(entireProcessTree: true);
+                        }
+                        await process.WaitForExitAsync();
+                        string partialOutput = (await output) + (await error);
+                        throw new XunitException(
+                            fileName + " did not exit within " + Timeout + " and its process tree was killed. Output so far:" + Environment.NewLine + partialOutput,
+                            ex);
+                    }
                 }
                 return new ProcessResult(process.ExitCode, (await output) + (await error));
             }
