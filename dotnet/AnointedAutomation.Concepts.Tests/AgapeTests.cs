@@ -283,9 +283,12 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Decide_WithNullSituation_ThrowsArgumentNullException()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Love agape = Love.Agape();
 
-            Assert.Throws<System.ArgumentNullException>(() => agape.Decide(null));
+            Assert.Throws<System.ArgumentNullException>(() => { agape.Decide(nullArg); });
         }
 
         [Fact]

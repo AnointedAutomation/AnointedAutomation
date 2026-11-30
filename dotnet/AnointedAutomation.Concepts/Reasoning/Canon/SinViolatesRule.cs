@@ -24,13 +24,13 @@ namespace AnointedAutomation.Concepts.Reasoning
         {
             Assertion asked = ReasoningGuard.NotNull(query, nameof(query)).Assertion;
             ReasoningGuard.NotNull(facts, nameof(facts));
-            if (!facts.TryGetConcept(asked.Subject, out MoralConcept concept)
-                || !facts.TryGetAttribute(asked.Object, out DivineAttribute facet))
+            if (!facts.TryGetConcept(asked.Subject, out MoralConcept? concept)
+                || !facts.TryGetAttribute(asked.Object, out DivineAttribute? facet))
             {
                 return CanonProof.Unknown(out steps, out grounds);
             }
 
-            CataloguedSin sin = concept as CataloguedSin;
+            CataloguedSin? sin = concept as CataloguedSin;
             if (sin == null || !sin.Violates(facet))
             {
                 return CanonProof.Unknown(out steps, out grounds);

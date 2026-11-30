@@ -90,18 +90,24 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         [Fact]
         public void Constructor_RejectsNullsAndDuplicateRuleIds()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             var clock = new CanonKit.FixedClock(CanonKit.Now);
-            Assert.Throws<ArgumentNullException>(() => new CanonReasoner(null));
-            Assert.Throws<ArgumentNullException>(() => new CanonReasoner(null, CanonRules.Default, clock));
-            Assert.Throws<ArgumentNullException>(() => new CanonReasoner(CanonFacts.Canon, null, clock));
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(nullArg, CanonRules.Default, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(CanonFacts.Canon, nullArg, clock); });
             Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { new WitnessRule(), new WitnessRule() }, clock));
-            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { null }, clock));
+            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { NullArgument.Of<ICanonRule>() }, clock));
         }
 
         [Fact]
         public void Decide_NullQuery_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => CanonKit.Reasoner().Decide(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<ArgumentNullException>(() => { CanonKit.Reasoner().Decide(nullArg); });
         }
 
         [Fact]

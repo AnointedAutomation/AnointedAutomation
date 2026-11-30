@@ -57,8 +57,11 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Proposition_ThrowsOnNullOrEmptyName()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentException>(
-                () => new Proposition(null, "d", Testability.EmpiricallyTestable));
+                () => new Proposition(nullArg, "d", Testability.EmpiricallyTestable));
             Assert.Throws<System.ArgumentException>(
                 () => new Proposition("", "d", Testability.EmpiricallyTestable));
         }
@@ -66,8 +69,11 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Proposition_ThrowsOnNullDescription()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentNullException>(
-                () => new Proposition("Creator", null, Testability.BeyondObservation));
+                () => new Proposition("Creator", nullArg, Testability.BeyondObservation));
         }
     }
 }

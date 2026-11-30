@@ -123,7 +123,7 @@ namespace AnointedAutomation.Concepts.Tests.Sins
             Assert.Equal(SinCatalog.All.Count(e => !e.IsOmitted), categorized);
             foreach (Sin s in Enum.GetValues<Sin>())
             {
-                Assert.All(SinCatalog.UnderCoarseSin(s), e => Assert.Equal(s, e.CoarseSin.Value));
+                Assert.All(SinCatalog.UnderCoarseSin(s), e => Assert.Equal<Sin?>(s, e.CoarseSin));
             }
 
             Assert.Contains(SinCatalog.Get(SinId.Adultery), SinCatalog.UnderCoarseSin(Sin.SexualImmorality));
@@ -147,7 +147,7 @@ namespace AnointedAutomation.Concepts.Tests.Sins
             Assert.Equal(hasCoarse, e.CoarseSin.HasValue);
             if (hasCoarse)
             {
-                Assert.Equal(coarse, e.CoarseSin.Value);
+                Assert.Equal<Sin?>(coarse, e.CoarseSin);
             }
         }
 
@@ -211,8 +211,11 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         [Fact]
         public void ConsequenceRegistry_RejectsNullOmittedAndZero()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             var registry = new SinConsequenceRegistry<List<SinId>>();
-            Assert.Throws<ArgumentNullException>(() => registry.Register(SinId.Adultery, null));
+            Assert.Throws<ArgumentNullException>(() => { registry.Register(SinId.Adultery, nullArg); });
             Assert.Throws<ArgumentException>(() => registry.Register(SinId.Omitted367, new Recorder()));
             Assert.Throws<KeyNotFoundException>(() => registry.Register(default, new Recorder()));
             Assert.Throws<KeyNotFoundException>(() => registry.Apply(default, new List<SinId>()));

@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(types.Count, Creed.MoralConcepts().Count);
             foreach (System.Type type in types)
             {
-                MoralConcept concept = (MoralConcept)System.Activator.CreateInstance(type);
+                MoralConcept concept = ConceptInstances.Create<MoralConcept>(type);
                 Assert.Contains("\"name\": \"" + concept.Name + "\"", json);
                 Assert.Contains("\"scripture\": \"" + concept.Scripture + "\"", json);
             }
@@ -49,7 +49,7 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Equal(types.Count, Creed.Attributes().Count);
             foreach (System.Type type in types)
             {
-                DivineAttribute attribute = (DivineAttribute)System.Activator.CreateInstance(type);
+                DivineAttribute attribute = ConceptInstances.Create<DivineAttribute>(type);
                 Assert.Contains("\"" + attribute.Name + "\"", json);
                 Assert.Contains(attribute.Name, prompt);
             }
@@ -100,10 +100,13 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void KindOf_ClassifiesConcepts()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal("virtue", Creed.KindOf(new Compassion()));
             Assert.Equal("sin", Creed.KindOf(new Idolatry()));
             Assert.Equal("mystery", Creed.KindOf(new Incarnation()));
-            Assert.Throws<System.ArgumentNullException>(() => Creed.KindOf(null));
+            Assert.Throws<System.ArgumentNullException>(() => { Creed.KindOf(nullArg); });
         }
 
         [Fact]

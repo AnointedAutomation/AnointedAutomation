@@ -79,6 +79,10 @@ policy must allow only the owner's `Reviewer` (there is no default policy).
 
 This adapter logs only through [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging) (`LogMessage`). `new AnthropicLanguageModel(handler, options)` no longer takes an `ILogger<AnthropicLanguageModel>`, `AddAnthropicLanguageModel` no longer needs a logger registration, and the package no longer references `Microsoft.Extensions.Logging.Abstractions`. Retries log at Warning, a failed call at Error, a rejected key or invalid configuration at Critical, each with the model, attempt and request id and never the API key. Route them by subscribing to `LogMessage.LogAdded`.
 
+## Nullable reference types (3.0.0, breaking)
+
+Compiled with nullable reference types enabled (nullable was disabled before), against AnointedAutomation.Concepts 4.0.0. `AnthropicLanguageModelOptions.ApiKey` and `Model` are `string?` until configuration binds them; check `IsValid` or call `ThrowIfInvalid()` before reading them. `AnthropicConfigurationException` takes an `Exception? inner`.
+
 ## License
 
 MIT. Copyright © Anointed Automation Corporation. Stewarded by Alexander Fields.

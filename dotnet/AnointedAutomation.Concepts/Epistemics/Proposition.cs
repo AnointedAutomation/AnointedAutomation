@@ -91,9 +91,9 @@ namespace AnointedAutomation.Concepts.Epistemics
         /// </summary>
         /// <param name="obj">The object to compare with.</param>
         /// <returns>True when <paramref name="obj"/> is a proposition with the same name.</returns>
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
-            Proposition other = obj as Proposition;
+            Proposition? other = obj as Proposition;
             if (other == null)
             {
                 return false;

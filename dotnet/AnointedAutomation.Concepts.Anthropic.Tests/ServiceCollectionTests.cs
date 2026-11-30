@@ -10,14 +10,14 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 {
     public class ServiceCollectionTests
     {
-        private static IConfigurationSection Section(Dictionary<string, string> values)
+        private static IConfigurationSection Section(Dictionary<string, string?> values)
         {
             return new ConfigurationBuilder().AddInMemoryCollection(values).Build().GetSection("Anthropic");
         }
 
-        private static Dictionary<string, string> Complete()
+        private static Dictionary<string, string?> Complete()
         {
-            return new Dictionary<string, string>
+            return new Dictionary<string, string?>
             {
                 ["Anthropic:ApiKey"] = TestKit.ApiKey,
                 ["Anthropic:Model"] = TestKit.ModelId,
@@ -46,7 +46,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         public void AddAnthropicLanguageModel_FailsFast_WhenTheSectionIsMissing()
         {
             AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(
-                () => new ServiceCollection().AddAnthropicLanguageModel(Section(new Dictionary<string, string>())));
+                () => new ServiceCollection().AddAnthropicLanguageModel(Section(new Dictionary<string, string?>())));
 
             Assert.Contains("Anthropic", failed.Message, System.StringComparison.Ordinal);
         }
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public void AddAnthropicLanguageModel_FailsFast_WhenTheKeyIsMissing()
         {
-            Dictionary<string, string> values = Complete();
+            Dictionary<string, string?> values = Complete();
             values.Remove("Anthropic:ApiKey");
 
             AnthropicConfigurationException failed = Assert.Throws<AnthropicConfigurationException>(

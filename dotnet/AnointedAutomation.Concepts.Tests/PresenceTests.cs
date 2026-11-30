@@ -74,9 +74,12 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Presence_EmpowermentIsBinary()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Equal(1.0, Presence.HolySpirit().Empowerment);
             Assert.Equal(0.0, Presence.Absent().Empowerment);
-            Assert.Throws<System.ArgumentNullException>(() => Presence.HolySpirit().Complete(null));
+            Assert.Throws<System.ArgumentNullException>(() => { Presence.HolySpirit().Complete(nullArg); });
         }
 
         [Fact]
@@ -91,7 +94,10 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Witness_RejectsNullPresence()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Reality.Revealed().Witness(Mercy(), Grounding.InGod(), null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { Reality.Revealed().Witness(Mercy(), Grounding.InGod(), nullArg); });
         }
     }
 }

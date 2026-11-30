@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
 // Stewarded by Alexander Fields
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace AnointedAutomation.Concepts.Anthropic
 {
@@ -19,12 +20,12 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// <summary>
         /// The Anthropic API key. Required. Never logged.
         /// </summary>
-        public string ApiKey { get; set; }
+        public string? ApiKey { get; set; }
 
         /// <summary>
         /// The Claude model id, for example "claude-opus-5-5". Required.
         /// </summary>
-        public string Model { get; set; }
+        public string? Model { get; set; }
 
         /// <summary>
         /// The most tokens one reply may use. Required, above zero.
@@ -45,6 +46,18 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// The first backoff delay in milliseconds; it doubles on each retry. Required, above zero.
         /// </summary>
         public int RetryBaseDelayMilliseconds { get; set; }
+
+        /// <summary>
+        /// Gets whether every setting is present and valid, so <see cref="ApiKey"/> and <see cref="Model"/> are set.
+        /// </summary>
+        [MemberNotNullWhen(true, nameof(ApiKey), nameof(Model))]
+        public bool IsValid
+        {
+            get
+            {
+                return Problems().Count == 0;
+            }
+        }
 
         /// <summary>
         /// Lists every missing or invalid setting. Empty when the options are usable. Never includes the key's value.
@@ -89,12 +102,12 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// <summary>
         /// Throws <see cref="AnthropicConfigurationException"/> naming every problem when the options are not usable.
         /// </summary>
+        [MemberNotNull(nameof(ApiKey), nameof(Model))]
         public void ThrowIfInvalid()
         {
-            IReadOnlyList<string> problems = Problems();
-            if (problems.Count > 0)
+            if (!IsValid)
             {
-                throw new AnthropicConfigurationException("Anthropic language model configuration is invalid: " + string.Join("; ", problems) + ".", null);
+                throw new AnthropicConfigurationException("Anthropic language model configuration is invalid: " + string.Join("; ", Problems()) + ".", null);
             }
         }
     }

@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         public static ConceptRef Of(MoralConcept concept)
         {
             ReasoningGuard.NotNull(concept, nameof(concept));
-            CataloguedSin sin = concept as CataloguedSin;
+            CataloguedSin? sin = concept as CataloguedSin;
             if (sin != null)
             {
                 return Of(sin.Entry.Id);

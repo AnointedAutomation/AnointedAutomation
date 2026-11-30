@@ -34,7 +34,10 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Commit_RequiresAReason()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Bond().Commit(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { new Bond().Commit(nullArg); });
             Assert.Throws<System.ArgumentNullException>(() => new Bond().ShareWith(""));
         }
 

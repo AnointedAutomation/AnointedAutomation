@@ -92,21 +92,27 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Constructor_RequiresEveryDependency()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             var parser = LanguageKit.Parser();
             var model = new LanguageKit.FakeLanguageModel("{}");
             var clock = new CanonKit.FixedClock(CanonKit.Now);
 
-            Assert.Throws<ArgumentNullException>(() => new LanguageReasoner(null, parser, clock));
-            Assert.Throws<ArgumentNullException>(() => new LanguageReasoner(model, null, clock));
-            Assert.Throws<ArgumentNullException>(() => new LanguageReasoner(model, parser, null));
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(nullArg, parser, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, nullArg, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, parser, nullArg); });
         }
 
         [Fact]
         public async Task Ask_NullQuery_Throws()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             var model = new LanguageKit.FakeLanguageModel("{}");
 
-            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model).Ask(null, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model).Ask(nullArg, CancellationToken.None));
             Assert.Empty(model.Prompts);
         }
 
@@ -144,7 +150,10 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Describe_Null_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => AnswerDescriber.Describe(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<ArgumentNullException>(() => { AnswerDescriber.Describe(nullArg); });
         }
     }
 }

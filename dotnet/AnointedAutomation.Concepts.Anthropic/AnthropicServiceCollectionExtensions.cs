@@ -31,7 +31,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             ArgumentNullException.ThrowIfNull(services);
             ArgumentNullException.ThrowIfNull(section);
 
-            AnthropicLanguageModelOptions options = section.Get<AnthropicLanguageModelOptions>();
+            AnthropicLanguageModelOptions? options = section.Get<AnthropicLanguageModelOptions>();
             if (options == null)
             {
                 throw new AnthropicConfigurationException("Configuration section '" + section.Path + "' is missing or empty; ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts and RetryBaseDelayMilliseconds are required.", null);

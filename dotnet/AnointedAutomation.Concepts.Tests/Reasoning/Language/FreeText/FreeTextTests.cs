@@ -34,9 +34,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language.FreeText
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public void Question_BlankText_Throws(string text)
+        public void Question_BlankText_Throws(string? text)
         {
-            Assert.ThrowsAny<ArgumentException>(() => new FreeTextQuestion(text, AskMode.BibleAnswer));
+            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
+            dynamic? blank = text;
+            Assert.ThrowsAny<ArgumentException>(() => new FreeTextQuestion(blank, AskMode.BibleAnswer));
         }
 
         [Fact]

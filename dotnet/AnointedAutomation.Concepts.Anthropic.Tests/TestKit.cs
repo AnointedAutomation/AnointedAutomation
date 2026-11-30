@@ -53,12 +53,12 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
                 type = "message",
                 role = "assistant",
                 model = ModelId,
-                content = new object[] { new { type = "text", text, citations = (object)null } },
+                content = new object[] { new { type = "text", text, citations = (object?)null } },
                 stop_reason = "end_turn",
-                stop_sequence = (string)null,
-                stop_details = (object)null,
-                container = (object)null,
-                usage = new { input_tokens = 812, output_tokens = 164, cache_creation_input_tokens = 0, cache_read_input_tokens = 0, server_tool_use = (object)null, service_tier = "standard" },
+                stop_sequence = (string?)null,
+                stop_details = (object?)null,
+                container = (object?)null,
+                usage = new { input_tokens = 812, output_tokens = 164, cache_creation_input_tokens = 0, cache_read_input_tokens = 0, server_tool_use = (object?)null, service_tier = "standard" },
             });
             return Json(HttpStatusCode.OK, body);
         }
@@ -120,7 +120,8 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Requests.Add(request);
-            Bodies.Add(await request.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+            HttpContent content = request.Content ?? throw new InvalidOperationException("The adapter sent a request without a body.");
+            Bodies.Add(await content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
             if (responses.Count == 0)
             {
                 throw new InvalidOperationException("No recorded response left: the adapter made an unexpected call.");

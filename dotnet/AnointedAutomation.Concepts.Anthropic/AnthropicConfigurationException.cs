@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Anthropic
         /// </summary>
         /// <param name="message">What is wrong, without any secret value.</param>
         /// <param name="inner">The SDK error that revealed it, or null for a local validation failure.</param>
-        public AnthropicConfigurationException(string message, Exception inner)
+        public AnthropicConfigurationException(string message, Exception? inner)
             : base(message, inner)
         {
         }

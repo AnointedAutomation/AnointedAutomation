@@ -70,12 +70,14 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        public void Proof_RejectsMissingSymbolicForm(string symbolic)
+        public void Proof_RejectsMissingSymbolicForm(string? symbolic)
         {
+            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
+            dynamic? blank = symbolic;
             Assert.Throws<System.ArgumentException>(() => new Proof(
                 "Test",
                 "plain",
-                symbolic,
+                blank,
                 SingleEntryGlossary(),
                 new List<ProofStep>(),
                 "so"));
@@ -84,12 +86,15 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Proof_RejectsNullSteps()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentNullException>(() => new Proof(
                 "Test",
                 "plain",
                 "∃",
                 SingleEntryGlossary(),
-                null,
+                nullArg,
                 "so"));
         }
 

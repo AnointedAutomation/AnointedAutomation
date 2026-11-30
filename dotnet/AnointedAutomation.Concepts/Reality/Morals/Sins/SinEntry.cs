@@ -89,6 +89,16 @@ namespace AnointedAutomation.Concepts
         /// <summary>Category; null only for an omitted placeholder.</summary>
         public SinCategory? Category { get; }
 
+        /// <summary>The category of a witnessable (non-omitted) entry.</summary>
+        /// <exception cref="InvalidOperationException">Thrown for an omitted placeholder, which has no category.</exception>
+        public SinCategory RequiredCategory
+        {
+            get
+            {
+                return Category ?? throw new InvalidOperationException("Sin " + Id + " is an omitted placeholder and has no category.");
+            }
+        }
+
         /// <summary>The coarse moderation sin it falls under, or null when none fits.</summary>
         public Sin? CoarseSin { get; }
 

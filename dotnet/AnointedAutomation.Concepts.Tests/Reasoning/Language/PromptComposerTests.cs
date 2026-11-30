@@ -58,7 +58,10 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Compose_NullQuery_Throws()
         {
-            Assert.Throws<System.ArgumentNullException>(() => PromptComposer.Compose(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { PromptComposer.Compose(nullArg); });
         }
     }
 }

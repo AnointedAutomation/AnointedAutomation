@@ -45,7 +45,7 @@ namespace AnointedAutomation.Concepts
         /// <summary>
         /// Gets or sets a human-readable description of the situation.
         /// </summary>
-        public string Description
+        public string? Description
         {
             get; set;
         }

@@ -35,7 +35,7 @@ namespace AnointedAutomation.Concepts
             }
 
             Entry = entry;
-            GroundingVice = entry.CoarseSin.HasValue ? ViceFor(entry.CoarseSin.Value) : ViceFor(entry.Category.Value);
+            GroundingVice = entry.CoarseSin.HasValue ? ViceFor(entry.CoarseSin.Value) : ViceFor(entry.RequiredCategory);
         }
 
         /// <summary>The catalog entry.</summary>

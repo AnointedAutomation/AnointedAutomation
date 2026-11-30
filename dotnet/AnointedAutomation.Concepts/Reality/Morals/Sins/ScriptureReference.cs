@@ -114,7 +114,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="obj">The other object.</param>
         /// <returns>True when it is an equal reference.</returns>
-        public override bool Equals(object obj) => obj != null && obj.GetType() == typeof(ScriptureReference) && Equals((ScriptureReference)obj);
+        public override bool Equals(object? obj) => obj != null && obj.GetType() == typeof(ScriptureReference) && Equals((ScriptureReference)obj);
 
         /// <summary>
         /// Hash code over every part.

@@ -94,15 +94,18 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void FoundationalClaim_ThrowsOnNullArguments()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentException>(() => new FoundationalClaim(
-                null, "s", LawDomain.IntraUniverse,
+                nullArg, "s", LawDomain.IntraUniverse,
                 new List<Proposition> { Causality() }, new List<Proposition>(), 0.5));
             Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
                 "Causality", "s", LawDomain.IntraUniverse,
-                null, new List<Proposition>(), 0.5));
+                nullArg, new List<Proposition>(), 0.5));
             Assert.Throws<System.ArgumentNullException>(() => new FoundationalClaim(
                 "Causality", "s", LawDomain.IntraUniverse,
-                new List<Proposition> { Causality() }, null, 0.5));
+                new List<Proposition> { Causality() }, nullArg, 0.5));
         }
     }
 }

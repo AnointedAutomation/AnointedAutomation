@@ -103,7 +103,10 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Constructor_RejectsNullReality()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Trinity(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { new Trinity(nullArg); });
         }
     }
 }

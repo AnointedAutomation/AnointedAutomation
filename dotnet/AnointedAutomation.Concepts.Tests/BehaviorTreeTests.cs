@@ -130,19 +130,22 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Condition_And_WithNullCondition_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).And((Condition)null));
+            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).And(NullArgument.Of<Condition>()));
         }
 
         [Fact]
         public void Condition_Or_WithNullCondition_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).Or((Condition)null));
+            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).Or(NullArgument.Of<Condition>()));
         }
 
         [Fact]
         public void Condition_StaticNot_WithNull_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.Not(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { Condition.Not(nullArg); });
         }
 
         [Fact]
@@ -208,19 +211,28 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Condition_WithNullPredicate_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Condition(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { new Condition(nullArg); });
         }
 
         [Fact]
         public void Deed_WithNullAction_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Deed(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { new Deed(nullArg); });
         }
 
         [Fact]
         public void Condition_For_WithNullCircumstance_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.For(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { Condition.For(nullArg); });
         }
 
         [Fact]

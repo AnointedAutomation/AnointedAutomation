@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts.Reasoning
             ReasoningGuard.NotNull(query, nameof(query));
             ReasoningGuard.NotNull(facts, nameof(facts));
             Assertion asked = query.Assertion;
-            if (!asked.Object.Equals(CanonFacts.RevealedCharacter) || !facts.TryGetConcept(asked.Subject, out MoralConcept concept))
+            if (!asked.Object.Equals(CanonFacts.RevealedCharacter) || !facts.TryGetConcept(asked.Subject, out MoralConcept? concept))
             {
                 return CanonProof.Unknown(out steps, out grounds);
             }

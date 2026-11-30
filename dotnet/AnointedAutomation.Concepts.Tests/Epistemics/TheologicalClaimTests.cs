@@ -51,14 +51,17 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void TheologicalClaim_ThrowsOnNullArguments()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentException>(() => new TheologicalClaim(
-                null, "src", 0.5, new List<Proposition> { CreatedUniverse() }, new List<Proposition>()));
+                nullArg, "src", 0.5, new List<Proposition> { CreatedUniverse() }, new List<Proposition>()));
             Assert.Throws<System.ArgumentException>(() => new TheologicalClaim(
-                "s", null, 0.5, new List<Proposition> { CreatedUniverse() }, new List<Proposition>()));
+                "s", nullArg, 0.5, new List<Proposition> { CreatedUniverse() }, new List<Proposition>()));
             Assert.Throws<System.ArgumentNullException>(() => new TheologicalClaim(
-                "s", "src", 0.5, null, new List<Proposition>()));
+                "s", "src", 0.5, nullArg, new List<Proposition>()));
             Assert.Throws<System.ArgumentNullException>(() => new TheologicalClaim(
-                "s", "src", 0.5, new List<Proposition> { CreatedUniverse() }, null));
+                "s", "src", 0.5, new List<Proposition> { CreatedUniverse() }, nullArg));
         }
     }
 }

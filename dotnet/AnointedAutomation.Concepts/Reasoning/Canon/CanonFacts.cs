@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-12 Jesus is King ✝️
 // Stewarded by Alexander Fields
 
+using System.Diagnostics.CodeAnalysis;
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -58,7 +59,7 @@ namespace AnointedAutomation.Concepts.Reasoning
             foreach (CanonFact fact in facts)
             {
                 ReasoningGuard.NotNull(fact, nameof(facts));
-                if (!merged.TryGetValue(fact.Assertion, out List<ScriptureReference> references))
+                if (!merged.TryGetValue(fact.Assertion, out List<ScriptureReference>? references))
                 {
                     references = new List<ScriptureReference>();
                     merged.Add(fact.Assertion, references);
@@ -83,7 +84,7 @@ namespace AnointedAutomation.Concepts.Reasoning
                 all.Add(fact);
                 byAssertion.Add(assertion, fact);
                 (ConceptRef, RelationKind) key = (assertion.Subject, assertion.Relation);
-                if (!grouped.TryGetValue(key, out List<CanonFact> list))
+                if (!grouped.TryGetValue(key, out List<CanonFact>? list))
                 {
                     list = new List<CanonFact>();
                     grouped.Add(key, list);
@@ -158,7 +159,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         public IReadOnlyList<CanonFact> About(ConceptRef subject, RelationKind relation)
         {
             ReasoningGuard.NotNull(subject, nameof(subject));
-            return bySubject.TryGetValue((subject, relation), out IReadOnlyList<CanonFact> found) ? found : NoFacts;
+            return bySubject.TryGetValue((subject, relation), out IReadOnlyList<CanonFact>? found) ? found : NoFacts;
         }
 
         /// <summary>
@@ -167,7 +168,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <param name="assertion">The assertion.</param>
         /// <param name="fact">The fact, when found.</param>
         /// <returns>True when the canon states the assertion.</returns>
-        public bool TryGetFact(Assertion assertion, out CanonFact fact)
+        public bool TryGetFact(Assertion assertion, [NotNullWhen(true)] out CanonFact? fact)
         {
             return byAssertion.TryGetValue(ReasoningGuard.NotNull(assertion, nameof(assertion)), out fact);
         }
@@ -178,7 +179,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <param name="subject">The reference.</param>
         /// <param name="concept">The concept, when found.</param>
         /// <returns>True when the canon knows the concept.</returns>
-        public bool TryGetConcept(ConceptRef subject, out MoralConcept concept)
+        public bool TryGetConcept(ConceptRef subject, [NotNullWhen(true)] out MoralConcept? concept)
         {
             return concepts.TryGetValue(ReasoningGuard.NotNull(subject, nameof(subject)), out concept);
         }
@@ -189,7 +190,7 @@ namespace AnointedAutomation.Concepts.Reasoning
         /// <param name="reference">The reference.</param>
         /// <param name="attribute">The facet, when found.</param>
         /// <returns>True when the reference names a facet.</returns>
-        public bool TryGetAttribute(ConceptRef reference, out DivineAttribute attribute)
+        public bool TryGetAttribute(ConceptRef reference, [NotNullWhen(true)] out DivineAttribute? attribute)
         {
             return attributes.TryGetValue(ReasoningGuard.NotNull(reference, nameof(reference)), out attribute);
         }
@@ -243,7 +244,7 @@ namespace AnointedAutomation.Concepts.Reasoning
                 concepts.Add(subject, sin);
                 ScriptureReference[] grounds = new List<ScriptureReference>(entry.References).ToArray();
                 AddGrounding(facts, subject, grounds);
-                facts.Add(new CanonFact(new Assertion(subject, RelationKind.InCategory, Category(entry.Category.Value)), grounds));
+                facts.Add(new CanonFact(new Assertion(subject, RelationKind.InCategory, Category(entry.RequiredCategory)), grounds));
                 if (entry.CoarseSin.HasValue)
                 {
                     facts.Add(new CanonFact(new Assertion(subject, RelationKind.IsInstanceOf, CoarseSin(entry.CoarseSin.Value)), grounds));
@@ -329,7 +330,13 @@ namespace AnointedAutomation.Concepts.Reasoning
             List<MoralConcept> concepts = new List<MoralConcept>(types.Count);
             foreach (Type type in types)
             {
-                concepts.Add((MoralConcept)Activator.CreateInstance(type));
+                MoralConcept? created = (MoralConcept?)Activator.CreateInstance(type);
+                if (created == null)
+                {
+                    throw new InvalidOperationException("Activator returned no instance for " + type.FullName + ".");
+                }
+
+                concepts.Add(created);
             }
 
             return concepts;

@@ -76,23 +76,32 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void With_WithNullCircumstance_ThrowsArgumentNullException()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Situation situation = new Situation();
 
-            Assert.Throws<System.ArgumentNullException>(() => situation.With(null));
+            Assert.Throws<System.ArgumentNullException>(() => { situation.With(nullArg); });
         }
 
         [Fact]
         public void Has_WithNullCircumstance_ThrowsArgumentNullException()
         {
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
             Situation situation = new Situation();
 
-            Assert.Throws<System.ArgumentNullException>(() => situation.Has(null));
+            Assert.Throws<System.ArgumentNullException>(() => { situation.Has(nullArg); });
         }
 
         [Fact]
         public void Circumstance_WithNullName_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Circumstance(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { new Circumstance(nullArg); });
         }
 
         [Fact]

@@ -230,7 +230,10 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Examine_ThrowsOnNullClaim()
         {
-            Assert.Throws<System.ArgumentNullException>(() => NewLedger().Examine(null));
+            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
+            // carries it to the call without a null literal.
+            dynamic? nullArg = null;
+            Assert.Throws<System.ArgumentNullException>(() => { NewLedger().Examine(nullArg); });
         }
     }
 }

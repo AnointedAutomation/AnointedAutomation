@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="lover">The one who loves.</param>
         /// <param name="beloved">The one (or thing) who is loved.</param>
-        public SacrificialLove(string lover, string beloved) : base(lover, beloved)
+        public SacrificialLove(string? lover, string? beloved) : base(lover, beloved)
         {
         }
 
