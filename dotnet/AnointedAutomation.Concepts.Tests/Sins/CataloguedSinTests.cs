@@ -75,13 +75,10 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         [Fact]
         public void Concept_RejectsOmittedNullAndZero()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Assert.Throws<KeyNotFoundException>(() => SinCatalog.Concept(SinId.Omitted367));
             Assert.Throws<KeyNotFoundException>(() => SinCatalog.Concept(default));
             Assert.Throws<ArgumentException>(() => new CataloguedSin(SinCatalog.Get(SinId.Omitted367)));
-            Assert.Throws<ArgumentNullException>(() => { new CataloguedSin(nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { new CataloguedSin(NullArgument.Of<SinEntry>()); });
         }
     }
 }

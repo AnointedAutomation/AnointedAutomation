@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Xunit;
 
@@ -58,10 +59,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Compose_NullQuery_Throws()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Throws<System.ArgumentNullException>(() => { PromptComposer.Compose(nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { PromptComposer.Compose(NullArgument.Of<Query>()); });
         }
     }
 }

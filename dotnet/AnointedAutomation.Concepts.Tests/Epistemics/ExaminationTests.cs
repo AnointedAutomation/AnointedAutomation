@@ -76,13 +76,10 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Examination_ThrowsOnNullArguments()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentNullException>(() => new Examination(
-                nullArg, Verdict.Consistent, 0.8, new List<DerivationStep>()));
+                NullArgument.Of<TheologicalClaim>(), Verdict.Consistent, 0.8, new List<DerivationStep>()));
             Assert.Throws<System.ArgumentNullException>(() => new Examination(
-                AnyClaim(), Verdict.Consistent, 0.8, nullArg));
+                AnyClaim(), Verdict.Consistent, 0.8, NullArgument.Of<IReadOnlyList<DerivationStep>>()));
         }
     }
 }

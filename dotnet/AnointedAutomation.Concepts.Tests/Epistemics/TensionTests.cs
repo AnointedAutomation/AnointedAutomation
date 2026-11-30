@@ -34,17 +34,14 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Tension_ThrowsOnNullArguments()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Proposition created = new Proposition(
                 "CreatedUniverse", "d", Testability.BeyondObservation);
             TheologicalClaim claim = new TheologicalClaim(
                 "s", "src", 0.5, new List<Proposition> { created }, new List<Proposition>());
 
-            Assert.Throws<System.ArgumentNullException>(() => { new Tension(nullArg, claim, created); });
-            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, nullArg, created); });
-            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, claim, nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(NullArgument.Of<TheologicalClaim>(), claim, created); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, NullArgument.Of<TheologicalClaim>(), created); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, claim, NullArgument.Of<Proposition>()); });
         }
     }
 }

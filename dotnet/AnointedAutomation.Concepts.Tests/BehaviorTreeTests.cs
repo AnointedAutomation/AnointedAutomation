@@ -142,10 +142,7 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Condition_StaticNot_WithNull_ThrowsArgumentNullException()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Throws<System.ArgumentNullException>(() => { Condition.Not(nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { Condition.Not(NullArgument.Of<Condition>()); });
         }
 
         [Fact]
@@ -211,28 +208,19 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Condition_WithNullPredicate_ThrowsArgumentNullException()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Throws<System.ArgumentNullException>(() => { new Condition(nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Condition(NullArgument.Of<System.<Situation, bool>>()); });
         }
 
         [Fact]
         public void Deed_WithNullAction_ThrowsArgumentNullException()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Throws<System.ArgumentNullException>(() => { new Deed(nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Deed(NullArgument.Of<LoveAction>()); });
         }
 
         [Fact]
         public void Condition_For_WithNullCircumstance_ThrowsArgumentNullException()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Throws<System.ArgumentNullException>(() => { Condition.For(nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { Condition.For(NullArgument.Of<Circumstance>()); });
         }
 
         [Fact]

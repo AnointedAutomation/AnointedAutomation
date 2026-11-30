@@ -60,11 +60,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         [Fact]
         public void ConceptRef_RejectsMissingParts()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentException>(() => new ConceptRef(" ", "id"));
-            Assert.Throws<System.ArgumentException>(() => { new ConceptRef("kind", nullArg); });
+            Assert.Throws<System.ArgumentException>(() => { new ConceptRef("kind", NullArgument.Of<string>()); });
             Assert.Throws<System.ArgumentNullException>(() => ConceptRef.Of(NullArgument.Of<MoralConcept>()));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => ConceptRef.Of((SinId)999999));
         }
@@ -72,13 +69,10 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         [Fact]
         public void Assertion_RequiresSubjectRelationAndObject()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             ConceptRef sin = ConceptRef.Of(SinId.Abortion);
 
-            Assert.Throws<System.ArgumentNullException>(() => { new Assertion(nullArg, RelationKind.Violates, sin); });
-            Assert.Throws<System.ArgumentNullException>(() => { new Assertion(sin, RelationKind.Violates, nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Assertion(NullArgument.Of<ConceptRef>(), RelationKind.Violates, sin); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Assertion(sin, RelationKind.Violates, NullArgument.Of<ConceptRef>()); });
             Assert.Throws<System.ArgumentOutOfRangeException>(() => new Assertion(sin, RelationKind.None, sin));
             Assert.Throws<System.ArgumentOutOfRangeException>(() => new Assertion(sin, (RelationKind)42, sin));
             Assert.Equal(AbortionViolatesJustice(), AbortionViolatesJustice());
@@ -87,42 +81,33 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         [Fact]
         public void Query_RequiresAssertionAndContext_AndCopiesContext()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             List<Circumstance> context = new List<Circumstance> { new Circumstance("Duress") };
             Query query = new Query(AbortionViolatesJustice(), context);
             context.Add(new Circumstance("Ignorance"));
 
             Assert.Single(query.Context);
-            Assert.Throws<System.ArgumentNullException>(() => { new Query(nullArg, new List<Circumstance>()); });
-            Assert.Throws<System.ArgumentNullException>(() => { new Query(AbortionViolatesJustice(), nullArg); });
-            Assert.Throws<System.ArgumentException>(() => new Query(AbortionViolatesJustice(), new List<Circumstance> { nullArg }));
+            Assert.Throws<System.ArgumentNullException>(() => { new Query(NullArgument.Of<Assertion>(), new List<Circumstance>()); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Query(AbortionViolatesJustice(), NullArgument.Of<IReadOnlyList<Circumstance>>()); });
+            Assert.Throws<System.ArgumentException>(() => new Query(AbortionViolatesJustice(), new List<Circumstance> { NullArgument.Of<Circumstance>() }));
         }
 
         [Fact]
         public void Justification_RequiresListsAndExplanation()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             List<ProofStep> steps = new List<ProofStep>();
             List<ScriptureReference> scripture = new List<ScriptureReference>();
             List<Assertion> facts = new List<Assertion>();
 
             Assert.Equal("Why.", new Justification(steps, scripture, facts, "Why.").Explanation);
-            Assert.Throws<System.ArgumentNullException>(() => { new Justification(nullArg, scripture, facts, "Why."); });
-            Assert.Throws<System.ArgumentNullException>(() => { new Justification(steps, nullArg, facts, "Why."); });
-            Assert.Throws<System.ArgumentNullException>(() => { new Justification(steps, scripture, nullArg, "Why."); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Justification(NullArgument.Of<IReadOnlyList<ProofStep>>(), scripture, facts, "Why."); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Justification(steps, NullArgument.Of<IReadOnlyList<ScriptureReference>>(), facts, "Why."); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Justification(steps, scripture, NullArgument.Of<IReadOnlyList<Assertion>>(), "Why."); });
             Assert.Throws<System.ArgumentException>(() => new Justification(steps, scripture, facts, " "));
         }
 
         [Fact]
         public void Provenance_RequiresEveryField()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new Provenance(AnswerSource.Unknown, "m", Now, VerificationStatus.Verified, "r"));
             Assert.Throws<System.ArgumentException>(
@@ -132,20 +117,17 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new Provenance(AnswerSource.Language, "m", Now, VerificationStatus.Unknown, "r"));
             Assert.Throws<System.ArgumentException>(
-                () => new Provenance(AnswerSource.Language, "m", Now, VerificationStatus.Rejected, nullArg));
+                () => new Provenance(AnswerSource.Language, "m", Now, VerificationStatus.Rejected, NullArgument.Of<string>()));
         }
 
         [Fact]
         public void Answer_RequiresEveryField_AndKeepsUnknownAsUnknown()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Answer answer = new Answer(AnyQuery(), TruthValue.Unknown, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance());
 
             Assert.Equal(TruthValue.Unknown, answer.Truth);
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(nullArg, TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
+                () => new Answer(NullArgument.Of<Query>(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new Answer(AnyQuery(), (TruthValue)9, 0.4, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentOutOfRangeException>(
@@ -153,11 +135,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
             Assert.Throws<System.ArgumentOutOfRangeException>(
                 () => new Answer(AnyQuery(), TruthValue.True, double.NaN, new List<ConceptRef>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, nullArg, AnyJustification(), AnyProvenance()));
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, NullArgument.Of<IReadOnlyList<ConceptRef>>(), AnyJustification(), AnyProvenance()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), nullArg, AnyProvenance()));
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), NullArgument.Of<Justification>(), AnyProvenance()));
             Assert.Throws<System.ArgumentNullException>(
-                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), nullArg));
+                () => new Answer(AnyQuery(), TruthValue.True, 0.4, new List<ConceptRef>(), AnyJustification(), NullArgument.Of<Provenance>()));
         }
 
         [Fact]

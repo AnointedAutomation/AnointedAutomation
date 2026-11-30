@@ -100,13 +100,10 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void KindOf_ClassifiesConcepts()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Assert.Equal("virtue", Creed.KindOf(new Compassion()));
             Assert.Equal("sin", Creed.KindOf(new Idolatry()));
             Assert.Equal("mystery", Creed.KindOf(new Incarnation()));
-            Assert.Throws<System.ArgumentNullException>(() => { Creed.KindOf(nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { Creed.KindOf(NullArgument.Of<MoralConcept>()); });
         }
 
         [Fact]

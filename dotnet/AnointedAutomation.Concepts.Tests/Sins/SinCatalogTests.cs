@@ -211,11 +211,8 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         [Fact]
         public void ConsequenceRegistry_RejectsNullOmittedAndZero()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             var registry = new SinConsequenceRegistry<List<SinId>>();
-            Assert.Throws<ArgumentNullException>(() => { registry.Register(SinId.Adultery, nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { registry.Register(SinId.Adultery, NullArgument.Of<ISinConsequence<List<SinId>>>()); });
             Assert.Throws<ArgumentException>(() => registry.Register(SinId.Omitted367, new Recorder()));
             Assert.Throws<KeyNotFoundException>(() => registry.Register(default, new Recorder()));
             Assert.Throws<KeyNotFoundException>(() => registry.Apply(default, new List<SinId>()));

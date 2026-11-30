@@ -95,35 +95,26 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         [Fact]
         public void With_Null_Throws()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Canon.With(nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Canon.With(NullArgument.Of<IEnumerable<CanonFact>>()); });
             Assert.Throws<ArgumentNullException>(() => CanonFacts.Canon.With(new CanonFact[] { NullArgument.Of<CanonFact>() }));
         }
 
         [Fact]
         public void CanonFact_NeedsScripture()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             var assertion = new Assertion(CanonKit.Compassion, RelationKind.Upholds, CanonKit.Love);
             Assert.Throws<ArgumentException>(() => new CanonFact(assertion, new ScriptureReference[0]));
-            Assert.Throws<ArgumentNullException>(() => new CanonFact(nullArg, new[] { new ScriptureReference(BibleBook.Luke, 6, 36, 0) }));
-            Assert.Throws<ArgumentNullException>(() => { new CanonFact(assertion, nullArg); });
+            Assert.Throws<ArgumentNullException>(() => new CanonFact(NullArgument.Of<Assertion>(), new[] { new ScriptureReference(BibleBook.Luke, 6, 36, 0) }));
+            Assert.Throws<ArgumentNullException>(() => { new CanonFact(assertion, NullArgument.Of<IReadOnlyList<ScriptureReference>>()); });
         }
 
         [Fact]
         public void References_ForCategoryAndCoarseSin_UseTheirKinds()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Assert.Equal(new ConceptRef(CanonFacts.CategoryKind, "Speech"), CanonFacts.Category(SinCategory.Speech));
             Assert.Equal(new ConceptRef(CanonFacts.CoarseSinKind, "Murder"), CanonFacts.CoarseSin(AnointedAutomation.Enums.Sin.Murder));
             Assert.Throws<ArgumentOutOfRangeException>(() => CanonFacts.Category((SinCategory)999));
-            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Attribute(nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { CanonFacts.Attribute(NullArgument.Of<DivineAttribute>()); });
         }
 
         [Theory]

@@ -90,13 +90,10 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         [Fact]
         public void Constructor_RejectsNullsAndDuplicateRuleIds()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             var clock = new CanonKit.FixedClock(CanonKit.Now);
-            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(nullArg); });
-            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(nullArg, CanonRules.Default, clock); });
-            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(CanonFacts.Canon, nullArg, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<TimeProvider>()); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<CanonFacts>(), CanonRules.Default, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(CanonFacts.Canon, NullArgument.Of<IReadOnlyList<ICanonRule>>(), clock); });
             Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { new WitnessRule(), new WitnessRule() }, clock));
             Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { NullArgument.Of<ICanonRule>() }, clock));
         }
@@ -104,10 +101,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         [Fact]
         public void Decide_NullQuery_Throws()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
-            Assert.Throws<ArgumentNullException>(() => { CanonKit.Reasoner().Decide(nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { CanonKit.Reasoner().Decide(NullArgument.Of<Query>()); });
         }
 
         [Fact]

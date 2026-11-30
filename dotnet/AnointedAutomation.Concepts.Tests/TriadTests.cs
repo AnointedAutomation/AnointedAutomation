@@ -11,14 +11,11 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Exists_RequiresAllThree()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             object member = new object();
             Assert.True(Triad.Exists(member, member, member));
-            Assert.False(Triad.Exists(nullArg, member, member));
-            Assert.False(Triad.Exists(member, nullArg, member));
-            Assert.False(Triad.Exists(member, member, nullArg));
+            Assert.False(Triad.Exists(NullArgument.Of<object>(), member, member));
+            Assert.False(Triad.Exists(member, NullArgument.Of<object>(), member));
+            Assert.False(Triad.Exists(member, member, NullArgument.Of<object>()));
         }
 
         [Theory]

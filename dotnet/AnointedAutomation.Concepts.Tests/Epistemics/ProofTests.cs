@@ -86,15 +86,12 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Proof_RejectsNullSteps()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             Assert.Throws<System.ArgumentNullException>(() => new Proof(
                 "Test",
                 "plain",
                 "∃",
                 SingleEntryGlossary(),
-                nullArg,
+                NullArgument.Of<IEnumerable<ProofStep>>(),
                 "so"));
         }
 

@@ -98,14 +98,11 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Admit_ThrowsOnNullClaim_AndQueriesThrowOnNull()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             EpistemicLedger ledger = EmptyLedger();
 
-            Assert.Throws<System.ArgumentNullException>(() => { ledger.Admit(nullArg); });
-            Assert.Throws<System.ArgumentNullException>(() => { ledger.ClaimsAbout(nullArg); });
-            Assert.Throws<System.ArgumentException>(() => { ledger.ClaimsFrom(nullArg); });
+            Assert.Throws<System.ArgumentNullException>(() => { ledger.Admit(NullArgument.Of<TheologicalClaim>()); });
+            Assert.Throws<System.ArgumentNullException>(() => { ledger.ClaimsAbout(NullArgument.Of<Proposition>()); });
+            Assert.Throws<System.ArgumentException>(() => { ledger.ClaimsFrom(NullArgument.Of<string>()); });
         }
     }
 }

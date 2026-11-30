@@ -359,19 +359,16 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
         [Fact]
         public void Constructors_RequireEveryDependency()
         {
-            // The null is deliberate: the test proves the non-nullable parameter rejects it. A dynamic local
-            // carries it to the call without a null literal.
-            dynamic? nullArg = null;
             var kit = new Kit();
             var clock = new CanonKit.FixedClock(CanonKit.Now);
 
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(nullArg, kit.Language, kit.Ledger, Alice); });
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), nullArg, kit.Ledger, Alice); });
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, nullArg, Alice); });
-            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, kit.Ledger, nullArg); });
-            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(nullArg, new DenyAllPolicy(), clock); });
-            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, nullArg, clock); });
-            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, new DenyAllPolicy(), nullArg); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(NullArgument.Of<CanonReasoner>(), kit.Language, kit.Ledger, Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), NullArgument.Of<LanguageReasoner>(), kit.Ledger, Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, NullArgument.Of<InterpretationLedger>(), Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, kit.Ledger, NullArgument.Of<OwnerScope>()); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(NullArgument.Of<IInterpretationStore>(), new DenyAllPolicy(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, NullArgument.Of<IPromotionPolicy>(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, new DenyAllPolicy(), NullArgument.Of<TimeProvider>()); });
             Assert.Throws<ArgumentException>(() => new OwnerScope(" "));
             Assert.Throws<ArgumentException>(() => new Reviewer(""));
         }
