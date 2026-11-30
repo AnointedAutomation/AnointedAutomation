@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Ported from tantivy src/collector/top_score_collector.rs (TopNComputer) and Apache Lucene
 // lucene/core/src/java/org/apache/lucene/util/PriorityQueue.java with HitQueue.java. Translated from Rust and
 // Java to C#: a bounded binary heap whose root is the worst kept item.

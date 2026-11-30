@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-28 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited 2026-11-28: host-pushed allowed sets and mutes live in the room until a host revoke or per-user expiry (330 s
 // after the later of the user's last push and last disconnect). A room is evicted once it has no members and no host state.
 using System;

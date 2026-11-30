@@ -1,20 +1,15 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- net10.0 runs everywhere (Linux CI included). net48 is added on Windows, where .NET Framework can run it. -->
   <PropertyGroup>
-    <TargetFrameworks>net10.0</TargetFrameworks>
-    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('Windows'))">net10.0;net48</TargetFrameworks>
+    <!-- The library under test targets .NET Framework 4.7.2 and uses the .NET Framework-only OWIN, MVC 5 and System.Web packages,
+         so the tests run on the same runtime (net48). The reference assemblies let it build off Windows; running it needs Windows. -->
+    <TargetFramework>net48</TargetFramework>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
-    <!-- The package targets .NET Framework 4.7.2; on net10.0 it is consumed through the compatibility shim. -->
-    <!-- MSB3277: net10.0 sees both the shared-framework System.Text.Json and the package copy the net472 library was built against. -->
-    <NoWarn>$(NoWarn);NU1701;NU1702;MSB3277</NoWarn>
-    <!-- Keep the package's own System.Text.Json (assembly 10.0.0.13) instead of pruning it to the shared framework copy. -->
-    <RestoreEnablePackagePruning>false</RestoreEnablePackagePruning>
     <!-- .NET Framework: emit assembly binding redirects into the test .dll.config, exactly as a consuming web app needs in Web.config. -->
     <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects>
     <GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
@@ -34,7 +29,7 @@
     </PackageReference>
   </ItemGroup>
 
-  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+  <ItemGroup>
     <Reference Include="System.Net.Http" />
   </ItemGroup>
 
