@@ -79,6 +79,49 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Equal(0, middleware.GetAttemptCount(Ip));
         }
 
+        [Theory]
+        [InlineData(StatusCodes.Status401Unauthorized)]
+        [InlineData(StatusCodes.Status403Forbidden)]
+        public async Task TrustedCaller_RefusedRequestsAreNotCountedOrBanned(int status)
+        {
+            IServiceProvider services = Services(context => Task.FromResult<string?>("partner-42"));
+            InvalidEndpointTrackerMiddleware middleware = Tracker(status, () => { });
+            for (int i = 0; i < 30; i++)
+            {
+                await middleware.InvokeAsync(NewContext("/api/secure/" + i, services));
+            }
+            Assert.False(IPBlacklist.IsIPBlocked(Ip));
+            Assert.Equal(0, middleware.GetAttemptCount(Ip));
+        }
+
+        [Theory]
+        [InlineData(StatusCodes.Status401Unauthorized)]
+        [InlineData(StatusCodes.Status403Forbidden)]
+        public async Task UntrustedCaller_RefusedRequestsStillCountAndBan(int status)
+        {
+            IServiceProvider services = Services(context => Task.FromResult<string?>(null));
+            InvalidEndpointTrackerMiddleware middleware = Tracker(status, () => { });
+            await middleware.InvokeAsync(NewContext("/api/secure/first", services));
+            Assert.Equal(1, middleware.GetAttemptCount(Ip));
+            for (int i = 0; i < 10; i++)
+            {
+                await middleware.InvokeAsync(NewContext("/api/secure/" + i, services));
+            }
+            Assert.True(IPBlacklist.IsIPBlocked(Ip));
+        }
+
+        [Theory]
+        [InlineData(StatusCodes.Status401Unauthorized)]
+        [InlineData(StatusCodes.Status403Forbidden)]
+        public async Task ThrowingHook_RefusedRequestFailsClosedAndLogsError(int status)
+        {
+            IServiceProvider services = Services(context => throw new InvalidOperationException("auth down"));
+            InvalidEndpointTrackerMiddleware middleware = Tracker(status, () => { });
+            await middleware.InvokeAsync(NewContext("/api/secure", services));
+            Assert.Equal(1, middleware.GetAttemptCount(Ip));
+            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Error && l.exceptionType != null && l.exceptionType.Contains("InvalidOperationException"));
+        }
+
         [Fact]
         public async Task NoHookRegistered_404sStillBan()
         {
