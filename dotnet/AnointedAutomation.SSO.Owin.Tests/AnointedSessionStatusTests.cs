@@ -192,8 +192,8 @@ namespace AnointedAutomation.SSO.Owin.Tests
 
             IReadOnlyList<LogMessage> warnings = logger.OfLevel(MessageType.Warning);
             Assert.Equal(2, warnings.Count);
-            Assert.Contains("0 similar failure(s)", warnings[0].message);
-            Assert.Contains("2 similar failure(s)", warnings[1].message);
+            Assert.Contains("0 similar failure(s)", warnings[0].Message);
+            Assert.Contains("2 similar failure(s)", warnings[1].Message);
             Assert.Equal(2, logger.OfLevel(MessageType.Debug).Count);
         }
 

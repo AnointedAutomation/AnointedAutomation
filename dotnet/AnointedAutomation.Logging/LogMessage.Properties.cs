@@ -36,7 +36,7 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Returns a logger whose messages carry <c>typeof(T).FullName</c> as their <see cref="category"/> instead of
+        /// Returns a logger whose messages carry <c>typeof(T).FullName</c> as their <see cref="Category"/> instead of
         /// the caller file name (useful for partial classes, nested types and shared helpers).
         /// <code>private static readonly LogSource Log = LogMessage.For&lt;OrderService&gt;();</code>
         /// </summary>
@@ -53,7 +53,7 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Returns a logger whose messages carry <paramref name="category"/> as their <see cref="category"/>.
+        /// Returns a logger whose messages carry <paramref name="category"/> as their <see cref="Category"/>.
         /// </summary>
         /// <param name="category">The category; must not be null or empty.</param>
         /// <returns>A category-bound logger.</returns>
@@ -83,19 +83,19 @@ namespace AnointedAutomation.Optimization.Logging
             LogMessage log = new LogMessage
             {
                 timeStamp = DateTime.UtcNow,
-                messageSource = MessageSourceSetter,
-                localOperationName = operationName,
+                MessageSource = MessageSourceSetter,
+                LocalOperationName = operationName,
                 messageType = messageType,
-                category = category,
+                Category = category,
             };
             if (exception == null)
             {
-                log.message = message;
+                log.Message = message;
             }
             else
             {
-                log.message = message + Environment.NewLine + exception.ToString();
-                log.exceptionType = exception.GetType().FullName;
+                log.Message = message + Environment.NewLine + exception.ToString();
+                log.ExceptionType = exception.GetType().FullName;
             }
             ApplyProperties(log, callProperties);
             RaiseLogAdded(log);
@@ -117,7 +117,7 @@ namespace AnointedAutomation.Optimization.Logging
 
         /// <summary>
         /// Merges the active scopes (outermost first) and the call-site properties (last, so they win) into
-        /// <see cref="structuredProperties"/> and <see cref="properties"/>. Leaves both null when there are none.
+        /// <see cref="StructuredProperties"/> and <see cref="Properties"/>. Leaves both null when there are none.
         /// </summary>
         internal static void ApplyProperties(LogMessage log, (string Key, object? Value)[]? callProperties)
         {
@@ -145,8 +145,8 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 return;
             }
-            log.structuredProperties = merged;
-            log.properties = ToJson(merged);
+            log.StructuredProperties = merged;
+            log.Properties = ToJson(merged);
         }
 
         private static void Add(Dictionary<string, object?> merged, (string Key, object? Value)[] items)

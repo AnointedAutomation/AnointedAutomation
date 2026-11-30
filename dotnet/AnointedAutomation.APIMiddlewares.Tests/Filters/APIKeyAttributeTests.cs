@@ -261,11 +261,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
             List<AnointedAutomation.Optimization.Logging.LogMessage> seen = new List<AnointedAutomation.Optimization.Logging.LogMessage>();
             AnointedAutomation.Optimization.Logging.LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (e.log.message != null && e.log.message.Contains("incorrect key", StringComparison.Ordinal))
+                if (e.Log.Message != null && e.Log.Message.Contains("incorrect key", StringComparison.Ordinal))
                 {
                     lock (seen)
                     {
-                        seen.Add(e.log);
+                        seen.Add(e.Log);
                     }
                 }
             };
@@ -285,7 +285,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Filters
                 await attribute.OnActionExecutionAsync(context, next);
 
                 Assert.NotEmpty(seen);
-                Assert.All(seen, log => Assert.DoesNotContain(sentKey, log.message));
+                Assert.All(seen, log => Assert.DoesNotContain(sentKey, log.Message));
             }
             finally
             {

@@ -55,8 +55,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private static MongoHelper Helper(Rig rig, MongoHelper helper)
         {
-            helper.database = rig.Db.Object;
-            helper.dbName = "db";
+            helper.Database = rig.Db.Object;
+            helper.DbName = "db";
             return helper;
         }
 

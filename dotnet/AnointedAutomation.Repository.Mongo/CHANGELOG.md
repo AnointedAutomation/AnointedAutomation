@@ -1,5 +1,15 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 5.0.0 (breaking)
+
+Reference-type members follow the Anointed hybrid casing rule (reference types PascalCase) and `LogMessage` is PascalCase too (AnointedAutomation.Logging 3.0.0, which this package now requires).
+
+- `IMongoHelper.database` and `dbName` are now `Database` and `DbName`, on `IMongoHelper`, `MongoHelper` and `DelegatingMongoHelper`. Constructor and method parameters named `dbName` are unchanged. Implementers of `IMongoHelper` rename the two members.
+- Every `LogMessage` member this package reads or writes uses the 3.0.0 names (`Message`, `LocalOperationName` and so on), and `LogMessageEventArgs.log` is `Log`. `MongoHelper.GetLogs()`, `LogAdded` and `ClearLogs` are otherwise unchanged.
+- Stored names change with the members (owner decision 2026-11-30: Anointed hybrid casing on the wire and in storage too, no pins). `LogMessage` documents are written with `Message`, `MessageSource`, `LocalOperationName`, `ExceptionType`, `CallerMemberName`, `CallerFilePath`, `Category`, `StoreSlug`, `Properties` (and `StructuredProperties`, which the driver also maps) PascalCase, and `_id`, `messageType`, `timeStamp`, `callerLineNumber` as before. The driver defaults and `HybridElementNameConvention` give the same names. `BsonClassMapRegistrar.RegisterClassMaps()` does not register a `LogMessage` class map.
+- Documents stored under the old lowercase names (`message`, `messageSource`, `localOperationName` and so on) no longer match the new names: migrate them, or read them with your own class map. Consumers that read raw log output (for example Perilous APILogging) must switch to the new field names.
+- `LogMessageWireNamesTests` asserts the exact stored and serialized names for BSON (driver defaults and `HybridElementNameConvention`), System.Text.Json (plain, camelCase policy, hybrid) and Newtonsoft.Json (default and camelCase resolver), plus round trips.
+
 ## 4.0.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. Query behaviour is unchanged.

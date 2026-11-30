@@ -110,7 +110,7 @@ namespace AnointedAutomation.APIMiddleware
                 }
                 context.Items[SelfProducedForbiddenKey] = true;
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                AddLog(LogMessage.Message($"{clientIP} is blocked.")); // Example log addition
+                AddLog(LogMessage.General($"{clientIP} is blocked.")); // Example log addition
                 return;
             }
 

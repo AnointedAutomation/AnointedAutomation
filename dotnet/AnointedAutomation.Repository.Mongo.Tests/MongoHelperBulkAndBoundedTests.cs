@@ -26,7 +26,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             db.Setup(d => d.GetCollection<MongoTestDoc>(It.IsAny<string>(), It.IsAny<MongoCollectionSettings>()))
                 .Returns(collection.Object);
             MongoHelper helper = new MongoHelper();
-            helper.database = db.Object;
+            helper.Database = db.Object;
             return (helper, collection);
         }
 

@@ -120,7 +120,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             InvalidEndpointTrackerMiddleware middleware = Tracker(status, () => { });
             await middleware.InvokeAsync(NewContext("/api/secure", services));
             Assert.Equal(1, middleware.GetAttemptCount(Ip));
-            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Error && l.exceptionType != null && l.exceptionType.Contains("InvalidOperationException"));
+            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Error && l.ExceptionType != null && l.ExceptionType.Contains("InvalidOperationException"));
         }
 
         [Fact]
@@ -153,7 +153,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             InvalidEndpointTrackerMiddleware middleware = Tracker(StatusCodes.Status404NotFound, () => { });
             await middleware.InvokeAsync(NewContext("/missing", services));
             Assert.Equal(1, middleware.GetAttemptCount(Ip));
-            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Error && l.exceptionType != null && l.exceptionType.Contains("InvalidOperationException"));
+            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Error && l.ExceptionType != null && l.ExceptionType.Contains("InvalidOperationException"));
         }
 
         [Fact]
@@ -166,7 +166,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             await Tracker(StatusCodes.Status200OK, () => next++).InvokeAsync(context);
             Assert.Equal(1, next);
             Assert.Equal(200, context.Response.StatusCode);
-            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Warning && l.message != null && l.message.Contains("partner-42") && l.message.Contains(Ip));
+            Assert.Contains(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Warning && l.Message != null && l.Message.Contains("partner-42") && l.Message.Contains(Ip));
         }
 
         [Fact]
@@ -208,7 +208,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             await blacklist.InvokeAsync(NewContext("/missing", services));
             Assert.Equal(1, next);
             Assert.Equal(1, calls);
-            Assert.Single(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Warning && l.message != null && l.message.Contains("partner-42"));
+            Assert.Single(IPBlacklistMiddleware.GetLogs(), l => l.messageType == MessageType.Warning && l.Message != null && l.Message.Contains("partner-42"));
             Assert.Equal(0, tracker.GetAttemptCount(Ip));
         }
 

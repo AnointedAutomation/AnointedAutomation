@@ -12,7 +12,9 @@ using System.Runtime.CompilerServices;
 namespace AnointedAutomation.Optimization.Logging
 {
     /// <summary>
-    /// Log Message Object for easier logging
+    /// Log Message Object for easier logging. Its members are PascalCase for reference types and camelCase for value types
+    /// (the Anointed hybrid rule), and serializers write those names as they are or through the hybrid convention
+    /// (<c>Message</c>, <c>MessageSource</c>, <c>messageType</c> and so on): nothing pins other names.
     /// </summary>
     public partial class LogMessage
     {
@@ -116,10 +118,10 @@ namespace AnointedAutomation.Optimization.Logging
         public LogMessage(MessageType messageType, string? message)
         {
             timeStamp = DateTime.UtcNow;
-            messageSource = MessageSourceSetter;
-            localOperationName = GetMethodNameFromStackTrace(new StackTrace());
+            MessageSource = MessageSourceSetter;
+            LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
             this.messageType = messageType;
-            this.message = message;
+            this.Message = message;
             RaiseLogAdded(this);
         }
 
@@ -134,10 +136,10 @@ namespace AnointedAutomation.Optimization.Logging
         {
             this.id = id;
             timeStamp = DateTime.UtcNow;
-            messageSource = MessageSourceSetter;
-            localOperationName = GetMethodNameFromStackTrace(new StackTrace());
+            MessageSource = MessageSourceSetter;
+            LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
             this.messageType = messageType;
-            this.message = message;
+            this.Message = message;
             RaiseLogAdded(this);
         }
 
@@ -156,28 +158,28 @@ namespace AnointedAutomation.Optimization.Logging
         private LogMessage(long id, MessageType messageType, string? message, Exception? exception, string? category, (string Key, object? Value)[]? callProperties, string callerMemberName, string callerFilePath, int callerLineNumber)
         {
             this.id = id;
-            this.category = category == null ? FileStem(callerFilePath) : category;
+            this.Category = category == null ? FileStem(callerFilePath) : category;
             ApplyProperties(this, callProperties);
             timeStamp = DateTime.UtcNow;
-            messageSource = MessageSourceSetter;
-            this.callerMemberName = callerMemberName;
-            this.callerFilePath = callerFilePath;
+            MessageSource = MessageSourceSetter;
+            this.CallerMemberName = callerMemberName;
+            this.CallerFilePath = callerFilePath;
             this.callerLineNumber = callerLineNumber;
-            localOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
-            if (localOperationName == null)
+            LocalOperationName = FormatOperationName(callerMemberName, callerFilePath, callerLineNumber);
+            if (LocalOperationName == null)
             {
-                localOperationName = GetMethodNameFromStackTrace(new StackTrace());
+                LocalOperationName = GetMethodNameFromStackTrace(new StackTrace());
             }
             this.messageType = messageType;
             if (exception == null)
             {
-                this.message = message;
+                this.Message = message;
             }
             else
             {
                 // The full ToString keeps the type, inner exceptions and the stack with file:line, so the message alone is complete.
-                this.message = message + Environment.NewLine + exception.ToString();
-                exceptionType = exception.GetType().FullName;
+                this.Message = message + Environment.NewLine + exception.ToString();
+                ExceptionType = exception.GetType().FullName;
             }
             RaiseLogAdded(this);
         }
@@ -292,16 +294,16 @@ namespace AnointedAutomation.Optimization.Logging
         /// Gets or sets the name of the operation that generated the log. From a factory it is "File.Member:line"
         /// (exact call site); from a typed constructor it is "Namespace.Class.Method" resolved from the stack.
         /// </summary>
-        public string? localOperationName { get; set; }
+        public string? LocalOperationName { get; set; }
         /// <summary>
         /// Gets or sets the log message content. Exception overloads append the full exception text (type, message,
         /// inner exceptions and stack trace).
         /// </summary>
-        public string? message { get; set; }
+        public string? Message { get; set; }
         /// <summary>
         /// Gets or sets the source of the log message (typically the program name).
         /// </summary>
-        public string? messageSource { get; set; }
+        public string? MessageSource { get; set; }
         /// <summary>
         /// Gets or sets the type of the log message (e.g., Error, Warning, Info).
         /// </summary>
@@ -313,15 +315,15 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Gets or sets the full type name of the exception passed to an exception overload, or null.
         /// </summary>
-        public string? exceptionType { get; set; }
+        public string? ExceptionType { get; set; }
         /// <summary>
         /// Gets or sets the calling member supplied by the compiler (factories only), or null.
         /// </summary>
-        public string? callerMemberName { get; set; }
+        public string? CallerMemberName { get; set; }
         /// <summary>
         /// Gets or sets the calling source file supplied by the compiler (factories only), or null.
         /// </summary>
-        public string? callerFilePath { get; set; }
+        public string? CallerFilePath { get; set; }
         /// <summary>
         /// Gets or sets the calling source line supplied by the compiler (factories only), or 0.
         /// </summary>
@@ -329,23 +331,23 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Gets or sets an optional logger category (for bridges such as an ILogger provider), or null.
         /// </summary>
-        public string? category { get; set; }
+        public string? Category { get; set; }
         /// <summary>
         /// Gets or sets an optional tenant or store identifier the log belongs to, or null.
         /// </summary>
-        public string? storeSlug { get; set; }
+        public string? StoreSlug { get; set; }
         /// <summary>
         /// Gets or sets optional structured properties as a JSON object, or null. The factories fill it from the
-        /// <see cref="Scope"/> and call-site properties (see <see cref="structuredProperties"/>).
+        /// <see cref="Scope"/> and call-site properties (see <see cref="StructuredProperties"/>).
         /// </summary>
-        public string? properties { get; set; }
+        public string? Properties { get; set; }
         /// <summary>
         /// Gets or sets the structured properties (active scopes first, call-site values win on a repeated key), or null
-        /// when there are none. <see cref="properties"/> holds the same values as JSON, and is the field to persist: this one
+        /// when there are none. <see cref="Properties"/> holds the same values as JSON, and is the field to persist: this one
         /// is in-memory only (internal setter, ignored by JSON) so existing document mappings of LogMessage do not change.
         /// </summary>
         [System.Text.Json.Serialization.JsonIgnore]
-        public IReadOnlyDictionary<string, object?>? structuredProperties { get; internal set; }
+        public IReadOnlyDictionary<string, object?>? StructuredProperties { get; internal set; }
 
         /// <summary>
         /// Creates a celebrate log message (MessageType.Celebrate) and raises <see cref="LogAdded"/>.
@@ -520,7 +522,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Message.</returns>
-        public static LogMessage Message(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage General(string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(0, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -534,7 +536,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <param name="callerFilePath">Supplied by the compiler; do not pass.</param>
         /// <param name="callerLineNumber">Supplied by the compiler; do not pass.</param>
         /// <returns>A LogMessage instance with MessageType.Message.</returns>
-        public static LogMessage Message(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
+        public static LogMessage General(long id, string? message, [CallerMemberName] string callerMemberName = "", [CallerFilePath] string callerFilePath = "", [CallerLineNumber] int callerLineNumber = 0)
         {
             return new LogMessage(id, MessageType.Message, message, null, callerMemberName, callerFilePath, callerLineNumber);
         }
@@ -624,12 +626,12 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 throw new ArgumentNullException(nameof(logMessage));
             }
-            log = logMessage;
+            Log = logMessage;
         }
 
         /// <summary>
         /// Gets the log message associated with this event.
         /// </summary>
-        public LogMessage log { get; }
+        public LogMessage Log { get; }
     }
 }

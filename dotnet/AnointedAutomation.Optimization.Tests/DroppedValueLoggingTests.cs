@@ -24,11 +24,11 @@ namespace AnointedAutomation.Optimization.Tests
             List<LogMessage> seen = new List<LogMessage>();
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (e.log.message != null && e.log.message.Contains("Holder.Count", StringComparison.Ordinal))
+                if (e.Log.Message != null && e.Log.Message.Contains("Holder.Count", StringComparison.Ordinal))
                 {
                     lock (seen)
                     {
-                        seen.Add(e.log);
+                        seen.Add(e.Log);
                     }
                 }
             };
@@ -46,9 +46,9 @@ namespace AnointedAutomation.Optimization.Tests
                 Assert.Equal("kept", holder.Label);
                 LogMessage warning = Assert.Single(seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
-                Assert.Equal(typeof(FormatException).FullName, warning.exceptionType);
-                Assert.NotNull(warning.message);
-                Assert.DoesNotContain("not a number", warning.message.Split(Environment.NewLine)[0]);
+                Assert.Equal(typeof(FormatException).FullName, warning.ExceptionType);
+                Assert.NotNull(warning.Message);
+                Assert.DoesNotContain("not a number", warning.Message.Split(Environment.NewLine)[0]);
             }
             finally
             {

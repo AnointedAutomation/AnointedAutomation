@@ -22,12 +22,12 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>
         /// Gets or sets the MongoDB database instance.
         /// </summary>
-        IMongoDatabase database { get; set; }
+        IMongoDatabase Database { get; set; }
 
         /// <summary>
         /// Gets or sets the name of the MongoDB database.
         /// </summary>
-        public string? dbName { get; set; }
+        public string? DbName { get; set; }
 
         /// <summary>
         /// Creates a new document in the specified collection.
@@ -208,7 +208,7 @@ namespace AnointedAutomation.Repository.Mongo
         async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
-            return await database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
+            return await Database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
         }
 
         /// <summary>
@@ -224,7 +224,7 @@ namespace AnointedAutomation.Repository.Mongo
         {
             ArgumentNullException.ThrowIfNull(collation);
             ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
-            IFindFluent<T, T> find = database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation });
+            IFindFluent<T, T> find = Database.GetCollection<T>(collectionName).Find(filter, new FindOptions { Collation = collation });
             if (sort != null)
             {
                 find = find.Sort(sort);
@@ -241,7 +241,7 @@ namespace AnointedAutomation.Repository.Mongo
         async Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
-            return await database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Collation = collation });
+            return await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Collation = collation });
         }
 
         /// <summary>
@@ -253,7 +253,7 @@ namespace AnointedAutomation.Repository.Mongo
         async Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
-            long count = await database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Collation = collation, Limit = 1 });
+            long count = await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Collation = collation, Limit = 1 });
             return count > 0;
         }
 
@@ -488,7 +488,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The page of documents with currentPage, pageSize, totalItems and totalPages.</returns>
         Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize)
         {
-            return MongoPaging.GetPageAsync(database.GetCollection<T>(collectionName), filter, sort, page, pageSize);
+            return MongoPaging.GetPageAsync(Database.GetCollection<T>(collectionName), filter, sort, page, pageSize);
         }
 
         /// <summary>
@@ -503,7 +503,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The page of ids with currentPage, pageSize, totalItems and totalPages.</returns>
         Task<PaginatedResponse<string>> GetDocumentIdPageAsync(string collectionName, int page, int pageSize)
         {
-            return MongoPaging.GetDocumentIdPageAsync(database.GetCollection<MongoDB.Bson.BsonDocument>(collectionName), page, pageSize);
+            return MongoPaging.GetDocumentIdPageAsync(Database.GetCollection<MongoDB.Bson.BsonDocument>(collectionName), page, pageSize);
         }
 
         /// <summary>
@@ -522,7 +522,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The page of documents with currentPage, pageSize, totalItems and totalPages.</returns>
         Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize, System.Threading.CancellationToken cancellationToken)
         {
-            return MongoPaging.GetPageAsync(database.GetCollection<T>(collectionName), filter, sort, page, pageSize, cancellationToken);
+            return MongoPaging.GetPageAsync(Database.GetCollection<T>(collectionName), filter, sort, page, pageSize, cancellationToken);
         }
 
         /// <summary>
@@ -537,7 +537,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The page of ids with currentPage, pageSize, totalItems and totalPages.</returns>
         Task<PaginatedResponse<string>> GetDocumentIdPageAsync(string collectionName, int page, int pageSize, System.Threading.CancellationToken cancellationToken)
         {
-            return MongoPaging.GetDocumentIdPageAsync(database.GetCollection<MongoDB.Bson.BsonDocument>(collectionName), page, pageSize, cancellationToken);
+            return MongoPaging.GetDocumentIdPageAsync(Database.GetCollection<MongoDB.Bson.BsonDocument>(collectionName), page, pageSize, cancellationToken);
         }
     }
 }

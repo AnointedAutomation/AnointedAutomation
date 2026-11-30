@@ -83,8 +83,8 @@ namespace AnointedAutomation.Repository.Mongo
                 // If not found in cache, create a new instance
                 MongoHelper mongoHelper = NewHelper();
 
-                mongoHelper.database = mongoHelper.CreateMongoDbInstance(dbName, connectionString);
-                mongoHelper.dbName = dbName;
+                mongoHelper.Database = mongoHelper.CreateMongoDbInstance(dbName, connectionString);
+                mongoHelper.DbName = dbName;
 
                 // Cache the newly created MongoHelper
                 _cache.TryAdd(cacheKey, mongoHelper);

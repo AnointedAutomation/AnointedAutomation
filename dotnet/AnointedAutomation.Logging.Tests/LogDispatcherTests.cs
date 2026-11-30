@@ -14,7 +14,7 @@ namespace AnointedAutomation.Logging.Tests
     {
         private static LogMessage Row(string text, string source)
         {
-            return new LogMessage { message = text, messageSource = source, messageType = MessageType.Informational };
+            return new LogMessage { Message = text, MessageSource = source, messageType = MessageType.Informational };
         }
 
         [Fact]
@@ -28,14 +28,14 @@ namespace AnointedAutomation.Logging.Tests
             List<LogMessage> first = new List<LogMessage>();
             List<LogMessage> second = new List<LogMessage>();
 
-            dispatcher.Subscribe((s, e) => first.Add(e.log));
-            dispatcher.Subscribe((s, e) => second.Add(e.log));
+            dispatcher.Subscribe((s, e) => first.Add(e.Log));
+            dispatcher.Subscribe((s, e) => second.Add(e.Log));
             dispatcher.Raise(Row("three", "Named"));
 
-            Assert.Equal(new[] { "one", "two", "three" }, first.ConvertAll(l => l.message));
-            Assert.Equal(LogMessage.MessageSourceSetter, first[0].messageSource);
-            Assert.Equal("Named", first[1].messageSource);
-            Assert.Equal(new[] { "three" }, second.ConvertAll(l => l.message));
+            Assert.Equal(new[] { "one", "two", "three" }, first.ConvertAll(l => l.Message));
+            Assert.Equal(LogMessage.MessageSourceSetter, first[0].MessageSource);
+            Assert.Equal("Named", first[1].MessageSource);
+            Assert.Equal(new[] { "three" }, second.ConvertAll(l => l.Message));
             Assert.Equal(0, dispatcher.PendingCount);
         }
 
@@ -50,7 +50,7 @@ namespace AnointedAutomation.Logging.Tests
             List<string?> seen = new List<string?>();
             using LogStoreCapture capture = LogStoreCapture.Start();
 
-            dispatcher.Subscribe((s, e) => seen.Add(e.log.message));
+            dispatcher.Subscribe((s, e) => seen.Add(e.Log.Message));
 
             Assert.Equal(new[] { "b", "c" }, seen);
             Assert.True(capture.Contains(MessageType.Warning, "1 log message(s) raised before the first LogAdded subscriber were dropped"));
@@ -78,7 +78,7 @@ namespace AnointedAutomation.Logging.Tests
             Assert.Equal(0, dispatcher.PendingCount);
             List<string?> seen = new List<string?>();
 
-            dispatcher.Subscribe((s, e) => seen.Add(e.log.message));
+            dispatcher.Subscribe((s, e) => seen.Add(e.Log.Message));
 
             Assert.Empty(seen);
             Assert.False(dispatcher.EnableBuffering());

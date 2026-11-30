@@ -20,7 +20,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 Assert.Equal(5L, doc.GetLongOr("huge", 5L));
 
                 LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
-                Assert.Equal(typeof(OverflowException).FullName, log.exceptionType);
+                Assert.Equal(typeof(OverflowException).FullName, log.ExceptionType);
             }
         }
 

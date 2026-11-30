@@ -39,11 +39,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             string path = "/missing-ip-" + Guid.NewGuid().ToString("N");
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (e.log.message != null && e.log.message.Contains(path, StringComparison.Ordinal))
+                if (e.Log.Message != null && e.Log.Message.Contains(path, StringComparison.Ordinal))
                 {
                     lock (seen)
                     {
-                        seen.Add(e.log);
+                        seen.Add(e.Log);
                     }
                 }
             };
@@ -63,7 +63,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
                 Assert.Equal("198.51.100.255", second);
                 LogMessage only = Assert.Single(seen);
                 Assert.Equal(MessageType.Warning, only.messageType);
-                Assert.Contains("POST " + path, only.message);
+                Assert.Contains("POST " + path, only.Message);
             }
             finally
             {
@@ -90,11 +90,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             string path = "/loopback-" + Guid.NewGuid().ToString("N");
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (e.log.message != null && e.log.message.Contains(path, StringComparison.Ordinal))
+                if (e.Log.Message != null && e.Log.Message.Contains(path, StringComparison.Ordinal))
                 {
                     lock (seen)
                     {
-                        seen.Add(e.log);
+                        seen.Add(e.Log);
                     }
                 }
             };
@@ -120,7 +120,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
         {
             for (int i = 0; i < IPBlacklistMiddleware.MaxBufferedLogs + 50; i++)
             {
-                IPBlacklistMiddleware.AddLog(new LogMessage { message = "bounded " + i });
+                IPBlacklistMiddleware.AddLog(new LogMessage { Message = "bounded " + i });
             }
 
             // Other tests may add concurrently, so allow a little slack over the cap.

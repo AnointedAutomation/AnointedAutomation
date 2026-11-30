@@ -32,10 +32,10 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.Equal(messageType, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
-            Assert.NotNull(logMessage.localOperationName);
+            Assert.Equal(messageText, logMessage.Message);
+            Assert.NotNull(logMessage.LocalOperationName);
             Assert.NotEqual(default(DateTime), logMessage.timeStamp);
-            Assert.Equal(LogMessage.MessageSourceSetter, logMessage.messageSource);
+            Assert.Equal(LogMessage.MessageSourceSetter, logMessage.MessageSource);
         }
 
         [Fact]
@@ -52,10 +52,10 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(messageType, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
-            Assert.NotNull(logMessage.localOperationName);
+            Assert.Equal(messageText, logMessage.Message);
+            Assert.NotNull(logMessage.LocalOperationName);
             Assert.NotEqual(default(DateTime), logMessage.timeStamp);
-            Assert.Equal(LogMessage.MessageSourceSetter, logMessage.messageSource);
+            Assert.Equal(LogMessage.MessageSourceSetter, logMessage.MessageSource);
         }
 
         [Fact]
@@ -69,7 +69,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.Equal(MessageType.Celebrate, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -85,7 +85,7 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(MessageType.Celebrate, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.Equal(MessageType.Critical, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -115,7 +115,7 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(MessageType.Critical, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -129,7 +129,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.Equal(MessageType.Error, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -145,7 +145,7 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(MessageType.Error, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -159,7 +159,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.Equal(MessageType.Informational, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -175,7 +175,7 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(MessageType.Informational, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -185,11 +185,11 @@ namespace AnointedAutomation.Logging.Tests
             var messageText = "Regular message";
             
             // Act
-            var logMessage = LogMessage.Message(messageText);
+            var logMessage = LogMessage.General(messageText);
 
             // Assert
             Assert.Equal(MessageType.Message, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -200,12 +200,12 @@ namespace AnointedAutomation.Logging.Tests
             var messageText = "Regular message with id";
             
             // Act
-            var logMessage = LogMessage.Message(id, messageText);
+            var logMessage = LogMessage.General(id, messageText);
 
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(MessageType.Message, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -219,7 +219,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.Equal(MessageType.Success, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -235,7 +235,7 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(MessageType.Success, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -249,7 +249,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.Equal(MessageType.Warning, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -265,7 +265,7 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.Equal(id, logMessage.id);
             Assert.Equal(MessageType.Warning, logMessage.messageType);
-            Assert.Equal(messageText, logMessage.message);
+            Assert.Equal(messageText, logMessage.Message);
         }
 
         [Fact]
@@ -278,7 +278,7 @@ namespace AnointedAutomation.Logging.Tests
             var args = new LogMessageEventArgs(logMessage);
             
             // Assert
-            Assert.Same(logMessage, args.log);
+            Assert.Same(logMessage, args.Log);
         }
 
         [Fact]
@@ -296,7 +296,7 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage.MessageSourceSetter = originalValue;
             
             // Assert
-            Assert.Equal(newValue, logMessage.messageSource);
+            Assert.Equal(newValue, logMessage.MessageSource);
         }
 
         [Fact]
@@ -312,9 +312,9 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.NotNull(logMessage);
             // Log the actual operation name for debugging
-            Console.WriteLine($"Actual operation name: {logMessage.localOperationName}");
-            Assert.NotNull(logMessage.localOperationName);
-            Assert.DoesNotContain("MoveNext", logMessage.localOperationName);
+            Console.WriteLine($"Actual operation name: {logMessage.LocalOperationName}");
+            Assert.NotNull(logMessage.LocalOperationName);
+            Assert.DoesNotContain("MoveNext", logMessage.LocalOperationName);
         }
 
         private async Task TestAsyncMethodAsync(Action createLog)
@@ -337,8 +337,8 @@ namespace AnointedAutomation.Logging.Tests
             // Assert
             Assert.NotNull(logMessage);
             // Since this is from an anonymous async lambda, it should still capture something meaningful
-            Assert.NotNull(logMessage.localOperationName);
-            Assert.DoesNotContain("MoveNext", logMessage.localOperationName);
+            Assert.NotNull(logMessage.LocalOperationName);
+            Assert.DoesNotContain("MoveNext", logMessage.LocalOperationName);
         }
 
         // EDGE CASE TESTS
@@ -355,7 +355,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(messageType, logMessage.messageType);
         }
 
@@ -371,7 +371,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(messageType, logMessage.messageType);
         }
 
@@ -387,7 +387,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal(message, logMessage.message);
+            Assert.Equal(message, logMessage.Message);
             Assert.Equal(messageType, logMessage.messageType);
         }
 
@@ -403,7 +403,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal(message, logMessage.message);
+            Assert.Equal(message, logMessage.Message);
         }
 
         [Fact]
@@ -418,7 +418,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal(message, logMessage.message);
+            Assert.Equal(message, logMessage.Message);
         }
 
         [Fact]
@@ -432,7 +432,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(MessageType.Critical, logMessage.messageType);
         }
 
@@ -447,7 +447,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(MessageType.Critical, logMessage.messageType);
         }
 
@@ -462,7 +462,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(MessageType.Error, logMessage.messageType);
         }
 
@@ -477,7 +477,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(MessageType.Error, logMessage.messageType);
         }
 
@@ -492,7 +492,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(MessageType.Warning, logMessage.messageType);
         }
 
@@ -507,7 +507,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(MessageType.Warning, logMessage.messageType);
         }
 
@@ -522,7 +522,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(MessageType.Informational, logMessage.messageType);
         }
 
@@ -537,7 +537,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(MessageType.Informational, logMessage.messageType);
         }
 
@@ -552,7 +552,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(MessageType.Success, logMessage.messageType);
         }
 
@@ -567,7 +567,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(MessageType.Success, logMessage.messageType);
         }
 
@@ -582,7 +582,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(MessageType.Celebrate, logMessage.messageType);
         }
 
@@ -597,7 +597,7 @@ namespace AnointedAutomation.Logging.Tests
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(MessageType.Celebrate, logMessage.messageType);
         }
 
@@ -608,11 +608,11 @@ namespace AnointedAutomation.Logging.Tests
             string? message = null;
 
             // Act
-            LogMessage logMessage = LogMessage.Message(message);
+            LogMessage logMessage = LogMessage.General(message);
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Null(logMessage.message);
+            Assert.Null(logMessage.Message);
             Assert.Equal(MessageType.Message, logMessage.messageType);
         }
 
@@ -623,11 +623,11 @@ namespace AnointedAutomation.Logging.Tests
             string message = "";
 
             // Act
-            LogMessage logMessage = LogMessage.Message(message);
+            LogMessage logMessage = LogMessage.General(message);
 
             // Assert
             Assert.NotNull(logMessage);
-            Assert.Equal("", logMessage.message);
+            Assert.Equal("", logMessage.Message);
             Assert.Equal(MessageType.Message, logMessage.messageType);
         }
 
@@ -640,7 +640,7 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 eventRaised = true;
-                capturedLog = e.log;
+                capturedLog = e.Log;
             };
             LogMessage.LogAdded += handler;
 
@@ -654,7 +654,7 @@ namespace AnointedAutomation.Logging.Tests
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised");
                 Assert.NotNull(capturedLog);
-                Assert.Equal(testMessage, capturedLog.message);
+                Assert.Equal(testMessage, capturedLog.Message);
                 Assert.Equal(MessageType.Informational, capturedLog.messageType);
             }
             finally
@@ -673,7 +673,7 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 eventRaised = true;
-                capturedLog = e.log;
+                capturedLog = e.Log;
             };
             LogMessage.LogAdded += handler;
 
@@ -689,7 +689,7 @@ namespace AnointedAutomation.Logging.Tests
                 Assert.True(eventRaised, "LogAdded event should be raised");
                 Assert.NotNull(capturedLog);
                 Assert.Equal(testId, capturedLog.id);
-                Assert.Equal(testMessage, capturedLog.message);
+                Assert.Equal(testMessage, capturedLog.Message);
                 Assert.Equal(MessageType.Critical, capturedLog.messageType);
             }
             finally
@@ -708,7 +708,7 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
                 eventRaised = true;
-                capturedLog = e.log;
+                capturedLog = e.Log;
             };
             LogMessage.LogAdded += handler;
 
@@ -722,7 +722,7 @@ namespace AnointedAutomation.Logging.Tests
                 // Assert
                 Assert.True(eventRaised, "LogAdded event should be raised from factory method");
                 Assert.NotNull(capturedLog);
-                Assert.Equal(testMessage, capturedLog.message);
+                Assert.Equal(testMessage, capturedLog.Message);
                 Assert.Equal(MessageType.Error, capturedLog.messageType);
             }
             finally

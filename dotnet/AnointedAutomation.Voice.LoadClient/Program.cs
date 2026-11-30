@@ -30,7 +30,7 @@ namespace AnointedAutomation.Voice.LoadClient
         {
             // The report goes to stdout; every log message goes to stderr, so a piped report stays pure JSON.
             LogMessage.MessageSourceSetter = "AnointedVoiceLoadClient";
-            LogMessage.LogAdded += (sender, e) => Console.Error.WriteLine("[" + e.log.messageType.ToString() + "] " + e.log.message);
+            LogMessage.LogAdded += (sender, e) => Console.Error.WriteLine("[" + e.Log.messageType.ToString() + "] " + e.Log.Message);
             Dictionary<string, string> options = ParseArgs(args);
             string host = RequireArg(options, "host");
             int port = int.Parse(RequireArg(options, "port"), NumberStyles.None, CultureInfo.InvariantCulture);

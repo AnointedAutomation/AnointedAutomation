@@ -65,7 +65,7 @@ namespace AnointedAutomation.Voice.Tests
             {
                 lock (logs)
                 {
-                    logs.Add(e.log);
+                    logs.Add(e.Log);
                 }
             };
             using (X509Certificate2 certificate = NewCertificate())
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Voice.Tests
                 List<LogMessage> refused;
                 lock (logs)
                 {
-                    refused = logs.FindAll(l => l.message != null && l.message.Contains("Voice connection refused: no remote endpoint"));
+                    refused = logs.FindAll(l => l.Message != null && l.Message.Contains("Voice connection refused: no remote endpoint"));
                 }
                 Assert.Single(refused);
                 Assert.Equal(MessageType.Warning, refused[0].messageType);

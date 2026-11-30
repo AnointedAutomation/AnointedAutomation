@@ -25,12 +25,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public void Database_NotSet_ThrowsInvalidOperation_AndAfterSetReturnsIt()
         {
             MongoHelper helper = new MongoHelper();
-            Assert.Throws<InvalidOperationException>(() => helper.database);
+            Assert.Throws<InvalidOperationException>(() => helper.Database);
             Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
 
-            helper.database = database.Object;
+            helper.Database = database.Object;
 
-            Assert.Same(database.Object, helper.database);
+            Assert.Same(database.Object, helper.Database);
         }
     }
 }
