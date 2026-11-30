@@ -275,14 +275,14 @@ bool hasGoogle = user.SSO.Google != null;
 bool hasShopify = user.SSO.Shopify != null;
 ```
 
-### AnointedAutomation.Objects.API 1.3.4
+### AnointedAutomation.Objects.API 2.0.0
 
 Web host helpers: test-friendly IFormFile, the hybrid casing rule, GraphQL envelope parsing. ASP.NET Core helpers: an in memory IFormFile, a hybrid casing System.Text.Json naming convention, and a GraphQL response envelope reader.
 
 - Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.Objects, AnointedAutomation.Serialization
 - Namespaces: `AnointedAutomation.Objects.API`
 - Key types: `CustomFormFile`, `JsonCasingConvention`, `UtcDateTimeJsonConverter`, `GraphQlEnvelope`, `GraphQlResult`, `GraphQlError`
-- Notes: Hybrid casing: reference types serialize PascalCase, value types camelCase.
+- Notes: Hybrid casing: reference types serialize PascalCase, value types camelCase. 2.0.0 (breaking): compiled with nullable reference types enabled (it was disabled); GraphQlError.Path and Extensions, GraphQlResult.FirstError and the mutationField and body parameters are annotated nullable (behavior unchanged); CustomFormFile now rejects null: `new CustomFormFile(fileName, null)` throws ArgumentNullException (it used to become an empty array), setting Content or FileName to null throws ArgumentNullException (it used to fail later with NullReferenceException), the parameterless constructor starts with empty FileName and Content, and CopyTo and CopyToAsync throw ArgumentNullException for a null target.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Objects.API (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Objects.API/README.md)
 
 ```bash
