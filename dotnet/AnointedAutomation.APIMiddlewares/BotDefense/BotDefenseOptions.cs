@@ -247,11 +247,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         /// <summary>
         /// Gets or sets an optional caller-trust hook (code only, not bound from configuration). Null (the default) changes nothing.
-        /// When set it is awaited only when a request would be blocked by an existing ban or would trip a honeypot route, and
-        /// returns the id of a caller that authenticated successfully (for example an API key or session owner), or null when the
+        /// When set it is awaited only when a request would be blocked by an existing ban, would trip a honeypot route, or would be
+        /// counted by <see cref="InvalidEndpointTrackerMiddleware"/> (any uncredentialed 404, 401 or 403 response), at most once
+        /// per request (the result is cached in HttpContext.Items and shared by BotDefense, the tracker and
+        /// <see cref="IPBlacklistMiddleware"/>, which read this option from the request services). It returns the id of a caller that authenticated successfully (for example an API key or session owner), or null when the
         /// caller is not trusted. A trusted caller is never banned: an existing ban is not enforced (logged at Warning with the
         /// caller id and IP), and a honeypot hit answers 404 with no ban and no zip bomb. A hook that throws is logged at Error and
-        /// the caller is treated as untrusted (fail closed). A blank id counts as untrusted. Never allow-list IPs here: trust must
+        /// the caller is treated as untrusted (fail closed); a cancelled request rethrows. A blank id counts as untrusted. Never allow-list IPs here: trust must
         /// come from the request's own credentials.
         /// </summary>
         public Func<Microsoft.AspNetCore.Http.HttpContext, System.Threading.Tasks.Task<string?>>? TrustedCaller { get; set; }

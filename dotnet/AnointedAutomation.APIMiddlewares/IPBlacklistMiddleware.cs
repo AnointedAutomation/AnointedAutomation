@@ -99,8 +99,11 @@ namespace AnointedAutomation.APIMiddleware
                 if (trustedCaller != null)
                 {
                     // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
-                    AddLog(LogMessage.Warning(
-                        "IPBlacklist: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                    if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
+                    {
+                        AddLog(LogMessage.Warning(
+                            "IPBlacklist: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                    }
                     await _next(context);
                     return;
                 }
