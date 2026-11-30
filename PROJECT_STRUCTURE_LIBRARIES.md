@@ -84,7 +84,7 @@ The AnointedAutomation solution contains 11 core libraries targeting .NET 8.0/ne
 **Public API Surface:**
 - Static factory methods: `LogMessage.Error()`, `LogMessage.Warning()`, etc.
 - Event system: `LogMessage.LogAdded` event
-- Properties: `id`, `localOperationName`, `message`, `messageSource`, `messageType`, `timeStamp`
+- Properties: `id`, `LocalOperationName`, `Message`, `MessageSource`, `messageType`, `timeStamp` (reference types PascalCase, value types camelCase; serialized names follow the members, so raw logs now carry `Message`, `MessageSource` and so on)
 - Static property: `MessageSourceSetter` for application identification
 
 ### 3. AnointedAutomation.Memory v0.0.5

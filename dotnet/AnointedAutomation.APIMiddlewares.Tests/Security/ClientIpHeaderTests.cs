@@ -84,11 +84,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             {
                 _handler = (sender, e) =>
                 {
-                    if (e.log.message != null && e.log.message.Contains(path, StringComparison.Ordinal))
+                    if (e.Log.Message != null && e.Log.Message.Contains(path, StringComparison.Ordinal))
                     {
                         lock (_seen)
                         {
-                            _seen.Add(e.log);
+                            _seen.Add(e.Log);
                         }
                     }
                 };
@@ -202,9 +202,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
                 Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
                 LogMessage warning = Assert.Single(capture.Seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
-                Assert.Contains(Header, warning.message);
-                Assert.Contains("is missing", warning.message);
-                Assert.Contains(Edge, warning.message);
+                Assert.Contains(Header, warning.Message);
+                Assert.Contains("is missing", warning.Message);
+                Assert.Contains(Edge, warning.Message);
             }
         }
 
@@ -238,7 +238,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
                 Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
                 LogMessage warning = Assert.Single(capture.Seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
-                Assert.Contains("is not a single IP address", warning.message);
+                Assert.Contains("is not a single IP address", warning.Message);
             }
         }
 
@@ -251,7 +251,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             {
                 ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
                 LogMessage warning = Assert.Single(capture.Seen);
-                Assert.DoesNotContain(garbled, warning.message, StringComparison.Ordinal);
+                Assert.DoesNotContain(garbled, warning.Message, StringComparison.Ordinal);
             }
         }
 

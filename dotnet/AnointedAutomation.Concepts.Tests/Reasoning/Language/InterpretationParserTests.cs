@@ -45,9 +45,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             Assert.Contains(expectedReason, rejected.Reason);
             var entry = Assert.Single(logger.Entries);
             Assert.Equal(MessageType.Error, entry.messageType);
-            Assert.Equal(rejected.GetType().FullName, entry.exceptionType);
-            Assert.Contains(reply, entry.message);
-            Assert.Contains("prompt-x", entry.message);
+            Assert.Equal(rejected.GetType().FullName, entry.ExceptionType);
+            Assert.Contains(reply, entry.Message);
+            Assert.Contains("prompt-x", entry.Message);
         }
 
         [Theory]

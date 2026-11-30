@@ -393,7 +393,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             string coll = await SeedValuesAsync(5);
             Mock<IMongoHelper> minimal = new Mock<IMongoHelper> { CallBase = true };
-            minimal.SetupGet(m => m.database).Returns(_helper.database);
+            minimal.SetupGet(m => m.Database).Returns(_helper.Database);
             IMongoHelper implementer = minimal.Object;
 
             PaginatedResponse<TestDoc> docs = await implementer.GetPageAsync(coll, FilterDefinition<TestDoc>.Empty, ByValue, 2, 2);

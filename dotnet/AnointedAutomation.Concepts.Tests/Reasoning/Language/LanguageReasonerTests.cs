@@ -76,7 +76,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
 
             await Assert.ThrowsAsync<InterpretationRejected>(() => Reasoner(model).Ask(LanguageKit.AbortionViolatesLove(), CancellationToken.None));
 
-            Assert.Contains(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, Assert.Single(logger.Entries).message);
+            Assert.Contains(PromptComposer.Compose(LanguageKit.AbortionViolatesLove()).Id, Assert.Single(logger.Entries).Message);
         }
 
         [Fact]

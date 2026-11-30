@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.Repository.MySql
 
+## 3.0.0 (breaking)
+
+Requires AnointedAutomation.Logging 3.0.0, whose `LogMessage` members are PascalCase. This package exposes `LogMessage` and `LogMessageEventArgs` in its public API (`MySqlHelper.LogAdded` and `GetLogs()`), so handlers move to the new names: `e.log` is `e.Log`, and `.message`, `.messageSource`, `.localOperationName` and the other reference-type members are `Message`, `MessageSource`, `LocalOperationName` and so on. Query behaviour is unchanged.
+
 ## 2.0.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. Query behaviour is unchanged.

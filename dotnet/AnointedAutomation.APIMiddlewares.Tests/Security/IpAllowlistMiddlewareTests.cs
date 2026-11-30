@@ -101,9 +101,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal(403, result.status);
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("198.51.100.7", log.message);
-            Assert.Contains("/secret", log.message);
-            Assert.Contains("no allowlist rule matched", log.message);
+            Assert.Contains("198.51.100.7", log.Message);
+            Assert.Contains("/secret", log.Message);
+            Assert.Contains("no allowlist rule matched", log.Message);
         }
 
         [Fact]

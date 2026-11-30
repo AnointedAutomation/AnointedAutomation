@@ -86,8 +86,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Null(Rule(state, "198.51.100.1"));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("Cloudflare", log.message);
-            Assert.Contains("HttpRequestExceptionForTest", log.exceptionType + log.message);
+            Assert.Contains("Cloudflare", log.Message);
+            Assert.Contains("HttpRequestExceptionForTest", log.ExceptionType + log.Message);
         }
 
         [Theory]

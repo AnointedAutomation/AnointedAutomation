@@ -61,9 +61,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(FormBotCheckResult.HoneypotFilled, Guard().Check(Http(), "http://spam.example", null));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("198.51.100.4", log.message);
-            Assert.Contains("/contact", log.message);
-            Assert.Contains("honeypot", log.message);
+            Assert.Contains("198.51.100.4", log.Message);
+            Assert.Contains("/contact", log.Message);
+            Assert.Contains("honeypot", log.Message);
         }
 
         [Fact]
@@ -84,7 +84,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             string token = guard.CreateTimingToken();
             _now = _now.AddSeconds(1);
             Assert.Equal(FormBotCheckResult.TooFast, guard.Check(Http(), "", token));
-            Assert.Contains("faster", _logs.Get().Single().message);
+            Assert.Contains("faster", _logs.Get().Single().Message);
         }
 
         [Fact]
@@ -256,7 +256,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             List<LogMessage> logs = _logs.Get().ToList();
             Assert.Equal(3, logs.Count);
             Assert.All(logs, l => Assert.Equal(MessageType.Error, l.messageType));
-            Assert.Contains("HttpRequestException", logs[0].exceptionType);
+            Assert.Contains("HttpRequestException", logs[0].ExceptionType);
         }
 
         [Fact]
@@ -303,7 +303,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.False(limiter.TryAcquire("k0", 1, TimeSpan.FromHours(1), out retry));
             Assert.True(retry > TimeSpan.Zero);
             // A full table of live windows logs once, not per request.
-            int fullWarnings = _logs.Get().Count(l => l.message != null && l.message.Contains("rate limiter table is full"));
+            int fullWarnings = _logs.Get().Count(l => l.Message != null && l.Message.Contains("rate limiter table is full"));
             Assert.Equal(1, fullWarnings);
         }
 

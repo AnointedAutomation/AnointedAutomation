@@ -144,9 +144,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal(403, result.status);
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("198.51.100.9", log.message);
-            Assert.Contains("country=DE", log.message);
-            Assert.Contains("/secret", log.message);
+            Assert.Contains("198.51.100.9", log.Message);
+            Assert.Contains("country=DE", log.Message);
+            Assert.Contains("/secret", log.Message);
         }
 
         [Fact]
@@ -166,7 +166,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             CountryBlockOptions options = Options(CountryBlockMode.AllowOnly, UnknownCountryAction.Block, "US", "CA");
             Assert.True((await Run(options, lookup, "198.51.100.9")).nextCalled);
             Assert.False((await Run(options, lookup, "198.51.100.10")).nextCalled);
-            Assert.Contains("allow-only", _logs.Get().Single().message);
+            Assert.Contains("allow-only", _logs.Get().Single().Message);
         }
 
         [Fact]
@@ -174,7 +174,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             FakeLookup lookup = new FakeLookup();
             Assert.False((await Run(Options(CountryBlockMode.Block, UnknownCountryAction.Block, "DE"), lookup, "198.51.100.9")).nextCalled);
-            Assert.Contains("country=unknown", _logs.Get().Single().message);
+            Assert.Contains("country=unknown", _logs.Get().Single().Message);
             Assert.True((await Run(Options(CountryBlockMode.Block, UnknownCountryAction.Allow, "DE"), lookup, "198.51.100.9")).nextCalled);
             Assert.True((await Run(Options(CountryBlockMode.AllowOnly, UnknownCountryAction.Allow, "US"), lookup, "198.51.100.9")).nextCalled);
         }
@@ -430,7 +430,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal("DE", state.Lookup(IPAddress.Parse("198.51.100.1")));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Error, log.messageType);
-            Assert.Contains("keeping the last good data", log.message);
+            Assert.Contains("keeping the last good data", log.Message);
         }
 
         [Fact]
@@ -454,7 +454,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             FakeFetcher fetcher = new FakeFetcher { Throw = new InvalidOperationException("down") };
             Assert.False(await new CountryDataRefresher(state, fetcher, TwoFileOptions()).RefreshAsync(CancellationToken.None));
             Assert.False(state.HasData);
-            Assert.Contains("unknown-country policy", _logs.Get().Single().message);
+            Assert.Contains("unknown-country policy", _logs.Get().Single().Message);
         }
 
         [Fact]

@@ -320,7 +320,7 @@ IPBlacklist.IPBanned += (sender, banned) =>
 IPBlacklist.AddBannedIP("203.0.113.7", "Loaded from database");
 
 IPBlacklistMiddleware.LogAdded += (sender, e) =>
-    Console.WriteLine($"[{e.log.messageType}] {e.log.message}");
+    Console.WriteLine($"[{e.Log.messageType}] {e.Log.Message}");
 
 IPBlacklistMiddleware.AddLog(LogMessage.Warning("Suspicious activity detected."));
 ```

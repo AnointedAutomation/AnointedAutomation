@@ -76,7 +76,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private async Task<List<BsonDocument>> ListIndexesAsync(string collectionName)
         {
-            IMongoCollection<BsonDocument> collection = _helper.database.GetCollection<BsonDocument>(collectionName);
+            IMongoCollection<BsonDocument> collection = _helper.Database.GetCollection<BsonDocument>(collectionName);
             return await (await collection.Indexes.ListAsync()).ToListAsync();
         }
 

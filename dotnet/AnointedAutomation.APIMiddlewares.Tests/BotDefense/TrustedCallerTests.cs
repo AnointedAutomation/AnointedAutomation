@@ -98,8 +98,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Null(await store.GetBanAsync(Ip, CancellationToken.None));
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("partner-42", log.message);
-            Assert.Contains(Ip, log.message);
+            Assert.Contains("partner-42", log.Message);
+            Assert.Contains(Ip, log.Message);
         }
 
         [Fact]
@@ -115,9 +115,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.NotEqual("application/zip", http.Response.ContentType);
             LogMessage log = _logs.Get().Single();
             Assert.Equal(MessageType.Warning, log.messageType);
-            Assert.Contains("partner-42", log.message);
-            Assert.Contains(Ip, log.message);
-            Assert.Contains("NOT enforced", log.message);
+            Assert.Contains("partner-42", log.Message);
+            Assert.Contains(Ip, log.Message);
+            Assert.Contains("NOT enforced", log.Message);
         }
 
         [Fact]
@@ -151,7 +151,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Equal(403, http.Response.StatusCode);
             Assert.NotNull(await store.GetBanAsync(Ip, CancellationToken.None));
             List<LogMessage> logs = _logs.Get();
-            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.message != null && l.message.Contains("untrusted") && l.exceptionType != null && l.exceptionType.Contains("InvalidOperationException"));
+            Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("untrusted") && l.ExceptionType != null && l.ExceptionType.Contains("InvalidOperationException"));
         }
 
         [Fact]

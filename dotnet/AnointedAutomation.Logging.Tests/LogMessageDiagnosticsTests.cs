@@ -25,10 +25,10 @@ namespace AnointedAutomation.Logging.Tests
         {
             LogMessage log = LogMessage.Error("caller check");
 
-            Assert.Equal(nameof(Factory_RecordsCallerFileMemberAndLine), log.callerMemberName);
-            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.callerFilePath);
+            Assert.Equal(nameof(Factory_RecordsCallerFileMemberAndLine), log.CallerMemberName);
+            Assert.EndsWith("LogMessageDiagnosticsTests.cs", log.CallerFilePath);
             Assert.True(log.callerLineNumber > 0);
-            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(Factory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.localOperationName);
+            Assert.Equal($"LogMessageDiagnosticsTests.{nameof(Factory_RecordsCallerFileMemberAndLine)}:{log.callerLineNumber}", log.LocalOperationName);
         }
 
         [Fact]
@@ -55,11 +55,11 @@ namespace AnointedAutomation.Logging.Tests
 
             LogMessage log = LogMessage.Error("Order 42 capture failed", thrown);
 
-            Assert.StartsWith("Order 42 capture failed", log.message);
-            Assert.Contains("System.InvalidOperationException: outer", log.message);
-            Assert.Contains("inner detail", log.message);
-            Assert.Contains(nameof(ExceptionOverload_KeepsTypeMessageAndStack), log.message);
-            Assert.Equal(typeof(InvalidOperationException).FullName, log.exceptionType);
+            Assert.StartsWith("Order 42 capture failed", log.Message);
+            Assert.Contains("System.InvalidOperationException: outer", log.Message);
+            Assert.Contains("inner detail", log.Message);
+            Assert.Contains(nameof(ExceptionOverload_KeepsTypeMessageAndStack), log.Message);
+            Assert.Equal(typeof(InvalidOperationException).FullName, log.ExceptionType);
             Assert.Equal(MessageType.Error, log.messageType);
         }
 
@@ -68,8 +68,8 @@ namespace AnointedAutomation.Logging.Tests
         {
             LogMessage log = LogMessage.Critical("no exception", (Exception?)null);
 
-            Assert.Equal("no exception", log.message);
-            Assert.Null(log.exceptionType);
+            Assert.Equal("no exception", log.Message);
+            Assert.Null(log.ExceptionType);
         }
 
         [Fact]
@@ -89,14 +89,14 @@ namespace AnointedAutomation.Logging.Tests
             bool secondCalled = false;
             LogMessage.LogAddedEventHandler throwing = (sender, e) =>
             {
-                if (string.Equals(e.log.message, marker, StringComparison.Ordinal))
+                if (string.Equals(e.Log.Message, marker, StringComparison.Ordinal))
                 {
                     throw new InvalidOperationException("subscriber failure");
                 }
             };
             LogMessage.LogAddedEventHandler second = (sender, e) =>
             {
-                if (string.Equals(e.log.message, marker, StringComparison.Ordinal))
+                if (string.Equals(e.Log.Message, marker, StringComparison.Ordinal))
                 {
                     secondCalled = true;
                 }
@@ -123,7 +123,7 @@ namespace AnointedAutomation.Logging.Tests
             bool raised = false;
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
-                if (string.Equals(e.log.message, "initializer-only", StringComparison.Ordinal))
+                if (string.Equals(e.Log.Message, "initializer-only", StringComparison.Ordinal))
                 {
                     raised = true;
                 }
@@ -131,10 +131,10 @@ namespace AnointedAutomation.Logging.Tests
             LogMessage.LogAdded += handler;
             try
             {
-                LogMessage log = new LogMessage { message = "initializer-only" };
+                LogMessage log = new LogMessage { Message = "initializer-only" };
 
                 Assert.False(raised);
-                Assert.Equal("initializer-only", log.message);
+                Assert.Equal("initializer-only", log.Message);
             }
             finally
             {
@@ -170,9 +170,9 @@ namespace AnointedAutomation.Logging.Tests
 
             LogMessage log = make();
 
-            Assert.NotNull(log.localOperationName);
-            Assert.DoesNotContain("Unknown", log.localOperationName);
-            Assert.Contains(nameof(LogMessageDiagnosticsTests), log.localOperationName);
+            Assert.NotNull(log.LocalOperationName);
+            Assert.DoesNotContain("Unknown", log.LocalOperationName);
+            Assert.Contains(nameof(LogMessageDiagnosticsTests), log.LocalOperationName);
         }
     }
 }

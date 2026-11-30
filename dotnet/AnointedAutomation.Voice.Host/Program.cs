@@ -30,13 +30,13 @@ namespace AnointedAutomation.Voice.Host
             {
                 Console.Out.WriteLine(JsonSerializer.Serialize(new
                 {
-                    time = e.log.timeStamp.ToString("O", CultureInfo.InvariantCulture),
-                    level = e.log.messageType.ToString(),
-                    operation = e.log.localOperationName,
-                    message = e.log.message,
+                    time = e.Log.timeStamp.ToString("O", CultureInfo.InvariantCulture),
+                    level = e.Log.messageType.ToString(),
+                    operation = e.Log.LocalOperationName,
+                    message = e.Log.Message,
                     // Ids only (connectionId, userId, roomId, reason, error, counts): the server never passes audio or tokens.
-                    properties = e.log.structuredProperties,
-                    exceptionType = e.log.exceptionType
+                    properties = e.Log.StructuredProperties,
+                    exceptionType = e.Log.ExceptionType
                 }));
             };
 

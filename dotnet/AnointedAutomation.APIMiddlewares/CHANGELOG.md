@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 4.0.0 (breaking)
+
+Requires AnointedAutomation.Logging 3.0.0, whose `LogMessage` members are PascalCase. This package exposes `LogMessage` and `LogMessageEventArgs` in its public API (`IPBlacklistMiddleware.LogAdded` and `GetLogs()`), so handlers move to the new names: `e.log` is `e.Log`, and `.message`, `.messageSource`, `.localOperationName` and the other reference-type members are `Message`, `MessageSource`, `LocalOperationName` and so on. Middleware behaviour is unchanged.
+
 ## 3.1.0
 
 - `BotDefenseOptions.TrustedCaller` (optional, code only): `Func<HttpContext, Task<string?>>` returning the id of a caller that authenticated successfully, or null. It runs before an existing ban is enforced and before a honeypot hit bans. A trusted caller is never banned: an existing ban is not enforced (Warning log with the caller id and IP), and a honeypot hit answers `404` with no ban and no zip bomb. A hook that throws is logged at Error and the caller is treated as untrusted (fail closed); a blank id is untrusted. The hook only runs on requests that would be blocked, banned or counted by the tracker, at most once per request (cached in `HttpContext.Items`); a cancelled request rethrows. With no hook set, behaviour is unchanged.

@@ -88,7 +88,7 @@ namespace AnointedAutomation.Optimization.Logging
             }
             foreach (LogMessage log in OfLevel(messageType))
             {
-                if (log.message != null && log.message.IndexOf(fragment, StringComparison.Ordinal) >= 0)
+                if (log.Message != null && log.Message.IndexOf(fragment, StringComparison.Ordinal) >= 0)
                 {
                     return true;
                 }

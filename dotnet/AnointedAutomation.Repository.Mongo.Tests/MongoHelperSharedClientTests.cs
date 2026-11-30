@@ -70,7 +70,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoHelper helper = new MongoHelper("dbx", connectionString);
             IMongoDatabase other = new MongoHelper().CreateMongoDbInstance("dby", connectionString);
 
-            Assert.Same(helper.database.Client, other.Client);
+            Assert.Same(helper.Database.Client, other.Client);
         }
     }
 }

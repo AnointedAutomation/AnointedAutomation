@@ -66,11 +66,11 @@ namespace AnointedAutomation.Repository.Mongo
         {
             MongoClient client = GetSharedClient(connectionString);
             IMongoDatabase db = client.GetDatabase(dbName);
-            database = db;
+            Database = db;
         }
 
         /// <summary>
-        /// Creates a helper with durability options (set <see cref="database"/> afterwards, as with the default constructor).
+        /// Creates a helper with durability options (set <see cref="Database"/> afterwards, as with the default constructor).
         /// </summary>
         /// <param name="durability">The durability options; <see cref="MongoDurabilityOptions.Default"/> changes nothing.</param>
         /// <exception cref="ArgumentNullException"><paramref name="durability"/> is null.</exception>
@@ -84,7 +84,7 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Creates a helper with durability and read options (set <see cref="database"/> afterwards).
+        /// Creates a helper with durability and read options (set <see cref="Database"/> afterwards).
         /// </summary>
         /// <param name="durability">The durability options.</param>
         /// <param name="readOptions">The read options (a read preference applied to every collection handle).</param>
@@ -132,16 +132,16 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         /// <exception cref="InvalidOperationException">Reading it before a constructor or the caller set it.</exception>
         /// <exception cref="ArgumentNullException">Setting it to null.</exception>
-        public IMongoDatabase database
+        public IMongoDatabase Database
         {
-            get => _database ?? throw new InvalidOperationException("MongoHelper.database has not been set. Use the MongoHelper(dbName, connectionString) constructor or assign database before using the helper.");
+            get => _database ?? throw new InvalidOperationException("MongoHelper.Database has not been set. Use the MongoHelper(dbName, connectionString) constructor or assign Database before using the helper.");
             set => _database = value ?? throw new ArgumentNullException(nameof(value));
         }
 
         /// <summary>
         /// Gets or sets the name of the database (null until a factory or connector sets it; used for log messages).
         /// </summary>
-        public string? dbName { get; set; }
+        public string? DbName { get; set; }
 
         /// <summary>
         /// Clears all MongoDB operation logs and triggers the LogCleared event.
@@ -248,7 +248,7 @@ namespace AnointedAutomation.Repository.Mongo
             ArgumentNullException.ThrowIfNull(mongoHelper);
             string connectionString = ConnectionStringBuilder(username, password, cluster, region);
 
-            mongoHelper.database = mongoHelper.CreateMongoDbInstance(dbName, connectionString);
+            mongoHelper.Database = mongoHelper.CreateMongoDbInstance(dbName, connectionString);
             List<string>? collections;
             try
             {
@@ -267,7 +267,7 @@ namespace AnointedAutomation.Repository.Mongo
                 throw new System.InvalidOperationException($"MongoHelperConnector: could not connect to db '{dbName}' on cluster '{cluster}'; see MongoHelper.GetLogs() for the cause");
             }
 
-            mongoHelper.dbName = dbName;
+            mongoHelper.DbName = dbName;
 
             return mongoHelper;
         }
@@ -447,12 +447,12 @@ namespace AnointedAutomation.Repository.Mongo
         {
             try
             {
-                List<string> collectionNames = database.ListCollectionNames().ToList();
+                List<string> collectionNames = Database.ListCollectionNames().ToList();
                 return collectionNames;
             }
             catch (System.Exception e)
             {
-                AddLog(LogMessage.Error($"TestConnection: was unable to connect to database '{dbName}'", e));
+                AddLog(LogMessage.Error($"TestConnection: was unable to connect to database '{DbName}'", e));
                 return null;
             }
         }
@@ -993,7 +993,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The MongoDB collection.</returns>
         public IMongoCollection<T> GetCollection<T>(string collectionName)
         {
-            IMongoCollection<T> collection = database.GetCollection<T>(collectionName);
+            IMongoCollection<T> collection = Database.GetCollection<T>(collectionName);
             MongoDurabilityPolicy policy = Durability.PolicyFor(collectionName);
             if (!policy.IsDefault)
             {
@@ -1051,7 +1051,7 @@ namespace AnointedAutomation.Repository.Mongo
             try
             {
                 Command<BsonDocument> hello = new BsonDocumentCommand<BsonDocument>(new BsonDocument("hello", 1));
-                reply = await database.RunCommandAsync(hello, null, cancellationToken);
+                reply = await Database.RunCommandAsync(hello, null, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -1059,7 +1059,7 @@ namespace AnointedAutomation.Repository.Mongo
             }
             catch (Exception theseHands)
             {
-                AddLog(LogMessage.Error($"MongoHelper.ValidateAsync: hello on db '{dbName}' failed", theseHands));
+                AddLog(LogMessage.Error($"MongoHelper.ValidateAsync: hello on db '{DbName}' failed", theseHands));
                 throw;
             }
             if (reply.Contains("setName"))
@@ -1081,14 +1081,14 @@ namespace AnointedAutomation.Repository.Mongo
             }
             if (Durability.Transactions == MongoTransactionMode.Required)
             {
-                string message = $"MongoHelper: Transactions=Required but db '{dbName}' is on a standalone server (hello has no setName). "
+                string message = $"MongoHelper: Transactions=Required but db '{DbName}' is on a standalone server (hello has no setName). "
                     + "Transactions need a replica set or sharded cluster; run a replica set (a single-node one works) or use Auto/Off.";
                 AddLog(LogMessage.Error(message));
                 throw new InvalidOperationException(message);
             }
             if (Durability.UsesMajority)
             {
-                string message = $"MongoHelper: WriteConcern=Majority but db '{dbName}' is on a standalone server (hello has no setName). "
+                string message = $"MongoHelper: WriteConcern=Majority but db '{DbName}' is on a standalone server (hello has no setName). "
                     + "Majority acknowledgement needs a replica set or sharded cluster; run a replica set or use W1/Default.";
                 AddLog(LogMessage.Error(message));
                 throw new InvalidOperationException(message);
@@ -1171,7 +1171,7 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 return await callback(null);
             }
-            using (IClientSessionHandle session = await database.Client.StartSessionAsync(null, cancellationToken))
+            using (IClientSessionHandle session = await Database.Client.StartSessionAsync(null, cancellationToken))
             {
                 return await session.WithTransactionAsync((s, token) => callback(s), BuildTransactionOptions(), cancellationToken);
             }
@@ -1195,7 +1195,7 @@ namespace AnointedAutomation.Repository.Mongo
             return new TransactionOptions(
                 readConcern: readConcern,
                 readPreference: ReadPreference.Primary,
-                writeConcern: policy.ApplyTo(database.Settings.WriteConcern));
+                writeConcern: policy.ApplyTo(Database.Settings.WriteConcern));
         }
     }
 }

@@ -22,8 +22,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.NotNull(result);
-            Assert.NotNull(result.database);
-            Assert.Equal(dbName, result.dbName);
+            Assert.NotNull(result.Database);
+            Assert.Equal(dbName, result.DbName);
         }
 
         [Fact]
@@ -57,8 +57,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.NotSame(first, second);
-            Assert.Equal(dbName1, first.dbName);
-            Assert.Equal(dbName2, second.dbName);
+            Assert.Equal(dbName1, first.DbName);
+            Assert.Equal(dbName2, second.DbName);
         }
 
         [Fact]
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             IMongoHelper result = factory.Create(expectedDbName, connectionString);
 
             // Assert
-            Assert.Equal(expectedDbName, result.dbName);
+            Assert.Equal(expectedDbName, result.DbName);
         }
 
         [Fact]
@@ -105,7 +105,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             IMongoHelper result = factory.Create(dbName, connectionString);
 
             // Assert
-            Assert.NotNull(result.database);
+            Assert.NotNull(result.Database);
         }
 
         [Fact]
