@@ -402,7 +402,7 @@
     },
     {
       "id": "AnointedAutomation.Voice",
-      "version": "0.1.0",
+      "version": "0.1.1",
       "targetFramework": "net10.0",
       "description": "Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Voice",
