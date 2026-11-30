@@ -1,4 +1,5 @@
-// Copyright © Anointed Automation Corporation., 2025. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2025-06-08 13:27:40 Jesus is King ✝️
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 using System;
 using System.Collections.Generic;
@@ -8,8 +9,6 @@ using MongoDB.Driver;
 using Xunit;
 using Moq;
 
-// These tests cover GetAllDocumentsAsync, which is [Obsolete] (#253) but still shipped.
-#pragma warning disable CS0618
 namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class MongoHelperTests
@@ -507,7 +506,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
-        public async Task GetAllDocumentsAsync_ReturnsAllDocuments()
+        public async Task GetPagedAsync_ReturnsTheCursorDocuments()
         {
             // Arrange
             List<MongoTestDoc> docs = new List<MongoTestDoc>
@@ -541,7 +540,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             helper.database = mockDb.Object;
 
             // Act
-            List<MongoTestDoc> result = await helper.GetAllDocumentsAsync<MongoTestDoc>("testCollection");
+            List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
 
             // Assert
             Assert.Equal(2, result.Count);
@@ -840,7 +839,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         #region Edge Case Scenarios
 
         [Fact]
-        public async Task GetAllDocumentsAsync_ReturnsEmptyList_WhenCollectionIsEmpty()
+        public async Task GetPagedAsync_ReturnsEmptyList_WhenCollectionIsEmpty()
         {
             // Arrange
             List<MongoTestDoc> emptyDocs = new List<MongoTestDoc>();
@@ -866,7 +865,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             helper.database = mockDb.Object;
 
             // Act
-            List<MongoTestDoc> result = await helper.GetAllDocumentsAsync<MongoTestDoc>("testCollection");
+            List<MongoTestDoc> result = await helper.GetPagedAsync("testCollection", FilterDefinition<MongoTestDoc>.Empty, null, 0, 10);
 
             // Assert
             Assert.NotNull(result);

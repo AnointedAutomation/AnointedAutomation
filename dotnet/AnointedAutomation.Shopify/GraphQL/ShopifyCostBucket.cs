@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Client-side model of Shopify's GraphQL cost bucket (leaky bucket: maximumAvailable points refilled at restoreRate
 // per second, one bucket per app per shop). Every answer carries extensions.cost.throttleStatus; the bucket remembers

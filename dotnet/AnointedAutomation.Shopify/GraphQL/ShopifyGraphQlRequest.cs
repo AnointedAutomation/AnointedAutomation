@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // One GraphQL document plus its variables. Knows whether it is a mutation and whether that mutation carries an
 // @idempotent key, which is what the retry policy needs to decide if a resend is safe.

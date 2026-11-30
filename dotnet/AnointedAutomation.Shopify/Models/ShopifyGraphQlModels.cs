@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
 //
 // Hand-written System.Text.Json response models for the typed operations (ShopifyCatalogOperations). Every field is
 // optional because a query selects only what it needs; read them with ShopifyGraphQlJson.Options (case-insensitive,
