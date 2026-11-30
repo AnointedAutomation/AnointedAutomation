@@ -5,8 +5,10 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify card vault.</summary>
 public class CardVault
 {
+    /// <summary>Gets or sets the ID.</summary>
     [JsonProperty("id")]
     public string? Id { get; set; }
 }

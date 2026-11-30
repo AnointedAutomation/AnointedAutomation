@@ -1654,6 +1654,7 @@ public sealed class KStemmer
     return;
   }
 
+  /// <summary>Initializes a new instance of the <see cref="KStemmer"/> class.</summary>
   public KStemmer() {}
 
   /// <summary>True when <paramref name="word"/> is an entry of the KStem dictionary (Lucene's dict_ht lookup).</summary>

@@ -25,70 +25,90 @@ namespace AnointedAutomation.Concepts
     /// <summary>The Incarnation: "the Word became flesh and made his dwelling among us." (John 1:14)</summary>
     public sealed class Incarnation : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Incarnation";
+        /// <inheritdoc/>
         public override string Scripture => "John 1:14";
     }
 
     /// <summary>The Resurrection: "he was raised on the third day." (1 Corinthians 15:4)</summary>
     public sealed class Resurrection : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Resurrection";
+        /// <inheritdoc/>
         public override string Scripture => "1 Corinthians 15:4";
     }
 
     /// <summary>The Transfiguration: "his face shone like the sun." (Matthew 17:2)</summary>
     public sealed class Transfiguration : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Transfiguration";
+        /// <inheritdoc/>
         public override string Scripture => "Matthew 17:2";
     }
 
     /// <summary>The Ascension: "he was taken up before their very eyes." (Acts 1:9)</summary>
     public sealed class Ascension : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Ascension";
+        /// <inheritdoc/>
         public override string Scripture => "Acts 1:9";
     }
 
     /// <summary>Pentecost: "all of them were filled with the Holy Spirit." (Acts 2:4)</summary>
     public sealed class Pentecost : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Pentecost";
+        /// <inheritdoc/>
         public override string Scripture => "Acts 2:4";
     }
 
     /// <summary>The Eucharist: "This is my body given for you; do this in remembrance of me." (Luke 22:19)</summary>
     public sealed class Eucharist : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Eucharist";
+        /// <inheritdoc/>
         public override string Scripture => "Luke 22:19";
     }
 
     /// <summary>Baptism: "baptizing them in the name of the Father and of the Son and of the Holy Spirit." (Matthew 28:19)</summary>
     public sealed class Baptism : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Baptism";
+        /// <inheritdoc/>
         public override string Scripture => "Matthew 28:19";
     }
 
     /// <summary>Ordination: the laying on of hands to set apart for ministry. (Acts 6:6; 1 Timothy 4:14)</summary>
     public sealed class Ordination : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "Ordination";
+        /// <inheritdoc/>
         public override string Scripture => "Acts 6:6";
     }
 
     /// <summary>Divine revelation: "God ... has spoken to us by his Son." (Hebrews 1:1-2)</summary>
     public sealed class DivineRevelation : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "DivineRevelation";
+        /// <inheritdoc/>
         public override string Scripture => "Hebrews 1:1-2";
     }
 
     /// <summary>The new creation: "I am making everything new." (Revelation 21:5)</summary>
     public sealed class NewCreation : SacredMystery
     {
+        /// <inheritdoc/>
         public override string Name => "NewCreation";
+        /// <inheritdoc/>
         public override string Scripture => "Revelation 21:5";
     }
 }

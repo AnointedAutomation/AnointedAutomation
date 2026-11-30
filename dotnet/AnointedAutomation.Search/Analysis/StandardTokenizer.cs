@@ -30,6 +30,7 @@ namespace AnointedAutomation.Search.Analysis
             _maxTokenLength = maxTokenLength;
         }
 
+        /// <inheritdoc/>
         public List<Token> Tokenize(string text)
         {
             if (text is null)

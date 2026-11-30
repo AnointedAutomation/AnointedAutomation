@@ -5,8 +5,10 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify prerequisite quantity range.</summary>
 public class PrerequisiteQuantityRange
 {
+    /// <summary>Gets or sets the greater than or equal to.</summary>
     [JsonProperty("greater_than_or_equal_to")]
     public int? GreaterThanOrEqualTo { get; set; }
 }

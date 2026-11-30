@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify fulfillment hold.</summary>
 public class FulfillmentHold
 {
     /// <summary>
@@ -18,6 +19,7 @@ public class FulfillmentHold
     [JsonProperty("reason")]
     public string? Reason { get; set; }
 
+    /// <summary>Gets or sets the reason notes.</summary>
     [JsonProperty("reason_notes")]
     public string? ReasonNotes { get; set; }
 }

@@ -11,11 +11,13 @@ namespace AnointedAutomation.Shopify.Converters;
 /// </summary>
 public class FalseToNullConverter : JsonConverter
 {
+    /// <inheritdoc/>
     public override bool CanConvert(Type objectType)
     {
         return (objectType == typeof(string) || objectType == typeof(bool) || objectType == typeof(bool?));
     }
 
+    /// <inheritdoc/>
     public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
     {
         object? rawValue = reader.Value;
@@ -32,6 +34,7 @@ public class FalseToNullConverter : JsonConverter
         throw new JsonReaderException("Unable to convert JSON value.");
     }
 
+    /// <inheritdoc/>
     public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
     {
         if (value == null)

@@ -509,6 +509,7 @@ public class Order : ShopifyObject
     [JsonProperty("tax_exempt")]
     public bool? TaxExempt { get; set; }
 
+    /// <summary>Gets or sets the company.</summary>
     [JsonProperty("company")]
     public OrderCompany? Company { get; set; }
 }

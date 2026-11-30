@@ -21,6 +21,13 @@ namespace AnointedAutomation.Search.Analysis
         private readonly bool _outputUnigrams;
         private readonly string _separator;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ShingleFilter"/> class.
+        /// </summary>
+        /// <param name="minShingleSize">The min shingle size.</param>
+        /// <param name="maxShingleSize">The max shingle size.</param>
+        /// <param name="outputUnigrams">The output unigrams.</param>
+        /// <param name="separator">The separator.</param>
         public ShingleFilter(int minShingleSize, int maxShingleSize, bool outputUnigrams, string separator)
         {
             if (minShingleSize < 2)
@@ -41,6 +48,7 @@ namespace AnointedAutomation.Search.Analysis
             _separator = separator;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

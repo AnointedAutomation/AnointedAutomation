@@ -8,6 +8,7 @@ using AnointedAutomation.Serialization.Newtonsoft;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify gift card.</summary>
 public class GiftCard : ShopifyObject
 {
     /// <summary>

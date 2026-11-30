@@ -5,8 +5,10 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify outgoing fulfillment request options.</summary>
 public class OutgoingFulfillmentRequestOptions
 {
+    /// <summary>Gets or sets the notify customer.</summary>
     [JsonProperty("notify_customer")]
     public bool? NotifyCustomer { get; set; }
 }

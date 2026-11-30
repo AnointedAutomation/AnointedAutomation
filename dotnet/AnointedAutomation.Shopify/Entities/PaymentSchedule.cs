@@ -6,6 +6,7 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify payment schedule.</summary>
 public class PaymentSchedule
 {
     /// <summary>

@@ -14,14 +14,23 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Which word delimiter outputs to produce (Lucene's WordDelimiterGraphFilter flags).</summary>
     public sealed class WordDelimiterOptions
     {
+        /// <summary>Whether to emit the word parts of a split term.</summary>
         public bool GenerateWordParts { get; init; }
+        /// <summary>Whether to emit the number parts of a split term.</summary>
         public bool GenerateNumberParts { get; init; }
+        /// <summary>Whether to emit the word parts joined into one token.</summary>
         public bool CatenateWords { get; init; }
+        /// <summary>Whether to emit the number parts joined into one token.</summary>
         public bool CatenateNumbers { get; init; }
+        /// <summary>Whether to emit all parts joined into one token.</summary>
         public bool CatenateAll { get; init; }
+        /// <summary>Whether to also emit the original term.</summary>
         public bool PreserveOriginal { get; init; }
+        /// <summary>Whether to split where letter case changes.</summary>
         public bool SplitOnCaseChange { get; init; }
+        /// <summary>Whether to split between letters and digits.</summary>
         public bool SplitOnNumerics { get; init; }
+        /// <summary>Whether to remove a trailing possessive "s".</summary>
         public bool StemEnglishPossessive { get; init; }
     }
 
@@ -30,6 +39,10 @@ namespace AnointedAutomation.Search.Analysis
     {
         private readonly WordDelimiterOptions _options;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="WordDelimiterGraphFilter"/> class.
+        /// </summary>
+        /// <param name="options">The options.</param>
         public WordDelimiterGraphFilter(WordDelimiterOptions options)
         {
             if (options is null)
@@ -85,6 +98,7 @@ namespace AnointedAutomation.Search.Analysis
             public int LastConcatCount;
         }
 
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

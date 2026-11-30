@@ -28,13 +28,20 @@ namespace AnointedAutomation.Search.Index
             _dictionary = dictionary;
         }
 
+        /// <summary>The name of the field.</summary>
         public string Name { get; }
 
+        /// <summary>The kind of value the column holds.</summary>
         public FastFieldKind Kind { get; }
 
         /// <summary>True when the document has a value (any keyword, for keyword columns).</summary>
         public bool HasValue(int docId) => Kind == FastFieldKind.Keyword ? _ordinals[docId].Length > 0 : _has[docId];
 
+        /// <summary>
+        /// Gets the integer value of a document.
+        /// </summary>
+        /// <param name="docId">The document id.</param>
+        /// <returns>The integer value.</returns>
         public long Integer(int docId)
         {
             RequireKind(FastFieldKind.Integer);
@@ -45,6 +52,11 @@ namespace AnointedAutomation.Search.Index
             return _integers[docId];
         }
 
+        /// <summary>
+        /// Gets the decimal value of a document.
+        /// </summary>
+        /// <param name="docId">The document id.</param>
+        /// <returns>The decimal value.</returns>
         public decimal Decimal(int docId)
         {
             RequireKind(FastFieldKind.Decimal);
@@ -73,6 +85,12 @@ namespace AnointedAutomation.Search.Index
             return keyword != null && _dictionary.TryGetValue(keyword, out ord) ? ord : -1;
         }
 
+        /// <summary>
+        /// Tells whether a document carries a keyword ordinal.
+        /// </summary>
+        /// <param name="docId">The document id.</param>
+        /// <param name="ordinal">The keyword ordinal from <see cref="Ordinal(string)"/>.</param>
+        /// <returns><c>true</c> if the document has that keyword.</returns>
         public bool HasOrdinal(int docId, int ordinal)
         {
             RequireKind(FastFieldKind.Keyword);

@@ -10,9 +10,11 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class ShopifyPaymentsBalance
 {
+    /// <summary>Gets or sets the currency.</summary>
     [JsonProperty("currency")]
     public string? Currency { get; set; }
 
+    /// <summary>Gets or sets the amount.</summary>
     [JsonProperty("amount")]
     public decimal? Amount { get; set; }
 }

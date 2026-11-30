@@ -7,6 +7,7 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify refund.</summary>
 public class Refund : ShopifyObject
 {
     /// <summary>
@@ -105,6 +106,7 @@ public class Refund : ShopifyObject
     public Return? Return { get; set; }
 }
 
+/// <summary>Represents a Shopify shipping.</summary>
 public class Shipping
 {
     /// <summary>

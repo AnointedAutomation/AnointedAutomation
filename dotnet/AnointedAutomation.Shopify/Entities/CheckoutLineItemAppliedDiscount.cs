@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify checkout line item applied discount.</summary>
 public class CheckoutLineItemAppliedDiscount
 {
     /// The amount that is deducted from payment_due in presentment currency.

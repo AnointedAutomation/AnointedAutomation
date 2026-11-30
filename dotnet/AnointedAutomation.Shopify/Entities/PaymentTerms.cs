@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify payment terms.</summary>
 public class PaymentTerms
 {
     /// <summary>

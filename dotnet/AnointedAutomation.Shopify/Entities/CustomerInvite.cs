@@ -6,6 +6,7 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify customer invite.</summary>
 public class CustomerInvite : ShopifyObject
 {
     /// <summary>

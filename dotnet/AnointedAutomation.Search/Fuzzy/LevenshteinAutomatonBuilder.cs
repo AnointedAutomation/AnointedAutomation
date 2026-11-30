@@ -33,8 +33,10 @@ namespace AnointedAutomation.Search.Fuzzy
             _parametric = Cache.GetOrAdd(key, _ => ParametricDfa.FromNfa(new LevenshteinNfa(maxDistance, transposition)));
         }
 
+        /// <summary>The largest edit distance the automaton recognises.</summary>
         public int MaxDistance { get; }
 
+        /// <summary>Whether swapping two adjacent characters counts as one edit.</summary>
         public bool Transposition { get; }
 
         /// <summary>DFA matching strings within MaxDistance of <paramref name="query"/>.</summary>

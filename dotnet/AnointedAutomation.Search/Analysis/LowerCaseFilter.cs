@@ -10,6 +10,7 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Lowercases every term (invariant culture, like Lucene's Character.toLowerCase).</summary>
     public sealed class LowerCaseFilter : ITokenFilter
     {
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

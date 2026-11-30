@@ -5,23 +5,30 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify credit card.</summary>
 public class CreditCard
 {
+    /// <summary>Gets or sets the number.</summary>
     [JsonProperty("number")]
     public long? Number { get; set; }
 
+    /// <summary>Gets or sets the first name.</summary>
     [JsonProperty("first_name")]
     public string? FirstName { get; set; }
 
+    /// <summary>Gets or sets the last name.</summary>
     [JsonProperty("last_name")]
     public string? LastName { get; set; }
 
+    /// <summary>Gets or sets the month.</summary>
     [JsonProperty("month")]
     public long? Month { get; set; }
 
+    /// <summary>Gets or sets the year.</summary>
     [JsonProperty("year")]
     public long? Year { get; set; }
 
+    /// <summary>Gets or sets the verification value.</summary>
     [JsonProperty("verification_value")]
     public long? VerificationValue { get; set; }
 }

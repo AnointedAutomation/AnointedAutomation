@@ -11,18 +11,23 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class ShopifyPaymentsPayout : ShopifyObject
 {
+    /// <summary>Gets or sets the status.</summary>
     [JsonProperty("status")]
     public string? Status { get; set; }
 
+    /// <summary>Gets or sets the date.</summary>
     [JsonProperty("date")]
     public DateTime? Date { get; set; }
 
+    /// <summary>Gets or sets the currency.</summary>
     [JsonProperty("currency")]
     public string? Currency { get; set; }
 
+    /// <summary>Gets or sets the amount.</summary>
     [JsonProperty("amount")]
     public decimal? Amount { get; set; }
 
+    /// <summary>Gets or sets the summary.</summary>
     [JsonProperty("summary")]
     public ShopifyPaymentsPayoutSummary? Summary { get; set; }
 }

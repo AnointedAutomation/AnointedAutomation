@@ -25,6 +25,7 @@ namespace AnointedAutomation.Search.Query
             Exclude = exclude;
         }
 
+        /// <summary>The fast field the filter reads.</summary>
         public string Field { get; }
 
         /// <summary>Inclusive lower bound; null for an open range.</summary>
@@ -53,6 +54,12 @@ namespace AnointedAutomation.Search.Query
             return new FastFieldFilter(field, min, max, null, false);
         }
 
+        /// <summary>
+        /// Creates a filter matching documents whose field equals a value.
+        /// </summary>
+        /// <param name="field">The fast field name.</param>
+        /// <param name="value">The value to match.</param>
+        /// <returns>The filter.</returns>
         public static FastFieldFilter Equal(string field, decimal value) => new FastFieldFilter(field, value, value, null, false);
 
         /// <summary>Documents having any of <paramref name="keywords"/> in a keyword field.</summary>
@@ -125,6 +132,11 @@ namespace AnointedAutomation.Search.Query
     /// <summary>Sort by a fast field. Documents without a value sort last either way.</summary>
     public sealed class SortField
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SortField"/> class.
+        /// </summary>
+        /// <param name="field">The field.</param>
+        /// <param name="descending">The descending.</param>
         public SortField(string field, bool descending)
         {
             if (string.IsNullOrWhiteSpace(field))
@@ -135,7 +147,9 @@ namespace AnointedAutomation.Search.Query
             Descending = descending;
         }
 
+        /// <summary>The fast field to sort by.</summary>
         public string Field { get; }
+        /// <summary>Whether to sort from the largest value to the smallest.</summary>
         public bool Descending { get; }
     }
 }

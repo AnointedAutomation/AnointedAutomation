@@ -11,6 +11,10 @@ namespace AnointedAutomation.Search.Index
     /// <summary>An immutable, ordinally sorted set of terms.</summary>
     public sealed class TermDictionary
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TermDictionary"/> class.
+        /// </summary>
+        /// <param name="terms">The terms.</param>
         public TermDictionary(IEnumerable<string> terms)
         {
             if (terms is null)
@@ -23,8 +27,10 @@ namespace AnointedAutomation.Search.Index
             Terms = array;
         }
 
+        /// <summary>Gets the terms.</summary>
         public IReadOnlyList<string> Terms { get; }
 
+        /// <summary>The number of terms in the dictionary.</summary>
         public int Count => Terms.Count;
 
         /// <summary>Index of the first term &gt;= <paramref name="term"/> (Lucene seekCeil).</summary>
@@ -55,6 +61,11 @@ namespace AnointedAutomation.Search.Index
             }
         }
 
+        /// <summary>
+        /// Tells whether a term is in the dictionary.
+        /// </summary>
+        /// <param name="term">The term to look up.</param>
+        /// <returns><c>true</c> if the term exists.</returns>
         public bool Contains(string term)
         {
             int i = SeekCeil(term);

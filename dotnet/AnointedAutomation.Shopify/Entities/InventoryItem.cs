@@ -7,6 +7,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify inventory item.</summary>
 public class InventoryItem : ShopifyObject
 {
     /// <summary>

@@ -12,6 +12,11 @@ namespace AnointedAutomation.Search.Query
     /// sorts. <see cref="Limit"/> is required.</summary>
     public sealed class SearchRequest<TDocument>
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="SearchRequest{TDocument}"/> class.
+        /// </summary>
+        /// <param name="limit">The limit.</param>
+        /// <param name="offset">The offset.</param>
         public SearchRequest(int limit, int offset)
         {
             if (limit < 1)
@@ -26,8 +31,10 @@ namespace AnointedAutomation.Search.Query
             Offset = offset;
         }
 
+        /// <summary>The maximum number of hits to return.</summary>
         public int Limit { get; }
 
+        /// <summary>The number of leading hits to skip.</summary>
         public int Offset { get; }
 
         /// <summary>The clauses of the boolean query (Lucene BooleanClause list).</summary>

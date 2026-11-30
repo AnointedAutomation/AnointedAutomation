@@ -5,25 +5,32 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify checkout shipping rate.</summary>
 public class CheckoutShippingRate
 {
+    /// <summary>Initializes a new instance of the <see cref="CheckoutShippingRate"/> class.</summary>
     public CheckoutShippingRate()
     {
 
     }
 
+    /// <summary>Gets or sets the ID.</summary>
     [JsonProperty("id")]
     public string? Id { get; set; }
 
+    /// <summary>Gets or sets the handle.</summary>
     [JsonProperty("handle")]
     public string? Handle { get; set; }
 
+    /// <summary>Gets or sets the price.</summary>
     [JsonProperty("price")]
     public string? Price { get; set; }
 
+    /// <summary>Gets or sets the title.</summary>
     [JsonProperty("title")]
     public string? Title { get; set; }
 
+    /// <summary>Gets or sets the phone required.</summary>
     [JsonProperty("phoneRequired")]
     public bool PhoneRequired { get; set; }
 
@@ -33,6 +40,7 @@ public class CheckoutShippingRate
     [JsonProperty("deliveryRange")]
     public object? DeliveryRange { get; set; }
 
+    /// <summary>Gets or sets the checkout.</summary>
     [JsonProperty("checkout")]
     public CheckoutShippingRatePrices? Checkout { get; set; }
 }

@@ -14,6 +14,11 @@ namespace AnointedAutomation.Search.Analysis
         private readonly ITokenizer _tokenizer;
         private readonly ITokenFilter[] _filters;
 
+        /// <summary>
+        /// Initializes a new instance of the <see cref="TextAnalyzer"/> class.
+        /// </summary>
+        /// <param name="tokenizer">The tokenizer.</param>
+        /// <param name="filters">The filters.</param>
         public TextAnalyzer(ITokenizer tokenizer, IReadOnlyList<ITokenFilter> filters)
         {
             if (tokenizer is null)

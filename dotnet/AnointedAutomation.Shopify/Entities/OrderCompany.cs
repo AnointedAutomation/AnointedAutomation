@@ -10,9 +10,11 @@ namespace AnointedAutomation.Shopify;
 /// </summary>
 public class OrderCompany
 {
+    /// <summary>Gets or sets the ID.</summary>
     [JsonProperty("id")]
     public long? Id { get; set; }
 
+    /// <summary>Gets or sets the location ID.</summary>
     [JsonProperty("location_id")]
     public long? LocationId { get; set; }
 }

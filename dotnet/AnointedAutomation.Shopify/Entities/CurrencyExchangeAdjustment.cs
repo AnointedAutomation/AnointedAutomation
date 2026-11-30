@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify currency exchange adjustment.</summary>
 public class CurrencyExchangeAdjustment : ShopifyObject
 {
     /// <summary>

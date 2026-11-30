@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify hs code.</summary>
 public class HSCode : ShopifyObject
 {
     /// <summary>

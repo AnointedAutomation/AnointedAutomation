@@ -6,6 +6,7 @@ using System;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify gift card adjustment.</summary>
 public class GiftCardAdjustment : ShopifyObject
 {
     /// <summary>

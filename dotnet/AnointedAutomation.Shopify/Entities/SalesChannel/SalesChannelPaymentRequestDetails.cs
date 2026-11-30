@@ -5,14 +5,18 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify sales channel payment request details.</summary>
 public class SalesChannelPaymentRequestDetails
 {
+    /// <summary>Gets or sets the IP address.</summary>
     [JsonProperty("ip_address")]
     public string? IpAddress { get; set; }
 
+    /// <summary>Gets or sets the accept language.</summary>
     [JsonProperty("accept_language")]
     public string? AcceptLanguage { get; set; }
 
+    /// <summary>Gets or sets the user agent.</summary>
     [JsonProperty("user_agent")]
     public string? UserAgent { get; set; }
 }

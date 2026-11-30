@@ -6,6 +6,7 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify shipping line.</summary>
 public class ShippingLine : ShopifyObject
 {
     /// <summary>

@@ -38,6 +38,13 @@ namespace AnointedAutomation.Repository.Mongo
     /// batch plus every later batch; always 0 for unordered).</summary>
     public sealed class BulkWriteFailedException : Exception
     {
+        /// <summary>
+        /// Initializes a new instance of the <see cref="BulkWriteFailedException"/> class.
+        /// </summary>
+        /// <param name="collectionName">The collection the bulk write targeted.</param>
+        /// <param name="summary">What the bulk write did apply.</param>
+        /// <param name="failures">Each model that failed.</param>
+        /// <param name="notAttempted">How many models were never applied.</param>
         public BulkWriteFailedException(string collectionName, BulkWriteSummary summary, IReadOnlyList<BulkWriteFailure> failures, int notAttempted)
             : base($"Bulk write to '{collectionName}' had {failures.Count} failed model(s) and {notAttempted} not attempted after {summary.Batches} batch(es)")
         {
@@ -47,9 +54,13 @@ namespace AnointedAutomation.Repository.Mongo
             NotAttempted = notAttempted;
         }
 
+        /// <summary>The collection the bulk write targeted.</summary>
         public string CollectionName { get; }
+        /// <summary>What the bulk write did apply.</summary>
         public BulkWriteSummary Summary { get; }
+        /// <summary>Each model that failed.</summary>
         public IReadOnlyList<BulkWriteFailure> Failures { get; }
+        /// <summary>How many models were never applied because an ordered write stopped.</summary>
         public int NotAttempted { get; }
     }
 }

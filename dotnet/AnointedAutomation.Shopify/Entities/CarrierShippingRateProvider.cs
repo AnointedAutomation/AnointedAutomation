@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify carrier shipping rate provider.</summary>
 public class CarrierShippingRateProvider : ShopifyObject
 {
     /// <summary>

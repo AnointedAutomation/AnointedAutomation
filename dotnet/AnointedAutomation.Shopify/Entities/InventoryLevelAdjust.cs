@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify inventory level adjust.</summary>
 public class InventoryLevelAdjust
 {
     /// <summary>

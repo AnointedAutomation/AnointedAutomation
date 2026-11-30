@@ -8,12 +8,14 @@ using AnointedAutomation.Serialization.Newtonsoft;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify checkout line item.</summary>
 public class CheckoutLineItem
 {
     /// The line item's ID.
     [JsonProperty("id")]
     public string? Id { get; set; }
 
+    /// <summary>Gets or sets the admin graph qlapi ID.</summary>
     [JsonProperty("admin_graphql_api_id")]
     public string? AdminGraphQLAPIId { get; set; }
 

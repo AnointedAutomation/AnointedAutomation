@@ -11,6 +11,7 @@ namespace AnointedAutomation.Search.Analysis
     /// delimiter catenation equal to the preserved original after lowercasing).</summary>
     public sealed class DuplicateTermFilter : ITokenFilter
     {
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

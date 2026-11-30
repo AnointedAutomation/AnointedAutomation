@@ -6,20 +6,26 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify draft order invoice.</summary>
 public class DraftOrderInvoice
 {
+    /// <summary>Gets or sets the to.</summary>
     [JsonProperty("to")]            
     public string? To { get; set; }
 
+    /// <summary>Gets or sets the from.</summary>
     [JsonProperty("from")]    
     public string? From { get; set; }
 
+    /// <summary>Gets or sets the bcc.</summary>
     [JsonProperty("bcc")]    
     public IEnumerable<string>? BCC { get; set; }
 
+    /// <summary>Gets or sets the subject.</summary>
     [JsonProperty("subject")]    
     public string? Subject { get; set; }
 
+    /// <summary>Gets or sets the custom message.</summary>
     [JsonProperty("custom_message")]    
     public string? CustomMessage { get; set; }
 }

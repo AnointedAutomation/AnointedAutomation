@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify user.</summary>
 public class User : ShopifyObject
 {
     /// <summary>

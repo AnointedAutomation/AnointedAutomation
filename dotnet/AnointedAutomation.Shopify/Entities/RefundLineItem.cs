@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify refund line item.</summary>
 public class RefundLineItem : ShopifyObject
 {
     /// <summary>

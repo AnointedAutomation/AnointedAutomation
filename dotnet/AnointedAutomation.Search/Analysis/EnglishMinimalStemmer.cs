@@ -11,6 +11,11 @@ namespace AnointedAutomation.Search.Analysis
     /// "s" dropped unless it follows u or s.</summary>
     public static class EnglishMinimalStemmer
     {
+        /// <summary>
+        /// Reduces an English word to its minimal stem (plural and simple suffix removal).
+        /// </summary>
+        /// <param name="word">The word to stem.</param>
+        /// <returns>The stemmed word.</returns>
         public static string Stem(string word)
         {
             if (word is null)
@@ -46,6 +51,7 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Applies <see cref="EnglishMinimalStemmer"/> to every token.</summary>
     public sealed class EnglishMinimalStemFilter : ITokenFilter
     {
+        /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
             if (tokens is null)

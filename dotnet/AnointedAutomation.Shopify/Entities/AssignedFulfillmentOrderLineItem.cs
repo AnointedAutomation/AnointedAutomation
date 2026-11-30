@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify assigned fulfillment order line item.</summary>
 public class AssignedFulfillmentOrderLineItem : ShopifyObject
 {
     /// <summary>

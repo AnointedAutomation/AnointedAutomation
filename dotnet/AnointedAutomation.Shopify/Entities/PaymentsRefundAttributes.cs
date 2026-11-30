@@ -5,6 +5,7 @@ using Newtonsoft.Json;
 
 namespace AnointedAutomation.Shopify;
 
+/// <summary>Represents a Shopify payments refund attributes.</summary>
 public class PaymentsRefundAttributes
 {
     /// <summary>

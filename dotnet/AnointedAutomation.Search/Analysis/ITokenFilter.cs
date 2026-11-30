@@ -10,6 +10,11 @@ namespace AnointedAutomation.Search.Analysis
     /// <summary>Transforms a token list (sorted by position, then by start offset).</summary>
     public interface ITokenFilter
     {
+        /// <summary>
+        /// Transforms a token stream.
+        /// </summary>
+        /// <param name="tokens">The tokens to transform.</param>
+        /// <returns>The transformed token list.</returns>
         List<Token> Apply(List<Token> tokens);
     }
 }
