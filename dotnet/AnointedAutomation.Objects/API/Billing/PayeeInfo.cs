@@ -11,22 +11,22 @@ namespace AnointedAutomation.Objects.Billing
     /// </summary>
     public class PayeeInfo
     {
-        [DataMember(Name = "client_id")]
         /// <summary>
         /// Gets or sets the client identifier.
         /// </summary>
+        [DataMember(Name = "client_id")]
         public string? ClientId;
 
-        [DataMember(Name = "email_address")]
         /// <summary>
         /// Gets or sets the payee's email address.
         /// </summary>
+        [DataMember(Name = "email_address")]
         public string? Email;
 
-        [DataMember(Name = "merchant_id")]
         /// <summary>
         /// Gets or sets the merchant identifier.
         /// </summary>
+        [DataMember(Name = "merchant_id")]
         public string? MerchantId;
 
         /// <summary>

@@ -6,10 +6,10 @@ using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Billing
 {
-    [System.Serializable]
     /// <summary>
     /// Represents a physical address with contact information.
     /// </summary>
+    [System.Serializable]
     public class Address
     {
         /// <summary>
@@ -19,15 +19,6 @@ namespace AnointedAutomation.Objects.Billing
         {
         }
 
-        /// <summary>
-        /// </summary>
-        /// <param name="city">!nullable</param>
-        /// <param name="country">!nullable</param>
-        /// <param name="name"></param>
-        /// <param name="contact">!nullable</param>
-        /// <param name="state">!nullable</param>
-        /// <param name="street">!nullable</param>
-        /// <param name="zip"></param>
         /// <summary>
         /// Initializes a new instance of the <see cref="Address"/> class with specified properties.
         /// </summary>
@@ -59,10 +50,10 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the contact information associated with this address.
         /// </summary>
+        [DataMember]
         public Contact? Contact
         {
             get; set;

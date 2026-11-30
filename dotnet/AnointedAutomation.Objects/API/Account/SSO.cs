@@ -17,7 +17,6 @@ using AnointedAutomation.Objects.Yahoo;
 
 namespace AnointedAutomation.Objects.Account
 {
-    [System.Serializable]
     /// <summary>
     /// Groups every external identity linked to a <see cref="User"/> under one object. Each slot is modeled
     /// on what THAT provider actually returns, never forced into one shared shape: <c>AnointedAutomation.Shopify.Customer</c> (the
@@ -26,6 +25,7 @@ namespace AnointedAutomation.Objects.Account
     /// Microsoft, Facebook and Apple, with the existing <see cref="GoogleObjects"/> for Google. A null slot means the user has never signed in with (or been linked to) that provider.
     /// The property that carries it is <c>User.SSO</c> and its BSON element key is <c>SSO</c>.
     /// </summary>
+    [System.Serializable]
     public class SSO
     {
         /// <summary>
