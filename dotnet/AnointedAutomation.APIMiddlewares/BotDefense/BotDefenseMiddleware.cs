@@ -166,7 +166,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
             if (honeypotPath)
             {
-                string? trustedCaller = await ResolveTrustedCallerAsync(context, ip);
+                string? trustedCaller = await TrustedCallerResolver.ResolveAsync(_options.TrustedCaller, context, ip, "BotDefense");
                 if (trustedCaller != null)
                 {
                     // Owner ruling: a request that authenticated successfully is never banned, whatever path it asked for.
@@ -339,7 +339,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 return false;
             }
-            string? trustedCaller = await ResolveTrustedCallerAsync(context, ip);
+            string? trustedCaller = await TrustedCallerResolver.ResolveAsync(_options.TrustedCaller, context, ip, "BotDefense");
             if (trustedCaller != null)
             {
                 IPBlacklistMiddleware.AddLog(LogMessage.Warning(
@@ -355,34 +355,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             Block(context, StatusCodes.Status403Forbidden, ip, "IP is banned " + (ban.ExpiresAt == DateTimeOffset.MaxValue ? "permanently" : "until " + ban.ExpiresAt.ToString("u", CultureInfo.InvariantCulture)) + " (" + ban.Reason + ")");
             await WriteBannedAsync(context, NextReturnMessage());
             return true;
-        }
-
-        /// <summary>
-        /// Runs <see cref="BotDefenseOptions.TrustedCaller"/>. Null when no hook is set, the hook returns a blank id, or it throws (fail closed).
-        /// </summary>
-        private async Task<string?> ResolveTrustedCallerAsync(HttpContext context, string? ip)
-        {
-            if (_options.TrustedCaller == null)
-            {
-                return null;
-            }
-            string? id;
-            try
-            {
-                id = await _options.TrustedCaller(context);
-            }
-            catch (Exception ex)
-            {
-                IPBlacklistMiddleware.AddLog(LogMessage.Error(
-                    "BotDefense TrustedCaller hook threw for " + (ip == null ? "(no client address)" : ip) + " " + APIUtility.DescribeRequest(context)
-                    + "; treating the caller as untrusted.", ex));
-                return null;
-            }
-            if (string.IsNullOrWhiteSpace(id))
-            {
-                return null;
-            }
-            return id;
         }
 
         private async Task<bool> BanAsync(string ip, BanRecord record)
