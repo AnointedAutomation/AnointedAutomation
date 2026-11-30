@@ -40,13 +40,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public void Constructor_NullHelper_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => new TestDocRepository(null, Collection));
+            Assert.Throws<ArgumentNullException>(() => new TestDocRepository(NullArgument.Of<IMongoHelper>(), Collection));
         }
 
         [Fact]
         public void Constructor_MissingCollectionName_Throws()
         {
-            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, null));
+            Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, NullArgument.Of<string>()));
             Assert.Throws<ArgumentException>(() => new TestDocRepository(_mongo.Object, "  "));
         }
 

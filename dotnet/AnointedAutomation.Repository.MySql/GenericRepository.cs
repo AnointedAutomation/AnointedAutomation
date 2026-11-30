@@ -27,6 +27,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="context">The DbContext to use for database operations.</param>
         public GenericRepository(DbContext context)
         {
+            ArgumentNullException.ThrowIfNull(context);
             _context = context;
             _dbSet = context.Set<T>();
         }
@@ -36,7 +37,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="id">The primary key value.</param>
         /// <returns>The entity if found, otherwise null.</returns>
-        public async Task<T> GetByIdAsync(object id)
+        public async Task<T?> GetByIdAsync(object id)
         {
             return await _dbSet.FindAsync(id);
         }
@@ -65,7 +66,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression.</param>
         /// <returns>The first matching entity, or null if none found.</returns>
-        public async Task<T> FindSingleAsync(Expression<Func<T, bool>> predicate)
+        public async Task<T?> FindSingleAsync(Expression<Func<T, bool>> predicate)
         {
             return await _dbSet.FirstOrDefaultAsync(predicate);
         }
@@ -112,7 +113,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <returns>True if the entity was deleted, false if not found.</returns>
         public async Task<bool> DeleteAsync(object id)
         {
-            T entity = await _dbSet.FindAsync(id);
+            T? entity = await _dbSet.FindAsync(id);
             if (entity == null)
             {
                 return false;
@@ -162,7 +163,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression, or null to count all.</param>
         /// <returns>The count of matching entities.</returns>
-        public async Task<int> CountAsync(Expression<Func<T, bool>> predicate = null)
+        public async Task<int> CountAsync(Expression<Func<T, bool>>? predicate = null)
         {
             if (predicate == null)
             {
@@ -183,7 +184,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="skip">The number of entities to skip (offset).</param>
         /// <param name="take">The maximum number of entities to return.</param>
         /// <returns>The requested page of entities.</returns>
-        public async Task<IEnumerable<T>> GetPagedAsync<TKey>(Expression<Func<T, bool>> predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take)
+        public async Task<IEnumerable<T>> GetPagedAsync<TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take)
         {
             IQueryable<T> query = _dbSet;
             if (predicate != null)
@@ -202,7 +203,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="descending">True to order descending; false for ascending.</param>
         /// <param name="predicate">The filter expression, or null for no filter.</param>
         /// <returns>The ordered entities.</returns>
-        public async Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>> predicate = null)
+        public async Task<IEnumerable<T>> GetOrderedAsync<TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null)
         {
             IQueryable<T> query = _dbSet;
             if (predicate != null)
@@ -220,7 +221,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="predicate">The filter expression, or null for no filter.</param>
         /// <param name="selector">The projection selector.</param>
         /// <returns>The projected results.</returns>
-        public async Task<IEnumerable<TResult>> SelectAsync<TResult>(Expression<Func<T, bool>> predicate, Expression<Func<T, TResult>> selector)
+        public async Task<IEnumerable<TResult>> SelectAsync<TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector)
         {
             IQueryable<T> query = _dbSet;
             if (predicate != null)
@@ -235,7 +236,7 @@ namespace AnointedAutomation.Repository.MySql
         /// </summary>
         /// <param name="predicate">The filter expression, or null to test for any row.</param>
         /// <returns>True if any matching entity exists.</returns>
-        public async Task<bool> AnyAsync(Expression<Func<T, bool>> predicate = null)
+        public async Task<bool> AnyAsync(Expression<Func<T, bool>>? predicate = null)
         {
             if (predicate == null)
             {

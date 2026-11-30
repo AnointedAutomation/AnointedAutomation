@@ -24,12 +24,12 @@ namespace AnointedAutomation.Repository.MySql
         /// <summary>
         /// Gets or sets the name of the MySQL database.
         /// </summary>
-        string DbName { get; set; }
+        string? DbName { get; set; }
 
         /// <summary>
         /// Gets or sets the connection string for the MySQL database.
         /// </summary>
-        string ConnectionString { get; set; }
+        string? ConnectionString { get; set; }
 
         /// <summary>
         /// Creates a new entity in the database.
@@ -45,7 +45,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <typeparam name="T">The type of entity to retrieve.</typeparam>
         /// <param name="id">The primary key value.</param>
         /// <returns>The entity if found, otherwise null.</returns>
-        Task<T> GetByIdAsync<T>(object id) where T : class;
+        Task<T?> GetByIdAsync<T>(object id) where T : class;
 
         /// <summary>
         /// Gets all entities of the specified type.
@@ -92,7 +92,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <typeparam name="T">The type of entity to count.</typeparam>
         /// <param name="predicate">The filter expression, or null to count all.</param>
         /// <returns>The count of matching entities.</returns>
-        Task<int> CountAsync<T>(Expression<Func<T, bool>> predicate = null) where T : class;
+        Task<int> CountAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class;
 
         /// <summary>
         /// Creates a new DbContext instance for the specified connection string.
@@ -111,7 +111,7 @@ namespace AnointedAutomation.Repository.MySql
         /// Gets a list of all table names in the database.
         /// </summary>
         /// <returns>A list of table names if successful, null otherwise.</returns>
-        List<string> GetTableNames();
+        List<string>? GetTableNames();
 
         // ---- Standard read queries (additive) ------------------------------
 
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <typeparam name="T">The type of entity to retrieve.</typeparam>
         /// <param name="predicate">The filter expression.</param>
         /// <returns>The first matching entity, or null.</returns>
-        Task<T> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class;
+        Task<T?> FirstOrDefaultAsync<T>(Expression<Func<T, bool>> predicate) where T : class;
 
         /// <summary>
         /// Gets a page of entities: filter (optional), order by a key, then skip/take.
@@ -134,7 +134,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="skip">The number of entities to skip (offset).</param>
         /// <param name="take">The maximum number of entities to return.</param>
         /// <returns>The requested page of entities.</returns>
-        Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>> predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class;
+        Task<List<T>> GetPagedAsync<T, TKey>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TKey>> orderBy, bool descending, int skip, int take) where T : class;
 
         /// <summary>
         /// Gets entities (optionally filtered) ordered by a key.
@@ -145,7 +145,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="descending">True to order descending; false for ascending.</param>
         /// <param name="predicate">The filter expression, or null for no filter.</param>
         /// <returns>The ordered entities.</returns>
-        Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>> predicate = null) where T : class;
+        Task<List<T>> GetOrderedAsync<T, TKey>(Expression<Func<T, TKey>> orderBy, bool descending, Expression<Func<T, bool>>? predicate = null) where T : class;
 
         /// <summary>
         /// Projects matching entities to a smaller shape, selecting only what you need.
@@ -155,7 +155,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <param name="predicate">The filter expression, or null for no filter.</param>
         /// <param name="selector">The projection selector.</param>
         /// <returns>The projected results.</returns>
-        Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>> predicate, Expression<Func<T, TResult>> selector) where T : class;
+        Task<List<TResult>> SelectAsync<T, TResult>(Expression<Func<T, bool>>? predicate, Expression<Func<T, TResult>> selector) where T : class;
 
         /// <summary>
         /// Returns true if any entity exists (optionally matching the predicate).
@@ -163,7 +163,7 @@ namespace AnointedAutomation.Repository.MySql
         /// <typeparam name="T">The type of entity to check.</typeparam>
         /// <param name="predicate">The filter expression, or null to test for any row.</param>
         /// <returns>True if any matching entity exists.</returns>
-        Task<bool> AnyAsync<T>(Expression<Func<T, bool>> predicate = null) where T : class;
+        Task<bool> AnyAsync<T>(Expression<Func<T, bool>>? predicate = null) where T : class;
 
         // ---- Raw SQL and transactions (additive) ---------------------------
 

@@ -249,7 +249,7 @@ namespace AnointedAutomation.Repository.Mongo
             {
                 throw new ArgumentNullException(nameof(collectionName));
             }
-            if (_collections.TryGetValue(collectionName, out MongoDurabilityPolicy policy))
+            if (_collections.TryGetValue(collectionName, out MongoDurabilityPolicy? policy))
             {
                 return policy;
             }

@@ -18,17 +18,17 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class StampCreatedDoc : CreatedMongoDocument
     {
-        public string Name { get; set; }
+        public string? Name { get; set; }
     }
 
     public class StampTimestampedDoc : TimestampedMongoDocument
     {
-        public string Name { get; set; }
+        public string? Name { get; set; }
     }
 
     public class StampHistoriedDoc : HistoriedMongoDocument
     {
-        public string Name { get; set; }
+        public string? Name { get; set; }
     }
 
     public class TimestampedMongoRepositoriesTests
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             CreatedRepo repo = new CreatedRepo(new Mock<IMongoHelper>(MockBehavior.Strict).Object);
 
-            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.CreateAsync(null));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.CreateAsync(NullArgument.Of<StampCreatedDoc>()));
         }
 
         #endregion
@@ -110,7 +110,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task Timestamped_UpdateByIdAsync_AddsUpdatedAtToCallerUpdate()
         {
             Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            UpdateDefinition<StampTimestampedDoc> captured = null;
+            UpdateDefinition<StampTimestampedDoc>? captured = null;
             UpdateResult result = new UpdateResult.Acknowledged(1, 1, null);
             mongo.Setup(m => m.UpdateByIdAsync(Collection, "id1", It.IsAny<UpdateDefinition<StampTimestampedDoc>>()))
                 .Callback<string, string, UpdateDefinition<StampTimestampedDoc>>((_, _, u) => captured = u)
@@ -120,6 +120,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .UpdateByIdAsync("id1", Builders<StampTimestampedDoc>.Update.Set(d => d.Name, "b"));
 
             Assert.Same(result, actual);
+            Assert.NotNull(captured);
             BsonDocument set = Render(captured)["$set"].AsBsonDocument;
             Assert.Equal("b", set[ElementName(typeof(StampTimestampedDoc), nameof(StampTimestampedDoc.Name))].AsString);
             Assert.Equal(Now, set[ElementName(typeof(TimestampedMongoDocument), nameof(TimestampedMongoDocument.UpdatedAt))].ToUniversalTime());
@@ -129,7 +130,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task Timestamped_UpsertAsync_SetsUpdatedAtAndCreatedAtOnInsert()
         {
             Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            UpdateDefinition<StampTimestampedDoc> captured = null;
+            UpdateDefinition<StampTimestampedDoc>? captured = null;
             mongo.Setup(m => m.UpsertAsync(Collection, It.IsAny<FilterDefinition<StampTimestampedDoc>>(), It.IsAny<UpdateDefinition<StampTimestampedDoc>>()))
                 .Callback<string, FilterDefinition<StampTimestampedDoc>, UpdateDefinition<StampTimestampedDoc>>((_, _, u) => captured = u)
                 .ReturnsAsync(new UpdateResult.Acknowledged(0, 0, null));
@@ -137,6 +138,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             await new TimestampedRepo(mongo.Object)
                 .UpsertAsync(d => d.Name == "a", Builders<StampTimestampedDoc>.Update.Set(d => d.Name, "a"));
 
+            Assert.NotNull(captured);
             BsonDocument rendered = Render(captured);
             string createdName = ElementName(typeof(CreatedMongoDocument), nameof(CreatedMongoDocument.CreatedAt));
             string updatedName = ElementName(typeof(TimestampedMongoDocument), nameof(TimestampedMongoDocument.UpdatedAt));
@@ -164,7 +166,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             TimestampedRepo repo = new TimestampedRepo(new Mock<IMongoHelper>(MockBehavior.Strict).Object);
 
-            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.UpdateByIdAsync("id1", null));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => repo.UpdateByIdAsync("id1", NullArgument.Of<UpdateDefinition<StampTimestampedDoc>>()));
         }
 
         #endregion
@@ -175,7 +177,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task Historied_UpdateByIdAsync_PushesCappedStampWithActorAndFields()
         {
             Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            UpdateDefinition<StampHistoriedDoc> captured = null;
+            UpdateDefinition<StampHistoriedDoc>? captured = null;
             mongo.Setup(m => m.UpdateByIdAsync(Collection, "id1", It.IsAny<UpdateDefinition<StampHistoriedDoc>>()))
                 .Callback<string, string, UpdateDefinition<StampHistoriedDoc>>((_, _, u) => captured = u)
                 .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
@@ -183,6 +185,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             await new HistoriedRepo(mongo.Object).UpdateByIdAsync(
                 "id1", Builders<StampHistoriedDoc>.Update.Set(d => d.Name, "b"), "user-7", nameof(StampHistoriedDoc.Name));
 
+            Assert.NotNull(captured);
             BsonDocument push = Render(captured)["$push"]
                 [ElementName(typeof(HistoriedMongoDocument), nameof(HistoriedMongoDocument.UpdateHistory))].AsBsonDocument;
             Assert.Equal(-3, push["$slice"].AsInt32);
@@ -196,13 +199,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task Historied_PlainUpdateByIdAsync_RecordsSystemActor()
         {
             Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            UpdateDefinition<StampHistoriedDoc> captured = null;
+            UpdateDefinition<StampHistoriedDoc>? captured = null;
             mongo.Setup(m => m.UpdateByIdAsync(Collection, "id1", It.IsAny<UpdateDefinition<StampHistoriedDoc>>()))
                 .Callback<string, string, UpdateDefinition<StampHistoriedDoc>>((_, _, u) => captured = u)
                 .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
 
             await new HistoriedRepo(mongo.Object).UpdateByIdAsync("id1", Builders<StampHistoriedDoc>.Update.Set(d => d.Name, "b"));
 
+            Assert.NotNull(captured);
             BsonDocument stamp = Render(captured)["$push"]
                 [ElementName(typeof(HistoriedMongoDocument), nameof(HistoriedMongoDocument.UpdateHistory))]["$each"]
                 .AsBsonArray.Single().AsBsonDocument;
@@ -236,7 +240,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task Historied_ReplaceByIdAsync_NullHistory_StartsList()
         {
             Mock<IMongoHelper> mongo = new Mock<IMongoHelper>(MockBehavior.Strict);
-            StampHistoriedDoc doc = new StampHistoriedDoc { UpdateHistory = null };
+            StampHistoriedDoc doc = new StampHistoriedDoc { UpdateHistory = NullArgument.Of<List<UpdateStamp>>() };
             mongo.Setup(m => m.ReplaceByIdAsync(Collection, "id1", doc))
                 .ReturnsAsync(new ReplaceOneResult.Acknowledged(1, 1, null));
 

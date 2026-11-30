@@ -16,8 +16,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     {
         private class MongoTestDocument
         {
-            public string _id { get; set; }
-            public string Name { get; set; }
+            public string? _id { get; set; }
+            public string? Name { get; set; }
             public int Age { get; set; }
         }
 
@@ -29,7 +29,20 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.NotNull(mongoHelper);
-            Assert.Null(mongoHelper.database);
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => mongoHelper.database);
+            Assert.Contains("has not been set", error.Message);
+        }
+
+        [Fact]
+        public void Database_RejectsNull_AndKeepsThePreviousValue()
+        {
+            MongoHelper mongoHelper = new MongoHelper();
+            Mock<IMongoDatabase> mockDatabase = new Mock<IMongoDatabase>();
+            mongoHelper.database = mockDatabase.Object;
+
+            Assert.Throws<ArgumentNullException>(() => mongoHelper.database = NullArgument.Of<IMongoDatabase>());
+
+            Assert.Same(mockDatabase.Object, mongoHelper.database);
         }
 
         [Fact]
@@ -89,7 +102,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoTestDocument testDoc = new MongoTestDocument { _id = "test-id", Name = "Test", Age = 30 };
 
             // Act
-            object id = MongoHelper.GetIdFromObj(testDoc);
+            object? id = MongoHelper.GetIdFromObj(testDoc);
 
             // Assert
             Assert.Equal("test-id", id);
@@ -102,7 +115,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             object objWithNoId = new { Name = "Test", Age = 30 };
 
             // Act
-            object id = MongoHelper.GetIdFromObj(objWithNoId);
+            object? id = MongoHelper.GetIdFromObj(objWithNoId);
 
             // Assert
             Assert.Null(id);
@@ -115,7 +128,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoTestDocument testDoc = new MongoTestDocument { _id = "test-id", Name = "Test", Age = 30 };
 
             // Act
-            string id = MongoHelper.GetIdFromObjAsString(testDoc);
+            string? id = MongoHelper.GetIdFromObjAsString(testDoc);
 
             // Assert
             Assert.Equal("test-id", id);
@@ -128,7 +141,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             object objWithNoId = new { Name = "Test", Age = 30 };
 
             // Act
-            string id = MongoHelper.GetIdFromObjAsString(objWithNoId);
+            string? id = MongoHelper.GetIdFromObjAsString(objWithNoId);
 
             // Assert
             Assert.Null(id);
@@ -146,7 +159,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Use reflection to call the protected method
             MongoHelper mongoHelper = new MongoHelper();
-            System.Reflection.MethodInfo methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(methodInfo);
             object[] parameters = new object[] { LogMessage.Informational("Test log message") };
 
             // Act
@@ -166,7 +180,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             // Arrange
             // Add some logs (using reflection to call the protected method)
-            System.Reflection.MethodInfo methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(methodInfo);
             methodInfo.Invoke(null, new object[] { LogMessage.Informational("Test log message 1") });
             methodInfo.Invoke(null, new object[] { LogMessage.Informational("Test log message 2") });
 
@@ -194,7 +209,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MongoHelper.ClearLogs();
 
             // Add some logs (using reflection to call the protected method)
-            System.Reflection.MethodInfo methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            System.Reflection.MethodInfo? methodInfo = typeof(MongoHelper).GetMethod("AddLog", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+            Assert.NotNull(methodInfo);
 
             LogMessage log1 = LogMessage.Informational("Test log message 1");
             LogMessage log2 = LogMessage.Informational("Test log message 2");
@@ -235,7 +251,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Act & Assert - Should return null and log error
             MongoHelper.ClearLogs();
-            List<string> result = mongoHelper.TestConnection();
+            List<string>? result = mongoHelper.TestConnection();
 
             // Assert
             Assert.Null(result);
@@ -304,7 +320,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 .Returns(mockDatabase.Object);
             mockHelper.SetupProperty(x => x.database);
             mockHelper.SetupProperty(x => x.dbName);
-            mockHelper.Setup(x => x.TestConnection()).Returns((List<string>)null);
+            mockHelper.Setup(x => x.TestConnection()).Returns((List<string>?)null);
 
             MongoHelper.ClearLogs();
 
@@ -342,7 +358,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public void GetIdFromObj_WithNullObject_ThrowsTargetException()
         {
             // Arrange
-            MongoTestDocument testDoc = null;
+            MongoTestDocument testDoc = NullArgument.Of<MongoTestDocument>();
 
             // Act & Assert
             // When the object is null but the type has an _id property,
@@ -357,7 +373,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public void GetIdFromObjAsString_WithNullObject_ThrowsTargetException()
         {
             // Arrange
-            MongoTestDocument testDoc = null;
+            MongoTestDocument testDoc = NullArgument.Of<MongoTestDocument>();
 
             // Act & Assert
             // When the object is null but the type has an _id property,
@@ -403,8 +419,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// </summary>
     public class MongoTestDoc
     {
-        public string _id { get; set; }
-        public string Name { get; set; }
+        public string? _id { get; set; }
+        public string? Name { get; set; }
     }
 
     /// <summary>
@@ -477,9 +493,9 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [InlineData(typeof(MongoRepository<>), "GetAllAsync")]
         public void WholeCollectionReads_AreObsoleteWarningNotError(Type type, string methodName)
         {
-            System.Reflection.MethodInfo method = type.GetMethod(methodName);
+            System.Reflection.MethodInfo? method = type.GetMethod(methodName);
             Assert.NotNull(method);
-            ObsoleteAttribute attribute = (ObsoleteAttribute)Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute));
+            ObsoleteAttribute? attribute = (ObsoleteAttribute?)Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute));
             Assert.NotNull(attribute);
             Assert.False(attribute.IsError);
             Assert.Contains("GetPageAsync", attribute.Message);
@@ -698,7 +714,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             helper.database = mockDb.Object;
 
             // Act
-            List<string> result = helper.TestConnection();
+            List<string>? result = helper.TestConnection();
 
             // Assert
             Assert.NotNull(result);

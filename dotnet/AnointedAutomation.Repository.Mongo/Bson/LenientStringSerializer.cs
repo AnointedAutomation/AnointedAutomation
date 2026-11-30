@@ -18,10 +18,10 @@ namespace AnointedAutomation.Repository.Mongo.Bson
     /// <see cref="BsonSerializationException"/>. Always writes a string (or null).
     /// Use with <c>[BsonSerializer(typeof(LenientStringSerializer))]</c>.
     /// </summary>
-    public sealed class LenientStringSerializer : SerializerBase<string>
+    public sealed class LenientStringSerializer : SerializerBase<string?>
     {
         /// <inheritdoc />
-        public override string Deserialize(BsonDeserializationContext context, BsonDeserializationArgs args)
+        public override string? Deserialize(BsonDeserializationContext context, BsonDeserializationArgs args)
         {
             IBsonReader reader = context.Reader;
             switch (reader.GetCurrentBsonType())
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <inheritdoc />
-        public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, string value)
+        public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, string? value)
         {
             if (value is null)
             {

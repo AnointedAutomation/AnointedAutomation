@@ -104,7 +104,7 @@ namespace AnointedAutomation.Repository.Mongo
         public MongoDurabilityOptions Durability { get; } = MongoDurabilityOptions.Default;
 
         /// <summary>The read options, or null when no read preference override is set (the driver default applies).</summary>
-        public MongoReadOptions ReadOptions { get; }
+        public MongoReadOptions? ReadOptions { get; }
 
         /// <summary>The topology found by <see cref="ValidateAsync"/>; <see cref="MongoTopologyKind.Unknown"/> before it runs.</summary>
         public MongoTopologyKind DetectedTopology { get; private set; }
@@ -117,29 +117,37 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>
         /// Event triggered when a log message is added.
         /// </summary>
-        public static event System.EventHandler<LogMessageEventArgs> LogAdded;
+        public static event System.EventHandler<LogMessageEventArgs>? LogAdded;
 
         /// <summary>
         /// Event triggered when logs are cleared.
         /// </summary>
-        public static event System.EventHandler LogCleared;
+        public static event System.EventHandler? LogCleared;
+
+        private IMongoDatabase? _database;
 
         /// <summary>
         /// Gets or sets the MongoDB database instance.
         /// </summary>
-        public IMongoDatabase database { get; set; }
+        /// <exception cref="InvalidOperationException">Reading it before a constructor or the caller set it.</exception>
+        /// <exception cref="ArgumentNullException">Setting it to null.</exception>
+        public IMongoDatabase database
+        {
+            get => _database ?? throw new InvalidOperationException("MongoHelper.database has not been set. Use the MongoHelper(dbName, connectionString) constructor or assign database before using the helper.");
+            set => _database = value ?? throw new ArgumentNullException(nameof(value));
+        }
 
         /// <summary>
-        /// Gets or sets the name of the database.
+        /// Gets or sets the name of the database (null until a factory or connector sets it; used for log messages).
         /// </summary>
-        public string dbName { get; set; }
+        public string? dbName { get; set; }
 
         /// <summary>
         /// Clears all MongoDB operation logs and triggers the LogCleared event.
         /// </summary>
         public static void ClearLogs()
         {
-            mongoLogs?.Clear();
+            mongoLogs.Clear();
             LogCleared?.Invoke(null, System.EventArgs.Empty);
         }
 
@@ -172,11 +180,11 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="obj"></param>
-        /// <returns>object</returns>
-        public static object GetIdFromObj<T>(T obj)
+        /// <returns>The id value, or null when the type has no <c>_id</c> property or the value is null.</returns>
+        public static object? GetIdFromObj<T>(T obj)
         {
             System.Type typeInfo = typeof(T);
-            PropertyInfo idProperty = typeInfo.GetProperty("_id");
+            PropertyInfo? idProperty = typeInfo.GetProperty("_id");
 
             if (idProperty != null)
             {
@@ -191,15 +199,15 @@ namespace AnointedAutomation.Repository.Mongo
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="obj"></param>
-        /// <returns>object</returns>
-        public static string GetIdFromObjAsString<T>(T obj)
+        /// <returns>The id as a string, or null when the type has no <c>_id</c> property or the value is null.</returns>
+        public static string? GetIdFromObjAsString<T>(T obj)
         {
             System.Type typeInfo = typeof(T);
-            PropertyInfo idProperty = typeInfo.GetProperty("_id");
+            PropertyInfo? idProperty = typeInfo.GetProperty("_id");
 
             if (idProperty != null)
             {
-                string idValue = (string)idProperty.GetValue(obj, null);
+                string? idValue = (string?)idProperty.GetValue(obj, null);
                 return idValue;
             }
 
@@ -226,6 +234,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="region">I have no idea if it's actually the region its just an assumption but its different on like all my databases</param>
         /// <returns>mongo helper</returns>
         /// <exception cref="System.InvalidOperationException">The connection test failed (bad credentials, unreachable cluster).</exception>
+        /// <exception cref="System.ArgumentNullException"><paramref name="mongoHelper"/> is null.</exception>
         public static IMongoHelper MongoHelperConnector(
             IMongoHelper mongoHelper,
             string dbName,
@@ -235,10 +244,11 @@ namespace AnointedAutomation.Repository.Mongo
             string region
         )
         {
+            ArgumentNullException.ThrowIfNull(mongoHelper);
             string connectionString = ConnectionStringBuilder(username, password, cluster, region);
 
             mongoHelper.database = mongoHelper.CreateMongoDbInstance(dbName, connectionString);
-            List<string> collections;
+            List<string>? collections;
             try
             {
                 collections = mongoHelper.TestConnection();
@@ -331,7 +341,7 @@ namespace AnointedAutomation.Repository.Mongo
             List<MongoDB.Bson.BsonDocument> documents = await collection.Find(FilterDefinition<MongoDB.Bson.BsonDocument>.Empty)
                 .Project(projection)
                 .ToListAsync();
-            return documents.ConvertAll(doc => doc["_id"].ToString());
+            return documents.ConvertAll(MongoPaging.IdAsString);
         }
 
         /// <summary>
@@ -353,17 +363,17 @@ namespace AnointedAutomation.Repository.Mongo
                 .Limit(limit)
                 .Project(projection)
                 .ToListAsync();
-            return documents.ConvertAll(doc => doc["_id"].ToString());
+            return documents.ConvertAll(MongoPaging.IdAsString);
         }
 
         /// <inheritdoc />
-        public Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize)
+        public Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize)
         {
             return GetPageAsync(collectionName, filter, sort, page, pageSize, System.Threading.CancellationToken.None);
         }
 
         /// <inheritdoc />
-        public async Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize, System.Threading.CancellationToken cancellationToken)
+        public async Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize, System.Threading.CancellationToken cancellationToken)
         {
             MongoPaging.ValidateAndGetSkip(page, pageSize);
             cancellationToken.ThrowIfCancellationRequested();
@@ -432,7 +442,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// Tests the connection to the database
         /// </summary>
         /// <returns>Will return a List of Collection Names if it worked otherwise returns null</returns>
-        public List<string> TestConnection()
+        public List<string>? TestConnection()
         {
             try
             {
@@ -473,7 +483,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="id">The document's <c>_id</c> value.</param>
         /// <returns>The matching document, or the type default (null) if none matches.</returns>
-        public async Task<T> GetByIdAsync<T>(string collectionName, string id)
+        public async Task<T?> GetByIdAsync<T>(string collectionName, string id)
         {
             FilterDefinition<T> filter = ObjectId.TryParse(id, out ObjectId objectId)
                 ? Builders<T>.Filter.Eq("_id", objectId)
@@ -488,7 +498,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <returns>The first matching document, or null.</returns>
-        public async Task<T> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter)
+        public async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter)
         {
             return await (await CollectionAsync<T>(collectionName)).Find(filter).FirstOrDefaultAsync();
         }
@@ -530,7 +540,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="skip">The number of documents to skip (offset).</param>
         /// <param name="limit">The maximum number of documents to return.</param>
         /// <returns>The page of matching documents.</returns>
-        public async Task<List<T>> GetPagedAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int skip, int limit)
+        public async Task<List<T>> GetPagedAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int skip, int limit)
         {
             ValidatePage(skip, limit);
             IFindFluent<T, T> find = (await CollectionAsync<T>(collectionName)).Find(filter);
@@ -556,7 +566,7 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc />
-        public async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int limit)
+        public async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit)
         {
             ValidatePage(0, limit);
             IFindFluent<T, T> find = (await CollectionAsync<T>(collectionName)).Find(filter);
@@ -568,14 +578,14 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc />
-        public async Task<T> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
+        public async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
             return await (await CollectionAsync<T>(collectionName)).Find(filter, new FindOptions { Collation = collation }).FirstOrDefaultAsync();
         }
 
         /// <inheritdoc />
-        public async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int limit, Collation collation)
+        public async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, Collation collation)
         {
             ArgumentNullException.ThrowIfNull(collation);
             ValidatePage(0, limit);
@@ -604,7 +614,7 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc />
-        public async Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T> sort, int limit)
+        public async Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit)
         {
             ValidatePage(0, limit);
             if (projection == null)
@@ -788,7 +798,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="returnUpdated">True to return the post-update document; false for the pre-update document.</param>
         /// <param name="upsert">True to insert the document when none matches.</param>
         /// <returns>The matched document (before or after the update), or null.</returns>
-        public async Task<T> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, bool returnUpdated = true, bool upsert = false)
+        public async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, bool returnUpdated = true, bool upsert = false)
         {
             FindOneAndUpdateOptions<T> options = new FindOneAndUpdateOptions<T>
             {
@@ -806,7 +816,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match the document.</param>
         /// <returns>The deleted document, or null.</returns>
-        public async Task<T> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter)
+        public async Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter)
         {
             return await (await CollectionAsync<T>(collectionName)).FindOneAndDeleteAsync(filter);
         }
@@ -853,7 +863,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>
         /// Gets the first document matching the predicate, or the type default (null) if none matches.
         /// </summary>
-        public async Task<T> GetSingleAsync<T>(string collectionName, Expression<Func<T, bool>> predicate)
+        public async Task<T?> GetSingleAsync<T>(string collectionName, Expression<Func<T, bool>> predicate)
         {
             return await (await CollectionAsync<T>(collectionName)).Find(predicate).FirstOrDefaultAsync();
         }
@@ -917,7 +927,7 @@ namespace AnointedAutomation.Repository.Mongo
             }
 
             IndexKeysDefinitionBuilder<BsonDocument> keysBuilder = Builders<BsonDocument>.IndexKeys;
-            IndexKeysDefinition<BsonDocument> keys = null;
+            IndexKeysDefinition<BsonDocument>? keys = null;
             foreach (MongoIndexKey key in spec.Keys)
             {
                 IndexKeysDefinition<BsonDocument> next = key.Descending
@@ -964,7 +974,7 @@ namespace AnointedAutomation.Repository.Mongo
         protected static void AddLog(LogMessage logMessage)
         {
             mongoLogs.Enqueue(logMessage);
-            while (mongoLogs.Count > MaxBufferedLogs && mongoLogs.TryDequeue(out LogMessage _))
+            while (mongoLogs.Count > MaxBufferedLogs && mongoLogs.TryDequeue(out _))
             {
             }
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));
@@ -1109,7 +1119,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="callback">The work; the session is null when no transaction is used.</param>
         /// <param name="cancellationToken">Cancels validation, session start and the transaction.</param>
         /// <returns>A task that completes when the work (and commit) is done.</returns>
-        public async Task RunInTransactionAsync(Func<IClientSessionHandle, Task> callback, CancellationToken cancellationToken = default)
+        public async Task RunInTransactionAsync(Func<IClientSessionHandle?, Task> callback, CancellationToken cancellationToken = default)
         {
             if (callback == null)
             {
@@ -1145,7 +1155,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="cancellationToken">Cancels validation, session start and the transaction.</param>
         /// <returns>The callback result.</returns>
         /// <exception cref="InvalidOperationException">Required (or majority) on a standalone server.</exception>
-        public async Task<TResult> RunInTransactionAsync<TResult>(Func<IClientSessionHandle, Task<TResult>> callback, CancellationToken cancellationToken = default)
+        public async Task<TResult> RunInTransactionAsync<TResult>(Func<IClientSessionHandle?, Task<TResult>> callback, CancellationToken cancellationToken = default)
         {
             if (callback == null)
             {
@@ -1173,14 +1183,14 @@ namespace AnointedAutomation.Repository.Mongo
         /// connection-string wtimeout is kept. Public so code that starts its own session can use the same options.
         /// </summary>
         /// <returns>The options, or null for driver defaults.</returns>
-        public TransactionOptions BuildTransactionOptions()
+        public TransactionOptions? BuildTransactionOptions()
         {
             MongoDurabilityPolicy policy = Durability.StrictestPolicy;
             if (policy.IsDefault)
             {
                 return null;
             }
-            ReadConcern readConcern = policy.WriteConcern == MongoWriteConcernMode.Majority ? ReadConcern.Majority : null;
+            ReadConcern? readConcern = policy.WriteConcern == MongoWriteConcernMode.Majority ? ReadConcern.Majority : null;
             return new TransactionOptions(
                 readConcern: readConcern,
                 readPreference: ReadPreference.Primary,

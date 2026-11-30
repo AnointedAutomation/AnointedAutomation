@@ -55,7 +55,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="unique">True to enforce uniqueness on the indexed value.</param>
         /// <param name="expireAfter">TTL for expire-after on a date field, or null for no TTL.</param>
         /// <param name="name">An explicit index name, or null to derive a deterministic one.</param>
-        public MongoIndexSpec(string field, bool descending = false, bool unique = false, TimeSpan? expireAfter = null, string name = null)
+        public MongoIndexSpec(string field, bool descending = false, bool unique = false, TimeSpan? expireAfter = null, string? name = null)
             : this(new List<MongoIndexKey> { new MongoIndexKey(field, descending) }, unique, expireAfter, name)
         {
         }
@@ -69,7 +69,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="name">An explicit index name, or null to derive a deterministic one.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="keys"/> is null.</exception>
         /// <exception cref="ArgumentException">Thrown when <paramref name="keys"/> is empty or contains a null key.</exception>
-        public MongoIndexSpec(IReadOnlyList<MongoIndexKey> keys, bool unique = false, TimeSpan? expireAfter = null, string name = null)
+        public MongoIndexSpec(IReadOnlyList<MongoIndexKey> keys, bool unique = false, TimeSpan? expireAfter = null, string? name = null)
         {
             if (keys == null)
             {
@@ -110,7 +110,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <summary>
         /// Gets the explicit index name, or null when the deterministic name should be used.
         /// </summary>
-        public string Name { get; }
+        public string? Name { get; }
 
         /// <summary>
         /// Resolves the index name to create: the explicit <see cref="Name"/> when set, otherwise a

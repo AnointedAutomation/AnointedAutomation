@@ -21,9 +21,9 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     {
         [BsonId]
         [BsonRepresentation(BsonType.ObjectId)]
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
         public int Value { get; set; }
     }
@@ -31,20 +31,23 @@ namespace AnointedAutomation.Repository.Mongo.Tests
     /// <summary>Projection shape used by GetProjectedAsync tests.</summary>
     public class NameOnly
     {
-        public string Name { get; set; }
+        public string? Name { get; set; }
     }
 
     /// <summary>Starts a single ephemeral mongod for the test class and exposes a wired MongoHelper.</summary>
     public class MongoServerFixture : IAsyncLifetime
     {
-        public IMongoRunner Runner { get; private set; }
+        private IMongoHelper? _helper;
 
-        public IMongoHelper Helper { get; private set; }
+        public IMongoRunner? Runner { get; private set; }
+
+        public IMongoHelper Helper => _helper ?? throw new InvalidOperationException("The fixture has not been initialized.");
 
         public async Task InitializeAsync()
         {
-            Runner = await MongoRunner.RunAsync(new MongoRunnerOptions { UseSingleNodeReplicaSet = false });
-            Helper = new MongoHelper("standard_query_tests", Runner.ConnectionString);
+            IMongoRunner runner = await MongoRunner.RunAsync(new MongoRunnerOptions { UseSingleNodeReplicaSet = false });
+            Runner = runner;
+            _helper = new MongoHelper("standard_query_tests", runner.ConnectionString);
         }
 
         public Task DisposeAsync()
@@ -79,7 +82,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             TestDoc doc = new TestDoc { Id = ObjectId.GenerateNewId().ToString(), Name = "alpha", Value = 1 };
             await _helper.CreateDocumentAsync(coll, doc);
 
-            TestDoc result = await _helper.GetByIdAsync<TestDoc>(coll, doc.Id);
+            TestDoc? result = await _helper.GetByIdAsync<TestDoc>(coll, doc.Id);
 
             Assert.NotNull(result);
             Assert.Equal("alpha", result.Name);
@@ -96,7 +99,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 new TestDoc { Id = doc.Id, Name = "after", Value = 2 });
 
             Assert.Equal(1, result.ModifiedCount);
-            TestDoc reloaded = await _helper.GetByIdAsync<TestDoc>(coll, doc.Id);
+            TestDoc? reloaded = await _helper.GetByIdAsync<TestDoc>(coll, doc.Id);
+            Assert.NotNull(reloaded);
             Assert.Equal("after", reloaded.Name);
             Assert.Equal(2, reloaded.Value);
         }
@@ -112,7 +116,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 Builders<TestDoc>.Update.Set(d => d.Value, 99));
 
             Assert.Equal(1, result.ModifiedCount);
-            TestDoc reloaded = await _helper.GetByIdAsync<TestDoc>(coll, doc.Id);
+            TestDoc? reloaded = await _helper.GetByIdAsync<TestDoc>(coll, doc.Id);
+            Assert.NotNull(reloaded);
             Assert.Equal(99, reloaded.Value);
         }
 
@@ -137,7 +142,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 new TestDoc { Name = "x", Value = 2 },
                 new TestDoc { Name = "y", Value = 3 });
 
-            TestDoc single = await _helper.GetSingleAsync<TestDoc>(coll, d => d.Name == "y");
+            TestDoc? single = await _helper.GetSingleAsync<TestDoc>(coll, d => d.Name == "y");
+            Assert.NotNull(single);
             Assert.Equal(3, single.Value);
 
             List<TestDoc> xs = await _helper.GetFilteredDocumentsAsync<TestDoc>(coll, d => d.Name == "x");
@@ -156,7 +162,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task GetByIdAsync_UnknownId_ReturnsNull()
         {
             string coll = NewCollection();
-            TestDoc result = await _helper.GetByIdAsync<TestDoc>(coll, ObjectId.GenerateNewId().ToString());
+            TestDoc? result = await _helper.GetByIdAsync<TestDoc>(coll, ObjectId.GenerateNewId().ToString());
             Assert.Null(result);
         }
 
@@ -168,8 +174,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 new TestDoc { Name = "x", Value = 1 },
                 new TestDoc { Name = "x", Value = 2 });
 
-            TestDoc match = await _helper.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "x"));
-            TestDoc none = await _helper.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "nope"));
+            TestDoc? match = await _helper.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "x"));
+            TestDoc? none = await _helper.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "nope"));
 
             Assert.NotNull(match);
             Assert.Equal("x", match.Name);
@@ -332,7 +338,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             // Present -> update, no new doc.
             await _helper.UpsertAsync(coll, filter, Builders<TestDoc>.Update.Set(d => d.Value, 2));
             Assert.Equal(1, await _helper.CountAsync(coll, filter));
-            TestDoc doc = await _helper.GetSingleAsync(coll, filter);
+            TestDoc? doc = await _helper.GetSingleAsync(coll, filter);
+            Assert.NotNull(doc);
             Assert.Equal(2, doc.Value);
         }
 
@@ -357,7 +364,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             string coll = NewCollection();
             await SeedAsync(coll, new TestDoc { Name = "claim", Value = 0 });
 
-            TestDoc after = await _helper.FindOneAndUpdateAsync(coll,
+            TestDoc? after = await _helper.FindOneAndUpdateAsync(coll,
                 Builders<TestDoc>.Filter.Eq(d => d.Name, "claim"),
                 Builders<TestDoc>.Update.Set(d => d.Value, 7));
 
@@ -371,11 +378,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             string coll = NewCollection();
             await SeedAsync(coll, new TestDoc { Name = "pre", Value = 5 });
 
-            TestDoc before = await _helper.FindOneAndUpdateAsync(coll,
+            TestDoc? before = await _helper.FindOneAndUpdateAsync(coll,
                 Builders<TestDoc>.Filter.Eq(d => d.Name, "pre"),
                 Builders<TestDoc>.Update.Set(d => d.Value, 6),
                 returnUpdated: false);
 
+            Assert.NotNull(before);
             Assert.Equal(5, before.Value);
         }
 
@@ -383,7 +391,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task FindOneAndUpdateAsync_NoMatchNoUpsert_ReturnsNull()
         {
             string coll = NewCollection();
-            TestDoc result = await _helper.FindOneAndUpdateAsync(coll,
+            TestDoc? result = await _helper.FindOneAndUpdateAsync(coll,
                 Builders<TestDoc>.Filter.Eq(d => d.Name, "absent"),
                 Builders<TestDoc>.Update.Set(d => d.Value, 1));
             Assert.Null(result);
@@ -395,7 +403,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             string coll = NewCollection();
             await SeedAsync(coll, new TestDoc { Name = "pop", Value = 42 });
 
-            TestDoc deleted = await _helper.FindOneAndDeleteAsync(coll,
+            TestDoc? deleted = await _helper.FindOneAndDeleteAsync(coll,
                 Builders<TestDoc>.Filter.Eq(d => d.Name, "pop"));
 
             Assert.NotNull(deleted);
@@ -465,7 +473,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
                 new TestDoc { Name = "beta", Value = 3 });
 
             Assert.Null(await _helper.GetSingleAsync(coll, NameIs("alpha")));
-            TestDoc single = await _helper.GetSingleAsync(coll, NameIs("alpha"), CaseInsensitive);
+            TestDoc? single = await _helper.GetSingleAsync(coll, NameIs("alpha"), CaseInsensitive);
             Assert.NotNull(single);
             Assert.Equal(2, await _helper.CountAsync(coll, NameIs("alpha"), CaseInsensitive));
             Assert.True(await _helper.ExistsAsync(coll, NameIs("BETA"), CaseInsensitive));
@@ -480,10 +488,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task CollationOverloads_RejectNullCollationAndBadLimit()
         {
             string coll = NewCollection();
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.GetSingleAsync(coll, NameIs("a"), null));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.CountAsync(coll, NameIs("a"), null));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.ExistsAsync(coll, NameIs("a"), null));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.GetFilteredDocumentsAsync(coll, NameIs("a"), null, 1, null));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.GetSingleAsync(coll, NameIs("a"), NullArgument.Of<Collation>()));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.CountAsync(coll, NameIs("a"), NullArgument.Of<Collation>()));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.ExistsAsync(coll, NameIs("a"), NullArgument.Of<Collation>()));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.GetFilteredDocumentsAsync(coll, NameIs("a"), null, 1, NullArgument.Of<Collation>()));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _helper.GetFilteredDocumentsAsync(coll, NameIs("a"), null, 0, CaseInsensitive));
         }
 
@@ -497,14 +505,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             legacy.SetupGet(h => h.database).Returns(_helper.database);
             IMongoHelper helper = legacy.Object;
 
-            TestDoc single = await helper.GetSingleAsync(coll, NameIs("GAMMA"), CaseInsensitive);
+            TestDoc? single = await helper.GetSingleAsync(coll, NameIs("GAMMA"), CaseInsensitive);
             Assert.NotNull(single);
             Assert.Equal(2, await helper.CountAsync(coll, NameIs("GAMMA"), CaseInsensitive));
             Assert.True(await helper.ExistsAsync(coll, NameIs("GAMMA"), CaseInsensitive));
             List<TestDoc> page = await helper.GetFilteredDocumentsAsync(coll, NameIs("GAMMA"),
                 Builders<TestDoc>.Sort.Descending(d => d.Value), 1, CaseInsensitive);
             Assert.Equal(8, Assert.Single(page).Value);
-            await Assert.ThrowsAsync<ArgumentNullException>(() => helper.CountAsync(coll, NameIs("a"), null));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => helper.CountAsync(coll, NameIs("a"), NullArgument.Of<Collation>()));
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => helper.GetFilteredDocumentsAsync(coll, NameIs("a"), null, 0, CaseInsensitive));
         }
     }

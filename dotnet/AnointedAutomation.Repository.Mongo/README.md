@@ -248,6 +248,14 @@ foreach (LogMessage log in MongoHelper.GetLogs())
 MongoHelper.ClearLogs(); // raises LogCleared
 ```
 
+## Nullable reference types (4.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Repository.Mongo/CHANGELOG.md).
+
+- `MongoHelper.database` throws `InvalidOperationException` when read before it is set, and rejects null; `dbName` is `string?`.
+- `GetByIdAsync`, `GetSingleAsync`, `FindOneAndUpdateAsync` and `FindOneAndDeleteAsync` return `T?` (null when nothing matches); `sort` arguments are `SortDefinition<T>?` (null keeps natural order).
+- `RunInTransactionAsync` callbacks take `IClientSessionHandle?` (null when no transaction is used).
+
 ## Related packages
 
 - [AnointedAutomation.Objects](https://www.nuget.org/packages/AnointedAutomation.Objects): the models `BsonClassMapRegistrar` maps.

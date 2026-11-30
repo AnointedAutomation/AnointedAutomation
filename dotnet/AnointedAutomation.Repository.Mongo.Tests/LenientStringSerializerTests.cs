@@ -11,7 +11,7 @@ namespace LenientStringProbe
     public sealed class ImageHashEntryProbe
     {
         [BsonSerializer(typeof(AnointedAutomation.Repository.Mongo.Bson.LenientStringSerializer))]
-        public string ProductId { get; set; }
+        public string? ProductId { get; set; }
     }
 
     public sealed class LenientStringSerializerTests

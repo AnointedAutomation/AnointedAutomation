@@ -33,11 +33,11 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         /// <summary>Records the last call made to it and returns a marker value of the method's return type.</summary>
         public class RecordingProxy : DispatchProxy
         {
-            public MethodInfo LastMethod { get; private set; }
-            public object[] LastArgs { get; private set; }
-            public object ReturnValue { get; set; }
+            public MethodInfo? LastMethod { get; private set; }
+            public object?[]? LastArgs { get; private set; }
+            public object? ReturnValue { get; set; }
 
-            protected override object Invoke(MethodInfo targetMethod, object[] args)
+            protected override object? Invoke(MethodInfo? targetMethod, object?[]? args)
             {
                 LastMethod = targetMethod;
                 LastArgs = args;
@@ -49,14 +49,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             typeof(IMongoHelper).GetMethods().Where(m => !m.IsSpecialName);
 
         public static IEnumerable<object[]> MemberNames() =>
-            InterfaceMethods().Select(m => new object[] { m.ToString() });
+            InterfaceMethods().Select(m => new object[] { $"{m}" });
 
         private static MethodInfo Close(MethodInfo method) =>
             method.IsGenericMethodDefinition
                 ? method.MakeGenericMethod(method.GetGenericArguments().Select(_ => typeof(object)).ToArray())
                 : method;
 
-        private static object SampleArg(Type type, int index)
+        private static object? SampleArg(Type type, int index)
         {
             if (type == typeof(string)) return "arg" + index;
             if (type == typeof(int)) return 100 + index;
@@ -67,15 +67,16 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private static readonly System.Threading.CancellationTokenSource SampleTokenSource = new System.Threading.CancellationTokenSource();
 
-        private static object SampleReturn(Type type)
+        private static object? SampleReturn(Type type)
         {
             if (type == typeof(void)) return null;
             if (type == typeof(Task)) return Task.CompletedTask;
             if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(Task<>))
             {
                 Type result = type.GetGenericArguments()[0];
-                object value = result.IsValueType ? Activator.CreateInstance(result) : null;
-                return typeof(Task).GetMethod(nameof(Task.FromResult)).MakeGenericMethod(result).Invoke(null, new[] { value });
+                object? value = result.IsValueType ? Activator.CreateInstance(result) : null;
+                MethodInfo fromResult = typeof(Task).GetMethod(nameof(Task.FromResult)) ?? throw new InvalidOperationException("Task.FromResult was not found.");
+                return fromResult.MakeGenericMethod(result).Invoke(null, new[] { value });
             }
             if (type == typeof(List<string>)) return new List<string> { "marker" };
             return null;
@@ -89,12 +90,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             MethodInfo closed = Close(method);
             IMongoHelper inner = DispatchProxy.Create<IMongoHelper, RecordingProxy>();
             RecordingProxy recorder = (RecordingProxy)(object)inner;
-            object expectedReturn = SampleReturn(closed.ReturnType);
+            object? expectedReturn = SampleReturn(closed.ReturnType);
             recorder.ReturnValue = expectedReturn;
             TestHelper helper = new TestHelper(inner);
-            object[] args = closed.GetParameters().Select((p, i) => SampleArg(p.ParameterType, i)).ToArray();
+            object?[] args = closed.GetParameters().Select((p, i) => SampleArg(p.ParameterType, i)).ToArray();
 
-            object actual = closed.Invoke(helper, args);
+            object? actual = closed.Invoke(helper, args);
 
             Assert.Equal(1, helper.CurrentCalls);
             Assert.NotNull(recorder.LastMethod);
@@ -148,7 +149,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             CustomMessageHelper helper = new CustomMessageHelper();
 
-            Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.database = null).Message);
+            Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.database = NullArgument.Of<IMongoDatabase>()).Message);
             Assert.Equal("custom never-set message", Assert.Throws<InvalidOperationException>(() => helper.dbName = null).Message);
         }
 

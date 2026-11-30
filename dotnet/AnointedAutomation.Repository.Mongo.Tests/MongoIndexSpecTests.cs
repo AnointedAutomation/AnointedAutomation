@@ -19,10 +19,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public void Constructor_MissingField_Throws()
         {
             Assert.Throws<ArgumentException>(() => new MongoIndexSpec(""));
-            Assert.Throws<ArgumentException>(() => new MongoIndexKey(null));
-            Assert.Throws<ArgumentNullException>(() => new MongoIndexSpec((IReadOnlyList<MongoIndexKey>)null));
+            Assert.Throws<ArgumentException>(() => new MongoIndexKey(NullArgument.Of<string>()));
+            Assert.Throws<ArgumentNullException>(() => new MongoIndexSpec(NullArgument.Of<IReadOnlyList<MongoIndexKey>>()));
             Assert.Throws<ArgumentException>(() => new MongoIndexSpec(new List<MongoIndexKey>()));
-            Assert.Throws<ArgumentException>(() => new MongoIndexSpec(new List<MongoIndexKey> { null }));
+            Assert.Throws<ArgumentException>(() => new MongoIndexSpec(new List<MongoIndexKey> { NullArgument.Of<MongoIndexKey>() }));
         }
 
         [Fact]
@@ -133,8 +133,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task EnsureIndexAsync_MissingArguments_Throw()
         {
             await Assert.ThrowsAsync<ArgumentException>(() => _helper.EnsureIndexAsync(" ", new MongoIndexSpec("X")));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexAsync("c", null));
-            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexesAsync("c", null));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexAsync("c", NullArgument.Of<MongoIndexSpec>()));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _helper.EnsureIndexesAsync("c", NullArgument.Of<IEnumerable<MongoIndexSpec>>()));
         }
     }
 }
