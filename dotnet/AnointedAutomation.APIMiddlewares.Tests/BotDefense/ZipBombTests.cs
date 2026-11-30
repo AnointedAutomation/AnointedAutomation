@@ -54,7 +54,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Throws<ArgumentOutOfRangeException>(() => ZipBomb.Get(size));
         }
 
-        private static BotDefenseMiddleware Build(Action<BotDefenseOptions> configure, out InMemoryBanStore bans, Func<int, int> random = null)
+        private static BotDefenseMiddleware Build(Action<BotDefenseOptions> configure, out InMemoryBanStore bans, Func<int, int>? random = null)
         {
             BotDefenseOptions options = new BotDefenseOptions { Enabled = true };
             options.HoneypotPaths.Enabled = true;
@@ -74,7 +74,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             }
         }
 
-        private static DefaultHttpContext Request(string path, string peer = "198.51.100.9", string userAgent = null)
+        private static DefaultHttpContext Request(string path, string peer = "198.51.100.9", string? userAgent = null)
         {
             DefaultHttpContext context = new DefaultHttpContext();
             context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse(peer);
@@ -166,7 +166,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
         {
             BotDefenseMiddleware middleware = Build(o => { }, out InMemoryBanStore bans, max => 0);
             await middleware.InvokeAsync(Request("/.env"));
-            Assert.Equal(BanCategory.SecretsHoneypot, (await bans.GetBanAsync("198.51.100.9", System.Threading.CancellationToken.None)).Category);
+            BanRecord? ban = await bans.GetBanAsync("198.51.100.9", System.Threading.CancellationToken.None);
+            Assert.NotNull(ban);
+            Assert.Equal(BanCategory.SecretsHoneypot, ban.Category);
         }
 
         [Fact]

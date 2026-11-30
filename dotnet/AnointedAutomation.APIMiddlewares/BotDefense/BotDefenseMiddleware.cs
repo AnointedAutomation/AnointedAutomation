@@ -68,6 +68,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="random">Returns a value in [0, maxExclusive); drives the zip bomb die roll.</param>
         public BotDefenseMiddleware(RequestDelegate next, IOptions<BotDefenseOptions> options, IBanStore bans, ICrawlerVerifier crawlers, FixedWindowRateLimiter limiter, Func<int, int> random)
         {
+            ArgumentNullException.ThrowIfNull(next);
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(bans);
+            ArgumentNullException.ThrowIfNull(crawlers);
+            ArgumentNullException.ThrowIfNull(limiter);
+            ArgumentNullException.ThrowIfNull(random);
             _random = random;
             _next = next;
             _options = options.Value;
@@ -116,18 +122,18 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 await _next(context);
                 return;
             }
-            IPAddress client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
+            IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
             if (client != null && client.IsIPv4MappedToIPv6)
             {
                 // Dual-mode sockets report an IPv4 peer as ::ffff:a.b.c.d; one canonical form keeps ban and rate-limit keys unified.
                 client = client.MapToIPv4();
             }
-            string ip = client == null ? null : client.ToString();
+            string? ip = client == null ? null : client.ToString();
             string userAgent = context.Request.Headers["User-Agent"].ToString();
 
             if (_options.UserAgent.Enabled)
             {
-                GoodCrawler claimed = FindClaimedCrawler(userAgent);
+                GoodCrawler? claimed = FindClaimedCrawler(userAgent);
                 if (claimed != null)
                 {
                     bool verified = client != null && await _crawlers.VerifyAsync(client, claimed.HostSuffixes, context.RequestAborted);
@@ -144,6 +150,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             HoneypotCategory category = _options.HoneypotPaths.Enabled ? _honeypot.Match(context.Request.Path) : HoneypotCategory.None;
             bool honeypotPath = category != HoneypotCategory.None;
             bool unbanRequestPath = _options.UnbanRequestPath != null
+                && context.Request.Path.HasValue
                 && string.Equals(context.Request.Path.Value.TrimEnd('/'), _options.UnbanRequestPath.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
             if (unbanRequestPath)
             {
@@ -165,8 +172,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     await WriteJsonAsync(context, _options.HoneypotPaths.ResolveFirstBanMessage());
                     return;
                 }
-                string path = context.Request.Path.Value;
-                bool banned = await BanAsync(ip, new BanRecord
+                string? path = context.Request.Path.Value;
+                bool banned = ip != null && await BanAsync(ip, new BanRecord
                 {
                     Ip = ip,
                     Reason = "honeypot path " + path,
@@ -181,7 +188,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
             if (_options.UserAgent.Enabled)
             {
-                string reason = CheckUserAgent(userAgent);
+                string? reason = CheckUserAgent(userAgent);
                 if (reason != null)
                 {
                     Block(context, StatusCodes.Status403Forbidden, ip, reason);
@@ -197,7 +204,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             await _next(context);
         }
 
-        private GoodCrawler FindClaimedCrawler(string userAgent)
+        private GoodCrawler? FindClaimedCrawler(string userAgent)
         {
             if (string.IsNullOrEmpty(userAgent))
             {
@@ -213,7 +220,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return null;
         }
 
-        private string CheckUserAgent(string userAgent)
+        private string? CheckUserAgent(string userAgent)
         {
             if (string.IsNullOrWhiteSpace(userAgent))
             {
@@ -254,7 +261,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             await context.Response.Body.WriteAsync(bomb, 0, bomb.Length, context.RequestAborted);
         }
 
-        private static async Task WriteJsonAsync(HttpContext context, string message, string unbanRequestUrl = null)
+        private static async Task WriteJsonAsync(HttpContext context, string message, string? unbanRequestUrl = null)
         {
             string json = "{\"success\":false,\"message\":" + System.Text.Json.JsonSerializer.Serialize(message, JsonOptions)
                 + ",\"statusCode\":" + context.Response.StatusCode.ToString(CultureInfo.InvariantCulture);
@@ -296,7 +303,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private async Task<bool> IsBannedAsync(HttpContext context, string ip)
         {
-            BanRecord ban;
+            BanRecord? ban;
             try
             {
                 ban = await _bans.GetBanAsync(ip, context.RequestAborted);
@@ -334,10 +341,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private async Task<bool> BanAsync(string ip, BanRecord record)
         {
-            if (ip == null)
-            {
-                return false;
-            }
             try
             {
                 await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);
@@ -353,7 +356,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private bool CheckRateLimit(HttpContext context, string ip)
         {
             TimeSpan retryAfter;
-            RouteRateLimit route = FindRoute(context.Request.Path);
+            RouteRateLimit? route = FindRoute(context.Request.Path);
             if (route != null && !_limiter.TryAcquire(ip + "|" + route.PathPrefix, route.Limit, route.Window, out retryAfter))
             {
                 Throttle(context, ip, "rate limit " + route.Limit + " per " + route.Window + " on " + route.PathPrefix, retryAfter);
@@ -367,9 +370,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return false;
         }
 
-        private RouteRateLimit FindRoute(PathString path)
+        private RouteRateLimit? FindRoute(PathString path)
         {
-            RouteRateLimit best = null;
+            RouteRateLimit? best = null;
             if (_options.RateLimit.Routes == null)
             {
                 return null;
@@ -392,7 +395,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             Block(context, StatusCodes.Status429TooManyRequests, ip, rule);
         }
 
-        private static void Block(HttpContext context, int status, string ip, string rule)
+        private static void Block(HttpContext context, int status, string? ip, string rule)
         {
             context.Response.StatusCode = status;
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(

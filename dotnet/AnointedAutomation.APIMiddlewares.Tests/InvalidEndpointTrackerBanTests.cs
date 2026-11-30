@@ -34,7 +34,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             IPBlacklist.Time = _clock;
         }
 
-        private static InvalidEndpointTrackerMiddleware Build(int status, Action<HttpContext> extra = null)
+        private static InvalidEndpointTrackerMiddleware Build(int status, Action<HttpContext>? extra = null)
         {
             return new InvalidEndpointTrackerMiddleware(
                 context =>
@@ -49,7 +49,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 TrackerTestOptions.Create());
         }
 
-        private static DefaultHttpContext NewContext(string ip, string path, Action<HttpRequest> configure = null)
+        private static DefaultHttpContext NewContext(string ip, string path, Action<HttpRequest>? configure = null)
         {
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new MemoryStream();
@@ -62,7 +62,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             return context;
         }
 
-        private static async Task Hit(InvalidEndpointTrackerMiddleware middleware, string ip, string path, Action<HttpRequest> configure = null)
+        private static async Task Hit(InvalidEndpointTrackerMiddleware middleware, string ip, string path, Action<HttpRequest>? configure = null)
         {
             await middleware.InvokeAsync(NewContext(ip, path, configure));
         }
@@ -319,7 +319,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 Assert.Throws<InvalidOperationException>(() => new InvalidEndpointTrackerMiddleware(next, options));
             }
             Assert.Throws<InvalidOperationException>(() => new InvalidEndpointTrackerMiddleware(next, new InvalidEndpointTrackerOptions()));
-            Assert.Throws<ArgumentNullException>(() => new InvalidEndpointTrackerMiddleware(next, null));
+            Assert.Throws<ArgumentNullException>(() => new InvalidEndpointTrackerMiddleware(next, NullArgument.Of<InvalidEndpointTrackerOptions>()));
         }
     }
 }

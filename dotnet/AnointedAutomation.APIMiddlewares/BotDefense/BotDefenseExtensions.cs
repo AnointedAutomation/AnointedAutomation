@@ -23,6 +23,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <returns>The services.</returns>
         public static IServiceCollection AddBotDefense(this IServiceCollection services, IConfiguration section)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(section);
             services.Configure<BotDefenseOptions>(section);
             return AddBotDefenseCore(services);
         }
@@ -35,6 +37,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <returns>The services.</returns>
         public static IServiceCollection AddBotDefense(this IServiceCollection services, Action<BotDefenseOptions> configure)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
             services.Configure(configure);
             return AddBotDefenseCore(services);
         }
@@ -46,6 +50,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <returns>The builder.</returns>
         public static IApplicationBuilder UseBotDefense(this IApplicationBuilder app)
         {
+            ArgumentNullException.ThrowIfNull(app);
             app.ApplicationServices.GetRequiredService<IOptions<BotDefenseOptions>>().Value.Validate();
             return app.UseMiddleware<BotDefenseMiddleware>();
         }
@@ -58,6 +63,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <returns>The services.</returns>
         public static IServiceCollection AddFormBotGuard(this IServiceCollection services, Action<FormBotGuardOptions> configure)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
             services.Configure(configure);
             services.TryAddSingleton<FormBotGuard>(provider => new FormBotGuard(provider.GetRequiredService<IOptions<FormBotGuardOptions>>().Value));
             return services;
@@ -71,6 +78,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <returns>The services.</returns>
         public static IServiceCollection AddFormBotGuard(this IServiceCollection services, IConfiguration section)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(section);
             services.Configure<FormBotGuardOptions>(section);
             services.TryAddSingleton<FormBotGuard>(provider => new FormBotGuard(provider.GetRequiredService<IOptions<FormBotGuardOptions>>().Value));
             return services;
@@ -84,6 +93,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <returns>The services.</returns>
         public static IServiceCollection AddCaptchaVerifier(this IServiceCollection services, Action<CaptchaOptions> configure)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
             services.Configure(configure);
             services.TryAddSingleton<ICaptchaVerifier>(provider =>
                 new CaptchaVerifier(new HttpClient { Timeout = TimeSpan.FromSeconds(10) }, provider.GetRequiredService<IOptions<CaptchaOptions>>().Value));

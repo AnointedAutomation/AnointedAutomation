@@ -22,6 +22,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The services.</returns>
         public static IServiceCollection AddIpAllowlist(this IServiceCollection services, IConfiguration section)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(section);
             services.Configure<IpAllowlistOptions>(section);
             return AddCore(services);
         }
@@ -34,6 +36,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The services.</returns>
         public static IServiceCollection AddIpAllowlist(this IServiceCollection services, Action<IpAllowlistOptions> configure)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
             services.Configure(configure);
             return AddCore(services);
         }
@@ -45,6 +49,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The builder.</returns>
         public static IApplicationBuilder UseIpAllowlist(this IApplicationBuilder app)
         {
+            ArgumentNullException.ThrowIfNull(app);
             app.ApplicationServices.GetRequiredService<IpAllowlistState>();
             return app.UseMiddleware<IpAllowlistMiddleware>();
         }

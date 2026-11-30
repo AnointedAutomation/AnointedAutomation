@@ -24,6 +24,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="refresher">The refresher.</param>
         public IpAllowlistRefreshService(IpAllowlistState state, IpAllowlistRefresher refresher)
         {
+            ArgumentNullException.ThrowIfNull(state);
+            ArgumentNullException.ThrowIfNull(refresher);
             _state = state;
             _refresher = refresher;
         }

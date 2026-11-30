@@ -21,7 +21,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         /// </summary>
         public sealed class Window
         {
-            private readonly LogMessage _last;
+            private readonly LogMessage? _last;
 
             /// <summary>Starts a window at the current end of the buffer.</summary>
             public Window()
@@ -44,7 +44,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         /// <returns>The entries.</returns>
         public static List<LogMessage> Get()
         {
-            return IPBlacklistMiddleware.GetLogs().Where(l => Prefixes.Any(p => l.message.StartsWith(p, StringComparison.Ordinal))).ToList();
+            return IPBlacklistMiddleware.GetLogs().Where(l => l.message != null && Prefixes.Any(p => l.message.StartsWith(p, StringComparison.Ordinal))).ToList();
         }
     }
 }

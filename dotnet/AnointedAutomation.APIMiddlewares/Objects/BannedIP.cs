@@ -23,7 +23,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// <param name="ipv4">The IPv4 address.</param>
         /// <param name="ipv6">The IPv6 address.</param>
         /// <param name="reason">The reason for banning the IP.</param>
-        public BannedIP(string id, string ipv4, string ipv6, string reason)
+        public BannedIP(string? id, string? ipv4, string? ipv6, string? reason)
         {
             this._id = id;
             this.Ipv4 = ipv4;
@@ -36,7 +36,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// </summary>
         /// <param name="ipv4">The IPv4 address.</param>
         /// <param name="ipv6">The IPv6 address.</param>
-        public BannedIP(string ipv4, string ipv6)
+        public BannedIP(string? ipv4, string? ipv6)
         {
             this.Ipv4 = ipv4;
             this.Ipv6 = ipv6;
@@ -45,19 +45,19 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// <summary>
         /// Gets or sets the unique identifier for the banned IP record.
         /// </summary>
-        public string _id { get; set; }
+        public string? _id { get; set; }
         /// <summary>
         /// Gets or sets the IPv4 address.
         /// </summary>
-        public string Ipv4 { get; set; }
+        public string? Ipv4 { get; set; }
         /// <summary>
         /// Gets or sets the IPv6 address.
         /// </summary>
-        public string Ipv6 { get; set; }
+        public string? Ipv6 { get; set; }
         /// <summary>
         /// Gets or sets the reason for banning the IP.
         /// </summary>
-        public string Reason { get; set; }
+        public string? Reason { get; set; }
         /// <summary>
         /// Gets or sets when the ban ends. Null means the ban is permanent.
         /// </summary>

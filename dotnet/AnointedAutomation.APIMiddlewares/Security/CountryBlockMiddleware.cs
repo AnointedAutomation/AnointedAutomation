@@ -52,6 +52,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="cloudflareEdge">Returns the current Cloudflare edge ranges; read on every request.</param>
         public CountryBlockMiddleware(RequestDelegate next, CountryBlockOptions options, ICountryLookup lookup, Func<IpNetworkList> cloudflareEdge)
         {
+            ArgumentNullException.ThrowIfNull(next);
             _cloudflareEdge = cloudflareEdge ?? throw new ArgumentNullException(nameof(cloudflareEdge));
             _next = next;
             _options = options ?? throw new ArgumentNullException(nameof(options));
@@ -75,14 +76,14 @@ namespace AnointedAutomation.APIMiddleware.Security
                 return;
             }
             IpNetworkList cloudflareEdge = _cloudflareEdge();
-            IPAddress client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, cloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
+            IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, cloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
             if (client != null && _options.AllowPrivateAddresses && NonRoutable.Contains(client))
             {
                 await _next(context);
                 return;
             }
-            string country = ResolveCountry(context, client, cloudflareEdge);
-            string reason = Decide(country);
+            string? country = ResolveCountry(context, client, cloudflareEdge);
+            string? reason = Decide(country);
             if (reason != null)
             {
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
@@ -94,7 +95,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             await _next(context);
         }
 
-        private string ResolveCountry(HttpContext context, IPAddress client, IpNetworkList cloudflareEdge)
+        private string? ResolveCountry(HttpContext context, IPAddress? client, IpNetworkList cloudflareEdge)
         {
             // Only a Cloudflare edge sets CF-IPCountry; any other trusted proxy may relay a client's forged copy.
             if (_options.UseCfIpCountryHeader && ClientIpResolver.IsPeerCloudflare(context, _trustedProxies, cloudflareEdge))
@@ -109,14 +110,14 @@ namespace AnointedAutomation.APIMiddleware.Security
             return client == null ? null : _lookup.Lookup(client);
         }
 
-        private string Decide(string country)
+        private string? Decide(string? country)
         {
             if (country == null)
             {
-                return _options.UnknownCountry.Value == UnknownCountryAction.Block ? "country unknown (UnknownCountry=Block)" : null;
+                return _options.RequireUnknownCountry() == UnknownCountryAction.Block ? "country unknown (UnknownCountry=Block)" : null;
             }
             bool listed = _countries.Contains(country.ToUpperInvariant());
-            if (_options.Mode.Value == CountryBlockMode.Block)
+            if (_options.RequireMode() == CountryBlockMode.Block)
             {
                 return listed ? "country is on the block list" : null;
             }

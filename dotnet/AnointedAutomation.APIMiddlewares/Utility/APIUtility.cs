@@ -30,7 +30,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// </summary>
         /// <param name="context">The request, or null.</param>
         /// <returns>The description.</returns>
-        internal static string DescribeRequest(HttpContext context)
+        internal static string DescribeRequest(HttpContext? context)
         {
             if (context == null || context.Request == null)
             {
@@ -44,7 +44,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// in-memory hosts), so it is a Warning, at most once per window, with the number held back.
         /// </summary>
         /// <param name="context">The request.</param>
-        private static void LogMissingClientIp(HttpContext context)
+        private static void LogMissingClientIp(HttpContext? context)
         {
             if (!MissingIpThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
             {
@@ -62,14 +62,14 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// The raw client IP text: the named header (normalized, with the socket peer as the logged fallback) when one
         /// is given, otherwise the first X-Forwarded-For value, then the socket peer.
         /// </summary>
-        private static string ReadClientIp(HttpContext context, string clientIpHeader)
+        private static string? ReadClientIp(HttpContext context, string? clientIpHeader)
         {
             if (!string.IsNullOrWhiteSpace(clientIpHeader))
             {
-                System.Net.IPAddress resolved = ClientIpResolver.ResolveFromHeader(context, clientIpHeader.Trim());
+                System.Net.IPAddress? resolved = ClientIpResolver.ResolveFromHeader(context, clientIpHeader.Trim());
                 return resolved == null ? null : resolved.ToString();
             }
-            string ipAddress = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
+            string? ipAddress = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
             if (string.IsNullOrEmpty(ipAddress))
             {
                 // Null-conditional: RemoteIpAddress is null for IP-less requests (DefaultHttpContext /
@@ -104,11 +104,11 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// With a header, X-Forwarded-For is never read: a missing or malformed header logs a throttled Warning and the
         /// remote IP address is used. If the IP is ::1 (localhost) or if an error occurs, returns 198.51.100.255.
         /// </remarks>
-        public static string GetClientPublicIPAddress(HttpContext context, string clientIpHeader)
+        public static string GetClientPublicIPAddress(HttpContext context, string? clientIpHeader)
         {
             try
             {
-                string ipAddress = ReadClientIp(context, clientIpHeader);
+                string? ipAddress = ReadClientIp(context, clientIpHeader);
 
                 if (string.IsNullOrEmpty(ipAddress))
                 {
@@ -162,9 +162,9 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// With a header, X-Forwarded-For is never read: a missing or malformed header logs a throttled Warning and the
         /// remote IP address is used. If the IP is ::1 (localhost) or if invalid, returns 198.51.100.255.
         /// </remarks>
-        public static string GetClientPublicIPAddress(ActionExecutingContext context, string clientIpHeader)
+        public static string GetClientPublicIPAddress(ActionExecutingContext context, string? clientIpHeader)
         {
-            string ipAddress = ReadClientIp(context.HttpContext, clientIpHeader);
+            string? ipAddress = ReadClientIp(context.HttpContext, clientIpHeader);
 
             // NULL/empty = no socket peer at all.
             if (string.IsNullOrEmpty(ipAddress))

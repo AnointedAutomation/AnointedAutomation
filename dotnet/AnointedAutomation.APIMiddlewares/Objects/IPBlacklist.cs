@@ -4,6 +4,7 @@ using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Threading;
 
 namespace AnointedAutomation.APIMiddleware.Objects
@@ -16,13 +17,13 @@ namespace AnointedAutomation.APIMiddleware.Objects
     {
         private sealed class BanEntry
         {
-            internal BanEntry(string reason, DateTimeOffset? expiresAt)
+            internal BanEntry(string? reason, DateTimeOffset? expiresAt)
             {
                 Reason = reason;
                 ExpiresAt = expiresAt;
             }
 
-            internal string Reason { get; }
+            internal string? Reason { get; }
 
             /// <summary>Null means the ban is permanent.</summary>
             internal DateTimeOffset? ExpiresAt { get; }
@@ -43,12 +44,12 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// Event triggered when a new IP address is banned, or when an existing ban is lengthened.
         /// <see cref="BannedIP.ExpiresAt"/> is null for a permanent ban.
         /// </summary>
-        public static event EventHandler<BannedIP> IPBanned;
+        public static event EventHandler<BannedIP>? IPBanned;
 
         /// <summary>
         /// Event triggered when an IP address is unbanned by <see cref="RemoveBannedIP"/>.
         /// </summary>
-        public static event EventHandler<string> IPUnbanned;
+        public static event EventHandler<string>? IPUnbanned;
 
         private static ConcurrentDictionary<string, BanEntry> NewMap()
         {
@@ -60,7 +61,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// </summary>
         /// <param name="ip">The IP address to ban.</param>
         /// <param name="reason">The reason for banning the IP.</param>
-        public static void AddBannedIP(string ip, string reason)
+        public static void AddBannedIP(string? ip, string? reason)
         {
             Add(ip, reason, null);
         }
@@ -74,7 +75,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// <param name="reason">The reason for banning the IP.</param>
         /// <param name="duration">How long the ban lasts. Must be positive.</param>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="duration"/> is not positive.</exception>
-        public static void AddBannedIP(string ip, string reason, TimeSpan duration)
+        public static void AddBannedIP(string? ip, string? reason, TimeSpan duration)
         {
             if (duration <= TimeSpan.Zero)
             {
@@ -85,7 +86,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             Add(ip, reason, expiresAt);
         }
 
-        private static void Add(string ip, string reason, DateTimeOffset? expiresAt)
+        private static void Add(string? ip, string? reason, DateTimeOffset? expiresAt)
         {
             if (string.IsNullOrWhiteSpace(ip))
             {
@@ -100,7 +101,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
             ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
             while (true)
             {
-                BanEntry existing;
+                BanEntry? existing;
                 if (!map.TryGetValue(ip, out existing))
                 {
                     if (map.TryAdd(ip, entry))
@@ -141,9 +142,9 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// </summary>
         /// <param name="ipAddress">The IP address to check.</param>
         /// <returns>The reason for blocking the IP, or null if the IP is not blocked (an expired ban counts as not blocked).</returns>
-        public static string GetBlockReason(string ipAddress)
+        public static string? GetBlockReason(string? ipAddress)
         {
-            BanEntry entry = GetActive(ipAddress);
+            BanEntry? entry = GetActive(ipAddress);
             return entry == null ? null : entry.Reason;
         }
 
@@ -154,9 +155,9 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// </summary>
         /// <param name="ipAddress">The IP address to check.</param>
         /// <returns>True if the IP is blocked, false otherwise.</returns>
-        public static bool IsIPBlocked(string ipAddress)
+        public static bool IsIPBlocked(string? ipAddress)
         {
-            BanEntry entry = GetActive(ipAddress);
+            BanEntry? entry = GetActive(ipAddress);
             if (entry == null)
             {
                 return false;
@@ -165,14 +166,14 @@ namespace AnointedAutomation.APIMiddleware.Objects
             return true;
         }
 
-        private static BanEntry GetActive(string ipAddress)
+        private static BanEntry? GetActive(string? ipAddress)
         {
             if (string.IsNullOrWhiteSpace(ipAddress))
             {
                 return null;
             }
             ConcurrentDictionary<string, BanEntry> map = blacklistedIPs;
-            BanEntry entry;
+            BanEntry? entry;
             if (!map.TryGetValue(ipAddress, out entry))
             {
                 return null;
@@ -190,7 +191,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// </summary>
         /// <param name="ip">The IP address to unban.</param>
         /// <returns>True if the IP was removed, false if it wasn't in the blacklist.</returns>
-        public static bool RemoveBannedIP(string ip)
+        public static bool RemoveBannedIP(string? ip)
         {
             if (Remove(ip))
             {
@@ -211,13 +212,13 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// </summary>
         /// <param name="ip">The IP address to remove.</param>
         /// <returns>True if the IP was in the blacklist, false otherwise.</returns>
-        public static bool Remove(string ip)
+        public static bool Remove([NotNullWhen(true)] string? ip)
         {
             if (string.IsNullOrWhiteSpace(ip))
             {
                 return false;
             }
-            BanEntry removed;
+            BanEntry? removed;
             return blacklistedIPs.TryRemove(ip, out removed);
         }
 
@@ -263,7 +264,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
         }
 
         // When one IP appears twice, the ban that lasts longer wins.
-        private static void AddLonger(ConcurrentDictionary<string, BanEntry> map, string ip, BanEntry entry)
+        private static void AddLonger(ConcurrentDictionary<string, BanEntry> map, string? ip, BanEntry entry)
         {
             if (string.IsNullOrWhiteSpace(ip))
             {

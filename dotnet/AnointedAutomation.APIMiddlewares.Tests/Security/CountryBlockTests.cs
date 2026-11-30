@@ -65,7 +65,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [InlineData("2001:db9:1::1", null)]
         [InlineData("2001:dba::1", null)]
         [InlineData("::ffff:198.51.100.7", "DE")]
-        public void RirLookup_FindsCountry(string address, string expected)
+        public void RirLookup_FindsCountry(string address, string? expected)
         {
             Assert.Equal(expected, Lookup.Lookup(IPAddress.Parse(address)));
         }
@@ -85,9 +85,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             public Dictionary<string, string> Map = new Dictionary<string, string>();
 
-            public string Lookup(IPAddress address)
+            public string? Lookup(IPAddress address)
             {
-                string country;
+                string? country;
                 return Map.TryGetValue(address.ToString(), out country) ? country : null;
             }
         }
@@ -99,7 +99,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             return options;
         }
 
-        private static async Task<(int status, bool nextCalled)> Run(CountryBlockOptions options, ICountryLookup lookup, string peer, string path = "/x", string cfCountry = null, string xff = null, Func<IpNetworkList> cloudflareEdge = null)
+        private static async Task<(int status, bool nextCalled)> Run(CountryBlockOptions options, ICountryLookup lookup, string? peer, string path = "/x", string? cfCountry = null, string? xff = null, Func<IpNetworkList>? cloudflareEdge = null)
         {
             bool nextCalled = false;
             RequestDelegate next = context => { nextCalled = true; return Task.CompletedTask; };
@@ -266,7 +266,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void Constructor_RejectsNullCloudflareSource()
         {
             CountryBlockOptions options = Options(CountryBlockMode.Block, UnknownCountryAction.Allow, "DE");
-            Assert.Throws<ArgumentNullException>(() => new CountryBlockMiddleware(context => Task.CompletedTask, options, new FakeLookup(), null));
+            Assert.Throws<ArgumentNullException>(() => new CountryBlockMiddleware(context => Task.CompletedTask, options, new FakeLookup(), NullArgument.Of<Func<IpNetworkList>>()));
         }
 
         [Fact]
@@ -335,7 +335,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void ConfiguredDataUrls_ReplaceTheDefaultsWhenBound()
         {
             Microsoft.Extensions.Configuration.IConfiguration config = new Microsoft.Extensions.Configuration.ConfigurationBuilder()
-                .AddInMemoryCollection(new Dictionary<string, string> { { "CountryBlock:DataUrls:0", "https://mirror.example/delegated-extended" } })
+                .AddInMemoryCollection(new Dictionary<string, string?> { { "CountryBlock:DataUrls:0", "https://mirror.example/delegated-extended" } })
                 .Build();
             ServiceCollection services = new ServiceCollection();
             services.AddCountryBlock(config.GetSection("CountryBlock"));
@@ -370,7 +370,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Throws<InvalidOperationException>(() => badInterval.Validate());
             CountryBlockOptions noDownload = Options(CountryBlockMode.Block, UnknownCountryAction.Allow, "DE");
             noDownload.DownloadRirData = false;
-            noDownload.DataUrls = null;
+            noDownload.DataUrls = NullArgument.Of<List<string>>();
             noDownload.Validate();
         }
 
@@ -383,7 +383,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         private sealed class FakeFetcher : ICountryDataFetcher
         {
             public Dictionary<string, string> Bodies = new Dictionary<string, string>();
-            public Exception Throw;
+            public Exception? Throw;
             public int Calls;
 
             public Task<string> FetchAsync(string url, CancellationToken cancellationToken)

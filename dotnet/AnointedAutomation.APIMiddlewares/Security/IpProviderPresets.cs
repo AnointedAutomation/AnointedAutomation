@@ -26,6 +26,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="format">The published format.</param>
         public IpProviderSource(string name, IReadOnlyList<string> urls, IpProviderFormat format)
         {
+            ArgumentNullException.ThrowIfNull(name);
+            ArgumentNullException.ThrowIfNull(urls);
             Name = name;
             Urls = urls;
             Format = format;
@@ -78,7 +80,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="ArgumentException">Thrown for an unknown preset name.</exception>
         public static IpProviderSource GetSource(string name)
         {
-            IpProviderSource source;
+            IpProviderSource? source;
             if (name == null || !Sources.TryGetValue(name.Trim(), out source))
             {
                 throw new ArgumentException("Unknown IP provider preset '" + name + "'. Known: " + string.Join(", ", Sources.Keys) + ".", nameof(name));

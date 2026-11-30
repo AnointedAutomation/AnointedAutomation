@@ -33,6 +33,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="client">The HTTP client (its Timeout applies to each download).</param>
         public HttpProviderRangeFetcher(HttpClient client)
         {
+            ArgumentNullException.ThrowIfNull(client);
             _client = client;
         }
 
@@ -63,6 +64,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="fetcher">The downloader.</param>
         public IpAllowlistRefresher(IpAllowlistState state, IProviderRangeFetcher fetcher)
         {
+            ArgumentNullException.ThrowIfNull(state);
+            ArgumentNullException.ThrowIfNull(fetcher);
             _state = state;
             _fetcher = fetcher;
         }

@@ -13,10 +13,10 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public static class ClientIpHeaderSetting
     {
-        private static string _current;
+        private static string? _current;
 
         /// <summary>Gets the configured header name, or null when none is set (the default behavior).</summary>
-        public static string Current
+        public static string? Current
         {
             get { return Volatile.Read(ref _current); }
         }
@@ -61,7 +61,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="sectionHeader"><see cref="ClientIpOptions.ClientIpHeader"/> of the section being read, or null.</param>
         /// <returns>The header name, or null when client IP headers are not in use (forwarded headers behave as before).</returns>
-        public static string Effective(string sectionHeader)
+        public static string? Effective(string? sectionHeader)
         {
             return string.IsNullOrWhiteSpace(sectionHeader) ? Current : sectionHeader.Trim();
         }

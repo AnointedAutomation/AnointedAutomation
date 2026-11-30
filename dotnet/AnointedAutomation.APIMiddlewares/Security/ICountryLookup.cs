@@ -14,6 +14,6 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="address">The address.</param>
         /// <returns>The upper-case two-letter code, or null when the country is unknown.</returns>
-        string Lookup(IPAddress address);
+        string? Lookup(IPAddress address);
     }
 }
