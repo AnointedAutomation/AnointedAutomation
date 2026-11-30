@@ -70,7 +70,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [InlineData("aa_key1", "secret", "http://a.test/cb", "RedirectUri")]
         [InlineData("aa_key1", "secret", "https://a.test/", "RedirectUri")]
         [InlineData("aa_key1", "secret", "https://a.test/cb?x=1", "RedirectUri")]
-        public void Validate_Invalid_ThrowsNamingSetting(string clientId, string secret, string redirect, string named)
+        public void Validate_Invalid_ThrowsNamingSetting(string? clientId, string? secret, string? redirect, string named)
         {
             AnointedAutomationOptions options = new AnointedAutomationOptions { ClientId = clientId, ClientSecret = secret, RedirectUri = redirect };
             InvalidOperationException ex = Assert.Throws<InvalidOperationException>(() => options.Validate());
@@ -100,7 +100,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public void Validate_NullReplayStore_Throws()
         {
             AnointedAutomationOptions options = ValidOptions();
-            options.LogoutReplayStore = null;
+            options.LogoutReplayStore = NullArgument.Of<IAnointedLogoutReplayStore>();
             Assert.Throws<InvalidOperationException>(() => options.Validate());
         }
 
@@ -133,6 +133,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Null(oidc.SignInAsAuthenticationType);
             Assert.False(Assert.IsType<JwtSecurityTokenHandler>(oidc.SecurityTokenValidator).MapInboundClaims);
             Assert.Equal("name", oidc.TokenValidationParameters.NameClaimType);
+            Assert.NotNull(oidc.TokenValidationParameters.ValidAlgorithms);
             Assert.Equal(new[] { "RS256" }, oidc.TokenValidationParameters.ValidAlgorithms.ToArray());
         }
 
@@ -193,7 +194,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [Theory]
         [InlineData("false")]
         [InlineData(null)]
-        public async Task UnverifiedEmail_ThrowsAndSkipsUserNotification(string verified)
+        public async Task UnverifiedEmail_ThrowsAndSkipsUserNotification(string? verified)
         {
             AnointedAutomationOptions options = ValidOptions();
             int userCalls = 0;

@@ -53,7 +53,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [InlineData("/\\evil.test")]
         [InlineData("auth/start")]
         [InlineData("~/auth/start")]
-        public void BadStartUrl_Throws(string startUrl)
+        public void BadStartUrl_Throws(string? startUrl)
         {
             Assert.Throws<ArgumentException>(() => AnointedSignInButtonMarkup.Render(new AnointedSignInButtonOptions { StartUrl = startUrl }));
         }

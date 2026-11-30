@@ -51,14 +51,14 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <summary>Creates the manager.</summary>
         /// <param name="current">The configuration served first.</param>
         /// <param name="afterRefresh">The configuration served after a refresh request, or null to keep the first.</param>
-        public FakeConfigurationManager(OpenIdConnectConfiguration current, OpenIdConnectConfiguration afterRefresh)
+        public FakeConfigurationManager(OpenIdConnectConfiguration current, OpenIdConnectConfiguration? afterRefresh)
         {
             _current = current;
             AfterRefresh = afterRefresh;
         }
 
         /// <summary>The configuration served after a refresh request.</summary>
-        public OpenIdConnectConfiguration AfterRefresh { get; set; }
+        public OpenIdConnectConfiguration? AfterRefresh { get; set; }
 
         /// <summary>How many times a refresh was requested.</summary>
         public int RefreshCount { get; private set; }
@@ -202,11 +202,11 @@ namespace AnointedAutomation.SSO.Owin.Tests
     /// <summary>An HTTP handler that answers from a callback and counts calls per path.</summary>
     internal sealed class FakeHttpHandler : HttpMessageHandler
     {
-        private readonly Func<HttpRequestMessage, string, Task<HttpResponseMessage>> _respond;
+        private readonly Func<HttpRequestMessage, string?, Task<HttpResponseMessage>> _respond;
 
         /// <summary>Creates the handler.</summary>
         /// <param name="respond">Answers a request; the string is the request body (or null).</param>
-        public FakeHttpHandler(Func<HttpRequestMessage, string, Task<HttpResponseMessage>> respond)
+        public FakeHttpHandler(Func<HttpRequestMessage, string?, Task<HttpResponseMessage>> respond)
         {
             _respond = respond;
         }
@@ -215,7 +215,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         public List<HttpRequestMessage> Requests { get; } = new List<HttpRequestMessage>();
 
         /// <summary>The body of every request seen, in order.</summary>
-        public List<string> Bodies { get; } = new List<string>();
+        public List<string?> Bodies { get; } = new List<string?>();
 
         /// <summary>How many requests hit a path ending with <paramref name="suffix"/>.</summary>
         /// <param name="suffix">The path suffix.</param>
@@ -225,7 +225,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
             int count = 0;
             foreach (HttpRequestMessage request in Requests)
             {
-                if (request.RequestUri.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal))
+                if (request.RequestUri != null && request.RequestUri.AbsolutePath.EndsWith(suffix, StringComparison.Ordinal))
                 {
                     count++;
                 }
@@ -239,7 +239,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <returns>The response.</returns>
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            string body = null;
+            string? body = null;
             if (request.Content != null)
             {
                 body = await request.Content.ReadAsStringAsync().ConfigureAwait(false);

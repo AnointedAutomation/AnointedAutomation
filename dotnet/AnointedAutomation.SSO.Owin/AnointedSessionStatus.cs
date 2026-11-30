@@ -28,10 +28,10 @@ namespace AnointedAutomation.SSO.Owin
         /// The provider's reason when it answered: <c>active</c>, <c>account_gone</c>, <c>account_banned</c>,
         /// <c>signin_off</c> or <c>app_disconnected</c>. Null when the outcome is Unknown or no reason was sent.
         /// </summary>
-        public string Reason { get; private set; }
+        public string? Reason { get; private set; }
 
         /// <summary>Why the outcome is Unknown (for your logs); null otherwise.</summary>
-        public string Error { get; private set; }
+        public string? Error { get; private set; }
 
         /// <summary>True only when Anointed Automation answered that the session has ended.</summary>
         public bool ShouldEndSession
@@ -42,7 +42,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>An active answer.</summary>
         /// <param name="reason">The provider's reason, if any.</param>
         /// <returns>An Active check.</returns>
-        public static AnointedSessionCheck Active(string reason)
+        public static AnointedSessionCheck Active(string? reason)
         {
             return new AnointedSessionCheck { Outcome = AnointedSessionOutcome.Active, Reason = reason };
         }
@@ -50,7 +50,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>An ended answer.</summary>
         /// <param name="reason">The provider's reason, if any.</param>
         /// <returns>An Ended check.</returns>
-        public static AnointedSessionCheck Ended(string reason)
+        public static AnointedSessionCheck Ended(string? reason)
         {
             return new AnointedSessionCheck { Outcome = AnointedSessionOutcome.Ended, Reason = reason };
         }
@@ -86,10 +86,10 @@ namespace AnointedAutomation.SSO.Owin
     public class AnointedSessionStatusOptions
     {
         /// <summary>Your partner API key (it needs the <c>sessions:status</c> scope). Required. Server only.</summary>
-        public string ApiKey { get; set; }
+        public string? ApiKey { get; set; }
 
         /// <summary>Your app's name, sent with the machine token exchange. Required.</summary>
-        public string AppName { get; set; }
+        public string? AppName { get; set; }
 
         /// <summary>The API base address. Leave it unless told otherwise. Must be https and end with a slash.</summary>
         public Uri BaseAddress { get; set; } = new Uri(AnointedAutomationDefaults.Issuer);
@@ -106,11 +106,11 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>Throws <see cref="InvalidOperationException"/> naming the first missing or invalid setting.</summary>
         public void Validate()
         {
-            if (string.IsNullOrWhiteSpace(ApiKey))
+            if (ApiKey == null || string.IsNullOrWhiteSpace(ApiKey))
             {
                 throw new InvalidOperationException("AnointedSessionStatusOptions.ApiKey is required. Read it from your server's secret store.");
             }
-            if (string.IsNullOrWhiteSpace(AppName))
+            if (AppName == null || string.IsNullOrWhiteSpace(AppName))
             {
                 throw new InvalidOperationException("AnointedSessionStatusOptions.AppName is required.");
             }

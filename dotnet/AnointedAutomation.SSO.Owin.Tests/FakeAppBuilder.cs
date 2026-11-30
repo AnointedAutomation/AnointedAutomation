@@ -20,7 +20,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <returns>This builder.</returns>
         public IAppBuilder Use(object middleware, params object[] args)
         {
-            Type type = middleware as Type;
+            Type? type = middleware as Type;
             Registered.Add(type == null ? middleware.GetType() : type);
             return this;
         }

@@ -9,14 +9,26 @@ namespace AnointedAutomation.SSO.Owin
     /// </summary>
     public class AnointedLogout
     {
+        /// <summary>Creates a logout for the token id <paramref name="jti"/>. Set <see cref="Sub"/> and/or <see cref="Sid"/>.</summary>
+        /// <param name="jti">The token id. Required.</param>
+        /// <exception cref="ArgumentException"><paramref name="jti"/> is null or blank.</exception>
+        public AnointedLogout(string jti)
+        {
+            if (jti == null || string.IsNullOrWhiteSpace(jti))
+            {
+                throw new ArgumentException("A jti is required.", nameof(jti));
+            }
+            Jti = jti;
+        }
+
         /// <summary>The Anointed Automation user id, or null when the token named only a sid.</summary>
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>The grant id, or null when the token named only a sub.</summary>
-        public string Sid { get; set; }
+        public string? Sid { get; set; }
 
         /// <summary>The token id. The same logout retried by the provider carries the same jti.</summary>
-        public string Jti { get; set; }
+        public string Jti { get; }
 
         /// <summary>When the Logout Token expires.</summary>
         public DateTimeOffset ExpiresAt { get; set; }
@@ -29,10 +41,10 @@ namespace AnointedAutomation.SSO.Owin
     public class AnointedLogoutValidationOptions
     {
         /// <summary>The exact expected <c>iss</c>.</summary>
-        public string Issuer { get; set; }
+        public string? Issuer { get; set; }
 
         /// <summary>Your client_id; it must be in <c>aud</c>.</summary>
-        public string ClientId { get; set; }
+        public string? ClientId { get; set; }
 
         /// <summary>How old a token may be, measured from <c>iat</c>. Default 5 minutes.</summary>
         public TimeSpan MaxTokenAge { get; set; } = TimeSpan.FromMinutes(5);
@@ -66,13 +78,16 @@ namespace AnointedAutomation.SSO.Owin
     public class AnointedLogoutValidationResult
     {
         /// <summary>Whether the token passed every rule.</summary>
-        public bool IsValid { get; private set; }
+        public bool IsValid
+        {
+            get { return Logout != null; }
+        }
 
-        /// <summary>The validated logout when <see cref="IsValid"/>; otherwise null.</summary>
-        public AnointedLogout Logout { get; private set; }
+        /// <summary>The validated logout when <see cref="IsValid"/>; otherwise null. Check it for null to use it (net472 has no nullable flow attributes to tie it to <see cref="IsValid"/>).</summary>
+        public AnointedLogout? Logout { get; private set; }
 
         /// <summary>The first rule that failed when not valid (for your logs, never for the caller); otherwise null.</summary>
-        public string Error { get; private set; }
+        public string? Error { get; private set; }
 
         /// <summary>A successful result.</summary>
         /// <param name="logout">The validated logout.</param>
@@ -83,7 +98,7 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new ArgumentNullException(nameof(logout));
             }
-            return new AnointedLogoutValidationResult { IsValid = true, Logout = logout };
+            return new AnointedLogoutValidationResult { Logout = logout };
         }
 
         /// <summary>A failed result.</summary>
@@ -95,7 +110,7 @@ namespace AnointedAutomation.SSO.Owin
             {
                 throw new ArgumentException("An error description is required.", nameof(error));
             }
-            return new AnointedLogoutValidationResult { IsValid = false, Error = error };
+            return new AnointedLogoutValidationResult { Error = error };
         }
     }
 }

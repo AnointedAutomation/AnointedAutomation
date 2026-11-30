@@ -46,7 +46,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <returns>The <c>sub</c> claim value.</returns>
         public static string GetAnointedSubject(this ClaimsPrincipal principal)
         {
-            string sub = FindValue(principal, Subject);
+            string? sub = FindValue(principal, Subject);
             if (sub == null)
             {
                 throw new InvalidOperationException("The principal carries no sub claim; it did not come from Sign in with Anointed Automation.");
@@ -57,7 +57,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>The <c>sid</c> (grant id), or null when the principal has none.</summary>
         /// <param name="principal">The signed-in principal.</param>
         /// <returns>The <c>sid</c> claim value or null.</returns>
-        public static string GetAnointedSessionId(this ClaimsPrincipal principal)
+        public static string? GetAnointedSessionId(this ClaimsPrincipal principal)
         {
             return FindValue(principal, SessionId);
         }
@@ -65,7 +65,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>The verified email, or null when the email scope was not requested or no email was sent.</summary>
         /// <param name="principal">The signed-in principal.</param>
         /// <returns>The <c>email</c> claim value or null.</returns>
-        public static string GetAnointedEmail(this ClaimsPrincipal principal)
+        public static string? GetAnointedEmail(this ClaimsPrincipal principal)
         {
             return FindValue(principal, Email);
         }
@@ -75,7 +75,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <returns>True only when the claim is present and equals <c>true</c> (case-insensitive).</returns>
         public static bool IsAnointedEmailVerified(this ClaimsPrincipal principal)
         {
-            string value = FindValue(principal, EmailVerified);
+            string? value = FindValue(principal, EmailVerified);
             return value != null && string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);
         }
 
@@ -83,13 +83,13 @@ namespace AnointedAutomation.SSO.Owin
         /// <param name="principal">The principal to search.</param>
         /// <param name="claimType">The exact claim type.</param>
         /// <returns>The claim value, or null when absent or empty.</returns>
-        private static string FindValue(ClaimsPrincipal principal, string claimType)
+        private static string? FindValue(ClaimsPrincipal principal, string claimType)
         {
             if (principal == null)
             {
                 throw new ArgumentNullException(nameof(principal));
             }
-            Claim claim = principal.FindFirst(claimType);
+            Claim? claim = principal.FindFirst(claimType);
             if (claim == null || string.IsNullOrEmpty(claim.Value))
             {
                 return null;

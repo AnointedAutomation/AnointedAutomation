@@ -85,14 +85,13 @@ namespace AnointedAutomation.SSO.Owin
                 context.Response.StatusCode = 500;
                 return;
             }
-            if (!result.IsValid)
+            AnointedLogout? logout = result.Logout;
+            if (logout == null)
             {
                 LogMessage.Warning("Anointed back-channel logout rejected: " + result.Error);
                 context.Response.StatusCode = 400;
                 return;
             }
-
-            AnointedLogout logout = result.Logout;
             DateTimeOffset rememberUntil = logout.ExpiresAt + _validator.Options.ClockSkew;
             bool isNew = await _replayStore.TryAddAsync(logout.Jti, rememberUntil, context.Request.CallCancelled).ConfigureAwait(false);
             if (!isNew)

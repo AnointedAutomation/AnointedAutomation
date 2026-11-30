@@ -728,7 +728,7 @@
     },
     {
       "id": "AnointedAutomation.SSO.Owin",
-      "version": "2.0.0",
+      "version": "3.0.0",
       "targetFramework": "net472",
       "description": "Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO.Owin",
@@ -748,7 +748,8 @@
         "AnointedLogoutTokenValidator",
         "AnointedSessionStatusClient",
         "AnointedSignInButton"
-      ]
+      ],
+      "notes": "Breaking in 3.0.0: compiled with nullable reference types enabled (net472 has no nullable flow attributes, so check nullable members yourself); AnointedLogout is built with new AnointedLogout(jti) and its Sub and Sid are nullable; AnointedLogoutValidationResult.Logout and Error, GetAnointedEmail, GetAnointedSessionId and AnointedSessionCheck.Reason are nullable and IsValid is Logout != null; config-bound options such as AnointedAutomationOptions.ClientId, ClientSecret and RedirectUri and AnointedSessionStatusOptions.ApiKey are string? (Validate() still rejects a missing value). See the package CHANGELOG.md."
     },
     {
       "id": "AnointedAutomation.Templates",
