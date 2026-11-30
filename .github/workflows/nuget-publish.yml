@@ -11,7 +11,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # AnointedAutomation.SSO.Owin targets .NET Framework 4.7.2; its tests target net48, which VSTest runs on Windows only.
+  test-framework-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            8.0.x
+            10.0.x
+
+      - name: Run .NET Framework tests
+        shell: bash
+        working-directory: dotnet
+        run: ../.github/scripts/run-dotnet-tests.sh framework
+
   publish-release:
+    needs: test-framework-windows
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -47,7 +68,8 @@ jobs:
         run: dotnet build --no-restore --configuration Release
 
       - name: Run tests
-        run: dotnet test --no-build --configuration Release --verbosity normal
+        # Every test project that is not .NET Framework only; those run in test-framework-windows.
+        run: ../.github/scripts/run-dotnet-tests.sh portable --no-build --verbosity normal
 
       - name: Check and pack changed packages
         id: check-pack
