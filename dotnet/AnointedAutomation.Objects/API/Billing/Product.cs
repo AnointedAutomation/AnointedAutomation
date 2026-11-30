@@ -83,7 +83,6 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        // </summary>
         /// <summary>
         /// Gets or sets the currency code for the product's pricing.
         /// </summary>
