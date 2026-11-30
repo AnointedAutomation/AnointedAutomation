@@ -122,6 +122,12 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             }
         }
 
+        private static InterpretationEntry EntryOf(HybridResult result)
+        {
+            Assert.NotNull(result.Entry);
+            return result.Entry;
+        }
+
         [Fact]
         public async Task Ask_CanonSettles_NeverCallsTheModel()
         {
@@ -148,11 +154,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             Assert.Equal(LanguageKit.ModelName, result.Answer.Provenance.Model);
             Assert.Equal(CanonKit.Now, result.Answer.Provenance.At);
             Assert.Equal(VerificationStatus.Unverified, result.Answer.Provenance.Status);
-            Assert.Equal(InterpretationStatus.Unverified, result.Entry.Status);
-            Assert.Equal(Alice, result.Entry.Owner);
-            Assert.Equal(PromptComposer.Compose(Unsettled()).Id, result.Entry.QueryKey);
-            Assert.Equal(VerificationStatus.Unverified, result.Entry.Provenance.Status);
-            Assert.Same(result.Entry.Answer, result.Answer);
+            Assert.Equal(InterpretationStatus.Unverified, EntryOf(result).Status);
+            Assert.Equal(Alice, EntryOf(result).Owner);
+            Assert.Equal(PromptComposer.Compose(Unsettled()).Id, EntryOf(result).QueryKey);
+            Assert.Equal(VerificationStatus.Unverified, EntryOf(result).Provenance.Status);
+            Assert.Same(EntryOf(result).Answer, result.Answer);
         }
 
         [Fact]
@@ -165,7 +171,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             HybridResult second = await reasoner.AskWithEntry(Unsettled(), CancellationToken.None);
 
             Assert.Single(kit.Model.Prompts);
-            Assert.Equal(first.Entry.Id, second.Entry.Id);
+            Assert.Equal(EntryOf(first).Id, EntryOf(second).Id);
             Assert.Equal(1, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
         }
 
@@ -184,7 +190,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             HybridResult[] results = await Task.WhenAll(first, second);
 
             Assert.Equal(1, model.Calls);
-            Assert.Equal(results[0].Entry.Id, results[1].Entry.Id);
+            Assert.Equal(EntryOf(results[0]).Id, EntryOf(results[1]).Id);
             Assert.Equal(1, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
         }
 
@@ -205,7 +211,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             HybridResult result = await waiting;
 
             Assert.Equal(1, model.Calls);
-            Assert.Equal(InterpretationStatus.Unverified, result.Entry.Status);
+            Assert.Equal(InterpretationStatus.Unverified, EntryOf(result).Status);
             Assert.Equal(1, (await kit.Ledger.List(Alice, 0, 10, CancellationToken.None)).Total);
         }
 
@@ -232,10 +238,10 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             var kit = new Kit();
             HybridResult alices = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
 
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => kit.Ledger.Get(Bob, alices.Entry.Id, CancellationToken.None));
-            Assert.Null(await kit.Store.Find(Bob, alices.Entry.Id, CancellationToken.None));
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => kit.Ledger.Get(Bob, EntryOf(alices).Id, CancellationToken.None));
+            Assert.Null(await kit.Store.Find(Bob, EntryOf(alices).Id, CancellationToken.None));
             Assert.Equal(0, (await kit.Ledger.List(Bob, 0, 10, CancellationToken.None)).Total);
-            Assert.Equal(alices.Entry, await kit.Ledger.Get(Alice, alices.Entry.Id, CancellationToken.None));
+            Assert.Equal(alices.Entry, await kit.Ledger.Get(Alice, EntryOf(alices).Id, CancellationToken.None));
         }
 
         [Fact]
@@ -246,8 +252,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             HybridResult alices = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
             HybridResult bobs = await kit.For(Bob).AskWithEntry(Unsettled(), CancellationToken.None);
 
-            Assert.NotEqual(alices.Entry.Id, bobs.Entry.Id);
-            Assert.Equal(Bob, bobs.Entry.Owner);
+            Assert.NotEqual(EntryOf(alices).Id, EntryOf(bobs).Id);
+            Assert.Equal(Bob, EntryOf(bobs).Owner);
             Assert.Equal(2, kit.Model.Prompts.Count);
         }
 
@@ -258,18 +264,18 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             int factCount = CanonFacts.Canon.All.Count;
             HybridResult asked = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
 
-            FactPromotion promotion = await kit.Ledger.Promote(Alice, asked.Entry.Id, Owner, "Matches Micah 6:8.", CancellationToken.None);
+            FactPromotion promotion = await kit.Ledger.Promote(Alice, EntryOf(asked).Id, Owner, "Matches Micah 6:8.", CancellationToken.None);
 
-            Assert.Equal(asked.Entry.Id, promotion.EntryId);
+            Assert.Equal(EntryOf(asked).Id, promotion.EntryId);
             Assert.Equal(Unsettled().Assertion, promotion.Assertion);
             Assert.Equal(asked.Answer.Truth, promotion.Truth);
             Assert.Equal(asked.Answer.Why.Scripture, promotion.Scripture);
             Assert.Equal(Owner, promotion.Reviewer);
             Assert.Equal(CanonKit.Now, promotion.At);
-            Assert.Equal(InterpretationStatus.VerifiedPendingCatalog, (await kit.Ledger.Get(Alice, asked.Entry.Id, CancellationToken.None)).Status);
+            Assert.Equal(InterpretationStatus.VerifiedPendingCatalog, (await kit.Ledger.Get(Alice, EntryOf(asked).Id, CancellationToken.None)).Status);
             Assert.Equal(factCount, CanonFacts.Canon.All.Count);
             Assert.Equal(TruthValue.Unknown, (await CanonKit.Reasoner().Ask(Unsettled(), CancellationToken.None)).Truth);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Ledger.Promote(Alice, asked.Entry.Id, Owner, "Again.", CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Ledger.Promote(Alice, EntryOf(asked).Id, Owner, "Again.", CancellationToken.None));
         }
 
         [Fact]
@@ -278,11 +284,11 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             var kit = new Kit();
             HybridResult asked = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
 
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => kit.Ledger.Promote(Alice, asked.Entry.Id, Stranger, "Looks right.", CancellationToken.None));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => kit.Ledger.Promote(Alice, EntryOf(asked).Id, Stranger, "Looks right.", CancellationToken.None));
             var denying = new InterpretationLedger(kit.Store, new DenyAllPolicy(), new CanonKit.FixedClock(CanonKit.Now));
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => denying.Promote(Alice, asked.Entry.Id, Owner, "Looks right.", CancellationToken.None));
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => denying.Promote(Alice, EntryOf(asked).Id, Owner, "Looks right.", CancellationToken.None));
 
-            Assert.Equal(InterpretationStatus.Unverified, (await kit.Ledger.Get(Alice, asked.Entry.Id, CancellationToken.None)).Status);
+            Assert.Equal(InterpretationStatus.Unverified, (await kit.Ledger.Get(Alice, EntryOf(asked).Id, CancellationToken.None)).Status);
         }
 
         [Fact]
@@ -291,7 +297,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             var kit = new Kit();
             HybridResult asked = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
 
-            await Assert.ThrowsAsync<KeyNotFoundException>(() => kit.Ledger.Promote(Bob, asked.Entry.Id, Owner, "Note.", CancellationToken.None));
+            await Assert.ThrowsAsync<KeyNotFoundException>(() => kit.Ledger.Promote(Bob, EntryOf(asked).Id, Owner, "Note.", CancellationToken.None));
         }
 
         [Fact]
@@ -300,14 +306,14 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             var kit = new Kit();
             HybridResult asked = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
 
-            InterpretationEntry rejected = await kit.Ledger.Reject(Alice, asked.Entry.Id, Owner, "Not supported by scripture.", CancellationToken.None);
+            InterpretationEntry rejected = await kit.Ledger.Reject(Alice, EntryOf(asked).Id, Owner, "Not supported by scripture.", CancellationToken.None);
             HybridResult again = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
 
             Assert.Equal(InterpretationStatus.Rejected, rejected.Status);
             Assert.Equal("Not supported by scripture.", rejected.ReviewNote);
             Assert.Single(kit.Model.Prompts);
             Assert.Equal(VerificationStatus.Rejected, again.Answer.Provenance.Status);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Ledger.Promote(Alice, asked.Entry.Id, Owner, "Changed my mind.", CancellationToken.None));
+            await Assert.ThrowsAsync<InvalidOperationException>(() => kit.Ledger.Promote(Alice, EntryOf(asked).Id, Owner, "Changed my mind.", CancellationToken.None));
         }
 
         [Fact]
@@ -316,8 +322,8 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             var kit = new Kit();
             HybridResult asked = await kit.For(Alice).AskWithEntry(Unsettled(), CancellationToken.None);
 
-            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => kit.Ledger.Reject(Alice, asked.Entry.Id, Stranger, "No.", CancellationToken.None));
-            Assert.Equal(InterpretationStatus.Unverified, (await kit.Ledger.Get(Alice, asked.Entry.Id, CancellationToken.None)).Status);
+            await Assert.ThrowsAsync<UnauthorizedAccessException>(() => kit.Ledger.Reject(Alice, EntryOf(asked).Id, Stranger, "No.", CancellationToken.None));
+            Assert.Equal(InterpretationStatus.Unverified, (await kit.Ledger.Get(Alice, EntryOf(asked).Id, CancellationToken.None)).Status);
         }
 
         [Fact]
@@ -356,13 +362,13 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Hybrid
             var kit = new Kit();
             var clock = new CanonKit.FixedClock(CanonKit.Now);
 
-            Assert.Throws<ArgumentNullException>(() => new HybridReasoner(null, kit.Language, kit.Ledger, Alice));
-            Assert.Throws<ArgumentNullException>(() => new HybridReasoner(CanonKit.Reasoner(), null, kit.Ledger, Alice));
-            Assert.Throws<ArgumentNullException>(() => new HybridReasoner(CanonKit.Reasoner(), kit.Language, null, Alice));
-            Assert.Throws<ArgumentNullException>(() => new HybridReasoner(CanonKit.Reasoner(), kit.Language, kit.Ledger, null));
-            Assert.Throws<ArgumentNullException>(() => new InterpretationLedger(null, new DenyAllPolicy(), clock));
-            Assert.Throws<ArgumentNullException>(() => new InterpretationLedger(kit.Store, null, clock));
-            Assert.Throws<ArgumentNullException>(() => new InterpretationLedger(kit.Store, new DenyAllPolicy(), null));
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(NullArgument.Of<CanonReasoner>(), kit.Language, kit.Ledger, Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), NullArgument.Of<LanguageReasoner>(), kit.Ledger, Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, NullArgument.Of<InterpretationLedger>(), Alice); });
+            Assert.Throws<ArgumentNullException>(() => { new HybridReasoner(CanonKit.Reasoner(), kit.Language, kit.Ledger, NullArgument.Of<OwnerScope>()); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(NullArgument.Of<IInterpretationStore>(), new DenyAllPolicy(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, NullArgument.Of<IPromotionPolicy>(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new InterpretationLedger(kit.Store, new DenyAllPolicy(), NullArgument.Of<TimeProvider>()); });
             Assert.Throws<ArgumentException>(() => new OwnerScope(" "));
             Assert.Throws<ArgumentException>(() => new Reviewer(""));
         }

@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="lover">The one who loves.</param>
         /// <param name="beloved">The one (or thing) who is loved.</param>
-        public SelfSeekingLove(string lover, string beloved) : base(lover, beloved)
+        public SelfSeekingLove(string? lover, string? beloved) : base(lover, beloved)
         {
             selfSeeking = true;
         }

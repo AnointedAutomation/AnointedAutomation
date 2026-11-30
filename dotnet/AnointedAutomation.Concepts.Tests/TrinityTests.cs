@@ -103,7 +103,7 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Constructor_RejectsNullReality()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Trinity(null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Trinity(NullArgument.Of<Reality>()); });
         }
     }
 }

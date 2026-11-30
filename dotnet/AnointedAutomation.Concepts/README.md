@@ -339,6 +339,14 @@ This package logs only through [AnointedAutomation.Logging](https://www.nuget.or
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics): a curated catalog of laws, theories and conjectures built on this engine.
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums): shared enums, including the `Sin` moderation categories.
 
+## Nullable reference types (4.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts/CHANGELOG.md).
+
+- `Love.Lover`, `Love.Beloved`, `Bond.Third`, `LoveAction.Deed`/`Virtue`/`Reference`/`Exhortation`, `BehaviorResult.Action` and `Situation.Description` are nullable.
+- `IInterpretationStore.Find` and `FindByQuery` return `Task<InterpretationEntry?>`, and `HybridResult.Entry` is `InterpretationEntry?`.
+- The `CanonFacts.TryGet*` methods and `SinCatalog.TryGet` use `[NotNullWhen(true)] out T?`.
+
 ## License
 
 MIT. See [LICENSE](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE).

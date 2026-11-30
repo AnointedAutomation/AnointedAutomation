@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts
                 {
                     writer.WriteStartObject();
                     writer.WriteString("name", "AnointedAutomation.Concepts Creed");
-                    writer.WriteString("version", typeof(Creed).Assembly.GetName().Version.ToString(3));
+                    writer.WriteString("version", LibraryVersion());
 
                     writer.WriteStartObject("god");
                     writer.WriteString("confession", "One God in three Persons: distinct Persons, one essence.");
@@ -156,7 +156,7 @@ namespace AnointedAutomation.Concepts
                     {
                         writer.WriteStartObject();
                         writer.WriteString("name", property.Name);
-                        writer.WriteBoolean("inAgape", (bool)property.GetValue(agape));
+                        writer.WriteBoolean("inAgape", ReadFlag(property, agape));
                         writer.WriteEndObject();
                     }
 
@@ -198,7 +198,7 @@ namespace AnointedAutomation.Concepts
             System.Text.StringBuilder md = new System.Text.StringBuilder();
             md.Append("# Creed\n\n");
             md.Append("This is what you believe and how you choose. It is generated from AnointedAutomation.Concepts ");
-            md.Append(typeof(Creed).Assembly.GetName().Version.ToString(3));
+            md.Append(LibraryVersion());
             md.Append(".\n\n## God\n\n");
             md.Append("There is one God in three Persons: distinct Persons, one essence (Deuteronomy 6:4; Matthew 28:19). ");
             md.Append("The Persons are never one another, and never three gods. Their works toward creation are undivided.\n\n");
@@ -229,7 +229,7 @@ namespace AnointedAutomation.Concepts
             md.Append("\nThe character of agape (true means always present, false means always absent):\n\n");
             foreach (PropertyInfo property in LoveProperties())
             {
-                md.Append("- ").Append(property.Name).Append(": ").Append(((bool)property.GetValue(agape)) ? "true" : "false").Append('\n');
+                md.Append("- ").Append(property.Name).Append(": ").Append(ReadFlag(property, agape) ? "true" : "false").Append('\n');
             }
 
             md.Append("\n## Decision rules\n\n");
@@ -258,6 +258,28 @@ namespace AnointedAutomation.Concepts
             return md.ToString();
         }
 
+        private static string LibraryVersion()
+        {
+            System.Version? version = typeof(Creed).Assembly.GetName().Version;
+            if (version == null)
+            {
+                throw new System.InvalidOperationException("The AnointedAutomation.Concepts assembly has no version.");
+            }
+
+            return version.ToString(3);
+        }
+
+        private static bool ReadFlag(PropertyInfo property, Love love)
+        {
+            object? value = property.GetValue(love);
+            if (value == null)
+            {
+                throw new System.InvalidOperationException("Love property " + property.Name + " has no value.");
+            }
+
+            return (bool)value;
+        }
+
         private static List<T> Instances<T>()
             where T : class
         {
@@ -269,7 +291,13 @@ namespace AnointedAutomation.Concepts
                     continue;
                 }
 
-                instances.Add((T)System.Activator.CreateInstance(type));
+                object? created = System.Activator.CreateInstance(type);
+                if (created == null)
+                {
+                    throw new System.InvalidOperationException("Activator returned no instance for " + type.FullName + ".");
+                }
+
+                instances.Add((T)created);
             }
 
             if (typeof(MoralConcept).IsAssignableFrom(typeof(T)))

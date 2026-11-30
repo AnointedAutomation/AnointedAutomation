@@ -3,6 +3,7 @@
 
 using System.Security.Cryptography;
 using System.Text;
+using AnointedAutomation.Concepts.Reasoning;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Xunit;
 
@@ -58,7 +59,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Compose_NullQuery_Throws()
         {
-            Assert.Throws<System.ArgumentNullException>(() => PromptComposer.Compose(null));
+            Assert.Throws<System.ArgumentNullException>(() => { PromptComposer.Compose(NullArgument.Of<Query>()); });
         }
     }
 }

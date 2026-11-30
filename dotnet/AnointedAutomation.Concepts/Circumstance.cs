@@ -45,9 +45,9 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="obj">The object to compare with.</param>
         /// <returns><c>true</c> if the other is a circumstance with the same name.</returns>
-        public override bool Equals(object obj)
+        public override bool Equals(object? obj)
         {
-            Circumstance other = obj as Circumstance;
+            Circumstance? other = obj as Circumstance;
             return other != null && Name.Equals(other.Name);
         }
 

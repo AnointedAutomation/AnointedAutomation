@@ -91,17 +91,17 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Canon
         public void Constructor_RejectsNullsAndDuplicateRuleIds()
         {
             var clock = new CanonKit.FixedClock(CanonKit.Now);
-            Assert.Throws<ArgumentNullException>(() => new CanonReasoner(null));
-            Assert.Throws<ArgumentNullException>(() => new CanonReasoner(null, CanonRules.Default, clock));
-            Assert.Throws<ArgumentNullException>(() => new CanonReasoner(CanonFacts.Canon, null, clock));
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<TimeProvider>()); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(NullArgument.Of<CanonFacts>(), CanonRules.Default, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new CanonReasoner(CanonFacts.Canon, NullArgument.Of<IReadOnlyList<ICanonRule>>(), clock); });
             Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { new WitnessRule(), new WitnessRule() }, clock));
-            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { null }, clock));
+            Assert.Throws<ArgumentException>(() => new CanonReasoner(CanonFacts.Canon, new ICanonRule[] { NullArgument.Of<ICanonRule>() }, clock));
         }
 
         [Fact]
         public void Decide_NullQuery_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => CanonKit.Reasoner().Decide(null));
+            Assert.Throws<ArgumentNullException>(() => { CanonKit.Reasoner().Decide(NullArgument.Of<Query>()); });
         }
 
         [Fact]

@@ -230,7 +230,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         [Fact]
         public void Examine_ThrowsOnNullClaim()
         {
-            Assert.Throws<System.ArgumentNullException>(() => NewLedger().Examine(null));
+            Assert.Throws<System.ArgumentNullException>(() => { NewLedger().Examine(NullArgument.Of<TheologicalClaim>()); });
         }
     }
 }

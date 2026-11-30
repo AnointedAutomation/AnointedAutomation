@@ -78,7 +78,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             Situation situation = new Situation();
 
-            Assert.Throws<System.ArgumentNullException>(() => situation.With(null));
+            Assert.Throws<System.ArgumentNullException>(() => { situation.With(NullArgument.Of<Circumstance>()); });
         }
 
         [Fact]
@@ -86,13 +86,13 @@ namespace AnointedAutomation.Concepts.Tests
         {
             Situation situation = new Situation();
 
-            Assert.Throws<System.ArgumentNullException>(() => situation.Has(null));
+            Assert.Throws<System.ArgumentNullException>(() => { situation.Has(NullArgument.Of<Circumstance>()); });
         }
 
         [Fact]
         public void Circumstance_WithNullName_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Circumstance(null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Circumstance(NullArgument.Of<string>()); });
         }
 
         [Fact]

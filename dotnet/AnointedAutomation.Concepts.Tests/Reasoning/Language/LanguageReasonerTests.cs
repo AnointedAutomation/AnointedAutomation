@@ -96,9 +96,9 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
             var model = new LanguageKit.FakeLanguageModel("{}");
             var clock = new CanonKit.FixedClock(CanonKit.Now);
 
-            Assert.Throws<ArgumentNullException>(() => new LanguageReasoner(null, parser, clock));
-            Assert.Throws<ArgumentNullException>(() => new LanguageReasoner(model, null, clock));
-            Assert.Throws<ArgumentNullException>(() => new LanguageReasoner(model, parser, null));
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(NullArgument.Of<ILanguageModel>(), parser, clock); });
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, NullArgument.Of<InterpretationParser>(), clock); });
+            Assert.Throws<ArgumentNullException>(() => { new LanguageReasoner(model, parser, NullArgument.Of<TimeProvider>()); });
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         {
             var model = new LanguageKit.FakeLanguageModel("{}");
 
-            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model).Ask(null, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => Reasoner(model).Ask(NullArgument.Of<Query>(), CancellationToken.None));
             Assert.Empty(model.Prompts);
         }
 
@@ -144,7 +144,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [Fact]
         public void Describe_Null_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => AnswerDescriber.Describe(null));
+            Assert.Throws<ArgumentNullException>(() => { AnswerDescriber.Describe(NullArgument.Of<Answer>()); });
         }
     }
 }

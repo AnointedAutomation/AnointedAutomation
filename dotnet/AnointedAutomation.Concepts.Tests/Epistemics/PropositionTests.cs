@@ -58,7 +58,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         public void Proposition_ThrowsOnNullOrEmptyName()
         {
             Assert.Throws<System.ArgumentException>(
-                () => new Proposition(null, "d", Testability.EmpiricallyTestable));
+                () => new Proposition(NullArgument.Of<string>(), "d", Testability.EmpiricallyTestable));
             Assert.Throws<System.ArgumentException>(
                 () => new Proposition("", "d", Testability.EmpiricallyTestable));
         }
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
         public void Proposition_ThrowsOnNullDescription()
         {
             Assert.Throws<System.ArgumentNullException>(
-                () => new Proposition("Creator", null, Testability.BeyondObservation));
+                () => new Proposition("Creator", NullArgument.Of<string>(), Testability.BeyondObservation));
         }
     }
 }

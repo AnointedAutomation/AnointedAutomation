@@ -285,7 +285,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             Love agape = Love.Agape();
 
-            Assert.Throws<System.ArgumentNullException>(() => agape.Decide(null));
+            Assert.Throws<System.ArgumentNullException>(() => { agape.Decide(NullArgument.Of<Situation>()); });
         }
 
         [Fact]

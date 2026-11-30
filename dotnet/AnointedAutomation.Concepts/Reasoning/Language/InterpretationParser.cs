@@ -92,7 +92,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
                 return false;
             }
 
-            if (!SinCatalog.TryGet(parsed, out SinEntry entry) || entry.IsOmitted)
+            if (!SinCatalog.TryGet(parsed, out SinEntry? entry) || entry.IsOmitted)
             {
                 return false;
             }
@@ -222,12 +222,13 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
 
         internal static string RequireStringValue(JsonElement value, string where, string reply)
         {
-            if (value.ValueKind != JsonValueKind.String)
+            string? text = value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+            if (text == null)
             {
                 throw new InterpretationRejected(where + " must be a string.", reply, null);
             }
 
-            return value.GetString();
+            return text;
         }
 
         private static ConceptRef ReadConcept(JsonElement element, string where, string reply)

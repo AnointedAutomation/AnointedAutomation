@@ -13,9 +13,9 @@ namespace AnointedAutomation.Concepts.Tests
         {
             object member = new object();
             Assert.True(Triad.Exists(member, member, member));
-            Assert.False(Triad.Exists(null, member, member));
-            Assert.False(Triad.Exists(member, null, member));
-            Assert.False(Triad.Exists(member, member, null));
+            Assert.False(Triad.Exists(NullArgument.Of<object>(), member, member));
+            Assert.False(Triad.Exists(member, NullArgument.Of<object>(), member));
+            Assert.False(Triad.Exists(member, member, NullArgument.Of<object>()));
         }
 
         [Theory]

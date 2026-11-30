@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Sins
         public void Concept_WithoutCoarseSin_UsesItsCategoryVice()
         {
             SinEntry e = SinCatalog.All.First(x => !x.IsOmitted && !x.CoarseSin.HasValue);
-            Assert.Equal(CataloguedSin.ViceFor(e.Category.Value).GetType(), SinCatalog.Concept(e.Id).GroundingVice.GetType());
+            Assert.Equal(CataloguedSin.ViceFor(e.RequiredCategory).GetType(), SinCatalog.Concept(e.Id).GroundingVice.GetType());
         }
 
         [Fact]
@@ -78,7 +78,7 @@ namespace AnointedAutomation.Concepts.Tests.Sins
             Assert.Throws<KeyNotFoundException>(() => SinCatalog.Concept(SinId.Omitted367));
             Assert.Throws<KeyNotFoundException>(() => SinCatalog.Concept(default));
             Assert.Throws<ArgumentException>(() => new CataloguedSin(SinCatalog.Get(SinId.Omitted367)));
-            Assert.Throws<ArgumentNullException>(() => new CataloguedSin(null));
+            Assert.Throws<ArgumentNullException>(() => { new CataloguedSin(NullArgument.Of<SinEntry>()); });
         }
     }
 }

@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts
         /// </summary>
         /// <param name="lover">The one who loves.</param>
         /// <param name="beloved">The one (or thing) who is loved.</param>
-        public Agape(string lover, string beloved) : base(lover, beloved)
+        public Agape(string? lover, string? beloved) : base(lover, beloved)
         {
             patient = true;
             kind = true;

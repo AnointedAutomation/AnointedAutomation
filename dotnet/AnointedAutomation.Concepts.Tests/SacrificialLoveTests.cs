@@ -118,7 +118,7 @@ namespace AnointedAutomation.Concepts.Tests
             Love love = new SacrificialLove();
 
             // Assert
-            Assert.Throws<System.ArgumentNullException>(() => love.Decide(null));
+            Assert.Throws<System.ArgumentNullException>(() => { love.Decide(NullArgument.Of<Situation>()); });
         }
 
         [Fact]

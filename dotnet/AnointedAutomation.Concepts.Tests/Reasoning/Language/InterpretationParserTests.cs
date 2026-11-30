@@ -57,11 +57,13 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning.Language
         [InlineData(null)]
         [InlineData("[]")]
         [InlineData("{\"truth\":\"true\"}")]
-        public void Parse_EmptyOrWrongShape_Rejected(string reply)
+        public void Parse_EmptyOrWrongShape_Rejected(string? reply)
         {
             var logger = LogStoreCapture.Start();
+            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
+            dynamic? blank = reply;
 
-            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(reply, "prompt-x", LanguageKit.ModelName));
+            Assert.Throws<InterpretationRejected>(() => LanguageKit.Parser().Parse(blank, "prompt-x", LanguageKit.ModelName));
             Assert.Single(logger.Entries);
         }
 

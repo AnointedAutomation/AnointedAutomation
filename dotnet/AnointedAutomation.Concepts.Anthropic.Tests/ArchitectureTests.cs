@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         public void Core_DoesNotReference_TheAdapterOrTheAnthropicSdk()
         {
             Assembly core = typeof(ILanguageModel).Assembly;
-            string[] references = core.GetReferencedAssemblies().Select(a => a.Name).ToArray();
+            string[] references = core.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
 
             Assert.DoesNotContain(typeof(AnthropicLanguageModel).Assembly.GetName().Name, references);
             Assert.DoesNotContain(typeof(global::Anthropic.AnthropicClient).Assembly.GetName().Name, references);
@@ -27,7 +27,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Fact]
         public void Adapter_References_TheCore()
         {
-            string[] references = typeof(AnthropicLanguageModel).Assembly.GetReferencedAssemblies().Select(a => a.Name).ToArray();
+            string[] references = typeof(AnthropicLanguageModel).Assembly.GetReferencedAssemblies().Select(a => a.Name).OfType<string>().ToArray();
 
             Assert.Contains(typeof(ILanguageModel).Assembly.GetName().Name, references);
         }

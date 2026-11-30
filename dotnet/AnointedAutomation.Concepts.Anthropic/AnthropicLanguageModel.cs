@@ -52,9 +52,9 @@ namespace AnointedAutomation.Concepts.Anthropic
             ArgumentNullException.ThrowIfNull(handler);
             ArgumentNullException.ThrowIfNull(options);
 
-            IReadOnlyList<string> problems = options.Problems();
-            if (problems.Count > 0)
+            if (!options.IsValid)
             {
+                IReadOnlyList<string> problems = options.Problems();
                 AnthropicConfigurationException invalid = new AnthropicConfigurationException(
                     "Anthropic language model configuration is invalid: " + string.Join("; ", problems) + ".", null);
                 LogMessage.Critical($"Anthropic language model is misconfigured: {string.Join("; ", problems)}", invalid);
@@ -174,7 +174,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             StringBuilder text = new StringBuilder();
             foreach (ContentBlock block in message.Content)
             {
-                if (block.TryPickText(out TextBlock textBlock))
+                if (block.TryPickText(out TextBlock? textBlock))
                 {
                     text.Append(textBlock.Text);
                 }

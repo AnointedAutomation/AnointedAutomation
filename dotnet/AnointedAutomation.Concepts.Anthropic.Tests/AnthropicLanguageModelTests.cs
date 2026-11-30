@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
@@ -53,8 +54,10 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.Equal(TestKit.ValidReply, reply);
             Assert.Single(handler.Requests);
-            Assert.Equal("Bearer", handler.Requests[0].Headers.Authorization.Scheme);
-            Assert.Equal(TestKit.ApiKey, handler.Requests[0].Headers.Authorization.Parameter);
+            AuthenticationHeaderValue? authorization = handler.Requests[0].Headers.Authorization;
+            Assert.NotNull(authorization);
+            Assert.Equal("Bearer", authorization.Scheme);
+            Assert.Equal(TestKit.ApiKey, authorization.Parameter);
             using (JsonDocument body = JsonDocument.Parse(handler.Bodies[0]))
             {
                 JsonElement root = body.RootElement;
@@ -104,7 +107,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.Equal(TestKit.ValidReply, reply);
             Assert.Equal(2, handler.Requests.Count);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.exceptionType != null && e.message.Contains("429", StringComparison.Ordinal));
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.exceptionType != null && e.message != null && e.message.Contains("429", StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
         }
 
@@ -186,7 +189,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             string reply = await model.Complete("the prompt", CancellationToken.None);
 
             Assert.Equal(TestKit.ValidReply, reply);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.message.Contains("retrying in 0 ms", StringComparison.Ordinal));
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Warning && e.message != null && e.message.Contains("retrying in 0 ms", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -330,11 +333,13 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
         [Theory]
         [InlineData(null)]
         [InlineData(" ")]
-        public async Task CallerSchema_Blank_IsRejected_BeforeAnyCall(string replySchema)
+        public async Task CallerSchema_Blank_IsRejected_BeforeAnyCall(string? replySchema)
         {
+            // A dynamic local carries the possibly null theory value to the non-nullable parameter.
+            dynamic? blank = replySchema;
             (AnthropicLanguageModel model, RecordedHandler handler, LogStoreCapture _) = Build(() => TestKit.Message("{}"));
 
-            await Assert.ThrowsAsync<ArgumentException>(() => model.Complete("prompt", replySchema, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentException>(() => model.Complete("prompt", blank, CancellationToken.None));
             Assert.Empty(handler.Requests);
         }
     }

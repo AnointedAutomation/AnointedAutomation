@@ -39,9 +39,9 @@ namespace AnointedAutomation.Concepts.Tests.Epistemics
             TheologicalClaim claim = new TheologicalClaim(
                 "s", "src", 0.5, new List<Proposition> { created }, new List<Proposition>());
 
-            Assert.Throws<System.ArgumentNullException>(() => new Tension(null, claim, created));
-            Assert.Throws<System.ArgumentNullException>(() => new Tension(claim, null, created));
-            Assert.Throws<System.ArgumentNullException>(() => new Tension(claim, claim, null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(NullArgument.Of<TheologicalClaim>(), claim, created); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, NullArgument.Of<TheologicalClaim>(), created); });
+            Assert.Throws<System.ArgumentNullException>(() => { new Tension(claim, claim, NullArgument.Of<Proposition>()); });
         }
     }
 }

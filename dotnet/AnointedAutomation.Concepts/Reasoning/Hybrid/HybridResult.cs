@@ -8,7 +8,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
     /// </summary>
     public sealed record HybridResult
     {
-        private HybridResult(Answer answer, InterpretationEntry entry)
+        private HybridResult(Answer answer, InterpretationEntry? entry)
         {
             Answer = answer;
             Entry = entry;
@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Hybrid
         public Answer Answer { get; }
 
         /// <summary>Gets the ledger entry; null exactly when <see cref="IsLanguageDerived"/> is false.</summary>
-        public InterpretationEntry Entry { get; }
+        public InterpretationEntry? Entry { get; }
 
         /// <summary>Gets whether the answer came from the language engine.</summary>
         public bool IsLanguageDerived => Answer.Provenance.Source == AnswerSource.Language;

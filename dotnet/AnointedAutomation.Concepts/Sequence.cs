@@ -31,7 +31,7 @@ namespace AnointedAutomation.Concepts
         /// <returns>The sequence result.</returns>
         public override BehaviorResult Tick(Situation situation)
         {
-            LoveAction action = null;
+            LoveAction? action = null;
             foreach (BehaviorNode child in children)
             {
                 BehaviorResult result = child.Tick(situation);

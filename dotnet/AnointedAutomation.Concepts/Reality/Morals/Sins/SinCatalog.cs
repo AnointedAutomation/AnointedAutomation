@@ -3,6 +3,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using AnointedAutomation.Enums;
 
 namespace AnointedAutomation.Concepts
@@ -37,8 +38,8 @@ namespace AnointedAutomation.Concepts
                     continue;
                 }
 
-                SinCategory category = entry.Category.Value;
-                if (!cat.TryGetValue(category, out List<SinEntry> inCat))
+                SinCategory category = entry.RequiredCategory;
+                if (!cat.TryGetValue(category, out List<SinEntry>? inCat))
                 {
                     inCat = new List<SinEntry>();
                     cat.Add(category, inCat);
@@ -48,7 +49,7 @@ namespace AnointedAutomation.Concepts
                 Concepts.Add(entry.Id, new CataloguedSin(entry));
                 if (entry.CoarseSin.HasValue)
                 {
-                    if (!coarse.TryGetValue(entry.CoarseSin.Value, out List<SinEntry> inCoarse))
+                    if (!coarse.TryGetValue(entry.CoarseSin.Value, out List<SinEntry>? inCoarse))
                     {
                         inCoarse = new List<SinEntry>();
                         coarse.Add(entry.CoarseSin.Value, inCoarse);
@@ -83,7 +84,7 @@ namespace AnointedAutomation.Concepts
         /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued (including default(SinId), which is 0 and not a member).</exception>
         public static SinEntry Get(SinId id)
         {
-            if (!ById.TryGetValue(id, out SinEntry entry))
+            if (!ById.TryGetValue(id, out SinEntry? entry))
             {
                 throw new KeyNotFoundException("No catalogued sin has id " + (uint)id + ".");
             }
@@ -100,7 +101,7 @@ namespace AnointedAutomation.Concepts
         /// <exception cref="KeyNotFoundException">Thrown when the id is not catalogued or is the omitted placeholder.</exception>
         public static CataloguedSin Concept(SinId id)
         {
-            if (!Concepts.TryGetValue(id, out CataloguedSin concept))
+            if (!Concepts.TryGetValue(id, out CataloguedSin? concept))
             {
                 throw new KeyNotFoundException("No witnessable sin has id " + (uint)id + ".");
             }
@@ -114,7 +115,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="id">The id.</param>
         /// <param name="entry">The entry when found.</param>
         /// <returns>True when found.</returns>
-        public static bool TryGet(SinId id, out SinEntry entry) => ById.TryGetValue(id, out entry);
+        public static bool TryGet(SinId id, [NotNullWhen(true)] out SinEntry? entry) => ById.TryGetValue(id, out entry);
 
         /// <summary>
         /// Gets the (non-omitted) entries in a category.
@@ -122,7 +123,7 @@ namespace AnointedAutomation.Concepts
         /// <param name="category">The category.</param>
         /// <returns>The entries; empty when none.</returns>
         public static IReadOnlyList<SinEntry> InCategory(SinCategory category) =>
-            ByCategory.TryGetValue(category, out IReadOnlyList<SinEntry> list) ? list : Empty;
+            ByCategory.TryGetValue(category, out IReadOnlyList<SinEntry>? list) ? list : Empty;
 
         /// <summary>
         /// Gets the entries that fall under a coarse moderation sin.
@@ -130,6 +131,6 @@ namespace AnointedAutomation.Concepts
         /// <param name="sin">The coarse sin.</param>
         /// <returns>The entries; empty when none.</returns>
         public static IReadOnlyList<SinEntry> UnderCoarseSin(Sin sin) =>
-            ByCoarse.TryGetValue(sin, out IReadOnlyList<SinEntry> list) ? list : Empty;
+            ByCoarse.TryGetValue(sin, out IReadOnlyList<SinEntry>? list) ? list : Empty;
     }
 }

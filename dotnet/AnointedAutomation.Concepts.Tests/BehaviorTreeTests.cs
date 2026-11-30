@@ -130,19 +130,19 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Condition_And_WithNullCondition_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).And((Condition)null));
+            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).And(NullArgument.Of<Condition>()));
         }
 
         [Fact]
         public void Condition_Or_WithNullCondition_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).Or((Condition)null));
+            Assert.Throws<System.ArgumentNullException>(() => Condition.For(new Circumstance("a")).Or(NullArgument.Of<Condition>()));
         }
 
         [Fact]
         public void Condition_StaticNot_WithNull_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.Not(null));
+            Assert.Throws<System.ArgumentNullException>(() => { Condition.Not(NullArgument.Of<Condition>()); });
         }
 
         [Fact]
@@ -208,19 +208,19 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Condition_WithNullPredicate_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Condition(null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Condition(NullArgument.Of<System.Func<Situation, bool>>()); });
         }
 
         [Fact]
         public void Deed_WithNullAction_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => new Deed(null));
+            Assert.Throws<System.ArgumentNullException>(() => { new Deed(NullArgument.Of<LoveAction>()); });
         }
 
         [Fact]
         public void Condition_For_WithNullCircumstance_ThrowsArgumentNullException()
         {
-            Assert.Throws<System.ArgumentNullException>(() => Condition.For(null));
+            Assert.Throws<System.ArgumentNullException>(() => { Condition.For(NullArgument.Of<Circumstance>()); });
         }
 
         [Fact]
