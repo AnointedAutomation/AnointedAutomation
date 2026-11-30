@@ -118,6 +118,12 @@ interactive server mode. Parameters: `StartUrl` / `Action` (required), `ReturnTo
 Real `<a>` and `<button>` elements, visible text label, decorative logo with `alt=""` and `aria-hidden="true"`,
 white on `#1f2a44` (contrast well above WCAG AA).
 
-## License
+## Nullable reference types (2.0.0, breaking)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SSO.UI/CHANGELOG.md). Requires AnointedAutomation.SSO 3.0.0.
+
+- `AnointedUserInfo.Sub`, `Email`, `Name`, `PreferredUsername` and `Picture` are `string?`.
+- The tag helper and Blazor parameters (`StartUrl`, `Action`, `ReturnTo`, `Class`) are nullable; a missing `StartUrl` or `Action` still throws `InvalidOperationException`.
+- `AnointedReturnTo.SafeRelativePath` takes and returns `string?`.
 
 MIT.

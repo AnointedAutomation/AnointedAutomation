@@ -412,11 +412,12 @@ Customer customer = JsonConvert.DeserializeObject<Customer>(json);
 long? id = customer.Id;
 ```
 
-### AnointedAutomation.SSO 2.0.0
+### AnointedAutomation.SSO 3.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
 - Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
 - Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` / `AddAnointedSessionStatus` no longer call `AddLogging()`.
+- Breaking in 3.0.0: compiled with nullable reference types enabled; `AnointedLogout.Jti` is `required`; `AnointedLogout.Sub` and `Sid`, `AnointedLogoutValidationResult.Logout` and `Error`, `GetAnointedEmail`, `GetAnointedSessionId` and `AnointedSessionCheck.Reason` are nullable; config-bound options such as `AnointedAutomationOptions.ClientId` and `ClientSecret` and `AnointedSessionStatusOptions.ApiKey` are `string?` (`Validate()` still rejects a missing value). See the package CHANGELOG.md.
 
 Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.
 
@@ -426,10 +427,11 @@ builder.Services.AddAnointedSessionStatus(o => { ... });
 app.MapAnointedBackchannelLogout("/auth/anointed/backchannel-logout", async (logout, httpContext) => { ... });
 ```
 
-### AnointedAutomation.SSO.UI 1.0.2
+### AnointedAutomation.SSO.UI 2.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.UI
 - Target: net10.0. Depends on AnointedAutomation.SSO.
+- Breaking in 2.0.0: compiled with nullable reference types enabled; `AnointedUserInfo` members, tag helper and Blazor parameters such as `StartUrl`, `Action` and `ReturnTo`, and `AnointedReturnTo.SafeRelativePath` are nullable; requires AnointedAutomation.SSO 3.0.0. See the package CHANGELOG.md.
 
 Front end for Sign in with Anointed Automation in ASP.NET Core: brand-styled sign-in and sign-out buttons as a Tag Helper (Razor Pages, MVC) and Blazor components, plus MapAnointedAutomationAuth() BFF routes (start, sign-out, user info). Cookie only, no tokens in the browser; sign-out also runs RP-initiated logout when the provider publishes end_session_endpoint.
 

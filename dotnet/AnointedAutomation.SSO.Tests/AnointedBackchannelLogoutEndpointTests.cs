@@ -164,7 +164,7 @@ namespace AnointedAutomation.SSO.Tests
                 HandlerFails = true;
                 Assert.Equal(HttpStatusCode.InternalServerError, await PostAsync(host, token));
                 Assert.Empty(_calls);
-                Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message.Contains("handler failed", StringComparison.Ordinal));
+                Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message != null && e.message.Contains("handler failed", StringComparison.Ordinal));
                 HandlerFails = false;
                 Assert.Equal(HttpStatusCode.OK, await PostAsync(host, token));
                 Assert.Single(_calls);
@@ -181,7 +181,7 @@ namespace AnointedAutomation.SSO.Tests
                 string token = _keys.SignRs256(_keys.ValidHeader(), TestKeys.ValidPayload(Now));
                 Assert.Equal(HttpStatusCode.InternalServerError, await PostAsync(host, token));
                 Assert.Empty(_calls);
-                Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message.Contains("could not be validated", StringComparison.Ordinal));
+                Assert.Contains(logs.OfLevel(MessageType.Error), e => e.exceptionType != null && e.message != null && e.message.Contains("could not be validated", StringComparison.Ordinal));
             }
         }
 

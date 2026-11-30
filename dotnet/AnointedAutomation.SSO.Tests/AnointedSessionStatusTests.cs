@@ -54,8 +54,9 @@ namespace AnointedAutomation.SSO.Tests
         /// <param name="request">The request.</param>
         /// <param name="body">The request body.</param>
         /// <returns>The response.</returns>
-        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string body)
+        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
         {
+            Assert.NotNull(request.RequestUri);
             if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
             {
                 _exchanges++;
@@ -94,6 +95,8 @@ namespace AnointedAutomation.SSO.Tests
             Assert.Equal("active", check.Reason);
             Assert.False(check.ShouldEndSession);
             HttpRequestMessage status = _http.Requests[1];
+            Assert.NotNull(status.RequestUri);
+            Assert.NotNull(status.Headers.Authorization);
             Assert.Equal("https://api.test/api/session-status?userId=user%201&grant=true", status.RequestUri.AbsoluteUri);
             Assert.Equal("Bearer", status.Headers.Authorization.Scheme);
             Assert.Equal("tok-1", status.Headers.Authorization.Parameter);
@@ -104,12 +107,16 @@ namespace AnointedAutomation.SSO.Tests
         {
             await Create().CheckAsync("u1", false, CancellationToken.None);
             Assert.Equal(HttpMethod.Post, _http.Requests[0].Method);
-            using (JsonDocument body = JsonDocument.Parse(_http.Bodies[0]))
+            string? exchangeBody = _http.Bodies[0];
+            Assert.NotNull(exchangeBody);
+            using (JsonDocument body = JsonDocument.Parse(exchangeBody))
             {
                 Assert.Equal("partner-key", body.RootElement.GetProperty("apiKey").GetString());
                 Assert.Equal("Test App", body.RootElement.GetProperty("name").GetString());
             }
-            Assert.EndsWith("grant=false", _http.Requests[1].RequestUri.Query, StringComparison.Ordinal);
+            Uri? statusUri = _http.Requests[1].RequestUri;
+            Assert.NotNull(statusUri);
+            Assert.EndsWith("grant=false", statusUri.Query, StringComparison.Ordinal);
         }
 
         [Theory]
@@ -238,7 +245,9 @@ namespace AnointedAutomation.SSO.Tests
             Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
             Assert.Equal(2, _exchanges);
             Assert.Equal(2, _http.Count(StatusPath));
-            Assert.Equal("tok-2", _http.Requests[3].Headers.Authorization.Parameter);
+            System.Net.Http.Headers.AuthenticationHeaderValue? retryAuth = _http.Requests[3].Headers.Authorization;
+            Assert.NotNull(retryAuth);
+            Assert.Equal("tok-2", retryAuth.Parameter);
         }
 
         [Fact]
@@ -342,7 +351,7 @@ namespace AnointedAutomation.SSO.Tests
         [InlineData("", "App")]
         [InlineData("key", null)]
         [InlineData("key", " ")]
-        public void AddAnointedSessionStatus_MissingRequired_Throws(string apiKey, string appName)
+        public void AddAnointedSessionStatus_MissingRequired_Throws(string? apiKey, string? appName)
         {
             ServiceCollection services = new ServiceCollection();
             Assert.Throws<InvalidOperationException>(() => services.AddAnointedSessionStatus(options =>
@@ -413,13 +422,13 @@ namespace AnointedAutomation.SSO.Tests
         private sealed class RecordingAuthenticationService : IAuthenticationService
         {
             /// <summary>Schemes signed out.</summary>
-            public List<string> SignedOut { get; } = new List<string>();
+            public List<string?> SignedOut { get; } = new List<string?>();
 
             /// <summary>Not used.</summary>
             /// <param name="context">The context.</param>
             /// <param name="scheme">The scheme.</param>
             /// <returns>No result.</returns>
-            public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string scheme)
+            public Task<AuthenticateResult> AuthenticateAsync(HttpContext context, string? scheme)
             {
                 return Task.FromResult(AuthenticateResult.NoResult());
             }
@@ -429,7 +438,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="scheme">The scheme.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task ChallengeAsync(HttpContext context, string scheme, AuthenticationProperties properties)
+            public Task ChallengeAsync(HttpContext context, string? scheme, AuthenticationProperties? properties)
             {
                 return Task.CompletedTask;
             }
@@ -439,7 +448,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="scheme">The scheme.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task ForbidAsync(HttpContext context, string scheme, AuthenticationProperties properties)
+            public Task ForbidAsync(HttpContext context, string? scheme, AuthenticationProperties? properties)
             {
                 return Task.CompletedTask;
             }
@@ -450,7 +459,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="principal">The principal.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task SignInAsync(HttpContext context, string scheme, ClaimsPrincipal principal, AuthenticationProperties properties)
+            public Task SignInAsync(HttpContext context, string? scheme, ClaimsPrincipal principal, AuthenticationProperties? properties)
             {
                 return Task.CompletedTask;
             }
@@ -460,7 +469,7 @@ namespace AnointedAutomation.SSO.Tests
             /// <param name="scheme">The scheme.</param>
             /// <param name="properties">The properties.</param>
             /// <returns>A completed task.</returns>
-            public Task SignOutAsync(HttpContext context, string scheme, AuthenticationProperties properties)
+            public Task SignOutAsync(HttpContext context, string? scheme, AuthenticationProperties? properties)
             {
                 SignedOut.Add(scheme);
                 return Task.CompletedTask;

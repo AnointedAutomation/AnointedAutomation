@@ -33,7 +33,7 @@ namespace AnointedAutomation.SSO.UI
         /// </summary>
         /// <param name="startUrl">The path or URL of your server's start route.</param>
         /// <returns>The same value.</returns>
-        public static string RequireStartUrl(string startUrl)
+        public static string RequireStartUrl(string? startUrl)
         {
             if (string.IsNullOrWhiteSpace(startUrl))
             {
@@ -50,20 +50,20 @@ namespace AnointedAutomation.SSO.UI
         /// <param name="returnTo">Where to land after sign-in, or null for none.</param>
         /// <param name="returnToParam">The parameter the server reads.</param>
         /// <returns>The link target.</returns>
-        public static string BuildStartUrl(string startUrl, string returnTo, string returnToParam)
+        public static string BuildStartUrl(string? startUrl, string? returnTo, string? returnToParam)
         {
-            RequireStartUrl(startUrl);
+            string requiredStartUrl = RequireStartUrl(startUrl);
             if (returnTo == null)
             {
-                return startUrl;
+                return requiredStartUrl;
             }
             if (string.IsNullOrWhiteSpace(returnToParam))
             {
                 throw new InvalidOperationException("AnointedAutomation.SSO.UI: returnToParam must be a non-empty string.");
             }
-            int hashAt = startUrl.IndexOf('#');
-            string baseUrl = hashAt < 0 ? startUrl : startUrl.Substring(0, hashAt);
-            string hash = hashAt < 0 ? string.Empty : startUrl.Substring(hashAt);
+            int hashAt = requiredStartUrl.IndexOf('#');
+            string baseUrl = hashAt < 0 ? requiredStartUrl : requiredStartUrl.Substring(0, hashAt);
+            string hash = hashAt < 0 ? string.Empty : requiredStartUrl.Substring(hashAt);
             char separator = baseUrl.Contains('?') ? '&' : '?';
             StringBuilder url = new StringBuilder(baseUrl);
             url.Append(separator).Append(Uri.EscapeDataString(returnToParam)).Append('=').Append(Uri.EscapeDataString(returnTo)).Append(hash);

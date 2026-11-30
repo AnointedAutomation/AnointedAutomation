@@ -15,11 +15,11 @@ namespace AnointedAutomation.SSO.UI.TagHelpers
     {
         /// <summary>Required. Path or URL of your start route (see <c>MapAnointedAutomationAuth</c>).</summary>
         [HtmlAttributeName("start-url")]
-        public string StartUrl { get; set; }
+        public string? StartUrl { get; set; }
 
         /// <summary>Where to land after sign-in. Omit for none.</summary>
         [HtmlAttributeName("return-to")]
-        public string ReturnTo { get; set; }
+        public string? ReturnTo { get; set; }
 
         /// <summary>The parameter your server reads. Default <c>returnTo</c>.</summary>
         [HtmlAttributeName("return-to-param")]

@@ -7,11 +7,11 @@
 @code {
     /// <summary>Required. Your sign-out route, for example /auth/anointed/sign-out.</summary>
     [Parameter, EditorRequired]
-    public string Action { get; set; }
+    public string? Action { get; set; }
 
     /// <summary>Where to land after sign-out. Omit for the server's default.</summary>
     [Parameter]
-    public string ReturnTo { get; set; }
+    public string? ReturnTo { get; set; }
 
     /// <summary>The form field your server reads. Default returnTo.</summary>
     [Parameter]
@@ -23,13 +23,13 @@
 
     /// <summary>When set, the built-in inline look is dropped so your CSS owns the button.</summary>
     [Parameter]
-    public string Class { get; set; }
+    public string? Class { get; set; }
 
     /// <summary>Any other attributes, passed to the button.</summary>
     [Parameter(CaptureUnmatchedValues = true)]
-    public IReadOnlyDictionary<string, object> AdditionalAttributes { get; set; }
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
 
-    private string InlineStyle => Class == null ? AnointedButtonLook.ButtonStyle : null;
+    private string? InlineStyle => Class == null ? AnointedButtonLook.ButtonStyle : null;
 
     /// <inheritdoc />
     protected override void OnParametersSet()

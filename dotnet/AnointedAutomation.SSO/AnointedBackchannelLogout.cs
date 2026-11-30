@@ -137,7 +137,7 @@ namespace AnointedAutomation.SSO
             {
                 throw new ArgumentNullException(nameof(onLogout));
             }
-            AnointedBackchannelLogoutHandler handler = endpoints.ServiceProvider.GetService<AnointedBackchannelLogoutHandler>();
+            AnointedBackchannelLogoutHandler? handler = endpoints.ServiceProvider.GetService<AnointedBackchannelLogoutHandler>();
             if (handler == null)
             {
                 throw new InvalidOperationException("MapAnointedBackchannelLogout needs AddAnointedAutomation to be called on the authentication builder first.");

@@ -18,10 +18,10 @@ namespace AnointedAutomation.SSO
         public string Issuer { get; set; } = AnointedAutomationDefaults.Issuer;
 
         /// <summary>Your client_id, <c>aa_&lt;your key id&gt;</c>. Required.</summary>
-        public string ClientId { get; set; }
+        public string? ClientId { get; set; }
 
         /// <summary>Your client secret. Required. Server only: read it from a secret store, never ship it to a browser or device.</summary>
-        public string ClientSecret { get; set; }
+        public string? ClientSecret { get; set; }
 
         /// <summary>The callback path, for example <c>/auth/anointed/callback</c>. Required; the full URL must be registered exactly.</summary>
         public PathString CallbackPath { get; set; }
@@ -42,7 +42,7 @@ namespace AnointedAutomation.SSO
         public bool SaveTokens { get; set; }
 
         /// <summary>Your own handler events. They are kept and chained after this package's checks, never overwritten.</summary>
-        public OpenIdConnectEvents Events { get; set; }
+        public OpenIdConnectEvents? Events { get; set; }
 
         /// <summary>How old a back-channel Logout Token may be (from its <c>iat</c>). Default 5 minutes.</summary>
         public TimeSpan BackchannelLogoutMaxAge { get; set; } = TimeSpan.FromMinutes(5);
@@ -51,7 +51,7 @@ namespace AnointedAutomation.SSO
         public TimeSpan ClockSkew { get; set; } = TimeSpan.FromSeconds(60);
 
         /// <summary>Optional last word on the produced <see cref="OpenIdConnectOptions"/> (runs after this package configured them).</summary>
-        public Action<OpenIdConnectOptions> ConfigureOpenIdConnect { get; set; }
+        public Action<OpenIdConnectOptions>? ConfigureOpenIdConnect { get; set; }
 
         /// <summary>
         /// Throws <see cref="InvalidOperationException"/> naming the first missing or invalid setting.
@@ -62,7 +62,7 @@ namespace AnointedAutomation.SSO
             {
                 throw new InvalidOperationException("AnointedAutomationOptions.Issuer is required.");
             }
-            if (!Uri.TryCreate(Issuer, UriKind.Absolute, out Uri issuerUri) || !string.Equals(issuerUri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
+            if (!Uri.TryCreate(Issuer, UriKind.Absolute, out Uri? issuerUri) || !string.Equals(issuerUri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("AnointedAutomationOptions.Issuer must be an absolute https URL.");
             }
