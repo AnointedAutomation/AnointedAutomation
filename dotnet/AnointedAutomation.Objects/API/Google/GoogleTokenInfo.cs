@@ -15,43 +15,43 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the access token for API requests.
         /// </summary>
-        public string accessToken { get; set; }
+        public string? accessToken { get; set; }
 
         [JsonProperty("token_type")]
         /// <summary>
         /// Gets or sets the type of token (usually "Bearer").
         /// </summary>
-        public string tokenType { get; set; }
+        public string? tokenType { get; set; }
 
         [JsonProperty("id_token")]
         /// <summary>
         /// Gets or sets the ID token containing user information.
         /// </summary>
-        public string idToken { get; set; }
+        public string? idToken { get; set; }
 
         [JsonProperty("azp")]
         /// <summary>
         /// Gets or sets the authorized party that requested the token.
         /// </summary>
-        public string azp { get; set; }
+        public string? azp { get; set; }
 
         [JsonProperty("aud")]
         /// <summary>
         /// Gets or sets the audience the token is intended for.
         /// </summary>
-        public string aud { get; set; }
+        public string? aud { get; set; }
 
         [JsonProperty("sub")]
         /// <summary>
         /// Gets or sets the subject identifier for the user.
         /// </summary>
-        public string sub { get; set; }
+        public string? sub { get; set; }
 
         [JsonProperty("scope")]
         /// <summary>
         /// Gets or sets the scope of access granted by the token.
         /// </summary>
-        public string scope { get; set; }
+        public string? scope { get; set; }
 
         [JsonProperty("exp")]
         /// <summary>
@@ -69,19 +69,19 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's email address.
         /// </summary>
-        public string email { get; set; }
+        public string? email { get; set; }
 
         [JsonProperty("email_verified")]
         /// <summary>
         /// Gets or sets whether the user's email has been verified.
         /// </summary>
-        public string emailVerified { get; set; }
+        public string? emailVerified { get; set; }
 
         [JsonProperty("access_type")]
         /// <summary>
         /// Gets or sets the type of access granted (offline/online).
         /// </summary>
-        public string accessType { get; set; }
+        public string? accessType { get; set; }
 
         // Parameterless constructor
         /// <summary>

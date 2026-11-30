@@ -53,7 +53,9 @@ namespace AnointedAutomation.Objects.Tests
             string json = JsonConvert.SerializeObject(Sample());
             Assert.Contains("\"userPrincipalName\"", json);
             Assert.Contains("\"identityProvider\"", json);
-            AssertSame(Sample(), JsonConvert.DeserializeObject<MicrosoftUser>(json));
+            MicrosoftUser? parsed = JsonConvert.DeserializeObject<MicrosoftUser>(json);
+            Assert.NotNull(parsed);
+            AssertSame(Sample(), parsed);
         }
     }
 }

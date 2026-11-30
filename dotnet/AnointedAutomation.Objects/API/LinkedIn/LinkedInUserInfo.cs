@@ -17,23 +17,23 @@ namespace AnointedAutomation.Objects.LinkedIn
     {
         /// <summary>Subject identifier (the member's id for this app).</summary>
         [JsonProperty("sub")]
-        public string Sub { get; set; }
+        public string? Sub { get; set; }
 
         /// <summary>Full name.</summary>
         [JsonProperty("name")]
-        public string Name { get; set; }
+        public string? Name { get; set; }
 
         /// <summary>Member's first name.</summary>
         [JsonProperty("given_name")]
-        public string GivenName { get; set; }
+        public string? GivenName { get; set; }
 
         /// <summary>Member's last name.</summary>
         [JsonProperty("family_name")]
-        public string FamilyName { get; set; }
+        public string? FamilyName { get; set; }
 
         /// <summary>Member's profile picture URL.</summary>
         [JsonProperty("picture")]
-        public string Picture { get; set; }
+        public string? Picture { get; set; }
 
         /// <summary>
         /// Member's locale. The docs' sample shows a string (<c>"en-US"</c>) while the live endpoint answers an
@@ -41,11 +41,11 @@ namespace AnointedAutomation.Objects.LinkedIn
         /// </summary>
         [JsonProperty("locale")]
         [JsonConverter(typeof(LinkedInLocaleConverter))]
-        public LinkedInLocale Locale { get; set; }
+        public LinkedInLocale? Locale { get; set; }
 
         /// <summary>Member's primary email address (optional).</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>Whether the member's primary email has been verified (optional).</summary>
         [JsonProperty("email_verified")]
@@ -57,11 +57,11 @@ namespace AnointedAutomation.Objects.LinkedIn
     {
         /// <summary>The country code (e.g. <c>US</c>).</summary>
         [JsonProperty("country")]
-        public string Country { get; set; }
+        public string? Country { get; set; }
 
         /// <summary>The language code (e.g. <c>en</c>).</summary>
         [JsonProperty("language")]
-        public string Language { get; set; }
+        public string? Language { get; set; }
     }
 
     /// <summary>
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Objects.LinkedIn
         }
 
         /// <inheritdoc />
-        public override object ReadJson(JsonReader reader, Type objectType, object existingValue, JsonSerializer serializer)
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
             if (reader.TokenType == JsonToken.Null)
             {
@@ -86,21 +86,21 @@ namespace AnointedAutomation.Objects.LinkedIn
 
             if (reader.TokenType == JsonToken.String)
             {
-                return Parse((string)reader.Value);
+                return Parse((string?)reader.Value);
             }
 
             JObject obj = JObject.Load(reader);
             return new LinkedInLocale
             {
-                Country = (string)obj["country"],
-                Language = (string)obj["language"]
+                Country = (string?)obj["country"],
+                Language = (string?)obj["language"]
             };
         }
 
         /// <inheritdoc />
-        public override void WriteJson(JsonWriter writer, object value, JsonSerializer serializer)
+        public override void WriteJson(JsonWriter writer, object? value, JsonSerializer serializer)
         {
-            LinkedInLocale locale = (LinkedInLocale)value;
+            LinkedInLocale? locale = (LinkedInLocale?)value;
             if (locale == null)
             {
                 writer.WriteNull();
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Objects.LinkedIn
         }
 
         /// <summary>Splits <c>"en-US"</c> / <c>"en_US"</c> into language and country; empty gives null.</summary>
-        public static LinkedInLocale Parse(string value)
+        public static LinkedInLocale? Parse(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
             {

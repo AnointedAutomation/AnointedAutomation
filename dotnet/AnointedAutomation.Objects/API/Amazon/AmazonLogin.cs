@@ -10,6 +10,6 @@ namespace AnointedAutomation.Objects.Amazon
     public class AmazonLogin
     {
         /// <summary>The customer profile response.</summary>
-        public AmazonProfile Profile { get; set; }
+        public AmazonProfile? Profile { get; set; }
     }
 }

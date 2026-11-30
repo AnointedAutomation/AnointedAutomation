@@ -13,7 +13,7 @@ namespace AnointedAutomation.Objects.GitHub
     {
         /// <summary>The email address.</summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>Whether this is the account's primary address.</summary>
         [JsonProperty("primary")]
@@ -25,6 +25,6 @@ namespace AnointedAutomation.Objects.GitHub
 
         /// <summary>The address's visibility (<c>public</c>, <c>private</c>), or null.</summary>
         [JsonProperty("visibility")]
-        public string Visibility { get; set; }
+        public string? Visibility { get; set; }
     }
 }

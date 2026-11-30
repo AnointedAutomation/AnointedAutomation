@@ -149,7 +149,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the type or tier of subscription.
         /// </summary>
-        public string TypeOfSubscription
+        public string? TypeOfSubscription
         {
             get; set;
         }
@@ -243,7 +243,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the list of features included in this subscription tier.
         /// </summary>
-        public List<string> Features
+        public List<string>? Features
         {
             get; set;
         }
@@ -252,7 +252,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the provider's subscription ID.
         /// </summary>
-        public string ProviderSubscriptionId
+        public string? ProviderSubscriptionId
         {
             get; set;
         }

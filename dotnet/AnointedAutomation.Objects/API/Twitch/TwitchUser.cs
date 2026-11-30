@@ -14,35 +14,35 @@ namespace AnointedAutomation.Objects.Twitch
     {
         /// <summary>An ID that identifies the user.</summary>
         [JsonProperty("id")]
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
         /// <summary>The user's login name.</summary>
         [JsonProperty("login")]
-        public string Login { get; set; }
+        public string? Login { get; set; }
 
         /// <summary>The user's display name.</summary>
         [JsonProperty("display_name")]
-        public string DisplayName { get; set; }
+        public string? DisplayName { get; set; }
 
         /// <summary>The type of user: <c>admin</c>, <c>global_mod</c>, <c>staff</c>, or empty for a normal user.</summary>
         [JsonProperty("type")]
-        public string Type { get; set; }
+        public string? Type { get; set; }
 
         /// <summary>The type of broadcaster: <c>affiliate</c>, <c>partner</c>, or empty for a normal broadcaster.</summary>
         [JsonProperty("broadcaster_type")]
-        public string BroadcasterType { get; set; }
+        public string? BroadcasterType { get; set; }
 
         /// <summary>The user's description of their channel.</summary>
         [JsonProperty("description")]
-        public string Description { get; set; }
+        public string? Description { get; set; }
 
         /// <summary>A URL to the user's profile image.</summary>
         [JsonProperty("profile_image_url")]
-        public string ProfileImageUrl { get; set; }
+        public string? ProfileImageUrl { get; set; }
 
         /// <summary>A URL to the user's offline image.</summary>
         [JsonProperty("offline_image_url")]
-        public string OfflineImageUrl { get; set; }
+        public string? OfflineImageUrl { get; set; }
 
         /// <summary>Deprecated by Twitch; any value is not valid.</summary>
         [JsonProperty("view_count")]
@@ -53,7 +53,7 @@ namespace AnointedAutomation.Objects.Twitch
         /// <c>user:read:email</c> scope.
         /// </summary>
         [JsonProperty("email")]
-        public string Email { get; set; }
+        public string? Email { get; set; }
 
         /// <summary>When the account was created (UTC, RFC3339).</summary>
         [JsonProperty("created_at")]

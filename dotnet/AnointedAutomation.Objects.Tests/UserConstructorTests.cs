@@ -21,7 +21,7 @@ namespace AnointedAutomation.Objects.Tests
         private static List<PropertyInfo> SettableProperties()
         {
             return typeof(User).GetProperties(BindingFlags.Public | BindingFlags.Instance)
-                .Where(p => p.CanWrite && p.SetMethod.IsPublic)
+                .Where(p => p.CanWrite && p.SetMethod != null && p.SetMethod.IsPublic)
                 .ToList();
         }
 
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Objects.Tests
             }
         }
 
-        private static object SampleValue(Type type, int seed)
+        private static object? SampleValue(Type type, int seed)
         {
             if (type == typeof(string)) return "v" + seed;
             if (type == typeof(bool)) return true;
@@ -54,14 +54,15 @@ namespace AnointedAutomation.Objects.Tests
         {
             ConstructorInfo ctor = FullConstructor();
             ParameterInfo[] parameters = ctor.GetParameters();
-            object[] args = parameters.Select((p, i) => SampleValue(p.ParameterType, i)).ToArray();
+            object?[] args = parameters.Select((p, i) => SampleValue(p.ParameterType, i)).ToArray();
 
             User user = (User)ctor.Invoke(args);
 
             List<PropertyInfo> props = SettableProperties();
             for (int i = 0; i < props.Count; i++)
             {
-                object actual = props[i].GetValue(user);
+                object? actual = props[i].GetValue(user);
+                Assert.NotNull(actual);
                 if (props[i].PropertyType.IsValueType || props[i].PropertyType == typeof(string))
                 {
                     Assert.Equal(args[i], actual);

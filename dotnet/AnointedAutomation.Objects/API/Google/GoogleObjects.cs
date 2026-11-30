@@ -32,11 +32,11 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the Google token information.
         /// </summary>
-        public GoogleTokenInfo GoogleTokenInfo { get; set; }
+        public GoogleTokenInfo? GoogleTokenInfo { get; set; }
 
         /// <summary>
         /// Gets or sets the user's Google profile information.
         /// </summary>
-        public UserProfile UserProfile { get; set; }
+        public UserProfile? UserProfile { get; set; }
     }
 }

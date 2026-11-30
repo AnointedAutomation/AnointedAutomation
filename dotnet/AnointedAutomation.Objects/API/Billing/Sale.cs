@@ -44,7 +44,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the name of the menu item sold.
         /// </summary>
-        public string MenuItem
+        public string? MenuItem
         {
             get; set;
         }
@@ -68,7 +68,7 @@ namespace AnointedAutomation.Objects.Billing
         /// <summary>
         /// Gets or sets the unique identifier for this sale.
         /// </summary>
-        public string UID
+        public string? UID
         {
             get; set;
         }

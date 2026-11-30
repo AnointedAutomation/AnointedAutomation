@@ -13,10 +13,10 @@ namespace AnointedAutomation.Objects.Common
         public bool Deleted { get; set; }
 
         /// <summary>The id of the deleted record, when the endpoint echoes it; otherwise null.</summary>
-        public string Id { get; set; }
+        public string? Id { get; set; }
 
         /// <summary>A "deleted" acknowledgement, optionally carrying the removed id.</summary>
-        public static DeletedResponse Of(bool deleted = true, string id = null) =>
+        public static DeletedResponse Of(bool deleted = true, string? id = null) =>
             new DeletedResponse { Deleted = deleted, Id = id };
     }
 }

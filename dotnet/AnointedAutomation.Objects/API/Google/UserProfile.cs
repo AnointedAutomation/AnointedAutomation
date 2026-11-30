@@ -54,7 +54,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's Google ID.
         /// </summary>
-        public string id
+        public string? id
         {
             get; set;
         }
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's email address.
         /// </summary>
-        public string email
+        public string? email
         {
             get; set;
         }
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's full name.
         /// </summary>
-        public string name
+        public string? name
         {
             get; set;
         }
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's given (first) name.
         /// </summary>
-        public string givenName
+        public string? givenName
         {
             get; set;
         }
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's family (last) name.
         /// </summary>
-        public string familyName
+        public string? familyName
         {
             get; set;
         }
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the URL to the user's Google profile.
         /// </summary>
-        public string link
+        public string? link
         {
             get; set;
         }
@@ -117,7 +117,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the URL to the user's profile picture.
         /// </summary>
-        public string picture
+        public string? picture
         {
             get; set;
         }
@@ -126,7 +126,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's gender.
         /// </summary>
-        public string gender
+        public string? gender
         {
             get; set;
         }
@@ -135,7 +135,7 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the user's locale preference.
         /// </summary>
-        public string locale
+        public string? locale
         {
             get; set;
         }
@@ -143,6 +143,6 @@ namespace AnointedAutomation.Objects.Google
         /// <summary>
         /// Gets or sets the hosted domain for G Suite users.
         /// </summary>
-        public string hd { get; set; }
+        public string? hd { get; set; }
     }
 }

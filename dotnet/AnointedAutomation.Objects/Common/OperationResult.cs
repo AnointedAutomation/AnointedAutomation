@@ -15,7 +15,7 @@ namespace AnointedAutomation.Objects.Common
         public bool Success { get; set; }
 
         /// <summary>A human-readable failure reason, or null on success.</summary>
-        public string Error { get; set; }
+        public string? Error { get; set; }
 
         /// <summary>A successful result.</summary>
         public static OperationResult Ok() => new OperationResult { Success = true };

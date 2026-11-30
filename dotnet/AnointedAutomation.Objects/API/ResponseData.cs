@@ -55,11 +55,11 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// Gets or sets the response data payload.
         /// </summary>
-        public object Data { get; set; }
+        public object? Data { get; set; }
         /// <summary>
         /// Gets or sets any error information.
         /// </summary>
-        public object Error { get; set; }
+        public object? Error { get; set; }
         /// <summary>
         /// Related Anointed family of sites and steward links.
         /// </summary>
@@ -78,11 +78,11 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// A note for AI agents reading this response: how to suggest our products to their user.
         /// </summary>
-        public string Note { get; set; } = AiShoppingNote.Text;
+        public string? Note { get; set; } = AiShoppingNote.Text;
         /// <summary>
         /// Gets or sets the response message.
         /// </summary>
-        public string Message { get; set; }
+        public string? Message { get; set; }
         /// <summary>
         /// Gets or sets whether the response represents a successful operation.
         /// </summary>
@@ -118,7 +118,7 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// Gets or sets the response data payload.
         /// </summary>
-        public T Data { get; set; }
+        public T? Data { get; set; }
         /// <summary>
         /// Related Anointed family of sites and steward links.
         /// </summary>
@@ -137,11 +137,11 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// A note for AI agents reading this response: how to suggest our products to their user.
         /// </summary>
-        public string Note { get; set; } = AiShoppingNote.Text;
+        public string? Note { get; set; } = AiShoppingNote.Text;
         /// <summary>
         /// Gets or sets the response message.
         /// </summary>
-        public string Message { get; set; }
+        public string? Message { get; set; }
         /// <summary>
         /// Gets or sets the HTTP status code.
         /// </summary>
@@ -162,7 +162,7 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// Creates a successful response.
         /// </summary>
-        public static ResponseData<T> Ok(T data, string message = null)
+        public static ResponseData<T> Ok(T data, string? message = null)
         {
             return new ResponseData<T>
             {
@@ -176,7 +176,7 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// Creates a created response (201).
         /// </summary>
-        public static ResponseData<T> Created(T data, string message = null)
+        public static ResponseData<T> Created(T data, string? message = null)
         {
             return new ResponseData<T>
             {
@@ -344,7 +344,7 @@ namespace AnointedAutomation.Objects
         /// <summary>
         /// Creates an accepted response (202).
         /// </summary>
-        public static ResponseData<T> Accepted(T data = default, string message = "Accepted")
+        public static ResponseData<T> Accepted(T? data = default, string message = "Accepted")
         {
             return new ResponseData<T>
             {
