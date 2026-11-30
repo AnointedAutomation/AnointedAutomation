@@ -119,6 +119,9 @@ jobs:
       - name: Run SSO.UI Tests
         run: dotnet test AnointedAutomation.SSO.UI.Tests/AnointedAutomation.SSO.UI.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Templates Tests
+        run: dotnet test templates/AnointedAutomation.Templates.Tests/AnointedAutomation.Templates.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Publish Test Results
         if: always()
         uses: actions/upload-artifact@v7

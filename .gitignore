@@ -68,3 +68,7 @@ docs/archive/PROJECT_WORK_HISTORY.md
 # Windows download markers and generated payloads (zip bombs are built at runtime by ZipBomb)
 *:Zone.Identifier
 dotnet/AnointedAutomation.APIMiddlewares/Bombs/
+
+# dotnet new template metadata (matched by *.config above, must ship in the template pack)
+!.template.config/
+!**/.template.config/*.json

@@ -1,0 +1,234 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Xunit;
+using Xunit.Sdk;
+
+namespace AnointedAutomation.Templates.Tests
+{
+    /// <summary>
+    /// Guards the AnointedAutomation.Templates pack. Versions 1.0.0 to 1.0.2 shipped no templates because .gitignore hid
+    /// every .template.config/template.json. These tests pack the project for real and ask git what it ignores.
+    /// </summary>
+    public class TemplatePackTests : IClassFixture<PackedTemplatesFixture>
+    {
+        private readonly PackedTemplatesFixture _packed;
+
+        public TemplatePackTests(PackedTemplatesFixture packed)
+        {
+            _packed = packed;
+        }
+
+        [Theory]
+        [InlineData("anointed-razor", "AnointedRazorApp")]
+        [InlineData("anointed-blazor", "AnointedBlazorApp")]
+        public void PackedNupkg_ContainsParsableTemplateJsonWithExpectedNames(string shortName, string sourceName)
+        {
+            string entryName = "content/" + shortName + "/.template.config/template.json";
+            using (ZipArchive archive = ZipFile.OpenRead(_packed.NupkgPath))
+            {
+                ZipArchiveEntry? entry = archive.GetEntry(entryName);
+                if (entry == null)
+                {
+                    throw new XunitException(entryName + " is missing from " + Path.GetFileName(_packed.NupkgPath) + ".");
+                }
+                using (Stream stream = entry.Open())
+                using (JsonDocument doc = JsonDocument.Parse(stream))
+                {
+                    Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
+                    Assert.Equal(sourceName, doc.RootElement.GetProperty("sourceName").GetString());
+                }
+            }
+        }
+
+        [Fact]
+        public void EveryContentFolder_HasTemplateJsonMatchingItsFolderNameAndProjectName()
+        {
+            string[] folders = Directory.GetDirectories(Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "content"));
+            Assert.Equal(2, folders.Length);
+            foreach (string folder in folders)
+            {
+                string shortName = Path.GetFileName(folder);
+                string[] projects = Directory.GetFiles(folder, "*.csproj");
+                Assert.Single(projects);
+                string jsonPath = Path.Combine(folder, ".template.config", "template.json");
+                Assert.True(File.Exists(jsonPath), jsonPath + " is missing.");
+                using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(jsonPath)))
+                {
+                    Assert.Equal(shortName, doc.RootElement.GetProperty("shortName").GetString());
+                    Assert.Equal(Path.GetFileNameWithoutExtension(projects[0]), doc.RootElement.GetProperty("sourceName").GetString());
+                }
+            }
+        }
+
+        [GitTheory]
+        [InlineData("anointed-razor")]
+        [InlineData("anointed-blazor")]
+        public async Task TemplateJson_IsNotIgnoredByGit(string shortName)
+        {
+            string repoRoot = TemplateRepoPaths.RepositoryRoot();
+            string relative = "dotnet/templates/AnointedAutomation.Templates/content/" + shortName + "/.template.config/template.json";
+            ProcessResult result = await ProcessRunner.RunAsync("git", new[] { "check-ignore", "-q", "--", relative }, repoRoot);
+
+            // git check-ignore exits 0 when the path is ignored, 1 when it is not, and 128 on a real error.
+            Assert.True(result.ExitCode == 1, relative + " is ignored by git or git failed (exit " + result.ExitCode + "): " + result.Output);
+        }
+    }
+
+    /// <summary>Runs dotnet pack once on the Templates project into a temporary folder and exposes the nupkg.</summary>
+    public sealed class PackedTemplatesFixture : IAsyncLifetime
+    {
+        private string _outputDirectory = string.Empty;
+
+        public string NupkgPath { get; private set; } = string.Empty;
+
+        public async Task InitializeAsync()
+        {
+            _outputDirectory = Path.Combine(Path.GetTempPath(), "anointed-templates-pack-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(_outputDirectory);
+            string project = Path.Combine(TemplateRepoPaths.TemplatesProjectDirectory(), "AnointedAutomation.Templates.csproj");
+            ProcessResult result = await ProcessRunner.RunAsync(
+                "dotnet",
+                new[] { "pack", project, "--configuration", "Release", "--output", _outputDirectory, "--nologo" },
+                TemplateRepoPaths.TemplatesProjectDirectory());
+            Assert.True(result.ExitCode == 0, "dotnet pack failed (exit " + result.ExitCode + "): " + result.Output);
+
+            string[] packages = Directory.GetFiles(_outputDirectory, "AnointedAutomation.Templates.*.nupkg");
+            Assert.Single(packages);
+            NupkgPath = packages[0];
+        }
+
+        public Task DisposeAsync()
+        {
+            if (Directory.Exists(_outputDirectory))
+            {
+                Directory.Delete(_outputDirectory, true);
+            }
+            return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>A theory that is skipped, with a stated reason, when git is not on PATH.</summary>
+    public sealed class GitTheoryAttribute : TheoryAttribute
+    {
+        public GitTheoryAttribute()
+        {
+            if (GitOnPath() == false)
+            {
+                Skip = "git is not on PATH, so git check-ignore cannot run.";
+            }
+        }
+
+        private static bool GitOnPath()
+        {
+            string? pathVariable = Environment.GetEnvironmentVariable("PATH");
+            if (pathVariable == null)
+            {
+                return false;
+            }
+            string[] names = { "git", "git.exe" };
+            foreach (string directory in pathVariable.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
+            {
+                foreach (string name in names)
+                {
+                    if (File.Exists(Path.Combine(directory, name)))
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+    }
+
+    internal static class TemplateRepoPaths
+    {
+        private const string ProjectRelative = "dotnet/templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj";
+
+        public static string RepositoryRoot()
+        {
+            DirectoryInfo? dir = new DirectoryInfo(AppContext.BaseDirectory);
+            while (dir != null && !File.Exists(Path.Combine(dir.FullName, ProjectRelative)))
+            {
+                dir = dir.Parent;
+            }
+            if (dir == null)
+            {
+                throw new InvalidOperationException(ProjectRelative + " not found above " + AppContext.BaseDirectory + ".");
+            }
+            return dir.FullName;
+        }
+
+        public static string TemplatesProjectDirectory()
+        {
+            return Path.Combine(RepositoryRoot(), "dotnet", "templates", "AnointedAutomation.Templates");
+        }
+    }
+
+    internal sealed class ProcessResult
+    {
+        public ProcessResult(int exitCode, string output)
+        {
+            ExitCode = exitCode;
+            Output = output;
+        }
+
+        public int ExitCode { get; }
+
+        public string Output { get; }
+    }
+
+    internal static class ProcessRunner
+    {
+        private static readonly TimeSpan Timeout = TimeSpan.FromMinutes(5);
+
+        public static async Task<ProcessResult> RunAsync(string fileName, IEnumerable<string> arguments, string workingDirectory)
+        {
+            ProcessStartInfo startInfo = new ProcessStartInfo(fileName)
+            {
+                WorkingDirectory = workingDirectory,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            foreach (string argument in arguments)
+            {
+                startInfo.ArgumentList.Add(argument);
+            }
+
+            using (Process process = new Process { StartInfo = startInfo })
+            {
+                process.Start();
+                Task<string> output = process.StandardOutput.ReadToEndAsync();
+                Task<string> error = process.StandardError.ReadToEndAsync();
+                using (CancellationTokenSource timeout = new CancellationTokenSource(Timeout))
+                {
+                    try
+                    {
+                        await process.WaitForExitAsync(timeout.Token);
+                    }
+                    catch (OperationCanceledException ex) when (timeout.IsCancellationRequested)
+                    {
+                        if (!process.HasExited)
+                        {
+                            process.Kill(entireProcessTree: true);
+                        }
+                        await process.WaitForExitAsync();
+                        string partialOutput = (await output) + (await error);
+                        throw new XunitException(
+                            fileName + " did not exit within " + Timeout + " and its process tree was killed. Output so far:" + Environment.NewLine + partialOutput,
+                            ex);
+                    }
+                }
+                return new ProcessResult(process.ExitCode, (await output) + (await error));
+            }
+        }
+    }
+}
