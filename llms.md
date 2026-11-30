@@ -275,7 +275,7 @@ bool hasGoogle = user.SSO.Google != null;
 bool hasShopify = user.SSO.Shopify != null;
 ```
 
-### AnointedAutomation.Objects.API 1.3.4
+### AnointedAutomation.Objects.API 2.0.0
 
 Web host helpers: test-friendly IFormFile, the hybrid casing rule, GraphQL envelope parsing. ASP.NET Core helpers: an in memory IFormFile, a hybrid casing System.Text.Json naming convention, and a GraphQL response envelope reader.
 

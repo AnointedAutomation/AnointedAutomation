@@ -12,7 +12,7 @@ namespace AnointedAutomation.Objects.API.Tests
     {
         private class Dto
         {
-            public string Name { get; set; }
+            public string Name { get; set; } = string.Empty;
             public int Count { get; set; }
             public DateTime At { get; set; }
         }
