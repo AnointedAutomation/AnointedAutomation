@@ -28,7 +28,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
         }
 
-        private static async Task<(int status, bool nextCalled)> Run(IpAllowlistOptions options, string peer, string path, string xff = null, string cf = null)
+        private static async Task<(int status, bool nextCalled)> Run(IpAllowlistOptions options, string? peer, string path, string? xff = null, string? cf = null)
         {
             bool nextCalled = false;
             IpAllowlistMiddleware middleware = new IpAllowlistMiddleware(

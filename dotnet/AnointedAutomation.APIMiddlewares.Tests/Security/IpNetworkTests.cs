@@ -69,7 +69,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [InlineData("::ffff:10.0.0.0/64")]
         public void TryParse_RejectsInvalid(string text)
         {
-            IpNetwork network;
+            IpNetwork? network;
             Assert.False(IpNetwork.TryParse(text, out network));
             Assert.Null(network);
         }
@@ -84,8 +84,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void List_FindMatchReturnsFirstMatchingRule()
         {
             IpNetworkList list = IpNetworkList.Parse(new string[] { "10.0.0.0/8", "2001:db8::/32" });
-            Assert.Equal("10.0.0.0/8", list.FindMatch(IPAddress.Parse("10.1.2.3")).Text);
-            Assert.Equal("2001:db8::/32", list.FindMatch(IPAddress.Parse("2001:db8::5")).Text);
+            Assert.Equal("10.0.0.0/8", list.FindMatch(IPAddress.Parse("10.1.2.3"))?.Text);
+            Assert.Equal("2001:db8::/32", list.FindMatch(IPAddress.Parse("2001:db8::5"))?.Text);
             Assert.Null(list.FindMatch(IPAddress.Parse("8.8.8.8")));
             Assert.False(IpNetworkList.Empty.Contains(IPAddress.Parse("8.8.8.8")));
         }

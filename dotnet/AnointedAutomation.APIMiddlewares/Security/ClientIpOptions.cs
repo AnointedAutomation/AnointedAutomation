@@ -30,7 +30,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// whole process with <see cref="ClientIpExtensions.AddClientIpHeader"/>; a section value overrides it for this
         /// section only. Only set it when every request reaches the service through that edge.
         /// </summary>
-        public string ClientIpHeader { get; set; }
+        public string? ClientIpHeader { get; set; }
 
         /// <summary>
         /// Throws when the options cannot work: an unusable trusted proxy entry, preset name or header name.

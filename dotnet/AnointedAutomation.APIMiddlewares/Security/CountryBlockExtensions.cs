@@ -23,6 +23,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The services.</returns>
         public static IServiceCollection AddCountryBlock(this IServiceCollection services, IConfiguration section)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(section);
             services.Configure<CountryBlockOptions>(section);
             return AddCore(services);
         }
@@ -35,6 +37,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The services.</returns>
         public static IServiceCollection AddCountryBlock(this IServiceCollection services, Action<CountryBlockOptions> configure)
         {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(configure);
             services.Configure(configure);
             return AddCore(services);
         }
@@ -46,11 +50,12 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The builder.</returns>
         public static IApplicationBuilder UseCountryBlock(this IApplicationBuilder app)
         {
+            ArgumentNullException.ThrowIfNull(app);
             CountryBlockOptions options = app.ApplicationServices.GetRequiredService<IOptions<CountryBlockOptions>>().Value;
             options.Validate();
             // When the IP allowlist is registered its refreshed Cloudflare list decides which peers are Cloudflare;
             // otherwise the ranges shipped with the package do.
-            IpAllowlistState allowlist = app.ApplicationServices.GetService<IpAllowlistState>();
+            IpAllowlistState? allowlist = app.ApplicationServices.GetService<IpAllowlistState>();
             Func<IpNetworkList> cloudflareEdge = allowlist == null
                 ? () => ClientIpResolver.CloudflareEdge
                 : () => allowlist.CloudflareEdge;

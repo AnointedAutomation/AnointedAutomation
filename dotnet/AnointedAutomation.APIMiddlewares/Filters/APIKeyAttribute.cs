@@ -11,12 +11,12 @@ using System.Threading.Tasks;
 
 namespace AnointedAutomation.APIMiddleware.Filters
 {
-    [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
     /// <summary>
     /// Attribute that enforces API key authentication on controllers or actions.
     /// The API key should be provided in the request headers with the name specified in the API_KEY_NAME environment variable.
     /// The correct API key value should be stored in the API_KEY environment variable.
     /// </summary>
+    [System.AttributeUsage(System.AttributeTargets.Class | System.AttributeTargets.Method)]
     public class APIKeyAttribute : System.Attribute, IAsyncActionFilter
     {
         private readonly string _apiKeyHeaderName;
@@ -79,7 +79,7 @@ namespace AnointedAutomation.APIMiddleware.Filters
         /// <exception cref="InvalidOperationException">Thrown when the variable is unset or empty.</exception>
         private static string RequireEnvironmentVariable(string name)
         {
-            string value = Environment.GetEnvironmentVariable(name);
+            string? value = Environment.GetEnvironmentVariable(name);
             if (string.IsNullOrEmpty(value))
             {
                 throw new InvalidOperationException($"Environment variable {name} must be set to use APIKeyAttribute");

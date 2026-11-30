@@ -168,7 +168,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         public void HasBeenHitRecently_WithNullPath_ThrowsArgumentNullException()
         {
             // Arrange
-            string nullPath = null;
+            string nullPath = NullArgument.Of<string>();
 
             // Act & Assert - ConcurrentDictionary.TryGetValue throws ArgumentNullException for null keys
             Assert.Throws<System.ArgumentNullException>(() => EndpointAccessMiddleware.HasBeenHitRecently(nullPath));

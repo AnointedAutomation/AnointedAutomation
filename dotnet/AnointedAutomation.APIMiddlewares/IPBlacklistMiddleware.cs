@@ -33,18 +33,19 @@ namespace AnointedAutomation.APIMiddleware
         /// <param name="next">The next middleware in the pipeline.</param>
         public IPBlacklistMiddleware(RequestDelegate next)
         {
+            ArgumentNullException.ThrowIfNull(next);
             _next = next;
         }
 
         /// <summary>
         /// Event triggered when a log message is added.
         /// </summary>
-        public static event EventHandler<LogMessageEventArgs> LogAdded;
+        public static event EventHandler<LogMessageEventArgs>? LogAdded;
 
         /// <summary>
         /// Event triggered when logs are cleared.
         /// </summary>
-        public static event EventHandler LogCleared;
+        public static event EventHandler? LogCleared;
 
         /// <summary>
         /// Adds a log message to the middleware logs. The buffer keeps at most <see cref="MaxBufferedLogs"/> messages
@@ -53,8 +54,9 @@ namespace AnointedAutomation.APIMiddleware
         /// <param name="logMessage">The log message to add.</param>
         public static void AddLog(LogMessage logMessage)
         {
+            ArgumentNullException.ThrowIfNull(logMessage);
             middlewareLogs.Enqueue(logMessage);
-            while (middlewareLogs.Count > MaxBufferedLogs && middlewareLogs.TryDequeue(out LogMessage _))
+            while (middlewareLogs.Count > MaxBufferedLogs && middlewareLogs.TryDequeue(out LogMessage? _))
             {
             }
             LogAdded?.Invoke(null, new LogMessageEventArgs(logMessage));

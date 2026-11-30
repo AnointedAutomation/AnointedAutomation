@@ -58,7 +58,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void UnknownProvider_Throws()
         {
             Assert.Throws<ArgumentException>(() => IpProviderPresets.GetShippedRanges("NoSuchCdn"));
-            Assert.Throws<ArgumentException>(() => IpProviderPresets.GetSource(null));
+            Assert.Throws<ArgumentException>(() => IpProviderPresets.GetSource(NullArgument.Of<string>()));
         }
     }
 }

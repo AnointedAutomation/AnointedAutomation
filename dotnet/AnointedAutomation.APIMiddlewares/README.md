@@ -425,6 +425,15 @@ app.UseCountryBlock();
 - `UseCfIpCountryHeader`: behind Cloudflare, uses the `CF-IPCountry` header, but only when the direct peer is a trusted proxy (`ClientIp.TrustedProxies` or `TrustedProxyProviders`) AND a Cloudflare edge address (the refreshed Cloudflare list when `AddIpAllowlist` is registered, otherwise the ranges shipped with the package); from any other peer, including a trusted non-Cloudflare load balancer, the header is ignored. `XX` and `T1` mean unknown and fall back to the lookup.
 - Client IP resolution, `ExemptPaths` and trusted proxy rules are the same as the IP allowlist (`ClientIp`, `ExemptPaths`). Loopback and private-network clients have no country and skip the check unless you set `AllowPrivateAddresses` to false.
 
+## Nullable reference types (3.0.0)
+
+Compiled with nullable reference types enabled (nullable was disabled before). Consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. The full list is in [CHANGELOG.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.APIMiddlewares/CHANGELOG.md).
+
+- `BanRecord.Ip`, `BanRecord.Reason`, `GoodCrawler.Name`, `GoodCrawler.UserAgentFragment` and `RouteRateLimit.PathPrefix` are `required`.
+- `IBanStore.GetBanAsync` returns `Task<BanRecord?>`, and `ICountryLookup.Lookup` returns `string?`; implementers must change their signatures.
+- `ClientIpResolver.Resolve` returns `IPAddress?`, and `ClientIpHeaderSetting.Current` is `string?`.
+- Options that are validated at startup (`InvalidEndpointTrackerOptions.AuthCookieName`, `FormBotGuardOptions.SigningKey`, `CaptchaOptions.SecretKey`) are `string?`; `Validate()` still rejects a missing value.
+
 ## Related packages
 
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging): the `LogMessage` type used for the middleware log buffer.

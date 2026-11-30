@@ -51,6 +51,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <exception cref="ArgumentException">Thrown when an extra path or an exclusion does not start with "/".</exception>
         public HoneypotMatcher(HoneypotPathOptions options)
         {
+            ArgumentNullException.ThrowIfNull(options);
             if (options.Secrets)
             {
                 _rules.Add(new Rule(HoneypotCategory.Secrets, null, SecretsNames));
@@ -99,7 +100,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             private readonly HashSet<string> _names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             private readonly List<string> _namePrefixes = new List<string>();
 
-            public Rule(HoneypotCategory category, IEnumerable<string> paths, IEnumerable<string> names)
+            public Rule(HoneypotCategory category, IEnumerable<string>? paths, IEnumerable<string>? names)
             {
                 Category = category;
                 _paths = new PathExemptions(paths);

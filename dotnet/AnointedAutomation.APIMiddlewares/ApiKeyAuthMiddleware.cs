@@ -26,6 +26,9 @@ namespace AnointedAutomation.APIMiddleware
             {
                 throw new ArgumentException("expectedKey must be set; an empty key would lock every protected path", nameof(expectedKey));
             }
+            ArgumentNullException.ThrowIfNull(next);
+            ArgumentException.ThrowIfNullOrEmpty(headerName);
+            ArgumentNullException.ThrowIfNull(protectedPathPrefix);
             _next = next;
             _headerName = headerName;
             _expectedKey = Encoding.UTF8.GetBytes(expectedKey);
@@ -33,8 +36,9 @@ namespace AnointedAutomation.APIMiddleware
         }
 
         /// <summary>Constant-time comparison of a presented key against the expected bytes.</summary>
-        public static bool IsAuthorized(string presentedKey, byte[] expectedKey)
+        public static bool IsAuthorized(string? presentedKey, byte[] expectedKey)
         {
+            ArgumentNullException.ThrowIfNull(expectedKey);
             if (string.IsNullOrEmpty(presentedKey))
             {
                 return false;

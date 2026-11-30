@@ -1,4 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2026-11-02 00:00:00 Jesus is King ✝️
+using System;
 using System.Net;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.Utility;
@@ -23,6 +24,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <param name="state">The live allowlist.</param>
         public IpAllowlistMiddleware(RequestDelegate next, IpAllowlistState state)
         {
+            ArgumentNullException.ThrowIfNull(next);
+            ArgumentNullException.ThrowIfNull(state);
             _next = next;
             _state = state;
         }
@@ -39,13 +42,13 @@ namespace AnointedAutomation.APIMiddleware.Security
                 await _next(context);
                 return;
             }
-            IPAddress client = ClientIpResolver.Resolve(context, _state.TrustedProxies, _state.Options.ClientIp.HonorCfConnectingIp, _state.CloudflareEdge, ClientIpHeaderSetting.Effective(_state.Options.ClientIp.ClientIpHeader));
+            IPAddress? client = ClientIpResolver.Resolve(context, _state.TrustedProxies, _state.Options.ClientIp.HonorCfConnectingIp, _state.CloudflareEdge, ClientIpHeaderSetting.Effective(_state.Options.ClientIp.ClientIpHeader));
             if (client == null)
             {
                 Block(context, "(no client address)", "no client address");
                 return;
             }
-            string rule = _state.FindAllowingRule(client, context.Connection.RemoteIpAddress);
+            string? rule = _state.FindAllowingRule(client, context.Connection.RemoteIpAddress);
             if (rule == null)
             {
                 Block(context, client.ToString(), "no allowlist rule matched");

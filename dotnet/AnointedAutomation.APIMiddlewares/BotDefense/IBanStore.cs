@@ -27,19 +27,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     public sealed class BanRecord
     {
         /// <summary>Gets or sets the banned IP text.</summary>
-        public string Ip { get; set; }
+        public required string Ip { get; set; }
 
         /// <summary>Gets or sets why the IP was banned (the rule that fired and the path).</summary>
-        public string Reason { get; set; }
+        public required string Reason { get; set; }
 
         /// <summary>Gets or sets the rule family that banned the IP.</summary>
         public BanCategory Category { get; set; }
 
         /// <summary>Gets or sets the request path that caused the ban (null for a manual ban without one).</summary>
-        public string Path { get; set; }
+        public string? Path { get; set; }
 
         /// <summary>Gets or sets the User-Agent of the request that caused the ban.</summary>
-        public string UserAgent { get; set; }
+        public string? UserAgent { get; set; }
 
         /// <summary>Gets or sets when the ban was created.</summary>
         public DateTimeOffset CreatedAt { get; set; }
@@ -61,7 +61,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="ip">The IP text.</param>
         /// <param name="cancellationToken">Cancellation.</param>
         /// <returns>The active ban, or null when the IP is not banned (expired bans must read as null).</returns>
-        Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken);
+        Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken);
 
         /// <summary>
         /// Bans an IP until the duration passes. Banning an already banned IP extends the ban.
@@ -75,7 +75,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="duration">How long.</param>
         /// <param name="cancellationToken">Cancellation.</param>
         /// <returns>A task.</returns>
-        Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken);
+        Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken);
 
         /// <summary>
         /// Removes a ban.
@@ -106,6 +106,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="clock">The clock.</param>
         public InMemoryBanStore(Func<DateTimeOffset> clock)
         {
+            ArgumentNullException.ThrowIfNull(clock);
             _clock = clock;
         }
 
@@ -116,23 +117,23 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         }
 
         /// <inheritdoc />
-        public Task<BanRecord> GetBanAsync(string ip, CancellationToken cancellationToken)
+        public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
         {
-            BanRecord record;
+            BanRecord? record;
             if (_bans.TryGetValue(ip, out record))
             {
                 if (record.ExpiresAt > _clock())
                 {
-                    return Task.FromResult(record);
+                    return Task.FromResult<BanRecord?>(record);
                 }
-                BanRecord removed;
+                BanRecord? removed;
                 _bans.TryRemove(ip, out removed);
             }
-            return Task.FromResult<BanRecord>(null);
+            return Task.FromResult<BanRecord?>(null);
         }
 
         /// <inheritdoc />
-        public Task BanAsync(string ip, string reason, BanCategory category, string path, string userAgent, TimeSpan duration, CancellationToken cancellationToken)
+        public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
         {
             DateTimeOffset now = _clock();
             if (_bans.Count >= MaxBans && !_bans.ContainsKey(ip))
@@ -150,7 +151,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <inheritdoc />
         public Task UnbanAsync(string ip, CancellationToken cancellationToken)
         {
-            BanRecord removed;
+            BanRecord? removed;
             _bans.TryRemove(ip, out removed);
             return Task.CompletedTask;
         }
@@ -161,13 +162,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             {
                 if (pair.Value.ExpiresAt <= now)
                 {
-                    BanRecord removed;
+                    BanRecord? removed;
                     _bans.TryRemove(pair.Key, out removed);
                 }
             }
             if (_bans.Count >= MaxBans)
             {
-                string oldest = null;
+                string? oldest = null;
                 DateTimeOffset oldestExpiry = DateTimeOffset.MaxValue;
                 foreach (KeyValuePair<string, BanRecord> pair in _bans)
                 {
@@ -179,7 +180,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 }
                 if (oldest != null)
                 {
-                    BanRecord removed;
+                    BanRecord? removed;
                     _bans.TryRemove(oldest, out removed);
                 }
             }

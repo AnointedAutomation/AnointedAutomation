@@ -72,7 +72,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public int ResponseStatus { get; set; } = 403;
 
         /// <summary>Gets or sets the message answered on the first honeypot hit, the one that bans. Leave empty for <see cref="DefaultFirstBanMessage"/>.</summary>
-        public string FirstBanMessage { get; set; }
+        public string? FirstBanMessage { get; set; }
 
         /// <summary>
         /// Gets or sets how often ANY later request (whatever path it asks for now) from an IP banned by a Secrets-category
@@ -139,7 +139,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     public class RouteRateLimit
     {
         /// <summary>Gets or sets the path prefix.</summary>
-        public string PathPrefix { get; set; }
+        public required string PathPrefix { get; set; }
 
         /// <summary>Gets or sets the requests allowed per window per IP.</summary>
         public int Limit { get; set; }
@@ -230,7 +230,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// visit) on a request whose path is under <see cref="UnbanLinkPaths"/> or whose Accept header asks for application/json carries
         /// <c>{"message":...,"unbanRequestUrl":...,"note":...}</c>. The secrets zip bomb still wins its die roll.
         /// </summary>
-        public string UnbanRequestUrl { get; set; }
+        public string? UnbanRequestUrl { get; set; }
 
         /// <summary>
         /// Gets or sets the path prefixes (by segment, case-insensitive, each starting with "/", for example "/api") whose banned
@@ -243,7 +243,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// unban request. Null (the default) is none. Ban enforcement and honeypot checks are skipped for that path; User-Agent and
         /// rate-limit rules still apply.
         /// </summary>
-        public string UnbanRequestPath { get; set; }
+        public string? UnbanRequestPath { get; set; }
 
         /// <summary>
         /// The crawlers allowed by default, verified by reverse DNS.
@@ -278,7 +278,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                 throw new InvalidOperationException("BotDefense option groups must not be null.");
             }
             ClientIp.Validate();
-            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
+            if (UnbanRequestUrl != null && !(Uri.TryCreate(UnbanRequestUrl, UriKind.Absolute, out Uri? unbanUri) && (string.Equals(unbanUri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase) || string.Equals(unbanUri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)))
                 && !UnbanRequestUrl.StartsWith("/", StringComparison.Ordinal))
             {
                 throw new InvalidOperationException("BotDefense UnbanRequestUrl must be an absolute http(s) URL or a path starting with \"/\".");

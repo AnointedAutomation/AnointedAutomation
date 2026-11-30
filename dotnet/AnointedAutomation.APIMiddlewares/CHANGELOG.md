@@ -1,0 +1,20 @@
+# Changelog: AnointedAutomation.APIMiddlewares
+
+## 3.0.0 (breaking)
+
+Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
+
+- `BanRecord.Ip` and `BanRecord.Reason` are now `required`: every `new BanRecord { ... }` must set both. `BanRecord.Path` and `BanRecord.UserAgent` are `string?`.
+- `IBanStore.GetBanAsync` returns `Task<BanRecord?>` (null when the IP is not banned), and `IBanStore.BanAsync` takes `string? path, string? userAgent`. Implementers must change their signatures.
+- `GoodCrawler.Name`, `GoodCrawler.UserAgentFragment` and `RouteRateLimit.PathPrefix` are now `required`.
+- `ICountryLookup.Lookup` and `RirDelegatedCountryLookup.Lookup` return `string?` (null when the country is unknown). Implementers must change their signatures.
+- `ICaptchaVerifier.VerifyAsync` takes `string? token, string? remoteIp`, and `CaptchaResult.Reason` is `string?`. `CaptchaOptions.SecretKey` and `VerifyUrl` are `string?`.
+- `InvalidEndpointTrackerOptions.AuthCookieName`, `FormBotGuardOptions.SigningKey`, `BotDefenseOptions.UnbanRequestUrl` and `UnbanRequestPath`, `HoneypotPathOptions.FirstBanMessage` and `ClientIpOptions.ClientIpHeader` are `string?` (null means not set; `Validate()` still rejects a missing value where one is required).
+- `BannedIP` members and constructor arguments are `string?` (a ban carries an IPv4 or an IPv6 address, not both), and `IPBlacklist.GetBlockReason` returns `string?`. `IPBlacklist.AddBannedIP`, `IsIPBlocked`, `Remove` and `RemoveBannedIP` accept a null or blank IP as before (ignored or not blocked).
+- `IPBlacklist.IPBanned`, `IPBlacklist.IPUnbanned`, `IPBlacklistMiddleware.LogAdded` and `LogCleared` are nullable events.
+- `ClientIpHeaderSetting.Current` and `ClientIpHeaderSetting.Effective` return `string?`. `ClientIpResolver.Resolve` returns `IPAddress?` (null when there is no socket peer), and its `trustedProxies` and `cloudflareRanges` arguments are `IpNetworkList?`. `ClientIpResolver.IsPeerTrusted` and `IsPeerCloudflare` take `IpNetworkList?` for the trusted proxies.
+- `IpNetwork.TryParse`, `IpNetworkList.FindMatch`, `IpAllowlistState.FindAllowingRule` and `CountryDataState.Lookup` return `T?` with `[NotNullWhen(true)]` on the out parameter where it applies. Callers that declared the out variable non-nullable now get a warning; declare it `IpNetwork?`.
+- `APIUtility.GetClientPublicIPAddress` overloads take `string? clientIpHeader` (null uses the process-wide header, or X-Forwarded-For).
+- Arguments that were never valid now throw `ArgumentNullException` up front instead of a `NullReferenceException` later: the `RequestDelegate` of every middleware, the services, options and configuration of the `Add*` and `Use*` extensions, the `HttpClient`, state and options of the allowlist and country refreshers, the clock and resolver delegates, `IPBlacklistMiddleware.AddLog`, `ClientIpResolver.Resolve` and `ApiKeyAuthMiddleware` (`headerName` and `protectedPathPrefix`).
+- `FormBotGuard.CreateTimingToken` and `Check` throw `InvalidOperationException` with a clear message when no `SigningKey` is configured (they threw `ArgumentNullException` from the HMAC before).
+- `IpProviderListParser.Parse` throws `FormatException` for a JSON provider list with a null range entry (it added a null before and failed later).

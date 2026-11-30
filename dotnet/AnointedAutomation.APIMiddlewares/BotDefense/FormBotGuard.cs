@@ -46,7 +46,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public TimeSpan TokenMaxAge { get; set; } = TimeSpan.FromHours(2);
 
         /// <summary>Gets or sets the secret used to sign timing tokens. Required when the timing check is on. Read it from your secret store, never commit it.</summary>
-        public string SigningKey { get; set; }
+        public string? SigningKey { get; set; }
 
         /// <summary>Gets or sets how the client IP is found behind proxies (used for log lines).</summary>
         public ClientIpOptions ClientIp { get; set; } = new ClientIpOptions();
@@ -103,10 +103,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="clock">The clock.</param>
         public FormBotGuard(FormBotGuardOptions options, Func<DateTimeOffset> clock)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(options);
+            ArgumentNullException.ThrowIfNull(clock);
             options.Validate();
             _options = options;
             _clock = clock;
@@ -136,8 +134,9 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         /// <param name="honeypotValue">The submitted value of the honeypot field.</param>
         /// <param name="timingToken">The submitted timing token.</param>
         /// <returns>Ok, or the first bot signal found.</returns>
-        public FormBotCheckResult Check(HttpContext context, string honeypotValue, string timingToken)
+        public FormBotCheckResult Check(HttpContext context, string? honeypotValue, string? timingToken)
         {
+            ArgumentNullException.ThrowIfNull(context);
             if (!_options.Enabled)
             {
                 return FormBotCheckResult.Ok;
@@ -170,7 +169,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return FormBotCheckResult.Ok;
         }
 
-        private bool TryReadToken(string token, out long issuedAt)
+        private bool TryReadToken(string? token, out long issuedAt)
         {
             issuedAt = 0;
             if (string.IsNullOrEmpty(token))
@@ -189,7 +188,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private string Sign(string payload)
         {
-            using (HMACSHA256 hmac = new HMACSHA256(Encoding.UTF8.GetBytes(_options.SigningKey)))
+            string? key = _options.SigningKey;
+            if (string.IsNullOrEmpty(key))
+            {
+                throw new InvalidOperationException("FormBotGuard needs a SigningKey to create or check a timing token.");
+            }
+            using (HMACSHA256 hmac = new HMACSHA256(Encoding.UTF8.GetBytes(key)))
             {
                 return Convert.ToHexString(hmac.ComputeHash(Encoding.UTF8.GetBytes(payload)));
             }
@@ -197,7 +201,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private void Log(HttpContext context, string rule)
         {
-            IPAddress client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
+            IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, ClientIpResolver.CloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
             IPBlacklistMiddleware.AddLog(LogMessage.Warning(
                 "FormBotGuard flagged " + (client == null ? "(no client address)" : client.ToString()) + " " + APIUtility.DescribeRequest(context) + ": " + rule + "."));
         }

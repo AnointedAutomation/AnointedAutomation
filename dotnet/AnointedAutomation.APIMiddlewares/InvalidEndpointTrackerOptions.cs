@@ -25,7 +25,7 @@ namespace AnointedAutomation.APIMiddleware
         /// Gets or sets the name of the authentication cookie. A 401 or 403 reply to a request that carried this
         /// cookie, or an Authorization header, is not counted: the caller was signed in, not probing.
         /// </summary>
-        public string AuthCookieName { get; set; }
+        public string? AuthCookieName { get; set; }
 
         /// <summary>Gets or sets how long the first ban of an IP lasts.</summary>
         public TimeSpan BanDuration { get; set; }
@@ -42,6 +42,21 @@ namespace AnointedAutomation.APIMiddleware
         public TimeSpan MaxBanDuration { get; set; }
 
         /// <summary>
+        /// Returns the authentication cookie name, throwing when it has not been set.
+        /// </summary>
+        /// <returns>The cookie name.</returns>
+        /// <exception cref="InvalidOperationException">Thrown when the name is missing or blank.</exception>
+        internal string RequireAuthCookieName()
+        {
+            string? name = AuthCookieName;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                throw new InvalidOperationException($"{SectionName}:AuthCookieName must be set to the name of the authentication cookie.");
+            }
+            return name;
+        }
+
+        /// <summary>
         /// Throws when the options cannot work, so a bad configuration crashes at startup.
         /// </summary>
         /// <exception cref="InvalidOperationException">Thrown when a value is missing or out of range.</exception>
@@ -55,10 +70,8 @@ namespace AnointedAutomation.APIMiddleware
             {
                 throw new InvalidOperationException($"{SectionName}:MaxAttemptsPerWindow must be set to 1 or more.");
             }
-            if (string.IsNullOrWhiteSpace(AuthCookieName))
-            {
-                throw new InvalidOperationException($"{SectionName}:AuthCookieName must be set to the name of the authentication cookie.");
-            }
+            // The call throws when the cookie name is missing, so it is the check.
+            _ = RequireAuthCookieName();
             if (BanDuration <= TimeSpan.Zero)
             {
                 throw new InvalidOperationException($"{SectionName}:BanDuration must be set to a positive duration.");

@@ -59,10 +59,8 @@ namespace AnointedAutomation.APIMiddleware
         /// <exception cref="InvalidOperationException">Thrown when an option is missing or unusable.</exception>
         public InvalidEndpointTrackerMiddleware(RequestDelegate next, InvalidEndpointTrackerOptions options)
         {
-            if (options == null)
-            {
-                throw new ArgumentNullException(nameof(options));
-            }
+            ArgumentNullException.ThrowIfNull(next);
+            ArgumentNullException.ThrowIfNull(options);
             options.Validate();
             _next = next;
             _options = options;
@@ -163,8 +161,8 @@ namespace AnointedAutomation.APIMiddleware
             {
                 return true;
             }
-            string cookie;
-            return request.Cookies.TryGetValue(_options.AuthCookieName, out cookie) && !string.IsNullOrEmpty(cookie);
+            string? cookie;
+            return request.Cookies.TryGetValue(_options.RequireAuthCookieName(), out cookie) && !string.IsNullOrEmpty(cookie);
         }
 
         /// <summary>
@@ -315,7 +313,7 @@ namespace AnointedAutomation.APIMiddleware
         /// <returns>The count, 0 when none.</returns>
         internal int GetAttemptCount(string ipAddress)
         {
-            IpAttempts attempts;
+            IpAttempts? attempts;
             if (!_failedAttempts.TryGetValue(ipAddress, out attempts))
             {
                 return 0;

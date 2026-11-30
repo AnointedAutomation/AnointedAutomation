@@ -20,6 +20,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <exception cref="FormatException">Thrown when the content is malformed or yields no ranges.</exception>
         public static List<string> Parse(IpProviderFormat format, IEnumerable<string> bodies)
         {
+            ArgumentNullException.ThrowIfNull(bodies);
             List<string> result = new List<string>();
             foreach (string body in bodies)
             {
@@ -62,6 +63,16 @@ namespace AnointedAutomation.APIMiddleware.Security
             return result;
         }
 
+        private static string RequireString(JsonElement element, string property)
+        {
+            string? value = element.GetString();
+            if (value == null)
+            {
+                throw new FormatException("Provider JSON has a null entry for '" + property + "'.");
+            }
+            return value;
+        }
+
         private static void AddArray(JsonElement root, string property, List<string> result)
         {
             JsonElement array;
@@ -71,7 +82,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             foreach (JsonElement item in array.EnumerateArray())
             {
-                result.Add(item.GetString());
+                result.Add(RequireString(item, property));
             }
         }
 
@@ -84,10 +95,10 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             foreach (JsonElement item in array.EnumerateArray())
             {
-                string service = item.GetProperty("service").GetString();
+                string? service = item.GetProperty("service").GetString();
                 if (string.Equals(service, "CLOUDFRONT", StringComparison.Ordinal))
                 {
-                    result.Add(item.GetProperty(cidrProperty).GetString());
+                    result.Add(RequireString(item.GetProperty(cidrProperty), cidrProperty));
                 }
             }
         }

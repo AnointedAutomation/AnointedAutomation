@@ -17,7 +17,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="prefixes">Prefixes such as "/health"; each must start with "/". Matching is by path segment, case-insensitive.</param>
         /// <exception cref="ArgumentException">Thrown when a prefix does not start with "/".</exception>
-        public PathExemptions(IEnumerable<string> prefixes)
+        public PathExemptions(IEnumerable<string>? prefixes)
         {
             List<PathString> list = new List<PathString>();
             if (prefixes != null)
