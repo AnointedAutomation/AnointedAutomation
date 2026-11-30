@@ -56,10 +56,12 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Dictionary<string, object> payload = TestKeys.ValidPayload(Now);
             AnointedLogoutValidationResult result = await Validate(Sign(payload));
             Assert.True(result.IsValid, result.Error);
-            Assert.Equal("user-1", result.Logout.Sub);
-            Assert.Equal("grant-1", result.Logout.Sid);
-            Assert.Equal((string)payload["jti"], result.Logout.Jti);
-            Assert.Equal(Now.AddMinutes(2), result.Logout.ExpiresAt);
+            AnointedLogout? logout = result.Logout;
+            Assert.NotNull(logout);
+            Assert.Equal("user-1", logout.Sub);
+            Assert.Equal("grant-1", logout.Sid);
+            Assert.Equal((string)payload["jti"], logout.Jti);
+            Assert.Equal(Now.AddMinutes(2), logout.ExpiresAt);
         }
 
         [Fact]
@@ -78,8 +80,10 @@ namespace AnointedAutomation.SSO.Owin.Tests
             payload.Remove("sub");
             AnointedLogoutValidationResult result = await Validate(Sign(payload));
             Assert.True(result.IsValid, result.Error);
-            Assert.Null(result.Logout.Sub);
-            Assert.Equal("grant-1", result.Logout.Sid);
+            AnointedLogout? logout = result.Logout;
+            Assert.NotNull(logout);
+            Assert.Null(logout.Sub);
+            Assert.Equal("grant-1", logout.Sid);
         }
 
         [Fact]

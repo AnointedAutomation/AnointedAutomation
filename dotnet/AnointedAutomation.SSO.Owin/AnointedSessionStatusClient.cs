@@ -90,7 +90,8 @@ namespace AnointedAutomation.SSO.Owin
                 throw new ArgumentException("A user id (the sub claim) is required.", nameof(userId));
             }
             string cacheKey = (grant ? "1|" : "0|") + userId;
-            if (_cache.TryGetAnswer(cacheKey, _timeProvider.GetUtcNow(), out AnointedSessionCheck cached))
+            AnointedSessionCheck? cached = _cache.GetAnswer(cacheKey, _timeProvider.GetUtcNow());
+            if (cached != null)
             {
                 return cached;
             }
@@ -218,7 +219,7 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("session-status Data.active is not a boolean");
                 }
-                string reason = null;
+                string? reason = null;
                 if (TryFind(data, "reason", out JsonElement reasonElement) && reasonElement.ValueKind == JsonValueKind.String)
                 {
                     reason = reasonElement.GetString();
@@ -234,13 +235,13 @@ namespace AnointedAutomation.SSO.Owin
         /// <param name="rejectedToken">A token the API just refused with 401, or null.</param>
         /// <param name="cancellationToken">The caller's token.</param>
         /// <returns>A machine token.</returns>
-        private async Task<string> GetMachineTokenAsync(string rejectedToken, CancellationToken cancellationToken)
+        private async Task<string> GetMachineTokenAsync(string? rejectedToken, CancellationToken cancellationToken)
         {
             await _cache.TokenGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             try
             {
                 DateTimeOffset now = _timeProvider.GetUtcNow();
-                string current = _cache.MachineToken;
+                string? current = _cache.MachineToken;
                 bool usable = current != null && now < _cache.MachineTokenRefreshAt;
                 bool refused = rejectedToken != null && string.Equals(current, rejectedToken, StringComparison.Ordinal);
                 if (usable && !refused)
@@ -266,8 +267,8 @@ namespace AnointedAutomation.SSO.Owin
         {
             Dictionary<string, string> payload = new Dictionary<string, string>
             {
-                { "apiKey", _options.ApiKey },
-                { "name", _options.AppName },
+                { "apiKey", AnointedRequiredSetting.Text(_options.ApiKey, "AnointedSessionStatusOptions.ApiKey") },
+                { "name", AnointedRequiredSetting.Text(_options.AppName, "AnointedSessionStatusOptions.AppName") },
             };
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, new Uri(_options.BaseAddress, AnointedAutomationDefaults.MachineTokenPath)))
             using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
@@ -299,7 +300,12 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("machine-token body has no Data object");
                 }
-                if (!TryFind(data, "token", out JsonElement tokenElement) || tokenElement.ValueKind != JsonValueKind.String || string.IsNullOrEmpty(tokenElement.GetString()))
+                string? token = null;
+                if (TryFind(data, "token", out JsonElement tokenElement) && tokenElement.ValueKind == JsonValueKind.String)
+                {
+                    token = tokenElement.GetString();
+                }
+                if (token == null || token.Length == 0)
                 {
                     throw new AnointedSessionStatusException("machine-token body has no token");
                 }
@@ -308,7 +314,7 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     throw new AnointedSessionStatusException("machine-token body has no readable expiresAt");
                 }
-                return new MachineToken(tokenElement.GetString(), expiresAt);
+                return new MachineToken(token, expiresAt);
             }
         }
 
@@ -393,7 +399,7 @@ namespace AnointedAutomation.SSO.Owin
         internal SemaphoreSlim TokenGate { get; } = new SemaphoreSlim(1, 1);
 
         /// <summary>The current machine token, or null.</summary>
-        internal string MachineToken { get; set; }
+        internal string? MachineToken { get; set; }
 
         /// <summary>When the current machine token must be re-exchanged.</summary>
         internal DateTimeOffset MachineTokenRefreshAt { get; set; }
@@ -401,17 +407,14 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>Reads a cached answer that has not expired.</summary>
         /// <param name="key">The (grant, userId) key.</param>
         /// <param name="now">The current time.</param>
-        /// <param name="answer">The answer when found.</param>
-        /// <returns>True when a live answer exists.</returns>
-        internal bool TryGetAnswer(string key, DateTimeOffset now, out AnointedSessionCheck answer)
+        /// <returns>The live answer, or null when none is cached.</returns>
+        internal AnointedSessionCheck? GetAnswer(string key, DateTimeOffset now)
         {
             if (_answers.TryGetValue(key, out CachedAnswer entry) && now < entry.ExpiresAt)
             {
-                answer = entry.Answer;
-                return true;
+                return entry.Answer;
             }
-            answer = null;
-            return false;
+            return null;
         }
 
         /// <summary>Stores an answer and prunes expired ones.</summary>

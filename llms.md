@@ -438,11 +438,12 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 // Razor: <anointed-sign-in start-url="/auth/anointed/start" />  <anointed-sign-out action="/auth/anointed/sign-out" />
 ```
 
-### AnointedAutomation.SSO.Owin 2.0.0
+### AnointedAutomation.SSO.Owin 3.0.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.Owin
 - Target: net472. Depends on AnointedAutomation.Logging.
 - Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors, and `AnointedSessionStatusClient.Create(options)`, no longer take a `Microsoft.Owin.Logging.ILogger`.
+- Breaking in 3.0.0: compiled with nullable reference types enabled (net472 has no nullable flow attributes, so check nullable members yourself); `AnointedLogout` is built with `new AnointedLogout(jti)` and its Sub and Sid are nullable; AnointedLogoutValidationResult.Logout and Error, GetAnointedEmail, GetAnointedSessionId and AnointedSessionCheck.Reason are nullable and IsValid is Logout != null; config-bound options such as AnointedAutomationOptions.ClientId, ClientSecret and RedirectUri and AnointedSessionStatusOptions.ApiKey are string? (Validate() still rejects a missing value). See the package CHANGELOG.md.
 
 Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.
 

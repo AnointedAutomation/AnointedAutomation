@@ -77,7 +77,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <param name="contentType">The content type, or null.</param>
         /// <param name="body">The body.</param>
         /// <returns>The finished context.</returns>
-        private async Task<IOwinContext> SendAsync(string method, string path, string contentType, string body)
+        private async Task<IOwinContext> SendAsync(string method, string path, string? contentType, string body)
         {
             OwinContext context = new OwinContext();
             context.Request.Method = method;

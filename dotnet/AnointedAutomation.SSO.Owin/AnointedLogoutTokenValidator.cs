@@ -63,14 +63,14 @@ namespace AnointedAutomation.SSO.Owin
         /// <param name="logoutToken">The raw <c>logout_token</c> value.</param>
         /// <param name="cancellationToken">Cancels the key lookup.</param>
         /// <returns>The validated logout or the first rule that failed.</returns>
-        public async Task<AnointedLogoutValidationResult> ValidateAsync(string logoutToken, CancellationToken cancellationToken)
+        public async Task<AnointedLogoutValidationResult> ValidateAsync(string? logoutToken, CancellationToken cancellationToken)
         {
-            if (string.IsNullOrWhiteSpace(logoutToken))
+            if (logoutToken == null || string.IsNullOrWhiteSpace(logoutToken))
             {
                 return AnointedLogoutValidationResult.Failure("logout_token is missing");
             }
 
-            JsonWebToken jwt = ReadToken(logoutToken);
+            JsonWebToken? jwt = ReadToken(logoutToken);
             if (jwt == null)
             {
                 return AnointedLogoutValidationResult.Failure("logout_token is not a compact JWS");
@@ -85,7 +85,8 @@ namespace AnointedAutomation.SSO.Owin
             }
 
             OpenIdConnectConfiguration configuration = await _configurationManager.GetConfigurationAsync(cancellationToken).ConfigureAwait(false);
-            if (!string.IsNullOrEmpty(jwt.Kid) && !HasKey(configuration, jwt.Kid))
+            string? kid = jwt.Kid;
+            if (kid != null && kid.Length > 0 && !HasKey(configuration, kid))
             {
                 _configurationManager.RequestRefresh();
                 configuration = await _configurationManager.GetConfigurationAsync(cancellationToken).ConfigureAwait(false);
@@ -107,7 +108,12 @@ namespace AnointedAutomation.SSO.Owin
             TokenValidationResult validation = await _handler.ValidateTokenAsync(logoutToken, parameters).ConfigureAwait(false);
             if (!validation.IsValid)
             {
-                return AnointedLogoutValidationResult.Failure("token rejected: " + validation.Exception.Message);
+                Exception? failure = validation.Exception;
+                if (failure == null)
+                {
+                    return AnointedLogoutValidationResult.Failure("token rejected");
+                }
+                return AnointedLogoutValidationResult.Failure("token rejected: " + failure.Message);
             }
 
             return ValidateClaims(jwt);
@@ -116,7 +122,7 @@ namespace AnointedAutomation.SSO.Owin
         /// <summary>Parses a compact JWS, or returns null when it is malformed.</summary>
         /// <param name="logoutToken">The raw token.</param>
         /// <returns>The parsed token or null.</returns>
-        private JsonWebToken ReadToken(string logoutToken)
+        private JsonWebToken? ReadToken(string logoutToken)
         {
             if (!_handler.CanReadToken(logoutToken))
             {
@@ -193,22 +199,21 @@ namespace AnointedAutomation.SSO.Owin
                 {
                     return AnointedLogoutValidationResult.Failure("a logout token must not carry a nonce");
                 }
-                string jti = GetString(payload, "jti");
+                string? jti = GetString(payload, "jti");
                 if (jti == null)
                 {
                     return AnointedLogoutValidationResult.Failure("jti is missing");
                 }
-                string sub = GetString(payload, "sub");
-                string sid = GetString(payload, "sid");
+                string? sub = GetString(payload, "sub");
+                string? sid = GetString(payload, "sid");
                 if (sub == null && sid == null)
                 {
                     return AnointedLogoutValidationResult.Failure("neither sub nor sid is present");
                 }
-                return AnointedLogoutValidationResult.Success(new AnointedLogout
+                return AnointedLogoutValidationResult.Success(new AnointedLogout(jti)
                 {
                     Sub = sub,
                     Sid = sid,
-                    Jti = jti,
                     ExpiresAt = DateTimeOffset.FromUnixTimeSeconds(exp),
                 });
             }
@@ -242,13 +247,13 @@ namespace AnointedAutomation.SSO.Owin
         /// <param name="payload">The token payload.</param>
         /// <param name="name">The exact claim name.</param>
         /// <returns>The value, or null when absent, empty or not a string.</returns>
-        private static string GetString(JsonElement payload, string name)
+        private static string? GetString(JsonElement payload, string name)
         {
             if (!payload.TryGetProperty(name, out JsonElement element) || element.ValueKind != JsonValueKind.String)
             {
                 return null;
             }
-            string value = element.GetString();
+            string? value = element.GetString();
             if (string.IsNullOrEmpty(value))
             {
                 return null;

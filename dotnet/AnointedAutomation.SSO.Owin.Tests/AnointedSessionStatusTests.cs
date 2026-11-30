@@ -53,8 +53,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
         /// <param name="request">The request.</param>
         /// <param name="body">The request body.</param>
         /// <returns>The response.</returns>
-        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string body)
+        private Task<HttpResponseMessage> Respond(HttpRequestMessage request, string? body)
         {
+            Assert.NotNull(request.RequestUri);
             if (request.RequestUri.AbsolutePath.EndsWith(TokenPath, StringComparison.Ordinal))
             {
                 _exchanges++;
@@ -93,7 +94,9 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Equal("active", check.Reason);
             Assert.False(check.ShouldEndSession);
             HttpRequestMessage status = _http.Requests[1];
+            Assert.NotNull(status.RequestUri);
             Assert.Equal("https://api.test/api/session-status?userId=user%201&grant=true", status.RequestUri.AbsoluteUri);
+            Assert.NotNull(status.Headers.Authorization);
             Assert.Equal("Bearer", status.Headers.Authorization.Scheme);
             Assert.Equal("tok-1", status.Headers.Authorization.Parameter);
         }
@@ -103,12 +106,16 @@ namespace AnointedAutomation.SSO.Owin.Tests
         {
             await Create().CheckAsync("u1", false, CancellationToken.None);
             Assert.Equal(HttpMethod.Post, _http.Requests[0].Method);
-            using (JsonDocument body = JsonDocument.Parse(_http.Bodies[0]))
+            string? exchangeBody = _http.Bodies[0];
+            Assert.NotNull(exchangeBody);
+            using (JsonDocument body = JsonDocument.Parse(exchangeBody))
             {
                 Assert.Equal("partner-key", body.RootElement.GetProperty("apiKey").GetString());
                 Assert.Equal("Test App", body.RootElement.GetProperty("name").GetString());
             }
-            Assert.EndsWith("grant=false", _http.Requests[1].RequestUri.Query, StringComparison.Ordinal);
+            Uri? statusUri = _http.Requests[1].RequestUri;
+            Assert.NotNull(statusUri);
+            Assert.EndsWith("grant=false", statusUri.Query, StringComparison.Ordinal);
         }
 
         [Theory]
@@ -237,6 +244,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
             Assert.Equal(AnointedSessionOutcome.Ended, check.Outcome);
             Assert.Equal(2, _exchanges);
             Assert.Equal(2, _http.Count(StatusPath));
+            Assert.NotNull(_http.Requests[3].Headers.Authorization);
             Assert.Equal("tok-2", _http.Requests[3].Headers.Authorization.Parameter);
         }
 
@@ -341,7 +349,7 @@ namespace AnointedAutomation.SSO.Owin.Tests
         [InlineData("", "App")]
         [InlineData("key", null)]
         [InlineData("key", " ")]
-        public void Create_MissingRequired_Throws(string apiKey, string appName)
+        public void Create_MissingRequired_Throws(string? apiKey, string? appName)
         {
             AnointedSessionStatusOptions options = new AnointedSessionStatusOptions { ApiKey = apiKey, AppName = appName };
             Assert.Throws<InvalidOperationException>(() => AnointedSessionStatusClient.Create(options));
