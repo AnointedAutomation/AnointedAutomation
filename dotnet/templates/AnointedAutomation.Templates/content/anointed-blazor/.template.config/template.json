@@ -1,0 +1,37 @@
+{
+  "$schema": "http://json.schemastore.org/template",
+  "author": "Anointed Automation Corporation",
+  "classifications": [ "Web", "Blazor", "Sign in with Anointed Automation", "SSO", "OpenID Connect" ],
+  "identity": "AnointedAutomation.Templates.AnointedBlazorApp",
+  "name": "Sign in with Anointed Automation (Blazor Web App)",
+  "description": "ASP.NET Core Blazor Web App (interactive server) wired to AnointedAutomation.SSO and AnointedAutomation.SSO.UI. Cookie session, client id and secret read from user-secrets.",
+  "shortName": "anointed-blazor",
+  "tags": {
+    "language": "C#",
+    "type": "project"
+  },
+  "sourceName": "AnointedBlazorApp",
+  "preferNameDirectory": true,
+  "symbols": {
+    "UserSecretsId": {
+      "type": "generated",
+      "generator": "guid",
+      "parameters": { "defaultFormat": "d" },
+      "replaces": "7d1c3f0a-5b2e-4c9a-9f3e-a11ce0a0b002"
+    }
+  },
+  "primaryOutputs": [
+    { "path": "AnointedBlazorApp.csproj" }
+  ],
+  "postActions": [
+    {
+      "id": "user-secrets-instructions",
+      "description": "Set the Anointed client id and secret in user-secrets before the first run (the app refuses to start without them).",
+      "actionId": "AC1156F7-BB77-4DB8-B28F-24EEBCCA1E5C",
+      "continueOnError": true,
+      "manualInstructions": [
+        { "text": "cd into the new app, then run: dotnet user-secrets set \"Anointed:ClientId\" \"aa_<your key id>\" and dotnet user-secrets set \"Anointed:ClientSecret\" \"<your client secret>\"" }
+      ]
+    }
+  ]
+}
