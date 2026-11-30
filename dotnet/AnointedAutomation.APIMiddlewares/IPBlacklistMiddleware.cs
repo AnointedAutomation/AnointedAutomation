@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2024. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me on 2024-10-13 01:57:25 Jesus is King ✝️
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
+using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Optimization.Logging;
@@ -94,6 +95,18 @@ namespace AnointedAutomation.APIMiddleware
 
             if (IPBlacklist.IsIPBlocked(clientIP))
             {
+                string? trustedCaller = await TrustedCallerResolver.ResolveFromServicesAsync(context, clientIP, "IPBlacklist");
+                if (trustedCaller != null)
+                {
+                    // Owner ruling: a request that authenticated successfully is never banned, so its ban is not enforced.
+                    if (TrustedCallerResolver.FirstIpBlacklistBypass(context))
+                    {
+                        AddLog(LogMessage.Warning(
+                            "IPBlacklist: ban on " + clientIP + " (" + IPBlacklist.GetBlockReason(clientIP) + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
+                    }
+                    await _next(context);
+                    return;
+                }
                 context.Items[SelfProducedForbiddenKey] = true;
                 context.Response.StatusCode = StatusCodes.Status403Forbidden;
                 AddLog(LogMessage.Message($"{clientIP} is blocked.")); // Example log addition

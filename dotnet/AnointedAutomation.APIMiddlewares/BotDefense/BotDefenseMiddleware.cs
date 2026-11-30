@@ -17,7 +17,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
     /// <summary>
     /// Opt-in bot defense: temporary bans, honeypot routes, User-Agent rules with reverse-DNS verified good
     /// crawlers, and per-IP / per-route rate limits. Every block is logged at Warning with the IP, rule and path.
-    /// Order: exempt paths, verified crawlers, ban check, honeypot routes, User-Agent rules, rate limits.
+    /// Order: exempt paths, verified crawlers, ban check, honeypot routes, User-Agent rules, rate limits. The optional
+    /// <see cref="BotDefenseOptions.TrustedCaller"/> hook runs before a ban is enforced or a honeypot hit bans: a trusted caller is never banned.
     /// </summary>
     public class BotDefenseMiddleware
     {
@@ -165,6 +166,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
             if (honeypotPath)
             {
+                string? trustedCaller = await TrustedCallerResolver.ResolveAsync(_options.TrustedCaller, context, ip, "BotDefense");
+                if (trustedCaller != null)
+                {
+                    // Owner ruling: a request that authenticated successfully is never banned, whatever path it asked for.
+                    context.Response.StatusCode = StatusCodes.Status404NotFound;
+                    IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                        "BotDefense: trusted caller " + trustedCaller + " from " + (ip == null ? "(no client address)" : ip) + " hit a honeypot path "
+                        + APIUtility.DescribeRequest(context) + "; answered 404, IP NOT banned."));
+                    return;
+                }
                 if (client != null && _neverBan.Contains(client))
                 {
                     // A CDN edge or private address seen as the client is not the visitor: banning it would lock out everyone behind it.
@@ -326,6 +337,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             }
             if (ban == null)
             {
+                return false;
+            }
+            string? trustedCaller = await TrustedCallerResolver.ResolveAsync(_options.TrustedCaller, context, ip, "BotDefense");
+            if (trustedCaller != null)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                    "BotDefense: ban on " + ip + " (" + ban.Reason + ") NOT enforced for trusted caller " + trustedCaller + " " + APIUtility.DescribeRequest(context) + "."));
                 return false;
             }
             if (ban.Category == BanCategory.SecretsHoneypot && _options.HoneypotPaths.ZipBombOneIn > 0
