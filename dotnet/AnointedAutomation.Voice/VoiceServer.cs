@@ -165,15 +165,17 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        private async Task HandleSocketAsync(Socket socket)
+        internal async Task HandleSocketAsync(Socket socket)
         {
             long connectionId = Interlocked.Increment(ref _nextConnectionId);
-            EndPoint? remote = socket.RemoteEndPoint;
+            IPEndPoint? remote = socket.RemoteEndPoint as IPEndPoint;
             if (remote == null)
             {
-                throw new InvalidOperationException("The accepted voice socket has no remote endpoint.");
+                LogMessage.Warning("Voice connection refused: no remote endpoint", ("connectionId", connectionId));
+                socket.Dispose();
+                return;
             }
-            IPAddress address = ((IPEndPoint)remote).Address;
+            IPAddress address = remote.Address;
             int open = Interlocked.Increment(ref _open);
             int fromAddress = _perAddress.AddOrUpdate(address, 1, (key, value) => value + 1);
             Metrics.ConnectionOpened();
