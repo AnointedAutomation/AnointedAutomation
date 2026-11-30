@@ -534,10 +534,10 @@ public sealed class KStemmer
 
   private sealed class DictEntry {
     public readonly bool exception;
-    public readonly string? root;
+    public readonly string? Root;
 
     public DictEntry(string? root, bool isException) {
-      this.root = root;
+      this.Root = root;
       this.exception = isException;
     }
   }
@@ -1710,8 +1710,8 @@ public sealed class KStemmer
     // cache if it's in there.
     DictEntry? entry = DictGet(new ReadOnlySpan<char>(term, 0, len));
     if (entry is not null) {
-      if (entry.root is not null) {
-        result = entry.root;
+      if (entry.Root is not null) {
+        result = entry.Root;
         return true;
       }
       return false;
@@ -1793,7 +1793,7 @@ public sealed class KStemmer
      */
     entry = matchedEntry;
     if (entry is not null) {
-      result = entry.root; // may be null, which means that "word" is the stem
+      result = entry.Root; // may be null, which means that "word" is the stem
     }
 
     /*

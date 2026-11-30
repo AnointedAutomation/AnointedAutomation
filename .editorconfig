@@ -1,12 +1,39 @@
 root = true
 
 [*.cs]
-# Member casing is intentional and is NOT enforced. Public members are sometimes
-# lowercase/camelCase on purpose so they match the JSON and BSON wire contracts.
-# Renaming them would change serialized field names and break clients, so the
-# naming-style analyzer is turned off here even if code-style enforcement is
-# enabled later (EnforceCodeStyleInBuild).
-dotnet_diagnostic.IDE1006.severity = none
+# Naming (IDE1006), owner rule 2026-11-30: our own types follow the Anointed hybrid casing; only a type that
+# mirrors a third-party API keeps that API's names, and it does so through [JsonProperty] / [BsonElement] on a
+# PascalCase C# member, so the wire name never depends on the C# name.
+#
+# The hybrid rule for properties and fields (value type members camelCase, reference type members PascalCase;
+# Serialization.Naming.NamingRules.ToHybrid) depends on the member's TYPE, which an editorconfig naming rule cannot
+# see, so no property or field rule is declared here. These rules cover everything the C# name alone decides:
+# types, interfaces, methods, local functions and events. Declaring any rule here also replaces the Roslyn built-in
+# default "non-field members are PascalCase", which would wrongly flag the camelCase value type members that the
+# hybrid casing requires (success, statusCode, createdDate).
+dotnet_diagnostic.IDE1006.severity = warning
+
+dotnet_naming_style.pascal_case_style.capitalization = pascal_case
+dotnet_naming_style.interface_style.capitalization = pascal_case
+dotnet_naming_style.interface_style.required_prefix = I
+
+dotnet_naming_symbols.interface_symbols.applicable_kinds = interface
+dotnet_naming_symbols.interface_symbols.applicable_accessibilities = *
+dotnet_naming_rule.interfaces_start_with_i.symbols = interface_symbols
+dotnet_naming_rule.interfaces_start_with_i.style = interface_style
+dotnet_naming_rule.interfaces_start_with_i.severity = warning
+
+dotnet_naming_symbols.type_symbols.applicable_kinds = class, struct, enum, delegate
+dotnet_naming_symbols.type_symbols.applicable_accessibilities = *
+dotnet_naming_rule.types_are_pascal_case.symbols = type_symbols
+dotnet_naming_rule.types_are_pascal_case.style = pascal_case_style
+dotnet_naming_rule.types_are_pascal_case.severity = warning
+
+dotnet_naming_symbols.callable_symbols.applicable_kinds = method, local_function, event
+dotnet_naming_symbols.callable_symbols.applicable_accessibilities = *
+dotnet_naming_rule.methods_and_events_are_pascal_case.symbols = callable_symbols
+dotnet_naming_rule.methods_and_events_are_pascal_case.style = pascal_case_style
+dotnet_naming_rule.methods_and_events_are_pascal_case.severity = warning
 
 # File header standard (owner directive 2026-09-30). Every source file starts with this line.
 # Severity is warning (IDE0073): the header is the single template line followed by a blank line; any other leading comment goes below that blank line.
