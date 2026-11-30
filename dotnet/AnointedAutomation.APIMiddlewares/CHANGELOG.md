@@ -1,5 +1,9 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 3.1.0
+
+- `BotDefenseOptions.TrustedCaller` (optional, code only): `Func<HttpContext, Task<string?>>` returning the id of a caller that authenticated successfully, or null. It runs before an existing ban is enforced and before a honeypot hit bans. A trusted caller is never banned: an existing ban is not enforced (Warning log with the caller id and IP), and a honeypot hit answers `404` with no ban and no zip bomb. A hook that throws is logged at Error and the caller is treated as untrusted (fail closed); a blank id is untrusted. The hook only runs on requests that would be blocked or banned. With no hook set, behaviour is unchanged.
+
 ## 3.0.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
