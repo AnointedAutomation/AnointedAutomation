@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using AnointedAutomation.Objects.Billing;
 using Xunit;
 
@@ -62,6 +63,24 @@ namespace AnointedAutomation.Objects.Tests
         public void RequireCurrencyCode_ReturnsValidCode()
         {
             Assert.Equal("GBP", Product.RequireCurrencyCode("GBP", "c"));
+        }
+
+        [Fact]
+        public void GetTotalQuantitySold_SaleWithoutMenuItem_ThrowsNamingSales()
+        {
+            List<Product> products = new List<Product> { new Product("Shirt", 1m, "USD", 2m, "p1", 1) };
+            List<Sale> sales = new List<Sale> { new Sale() };
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => Product.GetTotalQuantitySold(products, sales));
+            Assert.Equal("sales", ex.ParamName);
+        }
+
+        [Fact]
+        public void GetTotalQuantitySold_ProductWithoutName_ThrowsNamingProducts()
+        {
+            List<Product> products = new List<Product> { new Product() };
+            List<Sale> sales = new List<Sale>();
+            ArgumentNullException ex = Assert.Throws<ArgumentNullException>(() => Product.GetTotalQuantitySold(products, sales));
+            Assert.Equal("products", ex.ParamName);
         }
     }
 }
