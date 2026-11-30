@@ -59,9 +59,9 @@ namespace AnointedAutomation.Voice.Tests
     /// <summary>The read-loop cancellation path: an expected close, never a fault, always cleaned up.</summary>
     public sealed class VoiceClientConnectionTests
     {
-        private static VoiceClientConnection NewConnection(StallingStream stream, VoiceServerOptions options, VoiceRegistry registry, out VoiceRoom room)
+        private static VoiceClientConnection NewConnection(StallingStream stream, VoiceServerOptions options, VoiceRegistry registry, string userId, string roomId, out VoiceRoom room)
         {
-            VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken("user-1", "room-1", 1, 2), stream, options, new VoiceMetrics());
+            VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken(userId, roomId, 1, 2), stream, options, new VoiceMetrics());
             VoiceCloseReason reject;
             room = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
             Assert.NotNull(room);
@@ -96,11 +96,14 @@ namespace AnointedAutomation.Voice.Tests
         [Fact]
         public async Task CloseFromOutside_EndsLoopCleanly_LogsOneWarningWithoutStack_AndLeavesRoom()
         {
+            // LogMessage.LogAdded is static and other test classes run in parallel, so each test uses ids no other test shares.
+            string userId = "user-" + Guid.NewGuid().ToString("N");
+            string roomId = "room-" + Guid.NewGuid().ToString("N");
             VoiceServerOptions options = new VoiceServerOptions();
             VoiceRegistry registry = new VoiceRegistry(options, new VoiceMetrics());
             StallingStream stream = new StallingStream(null);
             VoiceRoom room;
-            VoiceClientConnection connection = NewConnection(stream, options, registry, out room);
+            VoiceClientConnection connection = NewConnection(stream, options, registry, userId, roomId, out room);
 
             List<LogMessage> logs = await RunCollectingLogs(async () =>
             {
@@ -113,24 +116,24 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(VoiceCloseReason.Kicked, connection.CloseReason);
             Assert.True(stream.Disposed);
             Assert.Equal(0, room.MemberCount);
-            List<LogMessage> ended = logs.FindAll(l => l.message != null && l.message.Contains("Voice read loop ended"));
+            List<LogMessage> ended = logs.FindAll(l => l.message != null && l.message.Contains("Voice read loop ended") && l.properties != null && l.properties.Contains(userId) && l.properties.Contains(roomId));
             Assert.Single(ended);
             Assert.Equal(MessageType.Warning, ended[0].messageType);
             Assert.Null(ended[0].exceptionType);
             Assert.DoesNotContain("OperationCanceledException", ended[0].message);
-            Assert.Contains("user-1", ended[0].properties);
-            Assert.Contains("room-1", ended[0].properties);
         }
 
         [Fact]
         public async Task IdleTimeout_ClosesWithIdleReason_AndLeavesRoom()
         {
+            string userId = "user-" + Guid.NewGuid().ToString("N");
+            string roomId = "room-" + Guid.NewGuid().ToString("N");
             VoiceServerOptions options = new VoiceServerOptions();
             options.IdleTimeout = TimeSpan.FromMilliseconds(100);
             VoiceRegistry registry = new VoiceRegistry(options, new VoiceMetrics());
             StallingStream stream = new StallingStream(null);
             VoiceRoom room;
-            VoiceClientConnection connection = NewConnection(stream, options, registry, out room);
+            VoiceClientConnection connection = NewConnection(stream, options, registry, userId, roomId, out room);
 
             await connection.RunAsync(room, registry).WaitAsync(TimeSpan.FromSeconds(5));
 
@@ -142,11 +145,13 @@ namespace AnointedAutomation.Voice.Tests
         [Fact]
         public async Task UnexpectedReadFailure_StillDisposesStream_AndLeavesRoom()
         {
+            string userId = "user-" + Guid.NewGuid().ToString("N");
+            string roomId = "room-" + Guid.NewGuid().ToString("N");
             VoiceServerOptions options = new VoiceServerOptions();
             VoiceRegistry registry = new VoiceRegistry(options, new VoiceMetrics());
             StallingStream stream = new StallingStream(new InvalidOperationException("boom"));
             VoiceRoom room;
-            VoiceClientConnection connection = NewConnection(stream, options, registry, out room);
+            VoiceClientConnection connection = NewConnection(stream, options, registry, userId, roomId, out room);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() => connection.RunAsync(room, registry).WaitAsync(TimeSpan.FromSeconds(5)));
 
