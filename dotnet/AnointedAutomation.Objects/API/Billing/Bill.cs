@@ -39,10 +39,10 @@ namespace AnointedAutomation.Objects.Billing
             this.Subscriptions = subscriptions ?? new List<Subscription>();
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the unique identifier for the billing record (user ID).
         /// </summary>
+        [DataMember]
         public string? _id { get; set; }
 
         /// <summary>
@@ -54,10 +54,10 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the list of order IDs associated with this billing record.
         /// </summary>
+        [DataMember]
         public List<string>? Orders
         {
             get; set;

@@ -7,10 +7,10 @@ using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Account
 {
-    [System.Serializable]
     /// <summary>
     /// Represents a user account with authentication and profile information.
     /// </summary>
+    [System.Serializable]
     public class User
     {
         /// <summary>
@@ -258,22 +258,22 @@ namespace AnointedAutomation.Objects.Account
         [DataMember]
         public System.DateTime banned { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the reason for the ban (null if not banned).
         /// </summary>
+        [DataMember]
         public string? BannedReason { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the list of user IDs this user has blocked.
         /// </summary>
+        [DataMember]
         public List<string>? BlockedUsers { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the date when the user account was created.
         /// </summary>
+        [DataMember]
         public System.DateTime createdDate { get; set; }
 
         /// <summary>
@@ -292,46 +292,46 @@ namespace AnointedAutomation.Objects.Account
         [DataMember]
         public List<UserEmail>? Emails { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether the user's email has been confirmed.
         /// </summary>
+        [DataMember]
         public bool emailConfirmed { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the unique 6-character friend ID for social features.
         /// </summary>
+        [DataMember]
         public string? FriendId { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the list of friend IDs this user has added.
         /// </summary>
+        [DataMember]
         public List<string>? Friends { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the friend IDs of users who sent this user a friend request that is not yet accepted or declined.
         /// </summary>
+        [DataMember]
         public List<string>? PendingFriendRequests { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the list of IP addresses associated with this user's account.
         /// </summary>
+        [DataMember]
         public List<IPInfo>? IPAddresses { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets whether the user is currently banned.
         /// </summary>
+        [DataMember]
         public bool isBanned { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the date of the user's last activity.
         /// </summary>
+        [DataMember]
         public System.DateTime lastActiveDate { get; set; }
 
         /// <summary>
@@ -351,40 +351,40 @@ namespace AnointedAutomation.Objects.Account
         [DataMember]
         public string? Meta { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the user's password.
         /// </summary>
+        [DataMember]
         public string? Password { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the user's profile information.
         /// </summary>
+        [DataMember]
         public Profile? Profile { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the user's role in the system.
         /// </summary>
+        [DataMember]
         public string? Role { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the total time the user has spent online.
         /// </summary>
+        [DataMember]
         public System.TimeSpan timeOnline { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the user's authentication token.
         /// </summary>
+        [DataMember]
         public string? Token { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the expiration date of the authentication token.
         /// </summary>
+        [DataMember]
         public System.DateTime tokenExpiration { get; set; }
 
         /// <summary>
@@ -393,10 +393,10 @@ namespace AnointedAutomation.Objects.Account
         [DataMember]
         public string? UserId { get; set; }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the user's display name.
         /// </summary>
+        [DataMember]
         public string? Username { get; set; }
 
         /// <summary>

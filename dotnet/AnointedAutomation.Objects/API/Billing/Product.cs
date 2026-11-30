@@ -7,10 +7,10 @@ using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Billing
 {
-    [System.Serializable]
     /// <summary>
     /// Represents a product with pricing and sales information.
     /// </summary>
+    [System.Serializable]
     public class Product
     {
         /// <summary>
@@ -84,22 +84,19 @@ namespace AnointedAutomation.Objects.Billing
         }
 
         // </summary>
-        [DataMember]
         /// <summary>
         /// Gets or sets the currency code for the product's pricing.
         /// </summary>
+        [DataMember]
         public string? Currency
         {
             get; set;
         }
 
         /// <summary>
-        /// Amount of money the purchase costs
-        /// </summary>
-        [DataMember]
-        /// <summary>
         /// Gets or sets the name of the product.
         /// </summary>
+        [DataMember]
         public string? Name
         {
             get; set;
@@ -114,19 +111,19 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the unique identifier for the product.
         /// </summary>
+        [DataMember]
         public string? ProductId
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the quantity of this product that has been sold.
         /// </summary>
+        [DataMember]
         public int quantitySold
         {
             get; set;

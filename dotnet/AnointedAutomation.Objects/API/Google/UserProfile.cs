@@ -50,99 +50,99 @@ namespace AnointedAutomation.Objects.Google
             this.hd = hd;
         }
 
-        [JsonProperty("id")]
         /// <summary>
         /// Gets or sets the user's Google ID.
         /// </summary>
+        [JsonProperty("id")]
         public string? id
         {
             get; set;
         }
 
-        [JsonProperty("email")]
         /// <summary>
         /// Gets or sets the user's email address.
         /// </summary>
+        [JsonProperty("email")]
         public string? email
         {
             get; set;
         }
 
-        [JsonProperty("verified_email")]
         /// <summary>
         /// Gets or sets a value indicating whether the user's email is verified.
         /// </summary>
+        [JsonProperty("verified_email")]
         public bool verifiedEmail
         {
             get; set;
         }
 
-        [JsonProperty("name")]
         /// <summary>
         /// Gets or sets the user's full name.
         /// </summary>
+        [JsonProperty("name")]
         public string? name
         {
             get; set;
         }
 
-        [JsonProperty("given_name")]
         /// <summary>
         /// Gets or sets the user's given (first) name.
         /// </summary>
+        [JsonProperty("given_name")]
         public string? givenName
         {
             get; set;
         }
 
-        [JsonProperty("family_name")]
         /// <summary>
         /// Gets or sets the user's family (last) name.
         /// </summary>
+        [JsonProperty("family_name")]
         public string? familyName
         {
             get; set;
         }
 
-        [JsonProperty("link")]
         /// <summary>
         /// Gets or sets the URL to the user's Google profile.
         /// </summary>
+        [JsonProperty("link")]
         public string? link
         {
             get; set;
         }
 
-        [JsonProperty("picture")]
         /// <summary>
         /// Gets or sets the URL to the user's profile picture.
         /// </summary>
+        [JsonProperty("picture")]
         public string? picture
         {
             get; set;
         }
 
-        [JsonProperty("gender")]
         /// <summary>
         /// Gets or sets the user's gender.
         /// </summary>
+        [JsonProperty("gender")]
         public string? gender
         {
             get; set;
         }
 
-        [JsonProperty("locale")]
         /// <summary>
         /// Gets or sets the user's locale preference.
         /// </summary>
+        [JsonProperty("locale")]
         public string? locale
         {
             get; set;
         }
-        [JsonProperty("hd")]
         /// <summary>
         /// Gets or sets the hosted domain for G Suite users.
         /// </summary>
+        [JsonProperty("hd")]
         public string? hd { get; set; }
     }
 }

@@ -8,11 +8,11 @@ using AnointedAutomation.Enums;
 
 namespace AnointedAutomation.Objects.Billing
 {
-    [System.Serializable]
     /// <summary>
     /// Represents a purchase transaction with billing, shipping, and payment details.
     /// Includes status history tracking for audit purposes.
     /// </summary>
+    [System.Serializable]
     public class Purchase
     {
         /// <summary>
@@ -26,29 +26,6 @@ namespace AnointedAutomation.Objects.Billing
             this.OrderStatus = TransactionStatus.Pending;
         }
 
-        /// <summary>
-        /// Purchase Constructor
-        /// </summary>
-        /// <param name="billing">!nullable</param>
-        /// <param name="shipping">
-        /// if null will assign billing addy : For all intents and purposes this is the recipient
-        /// </param>
-        /// <param name="company">
-        /// !nullable | This is the company the client has purchased from
-        /// </param>
-        /// <param name="discount"></param>
-        /// <param name="discountPerc"></param>
-        /// <param name="donation"></param>
-        /// <param name="isRefund"></param>
-        /// <param name="item">!nullable</param>
-        /// <param name="purchaser">!nullable</param>
-        /// <param name="paymentType"></param>
-        /// <param name="taxAmount"></param>
-        /// <param name="taxLocation"></param>
-        /// <param name="taxPercentage"></param>
-        /// <param name="time">if null will assign now</param>
-        /// <param name="tip"></param>
-        /// <param name="total"></param>
         /// <summary>
         /// Initializes a new instance of the <see cref="Purchase"/> class with specified properties.
         /// </summary>
@@ -105,10 +82,10 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the company from which the purchase was made.
         /// </summary>
+        [DataMember]
         public string? Company
         {
             get; set;
@@ -138,19 +115,19 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether this purchase is a gift.
         /// </summary>
+        [DataMember]
         public bool isGift
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets a value indicating whether this purchase is a refund.
         /// </summary>
+        [DataMember]
         public bool isRefund
         {
             get; set;
@@ -165,19 +142,19 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the type of payment used for the purchase.
         /// </summary>
+        [DataMember]
         public PaymentType paymentType
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the contact information of the purchaser.
         /// </summary>
+        [DataMember]
         public Contact? Purchaser
         {
             get; set;
@@ -234,28 +211,28 @@ namespace AnointedAutomation.Objects.Billing
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the unique identifier for this transaction.
         /// </summary>
+        [DataMember]
         public string TransactionId
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the current order status.
         /// </summary>
+        [DataMember]
         public TransactionStatus OrderStatus
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the status change history for audit purposes.
         /// </summary>
+        [DataMember]
         public List<StatusHistoryEntry>? StatusHistory
         {
             get; set;

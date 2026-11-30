@@ -35,28 +35,28 @@ namespace AnointedAutomation.Objects.Account
             this.timeOnline = default;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the date of first login from this IP.
         /// </summary>
+        [DataMember]
         public System.DateTime firstLogin
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the IP address.
         /// </summary>
+        [DataMember]
         public string? IpAddress
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the date of last login from this IP.
         /// </summary>
+        [DataMember]
         public System.DateTime lastLogin
         {
             get; set;
@@ -71,10 +71,10 @@ namespace AnointedAutomation.Objects.Account
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the total time spent online from this IP.
         /// </summary>
+        [DataMember]
         public System.TimeSpan timeOnline
         {
             get; set;

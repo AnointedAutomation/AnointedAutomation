@@ -6,10 +6,10 @@ using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Billing
 {
-    [System.Serializable]
     /// <summary>
     /// Represents contact information for a person including name and contact details.
     /// </summary>
+    [System.Serializable]
     public class Contact
     {
         /// <summary>
@@ -19,13 +19,6 @@ namespace AnointedAutomation.Objects.Billing
         {
         }
 
-        /// <summary>
-        /// Construct their name
-        /// </summary>
-        /// <param name="firstName">!nullable</param>
-        /// <param name="lastName">!nullable</param>
-        /// <param name="middleName"></param>
-        /// <param name="number"></param>
         /// <summary>
         /// Initializes a new instance of the <see cref="Contact"/> class with specified properties.
         /// </summary>
@@ -43,37 +36,37 @@ namespace AnointedAutomation.Objects.Billing
             this.number = number;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's date of birth.
         /// </summary>
+        [DataMember]
         public System.DateTime dob
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's first name.
         /// </summary>
+        [DataMember]
         public string? FirstName
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's last name.
         /// </summary>
+        [DataMember]
         public string? LastName
         {
             get; set;
         }
 
-        [DataMember]
         /// <summary>
         /// Gets or sets the person's middle name.
         /// </summary>
+        [DataMember]
         public string? MiddleName
         {
             get; set;
