@@ -9,9 +9,9 @@ namespace ConventionProbe
 {
     public class Sample
     {
-        public string URLValue { get; set; }
+        public string? URLValue { get; set; }
         public int IDNumber { get; set; }
-        public string LineItems { get; set; }
+        public string? LineItems { get; set; }
         public int? Address1 { get; set; }
     }
 

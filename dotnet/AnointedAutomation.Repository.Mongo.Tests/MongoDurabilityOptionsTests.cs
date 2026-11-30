@@ -188,7 +188,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             Rig rig = Build(Standalone());
             MongoHelper helper = Helper(rig, new MongoHelper(new MongoDurabilityOptions(MongoWriteConcernMode.Default, null, MongoTransactionMode.Auto)));
-            IClientSessionHandle seen = new Mock<IClientSessionHandle>().Object;
+            IClientSessionHandle? seen = new Mock<IClientSessionHandle>().Object;
 
             int result = await helper.RunInTransactionAsync(session =>
             {
@@ -231,7 +231,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             rig.Db.SetupGet(d => d.Client).Returns(client.Object);
             MongoHelper helper = Helper(rig, new MongoHelper(new MongoDurabilityOptions(MongoWriteConcernMode.Default, null, MongoTransactionMode.Required)));
 
-            IClientSessionHandle seen = null;
+            IClientSessionHandle? seen = null;
             int result = await helper.RunInTransactionAsync(s =>
             {
                 seen = s;
@@ -247,7 +247,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task Transaction_UsesStrictestPolicyWriteConcern()
         {
             Rig rig = Build(ReplicaSet());
-            TransactionOptions captured = null;
+            TransactionOptions? captured = null;
             Mock<IClientSessionHandle> session = new Mock<IClientSessionHandle>();
             session.Setup(s => s.WithTransactionAsync(It.IsAny<Func<IClientSessionHandle, CancellationToken, Task<int>>>(), It.IsAny<TransactionOptions>(), It.IsAny<CancellationToken>()))
                 .Returns((Func<IClientSessionHandle, CancellationToken, Task<int>> cb, TransactionOptions o, CancellationToken ct) =>
@@ -278,7 +278,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             rig.Db.SetupGet(d => d.Settings).Returns(new MongoDatabaseSettings { WriteConcern = WriteConcern.Acknowledged.With(wTimeout: TimeSpan.FromSeconds(5)) });
             MongoHelper helper = Helper(rig, new MongoHelper(new MongoDurabilityOptions(MongoWriteConcernMode.Majority, true, MongoTransactionMode.Required)));
 
-            TransactionOptions options = helper.BuildTransactionOptions();
+            TransactionOptions? options = helper.BuildTransactionOptions();
+            Assert.NotNull(options);
 
             Assert.Equal(WriteConcern.WMode.Majority, options.WriteConcern.W);
             Assert.True(options.WriteConcern.Journal);
@@ -293,7 +294,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(helper.BuildTransactionOptions());
 
             MongoHelper w1 = Helper(rig, new MongoHelper(new MongoDurabilityOptions(MongoWriteConcernMode.W1, false, MongoTransactionMode.Required)));
-            TransactionOptions options = w1.BuildTransactionOptions();
+            TransactionOptions? options = w1.BuildTransactionOptions();
+            Assert.NotNull(options);
             Assert.Equal(new WriteConcern.WCount(1), options.WriteConcern.W);
             Assert.False(options.WriteConcern.Journal);
             Assert.Null(options.ReadConcern);
@@ -327,8 +329,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new MongoDurabilityOptions((MongoWriteConcernMode)99, null, MongoTransactionMode.Off));
             Assert.Throws<ArgumentOutOfRangeException>(() => new MongoDurabilityOptions(MongoWriteConcernMode.W1, null, (MongoTransactionMode)99));
             Assert.Throws<ArgumentException>(() => baseOptions.ForCollections(new[] { " " }, MongoDurabilityPolicy.MoneyWrites));
-            Assert.Throws<ArgumentNullException>(() => new MongoReadOptions(null));
-            Assert.Throws<ArgumentNullException>(() => new MongoHelper((MongoDurabilityOptions)null));
+            Assert.Throws<ArgumentNullException>(() => new MongoReadOptions(NullArgument.Of<ReadPreference>()));
+            Assert.Throws<ArgumentNullException>(() => new MongoHelper(NullArgument.Of<MongoDurabilityOptions>()));
         }
 
         [Fact]

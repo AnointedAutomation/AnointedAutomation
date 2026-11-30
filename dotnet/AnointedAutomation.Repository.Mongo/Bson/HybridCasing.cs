@@ -43,9 +43,9 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// </param>
         public static void Register(
             string namespacePrefix,
-            IEnumerable<string> denyList,
-            Action registerClassMaps,
-            IEnumerable<Assembly> toleranceAssemblies,
+            IEnumerable<string>? denyList,
+            Action? registerClassMaps,
+            IEnumerable<Assembly>? toleranceAssemblies,
             bool ignoreExtraElements = false)
         {
             if (namespacePrefix == null)
@@ -71,7 +71,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>The type filter <see cref="Register"/> uses: namespace starts with the prefix and simple name not denied.</summary>
-        public static Func<Type, bool> BuildFilter(string namespacePrefix, IEnumerable<string> denyList)
+        public static Func<Type, bool> BuildFilter(string namespacePrefix, IEnumerable<string>? denyList)
         {
             if (namespacePrefix == null)
             {

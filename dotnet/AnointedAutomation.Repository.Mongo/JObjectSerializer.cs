@@ -11,7 +11,7 @@ namespace AnointedAutomation.Repository.Mongo
     /// Custom serializer for converting between JObject and BSON format.
     /// This serializer enables seamless storage and retrieval of Newtonsoft.Json JObjects in MongoDB.
     /// </summary>
-    public class JObjectSerializer : SerializerBase<JObject>
+    public class JObjectSerializer : SerializerBase<JObject?>
     {
         /// <summary>
         /// Deserializes a BSON value into a JObject.
@@ -19,7 +19,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="context">The deserialization context.</param>
         /// <param name="args">The deserialization arguments.</param>
         /// <returns>A JObject instance, or null if the BSON value is null.</returns>
-        public override JObject Deserialize(BsonDeserializationContext context, BsonDeserializationArgs args)
+        public override JObject? Deserialize(BsonDeserializationContext context, BsonDeserializationArgs args)
         {
             BsonType bsonType = context.Reader.GetCurrentBsonType();
             if (bsonType == BsonType.Null)
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="context">The serialization context.</param>
         /// <param name="args">The serialization arguments.</param>
         /// <param name="value">The JObject to serialize.</param>
-        public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, JObject value)
+        public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, JObject? value)
         {
             if (value == null)
             {

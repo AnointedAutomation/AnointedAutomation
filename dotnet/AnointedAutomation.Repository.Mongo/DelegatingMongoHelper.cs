@@ -30,7 +30,7 @@ namespace AnointedAutomation.Repository.Mongo
             set => throw new InvalidOperationException(NeverSetMessage);
         }
 
-        public virtual string dbName
+        public virtual string? dbName
         {
             get => Current().dbName;
             set => throw new InvalidOperationException(NeverSetMessage);
@@ -50,28 +50,28 @@ namespace AnointedAutomation.Repository.Mongo
         public virtual Task<List<string>> GetDocumentIdsPageAsync(string collectionName, int skip, int limit) => Current().GetDocumentIdsPageAsync(collectionName, skip, limit);
         public virtual Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().GetFilteredDocumentsAsync(collectionName, filter);
         public virtual Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document) => Current().ReplaceDocumentAsync(collectionName, filter, document);
-        public virtual List<string> TestConnection() => Current().TestConnection();
+        public virtual List<string>? TestConnection() => Current().TestConnection();
         public virtual Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition) => Current().UpdateDocumentAsync(collectionName, filter, updateDefinition);
-        public virtual Task<T> GetByIdAsync<T>(string collectionName, string id) => Current().GetByIdAsync<T>(collectionName, id);
-        public virtual Task<T> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().GetSingleAsync(collectionName, filter);
+        public virtual Task<T?> GetByIdAsync<T>(string collectionName, string id) => Current().GetByIdAsync<T>(collectionName, id);
+        public virtual Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().GetSingleAsync(collectionName, filter);
         public virtual Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().CountAsync(collectionName, filter);
         public virtual Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().ExistsAsync(collectionName, filter);
         /// <inheritdoc />
-        public virtual Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize) => Current().GetPageAsync(collectionName, filter, sort, page, pageSize);
+        public virtual Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize) => Current().GetPageAsync(collectionName, filter, sort, page, pageSize);
         /// <inheritdoc />
         public virtual Task<PaginatedResponse<string>> GetDocumentIdPageAsync(string collectionName, int page, int pageSize) => Current().GetDocumentIdPageAsync(collectionName, page, pageSize);
         /// <inheritdoc />
-        public virtual Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize, System.Threading.CancellationToken cancellationToken) => Current().GetPageAsync(collectionName, filter, sort, page, pageSize, cancellationToken);
+        public virtual Task<PaginatedResponse<T>> GetPageAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize, System.Threading.CancellationToken cancellationToken) => Current().GetPageAsync(collectionName, filter, sort, page, pageSize, cancellationToken);
         /// <inheritdoc />
         public virtual Task<PaginatedResponse<string>> GetDocumentIdPageAsync(string collectionName, int page, int pageSize, System.Threading.CancellationToken cancellationToken) => Current().GetDocumentIdPageAsync(collectionName, page, pageSize, cancellationToken);
-        public virtual Task<List<T>> GetPagedAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int skip, int limit) => Current().GetPagedAsync(collectionName, filter, sort, skip, limit);
+        public virtual Task<List<T>> GetPagedAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int skip, int limit) => Current().GetPagedAsync(collectionName, filter, sort, skip, limit);
         public virtual Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection) => Current().GetProjectedAsync(collectionName, filter, projection);
-        public virtual Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int limit) => Current().GetFilteredDocumentsAsync(collectionName, filter, sort, limit);
-        public virtual Task<T> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation) => Current().GetSingleAsync(collectionName, filter, collation);
-        public virtual Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T> sort, int limit, Collation collation) => Current().GetFilteredDocumentsAsync(collectionName, filter, sort, limit, collation);
+        public virtual Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit) => Current().GetFilteredDocumentsAsync(collectionName, filter, sort, limit);
+        public virtual Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation) => Current().GetSingleAsync(collectionName, filter, collation);
+        public virtual Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, Collation collation) => Current().GetFilteredDocumentsAsync(collectionName, filter, sort, limit, collation);
         public virtual Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation) => Current().CountAsync(collectionName, filter, collation);
         public virtual Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter, Collation collation) => Current().ExistsAsync(collectionName, filter, collation);
-        public virtual Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T> sort, int limit) => Current().GetProjectedAsync(collectionName, filter, projection, sort, limit);
+        public virtual Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit) => Current().GetProjectedAsync(collectionName, filter, projection, sort, limit);
         public virtual Task<BulkWriteSummary> BulkWriteAsync<T>(string collectionName, IEnumerable<WriteModel<T>> models, bool ordered = false) => Current().BulkWriteAsync(collectionName, models, ordered);
         public virtual Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline) => Current().AggregateAsync(collectionName, pipeline);
         public virtual Task<List<TField>> DistinctAsync<T, TField>(string collectionName, FieldDefinition<T, TField> field, FilterDefinition<T> filter) => Current().DistinctAsync(collectionName, field, filter);
@@ -79,12 +79,12 @@ namespace AnointedAutomation.Repository.Mongo
         public virtual Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update) => Current().UpdateManyAsync(collectionName, filter, update);
         public virtual Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update) => Current().UpsertAsync(collectionName, filter, update);
         public virtual Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().DeleteManyAsync(collectionName, filter);
-        public virtual Task<T> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, bool returnUpdated = true, bool upsert = false) => Current().FindOneAndUpdateAsync(collectionName, filter, update, returnUpdated, upsert);
-        public virtual Task<T> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().FindOneAndDeleteAsync(collectionName, filter);
+        public virtual Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, bool returnUpdated = true, bool upsert = false) => Current().FindOneAndUpdateAsync(collectionName, filter, update, returnUpdated, upsert);
+        public virtual Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter) => Current().FindOneAndDeleteAsync(collectionName, filter);
         public virtual Task<ReplaceOneResult> ReplaceByIdAsync<T>(string collectionName, string id, T document) => Current().ReplaceByIdAsync(collectionName, id, document);
         public virtual Task<UpdateResult> UpdateByIdAsync<T>(string collectionName, string id, UpdateDefinition<T> update) => Current().UpdateByIdAsync(collectionName, id, update);
         public virtual Task<DeleteResult> DeleteByIdAsync<T>(string collectionName, string id) => Current().DeleteByIdAsync<T>(collectionName, id);
-        public virtual Task<T> GetSingleAsync<T>(string collectionName, Expression<Func<T, bool>> predicate) => Current().GetSingleAsync(collectionName, predicate);
+        public virtual Task<T?> GetSingleAsync<T>(string collectionName, Expression<Func<T, bool>> predicate) => Current().GetSingleAsync(collectionName, predicate);
         public virtual Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, Expression<Func<T, bool>> predicate) => Current().GetFilteredDocumentsAsync(collectionName, predicate);
         public virtual Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, Expression<Func<T, bool>> predicate) => Current().DeleteDocumentAsync(collectionName, predicate);
         public virtual Task<long> CountAsync<T>(string collectionName, Expression<Func<T, bool>> predicate) => Current().CountAsync(collectionName, predicate);

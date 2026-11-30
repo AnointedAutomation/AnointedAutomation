@@ -81,7 +81,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private static MongoBulkWriteException<MongoTestDoc> BulkFailure(int batchSize, int failedIndex, int unprocessed = 0)
         {
             ConstructorInfo errorCtor = typeof(BulkWriteError).GetConstructors(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)[0];
-            object[] errorArgs = errorCtor.GetParameters().Select(p => p.ParameterType == typeof(int) && p.Name == "index" ? (object)failedIndex
+            object?[] errorArgs = errorCtor.GetParameters().Select(p => p.ParameterType == typeof(int) && p.Name == "index" ? (object)failedIndex
                 : p.ParameterType == typeof(int) ? 11000
                 : p.ParameterType == typeof(string) ? "duplicate key"
                 : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
@@ -181,14 +181,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task BulkWriteAsync_NullModels_Throws()
         {
             (MongoHelper helper, _) = Build();
-            await Assert.ThrowsAsync<ArgumentNullException>(() => helper.BulkWriteAsync<MongoTestDoc>("c", null));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => helper.BulkWriteAsync<MongoTestDoc>("c", NullArgument.Of<IEnumerable<WriteModel<MongoTestDoc>>>()));
         }
 
         [Fact]
         public async Task BulkWriteAsync_NullModelInList_Throws()
         {
             (MongoHelper helper, _) = Build();
-            await Assert.ThrowsAsync<ArgumentException>(() => helper.BulkWriteAsync("c", new List<WriteModel<MongoTestDoc>> { null }));
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.BulkWriteAsync("c", new List<WriteModel<MongoTestDoc>> { NullArgument.Of<WriteModel<MongoTestDoc>>() }));
         }
 
         [Fact]
@@ -203,7 +203,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [Fact]
         public void BulkWriteSummary_NullResult_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => BulkWriteSummary.Empty.Add<MongoTestDoc>(null));
+            Assert.Throws<ArgumentNullException>(() => BulkWriteSummary.Empty.Add<MongoTestDoc>(NullArgument.Of<BulkWriteResult<MongoTestDoc>>()));
         }
 
         [Theory]
@@ -231,14 +231,14 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             (MongoHelper helper, _) = Build();
             await Assert.ThrowsAsync<ArgumentNullException>(() =>
-                helper.GetProjectedAsync<MongoTestDoc, string>("c", Builders<MongoTestDoc>.Filter.Empty, null, null, 5));
+                helper.GetProjectedAsync<MongoTestDoc, string>("c", Builders<MongoTestDoc>.Filter.Empty, NullArgument.Of<ProjectionDefinition<MongoTestDoc, string>>(), null, 5));
         }
 
         [Fact]
         public async Task GetFilteredDocumentsAsync_Bounded_SendsLimitAndSort()
         {
             (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
-            FindOptions<MongoTestDoc, MongoTestDoc> seen = null;
+            FindOptions<MongoTestDoc, MongoTestDoc>? seen = null;
             Mock<IAsyncCursor<MongoTestDoc>> cursor = EmptyCursor<MongoTestDoc>();
             collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<MongoTestDoc>>(), It.IsAny<FindOptions<MongoTestDoc, MongoTestDoc>>(), It.IsAny<CancellationToken>()))
                 .Callback((FilterDefinition<MongoTestDoc> _, FindOptions<MongoTestDoc, MongoTestDoc> o, CancellationToken __) => seen = o)
@@ -255,7 +255,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         public async Task GetProjectedAsync_Bounded_SendsLimitAndProjection()
         {
             (MongoHelper helper, Mock<IMongoCollection<MongoTestDoc>> collection) = Build();
-            FindOptions<MongoTestDoc, string> seen = null;
+            FindOptions<MongoTestDoc, string>? seen = null;
             Mock<IAsyncCursor<string>> cursor = EmptyCursor<string>();
             collection.Setup(c => c.FindAsync(It.IsAny<FilterDefinition<MongoTestDoc>>(), It.IsAny<FindOptions<MongoTestDoc, string>>(), It.IsAny<CancellationToken>()))
                 .Callback((FilterDefinition<MongoTestDoc> _, FindOptions<MongoTestDoc, string> o, CancellationToken __) => seen = o)

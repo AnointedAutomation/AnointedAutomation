@@ -149,7 +149,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <returns>The combined update definition.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="update"/> is null.</exception>
         protected virtual UpdateDefinition<TDoc> StampUpdate(
-            UpdateDefinition<TDoc> update, DateTime now, string by, IReadOnlyList<string> fields)
+            UpdateDefinition<TDoc> update, DateTime now, string? by, IReadOnlyList<string>? fields)
         {
             if (update == null)
             {
@@ -167,7 +167,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="fields">The property names that changed.</param>
         /// <returns>The combined update definition.</returns>
         protected UpdateDefinition<TDoc> StampUpsert(
-            UpdateDefinition<TDoc> update, DateTime now, string by, IReadOnlyList<string> fields)
+            UpdateDefinition<TDoc> update, DateTime now, string? by, IReadOnlyList<string>? fields)
         {
             return Builders<TDoc>.Update.Combine(
                 StampUpdate(update, now, by, fields),
@@ -181,7 +181,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="now">The current UTC time.</param>
         /// <param name="by">Who made the change.</param>
         /// <param name="fields">The property names that changed.</param>
-        protected virtual void StampForReplace(TDoc document, DateTime now, string by, IReadOnlyList<string> fields)
+        protected virtual void StampForReplace(TDoc document, DateTime now, string? by, IReadOnlyList<string>? fields)
         {
             document.UpdatedAt = now;
         }
@@ -220,7 +220,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="by">Who made the change: a user id, "system", or a job name.</param>
         /// <param name="fields">The property names that changed.</param>
         /// <returns>The result of the update operation.</returns>
-        public Task<UpdateResult> UpdateByIdAsync(string id, UpdateDefinition<TDoc> update, string by, params string[] fields)
+        public Task<UpdateResult> UpdateByIdAsync(string id, UpdateDefinition<TDoc> update, string? by, params string[]? fields)
         {
             return Mongo.UpdateByIdAsync(CollectionName, id, StampUpdate(update, UtcNow, by, fields));
         }
@@ -234,7 +234,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="fields">The property names that changed.</param>
         /// <returns>The result of the upsert operation.</returns>
         public Task<UpdateResult> UpsertAsync(
-            Expression<Func<TDoc, bool>> filter, UpdateDefinition<TDoc> update, string by, params string[] fields)
+            Expression<Func<TDoc, bool>> filter, UpdateDefinition<TDoc> update, string? by, params string[]? fields)
         {
             return Mongo.UpsertAsync(CollectionName, Builders<TDoc>.Filter.Where(filter), StampUpsert(update, UtcNow, by, fields));
         }
@@ -248,7 +248,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="fields">The property names that changed.</param>
         /// <returns>The result of the replace operation.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is null.</exception>
-        public Task<ReplaceOneResult> ReplaceByIdAsync(string id, TDoc document, string by, params string[] fields)
+        public Task<ReplaceOneResult> ReplaceByIdAsync(string id, TDoc document, string? by, params string[]? fields)
         {
             if (document == null)
             {
@@ -260,7 +260,7 @@ namespace AnointedAutomation.Repository.Mongo
 
         /// <inheritdoc />
         protected override UpdateDefinition<TDoc> StampUpdate(
-            UpdateDefinition<TDoc> update, DateTime now, string by, IReadOnlyList<string> fields)
+            UpdateDefinition<TDoc> update, DateTime now, string? by, IReadOnlyList<string>? fields)
         {
             UpdateStamp stamp = NewStamp(now, by, fields);
             return Builders<TDoc>.Update.Combine(
@@ -269,7 +269,7 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc />
-        protected override void StampForReplace(TDoc document, DateTime now, string by, IReadOnlyList<string> fields)
+        protected override void StampForReplace(TDoc document, DateTime now, string? by, IReadOnlyList<string>? fields)
         {
             base.StampForReplace(document, now, by, fields);
             List<UpdateStamp> history = document.UpdateHistory ?? new List<UpdateStamp>();
@@ -281,7 +281,7 @@ namespace AnointedAutomation.Repository.Mongo
             document.UpdateHistory = history;
         }
 
-        private static UpdateStamp NewStamp(DateTime now, string by, IReadOnlyList<string> fields)
+        private static UpdateStamp NewStamp(DateTime now, string? by, IReadOnlyList<string>? fields)
         {
             return new UpdateStamp
             {

@@ -44,7 +44,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         {
             // Arrange
             JObjectSerializer serializer = new JObjectSerializer();
-            JObject jObject = null;
+            JObject? jObject = null;
 
             using MemoryStream stream = new MemoryStream();
             using BsonBinaryWriter writer = new BsonBinaryWriter(stream);
@@ -94,12 +94,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             BsonDeserializationArgs args = new BsonDeserializationArgs();
 
             // Act
-            JObject result = serializer.Deserialize(context, args);
+            JObject? result = serializer.Deserialize(context, args);
 
             // Assert
             Assert.NotNull(result);
-            Assert.Equal("test", result["name"].ToString());
-            Assert.Equal(456, result["value"].ToObject<int>());
+            Assert.Equal("test", result["name"]?.ToString());
+            Assert.Equal(456, result["value"]?.ToObject<int>());
         }
 
         [Fact]
@@ -135,7 +135,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             BsonDeserializationArgs args = new BsonDeserializationArgs();
 
             // Act
-            JObject result = serializer.Deserialize(context, args);
+            JObject? result = serializer.Deserialize(context, args);
 
             // Assert
             Assert.Null(result);
@@ -210,12 +210,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             stream.Position = 0;
             using BsonBinaryReader reader = new BsonBinaryReader(stream);
             BsonDeserializationContext deserContext = BsonDeserializationContext.CreateRoot(reader);
-            JObject result = serializer.Deserialize(deserContext, new BsonDeserializationArgs());
+            JObject? result = serializer.Deserialize(deserContext, new BsonDeserializationArgs());
+            Assert.NotNull(result);
 
             // Assert
-            Assert.Equal(original["id"].ToString(), result["id"].ToString());
-            Assert.Equal(original["count"].ToObject<int>(), result["count"].ToObject<int>());
-            Assert.Equal(original["active"].ToObject<bool>(), result["active"].ToObject<bool>());
+            Assert.Equal(original["id"]?.ToString(), result["id"]?.ToString());
+            Assert.Equal(original["count"]?.ToObject<int>(), result["count"]?.ToObject<int>());
+            Assert.Equal(original["active"]?.ToObject<bool>(), result["active"]?.ToObject<bool>());
         }
     }
 }

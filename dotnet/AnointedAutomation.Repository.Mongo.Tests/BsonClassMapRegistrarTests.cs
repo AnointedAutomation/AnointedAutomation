@@ -129,7 +129,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         /// </summary>
         private class TestDerivedUser : User
         {
-            public string TestProperty { get; set; }
+            public string? TestProperty { get; set; }
         }
 
         /// <summary>

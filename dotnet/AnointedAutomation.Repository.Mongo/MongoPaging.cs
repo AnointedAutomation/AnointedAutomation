@@ -75,7 +75,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="page">The 1-based page number.</param>
         /// <param name="pageSize">The number of items per page (1 to <see cref="MaxPageSize"/>).</param>
         /// <returns>The page and its totals.</returns>
-        public static Task<PaginatedResponse<T>> GetPageAsync<T>(IMongoCollection<T> collection, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize)
+        public static Task<PaginatedResponse<T>> GetPageAsync<T>(IMongoCollection<T> collection, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize)
         {
             return GetPageAsync(collection, filter, sort, page, pageSize, CancellationToken.None);
         }
@@ -93,7 +93,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="pageSize">The number of items per page (1 to <see cref="MaxPageSize"/>).</param>
         /// <param name="cancellationToken">Cancels the page read and the count.</param>
         /// <returns>The page and its totals.</returns>
-        public static async Task<PaginatedResponse<T>> GetPageAsync<T>(IMongoCollection<T> collection, FilterDefinition<T> filter, SortDefinition<T> sort, int page, int pageSize, CancellationToken cancellationToken)
+        public static async Task<PaginatedResponse<T>> GetPageAsync<T>(IMongoCollection<T> collection, FilterDefinition<T> filter, SortDefinition<T>? sort, int page, int pageSize, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             ArgumentNullException.ThrowIfNull(collection);
@@ -150,8 +150,17 @@ namespace AnointedAutomation.Repository.Mongo
                 .ToListAsync(cancellationToken);
             Task<long> countTask = collection.EstimatedDocumentCountAsync(null, cancellationToken);
             await Task.WhenAll(idsTask, countTask);
-            List<string> ids = idsTask.Result.ConvertAll(doc => doc["_id"].ToString());
+            List<string> ids = idsTask.Result.ConvertAll(IdAsString);
             return Build(ids, page, pageSize, countTask.Result);
+        }
+
+        /// <summary>The <c>_id</c> of a projected document as a string.</summary>
+        /// <param name="document">A document that includes <c>_id</c>.</param>
+        /// <returns>The id as a string.</returns>
+        /// <exception cref="InvalidOperationException">The id has no string form.</exception>
+        internal static string IdAsString(BsonDocument document)
+        {
+            return document["_id"].ToString() ?? throw new InvalidOperationException("A document _id has no string form.");
         }
 
         private static PaginatedResponse<TItem> Build<TItem>(List<TItem> items, int page, int pageSize, long totalItems)

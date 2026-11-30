@@ -14,7 +14,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         /// </summary>
         private class TestMongoDocument : MongoDocument
         {
-            public string Name { get; set; }
+            public string? Name { get; set; }
         }
 
         private class TestCreatedDocument : CreatedMongoDocument
@@ -23,7 +23,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         private class TestTimestampedDocument : TimestampedMongoDocument
         {
-            public string Description { get; set; }
+            public string? Description { get; set; }
         }
 
         private class TestHistoriedDocument : HistoriedMongoDocument
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             TestMongoDocument doc = new TestMongoDocument();
 
             // Act
-            doc.Id = null;
+            doc.Id = NullArgument.Of<string>();
 
             // Assert
             Assert.Null(doc.Id);

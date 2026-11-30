@@ -51,7 +51,7 @@ namespace AnointedAutomation.Repository.MySql
         public IMySqlHelper Create(string connectionString)
         {
             // Check if the MySqlHelper is already cached for the given connection string
-            if (!_cache.TryGetValue(connectionString, out IMySqlHelper cachedMySqlHelper))
+            if (!_cache.TryGetValue(connectionString, out IMySqlHelper? cachedMySqlHelper))
             {
                 // If not found in cache, create a new instance
                 MySqlHelper mySqlHelper = new MySqlHelper(connectionString);
