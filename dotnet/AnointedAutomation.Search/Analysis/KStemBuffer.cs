@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 // Ported from Apache Lucene lucene/analysis/common/src/java/org/apache/lucene/analysis/util/OpenStringBuilder.java.
 // Translated from Java to C#: only the members KStemmer uses.
 

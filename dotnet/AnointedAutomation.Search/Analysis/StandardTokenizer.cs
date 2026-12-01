@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 // Ported from Apache Lucene lucene/core/src/java/org/apache/lucene/analysis/standard/StandardTokenizer.java
 // (with StandardTokenizerImpl.jflex, the UAX#29 word break grammar) and tantivy
 // src/tokenizer/simple_tokenizer.rs. Translated from Java and Rust to C#: the JFlex state machine is

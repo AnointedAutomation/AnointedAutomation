@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // Lenient, never-throwing BsonDocument / BsonValue readers. Superset of the Anointed API's Services/Common/BsonMap.cs
 // plus every private BSON reader catalogued in the API, each distinct semantic as its own named method.
