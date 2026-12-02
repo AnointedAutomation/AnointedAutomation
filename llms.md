@@ -231,7 +231,7 @@ GarbageCollection gc = new GarbageCollection();
 gc.PerformGarbageCollection(null);
 ```
 
-### AnointedAutomation.Voice 0.2.0
+### AnointedAutomation.Voice 0.2.1
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked, e.g. Railway). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.
 
