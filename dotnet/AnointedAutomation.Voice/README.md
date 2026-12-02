@@ -41,11 +41,7 @@ using VoiceServer server = new VoiceServer(options, certificate, new VoiceTokenV
 server.Start();
 ```
 
-A ready-to-run host (environment `PORT`, `VOICE_TCP_PORT`, `VOICE_TOKEN_SECRET`, `VOICE_CONTROL_SECRET`, `VOICE_TLS_CERT_PEM`, `VOICE_TLS_KEY_PEM`; `/health` and `/metrics` over HTTP) lives in [AnointedAutomation.Voice.Host](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.Host), and a load and latency spike client in [AnointedAutomation.Voice.LoadClient](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.LoadClient).
-
-## Deploying the host
-
-`dotnet/AnointedAutomation.Voice.Host/Dockerfile` builds and runs the host as a non-root user. Build it with the repository root as the context, for example `docker build -f dotnet/AnointedAutomation.Voice.Host/Dockerfile .`. On Railway, point the service's Dockerfile path at that file, expose `PORT` for the HTTP health check, and add a TCP proxy to `VOICE_TCP_PORT` (Railway has no inbound UDP). Each product runs its own deployment with its own secrets and certificate.
+Each product runs its own host using this package (the host and its deployment live outside this repository). A load and latency spike client is in [AnointedAutomation.Voice.LoadClient](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.LoadClient).
 
 ## Nullable reference types (0.2.0)
 
