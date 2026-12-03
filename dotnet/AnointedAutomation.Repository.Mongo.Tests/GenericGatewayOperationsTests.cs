@@ -287,8 +287,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal("name_sparse", first);
             Assert.Equal(new List<string> { "value_partial" }, rest);
             List<BsonDocument> indexes = await IndexesAsync(coll);
-            Assert.True(indexes.Single(i => i["name"].AsString == "name_sparse")["sparse"].AsBoolean);
-            Assert.True(indexes.Single(i => i["name"].AsString == "value_partial").Contains("partialFilterExpression"));
+            Assert.True(indexes.Single(i => string.Equals(i["name"].AsString, "name_sparse", StringComparison.Ordinal))["sparse"].AsBoolean);
+            Assert.True(indexes.Single(i => string.Equals(i["name"].AsString, "value_partial", StringComparison.Ordinal)).Contains("partialFilterExpression"));
         }
 
         [Fact]
@@ -300,7 +300,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             await _helper.EnsureIndexAsync(coll, model, CancellationToken.None);
             await _helper.EnsureIndexAsync(coll, model, CancellationToken.None);
 
-            Assert.Single(await IndexesAsync(coll), i => i["name"].AsString == "name_1");
+            Assert.Single(await IndexesAsync(coll), i => string.Equals(i["name"].AsString, "name_1", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -316,7 +316,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             await _helper.EnsureIndexAsync(coll, changed, CancellationToken.None);
 
             Assert.Contains("Conflict", conflict.CodeName);
-            Assert.True((await IndexesAsync(coll)).Single(i => i["name"].AsString == "by_name")["unique"].AsBoolean);
+            Assert.True((await IndexesAsync(coll)).Single(i => string.Equals(i["name"].AsString, "by_name", StringComparison.Ordinal))["unique"].AsBoolean);
         }
 
         [Fact]
