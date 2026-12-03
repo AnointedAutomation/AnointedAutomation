@@ -5,6 +5,7 @@ using MongoDB.Driver;
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace AnointedAutomation.Repository.Mongo
@@ -133,5 +134,51 @@ namespace AnointedAutomation.Repository.Mongo
         public virtual Task EnsureIndexAsync(string collectionName, MongoIndexSpec spec) => Current().EnsureIndexAsync(collectionName, spec);
         /// <inheritdoc/>
         public virtual Task EnsureIndexesAsync(string collectionName, IEnumerable<MongoIndexSpec> specs) => Current().EnsureIndexesAsync(collectionName, specs);
+        /// <inheritdoc/>
+        public virtual Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, CancellationToken cancellationToken) => Current().FindOneAndUpdateAsync(collectionName, filter, update, options, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter, FindOneAndDeleteOptions<T, T> options, CancellationToken cancellationToken) => Current().FindOneAndDeleteAsync(collectionName, filter, options, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<long> CountUpToAsync<T>(string collectionName, FilterDefinition<T> filter, int limit, CancellationToken cancellationToken) => Current().CountUpToAsync(collectionName, filter, limit, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline, AggregateOptions options, CancellationToken cancellationToken) => Current().AggregateAsync(collectionName, pipeline, options, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<TProjection>> GetProjectedPagedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int skip, int limit, CancellationToken cancellationToken) => Current().GetProjectedPagedAsync(collectionName, filter, projection, sort, skip, limit, cancellationToken);
+        /// <inheritdoc/>
+        public virtual IAsyncEnumerable<T> StreamAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int batchSize, CancellationToken cancellationToken) => Current().StreamAsync(collectionName, filter, sort, batchSize, cancellationToken);
+        /// <inheritdoc/>
+        public virtual IAsyncEnumerable<TProjection> StreamProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int batchSize, CancellationToken cancellationToken) => Current().StreamProjectedAsync(collectionName, filter, projection, sort, batchSize, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<string> EnsureIndexAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken) => Current().EnsureIndexAsync(collectionName, model, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<string>> EnsureIndexesAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken) => Current().EnsureIndexesAsync(collectionName, models, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken) => Current().DropIndexAsync(collectionName, indexName, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().GetSingleAsync(collectionName, filter, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken) => Current().GetFilteredDocumentsAsync(collectionName, filter, sort, limit, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken) => Current().GetProjectedAsync(collectionName, filter, projection, sort, limit, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().CountAsync(collectionName, filter, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().ExistsAsync(collectionName, filter, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline, CancellationToken cancellationToken) => Current().AggregateAsync(collectionName, pipeline, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task CreateDocumentAsync<T>(string collectionName, T document, CancellationToken cancellationToken) => Current().CreateDocumentAsync(collectionName, document, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, CancellationToken cancellationToken) => Current().UpdateDocumentAsync(collectionName, filter, updateDefinition, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken) => Current().UpdateManyAsync(collectionName, filter, update, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken) => Current().UpsertAsync(collectionName, filter, update, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken) => Current().ReplaceDocumentAsync(collectionName, filter, document, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().DeleteDocumentAsync(collectionName, filter, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().DeleteManyAsync(collectionName, filter, cancellationToken);
     }
 }
