@@ -1,5 +1,16 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 5.1.0
+
+Generic operations that callers kept reaching past the helper's surface for, additive. Every new `IMongoHelper` member has a default interface body, `MongoHelper` implements it through its durability policy and topology check, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged. An implementer that routes writes elsewhere (a queue, a journal) overrides the write members.
+
+- Find-and-modify with the full driver options: `FindOneAndUpdateAsync(collection, filter, update, FindOneAndUpdateOptions<T, T>, token)` (sort to claim the oldest document, projection, `ReturnDocument`, upsert) and `FindOneAndDeleteAsync(collection, filter, FindOneAndDeleteOptions<T, T>, token)`.
+- `CountUpToAsync` (count that stops at a limit), `AggregateAsync(..., AggregateOptions, token)` (for example `AllowDiskUse`), `GetProjectedPagedAsync` (skip window with a projection).
+- `StreamAsync` and `StreamProjectedAsync`: a server cursor yielded as `IAsyncEnumerable<T>`, `batchSize` per round trip (`MongoStreaming` holds the shared cursor code).
+- Typed index DDL: `EnsureIndexAsync<T>(collection, CreateIndexModel<T>, token)`, `EnsureIndexesAsync<T>` and `DropIndexAsync`. Sparse, partial filter and collation are the driver's own options. A same-named index with another spec throws `MongoCommandException` (it is not swallowed): the caller reconciles with `DropIndexAsync` and calls again.
+- `CancellationToken` overloads on `GetSingleAsync`, `GetFilteredDocumentsAsync`, `GetProjectedAsync`, `CountAsync`, `ExistsAsync`, `AggregateAsync`, `CreateDocumentAsync` (a duplicate key surfaces as the driver's `MongoWriteException`), `UpdateDocumentAsync`, `UpdateManyAsync`, `UpsertAsync`, `ReplaceDocumentAsync`, `DeleteDocumentAsync` and `DeleteManyAsync`.
+- `GenericGatewayOperationsTests` covers each operation against a real in-process MongoDB.
+
 ## 5.0.0 (breaking)
 
 Reference-type members follow the Anointed hybrid casing rule (reference types PascalCase) and `LogMessage` is PascalCase too (AnointedAutomation.Logging 3.0.0, which this package now requires).
