@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // Readers over a Shopify Admin GraphQL answer's failure channels: top-level "errors" (THROTTLED, ACCESS_DENIED, a bad
 // query; Shopify answers those with HTTP 200 and no data) and a mutation payload's "userErrors". Only messages and

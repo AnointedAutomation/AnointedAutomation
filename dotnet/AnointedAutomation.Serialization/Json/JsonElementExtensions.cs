@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // Lenient, never-throwing readers over System.Text.Json JsonElement. Moved from the Anointed API
 // (Services/Common/JsonElementExtensions.cs) and widened into a SUPERSET so every hand-rolled private reader in the

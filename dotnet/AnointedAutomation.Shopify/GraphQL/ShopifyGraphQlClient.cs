@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // Transport-neutral Shopify Admin GraphQL client over a caller-supplied HttpClient. Builds the graphql.json POST with
 // X-Shopify-Access-Token, paces on the shop's cost bucket, retries 429 / THROTTLED / 5xx / network failures under

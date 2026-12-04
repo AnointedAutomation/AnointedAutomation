@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // Hook the client awaits before each send, so a consumer can put Shopify traffic behind its own priority queue or
 // rate limiter. The default runs every send immediately.

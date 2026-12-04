@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // The Admin GraphQL @idempotent directive (accepted from 2026-01, required on refund and inventory mutations from
 // 2026-04). The key rides a variable so the query text stays constant and a resend carries the same key, which is
