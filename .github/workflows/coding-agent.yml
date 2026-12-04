@@ -1,7 +1,8 @@
-# Runs a DeepSeek coding agent (opencode over CheaperInference) on an issue when a maintainer adds the
-# "deepseek" label. The agent works on GitHub's runner from a fresh checkout of this public repo and opens
+# Runs a coding agent (opencode over CheaperInference) on an issue when a maintainer adds a label
+# "agent:<model>", e.g. agent:deepseek-v4-pro, agent:qwen3-coder-next, agent:kimi-k2.7-code. Any CheaperInference
+# model id works. The agent works on GitHub's runner from a fresh checkout of this public repo and opens
 # a PR into develop as the Anointed Automation GitHub app. Nothing private is ever given to it.
-name: DeepSeek agent
+name: Coding agent
 
 on:
   issues:
@@ -10,13 +11,13 @@ on:
 permissions: {}
 
 concurrency:
-  group: deepseek-agent-${{ github.event.issue.number }}
+  group: coding-agent-${{ github.event.issue.number }}
   cancel-in-progress: false
 
 jobs:
   agent:
     if: >-
-      github.event.label.name == 'deepseek' &&
+      startsWith(github.event.label.name, 'agent:') &&
       (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug')
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -49,27 +50,43 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Pick model from label
+        id: model
+        env:
+          LABEL: ${{ github.event.label.name }}
+          CHEAPERINFERENCE_API_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
+        run: |
+          model="${LABEL#agent:}"
+          if ! printf '%s' "$model" | grep -Eq '^[A-Za-z0-9._-]+$'; then echo "::error::Bad model id '$model'"; exit 1; fi
+          if ! curl -fsS https://api.cheaperinference.com/v1/models -H "Authorization: Bearer ${CHEAPERINFERENCE_API_KEY}" | jq -e --arg m "$model" '.data[] | select(.id == $m)' > /dev/null; then
+            echo "::error::CheaperInference has no model '$model'"; exit 1
+          fi
+          echo "id=$model" >> "$GITHUB_OUTPUT"
+
       - name: Install opencode
         run: npm install -g opencode-ai@1.19.6
 
       - name: Write opencode config
+        env:
+          MODEL: ${{ steps.model.outputs.id }}
         run: |
           mkdir -p ~/.config/opencode
           cat > ~/.config/opencode/opencode.json <<'JSON'
           {
             "$schema": "https://opencode.ai/config.json",
-            "model": "cheaperinference/deepseek-v4-pro",
+            "model": "cheaperinference/MODEL_ID",
             "permission": { "edit": "allow", "bash": "allow", "webfetch": "allow" },
             "provider": {
               "cheaperinference": {
                 "npm": "@ai-sdk/openai-compatible",
                 "name": "CheaperInference",
                 "options": { "baseURL": "https://api.cheaperinference.com/v1", "apiKey": "{env:CHEAPERINFERENCE_API_KEY}" },
-                "models": { "deepseek-v4-pro": { "name": "DeepSeek V4 Pro" } }
+                "models": { "MODEL_ID": { "name": "MODEL_ID" } }
               }
             }
           }
           JSON
+          sed -i "s/MODEL_ID/${MODEL}/g" ~/.config/opencode/opencode.json
 
       - name: Run agent
         env:
