@@ -1,19 +1,21 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 #
-# Coding agent: a maintainer adds the label "agent:<model>" to an issue (a model on the Anointed Automation
-# allowlist, e.g. agent:deepseek-v4-pro, agent:kimi-k2.7-code). opencode runs that model on a GitHub runner over a
+# Coding agent: a maintainer adds the label "agent:<model>" to an issue that a maintainer wrote (a model on the
+# Anointed Automation allowlist, e.g. agent:deepseek-v4-pro, agent:kimi-k2.7-code). opencode runs that model over a
 # fresh checkout of this public repo, and the result comes back as a PR into develop from the Anointed Automation
 # GitHub app. Models are called through the Anointed Automation API (Agent Office hosted inference), never a
 # provider key: the API holds the provider key, enforces the model allowlist and spend cap, and meters every call.
 #
-# Three jobs, so no long-lived credential ever shares a machine with the model:
-#   token   - swaps the long-lived Agent Office key (secret ANOINTED_AGENT_KEY) for a short-lived agent token and
-#             hands it over encrypted (secret AGENT_HANDOFF_PASSPHRASE): GitHub drops masked job outputs, and an
-#             unmasked token must not sit in plain job outputs. The passphrase alone opens nothing.
-#   agent   - holds only that short-lived token. No GitHub token, no web fetch. Reads the issue as it was when
-#             labeled (title and body, HTML comments stripped; comments never read). Hands over patches + PR text.
-#   publish - never runs the model. Fresh checkout, applies the patches, refuses anything touching .github,
-#             then pushes and opens the PR (or comments on the issue) with a scoped app token.
+# Trust boundaries:
+#   token   - swaps the long-lived Agent Office key (secret ANOINTED_AGENT_KEY) for a short-lived (1 hour) agent
+#             token and hands it over encrypted with AGENT_HANDOFF_PASSPHRASE (GitHub drops masked job outputs).
+#   agent   - host steps are trusted; the model runs ONLY inside a Docker container as an unprivileged user, with no
+#             sudo, no Docker socket and none of the runner's environment (no ACTIONS_RUNTIME_TOKEN, no passphrase):
+#             the container sees the checkout, the issue text and the short-lived token. Even git format-patch runs
+#             in the container, so the host never executes git in the tree the model controlled. The host scans the
+#             output for the token before uploading it.
+#   publish - never runs the model. Fresh checkout, applies the patches, refuses anything touching .github or
+#             containing the token, then pushes and opens the PR (or comments on the issue) with a scoped app token.
 name: Coding agent
 
 on:
@@ -34,7 +36,7 @@ jobs:
     if: >-
       startsWith(github.event.label.name, 'agent:') &&
       (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug') &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+      (github.event.issue.user.login == 'roku674' || github.event.issue.user.login == 'EmpressCatbug')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
@@ -55,10 +57,6 @@ jobs:
 
   agent:
     needs: token
-    if: >-
-      startsWith(github.event.label.name, 'agent:') &&
-      (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug') &&
-      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -67,10 +65,6 @@ jobs:
           ref: develop
           fetch-depth: 0
           persist-credentials: false
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          dotnet-version: '10.0.x'
 
       - name: Open agent token
         env:
@@ -88,31 +82,26 @@ jobs:
         run: |
           model="${LABEL#agent:}"
           if ! printf '%s' "$model" | grep -Eq '^[A-Za-z0-9._-]+$'; then echo "::error::Bad model id '$model'"; exit 1; fi
-          if ! curl -fsS "${ANOINTED_API}/api/agent-office/inference/v1/models" -H "Authorization: Bearer ${AGENT_TOKEN}" | jq -e --arg m "$model" '.data[] | select(.id == $m)' > /dev/null; then
+          if ! models=$(curl -fsS "${ANOINTED_API}/api/agent-office/inference/v1/models" -H "Authorization: Bearer ${AGENT_TOKEN}"); then
+            echo "::error::The Anointed Automation API did not return the model list"; exit 1
+          fi
+          if ! printf '%s' "$models" | jq -e --arg m "$model" '.data[] | select(.id == $m)' > /dev/null; then
             echo "::error::Model '$model' is not on the Anointed Automation allowlist"; exit 1
           fi
           echo "id=$model" >> "$GITHUB_OUTPUT"
 
       # The issue as it was at label time (event payload), not refetched, so a later edit changes nothing.
       # HTML comments are stripped so nothing hidden from the labeling maintainer reaches the model.
-      - name: Write issue
+      - name: Write issue and opencode config
         env:
           TITLE: ${{ github.event.issue.title }}
           BODY: ${{ github.event.issue.body }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/out"
-          printf '# %s\n\n%s\n' "$TITLE" "$BODY" | perl -0pe 's/<!--.*?-->//gs' > "$RUNNER_TEMP/issue.md"
-
-      - name: Install opencode
-        run: npm install -g opencode-ai@1.19.6
-
-      - name: Write opencode config
-        env:
           MODEL: ${{ steps.model.outputs.id }}
         run: |
-          mkdir -p ~/.config/opencode
-          # Literal ANOINTED_API_URL is replaced below; the token itself stays in the environment only.
-          cat > ~/.config/opencode/opencode.json <<'JSON'
+          box="$RUNNER_TEMP/box"
+          mkdir -p "$box/out/patches" "$box/home/.config/opencode"
+          printf '# %s\n\n%s\n' "$TITLE" "$BODY" | perl -0pe 's/<!--.*?-->//gs' > "$box/issue.md"
+          cat > "$box/home/.config/opencode/opencode.json" <<'JSON'
           {
             "$schema": "https://opencode.ai/config.json",
             "model": "anointed/MODEL_ID",
@@ -127,38 +116,61 @@ jobs:
             }
           }
           JSON
-          sed -i -e "s/MODEL_ID/${MODEL}/g" -e "s#ANOINTED_API_URL#${ANOINTED_API}#g" ~/.config/opencode/opencode.json
+          sed -i -e "s/MODEL_ID/${MODEL}/g" -e "s#ANOINTED_API_URL#${ANOINTED_API}#g" "$box/home/.config/opencode/opencode.json"
+          chmod -R a+rwX "$box" "$GITHUB_WORKSPACE"
 
-      - name: Run agent
+      - name: Build agent image
+        run: |
+          docker build -q -t coding-agent - <<'DOCKERFILE'
+          FROM mcr.microsoft.com/dotnet/sdk:10.0
+          RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm git ca-certificates && rm -rf /var/lib/apt/lists/*
+          RUN npm install -g opencode-ai@1.19.6
+          RUN useradd -m -u 10001 agent
+          DOCKERFILE
+
+      - name: Run agent (container)
         env:
           ISSUE: ${{ github.event.issue.number }}
-          GIT_AUTHOR_NAME: anointed-automation-github[bot]
-          GIT_AUTHOR_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
-          GIT_COMMITTER_NAME: anointed-automation-github[bot]
-          GIT_COMMITTER_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
         run: |
-          git switch -c "bot/issue-${ISSUE}"
-          opencode run "Work the GitHub issue in ${RUNNER_TEMP}/issue.md (issue #${ISSUE}). You have no GitHub or internet access; do not try.
+          prompt="Work the GitHub issue in /box/issue.md (issue #${ISSUE}). You have no GitHub access; do not try.
           Read AGENTS.md, CLAUDE.md or CONTRIBUTING.md at the repo root if present and follow them.
           You are on branch bot/issue-${ISSUE}. Make the smallest correct change, with unit tests.
           C#: never use var, never compare strings with == or !=, never use is or is not for comparisons, no ?. or ?? fallbacks, every catch logs.
           Never write em dashes or en dashes. Never log, print or write tokens, secrets, environment variables or PII. Never edit files under .github.
           Build and run only the tests of the projects you changed (dotnet test <test project>) and fix failures.
           Commit with a short message and no AI attribution. Do not push.
-          Write a PR title on the first line and a short summary below it to ${RUNNER_TEMP}/out/pr.md.
-          If you cannot finish, write what blocked you to ${RUNNER_TEMP}/out/blocked.md instead."
+          Write a PR title on the first line and a short summary below it to /box/out/pr.md. Its last line must be
+          'Estimate: <points> pts, ~<hours> dev hours' (Fibonacci points: 1 = 1h, 2 = 2h, 3 = 4h, 5 = 8h, 8 = 16h, 13 = 32h, 21 = 56h).
+          If you cannot finish, write what blocked you to /box/out/blocked.md instead."
+          docker run --rm --user 10001 --cap-drop ALL --security-opt no-new-privileges \
+            -e AGENT_TOKEN -e PROMPT="$prompt" -e ISSUE -e HOME=/box/home \
+            -e GIT_AUTHOR_NAME='anointed-automation-github[bot]' \
+            -e GIT_AUTHOR_EMAIL='364984473+anointed-automation-github[bot]@users.noreply.github.com' \
+            -e GIT_COMMITTER_NAME='anointed-automation-github[bot]' \
+            -e GIT_COMMITTER_EMAIL='364984473+anointed-automation-github[bot]@users.noreply.github.com' \
+            -v "$GITHUB_WORKSPACE:/work" -v "$RUNNER_TEMP/box:/box" -w /work coding-agent bash -c '
+              git config --global --add safe.directory /work
+              git switch -c "bot/issue-${ISSUE}"
+              opencode run "$PROMPT" || echo "opencode exited with $?" >> /box/out/blocked.md
+              git format-patch "origin/develop..HEAD" -o /box/out/patches > /dev/null'
 
-      - name: Hand over patches
+      - name: Scan output for the token
         if: always()
         run: |
-          mkdir -p "$RUNNER_TEMP/out/patches"
-          git format-patch origin/develop..HEAD -o "$RUNNER_TEMP/out/patches" > /dev/null
+          out="$RUNNER_TEMP/box/out"
+          mkdir -p "$out"
+          if grep -rqF "$AGENT_TOKEN" "$out"; then
+            rm -rf "$out" && mkdir -p "$out"
+            echo "The agent output contained its own credential, so it was discarded." > "$out/blocked.md"
+            echo "::error::Agent output contained the agent token; discarded"
+            exit 1
+          fi
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: agent-output
-          path: ${{ runner.temp }}/out
+          path: ${{ runner.temp }}/box/out
           retention-days: 3
 
   publish:
@@ -184,6 +196,8 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      # Allowed to fail: when the agent job failed early there is no artifact, and Publish below reports why
+      # (a missing folder after a successful agent job is reported as a download failure).
       - uses: actions/download-artifact@v8
         continue-on-error: true
         with:
@@ -193,7 +207,10 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          ENC: ${{ needs.token.outputs.agent-token-enc }}
+          PASSPHRASE: ${{ secrets.AGENT_HANDOFF_PASSPHRASE }}
           ISSUE: ${{ github.event.issue.number }}
+          TOKEN_RESULT: ${{ needs.token.result }}
           AGENT_RESULT: ${{ needs.agent.result }}
           LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -203,26 +220,49 @@ jobs:
           GIT_COMMITTER_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
         run: |
           out="$RUNNER_TEMP/out"
-          branch="bot/issue-${ISSUE}"
+          branch="bot/issue-${ISSUE}-${GITHUB_RUN_ID}"
+          agent_token=""
+          if [ -n "$ENC" ]; then
+            agent_token=$(printf '%s' "$ENC" | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PASSPHRASE -a -A)
+            echo "::add-mask::${agent_token}"
+          fi
           report() {
             { echo "The coding agent could not finish this issue: $1"; echo; echo "Run: ${RUN_URL}"; } > "$RUNNER_TEMP/comment.md"
-            if [ -n "${2:-}" ] && [ -s "$2" ]; then echo >> "$RUNNER_TEMP/comment.md"; head -c 4000 "$2" >> "$RUNNER_TEMP/comment.md"; fi
+            if [ -n "${2:-}" ] && [ -s "$2" ]; then
+              if [ -n "$agent_token" ] && grep -qF "$agent_token" "$2"; then
+                echo "::error::Agent text contains its token; not quoting it"
+              else
+                echo >> "$RUNNER_TEMP/comment.md"; head -c 4000 "$2" >> "$RUNNER_TEMP/comment.md"
+              fi
+            fi
             gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/comment.md"
           }
+          if [ "$TOKEN_RESULT" != "success" ]; then report "the Anointed Automation API did not issue an agent token (token job: ${TOKEN_RESULT})."; exit 1; fi
+          if [ "$AGENT_RESULT" == "success" ] && [ ! -d "$out" ]; then report "the agent output could not be downloaded."; exit 1; fi
           if [ "$AGENT_RESULT" != "success" ]; then report "the agent job ended with '${AGENT_RESULT}'." "$out/blocked.md"; exit 1; fi
+          if [ -n "$agent_token" ] && grep -rqF "$agent_token" "$out"; then report "its output contained its credential, so nothing was published."; exit 1; fi
           if [ -s "$out/blocked.md" ]; then report "it reported a blocker." "$out/blocked.md"; exit 0; fi
           if ! ls "$out"/patches/*.patch > /dev/null 2>&1; then report "it made no commits."; exit 0; fi
-          if [ ! -s "$out/pr.md" ]; then report "it wrote no PR text."; exit 1; fi
+          if [ ! -s "$out/pr.md" ] || [ -z "$(head -n 1 "$out/pr.md" | tr -d '[:space:]')" ]; then report "it wrote no PR title."; exit 1; fi
           if grep -hE '^(diff --git|rename from|rename to) ' "$out"/patches/*.patch | grep -qE '( a/| b/|rename from |rename to )[.]github/'; then report "its change touches .github, which is not allowed."; exit 1; fi
           git switch -c "$branch"
-          git am --committer-date-is-author-date "$out"/patches/*.patch
+          if ! git am --committer-date-is-author-date "$out"/patches/*.patch; then report "its patches do not apply to develop."; exit 1; fi
           if git diff --name-only origin/develop..HEAD | grep -q '^[.]github/'; then report "its change touches .github, which is not allowed."; exit 1; fi
           pts=$(printf '%s' "$LABELS" | tr ',' '\n' | sed -n 's/^pts:\([0-9][0-9]*\)$/\1/p' | head -n 1)
+          case "$pts" in
+            1) hours=1 ;; 2) hours=2 ;; 3) hours=4 ;; 5) hours=8 ;; 8) hours=16 ;; 13) hours=32 ;; 21) hours=56 ;; *) hours="" ;;
+          esac
+          if [ -n "$hours" ]; then
+            estimate="Estimate: ${pts} pts, ~${hours} dev hours"
+          else
+            estimate=$(grep -E '^Estimate: [0-9]+ pts, ~[0-9]+ dev hours$' "$out/pr.md" | tail -n 1)
+          fi
+          if [ -z "$estimate" ]; then report "no estimate: the issue has no pts:N label and the agent gave no valid Estimate line."; exit 1; fi
           title=$(head -n 1 "$out/pr.md")
           {
             echo "Closes #${ISSUE}"; echo
-            tail -n +2 "$out/pr.md"; echo
-            if [ -n "$pts" ]; then echo "Estimate: ${pts} pts, ~${pts} dev hours"; else echo "Estimate: unknown (issue has no pts label)"; fi
+            tail -n +2 "$out/pr.md" | grep -vE '^Estimate: '; echo
+            echo "$estimate"
           } > "$RUNNER_TEMP/pr-body.md"
-          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"
-          gh pr create --base develop --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
+          if ! git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"; then report "pushing ${branch} failed."; exit 1; fi
+          if ! gh pr create --base develop --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"; then report "opening the PR for ${branch} failed."; exit 1; fi
