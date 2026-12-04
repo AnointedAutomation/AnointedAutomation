@@ -65,7 +65,7 @@ The AnointedAutomation solution uses GitHub Actions for automated build, test, a
 
 **Jobs:**
 - `token`: exchanges the long-lived `ANOINTED_AGENT_KEY` secret at `/api/auth/agent-token` for a 1-hour agent token, handed to the next jobs encrypted with `AGENT_HANDOFF_PASSPHRASE` (GitHub drops masked job outputs).
-- `agent`: the model runs only inside a Docker container (unprivileged user, all capabilities dropped, no Docker socket, none of the runner environment) holding the checkout, the label-time issue title and body (HTML comments stripped, comments never read) and the short-lived token. `git format-patch` also runs in the container. The host scans the output for the token before uploading it as an artifact.
+- `agent`: no `actions/checkout`; the model runs only inside a Docker container (unprivileged user, all capabilities dropped, no Docker socket, none of the runner environment) that clones this public repo itself, holding that clone, the label-time issue title and body (HTML comments stripped, comments never read) and the short-lived token. `git format-patch` also runs in the container. The host refuses output that is not plain files (symlinks) or contains the token before uploading it as an artifact.
 - `publish`: never runs the model. Mints a GitHub App token (`ANOINTED_BOT_APP_ID` variable, `ANOINTED_BOT_PRIVATE_KEY` secret; contents, pull requests and issues only), applies the patches on a fresh checkout, refuses changes under `.github` or output containing the token, then pushes `bot/issue-<n>-<run id>` and opens a PR into develop with `Closes #<n>` and the `Estimate:` line (from the issue's `pts:N` label, mapped to hours, else the agent's own line). Every failure is commented on the issue with the run link.
 
 ## Manual Publishing Scripts

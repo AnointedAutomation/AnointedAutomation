@@ -10,10 +10,11 @@
 #   token   - swaps the long-lived Agent Office key (secret ANOINTED_AGENT_KEY) for a short-lived (1 hour) agent
 #             token and hands it over encrypted with AGENT_HANDOFF_PASSPHRASE (GitHub drops masked job outputs).
 #   agent   - host steps are trusted; the model runs ONLY inside a Docker container as an unprivileged user, with no
-#             sudo, no Docker socket and none of the runner's environment (no ACTIONS_RUNTIME_TOKEN, no passphrase):
-#             the container sees the checkout, the issue text and the short-lived token. Even git format-patch runs
-#             in the container, so the host never executes git in the tree the model controlled. The host scans the
-#             output for the token before uploading it.
+#             sudo, no Docker socket and none of the runner's environment (no ACTIONS_RUNTIME_TOKEN, no passphrase).
+#             The job has no actions/checkout: the container clones this public repo itself into the box folder, so
+#             no host step or post step ever runs git in a tree the model controlled. The container sees only the
+#             box (clone, issue text, output) and the short-lived token. Before upload the host refuses any output
+#             that is not a plain file (symlinks could point at host files) or that contains the token.
 #   publish - never runs the model. Fresh checkout, applies the patches, refuses anything touching .github or
 #             containing the token, then pushes and opens the PR (or comments on the issue) with a scoped app token.
 name: Coding agent
@@ -60,12 +61,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: develop
-          fetch-depth: 0
-          persist-credentials: false
-
       - name: Open agent token
         env:
           ENC: ${{ needs.token.outputs.agent-token-enc }}
@@ -117,7 +112,7 @@ jobs:
           }
           JSON
           sed -i -e "s/MODEL_ID/${MODEL}/g" -e "s#ANOINTED_API_URL#${ANOINTED_API}#g" "$box/home/.config/opencode/opencode.json"
-          chmod -R a+rwX "$box" "$GITHUB_WORKSPACE"
+          chmod -R a+rwX "$box"
 
       - name: Build agent image
         run: |
@@ -148,17 +143,24 @@ jobs:
             -e GIT_AUTHOR_EMAIL='364984473+anointed-automation-github[bot]@users.noreply.github.com' \
             -e GIT_COMMITTER_NAME='anointed-automation-github[bot]' \
             -e GIT_COMMITTER_EMAIL='364984473+anointed-automation-github[bot]@users.noreply.github.com' \
-            -v "$GITHUB_WORKSPACE:/work" -v "$RUNNER_TEMP/box:/box" -w /work coding-agent bash -c '
-              git config --global --add safe.directory /work
+            -e REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
+            -v "$RUNNER_TEMP/box:/box" -w /box coding-agent bash -c '
+              git clone --quiet --branch develop "$REPO_URL" /box/repo && cd /box/repo
               git switch -c "bot/issue-${ISSUE}"
               opencode run "$PROMPT" || echo "opencode exited with $?" >> /box/out/blocked.md
               git format-patch "origin/develop..HEAD" -o /box/out/patches > /dev/null'
 
-      - name: Scan output for the token
+      - name: Scan output
         if: always()
         run: |
           out="$RUNNER_TEMP/box/out"
           mkdir -p "$out"
+          if [ -n "$(find "$out" ! -type f ! -type d -print -quit)" ]; then
+            rm -rf "$out" && mkdir -p "$out"
+            echo "The agent output contained something other than plain files, so it was discarded." > "$out/blocked.md"
+            echo "::error::Agent output held a symlink or special file; discarded"
+            exit 1
+          fi
           if grep -rqF "$AGENT_TOKEN" "$out"; then
             rm -rf "$out" && mkdir -p "$out"
             echo "The agent output contained its own credential, so it was discarded." > "$out/blocked.md"
@@ -261,7 +263,7 @@ jobs:
           title=$(head -n 1 "$out/pr.md")
           {
             echo "Closes #${ISSUE}"; echo
-            tail -n +2 "$out/pr.md" | grep -vE '^Estimate: '; echo
+            tail -n +2 "$out/pr.md" | { grep -vE '^Estimate: ' || true; }; echo
             echo "$estimate"
           } > "$RUNNER_TEMP/pr-body.md"
           if ! git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"; then report "pushing ${branch} failed."; exit 1; fi
