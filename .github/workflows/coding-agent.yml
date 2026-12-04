@@ -1,15 +1,19 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 #
-# Coding agent: a maintainer adds the label "agent:<model>" to an issue (any CheaperInference model id, e.g.
-# agent:deepseek-v4-pro, agent:kimi-k2.7-code, agent:qwen3-coder-next). opencode runs that model on a GitHub
-# runner over a fresh checkout of this public repo, and the result comes back as a PR into develop from the
-# Anointed Automation GitHub app.
+# Coding agent: a maintainer adds the label "agent:<model>" to an issue (a model on the Anointed Automation
+# allowlist, e.g. agent:deepseek-v4-pro, agent:kimi-k2.7-code). opencode runs that model on a GitHub runner over a
+# fresh checkout of this public repo, and the result comes back as a PR into develop from the Anointed Automation
+# GitHub app. Models are called through the Anointed Automation API (Agent Office hosted inference), never a
+# provider key: the API holds the provider key, enforces the model allowlist and spend cap, and meters every call.
 #
-# Two jobs, so the model never shares a machine with a GitHub credential:
-#   agent   - holds only the CheaperInference key. No GitHub token, no web fetch. Reads the issue as it was when
+# Three jobs, so no long-lived credential ever shares a machine with the model:
+#   token   - swaps the long-lived Agent Office key (secret ANOINTED_AGENT_KEY) for a short-lived agent token and
+#             hands it over encrypted (secret AGENT_HANDOFF_PASSPHRASE): GitHub drops masked job outputs, and an
+#             unmasked token must not sit in plain job outputs. The passphrase alone opens nothing.
+#   agent   - holds only that short-lived token. No GitHub token, no web fetch. Reads the issue as it was when
 #             labeled (title and body, HTML comments stripped; comments never read). Hands over patches + PR text.
-#   publish - never runs the model. Fresh checkout, applies the patches, refuses anything touching .github or
-#             containing the key, then pushes and opens the PR (or comments on the issue) with a scoped app token.
+#   publish - never runs the model. Fresh checkout, applies the patches, refuses anything touching .github,
+#             then pushes and opens the PR (or comments on the issue) with a scoped app token.
 name: Coding agent
 
 on:
@@ -22,8 +26,35 @@ concurrency:
   group: coding-agent-${{ github.event.issue.number }}
   cancel-in-progress: false
 
+env:
+  ANOINTED_API: https://api.anointedautomation.net
+
 jobs:
+  token:
+    if: >-
+      startsWith(github.event.label.name, 'agent:') &&
+      (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      agent-token-enc: ${{ steps.exchange.outputs.enc }}
+    steps:
+      - name: Exchange Agent Office key for a short-lived token
+        id: exchange
+        env:
+          ANOINTED_AGENT_KEY: ${{ secrets.ANOINTED_AGENT_KEY }}
+          PASSPHRASE: ${{ secrets.AGENT_HANDOFF_PASSPHRASE }}
+        run: |
+          token=$(jq -n --arg k "$ANOINTED_AGENT_KEY" '{apiKey: $k}' \
+            | curl -fsS -X POST "${ANOINTED_API}/api/auth/agent-token" -H 'Content-Type: application/json' --data-binary @- \
+            | jq -er '.Data.Token')
+          echo "::add-mask::${token}"
+          enc=$(printf '%s' "$token" | openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:PASSPHRASE -a -A)
+          echo "enc=${enc}" >> "$GITHUB_OUTPUT"
+
   agent:
+    needs: token
     if: >-
       startsWith(github.event.label.name, 'agent:') &&
       (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug') &&
@@ -41,16 +72,24 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Open agent token
+        env:
+          ENC: ${{ needs.token.outputs.agent-token-enc }}
+          PASSPHRASE: ${{ secrets.AGENT_HANDOFF_PASSPHRASE }}
+        run: |
+          token=$(printf '%s' "$ENC" | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PASSPHRASE -a -A)
+          echo "::add-mask::${token}"
+          echo "AGENT_TOKEN=${token}" >> "$GITHUB_ENV"
+
       - name: Pick model from label
         id: model
         env:
           LABEL: ${{ github.event.label.name }}
-          CHEAPERINFERENCE_API_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
         run: |
           model="${LABEL#agent:}"
           if ! printf '%s' "$model" | grep -Eq '^[A-Za-z0-9._-]+$'; then echo "::error::Bad model id '$model'"; exit 1; fi
-          if ! curl -fsS https://api.cheaperinference.com/v1/models -H "Authorization: Bearer ${CHEAPERINFERENCE_API_KEY}" | jq -e --arg m "$model" '.data[] | select(.id == $m)' > /dev/null; then
-            echo "::error::CheaperInference has no model '$model'"; exit 1
+          if ! curl -fsS "${ANOINTED_API}/api/agent-office/inference/v1/models" -H "Authorization: Bearer ${AGENT_TOKEN}" | jq -e --arg m "$model" '.data[] | select(.id == $m)' > /dev/null; then
+            echo "::error::Model '$model' is not on the Anointed Automation allowlist"; exit 1
           fi
           echo "id=$model" >> "$GITHUB_OUTPUT"
 
@@ -72,26 +111,26 @@ jobs:
           MODEL: ${{ steps.model.outputs.id }}
         run: |
           mkdir -p ~/.config/opencode
+          # Literal ANOINTED_API_URL is replaced below; the token itself stays in the environment only.
           cat > ~/.config/opencode/opencode.json <<'JSON'
           {
             "$schema": "https://opencode.ai/config.json",
-            "model": "cheaperinference/MODEL_ID",
+            "model": "anointed/MODEL_ID",
             "permission": { "edit": "allow", "bash": "allow", "webfetch": "deny" },
             "provider": {
-              "cheaperinference": {
+              "anointed": {
                 "npm": "@ai-sdk/openai-compatible@3.0.99",
-                "name": "CheaperInference",
-                "options": { "baseURL": "https://api.cheaperinference.com/v1", "apiKey": "{env:CHEAPERINFERENCE_API_KEY}" },
+                "name": "Anointed Automation",
+                "options": { "baseURL": "ANOINTED_API_URL/api/agent-office/inference/v1", "apiKey": "{env:AGENT_TOKEN}" },
                 "models": { "MODEL_ID": { "name": "MODEL_ID" } }
               }
             }
           }
           JSON
-          sed -i "s/MODEL_ID/${MODEL}/g" ~/.config/opencode/opencode.json
+          sed -i -e "s/MODEL_ID/${MODEL}/g" -e "s#ANOINTED_API_URL#${ANOINTED_API}#g" ~/.config/opencode/opencode.json
 
       - name: Run agent
         env:
-          CHEAPERINFERENCE_API_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
           ISSUE: ${{ github.event.issue.number }}
           GIT_AUTHOR_NAME: anointed-automation-github[bot]
           GIT_AUTHOR_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
@@ -123,8 +162,8 @@ jobs:
           retention-days: 3
 
   publish:
-    needs: agent
-    if: always() && needs.agent.result != 'skipped'
+    needs: [token, agent]
+    if: always() && needs.token.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -154,7 +193,6 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          CI_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
           ISSUE: ${{ github.event.issue.number }}
           AGENT_RESULT: ${{ needs.agent.result }}
           LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
@@ -169,10 +207,6 @@ jobs:
           report() {
             { echo "The coding agent could not finish this issue: $1"; echo; echo "Run: ${RUN_URL}"; } > "$RUNNER_TEMP/comment.md"
             if [ -n "${2:-}" ] && [ -s "$2" ]; then echo >> "$RUNNER_TEMP/comment.md"; head -c 4000 "$2" >> "$RUNNER_TEMP/comment.md"; fi
-            if grep -qF "$CI_KEY" "$RUNNER_TEMP/comment.md"; then
-              echo "::error::Agent text contains the key; posting the run link only"
-              printf 'The coding agent could not finish this issue.\n\nRun: %s\n' "$RUN_URL" > "$RUNNER_TEMP/comment.md"
-            fi
             gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/comment.md"
           }
           if [ "$AGENT_RESULT" != "success" ]; then report "the agent job ended with '${AGENT_RESULT}'." "$out/blocked.md"; exit 1; fi
@@ -180,7 +214,6 @@ jobs:
           if ! ls "$out"/patches/*.patch > /dev/null 2>&1; then report "it made no commits."; exit 0; fi
           if [ ! -s "$out/pr.md" ]; then report "it wrote no PR text."; exit 1; fi
           if grep -hE '^(diff --git|rename from|rename to) ' "$out"/patches/*.patch | grep -qE '( a/| b/|rename from |rename to )[.]github/'; then report "its change touches .github, which is not allowed."; exit 1; fi
-          if cat "$out"/patches/*.patch "$out/pr.md" | grep -qF "$CI_KEY"; then report "its output contains a secret, so nothing was published."; exit 1; fi
           git switch -c "$branch"
           git am --committer-date-is-author-date "$out"/patches/*.patch
           if git diff --name-only origin/develop..HEAD | grep -q '^[.]github/'; then report "its change touches .github, which is not allowed."; exit 1; fi
