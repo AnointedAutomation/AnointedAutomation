@@ -1,5 +1,15 @@
 # Changelog: AnointedAutomation.Shopify
 
+## 3.1.0 (additive)
+
+No behaviour change for existing callers (API AnointedAutomation-API#1156 prerequisite, #683).
+
+- `ShopifyGraphQlClient.SendFinalAsync` returns a `ShopifyGraphQlFinalResult` (outcome, last status, raw body, parsed envelope) for any final answer instead of throwing. `SendAsync` is now built on it and still throws as before.
+- `ShopifyGraphQlClientOptions.ResendGuard` (`IShopifyResendGuard`, `ShopifyResendReason`): the consumer vetoes any resend the retry policy decided on.
+- `ShopifyGraphQlClientOptions.LogSink` (`IShopifyGraphQlLogSink`, `ShopifyGraphQlLogEvent`, `ShopifyGraphQlLogKind`): the consumer receives every log row the client would write, and the client then writes none itself.
+- `ShopifyBucketPriority` (Interactive, Background); `ShopifyGraphQlRequest.Priority` and `MaxPreSendWait`; `ShopifyCostBucket.Reserve(cost, now, priority, maxWait)`, `TryReserve` and `Release(cost, priority)`. The existing `Reserve` and `Release` overloads are Background.
+- `ShopifyCallOutcome` gains `Answered` (result only) and `NotSent`; `ShopifyGraphQlException.RetryNotBefore` and a constructor taking it.
+
 ## 3.0.0 (breaking)
 
 Logging (#591): the package logs only through `AnointedAutomation.Logging` (`LogMessage`), never `Microsoft.Extensions.Logging`. It no longer references `Microsoft.Extensions.Logging.Abstractions`.

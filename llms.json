@@ -632,7 +632,7 @@
     },
     {
       "id": "AnointedAutomation.Shopify",
-      "version": "3.0.1",
+      "version": "3.1.0",
       "targetFramework": "net10.0",
       "description": "Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Shopify",
@@ -667,6 +667,10 @@
         "IShopifyStoreContext",
         "ShopifyRetryPolicy",
         "ShopifyCostBucket",
+        "ShopifyBucketPriority",
+        "ShopifyGraphQlFinalResult",
+        "IShopifyResendGuard",
+        "IShopifyGraphQlLogSink",
         "ShopifyPager",
         "ShopifyIdempotency",
         "ShopifyBulkOperationRunner",
@@ -680,7 +684,7 @@
         "ShopifyCustomer",
         "ShopifyMoney"
       ],
-      "notes": "Derived from ShopifySharp (MIT, Copyright (c) 2015 Joshua Harms); see THIRD-PARTY-NOTICES.md in the package. ShopifyMoney (2.0.0, breaking): Read throws FormatException naming the missing or invalid field; TryRead(parent, setName, out decimal amount, out string currency) and TryReadAmount return false; no 0 or empty fallbacks."
+      "notes": "Derived from ShopifySharp (MIT, Copyright (c) 2015 Joshua Harms); see THIRD-PARTY-NOTICES.md in the package. ShopifyMoney (2.0.0, breaking): Read throws FormatException naming the missing or invalid field; TryRead(parent, setName, out decimal amount, out string currency) and TryReadAmount return false; no 0 or empty fallbacks. Shopify 3.1.0 (additive, no behaviour change for existing callers): ShopifyGraphQlClient.SendFinalAsync returns the final status and raw body for any answer as a ShopifyGraphQlFinalResult instead of throwing; ShopifyGraphQlClientOptions.ResendGuard (IShopifyResendGuard) vetoes resends; ShopifyGraphQlClientOptions.LogSink (IShopifyGraphQlLogSink) delegates every client log row to the caller; ShopifyBucketPriority (Interactive or Background) on ShopifyGraphQlRequest.Priority and ShopifyCostBucket.Reserve/Release, plus ShopifyCostBucket.TryReserve and ShopifyGraphQlRequest.MaxPreSendWait (ShopifyCallOutcome.NotSent)."
     },
     {
       "id": "AnointedAutomation.SSO",

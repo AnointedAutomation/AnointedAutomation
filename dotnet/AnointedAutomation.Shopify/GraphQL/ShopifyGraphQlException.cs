@@ -5,7 +5,7 @@ using System;
 
 namespace AnointedAutomation.Shopify.GraphQL
 {
-    /// <summary>Whether a failed call could have changed the store.</summary>
+    /// <summary>How a call ended: whether it was answered, and whether a failed call could have changed the store.</summary>
     public enum ShopifyCallOutcome
     {
         /// <summary>Not set.</summary>
@@ -18,6 +18,15 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// <summary>A mutation without an idempotency key met a 5xx or a network failure: it may or may not have applied.
         /// It was NOT resent. Reconcile by reading the store before acting again.</summary>
         Indeterminate = 2,
+
+        /// <summary>The call got a final 2xx answer that is not THROTTLED. Only on a <see cref="ShopifyGraphQlFinalResult"/>,
+        /// never on an exception.</summary>
+        Answered = 3,
+
+        /// <summary>The call was not sent: the cost bucket needs longer than the request's wait budget
+        /// (<see cref="ShopifyGraphQlRequest.MaxPreSendWait"/>). Nothing was reserved; try again at
+        /// <see cref="ShopifyGraphQlException.RetryNotBefore"/>.</summary>
+        NotSent = 4,
     }
 
     /// <summary>A Shopify GraphQL call that failed. Carries no body and no token.</summary>
@@ -33,6 +42,14 @@ namespace AnointedAutomation.Shopify.GraphQL
             Reason = reason;
         }
 
+        /// <summary>Create the exception for a call that was not sent (<see cref="ShopifyCallOutcome.NotSent"/>).</summary>
+        public ShopifyGraphQlException(string operation, int statusCode, ShopifyCallOutcome outcome, string? reason, Exception? inner,
+            DateTimeOffset retryNotBefore)
+            : this(operation, statusCode, outcome, reason, inner)
+        {
+            RetryNotBefore = retryNotBefore;
+        }
+
         /// <summary>The operation name.</summary>
         public string Operation { get; }
 
@@ -44,5 +61,8 @@ namespace AnointedAutomation.Shopify.GraphQL
 
         /// <summary>Short reason (error messages and codes only).</summary>
         public string? Reason { get; }
+
+        /// <summary>For <see cref="ShopifyCallOutcome.NotSent"/>: when the bucket model expects the cost to be payable.</summary>
+        public DateTimeOffset? RetryNotBefore { get; }
     }
 }
