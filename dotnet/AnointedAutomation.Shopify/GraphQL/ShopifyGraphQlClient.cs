@@ -123,10 +123,21 @@ namespace AnointedAutomation.Shopify.GraphQL
                     {
                         string notSentReason = "the cost bucket needs until " + notBefore.ToString("O") + ", over the "
                             + (long)request.MaxPreSendWait.Value.TotalMilliseconds + " ms wait budget; nothing was sent this round";
-                        Emit(ShopifyGraphQlLogKind.NotSent, MessageType.Warning, request.OperationName, lastStatus,
-                            $"Shopify GraphQL {request.OperationName} not sent: {notSentReason}", null, null);
                         // After an unknown outcome the earlier send may have applied: a mutation stays Indeterminate.
-                        ShopifyCallOutcome stopped = unknownOutcome && request.IsMutation ? ShopifyCallOutcome.Indeterminate : ShopifyCallOutcome.NotSent;
+                        bool indeterminate = unknownOutcome && request.IsMutation;
+                        ShopifyCallOutcome stopped = indeterminate ? ShopifyCallOutcome.Indeterminate : ShopifyCallOutcome.NotSent;
+                        if (indeterminate)
+                        {
+                            string stoppedSnippet = Snippet(lastBody);
+                            Emit(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
+                                $"Shopify GraphQL {request.OperationName} outcome UNKNOWN: an earlier send met HTTP {lastStatus} and the resend was stopped ({notSentReason}); not resent, reconcile before acting again. Body: {stoppedSnippet}",
+                                stoppedSnippet, null);
+                        }
+                        else
+                        {
+                            Emit(ShopifyGraphQlLogKind.NotSent, MessageType.Warning, request.OperationName, lastStatus,
+                                $"Shopify GraphQL {request.OperationName} not sent: {notSentReason}", null, null);
+                        }
                         return new ShopifyGraphQlFinalResult(stopped, lastStatus, lastBody, lastResponse, notSentReason, lastThrottled,
                             null, sends, notBefore);
                     }

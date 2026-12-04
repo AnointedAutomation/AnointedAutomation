@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Net;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Shopify.GraphQL;
 using Xunit;
 
@@ -296,6 +297,31 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Assert.Equal(ShopifyCallOutcome.NotSent, q.Outcome);
             Assert.Equal(500, q.StatusCode);
             Assert.Single(query.Handler.Requests);
+        }
+
+        [Fact]
+        public async Task Client_IndeterminateStoppedByBudget_LogsCriticalToTheSinkAndToLogMessage()
+        {
+            ShopifyGraphQlRequest keyed = new ShopifyGraphQlRequest(Bodies.KeyedMutation,
+                new Dictionary<string, object?> { [ShopifyIdempotency.KeyVariable] = "k1" }) { MaxPreSendWait = TimeSpan.FromSeconds(1) };
+
+            Harness delegated = new Harness();
+            RecordingLogSink sink = new RecordingLogSink();
+            delegated.LogSink = sink;
+            delegated.Handler.Json(HttpStatusCode.InternalServerError, Bodies.Drained);
+            ShopifyGraphQlFinalResult r = await delegated.Client().SendFinalAsync(keyed, CancellationToken.None);
+            Assert.Equal(ShopifyCallOutcome.Indeterminate, r.Outcome);
+            ShopifyGraphQlLogEvent row = Assert.Single(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.IndeterminateOutcome);
+            Assert.Equal(MessageType.Critical, row.Level);
+            Assert.Equal(500, row.StatusCode);
+            Assert.Contains("UNKNOWN", row.Message);
+            Assert.DoesNotContain(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.NotSent);
+
+            Harness own = new Harness();
+            own.Handler.Json(HttpStatusCode.InternalServerError, Bodies.Drained);
+            await own.Client().SendFinalAsync(keyed, CancellationToken.None);
+            Assert.Contains(own.Logger.Entries, e => e.messageType == MessageType.Critical && Assert.IsType<string>(e.Message).Contains("UNKNOWN"));
+            Assert.DoesNotContain(own.Logger.Entries, e => Assert.IsType<string>(e.Message).Contains("not sent:"));
         }
 
         [Fact]
