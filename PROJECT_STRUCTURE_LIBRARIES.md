@@ -486,8 +486,6 @@ on Windows (`test-owin-windows` CI job).
   coalescing write loop with write timeout). Clients: `VoiceClient`, `VoiceControlClient` (`VoiceControlCodec` binary).
 - Rooms are opaque ids from the host API (Perilous party/guild/proximity ids, Anointed room slugs). Mutes, age gate and
   kicks are decided by the host API and pushed over the control channel; nothing is trusted from the client.
-- `AnointedAutomation.Voice.Host` (Web SDK, not packed): env `PORT` (HTTP `/health`, `/metrics`), `VOICE_TCP_PORT`,
-  `VOICE_TOKEN_SECRET`, `VOICE_CONTROL_SECRET`, `VOICE_TLS_CERT_PEM`, `VOICE_TLS_KEY_PEM`; all required. Logs JSON lines to stdout.
 - `AnointedAutomation.Voice.LoadClient` (not packed): spike gate runner, prints a JSON report.
 
 ## JavaScript Packages (`js/`)

@@ -12,14 +12,13 @@ namespace AnointedAutomation.Logging.Tests
     /// Owner rule (2026-11-28, #591): every library in this repo logs only through AnointedAutomation.Logging
     /// (<c>LogMessage</c>), never Microsoft.Extensions.Logging or the OWIN logger. There is no baseline: the only
     /// exceptions are the framework bridge (<c>AnointedAutomation.Logging</c>, which implements ILogger on top of
-    /// LogMessage for third-party SDKs) and the Voice.Host program wiring.
+    /// LogMessage for third-party SDKs).
     /// </summary>
     public class LibraryLoggingGuardTests
     {
         private static readonly string[] BridgeProjects =
         {
             "AnointedAutomation.Logging",
-            "AnointedAutomation.Voice.Host",
         };
 
         private static readonly string[] ForbiddenInSource =

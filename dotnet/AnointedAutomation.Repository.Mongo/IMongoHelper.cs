@@ -8,7 +8,9 @@ using MongoDB.Driver;
 using System;
 using System.Collections.Generic;
 using System.Linq.Expressions;
+using System.Threading;
 using System.Threading.Tasks;
+using MongoDB.Bson;
 
 namespace AnointedAutomation.Repository.Mongo
 {
@@ -538,6 +540,349 @@ namespace AnointedAutomation.Repository.Mongo
         Task<PaginatedResponse<string>> GetDocumentIdPageAsync(string collectionName, int page, int pageSize, System.Threading.CancellationToken cancellationToken)
         {
             return MongoPaging.GetDocumentIdPageAsync(Database.GetCollection<MongoDB.Bson.BsonDocument>(collectionName), page, pageSize, cancellationToken);
+        }
+
+        // ---- Generic gateway operations (additive, default bodies, 5.1.0) --------------------------------------------
+        // Every member below has a default interface body so existing implementers keep compiling. MongoHelper overrides
+        // them to honour its durability policy and topology checks; DelegatingMongoHelper forwards them. An implementer
+        // that routes writes elsewhere (a queue, a journal) overrides the write members too.
+
+        /// <summary>
+        /// Atomically finds one document matching the filter and applies an update with the full driver options: a
+        /// <see cref="FindOneAndUpdateOptions{TDocument, TProjection}.Sort"/> (claim the oldest or highest-priority
+        /// document), a <see cref="FindOneAndUpdateOptions{TDocument, TProjection}.Projection"/>, a
+        /// <see cref="FindOneAndUpdateOptions{TDocument, TProjection}.ReturnDocument"/> and an upsert flag.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match the document.</param>
+        /// <param name="update">The update definition.</param>
+        /// <param name="options">The driver options; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The matched document (before or after the update, per the options), or null.</returns>
+        async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return await Database.GetCollection<T>(collectionName).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+        }
+
+        /// <summary>
+        /// Atomically finds one document matching the filter and deletes it with the full driver options (sort, projection).
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match the document.</param>
+        /// <param name="options">The driver options; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The deleted document, or null.</returns>
+        async Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter, FindOneAndDeleteOptions<T, T> options, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return await Database.GetCollection<T>(collectionName).FindOneAndDeleteAsync(filter, options, cancellationToken);
+        }
+
+        /// <summary>
+        /// Counts documents matching the filter but stops counting at <paramref name="limit"/>, so "are there at least N"
+        /// never scans the whole match set.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="limit">The most to count (1 or more; 0 or less throws).</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The number of matches, at most <paramref name="limit"/>.</returns>
+        async Task<long> CountUpToAsync<T>(string collectionName, FilterDefinition<T> filter, int limit, CancellationToken cancellationToken)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+            return await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Limit = limit }, cancellationToken);
+        }
+
+        /// <summary>
+        /// Runs an aggregation pipeline with driver options (for example <see cref="AggregateOptions.AllowDiskUse"/>) and
+        /// returns the results.
+        /// </summary>
+        /// <typeparam name="T">The source document type.</typeparam>
+        /// <typeparam name="TResult">The pipeline result type.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="pipeline">The aggregation pipeline.</param>
+        /// <param name="options">The aggregate options; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The pipeline results.</returns>
+        async Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline, AggregateOptions options, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            IAsyncCursor<TResult> cursor = await Database.GetCollection<T>(collectionName).AggregateAsync(pipeline, options, cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
+        /// <summary>
+        /// Gets one skip/limit window of documents matching the filter, projected to a smaller shape, in the optional sort
+        /// order, so only the needed fields of one window leave the server.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <typeparam name="TProjection">The projected shape.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="projection">The projection definition.</param>
+        /// <param name="sort">The sort definition, or null for natural order.</param>
+        /// <param name="skip">The number of matches to skip (0 or more).</param>
+        /// <param name="limit">The most documents to return (1 or more).</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The projected window.</returns>
+        async Task<List<TProjection>> GetProjectedPagedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int skip, int limit, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(projection);
+            ArgumentOutOfRangeException.ThrowIfNegative(skip);
+            ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+            IFindFluent<T, T> find = Database.GetCollection<T>(collectionName).Find(filter);
+            if (sort != null)
+            {
+                find = find.Sort(sort);
+            }
+            return await find.Skip(skip).Limit(limit).Project(projection).ToListAsync(cancellationToken);
+        }
+
+        /// <summary>
+        /// Streams the documents matching the filter one at a time (server cursor, <paramref name="batchSize"/> per round
+        /// trip) instead of loading them all into a list. The caller decides when to stop.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="sort">The sort definition, or null for natural order.</param>
+        /// <param name="batchSize">The cursor batch size (1 or more).</param>
+        /// <param name="cancellationToken">Cancels the stream.</param>
+        /// <returns>The matching documents, lazily.</returns>
+        IAsyncEnumerable<T> StreamAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int batchSize, CancellationToken cancellationToken)
+        {
+            return MongoStreaming.StreamAsync(Database.GetCollection<T>(collectionName), filter, sort, batchSize, cancellationToken);
+        }
+
+        /// <summary>
+        /// Streams the documents matching the filter one at a time, projected to a smaller shape.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <typeparam name="TProjection">The projected shape.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="projection">The projection definition.</param>
+        /// <param name="sort">The sort definition, or null for natural order.</param>
+        /// <param name="batchSize">The cursor batch size (1 or more).</param>
+        /// <param name="cancellationToken">Cancels the stream.</param>
+        /// <returns>The projected documents, lazily.</returns>
+        IAsyncEnumerable<TProjection> StreamProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int batchSize, CancellationToken cancellationToken)
+        {
+            return MongoStreaming.StreamProjectedAsync(Database.GetCollection<T>(collectionName), filter, projection, sort, batchSize, cancellationToken);
+        }
+
+        /// <summary>
+        /// Creates the index described by a typed <see cref="CreateIndexModel{TDocument}"/> (sparse, partial filter,
+        /// collation and every other driver option). Creating an identical index is a server-side no-op; a same-named
+        /// index with a different spec makes the server throw <see cref="MongoCommandException"/> (IndexOptionsConflict or
+        /// IndexKeySpecsConflict), which is NOT swallowed: reconcile it with <see cref="DropIndexAsync"/> and call again.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="model">The index model; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The name of the index.</returns>
+        async Task<string> EnsureIndexAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(model);
+            return await Database.GetCollection<T>(collectionName).Indexes.CreateOneAsync(model, cancellationToken: cancellationToken);
+        }
+
+        /// <summary>
+        /// Creates every typed index model in one call (see <see cref="EnsureIndexAsync{T}(string, CreateIndexModel{T}, CancellationToken)"/>
+        /// for conflict behaviour). An empty sequence makes no call.
+        /// </summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="models">The index models; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The names of the indexes, in order.</returns>
+        async Task<List<string>> EnsureIndexesAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(models);
+            List<CreateIndexModel<T>> list = new List<CreateIndexModel<T>>(models);
+            if (list.Count == 0)
+            {
+                return new List<string>();
+            }
+            IEnumerable<string> names = await Database.GetCollection<T>(collectionName).Indexes.CreateManyAsync(list, cancellationToken: cancellationToken);
+            return new List<string>(names);
+        }
+
+        /// <summary>
+        /// Drops the named index. A missing index throws <see cref="MongoCommandException"/> with code name
+        /// IndexNotFound, which the caller decides how to treat.
+        /// </summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="indexName">The index name; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>A task representing the asynchronous operation.</returns>
+        async Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
+            await Database.GetCollection<BsonDocument>(collectionName).Indexes.DropOneAsync(indexName, cancellationToken);
+        }
+
+        // ---- Cancellation overloads (additive, default bodies, 5.1.0) ------------------------------------------------
+        // Same operations as the token-less members above, with the token reaching the driver call. Overloads, not
+        // optional parameters, so existing callers and implementers keep binary and source compatibility.
+
+        /// <summary><see cref="GetSingleAsync{T}(string, FilterDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The first match, or null.</returns>
+        async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).Find(filter).FirstOrDefaultAsync(cancellationToken);
+        }
+
+        /// <summary><see cref="GetFilteredDocumentsAsync{T}(string, FilterDefinition{T}, SortDefinition{T}, int)"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="sort">The sort definition, or null for natural order.</param>
+        /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The matching documents.</returns>
+        async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+            IFindFluent<T, T> find = Database.GetCollection<T>(collectionName).Find(filter);
+            if (sort != null)
+            {
+                find = find.Sort(sort);
+            }
+            return await find.Limit(limit).ToListAsync(cancellationToken);
+        }
+
+        /// <summary><see cref="GetProjectedAsync{T, TProjection}(string, FilterDefinition{T}, ProjectionDefinition{T, TProjection}, SortDefinition{T}, int)"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="projection">The projection definition.</param>
+        /// <param name="sort">The sort definition, or null for natural order.</param>
+        /// <param name="limit">The maximum number of documents to return (1 or more; 0 or less throws).</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The projected documents.</returns>
+        async Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(projection);
+            ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+            IFindFluent<T, T> find = Database.GetCollection<T>(collectionName).Find(filter);
+            if (sort != null)
+            {
+                find = find.Sort(sort);
+            }
+            return await find.Limit(limit).Project(projection).ToListAsync(cancellationToken);
+        }
+
+        /// <summary><see cref="CountAsync{T}(string, FilterDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The number of matches.</returns>
+        async Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, cancellationToken: cancellationToken);
+        }
+
+        /// <summary><see cref="ExistsAsync{T}(string, FilterDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>True when at least one document matches.</returns>
+        async Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            long count = await Database.GetCollection<T>(collectionName).CountDocumentsAsync(filter, new CountOptions { Limit = 1 }, cancellationToken);
+            return count > 0;
+        }
+
+        /// <summary><see cref="AggregateAsync{T, TResult}(string, PipelineDefinition{T, TResult})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="pipeline">The aggregation pipeline.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The pipeline results.</returns>
+        async Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline, CancellationToken cancellationToken)
+        {
+            IAsyncCursor<TResult> cursor = await Database.GetCollection<T>(collectionName).AggregateAsync(pipeline, cancellationToken: cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
+        /// <summary><see cref="CreateDocumentAsync{T}(string, T)"/> observing a token. A duplicate key surfaces as the driver's <see cref="MongoWriteException"/>.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="document">The document to create.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>A task representing the asynchronous operation.</returns>
+        async Task CreateDocumentAsync<T>(string collectionName, T document, CancellationToken cancellationToken)
+        {
+            await Database.GetCollection<T>(collectionName).InsertOneAsync(document, cancellationToken: cancellationToken);
+        }
+
+        /// <summary><see cref="UpdateDocumentAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="updateDefinition">The update definition.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The update result.</returns>
+        async Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
+        }
+
+        /// <summary><see cref="UpdateManyAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="update">The update definition.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The update result.</returns>
+        async Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
+        }
+
+        /// <summary><see cref="UpsertAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="update">The update definition.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The update result.</returns>
+        async Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+        }
+
+        /// <summary><see cref="ReplaceDocumentAsync{T}(string, FilterDefinition{T}, T)"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="document">The replacement document.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The replace result.</returns>
+        async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
+        }
+
+        /// <summary><see cref="DeleteDocumentAsync{T}(string, FilterDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The delete result.</returns>
+        async Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).DeleteOneAsync(filter, cancellationToken);
+        }
+
+        /// <summary><see cref="DeleteManyAsync{T}(string, FilterDefinition{T})"/> observing a token.</summary>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The delete result.</returns>
+        async Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await Database.GetCollection<T>(collectionName).DeleteManyAsync(filter, cancellationToken);
         }
     }
 }

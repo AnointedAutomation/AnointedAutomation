@@ -279,9 +279,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="document">The document to create.</param>
         /// <returns>A task representing the asynchronous operation.</returns>
-        public async Task CreateDocumentAsync<T>(string collectionName, T document)
+        public Task CreateDocumentAsync<T>(string collectionName, T document)
         {
-            await (await CollectionAsync<T>(collectionName)).InsertOneAsync(document);
+            return CreateDocumentAsync(collectionName, document, CancellationToken.None);
         }
 
         /// <summary>
@@ -304,9 +304,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match documents for deletion.</param>
         /// <returns>The result of the delete operation.</returns>
-        public async Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter)
+        public Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter)
         {
-            return await (await CollectionAsync<T>(collectionName)).DeleteOneAsync(filter);
+            return DeleteDocumentAsync(collectionName, filter, CancellationToken.None);
         }
 
         /// <summary>
@@ -430,13 +430,13 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match the document to replace.</param>
         /// <param name="document">The new document.</param>
         /// <returns>The result of the replace operation.</returns>
-        public async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(
+        public Task<ReplaceOneResult> ReplaceDocumentAsync<T>(
                     string collectionName,
                     FilterDefinition<T> filter,
                     T document
                 )
         {
-            return await (await CollectionAsync<T>(collectionName)).ReplaceOneAsync(filter, document);
+            return ReplaceDocumentAsync(collectionName, filter, document, CancellationToken.None);
         }
 
         /// <summary>
@@ -465,13 +465,13 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match the document to update.</param>
         /// <param name="document">The update definition.</param>
         /// <returns>The result of the update operation.</returns>
-        public async Task<UpdateResult> UpdateDocumentAsync<T>(
+        public Task<UpdateResult> UpdateDocumentAsync<T>(
             string collectionName,
             FilterDefinition<T> filter,
             UpdateDefinition<T> document
         )
         {
-            return await (await CollectionAsync<T>(collectionName)).UpdateOneAsync(filter, document);
+            return UpdateDocumentAsync(collectionName, filter, document, CancellationToken.None);
         }
 
         // ---- Standard read queries (additive) ------------------------------
@@ -499,9 +499,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <returns>The first matching document, or null.</returns>
-        public async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter)
+        public Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter)
         {
-            return await (await CollectionAsync<T>(collectionName)).Find(filter).FirstOrDefaultAsync();
+            return GetSingleAsync(collectionName, filter, CancellationToken.None);
         }
 
         /// <summary>
@@ -512,9 +512,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <returns>The number of matching documents.</returns>
-        public async Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter)
+        public Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter)
         {
-            return await (await CollectionAsync<T>(collectionName)).CountDocumentsAsync(filter);
+            return CountAsync(collectionName, filter, CancellationToken.None);
         }
 
         /// <summary>
@@ -524,11 +524,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match.</param>
         /// <returns>True if any document matches; otherwise false.</returns>
-        public async Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter)
+        public Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter)
         {
-            long count = await (await CollectionAsync<T>(collectionName))
-                .CountDocumentsAsync(filter, new CountOptions { Limit = 1 });
-            return count > 0;
+            return ExistsAsync(collectionName, filter, CancellationToken.None);
         }
 
         /// <summary>
@@ -567,15 +565,9 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc />
-        public async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit)
+        public Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit)
         {
-            ValidatePage(0, limit);
-            IFindFluent<T, T> find = (await CollectionAsync<T>(collectionName)).Find(filter);
-            if (sort != null)
-            {
-                find = find.Sort(sort);
-            }
-            return await find.Limit(limit).ToListAsync();
+            return GetFilteredDocumentsAsync(collectionName, filter, sort, limit, CancellationToken.None);
         }
 
         /// <inheritdoc />
@@ -615,19 +607,9 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc />
-        public async Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit)
+        public Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit)
         {
-            ValidatePage(0, limit);
-            if (projection == null)
-            {
-                throw new ArgumentNullException(nameof(projection));
-            }
-            IFindFluent<T, T> find = (await CollectionAsync<T>(collectionName)).Find(filter);
-            if (sort != null)
-            {
-                find = find.Sort(sort);
-            }
-            return await find.Limit(limit).Project(projection).ToListAsync();
+            return GetProjectedAsync(collectionName, filter, projection, sort, limit, CancellationToken.None);
         }
 
         /// <inheritdoc />
@@ -716,9 +698,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="pipeline">The aggregation pipeline.</param>
         /// <returns>The pipeline results.</returns>
-        public async Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline)
+        public Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline)
         {
-            return await (await (await CollectionAsync<T>(collectionName)).AggregateAsync(pipeline)).ToListAsync();
+            return AggregateAsync(collectionName, pipeline, CancellationToken.None);
         }
 
         /// <summary>
@@ -757,9 +739,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match documents to update.</param>
         /// <param name="update">The update definition.</param>
         /// <returns>The result of the update operation.</returns>
-        public async Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update)
+        public Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update)
         {
-            return await (await CollectionAsync<T>(collectionName)).UpdateManyAsync(filter, update);
+            return UpdateManyAsync(collectionName, filter, update, CancellationToken.None);
         }
 
         /// <summary>
@@ -770,10 +752,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="filter">The filter to match the document.</param>
         /// <param name="update">The update definition (applied on both update and insert).</param>
         /// <returns>The result of the upsert operation.</returns>
-        public async Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update)
+        public Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update)
         {
-            return await (await CollectionAsync<T>(collectionName))
-                .UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true });
+            return UpsertAsync(collectionName, filter, update, CancellationToken.None);
         }
 
         /// <summary>
@@ -783,9 +764,9 @@ namespace AnointedAutomation.Repository.Mongo
         /// <param name="collectionName">The name of the collection.</param>
         /// <param name="filter">The filter to match documents for deletion.</param>
         /// <returns>The result of the delete operation.</returns>
-        public async Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter)
+        public Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter)
         {
-            return await (await CollectionAsync<T>(collectionName)).DeleteManyAsync(filter);
+            return DeleteManyAsync(collectionName, filter, CancellationToken.None);
         }
 
         /// <summary>
@@ -967,6 +948,191 @@ namespace AnointedAutomation.Repository.Mongo
             }
         }
 
+        // ---- Generic gateway operations (5.1.0): same bodies as the IMongoHelper defaults, but through CollectionAsync so
+        // the durability policy (write concern) and the topology check apply to every one of them. ----------------------
+
+        /// <inheritdoc/>
+        public async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<T?> FindOneAndDeleteAsync<T>(string collectionName, FilterDefinition<T> filter, FindOneAndDeleteOptions<T, T> options, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).FindOneAndDeleteAsync(filter, options, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<long> CountUpToAsync<T>(string collectionName, FilterDefinition<T> filter, int limit, CancellationToken cancellationToken)
+        {
+            ArgumentOutOfRangeException.ThrowIfLessThan(limit, 1);
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).CountDocumentsAsync(filter, new CountOptions { Limit = limit }, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline, AggregateOptions options, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            IAsyncCursor<TResult> cursor = await (await CollectionAsync<T>(collectionName, cancellationToken)).AggregateAsync(pipeline, options, cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<TProjection>> GetProjectedPagedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int skip, int limit, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(projection);
+            ValidatePage(skip, limit);
+            IFindFluent<T, T> find = (await CollectionAsync<T>(collectionName, cancellationToken)).Find(filter);
+            if (sort != null)
+            {
+                find = find.Sort(sort);
+            }
+            return await find.Skip(skip).Limit(limit).Project(projection).ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async IAsyncEnumerable<T> StreamAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int batchSize, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            IMongoCollection<T> collection = await CollectionAsync<T>(collectionName, cancellationToken);
+            await foreach (T document in MongoStreaming.StreamAsync(collection, filter, sort, batchSize, cancellationToken))
+            {
+                yield return document;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async IAsyncEnumerable<TProjection> StreamProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int batchSize, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancellationToken)
+        {
+            IMongoCollection<T> collection = await CollectionAsync<T>(collectionName, cancellationToken);
+            await foreach (TProjection document in MongoStreaming.StreamProjectedAsync(collection, filter, projection, sort, batchSize, cancellationToken))
+            {
+                yield return document;
+            }
+        }
+
+        /// <inheritdoc/>
+        public async Task<string> EnsureIndexAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(model);
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).Indexes.CreateOneAsync(model, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<string>> EnsureIndexesAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(models);
+            List<CreateIndexModel<T>> list = new List<CreateIndexModel<T>>(models);
+            if (list.Count == 0)
+            {
+                return new List<string>();
+            }
+            IEnumerable<string> names = await (await CollectionAsync<T>(collectionName, cancellationToken)).Indexes.CreateManyAsync(list, cancellationToken: cancellationToken);
+            return new List<string>(names);
+        }
+
+        /// <inheritdoc/>
+        public async Task DropIndexAsync(string collectionName, string indexName, CancellationToken cancellationToken)
+        {
+            ArgumentException.ThrowIfNullOrWhiteSpace(indexName);
+            await (await CollectionAsync<BsonDocument>(collectionName, cancellationToken)).Indexes.DropOneAsync(indexName, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<T?> GetSingleAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).Find(filter).FirstOrDefaultAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<T>> GetFilteredDocumentsAsync<T>(string collectionName, FilterDefinition<T> filter, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
+        {
+            ValidatePage(0, limit);
+            IFindFluent<T, T> find = (await CollectionAsync<T>(collectionName, cancellationToken)).Find(filter);
+            if (sort != null)
+            {
+                find = find.Sort(sort);
+            }
+            return await find.Limit(limit).ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<TProjection>> GetProjectedAsync<T, TProjection>(string collectionName, FilterDefinition<T> filter, ProjectionDefinition<T, TProjection> projection, SortDefinition<T>? sort, int limit, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(projection);
+            ValidatePage(0, limit);
+            IFindFluent<T, T> find = (await CollectionAsync<T>(collectionName, cancellationToken)).Find(filter);
+            if (sort != null)
+            {
+                find = find.Sort(sort);
+            }
+            return await find.Limit(limit).Project(projection).ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<long> CountAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).CountDocumentsAsync(filter, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<bool> ExistsAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            long count = await (await CollectionAsync<T>(collectionName, cancellationToken)).CountDocumentsAsync(filter, new CountOptions { Limit = 1 }, cancellationToken);
+            return count > 0;
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<TResult>> AggregateAsync<T, TResult>(string collectionName, PipelineDefinition<T, TResult> pipeline, CancellationToken cancellationToken)
+        {
+            IAsyncCursor<TResult> cursor = await (await CollectionAsync<T>(collectionName, cancellationToken)).AggregateAsync(pipeline, cancellationToken: cancellationToken);
+            return await cursor.ToListAsync(cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task CreateDocumentAsync<T>(string collectionName, T document, CancellationToken cancellationToken)
+        {
+            await (await CollectionAsync<T>(collectionName, cancellationToken)).InsertOneAsync(document, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<ReplaceOneResult> ReplaceDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, T document, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).ReplaceOneAsync(filter, document, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).DeleteOneAsync(filter, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken)
+        {
+            return await (await CollectionAsync<T>(collectionName, cancellationToken)).DeleteManyAsync(filter, cancellationToken);
+        }
+
         /// <summary>
         /// Adds a log message to the MongoDB operation logs. The buffer keeps at most <see cref="MaxBufferedLogs"/>
         /// messages (oldest dropped first); every message also reaches <see cref="LogMessage.LogAdded"/> when created.
@@ -1007,11 +1173,11 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>Validates the topology first when the options need it, then returns <see cref="GetCollection{T}"/>.</summary>
-        private async Task<IMongoCollection<T>> CollectionAsync<T>(string collectionName)
+        private async Task<IMongoCollection<T>> CollectionAsync<T>(string collectionName, CancellationToken cancellationToken = default)
         {
             if (Durability.NeedsTopology)
             {
-                await ValidateAsync();
+                await ValidateAsync(cancellationToken);
             }
             return GetCollection<T>(collectionName);
         }
