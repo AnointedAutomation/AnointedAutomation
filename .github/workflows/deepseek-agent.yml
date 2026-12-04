@@ -1,0 +1,92 @@
+# Runs a DeepSeek coding agent (opencode over CheaperInference) on an issue when a maintainer adds the
+# "deepseek" label. The agent works on GitHub's runner from a fresh checkout of this public repo and opens
+# a PR into develop as the Anointed Automation GitHub app. Nothing private is ever given to it.
+name: DeepSeek agent
+
+on:
+  issues:
+    types: [labeled]
+
+permissions: {}
+
+concurrency:
+  group: deepseek-agent-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  agent:
+    if: >-
+      github.event.label.name == 'deepseek' &&
+      (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Mint app token (this repo only)
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.ANOINTED_BOT_APP_ID }}
+          private-key: ${{ secrets.ANOINTED_BOT_PRIVATE_KEY }}
+          repositories: AnointedAutomation
+
+      - name: Bot identity
+        id: bot
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          SLUG: ${{ steps.app.outputs.app-slug }}
+        run: |
+          id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
+          echo "name=${SLUG}[bot]" >> "$GITHUB_OUTPUT"
+          echo "email=${id}+${SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: develop
+          token: ${{ steps.app.outputs.token }}
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Install opencode
+        run: npm install -g opencode-ai@1.19.6
+
+      - name: Write opencode config
+        run: |
+          mkdir -p ~/.config/opencode
+          cat > ~/.config/opencode/opencode.json <<'JSON'
+          {
+            "$schema": "https://opencode.ai/config.json",
+            "model": "cheaperinference/deepseek-v4-pro",
+            "permission": { "edit": "allow", "bash": "allow", "webfetch": "allow" },
+            "provider": {
+              "cheaperinference": {
+                "npm": "@ai-sdk/openai-compatible",
+                "name": "CheaperInference",
+                "options": { "baseURL": "https://api.cheaperinference.com/v1", "apiKey": "{env:CHEAPERINFERENCE_API_KEY}" },
+                "models": { "deepseek-v4-pro": { "name": "DeepSeek V4 Pro" } }
+              }
+            }
+          }
+          JSON
+
+      - name: Run agent
+        env:
+          CHEAPERINFERENCE_API_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          ISSUE: ${{ github.event.issue.number }}
+          GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
+          GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
+          GIT_COMMITTER_NAME: ${{ steps.bot.outputs.name }}
+          GIT_COMMITTER_EMAIL: ${{ steps.bot.outputs.email }}
+        run: |
+          opencode run "Work GitHub issue #${ISSUE} of ${GITHUB_REPOSITORY}. Read it with: gh issue view ${ISSUE} --comments.
+          Read AGENTS.md, CLAUDE.md or CONTRIBUTING.md at the repo root if present and follow them.
+          Create branch bot/issue-${ISSUE} from develop. Make the smallest correct change, with unit tests.
+          C#: never use var, never compare strings with == or !=, never use is or is not for comparisons, no ?. or ?? fallbacks, every catch logs.
+          Never write em dashes or en dashes. Never log tokens, secrets or PII. Never edit files under .github/workflows.
+          Build and run only the tests of the projects you changed (dotnet test <test project>) and fix failures.
+          Commit with a short message and no AI attribution, push the branch, then open a PR into develop with
+          gh pr create --base develop, a short title, and a body that starts with 'Closes #${ISSUE}' plus a short summary.
+          If you cannot finish, comment on the issue saying what blocked you."
