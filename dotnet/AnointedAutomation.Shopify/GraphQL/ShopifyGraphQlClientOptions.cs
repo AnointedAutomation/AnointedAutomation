@@ -28,6 +28,14 @@ namespace AnointedAutomation.Shopify.GraphQL
         /// <summary>Cap on one pre-throttle wait.</summary>
         public required TimeSpan MaxPreThrottleWait { get; init; }
 
+        /// <summary>Optional veto over resends (see <see cref="IShopifyResendGuard"/>). Null: every resend the retry policy
+        /// allows is made.</summary>
+        public IShopifyResendGuard? ResendGuard { get; init; }
+
+        /// <summary>Optional sink for every row the client would log itself (see <see cref="IShopifyGraphQlLogSink"/>). Null:
+        /// the client logs through <c>AnointedAutomation.Logging</c>. When set, the client writes no log row of its own.</summary>
+        public IShopifyGraphQlLogSink? LogSink { get; init; }
+
         /// <summary>Standard collaborators: <see cref="ShopifyRetryPolicy.Default"/>, the given bucket, immediate
         /// scheduling, Task.Delay, the system clock and a 30 s pre-throttle cap.</summary>
         public static ShopifyGraphQlClientOptions Standard(ShopifyCostBucket costBucket) => new ShopifyGraphQlClientOptions

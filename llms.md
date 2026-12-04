@@ -390,15 +390,16 @@ builder.Services.AddControllers()
 string snake = JsonSerializer.Serialize(payload, JsonPresets.SnakeCase);
 ```
 
-### AnointedAutomation.Shopify 3.0.1
+### AnointedAutomation.Shopify 3.1.0
 
 Shopify REST models without pulling in a whole client library. Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
 
 - Depends on: NuGet Newtonsoft.Json 13.0.4; AnointedAutomation AnointedAutomation.Serialization, AnointedAutomation.Logging
 - Breaking in 3.0.0: logs only through `LogMessage`; `ShopifyGraphQlClient`, `ShopifyBulkOperationRunner` and `ShopifyWebhookRegistrar` constructors no longer take an `ILogger`.
 - Namespaces: `AnointedAutomation.Shopify`, `AnointedAutomation.Shopify.Converters`, `AnointedAutomation.Shopify.GraphQL`, `AnointedAutomation.Shopify.GraphQL.Models`, `AnointedAutomation.Shopify.Bulk`, `AnointedAutomation.Shopify.Webhooks`, `AnointedAutomation.Shopify.Operations`
-- Key types: `Customer`, `Order`, `Product`, `Fulfillment`, `InventoryLevel`, `Refund`, `ShopifyGraphQlClient`, `IShopifyStoreContext`, `ShopifyRetryPolicy`, `ShopifyCostBucket`, `ShopifyPager`, `ShopifyIdempotency`, `ShopifyBulkOperationRunner`, `ShopifyWebhookHmac`, `ShopifyWebhookRegistrar`, `ShopifyCatalogOperations`, `ShopifyPublishingOperations`, `ShopifyProduct`, `ShopifyOrder`, `ShopifyMoney`
+- Key types: `Customer`, `Order`, `Product`, `Fulfillment`, `InventoryLevel`, `Refund`, `ShopifyGraphQlClient`, `IShopifyStoreContext`, `ShopifyRetryPolicy`, `ShopifyCostBucket`, `ShopifyBucketPriority`, `ShopifyGraphQlFinalResult`, `IShopifyResendGuard`, `IShopifyGraphQlLogSink`, `ShopifyPager`, `ShopifyIdempotency`, `ShopifyBulkOperationRunner`, `ShopifyWebhookHmac`, `ShopifyWebhookRegistrar`, `ShopifyCatalogOperations`, `ShopifyPublishingOperations`, `ShopifyProduct`, `ShopifyOrder`, `ShopifyMoney`
 - Notes: ShopifyMoney (2.0.0, breaking): Read throws FormatException naming the missing or invalid field; TryRead(parent, setName, out decimal amount, out string currency) and TryReadAmount return false; no 0 or empty fallbacks.
+- Notes: Shopify 3.1.0 (additive, no behaviour change for existing callers): ShopifyGraphQlClient.SendFinalAsync returns the final status and raw body for any answer as a ShopifyGraphQlFinalResult instead of throwing; ShopifyGraphQlClientOptions.ResendGuard (IShopifyResendGuard) vetoes resends; ShopifyGraphQlClientOptions.LogSink (IShopifyGraphQlLogSink) delegates every client log row to the caller; ShopifyBucketPriority (Interactive or Background) on ShopifyGraphQlRequest.Priority and ShopifyCostBucket.Reserve/Release, plus ShopifyCostBucket.TryReserve and ShopifyGraphQlRequest.MaxPreSendWait (ShopifyCallOutcome.NotSent).
 - Notes: Derived from ShopifySharp (MIT, Copyright (c) 2015 Joshua Harms); see THIRD-PARTY-NOTICES.md in the package.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Shopify (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Shopify/README.md)
 
