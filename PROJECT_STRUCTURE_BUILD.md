@@ -60,6 +60,13 @@ The AnointedAutomation solution uses GitHub Actions for automated build, test, a
 
 ## Manual Publishing Scripts
 
+### 5. coding-agent.yml (Coding agent on labeled issues)
+**Trigger:** roku674 or EmpressCatbug adds a label `agent:<model>` (any CheaperInference model id, e.g. `agent:deepseek-v4-pro`) to an issue written by an org member or collaborator.
+
+**Jobs:**
+- `agent`: opencode runs the model over a fresh checkout of develop. Holds only the `CHEAPERINFERENCE_API_KEY` secret (no GitHub token, web fetch denied). Reads the issue title and body from the label-time event payload (HTML comments stripped, comments never read). Hands over `git format-patch` output and PR text as an artifact.
+- `publish`: never runs the model. Mints a GitHub App token (`ANOINTED_BOT_APP_ID` variable, `ANOINTED_BOT_PRIVATE_KEY` secret; contents, pull requests and issues only), applies the patches on a fresh checkout, refuses changes under `.github` or text containing the key, then pushes `bot/issue-<n>` and opens a PR into develop with `Closes #<n>` and the `Estimate:` line from the issue's `pts:N` label. Any failure is commented on the issue.
+
 ### publish-packages.sh
 **Purpose:** Manual package publishing with comprehensive safety checks
 

@@ -1,7 +1,15 @@
-# Runs a coding agent (opencode over CheaperInference) on an issue when a maintainer adds a label
-# "agent:<model>", e.g. agent:deepseek-v4-pro, agent:qwen3-coder-next, agent:kimi-k2.7-code. Any CheaperInference
-# model id works. The agent works on GitHub's runner from a fresh checkout of this public repo and opens
-# a PR into develop as the Anointed Automation GitHub app. Nothing private is ever given to it.
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Coding agent: a maintainer adds the label "agent:<model>" to an issue (any CheaperInference model id, e.g.
+# agent:deepseek-v4-pro, agent:kimi-k2.7-code, agent:qwen3-coder-next). opencode runs that model on a GitHub
+# runner over a fresh checkout of this public repo, and the result comes back as a PR into develop from the
+# Anointed Automation GitHub app.
+#
+# Two jobs, so the model never shares a machine with a GitHub credential:
+#   agent   - holds only the CheaperInference key. No GitHub token, no web fetch. Reads the issue as it was when
+#             labeled (title and body, HTML comments stripped; comments never read). Hands over patches + PR text.
+#   publish - never runs the model. Fresh checkout, applies the patches, refuses anything touching .github or
+#             containing the key, then pushes and opens the PR (or comments on the issue) with a scoped app token.
 name: Coding agent
 
 on:
@@ -18,35 +26,18 @@ jobs:
   agent:
     if: >-
       startsWith(github.event.label.name, 'agent:') &&
-      (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug')
+      (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Mint app token (this repo only)
-        id: app
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ vars.ANOINTED_BOT_APP_ID }}
-          private-key: ${{ secrets.ANOINTED_BOT_PRIVATE_KEY }}
-          repositories: AnointedAutomation
-
-      - name: Bot identity
-        id: bot
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          SLUG: ${{ steps.app.outputs.app-slug }}
-        run: |
-          id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)
-          echo "name=${SLUG}[bot]" >> "$GITHUB_OUTPUT"
-          echo "email=${id}+${SLUG}[bot]@users.noreply.github.com" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: develop
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x'
 
@@ -63,13 +54,15 @@ jobs:
           fi
           echo "id=$model" >> "$GITHUB_OUTPUT"
 
-      # The agent never gets a GitHub token. The issue is fetched here (title and body only; public comments are
-      # never read, so a stranger cannot inject instructions), and pushing and the PR happen in a later step.
-      - name: Fetch issue
+      # The issue as it was at label time (event payload), not refetched, so a later edit changes nothing.
+      # HTML comments are stripped so nothing hidden from the labeling maintainer reaches the model.
+      - name: Write issue
         env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-          ISSUE: ${{ github.event.issue.number }}
-        run: gh issue view "$ISSUE" --json title,body --jq '"# " + .title + "\n\n" + .body' > "$RUNNER_TEMP/issue.md"
+          TITLE: ${{ github.event.issue.title }}
+          BODY: ${{ github.event.issue.body }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          printf '# %s\n\n%s\n' "$TITLE" "$BODY" | perl -0pe 's/<!--.*?-->//gs' > "$RUNNER_TEMP/issue.md"
 
       - name: Install opencode
         run: npm install -g opencode-ai@1.19.6
@@ -86,7 +79,7 @@ jobs:
             "permission": { "edit": "allow", "bash": "allow", "webfetch": "deny" },
             "provider": {
               "cheaperinference": {
-                "npm": "@ai-sdk/openai-compatible",
+                "npm": "@ai-sdk/openai-compatible@3.0.99",
                 "name": "CheaperInference",
                 "options": { "baseURL": "https://api.cheaperinference.com/v1", "apiKey": "{env:CHEAPERINFERENCE_API_KEY}" },
                 "models": { "MODEL_ID": { "name": "MODEL_ID" } }
@@ -100,10 +93,10 @@ jobs:
         env:
           CHEAPERINFERENCE_API_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
           ISSUE: ${{ github.event.issue.number }}
-          GIT_AUTHOR_NAME: ${{ steps.bot.outputs.name }}
-          GIT_AUTHOR_EMAIL: ${{ steps.bot.outputs.email }}
-          GIT_COMMITTER_NAME: ${{ steps.bot.outputs.name }}
-          GIT_COMMITTER_EMAIL: ${{ steps.bot.outputs.email }}
+          GIT_AUTHOR_NAME: anointed-automation-github[bot]
+          GIT_AUTHOR_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: anointed-automation-github[bot]
+          GIT_COMMITTER_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
         run: |
           git switch -c "bot/issue-${ISSUE}"
           opencode run "Work the GitHub issue in ${RUNNER_TEMP}/issue.md (issue #${ISSUE}). You have no GitHub or internet access; do not try.
@@ -113,29 +106,90 @@ jobs:
           Never write em dashes or en dashes. Never log, print or write tokens, secrets, environment variables or PII. Never edit files under .github.
           Build and run only the tests of the projects you changed (dotnet test <test project>) and fix failures.
           Commit with a short message and no AI attribution. Do not push.
-          Write a PR title on the first line and a short summary below it to ${RUNNER_TEMP}/pr.md.
-          If you cannot finish, write what blocked you to ${RUNNER_TEMP}/blocked.md instead."
+          Write a PR title on the first line and a short summary below it to ${RUNNER_TEMP}/out/pr.md.
+          If you cannot finish, write what blocked you to ${RUNNER_TEMP}/out/blocked.md instead."
 
-      # Runs without the model. Refuses to publish anything that touches .github or contains the inference key.
-      - name: Push and open PR
+      - name: Hand over patches
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out/patches"
+          git format-patch origin/develop..HEAD -o "$RUNNER_TEMP/out/patches" > /dev/null
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+
+  publish:
+    needs: agent
+    if: always() && needs.agent.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Mint app token (this repo, scoped)
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.ANOINTED_BOT_APP_ID }}
+          private-key: ${{ secrets.ANOINTED_BOT_PRIVATE_KEY }}
+          repositories: AnointedAutomation
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - uses: actions/checkout@v7
+        with:
+          ref: develop
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        continue-on-error: true
+        with:
+          name: agent-output
+          path: ${{ runner.temp }}/out
+
+      - name: Publish
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           CI_KEY: ${{ secrets.CHEAPERINFERENCE_API_KEY }}
           ISSUE: ${{ github.event.issue.number }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          GIT_AUTHOR_NAME: anointed-automation-github[bot]
+          GIT_AUTHOR_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: anointed-automation-github[bot]
+          GIT_COMMITTER_EMAIL: 364984473+anointed-automation-github[bot]@users.noreply.github.com
         run: |
+          out="$RUNNER_TEMP/out"
           branch="bot/issue-${ISSUE}"
-          if [ -s "$RUNNER_TEMP/blocked.md" ] || [ -z "$(git log origin/develop..HEAD --oneline)" ]; then
-            reason=/dev/null
-            if [ -s "$RUNNER_TEMP/blocked.md" ]; then reason="$RUNNER_TEMP/blocked.md"; fi
-            { echo "The coding agent could not finish this issue."; echo; head -c 4000 "$reason"; } > "$RUNNER_TEMP/comment.md"
-            if grep -qF "$CI_KEY" "$RUNNER_TEMP/comment.md"; then echo "::error::Agent output contains the key; not posting"; exit 1; fi
+          report() {
+            { echo "The coding agent could not finish this issue: $1"; echo; echo "Run: ${RUN_URL}"; } > "$RUNNER_TEMP/comment.md"
+            if [ -n "${2:-}" ] && [ -s "$2" ]; then echo >> "$RUNNER_TEMP/comment.md"; head -c 4000 "$2" >> "$RUNNER_TEMP/comment.md"; fi
+            if grep -qF "$CI_KEY" "$RUNNER_TEMP/comment.md"; then
+              echo "::error::Agent text contains the key; posting the run link only"
+              printf 'The coding agent could not finish this issue.\n\nRun: %s\n' "$RUN_URL" > "$RUNNER_TEMP/comment.md"
+            fi
             gh issue comment "$ISSUE" --body-file "$RUNNER_TEMP/comment.md"
-            exit 0
-          fi
-          if git diff --name-only origin/develop..HEAD | grep -q '^[.]github/'; then echo "::error::Agent changed .github; refusing"; exit 1; fi
-          if git log -p origin/develop..HEAD | grep -qF "$CI_KEY"; then echo "::error::Agent commits contain the key; refusing"; exit 1; fi
-          if grep -qF "$CI_KEY" "$RUNNER_TEMP/pr.md"; then echo "::error::PR text contains the key; refusing"; exit 1; fi
+          }
+          if [ "$AGENT_RESULT" != "success" ]; then report "the agent job ended with '${AGENT_RESULT}'." "$out/blocked.md"; exit 1; fi
+          if [ -s "$out/blocked.md" ]; then report "it reported a blocker." "$out/blocked.md"; exit 0; fi
+          if ! ls "$out"/patches/*.patch > /dev/null 2>&1; then report "it made no commits."; exit 0; fi
+          if [ ! -s "$out/pr.md" ]; then report "it wrote no PR text."; exit 1; fi
+          if grep -hE '^(diff --git|rename from|rename to) ' "$out"/patches/*.patch | grep -qE '( a/| b/|rename from |rename to )[.]github/'; then report "its change touches .github, which is not allowed."; exit 1; fi
+          if cat "$out"/patches/*.patch "$out/pr.md" | grep -qF "$CI_KEY"; then report "its output contains a secret, so nothing was published."; exit 1; fi
+          git switch -c "$branch"
+          git am --committer-date-is-author-date "$out"/patches/*.patch
+          if git diff --name-only origin/develop..HEAD | grep -q '^[.]github/'; then report "its change touches .github, which is not allowed."; exit 1; fi
+          pts=$(printf '%s' "$LABELS" | tr ',' '\n' | sed -n 's/^pts:\([0-9][0-9]*\)$/\1/p' | head -n 1)
+          title=$(head -n 1 "$out/pr.md")
+          {
+            echo "Closes #${ISSUE}"; echo
+            tail -n +2 "$out/pr.md"; echo
+            if [ -n "$pts" ]; then echo "Estimate: ${pts} pts, ~${pts} dev hours"; else echo "Estimate: unknown (issue has no pts label)"; fi
+          } > "$RUNNER_TEMP/pr-body.md"
           git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"
-          title=$(head -n 1 "$RUNNER_TEMP/pr.md")
-          { echo "Closes #${ISSUE}"; echo; tail -n +2 "$RUNNER_TEMP/pr.md"; } > "$RUNNER_TEMP/pr-body.md"
           gh pr create --base develop --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"
