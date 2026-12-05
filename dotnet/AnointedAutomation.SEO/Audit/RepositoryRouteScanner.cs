@@ -28,12 +28,17 @@ namespace AnointedAutomation.SEO.Audit
             "\\bpath\\s*:\\s*[\"'](?<path>[^\"']+)[\"']",
             RegexOptions.CultureInvariant);
 
+        private static readonly Regex RouteCallPattern = new Regex(
+            "\\b(?:route|createFileRoute)\\s*\\(\\s*[\"'](?<path>[^\"']+)[\"']",
+            RegexOptions.CultureInvariant);
+
         /// <summary>Scans the files and returns the routes they expose, deduplicated and sorted.</summary>
         /// <param name="files">The full paths of the files to inspect.</param>
         /// <param name="root">The repository root.</param>
         /// <returns>The public endpoints.</returns>
         internal static List<PublicEndpoint> Scan(IReadOnlyList<string> files, string root)
         {
+            HashSet<string> siteRoots = FindSiteRoots(files, root);
             Dictionary<string, KeyValuePair<PublicEndpoint, int>> best = new Dictionary<string, KeyValuePair<PublicEndpoint, int>>(StringComparer.Ordinal);
             for (int i = 0; i < files.Count; i++)
             {
@@ -44,6 +49,11 @@ namespace AnointedAutomation.SEO.Audit
                 if (endpoint is not null)
                 {
                     candidates.Add(endpoint);
+                }
+                PublicEndpoint? vite = MatchViteHtml(relative, segments, siteRoots);
+                if (vite is not null)
+                {
+                    candidates.Add(vite);
                 }
                 if (IsRouterConfig(relative))
                 {
@@ -80,6 +90,11 @@ namespace AnointedAutomation.SEO.Audit
             string extension = Path.GetExtension(file);
 
             PublicEndpoint? endpoint = MatchNextApp(segments, file, extension);
+            if (endpoint is not null)
+            {
+                return endpoint;
+            }
+            endpoint = MatchRemix(segments, file, extension);
             if (endpoint is not null)
             {
                 return endpoint;
@@ -168,6 +183,91 @@ namespace AnointedAutomation.SEO.Audit
             }
             string? path = BuildPath(directories, name, true);
             return path is null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "next-pages");
+        }
+
+        private static PublicEndpoint? MatchRemix(string[] segments, string file, string extension)
+        {
+            if (!string.Equals(extension, ".js", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(extension, ".jsx", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(extension, ".ts", StringComparison.OrdinalIgnoreCase)
+                && !string.Equals(extension, ".tsx", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            int routes = LastIndexOf(segments, "routes", segments.Length - 2);
+            if (routes < 1
+                || routes >= segments.Length - 1
+                || !string.Equals(segments[routes - 1], "app", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            string name = Path.GetFileNameWithoutExtension(file);
+            if (name.StartsWith("__", StringComparison.Ordinal))
+            {
+                return null;
+            }
+
+            List<string> parts = new List<string>();
+            for (int i = routes + 1; i < segments.Length - 1; i++)
+            {
+                string? segment = ConvertRemixSegment(segments[i]);
+                if (segment is null)
+                {
+                    return null;
+                }
+                if (segment.Length > 0)
+                {
+                    parts.Add(segment);
+                }
+            }
+            string[] routeParts = name.Split('.');
+            bool index = false;
+            for (int i = 0; i < routeParts.Length; i++)
+            {
+                string part = routeParts[i];
+                if (string.Equals(part, "_index", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(part, "index", StringComparison.OrdinalIgnoreCase))
+                {
+                    index = true;
+                    continue;
+                }
+                string? converted = ConvertRemixSegment(part);
+                if (converted is null)
+                {
+                    return null;
+                }
+                if (converted.Length > 0)
+                {
+                    parts.Add(converted);
+                }
+            }
+            if (parts.Count == 0 && !index)
+            {
+                return null;
+            }
+            bool api = parts.Count > 0 && string.Equals(parts[0], "api", StringComparison.OrdinalIgnoreCase);
+            return new PublicEndpoint(parts.Count == 0 ? "/" : "/" + string.Join("/", parts), api ? "api" : "page", Relative(segments), "remix");
+        }
+
+        private static string? ConvertRemixSegment(string segment)
+        {
+            if (segment.Length == 0)
+            {
+                return string.Empty;
+            }
+            if (segment.StartsWith("_", StringComparison.Ordinal))
+            {
+                return string.Empty;
+            }
+            if (segment == "$")
+            {
+                return "*";
+            }
+            if (segment.StartsWith("$", StringComparison.Ordinal))
+            {
+                return ":" + segment.Substring(1);
+            }
+            return segment;
         }
 
         private static PublicEndpoint? MatchSvelteKit(string[] segments, string file)
@@ -282,6 +382,19 @@ namespace AnointedAutomation.SEO.Audit
         private static bool IsRouterConfig(string relative)
         {
             string name = Path.GetFileName(relative).ToLowerInvariant();
+            string extension = Path.GetExtension(relative).ToLowerInvariant();
+            if (extension == ".js" || extension == ".jsx" || extension == ".ts" || extension == ".tsx")
+            {
+                string[] segments = relative.Split('/');
+                for (int i = 0; i < segments.Length - 1; i++)
+                {
+                    if (string.Equals(segments[i], "router", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(segments[i], "routes", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
             if (name.EndsWith(".routes.js", StringComparison.Ordinal)
                 || name.EndsWith(".routes.jsx", StringComparison.Ordinal)
                 || name.EndsWith(".routes.ts", StringComparison.Ordinal)
@@ -291,7 +404,9 @@ namespace AnointedAutomation.SEO.Audit
             }
             return name == "routes.js" || name == "routes.jsx" || name == "routes.ts" || name == "routes.tsx"
                 || name == "router.js" || name == "router.jsx" || name == "router.ts" || name == "router.tsx"
-                || name == "app.jsx" || name == "app.tsx";
+                || name == "app-router.js" || name == "app-router.jsx" || name == "app-router.ts" || name == "app-router.tsx"
+                || name == "router-config.js" || name == "router-config.jsx" || name == "router-config.ts" || name == "router-config.tsx"
+                || name == "app.jsx" || name == "app.tsx" || name == "main.jsx" || name == "main.tsx";
         }
 
         private static List<PublicEndpoint> ReadRouterConfig(string path, string relative)
@@ -319,6 +434,7 @@ namespace AnointedAutomation.SEO.Audit
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             AddRouterMatches(JsxRoutePattern, text, relative, seen, endpoints);
             AddRouterMatches(ObjectRoutePattern, text, relative, seen, endpoints);
+            AddRouterMatches(RouteCallPattern, text, relative, seen, endpoints);
             return endpoints;
         }
 
@@ -336,6 +452,7 @@ namespace AnointedAutomation.SEO.Audit
                 {
                     value = "/" + value;
                 }
+                value = NormalizeDynamicSegments(value);
                 if (value.Length > 1)
                 {
                     value = value.TrimEnd('/');
@@ -345,6 +462,101 @@ namespace AnointedAutomation.SEO.Audit
                     endpoints.Add(new PublicEndpoint(value, "page", relative, "router-config"));
                 }
             }
+        }
+
+        private static string NormalizeDynamicSegments(string value)
+        {
+            string[] parts = value.Split('/');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                if (parts[i].StartsWith("$", StringComparison.Ordinal))
+                {
+                    parts[i] = parts[i] == "$" ? "*" : ":" + parts[i].Substring(1);
+                }
+            }
+            return string.Join("/", parts);
+        }
+
+        private static HashSet<string> FindSiteRoots(IReadOnlyList<string> files, string root)
+        {
+            HashSet<string> roots = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < files.Count; i++)
+            {
+                string relative = Path.GetRelativePath(root, files[i]).Replace('\\', '/');
+                string name = Path.GetFileName(relative).ToLowerInvariant();
+                if (name.StartsWith("vite.config.", StringComparison.Ordinal))
+                {
+                    string directory = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
+                    roots.Add(directory);
+                }
+                else if (string.Equals(name, "package.json", StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        FileInfo info = new FileInfo(files[i]);
+                        if (info.Length <= 1000000)
+                        {
+                            string text = File.ReadAllText(files[i]);
+                            if (text.IndexOf("\"vite\"", StringComparison.Ordinal) >= 0
+                                || text.IndexOf("@vitejs/plugin-", StringComparison.Ordinal) >= 0)
+                            {
+                                string directory = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
+                                roots.Add(directory);
+                            }
+                        }
+                    }
+                    catch (IOException)
+                    {
+                    }
+                    catch (UnauthorizedAccessException)
+                    {
+                    }
+                }
+            }
+            return roots;
+        }
+
+        private static PublicEndpoint? MatchViteHtml(string relative, string[] segments, HashSet<string> siteRoots)
+        {
+            if (!string.Equals(Path.GetExtension(relative), ".html", StringComparison.OrdinalIgnoreCase) || siteRoots.Count == 0)
+            {
+                return null;
+            }
+            string? matchedRoot = null;
+            foreach (string siteRoot in siteRoots)
+            {
+                if (siteRoot.Length == 0
+                    || (relative.StartsWith(siteRoot + "/", StringComparison.Ordinal)
+                        && (matchedRoot is null || siteRoot.Length > matchedRoot.Length)))
+                {
+                    matchedRoot = siteRoot;
+                }
+            }
+            if (matchedRoot is null)
+            {
+                return null;
+            }
+            string underRoot = matchedRoot.Length == 0 ? relative : relative.Substring(matchedRoot.Length + 1);
+            string[] parts = underRoot.Split('/');
+            int start = 0;
+            if (parts.Length > 1 && (parts[0] == "public" || parts[0] == "static" || parts[0] == "www"))
+            {
+                start = 1;
+            }
+            string name = Path.GetFileNameWithoutExtension(parts[parts.Length - 1]);
+            if (name.StartsWith("_", StringComparison.Ordinal)
+                || string.Equals(name, "404", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, "500", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+            List<string> directories = new List<string>();
+            for (int i = start; i < parts.Length - 1; i++)
+            {
+                directories.Add(parts[i]);
+            }
+            string? path = BuildPath(directories, string.Equals(name, "index", StringComparison.OrdinalIgnoreCase) ? null : parts[parts.Length - 1], false);
+            return path is null ? null : new PublicEndpoint(path, "page", relative, "vite");
         }
 
         private static string? BuildPath(List<string> directories, string? file, bool dropIndex = false)

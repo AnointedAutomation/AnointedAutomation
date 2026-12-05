@@ -111,7 +111,7 @@
         "IndexNowEngineResult",
         "IndexNowKey"
       ],
-      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, React Router/Angular route config and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
+      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
     },
     {
       "id": "AnointedAutomation.SEO.AspNetCore",

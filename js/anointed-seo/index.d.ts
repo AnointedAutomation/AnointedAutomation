@@ -398,7 +398,7 @@ export interface PublicEndpoint {
   path: string;
   kind: "page" | "api";
   file: string;
-  framework: "next-app" | "next-pages" | "sveltekit" | "astro" | "nuxt" | "html" | string;
+  framework: "next-app" | "next-pages" | "sveltekit" | "astro" | "nuxt" | "remix" | "vite" | "router-config" | "html" | string;
 }
 
 export interface RepositoryResource {

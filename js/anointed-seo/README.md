@@ -81,8 +81,8 @@ call. Serve the key file with `createIndexNowKeyWebHandler` (fetch/Next) or `cre
 ## Audit a repository
 
 `auditRepository` scans a local repository's own code and makes no network requests. It maps page and API routes from
-Next.js (App and Pages Router), SvelteKit, Astro, Nuxt, React Router/Angular route config and static HTML conventions,
-then checks the repository's
+Next.js (App and Pages Router), SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and
+static HTML conventions, then checks the repository's
 `robots.txt`, `sitemap.xml` (including a local sitemap index), `llms.txt`, `llms.json`, product feeds and every static
 HTML page's meta and JSON-LD. Routes the sitemap does not list are reported.
 

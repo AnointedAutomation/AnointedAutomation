@@ -19,6 +19,10 @@ const page =
   '<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Example"}</script>' +
   "</body></html>";
 
+function pageFor(path) {
+  return page.replaceAll("https://example.com/", `https://example.com${path}`);
+}
+
 function tempRepo() {
   const root = mkdtempSync(join(tmpdir(), "anointed-seo-repo-"));
   const write = (relativePath, content) => {
@@ -69,6 +73,37 @@ test("it maps routes from every supported convention", () => {
     assert.equal(result.report.findings[0].page, "/team");
     assert.equal(result.report.passed, true);
     assert.equal(result.report.score, 92);
+  } finally {
+    repo.cleanup();
+  }
+});
+
+test("it maps Vite, React Router, TanStack and Remix routes", () => {
+  const repo = tempRepo();
+  try {
+    repo.write("apps/web/vite.config.ts", "export default {};");
+    repo.write("apps/web/index.html", pageFor("/"));
+    repo.write("apps/web/about/index.html", pageFor("/about"));
+    repo.write("apps/web/public/contact.html", pageFor("/contact.html"));
+    repo.write("apps/plain/package.json", '{"devDependencies":{"vite":"^7.0.0"}}');
+    repo.write("apps/plain/index.html", pageFor("/"));
+    repo.write("apps/plain/docs/index.html", pageFor("/docs"));
+    repo.write("src/router/index.tsx", "createBrowserRouter([{ path: '/dashboard', element: null }, { path: 'settings', element: null }]);");
+    repo.write("src/routes/posts.$postId.tsx", "export const Route = createFileRoute('/posts/$postId')({ component: Post });");
+    repo.write("app/routes/account.tsx", "export default function Account() { return null; }");
+    repo.write("app/routes/help.$topic.tsx", "export default function Help() { return null; }");
+
+    const result = auditRepository(repo.root);
+
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/" && endpoint.framework === "vite"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/about" && endpoint.framework === "vite"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/contact.html" && endpoint.framework === "vite"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/docs" && endpoint.framework === "vite"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/dashboard" && endpoint.framework === "router-config"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/settings" && endpoint.framework === "router-config"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/posts/:postId" && endpoint.framework === "router-config"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/account" && endpoint.framework === "remix"));
+    assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/help/:topic" && endpoint.framework === "remix"));
   } finally {
     repo.cleanup();
   }

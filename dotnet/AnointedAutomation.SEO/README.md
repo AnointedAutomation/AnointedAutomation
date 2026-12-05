@@ -105,7 +105,8 @@ Console.WriteLine(site.ToLlmsJson());  // llms.json
 ## Code audit
 
 `RepositoryAudit` audits a repository's own code, with no network requests. It maps page and API routes from the
-conventions of Next.js (App and Pages Router), SvelteKit, Astro, Nuxt, React Router/Angular route config and static HTML, then checks the repository's
+conventions of Next.js (App and Pages Router), SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config,
+Vite HTML and static HTML, then checks the repository's
 `robots.txt`, `sitemap.xml` (including a local sitemap index), `llms.txt`, `llms.json`, product feeds and every static
 HTML page's meta and JSON-LD. It also reports routes the sitemap does not list.
 

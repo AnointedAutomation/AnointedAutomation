@@ -51,7 +51,7 @@ namespace AnointedAutomation.SEO.Cli
               anointed-seo <url> [options]
 
             A directory is scanned offline: page and API routes are mapped from Next.js, SvelteKit,
-            Astro, Nuxt and static HTML conventions, and the repository's robots.txt, sitemap.xml,
+            Astro, Nuxt, Remix, React Router/TanStack, Vite and static HTML conventions, and the repository's robots.txt, sitemap.xml,
             llms files, product feeds and static HTML are checked. No network request is made.
 
             Options:

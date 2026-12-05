@@ -65,6 +65,35 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
+        public void It_maps_vite_react_router_tanstack_and_remix_routes()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("apps/web/vite.config.ts", "export default {};");
+            repo.Write("apps/web/index.html", PageFor("/"));
+            repo.Write("apps/web/about/index.html", PageFor("/about"));
+            repo.Write("apps/web/public/contact.html", PageFor("/contact.html"));
+            repo.Write("apps/plain/package.json", "{\"devDependencies\":{\"vite\":\"^7.0.0\"}}");
+            repo.Write("apps/plain/index.html", PageFor("/"));
+            repo.Write("apps/plain/docs/index.html", PageFor("/docs"));
+            repo.Write("src/router/index.tsx", "createBrowserRouter([{ path: '/dashboard', element: null }, { path: 'settings', element: null }]);");
+            repo.Write("src/routes/posts.$postId.tsx", "export const Route = createFileRoute('/posts/$postId')({ component: Post });");
+            repo.Write("app/routes/account.tsx", "export default function Account() { return null; }");
+            repo.Write("app/routes/help.$topic.tsx", "export default function Help() { return null; }");
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/" && endpoint.Framework == "vite");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/about" && endpoint.Framework == "vite");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/contact.html" && endpoint.Framework == "vite");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/docs" && endpoint.Framework == "vite");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/dashboard" && endpoint.Framework == "router-config");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/settings" && endpoint.Framework == "router-config");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/posts/:postId" && endpoint.Framework == "router-config");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/account" && endpoint.Framework == "remix");
+            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/help/:topic" && endpoint.Framework == "remix");
+        }
+
+        [Fact]
         public void The_json_output_lists_the_endpoints_and_resources()
         {
             using TempRepo repo = new TempRepo();
@@ -127,6 +156,11 @@ namespace AnointedAutomation.SEO.Tests
         {
             Assert.Throws<DirectoryNotFoundException>(() => RepositoryAudit.Check(Path.Combine(Path.GetTempPath(), "anointed-seo-missing-" + Guid.NewGuid().ToString("N"))));
             Assert.Throws<ArgumentException>(() => RepositoryAudit.Check(" "));
+        }
+
+        private static string PageFor(string path)
+        {
+            return Page.Replace("https://example.com/", "https://example.com" + (path == "/" ? "/" : path), StringComparison.Ordinal);
         }
 
         private sealed class TempRepo : IDisposable

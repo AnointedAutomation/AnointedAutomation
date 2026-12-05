@@ -16,7 +16,8 @@ anointed-seo https://example.com
 ## What it checks
 
 **A directory** is scanned offline. The tool maps page and API routes from Next.js (App and Pages Router), SvelteKit,
-Astro, Nuxt, React Router/Angular route config and static HTML conventions, then checks the repository's `robots.txt` (AI crawler policy, sitemap
+Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions, then checks the
+repository's `robots.txt` (AI crawler policy, sitemap
 reference), `sitemap.xml` (including a local sitemap index), `llms.txt`, `llms.json`, the conventional agent feed files,
 and each static HTML page's meta, head tags and JSON-LD. It reports endpoints the sitemap does not list and makes no
 HTTP request.

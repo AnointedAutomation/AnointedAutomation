@@ -182,7 +182,7 @@ namespace AnointedAutomation.SEO.Audit
 
     /// <summary>
     /// Audits a local repository instead of a live site: maps page and API routes from framework conventions
-    /// (Next.js app and pages, SvelteKit, Astro, Nuxt and static HTML), then checks the repository's robots.txt,
+    /// (Next.js app and pages, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML), then checks the repository's robots.txt,
     /// sitemap, llms files, product feeds and any static HTML. It makes no network requests.
     /// </summary>
     public static class RepositoryAudit
@@ -341,7 +341,8 @@ namespace AnointedAutomation.SEO.Audit
             for (int i = 0; i < endpoints.Count; i++)
             {
                 PublicEndpoint endpoint = endpoints[i];
-                if (!string.Equals(endpoint.Framework, "html", StringComparison.Ordinal))
+                if (!string.Equals(endpoint.Framework, "html", StringComparison.Ordinal)
+                    && !string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal))
                 {
                     continue;
                 }

@@ -1,7 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
-import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { isJsonLdBlock } from "./jsonld-check.js";
 import { checkMeta } from "./meta.js";
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
@@ -13,6 +13,7 @@ const JSON_LD_PATTERN = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>
 const CANONICAL_ORIGIN_PATTERN = /<link[^>]*rel\s*=\s*["']canonical["'][^>]*href\s*=\s*["'](https?:\/\/[^/"']+)/i;
 const JSX_ROUTE_PATTERN = /<Route\b[^>]*\bpath\s*=\s*["']([^"']+)["']/gi;
 const OBJECT_ROUTE_PATTERN = /\bpath\s*:\s*["']([^"']+)["']/g;
+const ROUTE_CALL_PATTERN = /\b(?:route|createFileRoute)\s*\(\s*["']([^"']+)["']/g;
 
 const REPOSITORY_DEFAULTS = Object.freeze({
   excludeDirectories: Object.freeze([
@@ -27,7 +28,7 @@ const REPOSITORY_DEFAULTS = Object.freeze({
 
 /**
  * Audits a local repository instead of a live site: maps page and API routes from framework conventions (Next.js app
- * and pages, SvelteKit, Astro, Nuxt and static HTML), then checks the repository's robots.txt, sitemap, llms files,
+ * and pages, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML), then checks the repository's robots.txt, sitemap, llms files,
  * product feeds and any static HTML. It makes no network requests.
  *
  * @param {string} root The repository directory.
@@ -141,7 +142,7 @@ export function auditRepository(root, options = {}) {
   }
 
   for (const endpoint of endpoints) {
-    if (endpoint.framework !== "html") {
+    if (endpoint.framework !== "html" && endpoint.framework !== "vite") {
       continue;
     }
     const html = readCapped(join(fullRoot, endpoint.file.split("/").join("/")));
@@ -227,6 +228,7 @@ function walk(root, settings, report) {
 }
 
 function scanRoutes(files, root) {
+  const siteRoots = findSiteRoots(files, root);
   const best = new Map();
   for (const file of files) {
     const relativePath = relative(root, file).split("\\").join("/");
@@ -234,6 +236,10 @@ function scanRoutes(files, root) {
     const endpoint = matchRoute(relativePath.split("/"));
     if (endpoint !== null) {
       candidates.push(endpoint);
+    }
+    const vite = matchViteHtml(relativePath, siteRoots);
+    if (vite !== null) {
+      candidates.push(vite);
     }
     if (isRouterConfig(relativePath)) {
       candidates.push(...readRouterConfig(file, relativePath));
@@ -256,6 +262,7 @@ function matchRoute(segments) {
   const file = segments[segments.length - 1];
   const extension = extname(file).toLowerCase();
   return matchNextApp(segments, file, extension)
+    ?? matchRemix(segments, file, extension)
     ?? matchSvelteKit(segments, file)
     ?? matchAstro(segments, file, extension)
     ?? matchNextPages(segments, file, extension)
@@ -291,6 +298,71 @@ function matchNextPages(segments, file, extension) {
   const api = directories.some((segment) => segment.toLowerCase() === "api");
   const path = buildPath(directories, name, true);
   return path === null ? null : { path, kind: api ? "api" : "page", file: segments.join("/"), framework: "next-pages" };
+}
+
+function matchRemix(segments, file, extension) {
+  if (![".js", ".jsx", ".ts", ".tsx"].includes(extension)) {
+    return null;
+  }
+  const routes = lastIndexOf(segments, "routes", segments.length - 2);
+  if (routes < 1 || routes >= segments.length - 1 || segments[routes - 1].toLowerCase() !== "app") {
+    return null;
+  }
+  const name = basename(file, extension);
+  if (name.startsWith("__")) {
+    return null;
+  }
+
+  const parts = [];
+  for (const segment of segments.slice(routes + 1, -1)) {
+    const converted = convertRemixSegment(segment);
+    if (converted === null) {
+      return null;
+    }
+    if (converted !== "") {
+      parts.push(converted);
+    }
+  }
+  let index = false;
+  for (const part of name.split(".")) {
+    if (part.toLowerCase() === "_index" || part.toLowerCase() === "index") {
+      index = true;
+      continue;
+    }
+    const converted = convertRemixSegment(part);
+    if (converted === null) {
+      return null;
+    }
+    if (converted !== "") {
+      parts.push(converted);
+    }
+  }
+  if (parts.length === 0 && !index) {
+    return null;
+  }
+  const api = parts.length > 0 && parts[0].toLowerCase() === "api";
+  return {
+    path: parts.length === 0 ? "/" : `/${parts.join("/")}`,
+    kind: api ? "api" : "page",
+    file: segments.join("/"),
+    framework: "remix",
+  };
+}
+
+function convertRemixSegment(segment) {
+  if (segment === "") {
+    return "";
+  }
+  if (segment.startsWith("_")) {
+    return "";
+  }
+  if (segment === "$") {
+    return "*";
+  }
+  if (segment.startsWith("$")) {
+    return `:${segment.slice(1)}`;
+  }
+  return segment;
 }
 
 function matchSvelteKit(segments, file) {
@@ -358,10 +430,25 @@ function matchHtml(segments, file, extension) {
 
 function isRouterConfig(relativePath) {
   const name = basename(relativePath).toLowerCase();
+  const extension = extname(name);
+  if ([".js", ".jsx", ".ts", ".tsx"].includes(extension)) {
+    const segments = relativePath.split("/");
+    for (let i = 0; i < segments.length - 1; i += 1) {
+      if (segments[i].toLowerCase() === "router" || segments[i].toLowerCase() === "routes") {
+        return true;
+      }
+    }
+  }
   if (/\.routes\.(js|jsx|ts|tsx)$/.test(name)) {
     return true;
   }
-  return ["routes.js", "routes.jsx", "routes.ts", "routes.tsx", "router.js", "router.jsx", "router.ts", "router.tsx", "app.jsx", "app.tsx"].includes(name);
+  return [
+    "routes.js", "routes.jsx", "routes.ts", "routes.tsx",
+    "router.js", "router.jsx", "router.ts", "router.tsx",
+    "app-router.js", "app-router.jsx", "app-router.ts", "app-router.tsx",
+    "router-config.js", "router-config.jsx", "router-config.ts", "router-config.tsx",
+    "app.jsx", "app.tsx", "main.jsx", "main.tsx",
+  ].includes(name);
 }
 
 function readRouterConfig(file, relativePath) {
@@ -379,6 +466,7 @@ function readRouterConfig(file, relativePath) {
   const seen = new Set();
   addRouterMatches(JSX_ROUTE_PATTERN, text, relativePath, seen, endpoints);
   addRouterMatches(OBJECT_ROUTE_PATTERN, text, relativePath, seen, endpoints);
+  addRouterMatches(ROUTE_CALL_PATTERN, text, relativePath, seen, endpoints);
   return endpoints;
 }
 
@@ -391,12 +479,67 @@ function addRouterMatches(pattern, text, relativePath, seen, endpoints) {
     if (!value.startsWith("/")) {
       value = `/${value}`;
     }
+    value = normalizeDynamicSegments(value);
     value = value.length > 1 ? value.replace(/\/+$/, "") : value;
     if (!seen.has(value)) {
       seen.add(value);
       endpoints.push({ path: value, kind: "page", file: relativePath, framework: "router-config" });
     }
   }
+}
+
+function normalizeDynamicSegments(value) {
+  return value
+    .split("/")
+    .map((part) => (part.startsWith("$") ? (part === "$" ? "*" : `:${part.slice(1)}`) : part))
+    .join("/");
+}
+
+function findSiteRoots(files, root) {
+  const roots = new Set();
+  for (const file of files) {
+    const relativePath = relative(root, file).split("\\").join("/");
+    const name = basename(relativePath).toLowerCase();
+    if (name.startsWith("vite.config.")) {
+      roots.add(dirname(relativePath) === "." ? "" : dirname(relativePath));
+    } else if (name === "package.json") {
+      try {
+        if (statSync(file).size <= 1000000) {
+          const text = readFileSync(file, "utf8");
+          if (text.includes('"vite"') || text.includes("@vitejs/plugin-")) {
+            roots.add(dirname(relativePath) === "." ? "" : dirname(relativePath));
+          }
+        }
+      } catch {
+        // A package.json that cannot be read does not add a site root.
+      }
+    }
+  }
+  return roots;
+}
+
+function matchViteHtml(relativePath, siteRoots) {
+  if (extname(relativePath).toLowerCase() !== ".html" || siteRoots.size === 0) {
+    return null;
+  }
+  let matchedRoot = null;
+  for (const siteRoot of siteRoots) {
+    if (siteRoot === "" || (relativePath.startsWith(`${siteRoot}/`) && (matchedRoot === null || siteRoot.length > matchedRoot.length))) {
+      matchedRoot = siteRoot;
+    }
+  }
+  if (matchedRoot === null) {
+    return null;
+  }
+  const underRoot = matchedRoot === "" ? relativePath : relativePath.slice(matchedRoot.length + 1);
+  const parts = underRoot.split("/");
+  const start = parts.length > 1 && ["public", "static", "www"].includes(parts[0].toLowerCase()) ? 1 : 0;
+  const name = basename(parts[parts.length - 1], ".html");
+  if (name.startsWith("_") || ["404", "500"].includes(name.toLowerCase())) {
+    return null;
+  }
+  const path = buildPath(parts.slice(start, -1), name.toLowerCase() === "index" ? null : parts[parts.length - 1], false);
+  return path === null ? null : { path, kind: "page", file: relativePath, framework: "vite" };
 }
 
 function buildPath(directories, file, dropIndex = false) {
