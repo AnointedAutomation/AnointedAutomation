@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 // The in-memory index: atomic snapshot swap, BooleanQuery clauses (term, phrase, fuzzy; must, should, must not),
 // per field BM25, fast field filters and sorts.
 

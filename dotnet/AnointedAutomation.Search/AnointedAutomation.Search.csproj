@@ -13,7 +13,7 @@
 		<Copyright>Copyright © 2026 Anointed Automation Corporation</Copyright>
 		<Description>In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).</Description>
 		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-		<Version>2.0.0</Version>
+		<Version>2.0.1</Version>
 		<PackageTags>search;full-text;lucene;tantivy;bm25;fuzzy;levenshtein;stemming;kstem;inverted-index</PackageTags>
 		<PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Search</PackageReleaseNotes>
 		<Authors>Anointed Automation Corporation, Alexander Fields</Authors>

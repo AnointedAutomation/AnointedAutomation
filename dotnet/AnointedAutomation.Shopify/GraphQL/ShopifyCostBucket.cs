@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // Client-side model of Shopify's GraphQL cost bucket (leaky bucket: maximumAvailable points refilled at restoreRate
 // per second, one bucket per app per shop). Every answer carries extensions.cost.throttleStatus; the bucket remembers
@@ -26,6 +27,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         private double _restoreRate;
         private DateTimeOffset _stamp;
         private double _pending;
+        private double _pendingBackground;
 
         /// <summary>Points available <paramref name="elapsed"/> after holding <paramref name="available"/>. Pure.</summary>
         public static double ProjectAvailable(double available, double restoreRate, double maximum, TimeSpan elapsed)
@@ -73,29 +75,88 @@ namespace AnointedAutomation.Shopify.GraphQL
         public double EstimateCost(string? query) =>
             query != null && _requestedCost.TryGetValue(query, out double cost) ? cost : 0;
 
-        /// <summary>Reserve <paramref name="cost"/> now and return how long to wait before sending (zero until the
-        /// bucket is known). Always pair with <see cref="Release"/>.</summary>
-        public TimeSpan Reserve(double cost, DateTimeOffset now, TimeSpan maxWait)
+        /// <summary>Reserve <paramref name="cost"/> now as a <see cref="ShopifyBucketPriority.Background"/> caller and return
+        /// how long to wait before sending (zero until the bucket is known). Always pair with <see cref="Release(double)"/>.</summary>
+        public TimeSpan Reserve(double cost, DateTimeOffset now, TimeSpan maxWait) =>
+            Reserve(cost, now, ShopifyBucketPriority.Background, maxWait);
+
+        /// <summary>
+        /// Reserve <paramref name="cost"/> now and return how long to wait before sending (zero until the bucket is known).
+        /// A background caller waits behind every reservation ahead of it. An interactive caller still reserves (so later
+        /// background callers wait behind it) but is paced as if the outstanding background reservations were not there.
+        /// Release with the same <paramref name="priority"/>.
+        /// </summary>
+        public TimeSpan Reserve(double cost, DateTimeOffset now, ShopifyBucketPriority priority, TimeSpan maxWait)
         {
+            RequirePriority(priority);
             double reserve = Math.Max(0, cost);
             lock (_gate)
             {
+                // Counted even before the bucket is known, so the caller's Release always balances.
                 _pending += reserve;
+                if (priority == ShopifyBucketPriority.Background)
+                {
+                    _pendingBackground += reserve;
+                }
                 if (!_known)
                 {
                     return TimeSpan.Zero;
                 }
                 double projected = ProjectAvailable(_available, _restoreRate, _maximum, now - _stamp);
-                TimeSpan wait = WaitFor(projected, reserve, _restoreRate, maxWait);
+                TimeSpan wait = WaitFor(PaceOn(projected, priority), reserve, _restoreRate, maxWait);
                 _available = projected - reserve;
                 _stamp = now;
                 return wait;
             }
         }
 
-        /// <summary>Release a reservation once its caller has an answer (or failed), before <see cref="Observe"/>.</summary>
-        public void Release(double cost)
+        /// <summary>
+        /// Reserve <paramref name="cost"/> only when the wait it needs fits <paramref name="maxWait"/>. True: the reservation
+        /// is taken exactly as <see cref="Reserve(double, DateTimeOffset, ShopifyBucketPriority, TimeSpan)"/> takes it and
+        /// <paramref name="notBefore"/> is when to send. False: NOTHING is reserved (no Release is due) and
+        /// <paramref name="notBefore"/> is when the bucket model expects the cost to be payable, so the caller can requeue
+        /// itself for then instead of sleeping. An unknown bucket (no throttleStatus seen yet) always fits.
+        /// </summary>
+        /// <param name="cost">The query's estimated cost.</param>
+        /// <param name="now">The current time.</param>
+        /// <param name="priority">Who the call is for.</param>
+        /// <param name="maxWait">The longest wait the caller accepts (zero or more).</param>
+        /// <param name="notBefore">When to send (true) or when to try again (false).</param>
+        /// <returns>True when reserved.</returns>
+        public bool TryReserve(double cost, DateTimeOffset now, ShopifyBucketPriority priority, TimeSpan maxWait, out DateTimeOffset notBefore)
         {
+            RequirePriority(priority);
+            if (maxWait < TimeSpan.Zero)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxWait), maxWait, "A wait budget is zero or more.");
+            }
+            lock (_gate)
+            {
+                if (_known)
+                {
+                    double projected = ProjectAvailable(_available, _restoreRate, _maximum, now - _stamp);
+                    TimeSpan need = WaitFor(PaceOn(projected, priority), Math.Max(0, cost), _restoreRate, TimeSpan.MaxValue);
+                    if (need > maxWait)
+                    {
+                        notBefore = now + need;
+                        return false;
+                    }
+                }
+                // Fits (the lock is re-entrant): the same reservation Reserve takes.
+                TimeSpan wait = Reserve(cost, now, priority, maxWait);
+                notBefore = now + wait;
+                return true;
+            }
+        }
+
+        /// <summary>Release a background reservation once its caller has an answer (or failed), before <see cref="Observe"/>.</summary>
+        public void Release(double cost) => Release(cost, ShopifyBucketPriority.Background);
+
+        /// <summary>Release a reservation once its caller has an answer (or failed), before <see cref="Observe"/>. Pass the
+        /// <paramref name="priority"/> it was reserved with.</summary>
+        public void Release(double cost, ShopifyBucketPriority priority)
+        {
+            RequirePriority(priority);
             if (cost <= 0)
             {
                 return;
@@ -103,6 +164,30 @@ namespace AnointedAutomation.Shopify.GraphQL
             lock (_gate)
             {
                 _pending = Math.Max(0, _pending - cost);
+                if (priority == ShopifyBucketPriority.Background)
+                {
+                    _pendingBackground = Math.Max(0, _pendingBackground - cost);
+                }
+            }
+        }
+
+        /// <summary>The points an interactive caller is paced on: the projection with the background debt added back
+        /// (never above the bucket's size). A background caller is paced on the projection itself. Call under the gate.</summary>
+        private double PaceOn(double projected, ShopifyBucketPriority priority)
+        {
+            if (priority != ShopifyBucketPriority.Interactive)
+            {
+                return projected;
+            }
+            double withoutBackground = projected + _pendingBackground;
+            return _maximum > 0 ? Math.Min(_maximum, withoutBackground) : withoutBackground;
+        }
+
+        private static void RequirePriority(ShopifyBucketPriority priority)
+        {
+            if (priority != ShopifyBucketPriority.Interactive && priority != ShopifyBucketPriority.Background)
+            {
+                throw new ArgumentOutOfRangeException(nameof(priority), priority, "A bucket priority is Interactive or Background.");
             }
         }
 
