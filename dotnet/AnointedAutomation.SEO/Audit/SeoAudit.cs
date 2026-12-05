@@ -256,12 +256,7 @@ namespace AnointedAutomation.SEO.Audit
                 {
                     using (JsonDocument document = JsonDocument.Parse(json))
                     {
-                        JsonElement root = document.RootElement;
-                        bool hasContext = root.ValueKind == JsonValueKind.Object
-                            && (root.TryGetProperty("@context", out _) || root.TryGetProperty("@graph", out _));
-                        bool hasType = root.ValueKind == JsonValueKind.Object
-                            && (root.TryGetProperty("@type", out _) || root.TryGetProperty("@graph", out _));
-                        if (!hasContext || !hasType)
+                        if (!JsonLdBlock.IsValid(document.RootElement))
                         {
                             report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", url));
                         }

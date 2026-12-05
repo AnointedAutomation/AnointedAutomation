@@ -98,6 +98,17 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
+        public void A_top_level_jsonld_array_is_valid()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("public/index.html", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">[{\"@context\":\"https://schema.org\",\"@type\":\"Organization\",\"name\":\"Example\"},{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Example\"}]</script></body></html>");
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "jsonld.block.invalid");
+        }
+
+        [Fact]
         public void An_invalid_sitemap_and_jsonld_are_errors()
         {
             using TempRepo repo = new TempRepo();

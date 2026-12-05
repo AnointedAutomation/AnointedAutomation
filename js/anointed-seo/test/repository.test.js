@@ -111,6 +111,22 @@ test("missing agent files are reported without failing the audit", () => {
   }
 });
 
+test("a top-level JSON-LD array is valid", () => {
+  const repo = tempRepo();
+  try {
+    repo.write(
+      "public/index.html",
+      '<html><head><title>Example</title></head><body><script type="application/ld+json">[{"@context":"https://schema.org","@type":"Organization","name":"Example"},{"@context":"https://schema.org","@type":"WebSite","name":"Example"}]</script></body></html>',
+    );
+
+    const result = auditRepository(repo.root);
+
+    assert.ok(!result.report.findings.some((finding) => finding.code === "jsonld.block.invalid"));
+  } finally {
+    repo.cleanup();
+  }
+});
+
 test("an invalid sitemap and JSON-LD are errors", () => {
   const repo = tempRepo();
   try {

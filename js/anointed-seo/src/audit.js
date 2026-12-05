@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { isJsonLdBlock } from "./jsonld-check.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
 import { checkMeta } from "./meta.js";
 
@@ -121,10 +122,7 @@ function checkJsonLd(html, url, report) {
   for (const match of matches) {
     const json = match[1].trim();
     try {
-      const root = JSON.parse(json);
-      const hasContext = root && typeof root === "object" && ("@context" in root || "@graph" in root);
-      const hasType = root && typeof root === "object" && ("@type" in root || "@graph" in root);
-      if (!hasContext || !hasType) {
+      if (!isJsonLdBlock(JSON.parse(json))) {
         report.add(
           new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", url),
         );

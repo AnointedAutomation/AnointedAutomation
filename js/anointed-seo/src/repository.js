@@ -2,6 +2,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { isJsonLdBlock } from "./jsonld-check.js";
 import { checkMeta } from "./meta.js";
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
 
@@ -582,9 +583,7 @@ function checkJsonLd(html, page, report) {
   }
   for (const block of blocks) {
     try {
-      const parsed = JSON.parse(block[1].trim());
-      const object = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
-      if (!object || (!("@context" in parsed) && !("@graph" in parsed)) || (!("@type" in parsed) && !("@graph" in parsed))) {
+      if (!isJsonLdBlock(JSON.parse(block[1].trim()))) {
         report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", page));
       }
     } catch {
