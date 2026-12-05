@@ -5,6 +5,9 @@
   "type": "module",
   "main": "./src/index.js",
   "types": "./index.d.ts",
+  "bin": {
+    "anointed-seo": "./cli.js"
+  },
   "exports": {
     ".": {
       "types": "./index.d.ts",
@@ -13,6 +16,7 @@
   },
   "files": [
     "src",
+    "cli.js",
     "index.d.ts",
     "README.md"
   ],
@@ -26,6 +30,7 @@
   "keywords": [
     "anointed-automation",
     "seo",
+    "cli",
     "llms-txt",
     "sitemap",
     "robots",

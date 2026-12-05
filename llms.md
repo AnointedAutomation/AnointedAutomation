@@ -68,6 +68,42 @@ RobotsPolicy policy = new RobotsPolicyBuilder()
 Console.WriteLine(policy.ToText());
 ```
 
+### AnointedAutomation.SEO.AspNetCore 1.0.0
+
+ASP.NET Core middleware for the SEO kit: permanent redirects with chain and loop detection and canonical URL enforcement, and Markdown content negotiation with `Vary: Accept`.
+
+- Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.SEO
+- Namespaces: `AnointedAutomation.SEO.AspNetCore`
+- Key types: `SeoRedirectMiddleware`, `SeoRedirectOptions`, `MarkdownNegotiationMiddleware`, `MarkdownNegotiationOptions`, `SeoApplicationBuilderExtensions`
+- Notes: `UseSeoRedirects` redirects GET and HEAD only and ignores a table loop; `UseMarkdownNegotiation` buffers the downstream HTML response and serves `Accept: text/markdown` and `.md` URLs as Markdown, with `Vary: Accept` on every HTML and Markdown answer.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.AspNetCore (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.AspNetCore/README.md)
+
+```bash
+dotnet add package AnointedAutomation.SEO.AspNetCore
+```
+
+```csharp
+using AnointedAutomation.SEO.AspNetCore;
+
+app.UseSeoRedirects(options => options.EnforceCanonical = true);
+app.UseMarkdownNegotiation();
+```
+
+### AnointedAutomation.SEO.Cli 1.0.0
+
+The `anointed-seo` dotnet tool: audits a URL for agent and search readiness and prints a scored readable or JSON report.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.SEO
+- Namespaces: `AnointedAutomation.SEO.Cli`
+- Key types: `anointed-seo`
+- Notes: exit codes 0 passed, 1 failed, 2 invalid arguments; flags `--json`, `--fail-under`, `--timeout`, `--no-markdown` and `--quiet`. The npm package ships the same command for `npx`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.Cli/README.md)
+
+```bash
+dotnet tool install --global AnointedAutomation.SEO.Cli
+anointed-seo https://example.com --json --fail-under 80
+```
+
 ### AnointedAutomation.Search 2.0.1
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).

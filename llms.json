@@ -104,6 +104,56 @@
       "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
     },
     {
+      "id": "AnointedAutomation.SEO.AspNetCore",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "ASP.NET Core middleware for the Anointed SEO kit: permanent redirects from a RedirectTable with chain and loop detection and canonical URL enforcement, and Markdown content negotiation (Accept: text/markdown and .md URLs) with Vary: Accept.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.AspNetCore",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.AspNetCore/README.md",
+      "dependencies": {
+        "nuget": [
+          "Microsoft.AspNetCore.App (framework reference)"
+        ],
+        "anointed": [
+          "AnointedAutomation.SEO"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.SEO.AspNetCore"
+      ],
+      "keyTypes": [
+        "SeoRedirectMiddleware",
+        "SeoRedirectOptions",
+        "MarkdownNegotiationMiddleware",
+        "MarkdownNegotiationOptions",
+        "SeoApplicationBuilderExtensions"
+      ],
+      "notes": "UseSeoRedirects and UseMarkdownNegotiation register the middleware; the zero-dependency engines stay in AnointedAutomation.SEO."
+    },
+    {
+      "id": "AnointedAutomation.SEO.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "The anointed-seo dotnet tool: audits a URL for agent and search readiness (sitemap, robots and AI policy, llms files, JSON-LD validity, meta checks, Markdown negotiation and feed presence) and prints a scored readable or JSON report.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.Cli/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.SEO"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.SEO.Cli"
+      ],
+      "keyTypes": [
+        "anointed-seo"
+      ],
+      "notes": "Install with dotnet tool install --global AnointedAutomation.SEO.Cli. Exit codes: 0 passed, 1 failed, 2 invalid arguments. Flags: --json, --fail-under, --timeout, --no-markdown, --quiet. The npm package ships the same command for npx."
+    },
+    {
       "id": "AnointedAutomation.Algorithms",
       "version": "1.1.1",
       "targetFramework": "net10.0",
@@ -860,7 +910,7 @@
       "runtime": "Node 18+, Deno, edge runtimes",
       "published": false,
       "install": "npm install @anointedautomation/anointed-seo",
-      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI ACP and Google Merchant/UCP product feeds, Web Bot Auth verification and a scored audit.",
+      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI ACP and Google Merchant/UCP product feeds, Web Bot Auth verification and a scored audit, plus the anointed-seo audit CLI for npx.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-seo/README.md",
       "dependencies": [],

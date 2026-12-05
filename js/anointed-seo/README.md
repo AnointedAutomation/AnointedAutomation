@@ -52,6 +52,20 @@ app.use(createExpressHandler({ htmlFor: async (path) => renderPage(path) }));
 A request that sends `Accept: text/markdown` (or asks for the `.md` URL) gets the clean Markdown version and
 `Vary: Accept`.
 
+## Audit CLI
+
+The package ships the `anointed-seo` command, built on `auditSite`:
+
+```bash
+npx @anointedautomation/anointed-seo https://example.com
+npx @anointedautomation/anointed-seo https://example.com --json --fail-under 80
+```
+
+It checks the page's meta and JSON-LD, then `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms.json`, the conventional
+agent feeds and Markdown negotiation, and prints the scored report as readable text or JSON. Exit codes: `0` passed,
+`1` failed, `2` invalid arguments. `--no-markdown` skips the negotiation request, `--quiet` leaves the exit code to
+carry the answer and `--timeout <seconds>` bounds each request (default 30).
+
 ## License
 
 MIT. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-seo

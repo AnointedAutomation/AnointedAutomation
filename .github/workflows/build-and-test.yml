@@ -120,6 +120,12 @@ jobs:
       - name: Run SEO Tests
         run: dotnet test AnointedAutomation.SEO.Tests/AnointedAutomation.SEO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run SEO.AspNetCore Tests
+        run: dotnet test AnointedAutomation.SEO.AspNetCore.Tests/AnointedAutomation.SEO.AspNetCore.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run SEO.Cli Tests
+        run: dotnet test AnointedAutomation.SEO.Cli.Tests/AnointedAutomation.SEO.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run SSO Tests
         run: dotnet test AnointedAutomation.SSO.Tests/AnointedAutomation.SSO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 

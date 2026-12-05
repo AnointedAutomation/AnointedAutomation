@@ -4,6 +4,8 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 
 - [AnointedAutomation.Algorithms](https://www.nuget.org/packages/AnointedAutomation.Algorithms/)
 - [AnointedAutomation.SEO](https://www.nuget.org/packages/AnointedAutomation.SEO/)
+- [AnointedAutomation.SEO.AspNetCore](https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore/) (ASP.NET Core middleware; publish after SEO)
+- [AnointedAutomation.SEO.Cli](https://www.nuget.org/packages/AnointedAutomation.SEO.Cli/) (`anointed-seo` dotnet tool; publish after SEO)
 - [AnointedAutomation.Search](https://www.nuget.org/packages/AnointedAutomation.Search/)
 - [AnointedAutomation.APIMiddlewares](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares/)
 - [AnointedAutomation.Concepts](https://www.nuget.org/packages/AnointedAutomation.Concepts/)
@@ -37,8 +39,8 @@ published from it.
    tests the solution in Release, then packs and pushes each package whose `<Version>` differs from the latest
    version on NuGet.org. Unchanged packages are skipped.
 
-Publish order: Serialization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, then the
-rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+Publish order: Serialization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
+SEO.AspNetCore, SEO.Cli, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 

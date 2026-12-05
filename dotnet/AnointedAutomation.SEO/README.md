@@ -98,6 +98,33 @@ Console.WriteLine(result.Report.Score);
 Console.WriteLine(result.ToText());
 ```
 
+## ASP.NET Core middleware
+
+`AnointedAutomation.SEO.AspNetCore` wires the engines into ASP.NET Core (#696, #699):
+
+```csharp
+using AnointedAutomation.SEO.AspNetCore;
+
+app.UseSeoRedirects(options =>
+{
+    options.Table = redirects;           // RedirectTable
+    options.EnforceCanonical = true;     // trailing slash, case, tracking parameters
+});
+app.UseMarkdownNegotiation();            // Accept: text/markdown and .md URLs, with Vary: Accept
+```
+
+## Command line
+
+`AnointedAutomation.SEO.Cli` is the `anointed-seo` dotnet tool (#702):
+
+```bash
+dotnet tool install --global AnointedAutomation.SEO.Cli
+anointed-seo https://example.com --json --fail-under 80
+```
+
+Exit codes: `0` passed, `1` failed, `2` invalid arguments. On npm, `@anointedautomation/anointed-seo` ships the same
+command (`npx @anointedautomation/anointed-seo https://example.com`).
+
 ## License
 
 MIT. See the repository's LICENSE. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/dotnet/AnointedAutomation.SEO
