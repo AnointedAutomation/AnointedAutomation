@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 // Ported from tantivy levenshtein_automata src/levenshtein_nfa.rs and src/index.rs by Paul Masurel (MIT),
 // itself based on "Fast String Correction with Levenshtein-Automata" (Schulz and Mihov, 2002), the same
 // paper behind Apache Lucene's LevenshteinAutomata.java. Translated from Rust to C#.

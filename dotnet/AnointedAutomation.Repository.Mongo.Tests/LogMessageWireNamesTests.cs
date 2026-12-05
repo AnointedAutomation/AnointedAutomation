@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Coded by Takeria Thompson
 // LogMessage follows the Anointed hybrid casing rule since AnointedAutomation.Logging 3.0.0: reference-type members are
 // PascalCase (Message, MessageSource, ...) and value-type members are camelCase (id, messageType, ...). Nothing pins any
 // other serialized name, so every serializer writes those names as they are, or through the hybrid convention, which

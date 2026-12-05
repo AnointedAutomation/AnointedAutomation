@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // One GraphQL document plus its variables. Knows whether it is a mutation and whether that mutation carries an
 // @idempotent key, which is what the retry policy needs to decide if a resend is safe.
@@ -13,6 +14,8 @@ namespace AnointedAutomation.Shopify.GraphQL
     /// <summary>A Shopify Admin GraphQL request.</summary>
     public sealed class ShopifyGraphQlRequest
     {
+        private readonly TimeSpan? _maxPreSendWait;
+
         /// <summary>Create a request. <paramref name="variables"/> may be null (no variables).</summary>
         public ShopifyGraphQlRequest(string query, IReadOnlyDictionary<string, object?>? variables)
         {
@@ -25,6 +28,26 @@ namespace AnointedAutomation.Shopify.GraphQL
             OperationName = ShopifyGraphQlErrors.OperationName(query);
             IsMutation = MayBeMutation(query);
             IsIdempotent = IsMutation && ShopifyIdempotency.UsesDirective(query) && HasKey(variables);
+        }
+
+        /// <summary>Who the call is for; selects how the cost bucket paces it (see <see cref="ShopifyBucketPriority"/>).
+        /// Background unless set.</summary>
+        public ShopifyBucketPriority Priority { get; init; } = ShopifyBucketPriority.Background;
+
+        /// <summary>The longest wait on the cost bucket this call accepts before each send. When the bucket needs longer the
+        /// call is not sent and ends as <see cref="ShopifyCallOutcome.NotSent"/> with the time to try again. Null: no budget,
+        /// the call waits up to <see cref="ShopifyGraphQlClientOptions.MaxPreThrottleWait"/>.</summary>
+        public TimeSpan? MaxPreSendWait
+        {
+            get => _maxPreSendWait;
+            init
+            {
+                if (value.HasValue && value.Value < TimeSpan.Zero)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "A wait budget is zero or more.");
+                }
+                _maxPreSendWait = value;
+            }
         }
 
         /// <summary>The GraphQL document.</summary>

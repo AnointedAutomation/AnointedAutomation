@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -89,6 +90,8 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         public List<TimeSpan> Delays { get; } = new List<TimeSpan>();
         public RecordingScheduler Scheduler { get; } = new RecordingScheduler();
         public ShopifyCostBucket Bucket { get; } = new ShopifyCostBucket();
+        public IShopifyResendGuard? ResendGuard { get; set; }
+        public IShopifyGraphQlLogSink? LogSink { get; set; }
         public ShopifyRetryPolicy Policy { get; set; } = new ShopifyRetryPolicy(3, 2, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(30));
 
         public ShopifyGraphQlClient Client() => new ShopifyGraphQlClient(new HttpClient(Handler), Store, new ShopifyGraphQlClientOptions
@@ -99,7 +102,34 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             Delay = (d, t) => { t.ThrowIfCancellationRequested(); Delays.Add(d); return Task.CompletedTask; },
             Clock = Clock,
             MaxPreThrottleWait = TimeSpan.FromSeconds(30),
+            ResendGuard = ResendGuard,
+            LogSink = LogSink,
         });
+    }
+
+    internal sealed class RecordingResendGuard : IShopifyResendGuard
+    {
+        private readonly Func<ShopifyGraphQlRequest, ShopifyResendReason, bool> _answer;
+
+        public RecordingResendGuard(Func<ShopifyGraphQlRequest, ShopifyResendReason, bool> answer)
+        {
+            _answer = answer;
+        }
+
+        public List<(ShopifyGraphQlRequest Request, ShopifyResendReason Reason)> Asked { get; } = new List<(ShopifyGraphQlRequest, ShopifyResendReason)>();
+
+        public bool MayResend(ShopifyGraphQlRequest request, ShopifyResendReason reason)
+        {
+            Asked.Add((request, reason));
+            return _answer(request, reason);
+        }
+    }
+
+    internal sealed class RecordingLogSink : IShopifyGraphQlLogSink
+    {
+        public List<ShopifyGraphQlLogEvent> Events { get; } = new List<ShopifyGraphQlLogEvent>();
+
+        public void Write(ShopifyGraphQlLogEvent logEvent) => Events.Add(logEvent);
     }
 
     internal static class Bodies
@@ -107,6 +137,8 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         public const string Ok = "{\"data\":{\"shop\":{\"name\":\"x\"}},\"extensions\":{\"cost\":{\"requestedQueryCost\":10,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":990,\"restoreRate\":50}}}}";
         public const string Throttled = "{\"errors\":[{\"message\":\"Throttled\",\"extensions\":{\"code\":\"THROTTLED\"}}],\"extensions\":{\"cost\":{\"requestedQueryCost\":100,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":0,\"restoreRate\":50}}}}";
         public const string AccessDenied = "{\"errors\":[{\"message\":\"Access denied\",\"extensions\":{\"code\":\"ACCESS_DENIED\"}}]}";
+        public const string Drained = "{\"errors\":[{\"message\":\"Internal error\"}],\"extensions\":{\"cost\":{\"requestedQueryCost\":100,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":0,\"restoreRate\":50}}}}";
+        public const string OkDrained = "{\"data\":{\"shop\":{\"name\":\"x\"}},\"extensions\":{\"cost\":{\"requestedQueryCost\":100,\"throttleStatus\":{\"maximumAvailable\":1000,\"currentlyAvailable\":0,\"restoreRate\":50}}}}";
         public const string Query = "query ShopName { shop { name } }";
         public const string Mutation = "mutation TagsAdd($id: ID!) { tagsAdd(id: $id, tags: [\"a\"]) { userErrors { message } } }";
         public const string KeyedMutation = "mutation RefundCreate($input: RefundInput!, $idempotencyKey: String!) { refundCreate(input: $input) @idempotent(key: $idempotencyKey) { refund { id } userErrors { message } } }";

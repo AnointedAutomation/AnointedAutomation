@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // Readers for a Shopify GraphQL MoneyBag ("<setName>": { "shopMoney": { "amount", "currencyCode" } }). Moved from the
 // Anointed API (Services/Common/ShopMoney.cs) and widened with the double-typed variants the order-sync code uses.

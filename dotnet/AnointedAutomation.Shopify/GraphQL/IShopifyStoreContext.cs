@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+// Edited by Takeria Thompson
 //
 // The store a client talks to. Tenancy, token storage and token refresh stay in the consumer: the client only asks
 // for the domain, the API version and a current access token on every send.

@@ -41,6 +41,15 @@ await foreach (JsonElement order in ShopifyPager.EnumerateNodesAsync(client,
 - A mutation is resent after a 5xx or network failure ONLY when it carries an `@idempotent` key (`ShopifyIdempotency`). Otherwise the client throws `ShopifyGraphQlException` with `Outcome = Indeterminate`: it may have applied, so read the store before acting again.
 - `IShopifyRequestScheduler` wraps each send so you can plug in your own queue (default: run now). Cancellation is rethrown; every failure is logged with the operation name and status, never the token.
 
+### Final answer without throwing, resend veto, delegated logging, priority (3.1.0, additive)
+
+Existing code keeps working unchanged. Four opt-in additions for a consumer that owns its own queue, retries and central log:
+
+- `SendFinalAsync` runs the same pacing and retries as `SendAsync` but never throws for an answer: the `ShopifyGraphQlFinalResult` carries the last `StatusCode` and raw `Body` (4xx and 5xx included), the parsed `Response` when the body is JSON, and an `Outcome`: `Answered` (2xx, not THROTTLED), `Failed` (any other final answer, THROTTLED included, see `Throttled`), `Indeterminate` (a mutation that may have applied and was not resent) or `NotSent` (see below).
+- `ShopifyGraphQlClientOptions.ResendGuard` (`IShopifyResendGuard`) is asked before every resend the retry policy decided on, with the reason (`RateLimited`, `Throttled`, `UnknownOutcome`). Return false to refuse: a refused resend of a mutation after `UnknownOutcome` ends `Indeterminate`, any other ends `Failed`. The guard can only restrict, so a mutation without an `@idempotent` key is still never resent. Use it to never resend a capture or void even when it carries a key.
+- `ShopifyGraphQlClientOptions.LogSink` (`IShopifyGraphQlLogSink`): when set, the client writes none of its own `LogMessage` rows (retry Warning, give-up Error, indeterminate Critical, network and parse rows) and hands each one to the sink as a `ShopifyGraphQlLogEvent` (kind, level, operation, status, message, body snippet, exception), so the consumer keeps one central, gated log line. Unset keeps today's logging.
+- `ShopifyGraphQlRequest.Priority` (`ShopifyBucketPriority`): `Interactive` (a person waits) is paced as if the outstanding `Background` reservations were not there; `Background` is the default and today's behavior. `ShopifyGraphQlRequest.MaxPreSendWait` is a wait budget: when the bucket needs longer, nothing is reserved or sent and the call ends `NotSent` with `RetryNotBefore` (a `ShopifyGraphQlException` with `Outcome = NotSent` from `SendAsync`), so the caller requeues itself instead of sleeping. The same is available directly on the bucket as `Reserve(cost, now, priority, maxWait)`, `TryReserve(...)` and `Release(cost, priority)`.
+
 ## Bulk operations (`AnointedAutomation.Shopify.Bulk`)
 
 ```csharp
