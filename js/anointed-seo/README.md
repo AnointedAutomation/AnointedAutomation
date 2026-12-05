@@ -21,7 +21,7 @@ MIT licensed. On npm: `npm install @anointedautomation/anointed-seo`.
 | llms.txt, llms-full.txt and llms.json | `LlmsTxtBuilder`, `SiteModel`, `SiteLink` | #697 |
 | robots.txt policy with AI presets and Content Signals | `RobotsPolicyBuilder`, `CrawlerBots` | #698 |
 | Markdown content negotiation | `handleMarkdown`, `acceptsMarkdown`, `createExpressHandler`, `createWebHandler` | #699 |
-| Agent product feeds (OpenAI ACP and Google Merchant/UCP) | `toAcpJsonLines`, `toAcpTsv`, `toMerchantXml`, `validateFeed` | #700 |
+| Agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP) | `toAcpJsonLines`, `toAcpTsv`, `toMerchantXml`, `validateFeed`, `FeedTarget` | #700 |
 | HTTP Message Signatures verification (Web Bot Auth) | `verifyWebBotAuth` | #701 |
 | Scored audits tying them together | `auditSite` (a URL), `auditRepository` (local code, no network) | #702 |
 
@@ -77,6 +77,15 @@ limits.
 
 `INDEXNOW_ENGINES` holds api.indexnow.org, Bing and Yandex; `client.submitToEngines(urls)` notifies all three in one
 call. Serve the key file with `createIndexNowKeyWebHandler` (fetch/Next) or `createIndexNowKeyHandler` (Express).
+
+## Product feeds
+
+`toAcpJsonLines` and `toAcpTsv` emit OpenAI's flat ChatGPT product-upload feed, one row per variant, with `item_id`,
+`url`, `image_url`, `seller_name`, `price`, `target_countries` and the other canonical columns. This is the flat upload
+format, not the nested ACP 2026-04-17 `Product` feed resource. `toMerchantXml` emits the RSS 2.0 Google Merchant/UCP
+feed. `validateFeed(products, FeedTarget.OpenAi)`, `FeedTarget.Merchant` or `FeedTarget.All` checks the common offer
+fields and the extra brand, seller and country fields each target requires; each renderer fails closed on its own
+target's errors.
 
 ## Audit a repository
 

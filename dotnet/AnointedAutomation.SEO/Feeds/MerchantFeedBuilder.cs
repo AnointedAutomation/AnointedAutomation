@@ -45,7 +45,7 @@ namespace AnointedAutomation.SEO.Feeds
                 throw new ArgumentException("A Merchant feed needs a channel link.", nameof(link));
             }
 
-            SeoReport report = FeedValidator.Validate(products);
+            SeoReport report = FeedValidator.Validate(products, FeedTarget.Merchant);
             if (!report.Passed)
             {
                 throw new InvalidOperationException("The catalog has " + report.ErrorCount.ToString(CultureInfo.InvariantCulture) + " validation error(s): " + report.Findings[0]);
@@ -75,7 +75,7 @@ namespace AnointedAutomation.SEO.Feeds
                 AppendOptional(xml, "g:gtin", product.Gtin);
                 AppendOptional(xml, "g:mpn", product.Mpn);
                 AppendOptional(xml, "g:condition", AcpFeedBuilder.ConditionText(product.condition));
-                AppendOptional(xml, "g:availability", AcpFeedBuilder.AvailabilityText(product.availability));
+                AppendOptional(xml, "g:availability", MerchantAvailabilityText(product.availability));
                 AppendOptional(xml, "g:price", PriceText(product.priceAmount, product.Currency));
                 AppendOptional(xml, "g:sale_price", PriceText(product.salePriceAmount, product.Currency));
                 AppendOptional(xml, "g:item_group_id", product.ItemGroupId);
@@ -108,6 +108,23 @@ namespace AnointedAutomation.SEO.Feeds
                     gzip.Write(bytes, 0, bytes.Length);
                 }
                 return output.ToArray();
+            }
+        }
+
+        private static string? MerchantAvailabilityText(ProductAvailability availability)
+        {
+            switch (availability)
+            {
+                case ProductAvailability.InStock:
+                    return "in_stock";
+                case ProductAvailability.OutOfStock:
+                    return "out_of_stock";
+                case ProductAvailability.Preorder:
+                    return "preorder";
+                case ProductAvailability.Backorder:
+                    return "backorder";
+                default:
+                    return null;
             }
         }
 

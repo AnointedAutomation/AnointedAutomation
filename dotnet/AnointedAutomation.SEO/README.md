@@ -20,7 +20,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | llms.txt, llms-full.txt and llms.json generation | `LlmsTxtBuilder`, `LlmsFullBuilder`, `LlmsJsonBuilder`, `SiteModel` | #697 |
 | robots.txt policy with AI crawler presets and Content Signals | `RobotsPolicyBuilder`, `RobotsPolicy`, `CrawlerBots` | #698 |
 | Markdown content negotiation | `MarkdownNegotiation`, `HtmlMarkdownConverter` | #699 |
-| Agent product feeds (OpenAI ACP and Google Merchant/UCP) | `FeedProduct`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `FeedValidator` | #700 |
+| Agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP) | `FeedProduct`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `FeedValidator`, `FeedTarget` | #700 |
 | HTTP Message Signatures verification (Web Bot Auth) | `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` | #701 |
 | Scored audits tying them together | `SeoAudit` (a URL), `RepositoryAudit` (local code, no network) | #702 |
 
@@ -101,6 +101,15 @@ var site = new SiteModel("Example", "Pricing, docs and the API reference for Exa
 Console.WriteLine(site.ToLlmsTxt());   // llms.txt (llmstxt.org)
 Console.WriteLine(site.ToLlmsJson());  // llms.json
 ```
+
+## Product feeds
+
+`AcpFeedBuilder` emits OpenAI's flat ChatGPT product-upload feed, as JSONL or TSV, one row per variant: `item_id`,
+`url`, `image_url`, `seller_name`, `price`, `target_countries` and the other canonical columns. This is the flat upload
+format, not the nested ACP 2026-04-17 `Product` feed resource. `MerchantFeedBuilder` emits the RSS 2.0 Google
+Merchant/UCP feed. `FeedValidator.Validate(products, FeedTarget.OpenAi)`, `FeedTarget.Merchant` or `FeedTarget.All`
+checks the common offer fields and the extra brand, seller and country fields each target requires; both builders fail
+closed on their own target's errors before rendering.
 
 ## Code audit
 

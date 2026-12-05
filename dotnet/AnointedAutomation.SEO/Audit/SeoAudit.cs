@@ -5,7 +5,6 @@ using System.Collections.Generic;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.SEO.Meta;
@@ -138,10 +137,6 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     public static class SeoAudit
     {
-        private static readonly Regex JsonLdPattern = new Regex(
-            "<script[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(?<json>.*?)</script>",
-            RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
-
         /// <summary>Audits one URL.</summary>
         /// <param name="url">The absolute http or https URL of the page to audit.</param>
         /// <param name="client">The client used for every request. Tests pass one over a stub handler.</param>
@@ -173,38 +168,35 @@ namespace AnointedAutomation.SEO.Audit
             else
             {
                 report.AddRange(new MetaChecker().Check(page.Body, url));
-                CheckJsonLd(page.Body, url, report);
+                if (page.XRobotsTag is not null)
+                {
+                    MetaChecker.CheckXRibots(report, new[] { page.XRobotsTag }, url);
+                }
+                AgentFileChecks.CheckJsonLd(page.Body, url, report);
             }
 
             string origin = Origin(url);
             string? robots = await CheckTextAsync(client, report, origin, options.RobotsPath, resources, "audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning, cancellationToken).ConfigureAwait(false);
             if (robots is not null)
             {
-                if (robots.IndexOf("Sitemap:", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    report.Add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Info, "robots.txt names no Sitemap, so the sitemap is only found by convention.", options.RobotsPath));
-                }
-                if (robots.IndexOf("GPTBot", StringComparison.OrdinalIgnoreCase) < 0 && robots.IndexOf("Content-Signal", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    report.Add(new SeoFinding("robots.ai-policy.missing", SeoSeverity.Info, "robots.txt states no AI crawler policy (named bots or Content Signals).", options.RobotsPath));
-                }
+                AgentFileChecks.CheckRobots(robots, options.RobotsPath, report);
             }
 
             string? sitemap = await CheckTextAsync(client, report, origin, options.SitemapPath, resources, "audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning, cancellationToken).ConfigureAwait(false);
-            if (sitemap is not null && sitemap.IndexOf("<urlset", StringComparison.OrdinalIgnoreCase) < 0 && sitemap.IndexOf("<sitemapindex", StringComparison.OrdinalIgnoreCase) < 0)
+            if (sitemap is not null)
             {
-                report.Add(new SeoFinding("sitemap.root.invalid", SeoSeverity.Error, "The sitemap is neither a urlset nor a sitemapindex.", options.SitemapPath));
+                AgentFileChecks.CheckSitemap(sitemap, options.SitemapPath, report);
             }
 
             string? llms = await CheckTextAsync(client, report, origin, options.LlmsPath, resources, "audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info, cancellationToken).ConfigureAwait(false);
-            if (llms is not null && !llms.TrimStart().StartsWith("# ", StringComparison.Ordinal))
+            if (llms is not null)
             {
-                report.Add(new SeoFinding("llms.title.missing", SeoSeverity.Warning, "llms.txt does not start with an H1 title.", options.LlmsPath));
+                AgentFileChecks.CheckLlms(llms, options.LlmsPath, report);
             }
             string? llmsJson = await CheckTextAsync(client, report, origin, options.LlmsJsonPath, resources, "audit.llms-json.missing", "No llms.json beside llms.txt.", SeoSeverity.Info, cancellationToken).ConfigureAwait(false);
-            if (llmsJson is not null && !llmsJson.TrimStart().StartsWith("{", StringComparison.Ordinal))
+            if (llmsJson is not null)
             {
-                report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", options.LlmsJsonPath));
+                AgentFileChecks.CheckLlmsJson(llmsJson, options.LlmsJsonPath, report);
             }
 
             bool feedFound = false;
@@ -239,34 +231,6 @@ namespace AnointedAutomation.SEO.Audit
             }
 
             return new SeoAuditResult(url, report, resources);
-        }
-
-        private static void CheckJsonLd(string html, string url, SeoReport report)
-        {
-            MatchCollection matches = JsonLdPattern.Matches(html);
-            if (matches.Count == 0)
-            {
-                report.Add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", url));
-                return;
-            }
-            for (int i = 0; i < matches.Count; i++)
-            {
-                string json = matches[i].Groups["json"].Value.Trim();
-                try
-                {
-                    using (JsonDocument document = JsonDocument.Parse(json))
-                    {
-                        if (!JsonLdBlock.IsValid(document.RootElement))
-                        {
-                            report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", url));
-                        }
-                    }
-                }
-                catch (JsonException)
-                {
-                    report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON.", url));
-                }
-            }
         }
 
         private static async Task<string?> CheckTextAsync(HttpClient client, SeoReport report, string origin, string path, List<AuditResource> resources, string missingCode, string message, SeoSeverity severity, CancellationToken cancellationToken)
@@ -304,7 +268,8 @@ namespace AnointedAutomation.SEO.Audit
                         }
                         string? contentType = response.Content?.Headers.ContentType?.ToString();
                         string? vary = response.Headers.TryGetValues("Vary", out IEnumerable<string>? values) ? string.Join(", ", values) : null;
-                        return new PageAnswer((int)response.StatusCode, body, contentType, vary);
+                        string? xRobotsTag = response.Headers.TryGetValues("X-Robots-Tag", out IEnumerable<string>? robotsTags) ? string.Join(", ", robotsTags) : null;
+                        return new PageAnswer((int)response.StatusCode, body, contentType, vary, xRobotsTag);
                     }
                 }
             }
@@ -337,18 +302,20 @@ namespace AnointedAutomation.SEO.Audit
 
         private sealed class PageAnswer
         {
-            internal PageAnswer(int statusCode, string body, string? contentType, string? vary)
+            internal PageAnswer(int statusCode, string body, string? contentType, string? vary, string? xRobotsTag = null)
             {
                 this.statusCode = statusCode;
                 Body = body;
                 ContentType = contentType;
                 Vary = vary;
+                XRobotsTag = xRobotsTag;
             }
 
             internal int statusCode { get; }
             internal string Body { get; }
             internal string? ContentType { get; }
             internal string? Vary { get; }
+            internal string? XRobotsTag { get; }
         }
     }
 }

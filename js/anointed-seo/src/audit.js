@@ -1,8 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { isJsonLdBlock } from "./jsonld-check.js";
+import { checkJsonLd, checkLlms, checkLlmsJson, checkRobots, checkSitemap } from "./agent-files.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
-import { checkMeta } from "./meta.js";
+import { checkMeta, checkXRibots } from "./meta.js";
 
 /** One resource the audit fetched, and what came back. */
 export class AuditResource {
@@ -25,8 +25,6 @@ export const AUDIT_DEFAULT_PATHS = Object.freeze({
   llmsJson: "/llms.json",
   feeds: Object.freeze(["/openai.json", "/feed.json", "/products.jsonl"]),
 });
-
-const JSON_LD_PATTERN = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
 
 /** The audit's answer: the scored report, the resources it read, and readable or JSON output. */
 export class SeoAuditResult {
@@ -107,29 +105,10 @@ async function get(fetchImpl, url, accept) {
       body,
       contentType: response.headers.get("content-type"),
       vary: response.headers.get("vary"),
+      xRobotsTag: response.headers.get("x-robots-tag"),
     };
   } catch {
-    return { statusCode: 0, body: "", contentType: null, vary: null };
-  }
-}
-
-function checkJsonLd(html, url, report) {
-  const matches = [...html.matchAll(JSON_LD_PATTERN)];
-  if (matches.length === 0) {
-    report.add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", url));
-    return;
-  }
-  for (const match of matches) {
-    const json = match[1].trim();
-    try {
-      if (!isJsonLdBlock(JSON.parse(json))) {
-        report.add(
-          new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", url),
-        );
-      }
-    } catch {
-      report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON.", url));
-    }
+    return { statusCode: 0, body: "", contentType: null, vary: null, xRobotsTag: null };
   }
 }
 
@@ -166,6 +145,9 @@ export async function auditSite(url, options = {}) {
     );
   } else {
     report.addRange(checkMeta(page.body, url));
+    if (page.xRobotsTag) {
+      checkXRibots([page.xRobotsTag], url, report);
+    }
     checkJsonLd(page.body, url, report);
   }
 
@@ -173,26 +155,7 @@ export async function auditSite(url, options = {}) {
 
   const robots = await checkText(fetchImpl, origin, paths.robots, resources);
   if (robots !== null) {
-    if (!/sitemap:/i.test(robots)) {
-      report.add(
-        new SeoFinding(
-          "robots.sitemap.missing",
-          SeoSeverity.Info,
-          "robots.txt names no Sitemap, so the sitemap is only found by convention.",
-          paths.robots,
-        ),
-      );
-    }
-    if (!/gptbot|content-signal/i.test(robots)) {
-      report.add(
-        new SeoFinding(
-          "robots.ai-policy.missing",
-          SeoSeverity.Info,
-          "robots.txt states no AI crawler policy (named bots or Content Signals).",
-          paths.robots,
-        ),
-      );
-    }
+    checkRobots(robots, paths.robots, report);
   } else {
     report.add(
       new SeoFinding(
@@ -209,24 +172,22 @@ export async function auditSite(url, options = {}) {
     report.add(
       new SeoFinding("audit.sitemap.missing", SeoSeverity.Warning, "No XML sitemap at the conventional path.", paths.sitemap),
     );
-  } else if (!/<urlset|<sitemapindex/i.test(sitemap)) {
-    report.add(
-      new SeoFinding("sitemap.root.invalid", SeoSeverity.Error, "The sitemap is neither a urlset nor a sitemapindex.", paths.sitemap),
-    );
+  } else {
+    checkSitemap(sitemap, paths.sitemap, report);
   }
 
   const llms = await checkText(fetchImpl, origin, paths.llms, resources);
   if (llms === null) {
     report.add(new SeoFinding("audit.llms.missing", SeoSeverity.Info, "No llms.txt, so agents get no curated index.", paths.llms));
-  } else if (!llms.trimStart().startsWith("# ")) {
-    report.add(new SeoFinding("llms.title.missing", SeoSeverity.Warning, "llms.txt does not start with an H1 title.", paths.llms));
+  } else {
+    checkLlms(llms, paths.llms, report);
   }
 
   const llmsJson = await checkText(fetchImpl, origin, paths.llmsJson, resources);
   if (llmsJson === null) {
     report.add(new SeoFinding("audit.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", paths.llmsJson));
-  } else if (!llmsJson.trimStart().startsWith("{")) {
-    report.add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", paths.llmsJson));
+  } else {
+    checkLlmsJson(llmsJson, paths.llmsJson, report);
   }
 
   let feedFound = false;

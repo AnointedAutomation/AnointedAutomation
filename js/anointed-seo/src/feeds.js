@@ -16,8 +16,16 @@ export const ProductAvailability = Object.freeze({
   None: "none",
   InStock: "in_stock",
   OutOfStock: "out_of_stock",
-  Preorder: "preorder",
+  Preorder: "pre_order",
   Backorder: "backorder",
+  Unknown: "unknown",
+});
+
+/** Which feed target's required fields the validator checks. */
+export const FeedTarget = Object.freeze({
+  OpenAi: "openai",
+  Merchant: "merchant",
+  All: "all",
 });
 
 const CONDITIONS = new Set([ProductCondition.New, ProductCondition.Refurbished, ProductCondition.Used]);
@@ -26,24 +34,32 @@ const AVAILABILITIES = new Set([
   ProductAvailability.OutOfStock,
   ProductAvailability.Preorder,
   ProductAvailability.Backorder,
+  ProductAvailability.Unknown,
 ]);
 
 /** The TSV columns, in feed order. Matches AcpFeedBuilder.Columns. */
 export const ACP_COLUMNS = Object.freeze([
-  "id",
+  "item_id",
   "title",
   "description",
-  "link",
-  "image_link",
+  "url",
+  "image_url",
   "brand",
-  "gtin",
-  "mpn",
-  "condition",
+  "seller_name",
   "availability",
   "price",
+  "target_countries",
+  "store_country",
+  "condition",
   "sale_price",
-  "item_group_id",
-  "variant",
+  "group_id",
+  "listing_has_variations",
+  "variant_dict",
+  "offer_id",
+  "gtin",
+  "mpn",
+  "seller_url",
+  "is_eligible_search",
 ]);
 
 /**
@@ -65,6 +81,12 @@ export class FeedProduct {
     this.link = requireText(link, "link");
     this.imageLink = requireText(imageLink, "imageLink");
     this.brand = undefined;
+    this.sellerName = undefined;
+    this.sellerUrl = undefined;
+    this.offerId = undefined;
+    this.targetCountries = undefined;
+    this.storeCountry = undefined;
+    this.isEligibleSearch = undefined;
     this.gtin = undefined;
     this.mpn = undefined;
     this.itemGroupId = undefined;
@@ -88,9 +110,10 @@ function requireText(value, name) {
  * Validates a catalog before it is rendered to either target.
  *
  * @param {Iterable<FeedProduct>} products
+ * @param {string} [target] One of FeedTarget; the default checks the strict union of both targets.
  * @returns {SeoReport}
  */
-export function validateFeed(products) {
+export function validateFeed(products, target = FeedTarget.All) {
   const report = new SeoReport();
   if (products == null) {
     report.add(new SeoFinding("feed.catalog.missing", SeoSeverity.Error, "The product catalog is null."));
@@ -102,6 +125,7 @@ export function validateFeed(products) {
     return report;
   }
 
+  const requireOpenAiFields = target !== FeedTarget.Merchant;
   const ids = new Map();
   items.forEach((product, index) => {
     const page = product.id;
@@ -119,6 +143,25 @@ export function validateFeed(products) {
     }
     if (!isHttpUrl(product.imageLink)) {
       report.add(new SeoFinding("feed.image_link", SeoSeverity.Error, "Image link must be an absolute http or https URL.", page));
+    }
+
+    if (requireOpenAiFields && blank(product.brand)) {
+      report.add(new SeoFinding("feed.brand.missing", SeoSeverity.Error, "A brand is required; the OpenAI product feed will reject a row without one.", page));
+    }
+    if (requireOpenAiFields && blank(product.sellerName)) {
+      report.add(new SeoFinding("feed.seller_name.missing", SeoSeverity.Error, "A seller name is required; the OpenAI product feed will reject a row without one.", page));
+    }
+    if (!blank(product.sellerUrl) && !isHttpUrl(product.sellerUrl)) {
+      report.add(new SeoFinding("feed.seller_url", SeoSeverity.Error, "Seller URL must be an absolute http or https URL.", page));
+    }
+
+    if (requireOpenAiFields && (!Array.isArray(product.targetCountries) || product.targetCountries.length === 0)) {
+      report.add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
+    } else if (requireOpenAiFields && !product.targetCountries.every(isCountryCode)) {
+      report.add(new SeoFinding("feed.target_countries.invalid", SeoSeverity.Error, "Target countries must be uppercase ISO 3166-1 alpha-2 codes.", page));
+    }
+    if (requireOpenAiFields && !isCountryCode(product.storeCountry)) {
+      report.add(new SeoFinding("feed.store_country.missing", SeoSeverity.Error, "A store country (uppercase ISO 3166-1 alpha-2) is required for the OpenAI product feed.", page));
     }
 
     if (typeof product.priceAmount === "number") {
@@ -155,10 +198,15 @@ export function validateFeed(products) {
     if (product.description.length < 50) {
       report.add(new SeoFinding("feed.description.short", SeoSeverity.Info, "Description is under 50 characters; agents have little to read.", page));
     }
-    if (product.itemGroupId && product.itemGroupId === product.id) {
-      report.add(
-        new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Info, "Item group id equals the variant id; variants should share a different group id.", page),
-      );
+    const hasVariants = product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
+    const hasGroup = !blank(product.itemGroupId);
+    if (hasVariants && !hasGroup) {
+      report.add(new SeoFinding("feed.group_id.missing", SeoSeverity.Error, "Variant attributes need a group id so agents can keep the variants together.", page));
+    } else if (hasGroup && !hasVariants) {
+      report.add(new SeoFinding("feed.variant_dict.missing", SeoSeverity.Info, "A group id without variant attributes is a group of one; add the selected options.", page));
+    }
+    if (hasGroup && product.itemGroupId === product.id) {
+      report.add(new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Error, "The group id must differ from the variant id.", page));
     }
   });
 
@@ -166,8 +214,8 @@ export function validateFeed(products) {
 }
 
 /** True when the catalog validates with no errors. */
-export function isPublishable(products) {
-  return validateFeed(products).passed;
+export function isPublishable(products, target = FeedTarget.All) {
+  return validateFeed(products, target).passed;
 }
 
 /**
@@ -180,21 +228,29 @@ export function toRow(product) {
   if (!product) {
     throw new TypeError("toRow() takes a FeedProduct.");
   }
+  const hasVariants = !blank(product.itemGroupId) && product.variantAttributes && Object.keys(product.variantAttributes).length > 0;
   const row = {
-    id: product.id,
+    item_id: product.id,
     title: product.title,
     description: product.description,
-    link: product.link,
-    image_link: product.imageLink,
+    url: product.link,
+    image_url: product.imageLink,
     brand: blank(product.brand) ? undefined : product.brand,
-    gtin: blank(product.gtin) ? undefined : product.gtin,
-    mpn: blank(product.mpn) ? undefined : product.mpn,
-    condition: blank(product.condition) ? undefined : product.condition,
+    seller_name: blank(product.sellerName) ? undefined : product.sellerName,
     availability: blank(product.availability) ? undefined : product.availability,
     price: priceText(product.priceAmount, product.currency),
+    target_countries: Array.isArray(product.targetCountries) && product.targetCountries.length > 0 ? product.targetCountries : undefined,
+    store_country: blank(product.storeCountry) ? undefined : product.storeCountry,
+    condition: blank(product.condition) ? undefined : product.condition,
     sale_price: priceText(product.salePriceAmount, product.currency),
-    item_group_id: blank(product.itemGroupId) ? undefined : product.itemGroupId,
-    variant: product.variantAttributes && Object.keys(product.variantAttributes).length > 0 ? product.variantAttributes : undefined,
+    group_id: blank(product.itemGroupId) ? undefined : product.itemGroupId,
+    listing_has_variations: hasVariants ? true : undefined,
+    variant_dict: hasVariants ? product.variantAttributes : undefined,
+    offer_id: blank(product.offerId) ? undefined : product.offerId,
+    gtin: blank(product.gtin) ? undefined : product.gtin,
+    mpn: blank(product.mpn) ? undefined : product.mpn,
+    seller_url: blank(product.sellerUrl) ? undefined : product.sellerUrl,
+    is_eligible_search: typeof product.isEligibleSearch === "boolean" ? product.isEligibleSearch : undefined,
   };
   for (const key of Object.keys(row)) {
     if (row[key] === undefined) {
@@ -204,15 +260,18 @@ export function toRow(product) {
   return row;
 }
 
-/** Renders one JSON object per variant, newline separated, ending with a newline. */
+/**
+ * Renders the flat OpenAI ChatGPT product-upload feed: one JSON object per variant, newline separated, ending with a
+ * newline. This is not the nested ACP Product feed resource.
+ */
 export function toAcpJsonLines(products) {
-  const items = assertPublishable(products);
+  const items = assertPublishable(products, FeedTarget.OpenAi);
   return items.map((product) => JSON.stringify(toRow(product))).join("\n") + "\n";
 }
 
-/** Renders the catalog as TSV with a header row. */
+/** Renders the same flat OpenAI feed as TSV with a header row. */
 export function toAcpTsv(products) {
-  const items = assertPublishable(products);
+  const items = assertPublishable(products, FeedTarget.OpenAi);
   const lines = [ACP_COLUMNS.join("\t")];
   for (const product of items) {
     const row = toRow(product);
@@ -233,7 +292,7 @@ export function toGzippedTsv(products) {
 
 /** Renders the catalog as a Google Merchant Center RSS 2.0 document. */
 export function toMerchantXml(products, options = {}) {
-  const items = assertPublishable(products);
+  const items = assertPublishable(products, FeedTarget.Merchant);
   const link = options.link;
   if (typeof link !== "string" || link.trim() === "") {
     throw new TypeError("A Merchant feed needs a channel link.");
@@ -261,7 +320,7 @@ export function toMerchantXml(products, options = {}) {
     pushOptional(lines, "g:gtin", product.gtin);
     pushOptional(lines, "g:mpn", product.mpn);
     pushOptional(lines, "g:condition", blank(product.condition) ? undefined : product.condition);
-    pushOptional(lines, "g:availability", blank(product.availability) ? undefined : product.availability);
+    pushOptional(lines, "g:availability", merchantAvailability(product.availability));
     pushOptional(lines, "g:price", priceText(product.priceAmount, product.currency));
     pushOptional(lines, "g:sale_price", priceText(product.salePriceAmount, product.currency));
     pushOptional(lines, "g:item_group_id", product.itemGroupId);
@@ -322,6 +381,20 @@ function escapeXml(value) {
     .replace(/'/g, "&apos;");
 }
 
+function merchantAvailability(availability) {
+  if (availability === ProductAvailability.Preorder) {
+    return "preorder";
+  }
+  if (availability === ProductAvailability.Unknown) {
+    return undefined;
+  }
+  return blank(availability) ? undefined : availability;
+}
+
+function isCountryCode(value) {
+  return typeof value === "string" && /^[A-Z]{2}$/.test(value);
+}
+
 function priceText(amount, currency) {
   if (typeof amount !== "number") {
     return undefined;
@@ -354,12 +427,12 @@ function isHttpUrl(value) {
   }
 }
 
-function assertPublishable(products) {
+function assertPublishable(products, target) {
   if (products == null) {
     throw new TypeError("A catalog is required.");
   }
   const items = Array.from(products);
-  const report = validateFeed(items);
+  const report = validateFeed(items, target);
   if (!report.passed) {
     throw new Error(`The catalog has ${report.errorCount} validation error(s): ${report.findings[0]}`);
   }

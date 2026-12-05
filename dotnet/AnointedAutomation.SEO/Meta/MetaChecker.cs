@@ -171,7 +171,7 @@ namespace AnointedAutomation.SEO.Meta
             return report;
         }
 
-        private static void CheckXRibots(SeoReport report, System.Collections.Generic.IEnumerable<string> tags, string page)
+        internal static void CheckXRibots(SeoReport report, System.Collections.Generic.IEnumerable<string> tags, string page)
         {
             foreach (string tag in tags)
             {

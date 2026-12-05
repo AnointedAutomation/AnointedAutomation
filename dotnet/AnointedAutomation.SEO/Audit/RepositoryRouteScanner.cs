@@ -32,6 +32,10 @@ namespace AnointedAutomation.SEO.Audit
             "\\b(?:route|createFileRoute)\\s*\\(\\s*[\"'](?<path>[^\"']+)[\"']",
             RegexOptions.CultureInvariant);
 
+        private static readonly Regex RouterObjectContext = new Regex(
+            "createBrowserRouter|createRouter|createMemoryRouter|RouterProvider|useRoutes|\\broutes\\s*=",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
         /// <summary>Scans the files and returns the routes they expose, deduplicated and sorted.</summary>
         /// <param name="files">The full paths of the files to inspect.</param>
         /// <param name="root">The repository root.</param>
@@ -433,7 +437,10 @@ namespace AnointedAutomation.SEO.Audit
 
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             AddRouterMatches(JsxRoutePattern, text, relative, seen, endpoints);
-            AddRouterMatches(ObjectRoutePattern, text, relative, seen, endpoints);
+            if (RouterObjectContext.IsMatch(text))
+            {
+                AddRouterMatches(ObjectRoutePattern, text, relative, seen, endpoints);
+            }
             AddRouterMatches(RouteCallPattern, text, relative, seen, endpoints);
             return endpoints;
         }

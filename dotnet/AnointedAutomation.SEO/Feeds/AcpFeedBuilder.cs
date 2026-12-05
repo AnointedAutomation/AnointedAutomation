@@ -11,28 +11,36 @@ using System.Text.Json;
 namespace AnointedAutomation.SEO.Feeds
 {
     /// <summary>
-    /// Renders the catalog to the OpenAI Agentic Commerce Protocol product feed: one JSON object per line (JSONL) or
-    /// the same columns as TSV. One row per variant; variants that share an item group id stay on separate rows.
+    /// Renders the catalog to the flat OpenAI product feed used for ChatGPT discovery: one JSON object per line
+    /// (JSONL) or the same columns as TSV. One row per variant; variants that share a group id stay on separate rows.
+    /// This is the flat upload format, not the nested ACP <c>Product</c> feed resource.
     /// </summary>
     public static class AcpFeedBuilder
     {
         /// <summary>The TSV columns, in feed order.</summary>
         public static readonly IReadOnlyList<string> Columns = new string[]
         {
-            "id",
+            "item_id",
             "title",
             "description",
-            "link",
-            "image_link",
+            "url",
+            "image_url",
             "brand",
-            "gtin",
-            "mpn",
-            "condition",
+            "seller_name",
             "availability",
             "price",
+            "target_countries",
+            "store_country",
+            "condition",
             "sale_price",
-            "item_group_id",
-            "variant"
+            "group_id",
+            "listing_has_variations",
+            "variant_dict",
+            "offer_id",
+            "gtin",
+            "mpn",
+            "seller_url",
+            "is_eligible_search"
         };
 
         private static readonly JsonSerializerOptions RowOptions = new JsonSerializerOptions
@@ -111,22 +119,32 @@ namespace AnointedAutomation.SEO.Feeds
                 throw new ArgumentNullException(nameof(product));
             }
 
+            bool hasVariants = !Blank(product.ItemGroupId)
+                && product.VariantAttributes is not null
+                && product.VariantAttributes.Count > 0;
             Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                ["id"] = product.Id,
+                ["item_id"] = product.Id,
                 ["title"] = product.Title,
                 ["description"] = product.Description,
-                ["link"] = product.Link,
-                ["image_link"] = product.ImageLink,
+                ["url"] = product.Link,
+                ["image_url"] = product.ImageLink,
                 ["brand"] = Blank(product.Brand) ? null : product.Brand,
-                ["gtin"] = Blank(product.Gtin) ? null : product.Gtin,
-                ["mpn"] = Blank(product.Mpn) ? null : product.Mpn,
-                ["condition"] = ConditionText(product.condition),
+                ["seller_name"] = Blank(product.SellerName) ? null : product.SellerName,
                 ["availability"] = AvailabilityText(product.availability),
                 ["price"] = PriceText(product.priceAmount, product.Currency),
+                ["target_countries"] = product.TargetCountries is null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
+                ["store_country"] = Blank(product.StoreCountry) ? null : product.StoreCountry,
+                ["condition"] = ConditionText(product.condition),
                 ["sale_price"] = PriceText(product.salePriceAmount, product.Currency),
-                ["item_group_id"] = Blank(product.ItemGroupId) ? null : product.ItemGroupId,
-                ["variant"] = product.VariantAttributes is null || product.VariantAttributes.Count == 0 ? null : product.VariantAttributes
+                ["group_id"] = Blank(product.ItemGroupId) ? null : product.ItemGroupId,
+                ["listing_has_variations"] = hasVariants ? true : null,
+                ["variant_dict"] = hasVariants ? product.VariantAttributes : null,
+                ["offer_id"] = Blank(product.OfferId) ? null : product.OfferId,
+                ["gtin"] = Blank(product.Gtin) ? null : product.Gtin,
+                ["mpn"] = Blank(product.Mpn) ? null : product.Mpn,
+                ["seller_url"] = Blank(product.SellerUrl) ? null : product.SellerUrl,
+                ["is_eligible_search"] = product.IsEligibleSearch
             };
             return row;
         }
@@ -151,7 +169,7 @@ namespace AnointedAutomation.SEO.Feeds
 
         /// <summary>The feed word for an availability, or null for <see cref="ProductAvailability.None"/>.</summary>
         /// <param name="availability">The availability.</param>
-        /// <returns><c>in_stock</c>, <c>out_of_stock</c>, <c>preorder</c>, <c>backorder</c> or null.</returns>
+        /// <returns><c>in_stock</c>, <c>out_of_stock</c>, <c>pre_order</c>, <c>backorder</c>, <c>unknown</c> or null.</returns>
         public static string? AvailabilityText(ProductAvailability availability)
         {
             switch (availability)
@@ -161,9 +179,11 @@ namespace AnointedAutomation.SEO.Feeds
                 case ProductAvailability.OutOfStock:
                     return "out_of_stock";
                 case ProductAvailability.Preorder:
-                    return "preorder";
+                    return "pre_order";
                 case ProductAvailability.Backorder:
                     return "backorder";
+                case ProductAvailability.Unknown:
+                    return "unknown";
                 default:
                     return null;
             }
@@ -185,9 +205,27 @@ namespace AnointedAutomation.SEO.Feeds
             {
                 return string.Empty;
             }
-            string text = value is IReadOnlyDictionary<string, string> attributes
-                ? JsonSerializer.Serialize(attributes)
-                : Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+            string text;
+            if (value is bool flag)
+            {
+                text = flag ? "true" : "false";
+            }
+            else if (value is string scalar)
+            {
+                text = scalar;
+            }
+            else if (value is IEnumerable<string> list)
+            {
+                text = JsonSerializer.Serialize(list);
+            }
+            else if (value is IReadOnlyDictionary<string, string> attributes)
+            {
+                text = JsonSerializer.Serialize(attributes);
+            }
+            else
+            {
+                text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+            }
             return text.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
         }
 
@@ -202,7 +240,7 @@ namespace AnointedAutomation.SEO.Feeds
             {
                 throw new ArgumentNullException(nameof(products));
             }
-            SeoReport report = FeedValidator.Validate(products);
+            SeoReport report = FeedValidator.Validate(products, FeedTarget.OpenAi);
             if (!report.Passed)
             {
                 throw new InvalidOperationException("The catalog has " + report.ErrorCount.ToString(CultureInfo.InvariantCulture) + " validation error(s): " + report.Findings[0]);

@@ -70,8 +70,9 @@ const CATALOG = Object.freeze([
 ]);
 
 /**
- * The one crawler catalog, shared with AnointedAutomation.APIMiddlewares crawler verification so the two never
- * disagree. Grouped by category, so a policy can block training crawlers without blocking the ones that answer search.
+ * The one AI crawler catalog for the SEO kit, grouped by category so a policy can block training crawlers without
+ * blocking the ones that answer search. APIMiddlewares keeps a separate reverse-DNS allowlist: those entries prove a
+ * search crawler's address, while these entries describe AI policy.
  */
 export const CrawlerBots = Object.freeze({
   All: CATALOG,

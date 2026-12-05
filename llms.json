@@ -64,7 +64,7 @@
       "id": "AnointedAutomation.SEO",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit.",
+      "description": "Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md",
@@ -99,6 +99,7 @@
         "MarkdownNegotiation",
         "AcpFeedBuilder",
         "MerchantFeedBuilder",
+        "FeedTarget",
         "SeoAudit",
         "RepositoryAudit",
         "RepositoryAuditResult",
@@ -111,7 +112,7 @@
         "IndexNowEngineResult",
         "IndexNowKey"
       ],
-      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
+      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Product feeds use FeedTarget: AcpFeedBuilder renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and MerchantFeedBuilder renders Google Merchant RSS 2.0; AcpFeedBuilder is not the nested ACP Product resource. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
     },
     {
       "id": "AnointedAutomation.SEO.AspNetCore",
@@ -921,7 +922,7 @@
       "runtime": "Node 20+",
       "published": false,
       "install": "npm install @anointedautomation/anointed-seo",
-      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI ACP and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit and an offline repository code audit, plus the anointed-seo audit CLI for npx.",
+      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI's flat ChatGPT upload and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit and an offline repository code audit, plus the anointed-seo audit CLI for npx.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-seo/README.md",
       "dependencies": [],
@@ -936,6 +937,7 @@
         "handleMarkdown",
         "toAcpJsonLines",
         "toMerchantXml",
+        "FeedTarget",
         "verifyWebBotAuth",
         "auditSite",
         "auditRepository"

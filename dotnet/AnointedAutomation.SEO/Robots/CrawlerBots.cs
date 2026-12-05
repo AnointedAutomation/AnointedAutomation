@@ -95,9 +95,9 @@ namespace AnointedAutomation.SEO.Robots
     }
 
     /// <summary>
-    /// The one crawler catalog, shared with AnointedAutomation.APIMiddlewares crawler verification so the two never
-    /// disagree. Grouped by <see cref="CrawlerCategory"/>, so a robots policy can block training crawlers without
-    /// blocking the ones that answer search queries.
+    /// The one AI crawler catalog for the SEO kit, grouped by <see cref="CrawlerCategory"/> so a robots policy can
+    /// block training crawlers without blocking the ones that answer search queries. APIMiddlewares keeps a separate
+    /// reverse-DNS allowlist: those entries prove a search crawler's address, while these entries describe AI policy.
     /// </summary>
     public static class CrawlerBots
     {

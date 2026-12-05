@@ -6,6 +6,19 @@ using System.Globalization;
 
 namespace AnointedAutomation.SEO.Feeds
 {
+    /// <summary>Which feed target's required fields the validator checks.</summary>
+    public enum FeedTarget
+    {
+        /// <summary>OpenAI's flat product upload, which requires brand, seller and country fields.</summary>
+        OpenAi,
+
+        /// <summary>Google Merchant Center RSS 2.0, which uses the common offer fields only.</summary>
+        Merchant,
+
+        /// <summary>Both targets: the strict union, so one catalog can be published to either.</summary>
+        All
+    }
+
     /// <summary>
     /// Checks a neutral product catalog before it is rendered to either feed target. Findings are machine readable so
     /// the audit CLI and a build script can fail on the same rules.
@@ -14,8 +27,9 @@ namespace AnointedAutomation.SEO.Feeds
     {
         /// <summary>Validates every variant in a catalog.</summary>
         /// <param name="products">The variants. Null or empty is an error: an empty feed is not publishable.</param>
+        /// <param name="target">The target whose required fields to check; the default checks the strict union.</param>
         /// <returns>A report with one finding per problem.</returns>
-        public static SeoReport Validate(IEnumerable<FeedProduct>? products)
+        public static SeoReport Validate(IEnumerable<FeedProduct>? products, FeedTarget target = FeedTarget.All)
         {
             SeoReport report = new SeoReport();
             if (products is null)
@@ -31,6 +45,7 @@ namespace AnointedAutomation.SEO.Feeds
                 return report;
             }
 
+            bool requireOpenAiFields = target != FeedTarget.Merchant;
             Dictionary<string, int> ids = new Dictionary<string, int>(StringComparer.Ordinal);
             for (int i = 0; i < items.Count; i++)
             {
@@ -52,6 +67,39 @@ namespace AnointedAutomation.SEO.Feeds
 
                 ValidateUrl(report, product.Link, "feed.link", page, "Product link");
                 ValidateUrl(report, product.ImageLink, "feed.image_link", page, "Image link");
+
+                if (requireOpenAiFields && string.IsNullOrWhiteSpace(product.Brand))
+                {
+                    report.Add(new SeoFinding("feed.brand.missing", SeoSeverity.Error, "A brand is required; the OpenAI product feed will reject a row without one.", page));
+                }
+                if (requireOpenAiFields && string.IsNullOrWhiteSpace(product.SellerName))
+                {
+                    report.Add(new SeoFinding("feed.seller_name.missing", SeoSeverity.Error, "A seller name is required; the OpenAI product feed will reject a row without one.", page));
+                }
+                if (!string.IsNullOrWhiteSpace(product.SellerUrl))
+                {
+                    ValidateUrl(report, product.SellerUrl!, "feed.seller_url", page, "Seller URL");
+                }
+
+                if (requireOpenAiFields && (product.TargetCountries is null || product.TargetCountries.Count == 0))
+                {
+                    report.Add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
+                }
+                else if (requireOpenAiFields)
+                {
+                    for (int countryIndex = 0; countryIndex < product.TargetCountries!.Count; countryIndex++)
+                    {
+                        if (!IsCountryCode(product.TargetCountries[countryIndex]))
+                        {
+                            report.Add(new SeoFinding("feed.target_countries.invalid", SeoSeverity.Error, "Target countries must be uppercase ISO 3166-1 alpha-2 codes.", page));
+                            break;
+                        }
+                    }
+                }
+                if (requireOpenAiFields && !IsCountryCode(product.StoreCountry))
+                {
+                    report.Add(new SeoFinding("feed.store_country.missing", SeoSeverity.Error, "A store country (uppercase ISO 3166-1 alpha-2) is required for the OpenAI product feed.", page));
+                }
 
                 if (product.priceAmount.HasValue)
                 {
@@ -106,9 +154,19 @@ namespace AnointedAutomation.SEO.Feeds
                     report.Add(new SeoFinding("feed.description.short", SeoSeverity.Info, "Description is under 50 characters; agents have little to read.", page));
                 }
 
-                if (!string.IsNullOrWhiteSpace(product.ItemGroupId) && string.Equals(product.ItemGroupId, product.Id, StringComparison.Ordinal))
+                bool hasVariants = product.VariantAttributes is not null && product.VariantAttributes.Count > 0;
+                bool hasGroup = !string.IsNullOrWhiteSpace(product.ItemGroupId);
+                if (hasVariants && !hasGroup)
                 {
-                    report.Add(new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Info, "Item group id equals the variant id; variants should share a different group id.", page));
+                    report.Add(new SeoFinding("feed.group_id.missing", SeoSeverity.Error, "Variant attributes need a group id so agents can keep the variants together.", page));
+                }
+                else if (hasGroup && !hasVariants)
+                {
+                    report.Add(new SeoFinding("feed.variant_dict.missing", SeoSeverity.Info, "A group id without variant attributes is a group of one; add the selected options.", page));
+                }
+                if (hasGroup && string.Equals(product.ItemGroupId, product.Id, StringComparison.Ordinal))
+                {
+                    report.Add(new SeoFinding("feed.item_group.same_as_id", SeoSeverity.Error, "The group id must differ from the variant id.", page));
                 }
             }
 
@@ -117,10 +175,11 @@ namespace AnointedAutomation.SEO.Feeds
 
         /// <summary>True when the catalog validates with no errors.</summary>
         /// <param name="products">The variants to check.</param>
+        /// <param name="target">The target whose required fields to check; the default checks the strict union.</param>
         /// <returns>True when no finding has <see cref="SeoSeverity.Error"/>.</returns>
-        public static bool IsPublishable(IEnumerable<FeedProduct>? products)
+        public static bool IsPublishable(IEnumerable<FeedProduct>? products, FeedTarget target = FeedTarget.All)
         {
-            return Validate(products).Passed;
+            return Validate(products, target).Passed;
         }
 
         private static void ValidateUrl(SeoReport report, string value, string code, string page, string label)
@@ -130,6 +189,15 @@ namespace AnointedAutomation.SEO.Feeds
             {
                 report.Add(new SeoFinding(code, SeoSeverity.Error, label + " must be an absolute http or https URL.", page));
             }
+        }
+
+        private static bool IsCountryCode(string? value)
+        {
+            if (value is null || value.Length != 2)
+            {
+                return false;
+            }
+            return value[0] >= 'A' && value[0] <= 'Z' && value[1] >= 'A' && value[1] <= 'Z';
         }
 
         private static bool IsCurrencyCode(string value)

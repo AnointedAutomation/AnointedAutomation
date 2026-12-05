@@ -193,10 +193,6 @@ namespace AnointedAutomation.SEO.Audit
             "<link[^>]*rel\\s*=\\s*[\"']canonical[\"'][^>]*href\\s*=\\s*[\"'](?<href>https?://[^/\"']+)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-        private static readonly Regex JsonLdPattern = new Regex(
-            "<script[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(?<json>.*?)</script>",
-            RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
-
         /// <summary>Audits a repository directory.</summary>
         /// <param name="root">The repository root.</param>
         /// <param name="options">Overrides for the file limits and feed names.</param>
@@ -242,15 +238,7 @@ namespace AnointedAutomation.SEO.Audit
 
             if (robots.Found)
             {
-                string text = ReadCapped(Path.Combine(fullRoot, robots.File));
-                if (text.IndexOf("Sitemap:", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    report.Add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Info, "robots.txt names no Sitemap, so the sitemap is only found by convention.", robots.Path));
-                }
-                if (text.IndexOf("GPTBot", StringComparison.OrdinalIgnoreCase) < 0 && text.IndexOf("Content-Signal", StringComparison.OrdinalIgnoreCase) < 0)
-                {
-                    report.Add(new SeoFinding("robots.ai-policy.missing", SeoSeverity.Info, "robots.txt states no AI crawler policy (named bots or Content Signals).", robots.Path));
-                }
+                AgentFileChecks.CheckRobots(ReadCapped(Path.Combine(fullRoot, robots.File)), robots.Path, report);
             }
             else
             {
@@ -274,11 +262,7 @@ namespace AnointedAutomation.SEO.Audit
 
             if (llms.Found)
             {
-                string text = ReadCapped(Path.Combine(fullRoot, llms.File));
-                if (!text.TrimStart().StartsWith("# ", StringComparison.Ordinal))
-                {
-                    report.Add(new SeoFinding("llms.title.missing", SeoSeverity.Warning, "llms.txt does not start with an H1 title.", llms.Path));
-                }
+                AgentFileChecks.CheckLlms(ReadCapped(Path.Combine(fullRoot, llms.File)), llms.Path, report);
             }
             else
             {
@@ -287,18 +271,7 @@ namespace AnointedAutomation.SEO.Audit
 
             if (llmsJson.Found)
             {
-                try
-                {
-                    using JsonDocument document = JsonDocument.Parse(ReadCapped(Path.Combine(fullRoot, llmsJson.File)));
-                    if (document.RootElement.ValueKind != JsonValueKind.Object)
-                    {
-                        report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", llmsJson.Path));
-                    }
-                }
-                catch (JsonException)
-                {
-                    report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON.", llmsJson.Path));
-                }
+                AgentFileChecks.CheckLlmsJson(ReadCapped(Path.Combine(fullRoot, llmsJson.File)), llmsJson.Path, report);
             }
             else
             {
@@ -349,7 +322,7 @@ namespace AnointedAutomation.SEO.Audit
                 string html = ReadCapped(Path.Combine(fullRoot, endpoint.File.Replace('/', Path.DirectorySeparatorChar)));
                 string page = PageUrl(html, endpoint.Path, options.BaseUrl);
                 report.AddRange(new MetaChecker().Check(html, page));
-                CheckJsonLd(html, page, report);
+                AgentFileChecks.CheckJsonLd(html, page, report);
             }
 
             return new RepositoryAuditResult(fullRoot, endpoints, report, resources);
@@ -565,39 +538,13 @@ namespace AnointedAutomation.SEO.Audit
             return path.Length > 1 ? path.TrimEnd('/') : path;
         }
 
-        private static void CheckJsonLd(string html, string path, SeoReport report)
-        {
-            MatchCollection matches = JsonLdPattern.Matches(html);
-            if (matches.Count == 0)
-            {
-                report.Add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", path));
-                return;
-            }
-            for (int i = 0; i < matches.Count; i++)
-            {
-                string json = matches[i].Groups["json"].Value.Trim();
-                try
-                {
-                    using JsonDocument document = JsonDocument.Parse(json);
-                    if (!JsonLdBlock.IsValid(document.RootElement))
-                    {
-                        report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", path));
-                    }
-                }
-                catch (JsonException)
-                {
-                    report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON.", path));
-                }
-            }
-        }
-
         private static string ReadCapped(string path, int maxChars = 4000000)
         {
             try
             {
                 using FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
                 using StreamReader reader = new StreamReader(stream, Encoding.UTF8, true, 8192);
-                char[] buffer = new char[maxChars];
+                char[] buffer = new char[(int)Math.Min(Math.Max(stream.Length, 1L), maxChars)];
                 int read = 0;
                 while (read < buffer.Length)
                 {

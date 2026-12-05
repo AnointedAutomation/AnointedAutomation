@@ -89,6 +89,7 @@ test("it maps Vite, React Router, TanStack and Remix routes", () => {
     repo.write("apps/plain/index.html", pageFor("/"));
     repo.write("apps/plain/docs/index.html", pageFor("/docs"));
     repo.write("src/router/index.tsx", "createBrowserRouter([{ path: '/dashboard', element: null }, { path: 'settings', element: null }]);");
+    repo.write("src/App.tsx", "const icon = { path: '/not-a-route' }; export default function App() { return null; }");
     repo.write("src/routes/posts.$postId.tsx", "export const Route = createFileRoute('/posts/$postId')({ component: Post });");
     repo.write("app/routes/account.tsx", "export default function Account() { return null; }");
     repo.write("app/routes/help.$topic.tsx", "export default function Help() { return null; }");
@@ -102,6 +103,7 @@ test("it maps Vite, React Router, TanStack and Remix routes", () => {
     assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/dashboard" && endpoint.framework === "router-config"));
     assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/settings" && endpoint.framework === "router-config"));
     assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/posts/:postId" && endpoint.framework === "router-config"));
+    assert.ok(!result.endpoints.some((endpoint) => endpoint.path === "/not-a-route"));
     assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/account" && endpoint.framework === "remix"));
     assert.ok(result.endpoints.some((endpoint) => endpoint.path === "/help/:topic" && endpoint.framework === "remix"));
   } finally {

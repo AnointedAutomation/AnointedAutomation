@@ -27,16 +27,24 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(2, lines.Length);
             using (JsonDocument first = JsonDocument.Parse(lines[0]))
             {
-                Assert.Equal("sku-1", first.RootElement.GetProperty("id").GetString());
+                Assert.Equal("sku-1", first.RootElement.GetProperty("item_id").GetString());
+                Assert.Equal("https://shop.example/lamp?color=red", first.RootElement.GetProperty("url").GetString());
+                Assert.Equal("https://shop.example/lamp-red.png", first.RootElement.GetProperty("image_url").GetString());
+                Assert.Equal("Anointed Home", first.RootElement.GetProperty("seller_name").GetString());
+                Assert.Equal("US", first.RootElement.GetProperty("store_country").GetString());
+                Assert.Equal("US", first.RootElement.GetProperty("target_countries")[0].GetString());
                 Assert.Equal("29.99 USD", first.RootElement.GetProperty("price").GetString());
                 Assert.Equal("in_stock", first.RootElement.GetProperty("availability").GetString());
-                Assert.Equal("Red", first.RootElement.GetProperty("variant").GetProperty("color").GetString());
-                Assert.Equal("group-1", first.RootElement.GetProperty("item_group_id").GetString());
+                Assert.Equal("Red", first.RootElement.GetProperty("variant_dict").GetProperty("color").GetString());
+                Assert.Equal("group-1", first.RootElement.GetProperty("group_id").GetString());
+                Assert.True(first.RootElement.GetProperty("listing_has_variations").GetBoolean());
+                Assert.False(first.RootElement.TryGetProperty("id", out _));
             }
             using (JsonDocument second = JsonDocument.Parse(lines[1]))
             {
-                Assert.Equal("sku-2", second.RootElement.GetProperty("id").GetString());
-                Assert.Equal("Blue", second.RootElement.GetProperty("variant").GetProperty("color").GetString());
+                Assert.Equal("sku-2", second.RootElement.GetProperty("item_id").GetString());
+                Assert.Equal("Blue", second.RootElement.GetProperty("variant_dict").GetProperty("color").GetString());
+                Assert.Equal("pre_order", second.RootElement.GetProperty("availability").GetString());
             }
         }
 
@@ -52,6 +60,10 @@ namespace AnointedAutomation.SEO.Tests
                 "https://shop.example/lamp?color=red",
                 "https://shop.example/lamp-red.png")
             {
+                Brand = "Anointed Home",
+                SellerName = "Anointed Home",
+                TargetCountries = new string[] { "US" },
+                StoreCountry = "US",
                 priceAmount = 29.99m,
                 Currency = "USD"
             };
@@ -172,6 +184,46 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Throws<InvalidOperationException>(() => MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"));
         }
 
+        /// <summary>The OpenAI feed's required brand, seller and country fields fail closed.</summary>
+        [Fact]
+        public void AcpRequiresSellerAndCountryFields()
+        {
+            FeedProduct product = new FeedProduct("sku-6", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/6", "https://shop.example/6.png")
+            {
+                priceAmount = 10m,
+                Currency = "USD"
+            };
+
+            SeoReport report = FeedValidator.Validate(new FeedProduct[] { product });
+
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.brand.missing" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.seller_name.missing" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.target_countries.missing" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.store_country.missing" && finding.Severity == SeoSeverity.Error);
+        }
+
+        /// <summary>Merchant validation does not demand the OpenAI-only brand, seller and country fields.</summary>
+        [Fact]
+        public void MerchantValidationUsesTheTargetsOwnRequiredFields()
+        {
+            FeedProduct product = new FeedProduct("sku-7", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/7", "https://shop.example/7.png")
+            {
+                priceAmount = 10m,
+                Currency = "USD"
+            };
+
+            SeoReport merchant = FeedValidator.Validate(new FeedProduct[] { product }, FeedTarget.Merchant);
+            SeoReport openai = FeedValidator.Validate(new FeedProduct[] { product }, FeedTarget.OpenAi);
+
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.brand", StringComparison.Ordinal));
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.seller_name", StringComparison.Ordinal));
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.target_countries", StringComparison.Ordinal));
+            Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.store_country", StringComparison.Ordinal));
+            Assert.Contains(openai.Findings, finding => finding.Code == "feed.brand.missing");
+            Assert.Contains(openai.Findings, finding => finding.Code == "feed.seller_name.missing");
+            Assert.Contains("<title>Lamp</title>", MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"), StringComparison.Ordinal);
+        }
+
         /// <summary>A variant needs its five required fields at construction.</summary>
         [Fact]
         public void ProductRequiresItsFiveFields()
@@ -193,6 +245,9 @@ namespace AnointedAutomation.SEO.Tests
                 "https://shop.example/lamp-red.png")
             {
                 Brand = "Anointed Home",
+                SellerName = "Anointed Home",
+                TargetCountries = new string[] { "US" },
+                StoreCountry = "US",
                 Gtin = "0123456789012",
                 Mpn = "LAMP-RED",
                 ItemGroupId = "group-1",
@@ -211,6 +266,9 @@ namespace AnointedAutomation.SEO.Tests
                 "https://shop.example/lamp-blue.png")
             {
                 Brand = "Anointed Home",
+                SellerName = "Anointed Home",
+                TargetCountries = new string[] { "US" },
+                StoreCountry = "US",
                 Gtin = "0123456789029",
                 Mpn = "LAMP-BLUE",
                 ItemGroupId = "group-1",

@@ -76,6 +76,7 @@ namespace AnointedAutomation.SEO.Tests
             repo.Write("apps/plain/index.html", PageFor("/"));
             repo.Write("apps/plain/docs/index.html", PageFor("/docs"));
             repo.Write("src/router/index.tsx", "createBrowserRouter([{ path: '/dashboard', element: null }, { path: 'settings', element: null }]);");
+            repo.Write("src/App.tsx", "const icon = { path: '/not-a-route' }; export default function App() { return null; }");
             repo.Write("src/routes/posts.$postId.tsx", "export const Route = createFileRoute('/posts/$postId')({ component: Post });");
             repo.Write("app/routes/account.tsx", "export default function Account() { return null; }");
             repo.Write("app/routes/help.$topic.tsx", "export default function Help() { return null; }");
@@ -89,6 +90,7 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/dashboard" && endpoint.Framework == "router-config");
             Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/settings" && endpoint.Framework == "router-config");
             Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/posts/:postId" && endpoint.Framework == "router-config");
+            Assert.DoesNotContain(result.Endpoints, endpoint => endpoint.Path == "/not-a-route");
             Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/account" && endpoint.Framework == "remix");
             Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/help/:topic" && endpoint.Framework == "remix");
         }

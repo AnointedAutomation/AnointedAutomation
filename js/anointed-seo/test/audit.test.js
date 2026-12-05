@@ -84,6 +84,43 @@ test("invalid sitemap and JSON-LD are reported with severity", async () => {
   assert.ok(result.report.findings.some((finding) => finding.code === "jsonld.block.invalid" && finding.severity === "error"));
 });
 
+test("prefixed but malformed files fail, and any catalogued bot counts as policy", async () => {
+  const result = await auditSite("https://example.com/", {
+    fetch: stubFetch({
+      "https://example.com/": {
+        body: '<html><head><title>Example</title></head><body><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script></body></html>',
+      },
+      "https://example.com/robots.txt": { body: "User-agent: OAI-SearchBot\nAllow: /\nSitemap: https://example.com/sitemap.xml\n" },
+      "https://example.com/sitemap.xml": {
+        body: '<?xml version="1.0"?><urlset><url><loc>https://example.com/</loc></url>',
+        contentType: "application/xml",
+      },
+      "https://example.com/llms.txt": { body: "# Example\n" },
+      "https://example.com/llms.json": { body: '{"title":', contentType: "application/json" },
+    }),
+  });
+
+  assert.ok(result.report.findings.some((finding) => finding.code === "sitemap.invalid" && finding.severity === "error"));
+  assert.ok(result.report.findings.some((finding) => finding.code === "llms.json.invalid" && finding.severity === "warning"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "robots.ai-policy.missing"));
+});
+
+test("the scored audit reads X-Robots-Tag from the page response", async () => {
+  const result = await auditSite("https://example.com/", {
+    fetch: async (url, init = {}) => {
+      if (url === "https://example.com/" && !init.headers?.accept) {
+        return new Response("<html><head><title>Example</title></head></html>", {
+          headers: { "content-type": "text/html", "x-robots-tag": "noindex, nofollow" },
+        });
+      }
+      return new Response("not found", { status: 404 });
+    },
+  });
+
+  assert.ok(result.report.findings.some((finding) => finding.code === "meta.xrobots.noindex" && finding.severity === "info"));
+  assert.ok(result.report.findings.some((finding) => finding.code === "meta.xrobots.nofollow" && finding.severity === "warning"));
+});
+
 test("text and JSON output carry the score and the findings", async () => {
   const result = await auditSite("https://example.com/", { fetch: stubFetch({}) });
   const text = result.toText();

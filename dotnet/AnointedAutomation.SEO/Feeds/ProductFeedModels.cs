@@ -42,7 +42,10 @@ namespace AnointedAutomation.SEO.Feeds
         Preorder = 3,
 
         /// <summary>Can be ordered, ships later.</summary>
-        Backorder = 4
+        Backorder = 4,
+
+        /// <summary>Stock status is not known; the feed says <c>unknown</c>.</summary>
+        Unknown = 5
     }
 
     /// <summary>
@@ -85,8 +88,26 @@ namespace AnointedAutomation.SEO.Feeds
         /// <summary>Absolute image URL.</summary>
         public string ImageLink { get; }
 
-        /// <summary>Brand name, when the product has one.</summary>
+        /// <summary>Brand name. Required by the OpenAI product feed.</summary>
         public string? Brand { get; set; }
+
+        /// <summary>Seller or merchant of record for this variant. Required by the OpenAI product feed.</summary>
+        public string? SellerName { get; set; }
+
+        /// <summary>Seller storefront or profile URL, when the seller publishes one.</summary>
+        public string? SellerUrl { get; set; }
+
+        /// <summary>Stable offer id, when offers share a product URL.</summary>
+        public string? OfferId { get; set; }
+
+        /// <summary>Destination countries as uppercase ISO 3166-1 alpha-2 codes. Required by the OpenAI feed.</summary>
+        public IReadOnlyList<string>? TargetCountries { get; set; }
+
+        /// <summary>Country of the seller's store as an uppercase ISO 3166-1 alpha-2 code. Required by the OpenAI feed.</summary>
+        public string? StoreCountry { get; set; }
+
+        /// <summary>Whether ChatGPT search may show the item; null omits the field.</summary>
+        public bool? IsEligibleSearch { get; set; }
 
         /// <summary>GTIN-8, GTIN-12 (UPC), GTIN-13 (EAN) or GTIN-14, digits only.</summary>
         public string? Gtin { get; set; }

@@ -390,6 +390,28 @@ export function metaReportToJson(report) {
 }
 
 /**
+ * Reports the X-Robots-Tag values that ask crawlers not to index or not to follow.
+ * @param {string[]} tags The header values.
+ * @param {string} page The page the tags came from.
+ * @param {SeoReport} report The report to add findings to.
+ */
+export function checkXRibots(tags, page, report) {
+  for (const tag of tags) {
+    if (!tag || tag.trim() === "") {
+      continue;
+    }
+    const value = tag.trim();
+    const none = /(^|[,;\s])none([,;\s]|$)/i.test(value);
+    if (none || /noindex/i.test(value)) {
+      report.add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", page));
+    }
+    if (none || /nofollow/i.test(value)) {
+      report.add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", page));
+    }
+  }
+}
+
+/**
  * Fetches a URL and checks the response markup, the HTTP status and the X-Robots-Tag header. The fetch function is
  * injected so tests never need the network.
  * @param {string} url
@@ -422,14 +444,7 @@ export async function checkMetaUrl(url, fetchImpl = globalThis.fetch, options) {
   }
   const xRobots = response.headers && typeof response.headers.get === "function" ? response.headers.get("x-robots-tag") : null;
   if (xRobots) {
-    const value = String(xRobots);
-    const none = /(^|[,\s])none([,\s]|$)/i.test(value);
-    if (none || /noindex/i.test(value)) {
-      report.add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", url));
-    }
-    if (none || /nofollow/i.test(value)) {
-      report.add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", url));
-    }
+    checkXRibots([String(xRobots)], url, report);
   }
   return report;
 }

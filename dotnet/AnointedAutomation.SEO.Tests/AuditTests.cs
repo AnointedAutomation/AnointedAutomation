@@ -67,6 +67,37 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains(result.Report.Findings, finding => finding.Code == "jsonld.block.invalid" && finding.Severity == SeoSeverity.Error);
         }
 
+        /// <summary>A document that starts with the expected marker but is malformed still fails, and any catalogued bot counts.</summary>
+        [Fact]
+        public async Task PrefixedMalformedFilesAreReported()
+        {
+            StubHandler handler = new StubHandler()
+                .Add("https://example.com/", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\"}</script></body></html>", "text/html")
+                .Add("https://example.com/robots.txt", "User-agent: OAI-SearchBot\nAllow: /\nSitemap: https://example.com/sitemap.xml\n", "text/plain")
+                .Add("https://example.com/sitemap.xml", "<?xml version=\"1.0\"?><urlset><url><loc>https://example.com/</loc></url>", "application/xml")
+                .Add("https://example.com/llms.txt", "# Example\n", "text/plain")
+                .Add("https://example.com/llms.json", "{\"title\":", "application/json");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "sitemap.invalid" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "llms.json.invalid" && finding.Severity == SeoSeverity.Warning);
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "robots.ai-policy.missing");
+        }
+
+        /// <summary>The scored audit reads X-Robots-Tag from the page response.</summary>
+        [Fact]
+        public async Task XRobotsTagIsScored()
+        {
+            StubHandler handler = new StubHandler()
+                .Add("https://example.com/", "<html><head><title>Example</title></head></html>", "text/html", xRobotsTag: "noindex, nofollow");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "meta.xrobots.noindex" && finding.Severity == SeoSeverity.Info);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "meta.xrobots.nofollow" && finding.Severity == SeoSeverity.Warning);
+        }
+
         /// <summary>The result renders readable text and JSON with the score and the findings.</summary>
         [Fact]
         public async Task ResultRendersTextAndJson()
@@ -94,9 +125,9 @@ namespace AnointedAutomation.SEO.Tests
         {
             private readonly Dictionary<string, StubAnswer> _answers = new Dictionary<string, StubAnswer>(StringComparer.Ordinal);
 
-            internal StubHandler Add(string url, string body, string contentType, string? vary = null, string? accept = null)
+            internal StubHandler Add(string url, string body, string contentType, string? vary = null, string? accept = null, string? xRobotsTag = null)
             {
-                _answers[accept is null ? url : url + " " + accept] = new StubAnswer(body, contentType, vary);
+                _answers[accept is null ? url : url + " " + accept] = new StubAnswer(body, contentType, vary, xRobotsTag);
                 return this;
             }
 
@@ -125,22 +156,28 @@ namespace AnointedAutomation.SEO.Tests
                 {
                     response.Headers.TryAddWithoutValidation("Vary", answer.Vary);
                 }
+                if (answer.XRobotsTag is not null)
+                {
+                    response.Headers.TryAddWithoutValidation("X-Robots-Tag", answer.XRobotsTag);
+                }
                 return Task.FromResult(response);
             }
         }
 
         private sealed class StubAnswer
         {
-            internal StubAnswer(string body, string contentType, string? vary)
+            internal StubAnswer(string body, string contentType, string? vary, string? xRobotsTag)
             {
                 Body = body;
                 ContentType = contentType;
                 Vary = vary;
+                XRobotsTag = xRobotsTag;
             }
 
             internal string Body { get; }
             internal string ContentType { get; }
             internal string? Vary { get; }
+            internal string? XRobotsTag { get; }
         }
     }
 }

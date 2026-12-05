@@ -1,19 +1,19 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
-import { isJsonLdBlock } from "./jsonld-check.js";
+import { checkJsonLd, checkLlms, checkLlmsJson, checkRobots } from "./agent-files.js";
 import { checkMeta } from "./meta.js";
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
 
 const PAGE_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mdx", ".md"]);
 const HTML_ROOTS = new Set(["public", "static", "www", "dist", "build", "out"]);
 const STATIC_ROOTS = ["", "public", "static", "www", "dist", "build", "out"];
-const JSON_LD_PATTERN = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
 const CANONICAL_ORIGIN_PATTERN = /<link[^>]*rel\s*=\s*["']canonical["'][^>]*href\s*=\s*["'](https?:\/\/[^/"']+)/i;
 const JSX_ROUTE_PATTERN = /<Route\b[^>]*\bpath\s*=\s*["']([^"']+)["']/gi;
 const OBJECT_ROUTE_PATTERN = /\bpath\s*:\s*["']([^"']+)["']/g;
 const ROUTE_CALL_PATTERN = /\b(?:route|createFileRoute)\s*\(\s*["']([^"']+)["']/g;
+const ROUTER_OBJECT_CONTEXT = /createBrowserRouter|createRouter|createMemoryRouter|RouterProvider|useRoutes|\broutes\s*=/i;
 
 const REPOSITORY_DEFAULTS = Object.freeze({
   excludeDirectories: Object.freeze([
@@ -74,13 +74,7 @@ export function auditRepository(root, options = {}) {
   const llmsJson = findResource(fullRoot, "llms.json", resources);
 
   if (robots.found) {
-    const text = readCapped(join(fullRoot, robots.file));
-    if (!/Sitemap:/i.test(text)) {
-      report.add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Info, "robots.txt names no Sitemap, so the sitemap is only found by convention.", robots.path));
-    }
-    if (!/GPTBot/i.test(text) && !/Content-Signal/i.test(text)) {
-      report.add(new SeoFinding("robots.ai-policy.missing", SeoSeverity.Info, "robots.txt states no AI crawler policy (named bots or Content Signals).", robots.path));
-    }
+    checkRobots(readCapped(join(fullRoot, robots.file)), robots.path, report);
   } else {
     report.add(new SeoFinding("repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.", robots.path));
   }
@@ -97,23 +91,13 @@ export function auditRepository(root, options = {}) {
   }
 
   if (llms.found) {
-    const text = readCapped(join(fullRoot, llms.file));
-    if (!text.trimStart().startsWith("# ")) {
-      report.add(new SeoFinding("llms.title.missing", SeoSeverity.Warning, "llms.txt does not start with an H1 title.", llms.path));
-    }
+    checkLlms(readCapped(join(fullRoot, llms.file)), llms.path, report);
   } else {
     report.add(new SeoFinding("repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.", llms.path));
   }
 
   if (llmsJson.found) {
-    try {
-      const parsed = JSON.parse(readCapped(join(fullRoot, llmsJson.file)));
-      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
-        report.add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", llmsJson.path));
-      }
-    } catch {
-      report.add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON.", llmsJson.path));
-    }
+    checkLlmsJson(readCapped(join(fullRoot, llmsJson.file)), llmsJson.path, report);
   } else {
     report.add(new SeoFinding("repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", llmsJson.path));
   }
@@ -465,7 +449,9 @@ function readRouterConfig(file, relativePath) {
   const endpoints = [];
   const seen = new Set();
   addRouterMatches(JSX_ROUTE_PATTERN, text, relativePath, seen, endpoints);
-  addRouterMatches(OBJECT_ROUTE_PATTERN, text, relativePath, seen, endpoints);
+  if (ROUTER_OBJECT_CONTEXT.test(text)) {
+    addRouterMatches(OBJECT_ROUTE_PATTERN, text, relativePath, seen, endpoints);
+  }
   addRouterMatches(ROUTE_CALL_PATTERN, text, relativePath, seen, endpoints);
   return endpoints;
 }
@@ -718,28 +704,21 @@ function pageUrl(html, path, baseUrl) {
   return origin === "" ? path : `${origin}${path}`;
 }
 
-function checkJsonLd(html, page, report) {
-  const blocks = [...html.matchAll(JSON_LD_PATTERN)];
-  if (blocks.length === 0) {
-    report.add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", page));
-    return;
-  }
-  for (const block of blocks) {
-    try {
-      if (!isJsonLdBlock(JSON.parse(block[1].trim()))) {
-        report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", page));
-      }
-    } catch {
-      report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON.", page));
-    }
-  }
-}
-
 function readCapped(path, maxChars = 4000000) {
+  let descriptor;
   try {
-    return readFileSync(path, "utf8").slice(0, maxChars);
+    const size = statSync(path).size;
+    const length = Math.min(size, maxChars * 4);
+    const buffer = Buffer.allocUnsafe(length);
+    descriptor = openSync(path, "r");
+    const read = readSync(descriptor, buffer, 0, length, 0);
+    return buffer.toString("utf8", 0, read).slice(0, maxChars);
   } catch {
     return "";
+  } finally {
+    if (descriptor !== undefined) {
+      closeSync(descriptor);
+    }
   }
 }
 

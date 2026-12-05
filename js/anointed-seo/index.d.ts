@@ -336,6 +336,12 @@ export class FeedProduct {
   readonly link: string;
   readonly imageLink: string;
   brand?: string;
+  sellerName?: string;
+  sellerUrl?: string;
+  offerId?: string;
+  targetCountries?: string[];
+  storeCountry?: string;
+  isEligibleSearch?: boolean;
   gtin?: string;
   mpn?: string;
   itemGroupId?: string;
@@ -349,10 +355,12 @@ export class FeedProduct {
 
 export const ProductCondition: Record<string, string>;
 export const ProductAvailability: Record<string, string>;
+export const FeedTarget: Record<"OpenAi" | "Merchant" | "All", "openai" | "merchant" | "all">;
+export type FeedTargetValue = "openai" | "merchant" | "all";
 export const ACP_COLUMNS: readonly string[];
-export function validateFeed(products: Iterable<FeedProduct>): SeoReport;
-export function isPublishable(products: Iterable<FeedProduct>): boolean;
-export function toRow(product: FeedProduct): string[];
+export function validateFeed(products: Iterable<FeedProduct>, target?: FeedTargetValue): SeoReport;
+export function isPublishable(products: Iterable<FeedProduct>, target?: FeedTargetValue): boolean;
+export function toRow(product: FeedProduct): Record<string, unknown>;
 export function toAcpJsonLines(products: FeedProduct[]): string;
 export function toAcpTsv(products: FeedProduct[]): string;
 export function toGzippedJsonLines(products: FeedProduct[]): Uint8Array;

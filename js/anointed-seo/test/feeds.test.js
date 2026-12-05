@@ -6,6 +6,7 @@ import { gunzipSync } from "node:zlib";
 import {
   ACP_COLUMNS,
   FeedProduct,
+  FeedTarget,
   ProductAvailability,
   ProductCondition,
   toAcpJsonLines,
@@ -26,6 +27,9 @@ function catalog() {
     "https://shop.example/lamp-red.png",
   );
   first.brand = "Anointed Home";
+  first.sellerName = "Anointed Home";
+  first.targetCountries = ["US"];
+  first.storeCountry = "US";
   first.gtin = "0123456789012";
   first.mpn = "LAMP-RED";
   first.itemGroupId = "group-1";
@@ -44,6 +48,9 @@ function catalog() {
     "https://shop.example/lamp-blue.png",
   );
   second.brand = "Anointed Home";
+  second.sellerName = "Anointed Home";
+  second.targetCountries = ["US"];
+  second.storeCountry = "US";
   second.gtin = "0123456789029";
   second.mpn = "LAMP-BLUE";
   second.itemGroupId = "group-1";
@@ -60,15 +67,23 @@ test("ACP JSONL has one object per variant with nested axes", () => {
   assert.equal(lines.length, 2);
 
   const first = JSON.parse(lines[0]);
-  assert.equal(first.id, "sku-1");
+  assert.equal(first.item_id, "sku-1");
+  assert.equal(first.url, "https://shop.example/lamp?color=red");
+  assert.equal(first.image_url, "https://shop.example/lamp-red.png");
+  assert.equal(first.seller_name, "Anointed Home");
+  assert.deepEqual(first.target_countries, ["US"]);
+  assert.equal(first.store_country, "US");
   assert.equal(first.price, "29.99 USD");
   assert.equal(first.availability, "in_stock");
-  assert.equal(first.variant.color, "Red");
-  assert.equal(first.item_group_id, "group-1");
+  assert.equal(first.variant_dict.color, "Red");
+  assert.equal(first.group_id, "group-1");
+  assert.equal(first.listing_has_variations, true);
+  assert.equal(first.id, undefined);
 
   const second = JSON.parse(lines[1]);
-  assert.equal(second.id, "sku-2");
-  assert.equal(second.variant.color, "Blue");
+  assert.equal(second.item_id, "sku-2");
+  assert.equal(second.variant_dict.color, "Blue");
+  assert.equal(second.availability, "pre_order");
 });
 
 test("ACP TSV has the documented header and escapes cells", () => {
@@ -80,6 +95,10 @@ test("ACP TSV has the documented header and escapes cells", () => {
     "https://shop.example/lamp?color=red",
     "https://shop.example/lamp-red.png",
   );
+  products[0].brand = "Anointed Home";
+  products[0].sellerName = "Anointed Home";
+  products[0].targetCountries = ["US"];
+  products[0].storeCountry = "US";
   products[0].priceAmount = 29.99;
   products[0].currency = "USD";
 
@@ -131,6 +150,36 @@ test("validation reports price and currency problems", () => {
   assert.equal(report.passed, false);
   assert.ok(report.findings.some((finding) => finding.code === "feed.currency.missing" && finding.severity === "error"));
   assert.ok(report.findings.some((finding) => finding.code === "feed.price.missing" && finding.severity === "error"));
+});
+
+test("validation requires the OpenAI brand, seller and country fields", () => {
+  const product = new FeedProduct("sku-6", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/6", "https://shop.example/6.png");
+  product.priceAmount = 10;
+  product.currency = "USD";
+
+  const report = validateFeed([product]);
+
+  assert.equal(report.passed, false);
+  for (const code of ["feed.brand.missing", "feed.seller_name.missing", "feed.target_countries.missing", "feed.store_country.missing"]) {
+    assert.ok(report.findings.some((finding) => finding.code === code && finding.severity === "error"), code);
+  }
+});
+
+test("Merchant validation does not require the OpenAI-only fields", () => {
+  const product = new FeedProduct("sku-7", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/7", "https://shop.example/7.png");
+  product.priceAmount = 10;
+  product.currency = "USD";
+
+  const merchant = validateFeed([product], FeedTarget.Merchant);
+  const openai = validateFeed([product], FeedTarget.OpenAi);
+
+  assert.equal(merchant.findings.some((finding) => finding.code.startsWith("feed.brand")), false);
+  assert.equal(merchant.findings.some((finding) => finding.code.startsWith("feed.seller_name")), false);
+  assert.equal(merchant.findings.some((finding) => finding.code.startsWith("feed.target_countries")), false);
+  assert.equal(merchant.findings.some((finding) => finding.code.startsWith("feed.store_country")), false);
+  assert.ok(openai.findings.some((finding) => finding.code === "feed.brand.missing"));
+  assert.ok(openai.findings.some((finding) => finding.code === "feed.seller_name.missing"));
+  assert.match(toMerchantXml([product], { link: "https://shop.example" }), /<title>Lamp<\/title>/);
 });
 
 test("validation requires availability", () => {
