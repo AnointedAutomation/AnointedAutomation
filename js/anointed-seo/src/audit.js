@@ -1,6 +1,14 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { checkJsonLd, checkLlms, checkLlmsJson, checkRobots, checkSitemap } from "./agent-files.js";
+import {
+  addSoftNotFound,
+  checkJsonLd,
+  checkLlms,
+  checkLlmsJson,
+  checkRobots,
+  checkSitemap,
+  isHtmlResponse,
+} from "./agent-files.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
 import { checkMeta, checkXRibots } from "./meta.js";
 
@@ -112,10 +120,37 @@ async function get(fetchImpl, url, accept) {
   }
 }
 
-async function checkText(fetchImpl, origin, path, resources, maxBytes = 4000000) {
+async function getAgentFile(fetchImpl, origin, path, resources, maxBytes = 4000000) {
   const answer = await get(fetchImpl, combine(origin, path), null);
   resources.push(new AuditResource(path, answer.statusCode, answer.contentType));
-  return answer.statusCode === 200 ? answer.body.slice(0, maxBytes) : null;
+  if (answer.statusCode !== 200) {
+    return null;
+  }
+  return { body: answer.body.slice(0, maxBytes), contentType: answer.contentType };
+}
+
+async function checkAgentFile(
+  fetchImpl,
+  origin,
+  path,
+  resources,
+  report,
+  kind,
+  missingCode,
+  missingSeverity,
+  missingMessage,
+  check,
+) {
+  const answer = await getAgentFile(fetchImpl, origin, path, resources);
+  if (answer === null) {
+    report.add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
+    return;
+  }
+  if (isHtmlResponse(answer.contentType, answer.body)) {
+    addSoftNotFound(report, kind, path);
+    return;
+  }
+  check(answer.body, path, report);
 }
 
 /**
@@ -153,42 +188,22 @@ export async function auditSite(url, options = {}) {
 
   const origin = originOf(url);
 
-  const robots = await checkText(fetchImpl, origin, paths.robots, resources);
-  if (robots !== null) {
-    checkRobots(robots, paths.robots, report);
-  } else {
-    report.add(
-      new SeoFinding(
-        "audit.robots.missing",
-        SeoSeverity.Warning,
-        "robots.txt is missing, so crawlers get no policy.",
-        paths.robots,
-      ),
-    );
-  }
-
-  const sitemap = await checkText(fetchImpl, origin, paths.sitemap, resources);
-  if (sitemap === null) {
-    report.add(
-      new SeoFinding("audit.sitemap.missing", SeoSeverity.Warning, "No XML sitemap at the conventional path.", paths.sitemap),
-    );
-  } else {
-    checkSitemap(sitemap, paths.sitemap, report);
-  }
-
-  const llms = await checkText(fetchImpl, origin, paths.llms, resources);
-  if (llms === null) {
-    report.add(new SeoFinding("audit.llms.missing", SeoSeverity.Info, "No llms.txt, so agents get no curated index.", paths.llms));
-  } else {
-    checkLlms(llms, paths.llms, report);
-  }
-
-  const llmsJson = await checkText(fetchImpl, origin, paths.llmsJson, resources);
-  if (llmsJson === null) {
-    report.add(new SeoFinding("audit.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", paths.llmsJson));
-  } else {
-    checkLlmsJson(llmsJson, paths.llmsJson, report);
-  }
+  await checkAgentFile(
+    fetchImpl, origin, paths.robots, resources, report, "robots",
+    "audit.robots.missing", SeoSeverity.Warning, "robots.txt is missing, so crawlers get no policy.", checkRobots,
+  );
+  await checkAgentFile(
+    fetchImpl, origin, paths.sitemap, resources, report, "sitemap",
+    "audit.sitemap.missing", SeoSeverity.Warning, "No XML sitemap at the conventional path.", checkSitemap,
+  );
+  await checkAgentFile(
+    fetchImpl, origin, paths.llms, resources, report, "llms",
+    "audit.llms.missing", SeoSeverity.Info, "No llms.txt, so agents get no curated index.", checkLlms,
+  );
+  await checkAgentFile(
+    fetchImpl, origin, paths.llmsJson, resources, report, "llmsJson",
+    "audit.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", checkLlmsJson,
+  );
 
   let feedFound = false;
   for (const path of paths.feeds) {

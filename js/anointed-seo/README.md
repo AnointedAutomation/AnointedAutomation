@@ -122,7 +122,9 @@ npx @anointedautomation/anointed-seo ./path/to/your/site --json --fail-under 80
 
 A directory is scanned offline: routes, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms.json`, feeds and static HTML are
 checked. A URL checks the page's meta and JSON-LD, then `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms.json`, the
-conventional agent feeds and Markdown negotiation. Both print the scored report as readable text or JSON. Exit codes:
+conventional agent feeds and Markdown negotiation. An agent file that answers 200 with the site's HTML page (the usual
+catch-all route) is reported as `audit.<file>.soft-404` and is not parsed. Both print the scored report as readable
+text or JSON. Exit codes:
 `0` passed, `1` failed, `2` invalid arguments. `--no-markdown` skips the negotiation request, `--quiet` leaves the exit
 code to carry the answer and `--timeout <seconds>` bounds each request (default 30); the last two options apply to URL
 audits only.

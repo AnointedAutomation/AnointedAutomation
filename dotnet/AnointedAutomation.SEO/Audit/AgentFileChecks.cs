@@ -9,6 +9,25 @@ using AnointedAutomation.SEO.Robots;
 
 namespace AnointedAutomation.SEO.Audit
 {
+    /// <summary>The agent files the URL audit asks for, so one soft-404 rule covers all of them.</summary>
+    internal enum AgentFileKind
+    {
+        /// <summary>Not specified.</summary>
+        None = 0,
+
+        /// <summary>The robots policy.</summary>
+        Robots,
+
+        /// <summary>The XML sitemap.</summary>
+        Sitemap,
+
+        /// <summary>The curated llms.txt index.</summary>
+        Llms,
+
+        /// <summary>The machine readable llms.json file.</summary>
+        LlmsJson
+    }
+
     /// <summary>
     /// The agent-file rules both audits share: robots policy, llms.txt, llms.json and JSON-LD. Keeping one owner means
     /// the online and offline audits cannot drift into accepting different malformed files.
@@ -18,6 +37,68 @@ namespace AnointedAutomation.SEO.Audit
         private static readonly Regex JsonLdPattern = new Regex(
             "<script[^>]*type\\s*=\\s*[\"']application/ld\\+json[\"'][^>]*>(?<json>.*?)</script>",
             RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// True when an answer is really the site's HTML page rather than the requested agent file: the content type
+        /// announces HTML, or the body opens with an HTML doctype or an <c>&lt;html&gt;</c> tag. A real robots.txt,
+        /// sitemap or llms file does neither, so a catch-all route cannot pass for one.
+        /// </summary>
+        /// <param name="contentType">The response content type, when there was one.</param>
+        /// <param name="body">The response body.</param>
+        /// <returns>True when the answer is an HTML document.</returns>
+        internal static bool IsHtmlResponse(string? contentType, string body)
+        {
+            if (contentType is not null
+                && (contentType.IndexOf("text/html", StringComparison.OrdinalIgnoreCase) >= 0
+                    || contentType.IndexOf("application/xhtml+xml", StringComparison.OrdinalIgnoreCase) >= 0))
+            {
+                return true;
+            }
+            string start = body.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+            if (start.StartsWith("<!doctype html", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            return start.StartsWith("<html", StringComparison.OrdinalIgnoreCase)
+                && (start.Length == 5 || char.IsWhiteSpace(start[5]) || start[5] == '>');
+        }
+
+        /// <summary>Reports an agent file that answered with the site's HTML page instead of the file.</summary>
+        /// <param name="report">The report to add the finding to.</param>
+        /// <param name="kind">Which agent file was requested.</param>
+        /// <param name="path">The requested path, for example <c>/robots.txt</c>.</param>
+        internal static void AddSoftNotFound(SeoReport report, AgentFileKind kind, string path)
+        {
+            string file;
+            string code;
+            SeoSeverity severity;
+            switch (kind)
+            {
+                case AgentFileKind.Robots:
+                    file = "robots.txt";
+                    code = "audit.robots.soft-404";
+                    severity = SeoSeverity.Warning;
+                    break;
+                case AgentFileKind.Sitemap:
+                    file = "sitemap.xml";
+                    code = "audit.sitemap.soft-404";
+                    severity = SeoSeverity.Warning;
+                    break;
+                case AgentFileKind.Llms:
+                    file = "llms.txt";
+                    code = "audit.llms.soft-404";
+                    severity = SeoSeverity.Info;
+                    break;
+                case AgentFileKind.LlmsJson:
+                    file = "llms.json";
+                    code = "audit.llms-json.soft-404";
+                    severity = SeoSeverity.Info;
+                    break;
+                default:
+                    throw new ArgumentException("A soft 404 needs a known agent file kind.", nameof(kind));
+            }
+            report.Add(new SeoFinding(code, severity, "The server answered with an HTML page instead of " + file + ", so the file is missing behind a catch-all route.", path));
+        }
 
         /// <summary>Checks the robots.txt findings both audits report.</summary>
         /// <param name="text">The robots.txt body.</param>

@@ -76,7 +76,7 @@ test("invalid sitemap and JSON-LD are reported with severity", async () => {
       "https://example.com/": {
         body: '<html><head><title>Example</title></head><body><script type="application/ld+json">{not json}</script></body></html>',
       },
-      "https://example.com/sitemap.xml": { body: "<html>nope</html>", contentType: "text/html" },
+      "https://example.com/sitemap.xml": { body: "<not-a-sitemap/>", contentType: "text/plain" },
     }),
   });
 
@@ -90,12 +90,15 @@ test("prefixed but malformed files fail, and any catalogued bot counts as policy
       "https://example.com/": {
         body: '<html><head><title>Example</title></head><body><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script></body></html>',
       },
-      "https://example.com/robots.txt": { body: "User-agent: OAI-SearchBot\nAllow: /\nSitemap: https://example.com/sitemap.xml\n" },
+      "https://example.com/robots.txt": {
+        body: "User-agent: OAI-SearchBot\nAllow: /\nSitemap: https://example.com/sitemap.xml\n",
+        contentType: "text/plain",
+      },
       "https://example.com/sitemap.xml": {
         body: '<?xml version="1.0"?><urlset><url><loc>https://example.com/</loc></url>',
         contentType: "application/xml",
       },
-      "https://example.com/llms.txt": { body: "# Example\n" },
+      "https://example.com/llms.txt": { body: "# Example\n", contentType: "text/plain" },
       "https://example.com/llms.json": { body: '{"title":', contentType: "application/json" },
     }),
   });
@@ -130,6 +133,32 @@ test("text and JSON output carry the score and the findings", async () => {
   assert.match(text, /audit\.page\.unreachable/);
   assert.equal(json.score, result.report.score);
   assert.ok(json.findings.some((finding) => finding.code === "audit.page.unreachable"));
+});
+
+test("an SPA catch-all answer is a soft 404, not an agent file", async () => {
+  const page = '<!DOCTYPE html><html><head><title>App</title></head><body><div id="root"></div></body></html>';
+  const result = await auditSite("https://example.com/", {
+    fetch: stubFetch({
+      "https://example.com/": { body: "<html><head><title>Example</title></head></html>" },
+      "https://example.com/robots.txt": { body: page, contentType: "text/html" },
+      "https://example.com/sitemap.xml": {
+        body: "<html><head><title>App</title></head></html>",
+        contentType: "text/plain",
+      },
+      "https://example.com/llms.txt": { body: "<!doctype html><html></html>", contentType: "application/octet-stream" },
+      "https://example.com/llms.json": { body: "<html></html>", contentType: "text/html" },
+    }),
+  });
+
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.robots.soft-404" && finding.severity === "warning"));
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.sitemap.soft-404" && finding.severity === "warning"));
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.llms.soft-404" && finding.severity === "info"));
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.llms-json.soft-404" && finding.severity === "info"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "audit.robots.missing"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "robots.ai-policy.missing"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "sitemap.root.invalid"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "llms.title.missing"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "llms.json.invalid"));
 });
 
 test("a relative URL is rejected", async () => {

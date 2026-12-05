@@ -176,28 +176,22 @@ namespace AnointedAutomation.SEO.Audit
             }
 
             string origin = Origin(url);
-            string? robots = await CheckTextAsync(client, report, origin, options.RobotsPath, resources, "audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning, cancellationToken).ConfigureAwait(false);
-            if (robots is not null)
-            {
-                AgentFileChecks.CheckRobots(robots, options.RobotsPath, report);
-            }
-
-            string? sitemap = await CheckTextAsync(client, report, origin, options.SitemapPath, resources, "audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning, cancellationToken).ConfigureAwait(false);
-            if (sitemap is not null)
-            {
-                AgentFileChecks.CheckSitemap(sitemap, options.SitemapPath, report);
-            }
-
-            string? llms = await CheckTextAsync(client, report, origin, options.LlmsPath, resources, "audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info, cancellationToken).ConfigureAwait(false);
-            if (llms is not null)
-            {
-                AgentFileChecks.CheckLlms(llms, options.LlmsPath, report);
-            }
-            string? llmsJson = await CheckTextAsync(client, report, origin, options.LlmsJsonPath, resources, "audit.llms-json.missing", "No llms.json beside llms.txt.", SeoSeverity.Info, cancellationToken).ConfigureAwait(false);
-            if (llmsJson is not null)
-            {
-                AgentFileChecks.CheckLlmsJson(llmsJson, options.LlmsJsonPath, report);
-            }
+            await CheckAgentFileAsync(
+                client, report, resources, origin, options.RobotsPath, AgentFileKind.Robots,
+                "audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning,
+                text => AgentFileChecks.CheckRobots(text, options.RobotsPath, report), cancellationToken).ConfigureAwait(false);
+            await CheckAgentFileAsync(
+                client, report, resources, origin, options.SitemapPath, AgentFileKind.Sitemap,
+                "audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning,
+                text => AgentFileChecks.CheckSitemap(text, options.SitemapPath, report), cancellationToken).ConfigureAwait(false);
+            await CheckAgentFileAsync(
+                client, report, resources, origin, options.LlmsPath, AgentFileKind.Llms,
+                "audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info,
+                text => AgentFileChecks.CheckLlms(text, options.LlmsPath, report), cancellationToken).ConfigureAwait(false);
+            await CheckAgentFileAsync(
+                client, report, resources, origin, options.LlmsJsonPath, AgentFileKind.LlmsJson,
+                "audit.llms-json.missing", "No llms.json beside llms.txt.", SeoSeverity.Info,
+                text => AgentFileChecks.CheckLlmsJson(text, options.LlmsJsonPath, report), cancellationToken).ConfigureAwait(false);
 
             bool feedFound = false;
             for (int i = 0; i < options.FeedPaths.Length; i++)
@@ -233,16 +227,27 @@ namespace AnointedAutomation.SEO.Audit
             return new SeoAuditResult(url, report, resources);
         }
 
-        private static async Task<string?> CheckTextAsync(HttpClient client, SeoReport report, string origin, string path, List<AuditResource> resources, string missingCode, string message, SeoSeverity severity, CancellationToken cancellationToken)
+        private static async Task CheckAgentFileAsync(HttpClient client, SeoReport report, List<AuditResource> resources, string origin, string path, AgentFileKind kind, string missingCode, string missingMessage, SeoSeverity missingSeverity, Action<string> check, CancellationToken cancellationToken)
+        {
+            PageAnswer? answer = await GetAgentFileAsync(client, origin, path, resources, cancellationToken).ConfigureAwait(false);
+            if (answer is null)
+            {
+                report.Add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
+                return;
+            }
+            if (AgentFileChecks.IsHtmlResponse(answer.ContentType, answer.Body))
+            {
+                AgentFileChecks.AddSoftNotFound(report, kind, path);
+                return;
+            }
+            check(answer.Body);
+        }
+
+        private static async Task<PageAnswer?> GetAgentFileAsync(HttpClient client, string origin, string path, List<AuditResource> resources, CancellationToken cancellationToken)
         {
             PageAnswer answer = await GetAsync(client, Combine(origin, path), null, 4000000, cancellationToken).ConfigureAwait(false);
             resources.Add(new AuditResource(path, answer.statusCode, answer.ContentType));
-            if (answer.statusCode == 200)
-            {
-                return answer.Body;
-            }
-            report.Add(new SeoFinding(missingCode, severity, message, path));
-            return null;
+            return answer.statusCode == 200 ? answer : null;
         }
 
         private static async Task<PageAnswer> GetAsync(HttpClient client, string url, string? accept, int maxBytes, CancellationToken cancellationToken)

@@ -146,6 +146,10 @@ Console.WriteLine(result.Report.Score);
 Console.WriteLine(result.ToText());
 ```
 
+An agent file that answers 200 with the site's HTML page (the usual catch-all route) is reported as
+`audit.robots.soft-404`, `audit.sitemap.soft-404`, `audit.llms.soft-404` or `audit.llms-json.soft-404`; the page is not
+parsed as robots, sitemap or llms content.
+
 ## ASP.NET Core middleware
 
 `AnointedAutomation.SEO.AspNetCore` wires the engines into ASP.NET Core (#696, #699):

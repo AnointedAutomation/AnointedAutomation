@@ -6,6 +6,54 @@ import { SeoFinding, SeoSeverity } from "./severity.js";
 
 const JSON_LD_PATTERN = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
 
+const AGENT_FILE_SOFT_404 = Object.freeze({
+  robots: { file: "robots.txt", code: "audit.robots.soft-404", severity: SeoSeverity.Warning },
+  sitemap: { file: "sitemap.xml", code: "audit.sitemap.soft-404", severity: SeoSeverity.Warning },
+  llms: { file: "llms.txt", code: "audit.llms.soft-404", severity: SeoSeverity.Info },
+  llmsJson: { file: "llms.json", code: "audit.llms-json.soft-404", severity: SeoSeverity.Info },
+});
+
+/**
+ * True when an answer is really the site's HTML page rather than the requested agent file: the content type
+ * announces HTML, or the body opens with an HTML doctype or an <html> tag. A real robots.txt, sitemap or llms file
+ * does neither, so a catch-all route cannot pass for one.
+ *
+ * @param {string|null|undefined} contentType The response content type, when there was one.
+ * @param {string} body The response body.
+ * @returns {boolean}
+ */
+export function isHtmlResponse(contentType, body) {
+  if (typeof contentType === "string" && /(?:text\/html|application\/xhtml\+xml)/i.test(contentType)) {
+    return true;
+  }
+  const start = String(body ?? "")
+    .replace(/^\uFEFF/, "")
+    .trimStart();
+  return /^<!doctype html/i.test(start) || /^<html(?:[\s>]|$)/i.test(start);
+}
+
+/**
+ * Reports an agent file that answered with the site's HTML page instead of the file.
+ *
+ * @param {import("./severity.js").SeoReport} report
+ * @param {"robots"|"sitemap"|"llms"|"llmsJson"} kind
+ * @param {string} path The requested path, for example "/robots.txt".
+ */
+export function addSoftNotFound(report, kind, path) {
+  const meta = AGENT_FILE_SOFT_404[kind];
+  if (!meta) {
+    throw new TypeError(`Unknown agent file kind: ${kind}.`);
+  }
+  report.add(
+    new SeoFinding(
+      meta.code,
+      meta.severity,
+      `The server answered with an HTML page instead of ${meta.file}, so the file is missing behind a catch-all route.`,
+      path,
+    ),
+  );
+}
+
 /**
  * Checks the robots.txt findings both audits report. Any catalogued AI crawler counts as a named policy, not only
  * GPTBot.

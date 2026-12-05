@@ -59,7 +59,7 @@ namespace AnointedAutomation.SEO.Tests
         {
             StubHandler handler = new StubHandler()
                 .Add("https://example.com/", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">{not json}</script></body></html>", "text/html")
-                .Add("https://example.com/sitemap.xml", "<html>nope</html>", "text/html");
+                .Add("https://example.com/sitemap.xml", "<not-a-sitemap/>", "text/plain");
 
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
 
@@ -112,6 +112,31 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains("audit.page.unreachable", text);
             Assert.Contains("\"score\"", json);
             Assert.Contains("audit.page.unreachable", json);
+        }
+
+        /// <summary>An SPA catch-all that answers 200 with its HTML page is a soft 404, not an agent file.</summary>
+        [Fact]
+        public async Task HtmlCatchAllIsASoftNotFound()
+        {
+            const string page = "<!DOCTYPE html><html><head><title>App</title></head><body><div id=\"root\"></div></body></html>";
+            StubHandler handler = new StubHandler()
+                .Add("https://example.com/", "<html><head><title>Example</title></head></html>", "text/html")
+                .Add("https://example.com/robots.txt", page, "text/html")
+                .Add("https://example.com/sitemap.xml", "<html><head><title>App</title></head></html>", "text/plain")
+                .Add("https://example.com/llms.txt", "<!doctype html><html></html>", "application/octet-stream")
+                .Add("https://example.com/llms.json", "<html></html>", "text/html");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.robots.soft-404" && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.sitemap.soft-404" && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.llms.soft-404" && finding.Severity == SeoSeverity.Info);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.llms-json.soft-404" && finding.Severity == SeoSeverity.Info);
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "audit.robots.missing");
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "robots.ai-policy.missing");
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "sitemap.root.invalid");
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "llms.title.missing");
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "llms.json.invalid");
         }
 
         /// <summary>A relative URL is rejected before any request is made.</summary>
