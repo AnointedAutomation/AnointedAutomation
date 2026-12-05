@@ -101,7 +101,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
         public async Task Guard_CanVetoByOperation_OnlyTheVetoedOneStops()
         {
             Harness h = new Harness();
-            h.ResendGuard = new RecordingResendGuard((request, reason) => request.OperationName != "RefundCreate");
+            h.ResendGuard = new RecordingResendGuard((request, reason) => !string.Equals(request.OperationName, "RefundCreate", StringComparison.Ordinal));
             h.Handler.Json(HttpStatusCode.InternalServerError, "{}").Json(HttpStatusCode.OK, Bodies.Ok);
             Assert.Equal(ShopifyCallOutcome.Answered, (await h.Client().SendFinalAsync(Query(), CancellationToken.None)).Outcome);
             Assert.Equal(2, h.Handler.Requests.Count);

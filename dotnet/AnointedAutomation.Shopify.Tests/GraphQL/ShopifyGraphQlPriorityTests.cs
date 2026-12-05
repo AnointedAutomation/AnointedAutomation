@@ -271,7 +271,7 @@ namespace AnointedAutomation.Shopify.Tests.GraphQL
             h.Handler.Json(HttpStatusCode.OK, Bodies.OkDrained);
             await h.Client().SendAsync(new ShopifyGraphQlRequest(Bodies.Query, null), CancellationToken.None);
             await h.Client().SendFinalAsync(new ShopifyGraphQlRequest(Bodies.Query, null) { MaxPreSendWait = TimeSpan.Zero }, CancellationToken.None);
-            Assert.Single(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.NotSent && e.Operation == "ShopName");
+            Assert.Single(sink.Events, e => e.Kind == ShopifyGraphQlLogKind.NotSent && string.Equals(e.Operation, "ShopName", StringComparison.Ordinal));
         }
 
         [Fact]
