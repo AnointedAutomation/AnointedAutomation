@@ -1,0 +1,221 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Text;
+using System.Text.Json;
+using AnointedAutomation.SEO;
+using AnointedAutomation.SEO.Feeds;
+using Xunit;
+
+namespace AnointedAutomation.SEO.Tests
+{
+    /// <summary>Covers the neutral product model and both feed targets of issue #700.</summary>
+    public sealed class FeedTests
+    {
+        /// <summary>JSONL has one object per variant, including the variant axes.</summary>
+        [Fact]
+        public void AcpJsonLinesRendersOneRowPerVariant()
+        {
+            IReadOnlyList<FeedProduct> products = Catalog();
+
+            string jsonl = AcpFeedBuilder.ToJsonLines(products);
+            string[] lines = jsonl.TrimEnd('\n').Split('\n');
+
+            Assert.Equal(2, lines.Length);
+            using (JsonDocument first = JsonDocument.Parse(lines[0]))
+            {
+                Assert.Equal("sku-1", first.RootElement.GetProperty("id").GetString());
+                Assert.Equal("29.99 USD", first.RootElement.GetProperty("price").GetString());
+                Assert.Equal("in_stock", first.RootElement.GetProperty("availability").GetString());
+                Assert.Equal("Red", first.RootElement.GetProperty("variant").GetProperty("color").GetString());
+                Assert.Equal("group-1", first.RootElement.GetProperty("item_group_id").GetString());
+            }
+            using (JsonDocument second = JsonDocument.Parse(lines[1]))
+            {
+                Assert.Equal("sku-2", second.RootElement.GetProperty("id").GetString());
+                Assert.Equal("Blue", second.RootElement.GetProperty("variant").GetProperty("color").GetString());
+            }
+        }
+
+        /// <summary>TSV has the documented header and one escaped row per variant.</summary>
+        [Fact]
+        public void AcpTsvHasHeaderAndEscapedRows()
+        {
+            List<FeedProduct> products = new List<FeedProduct>(Catalog());
+            products[0] = new FeedProduct(
+                "sku-1",
+                "Lamp\twith\ttabs\nand newline",
+                "A warm dimmable desk lamp with a brass arm, sold in two colours for the shop catalog.",
+                "https://shop.example/lamp?color=red",
+                "https://shop.example/lamp-red.png")
+            {
+                priceAmount = 29.99m,
+                Currency = "USD"
+            };
+
+            string tsv = AcpFeedBuilder.ToTsv(products);
+            string[] lines = tsv.TrimEnd('\n').Split('\n');
+
+            Assert.Equal(3, lines.Length);
+            Assert.Equal(string.Join("\t", AcpFeedBuilder.Columns), lines[0]);
+            Assert.Contains("Lamp with tabs and newline", lines[1], StringComparison.Ordinal);
+            Assert.Equal(AcpFeedBuilder.Columns.Count, lines[1].Split('\t').Length);
+        }
+
+        /// <summary>Gzipped JSONL round-trips to the plain document.</summary>
+        [Fact]
+        public void GzippedJsonLinesRoundTrips()
+        {
+            IReadOnlyList<FeedProduct> products = Catalog();
+
+            byte[] gzip = AcpFeedBuilder.ToGzippedJsonLines(products);
+
+            Assert.Equal(AcpFeedBuilder.ToJsonLines(products), Unzip(gzip));
+        }
+
+        /// <summary>The Merchant feed is RSS 2.0 with the Google namespace and escaped text.</summary>
+        [Fact]
+        public void MerchantXmlIsRssWithGoogleNamespace()
+        {
+            List<FeedProduct> products = new List<FeedProduct>(Catalog());
+            products[0].Brand = "Lamp & Co";
+
+            string xml = MerchantFeedBuilder.ToXml(products, "https://shop.example", "Shop", "The shop feed");
+
+            Assert.Contains("<?xml version=\"1.0\" encoding=\"UTF-8\"?>", xml, StringComparison.Ordinal);
+            Assert.Contains("<rss version=\"2.0\" xmlns:g=\"http://base.google.com/ns/1.0\">", xml, StringComparison.Ordinal);
+            Assert.Contains("<g:id>sku-1</g:id>", xml, StringComparison.Ordinal);
+            Assert.Contains("<g:price>29.99 USD</g:price>", xml, StringComparison.Ordinal);
+            Assert.Contains("Lamp &amp; Co", xml, StringComparison.Ordinal);
+            Assert.Equal(2, CountOccurrences(xml, "<item>"));
+        }
+
+        /// <summary>The gzipped Merchant feed round-trips.</summary>
+        [Fact]
+        public void GzippedMerchantXmlRoundTrips()
+        {
+            IReadOnlyList<FeedProduct> products = Catalog();
+
+            Assert.Equal(MerchantFeedBuilder.ToXml(products, "https://shop.example"), Unzip(MerchantFeedBuilder.ToGzippedXml(products, "https://shop.example")));
+        }
+
+        /// <summary>A price without a currency is an error and a missing price is a warning.</summary>
+        [Fact]
+        public void ValidatorReportsPriceAndCurrencyProblems()
+        {
+            FeedProduct noCurrency = new FeedProduct("sku-3", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/3", "https://shop.example/3.png")
+            {
+                priceAmount = 10m
+            };
+            FeedProduct noPrice = new FeedProduct("sku-4", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/4", "https://shop.example/4.png");
+
+            SeoReport report = FeedValidator.Validate(new FeedProduct[] { noCurrency, noPrice });
+
+            Assert.False(report.Passed);
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.currency.missing" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.price.missing" && finding.Severity == SeoSeverity.Warning);
+        }
+
+        /// <summary>Duplicate variant ids and relative links are errors.</summary>
+        [Fact]
+        public void ValidatorReportsDuplicateIdsAndRelativeLinks()
+        {
+            FeedProduct first = new FeedProduct("sku-1", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/1", "https://shop.example/1.png");
+            FeedProduct second = new FeedProduct("sku-1", "Shade", "A shade that is described for long enough to be useful to an agent.", "/shade", "https://shop.example/2.png");
+
+            SeoReport report = FeedValidator.Validate(new FeedProduct[] { first, second });
+
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.id.duplicate");
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.link");
+        }
+
+        /// <summary>A catalog with errors cannot be rendered.</summary>
+        [Fact]
+        public void RendererRejectsAnInvalidCatalog()
+        {
+            FeedProduct product = new FeedProduct("sku-9", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/9", "https://shop.example/9.png")
+            {
+                priceAmount = 5m,
+                Currency = "usd"
+            };
+
+            Assert.Throws<InvalidOperationException>(() => AcpFeedBuilder.ToJsonLines(new FeedProduct[] { product }));
+            Assert.Throws<InvalidOperationException>(() => MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"));
+        }
+
+        /// <summary>A variant needs its five required fields at construction.</summary>
+        [Fact]
+        public void ProductRequiresItsFiveFields()
+        {
+            Assert.Throws<ArgumentException>(() => new FeedProduct("", "Lamp", "Description", "https://shop.example", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "", "Description", "https://shop.example", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "", "https://shop.example", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "Description", "", "https://shop.example/a.png"));
+            Assert.Throws<ArgumentException>(() => new FeedProduct("sku", "Lamp", "Description", "https://shop.example", " "));
+        }
+
+        private static IReadOnlyList<FeedProduct> Catalog()
+        {
+            FeedProduct first = new FeedProduct(
+                "sku-1",
+                "Desk lamp",
+                "A warm dimmable desk lamp with a brass arm, sold in two colours for the shop catalog.",
+                "https://shop.example/lamp?color=red",
+                "https://shop.example/lamp-red.png")
+            {
+                Brand = "Anointed Home",
+                Gtin = "0123456789012",
+                Mpn = "LAMP-RED",
+                ItemGroupId = "group-1",
+                condition = ProductCondition.New,
+                availability = ProductAvailability.InStock,
+                priceAmount = 29.99m,
+                Currency = "USD",
+                salePriceAmount = 24.99m,
+                VariantAttributes = new Dictionary<string, string> { ["color"] = "Red", ["size"] = "Small" }
+            };
+            FeedProduct second = new FeedProduct(
+                "sku-2",
+                "Desk lamp",
+                "A warm dimmable desk lamp with a brass arm, sold in two colours for the shop catalog.",
+                "https://shop.example/lamp?color=blue",
+                "https://shop.example/lamp-blue.png")
+            {
+                Brand = "Anointed Home",
+                Gtin = "0123456789029",
+                Mpn = "LAMP-BLUE",
+                ItemGroupId = "group-1",
+                condition = ProductCondition.New,
+                availability = ProductAvailability.Preorder,
+                priceAmount = 29.99m,
+                Currency = "USD",
+                VariantAttributes = new Dictionary<string, string> { ["color"] = "Blue", ["size"] = "Small" }
+            };
+            return new FeedProduct[] { first, second };
+        }
+
+        private static string Unzip(byte[] bytes)
+        {
+            using (GZipStream gzip = new GZipStream(new MemoryStream(bytes), CompressionMode.Decompress))
+            using (StreamReader reader = new StreamReader(gzip, Encoding.UTF8))
+            {
+                return reader.ReadToEnd();
+            }
+        }
+
+        private static int CountOccurrences(string text, string value)
+        {
+            int count = 0;
+            int index = 0;
+            while ((index = text.IndexOf(value, index, StringComparison.Ordinal)) >= 0)
+            {
+                count++;
+                index += value.Length;
+            }
+            return count;
+        }
+    }
+}

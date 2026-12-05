@@ -213,6 +213,18 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
+        public async Task Metrics_ExposeBytesOutAndGauges()
+        {
+            using (VoiceClient first = await Join("metric-a", "room-metrics"))
+            using (VoiceClient second = await Join("metric-b", "room-metrics"))
+            {
+                Assert.True(_server.Metrics.BytesOut >= VoiceProtocol.HeaderSize * 2, "each join writes a HelloOk frame");
+                Assert.Equal(1, _server.Metrics.RoomsActive);
+                Assert.Equal(2, _server.Metrics.PlayersActive);
+            }
+        }
+
+        [Fact]
         public async Task Ping_IsAnsweredWithPong()
         {
             using (VoiceClient client = await Join("pinger", "room-ping"))

@@ -1,0 +1,57 @@
+# @anointedautomation/anointed-seo
+
+Jesus is King ✝️
+
+Agent and search readiness for Node 18+, Deno and edge runtimes, with no runtime dependencies. Every checker reports
+through the same machine readable result (`SeoFinding` / `SeoReport`), so one report can carry sitemap, robots, llms,
+structured data and meta findings together and be scored once.
+
+MIT licensed. On npm: `npm install @anointedautomation/anointed-seo`.
+
+## Coverage
+
+| Area | Exports | Issue |
+|---|---|---|
+| XML sitemaps (images, video, news, hreflang, index splitting) | `Sitemap`, `SitemapUrl`, `SitemapImage`, `SitemapVideo`, `SitemapNews`, `SitemapAlternate` | #692 |
+| IndexNow submissions and key files | `createIndexNowClient`, `IndexNowResult`, `IndexNowStatus` | #693 |
+| schema.org JSON-LD | `JsonLdProduct`, `JsonLdOrganization`, `JsonLdWebSite`, `JsonLdBreadcrumbList`, `JsonLdFaqPage`, `JsonLdArticle`, `JsonLdLocalBusiness` | #694 |
+| Meta and head tag checking | `checkMeta`, `checkMetaPages`, `MetaHead` | #695 |
+| Redirect maps and canonical rules | `RedirectTable`, `RedirectEngine`, `canonicalizeUrl` | #696 |
+| llms.txt, llms-full.txt and llms.json | `LlmsTxtBuilder`, `SiteModel`, `SiteLink` | #697 |
+| robots.txt policy with AI presets and Content Signals | `RobotsPolicyBuilder`, `CrawlerBots` | #698 |
+| Markdown content negotiation | `handleMarkdown`, `acceptsMarkdown`, `createExpressHandler`, `createWebHandler` | #699 |
+| Agent product feeds (OpenAI ACP and Google Merchant/UCP) | `toAcpJsonLines`, `toAcpTsv`, `toMerchantXml`, `validateFeed` | #700 |
+| HTTP Message Signatures verification (Web Bot Auth) | `verifyWebBotAuth` | #701 |
+| Scored audit tying them together | `auditSite` | #702 |
+
+## Results
+
+```js
+import { SeoSeverity, SeoFinding, SeoReport } from "@anointedautomation/anointed-seo";
+
+const report = new SeoReport();
+report.add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The page has no <title>.", "/pricing"));
+
+console.log(report.passed); // false: one error
+console.log(report.score);  // 75
+```
+
+Errors cost 25 points, warnings 8 and info 1, floored at 0. `SeoSeverity.None` exists for parity with the .NET package and
+is rejected by `SeoFinding`, so a checker never reports an undetermined severity.
+
+## Markdown for agents
+
+`handleMarkdown` is framework neutral; adapters wrap it for Express and any fetch style runtime:
+
+```js
+import { createExpressHandler } from "@anointedautomation/anointed-seo";
+
+app.use(createExpressHandler({ htmlFor: async (path) => renderPage(path) }));
+```
+
+A request that sends `Accept: text/markdown` (or asks for the `.md` URL) gets the clean Markdown version and
+`Vary: Accept`.
+
+## License
+
+MIT. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-seo

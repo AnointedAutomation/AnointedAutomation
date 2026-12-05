@@ -1,0 +1,50 @@
+{
+  "name": "@anointedautomation/anointed-seo",
+  "version": "1.0.0",
+  "description": "Agent and search readiness for Node 18+ and edge runtimes, with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, agent product feeds and a scored audit.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "index.d.ts",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "anointed-automation",
+    "seo",
+    "llms-txt",
+    "sitemap",
+    "robots",
+    "json-ld",
+    "indexnow",
+    "content-signals",
+    "agents",
+    "acp",
+    "webbotauth"
+  ],
+  "author": "Anointed Automation Corporation.",
+  "license": "MIT",
+  "homepage": "https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-seo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnointedAutomation/AnointedAutomation.git",
+    "directory": "js/anointed-seo"
+  },
+  "bugs": {
+    "url": "https://github.com/AnointedAutomation/AnointedAutomation/issues"
+  }
+}

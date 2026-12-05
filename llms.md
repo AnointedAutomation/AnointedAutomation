@@ -40,6 +40,34 @@ int size = matrix.Size;
 ```
 
 
+### AnointedAutomation.SEO 1.0.0
+
+Agent and search readiness for .NET with no runtime dependencies. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.SEO` (results), `.Sitemaps`, `.IndexNow`, `.JsonLd`, `.Meta`, `.Redirects`, `.Llms`, `.Robots`, `.Markdown`, `.Feeds`, `.Audit`
+- Key types: `SeoReport`, `SeoFinding`, `SitemapBuilder`, `IndexNowClient`, `JsonLdProduct`, `MetaChecker`, `RedirectTable`, `CanonicalUrl`, `LlmsTxtBuilder`, `RobotsPolicyBuilder`, `MarkdownNegotiation`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `SeoAudit`
+- Notes: errors cost 25 points, warnings 8 and info 1, floored at 0. Web Bot Auth lives in `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` and plugs into its `ICrawlerVerifier`; .NET has no Ed25519, so EdDSA needs a host supplied `IWebBotAuthSignatureVerifier` (ECDSA P-256/P-384 and RSA verify in the box).
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md)
+
+```bash
+dotnet add package AnointedAutomation.SEO
+```
+
+```csharp
+using AnointedAutomation.SEO;
+using AnointedAutomation.SEO.Robots;
+
+RobotsPolicy policy = new RobotsPolicyBuilder()
+    .AllowSearchAndCitationBots()
+    .BlockTrainingBots()
+    .ContentSignals(ContentSignalValue.Yes, ContentSignalValue.Yes, ContentSignalValue.No)
+    .Sitemap("https://example.com/sitemap.xml")
+    .Build();
+
+Console.WriteLine(policy.ToText());
+```
+
 ### AnointedAutomation.Search 2.0.1
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
