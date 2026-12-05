@@ -145,6 +145,7 @@ jobs:
             -e GIT_COMMITTER_EMAIL='364984473+anointed-automation-github[bot]@users.noreply.github.com' \
             -e REPO_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}.git" \
             -v "$RUNNER_TEMP/box:/box" -w /box coding-agent bash -c '
+              set -euo pipefail
               git clone --quiet --branch develop "$REPO_URL" /box/repo && cd /box/repo
               git switch -c "bot/issue-${ISSUE}"
               opencode run "$PROMPT" || echo "opencode exited with $?" >> /box/out/blocked.md
@@ -263,7 +264,7 @@ jobs:
           title=$(head -n 1 "$out/pr.md")
           {
             echo "Closes #${ISSUE}"; echo
-            tail -n +2 "$out/pr.md" | { grep -vE '^Estimate: ' || true; }; echo
+            tail -n +2 "$out/pr.md" | sed '/^Estimate: /d'; echo
             echo "$estimate"
           } > "$RUNNER_TEMP/pr-body.md"
           if ! git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"; then report "pushing ${branch} failed."; exit 1; fi
