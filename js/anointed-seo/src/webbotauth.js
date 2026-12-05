@@ -1,7 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 /**
- * Web Bot Auth for Node 18+ and edge runtimes: verify HTTP Message Signatures (RFC 9421 structure) from automated
+ * Web Bot Auth for Node 20+: verify HTTP Message Signatures (RFC 9421 structure) from automated
  * agents the way the IETF Web Bot Auth draft describes. The Signature-Agent header names the agent's origin, the
  * agent's published key directory supplies the public key, and the signature must cover @authority and @target-uri.
  *

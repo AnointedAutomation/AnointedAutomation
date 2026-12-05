@@ -1,0 +1,604 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+import { readdirSync, readFileSync, statSync } from "node:fs";
+import { basename, extname, isAbsolute, join, relative, resolve } from "node:path";
+import { checkMeta } from "./meta.js";
+import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+
+const PAGE_EXTENSIONS = new Set([".js", ".jsx", ".ts", ".tsx", ".mdx", ".md"]);
+const HTML_ROOTS = new Set(["public", "static", "www", "dist", "build", "out"]);
+const STATIC_ROOTS = ["", "public", "static", "www", "dist", "build", "out"];
+const JSON_LD_PATTERN = /<script[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi;
+const CANONICAL_ORIGIN_PATTERN = /<link[^>]*rel\s*=\s*["']canonical["'][^>]*href\s*=\s*["'](https?:\/\/[^/"']+)/i;
+const JSX_ROUTE_PATTERN = /<Route\b[^>]*\bpath\s*=\s*["']([^"']+)["']/gi;
+const OBJECT_ROUTE_PATTERN = /\bpath\s*:\s*["']([^"']+)["']/g;
+
+const REPOSITORY_DEFAULTS = Object.freeze({
+  excludeDirectories: Object.freeze([
+    ".git", ".hg", ".svn", ".next", ".nuxt", ".output", ".svelte-kit", ".astro", ".turbo", ".cache",
+    "node_modules", "bower_components", "vendor", "bin", "obj", "dist", "build", "out", "coverage",
+    "target", ".venv", "venv", "__pycache__", "Pods",
+  ]),
+  maxFiles: 50000,
+  feedPaths: Object.freeze(["openai.json", "feed.json", "products.jsonl"]),
+  baseUrl: null,
+});
+
+/**
+ * Audits a local repository instead of a live site: maps page and API routes from framework conventions (Next.js app
+ * and pages, SvelteKit, Astro, Nuxt and static HTML), then checks the repository's robots.txt, sitemap, llms files,
+ * product feeds and any static HTML. It makes no network requests.
+ *
+ * @param {string} root The repository directory.
+ * @param {Partial<typeof REPOSITORY_DEFAULTS>} [options]
+ * @returns {{root: string, endpoints: Array<{path: string, kind: string, file: string, framework: string}>, report: SeoReport, resources: Array<{path: string, file: string, found: boolean}>, toText: () => string, toJson: () => string}}
+ */
+export function auditRepository(root, options = {}) {
+  if (typeof root !== "string" || root.trim() === "") {
+    throw new TypeError("auditRepository() needs a repository directory.");
+  }
+  const fullRoot = resolve(root);
+  let stats;
+  try {
+    stats = statSync(fullRoot);
+  } catch {
+    throw new TypeError(`The repository directory does not exist: ${fullRoot}`);
+  }
+  if (!stats.isDirectory()) {
+    throw new TypeError(`The repository path is not a directory: ${fullRoot}`);
+  }
+
+  const settings = {
+    excludeDirectories: options.excludeDirectories ?? REPOSITORY_DEFAULTS.excludeDirectories,
+    maxFiles: options.maxFiles ?? REPOSITORY_DEFAULTS.maxFiles,
+    feedPaths: options.feedPaths ?? REPOSITORY_DEFAULTS.feedPaths,
+    baseUrl: options.baseUrl ?? null,
+  };
+  if (!Number.isInteger(settings.maxFiles) || settings.maxFiles <= 0) {
+    throw new TypeError("auditRepository() needs a positive maxFiles.");
+  }
+
+  const report = new SeoReport();
+  const files = walk(fullRoot, settings, report);
+  const endpoints = scanRoutes(files, fullRoot);
+  if (endpoints.length === 0) {
+    report.add(new SeoFinding("repository.endpoints.missing", SeoSeverity.Warning, "No page or API routes matched a known convention.", null));
+  }
+
+  const resources = [];
+  const robots = findResource(fullRoot, "robots.txt", resources);
+  const sitemap = findResource(fullRoot, "sitemap.xml", resources);
+  const llms = findResource(fullRoot, "llms.txt", resources);
+  const llmsJson = findResource(fullRoot, "llms.json", resources);
+
+  if (robots.found) {
+    const text = readCapped(join(fullRoot, robots.file));
+    if (!/Sitemap:/i.test(text)) {
+      report.add(new SeoFinding("robots.sitemap.missing", SeoSeverity.Info, "robots.txt names no Sitemap, so the sitemap is only found by convention.", robots.path));
+    }
+    if (!/GPTBot/i.test(text) && !/Content-Signal/i.test(text)) {
+      report.add(new SeoFinding("robots.ai-policy.missing", SeoSeverity.Info, "robots.txt states no AI crawler policy (named bots or Content Signals).", robots.path));
+    }
+  } else {
+    report.add(new SeoFinding("repository.robots.missing", SeoSeverity.Warning, "No robots.txt in the repository or a static root.", robots.path));
+  }
+
+  const locations = new Set();
+  let sitemapRead = false;
+  if (sitemap.found) {
+    sitemapRead = readSitemap(join(fullRoot, sitemap.file), fullRoot, locations, report, sitemap.path, new Set());
+    if (sitemapRead && locations.size === 0) {
+      report.add(new SeoFinding("repository.sitemap.empty", SeoSeverity.Warning, "The sitemap lists no URLs.", sitemap.path));
+    }
+  } else {
+    report.add(new SeoFinding("repository.sitemap.missing", SeoSeverity.Warning, "No sitemap.xml in the repository or a static root.", sitemap.path));
+  }
+
+  if (llms.found) {
+    const text = readCapped(join(fullRoot, llms.file));
+    if (!text.trimStart().startsWith("# ")) {
+      report.add(new SeoFinding("llms.title.missing", SeoSeverity.Warning, "llms.txt does not start with an H1 title.", llms.path));
+    }
+  } else {
+    report.add(new SeoFinding("repository.llms.missing", SeoSeverity.Info, "No llms.txt in the repository or a static root.", llms.path));
+  }
+
+  if (llmsJson.found) {
+    try {
+      const parsed = JSON.parse(readCapped(join(fullRoot, llmsJson.file)));
+      if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+        report.add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", llmsJson.path));
+      }
+    } catch {
+      report.add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON.", llmsJson.path));
+    }
+  } else {
+    report.add(new SeoFinding("repository.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", llmsJson.path));
+  }
+
+  let feedFound = false;
+  for (const feedPath of settings.feedPaths) {
+    const feed = findResource(fullRoot, feedPath, resources);
+    if (feed.found) {
+      feedFound = true;
+      break;
+    }
+  }
+  if (!feedFound) {
+    report.add(new SeoFinding("repository.feed.missing", SeoSeverity.Info, "No agent product feed in the repository or a static root.", null));
+  }
+
+  if (sitemapRead) {
+    for (const endpoint of endpoints) {
+      if (endpoint.kind !== "page" || endpoint.path.includes(":") || endpoint.path.includes("*")) {
+        continue;
+      }
+      if (!locations.has(normalizePath(endpoint.path))) {
+        report.add(new SeoFinding("sitemap.route.missing", SeoSeverity.Warning, `The sitemap does not list ${endpoint.path} (${endpoint.file}).`, endpoint.path));
+      }
+    }
+  }
+
+  for (const endpoint of endpoints) {
+    if (endpoint.framework !== "html") {
+      continue;
+    }
+    const html = readCapped(join(fullRoot, endpoint.file.split("/").join("/")));
+    const page = pageUrl(html, endpoint.path, settings.baseUrl);
+    report.addRange(checkMeta(html, page));
+    checkJsonLd(html, page, report);
+  }
+
+  return {
+    root: fullRoot,
+    endpoints,
+    report,
+    resources,
+    toText() {
+      const lines = [`SEO code audit ${fullRoot}: ${report.score}/100 (${report.passed ? "passed" : "failed"})`, "Endpoints:"];
+      if (endpoints.length === 0) {
+        lines.push("  (none found)");
+      }
+      for (const endpoint of endpoints) {
+        lines.push(`  ${endpoint.kind.padEnd(5)} ${endpoint.path}  ${endpoint.file} (${endpoint.framework})`);
+      }
+      lines.push("Findings:");
+      for (const finding of report.findings) {
+        lines.push(`  ${finding.toString()}`);
+      }
+      lines.push("Resources:");
+      for (const resource of resources) {
+        lines.push(`  ${resource.path} -> ${resource.found ? resource.file : "(missing)"}`);
+      }
+      return `${lines.join("\n")}\n`;
+    },
+    toJson() {
+      return JSON.stringify({
+        root: fullRoot,
+        passed: report.passed,
+        score: report.score,
+        errors: report.errorCount,
+        warnings: report.warningCount,
+        info: report.infoCount,
+        endpoints,
+        findings: report.findings.map((finding) => ({
+          code: finding.code,
+          severity: finding.severity,
+          message: finding.message,
+          page: finding.page,
+        })),
+        resources,
+      }, null, 2);
+    },
+  };
+}
+
+function walk(root, settings, report) {
+  const excluded = new Set(settings.excludeDirectories.map((name) => name.toLowerCase()));
+  const files = [];
+  const pending = [root];
+  while (pending.length > 0) {
+    const directory = pending.pop();
+    let entries;
+    try {
+      entries = readdirSync(directory, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const entry of entries) {
+      const full = join(directory, entry.name);
+      if (entry.isDirectory()) {
+        if (!excluded.has(entry.name.toLowerCase())) {
+          pending.push(full);
+        }
+      } else if (entry.isFile()) {
+        if (files.length >= settings.maxFiles) {
+          report.add(new SeoFinding("repository.scan.truncated", SeoSeverity.Warning, `The scan stopped at ${settings.maxFiles} files, so later routes were not inspected.`, null));
+          files.sort();
+          return files;
+        }
+        files.push(full);
+      }
+    }
+  }
+  files.sort();
+  return files;
+}
+
+function scanRoutes(files, root) {
+  const best = new Map();
+  for (const file of files) {
+    const relativePath = relative(root, file).split("\\").join("/");
+    const candidates = [];
+    const endpoint = matchRoute(relativePath.split("/"));
+    if (endpoint !== null) {
+      candidates.push(endpoint);
+    }
+    if (isRouterConfig(relativePath)) {
+      candidates.push(...readRouterConfig(file, relativePath));
+    }
+    for (const candidate of candidates) {
+      const priority = candidate.framework === "html" ? 1 : 0;
+      const key = `${candidate.kind}|${candidate.path}`;
+      const existing = best.get(key);
+      if (!existing || priority < existing.priority) {
+        best.set(key, { endpoint: candidate, priority });
+      }
+    }
+  }
+  return [...best.values()]
+    .map((entry) => entry.endpoint)
+    .sort((left, right) => (left.path === right.path ? left.kind.localeCompare(right.kind) : left.path.localeCompare(right.path)));
+}
+
+function matchRoute(segments) {
+  const file = segments[segments.length - 1];
+  const extension = extname(file).toLowerCase();
+  return matchNextApp(segments, file, extension)
+    ?? matchSvelteKit(segments, file)
+    ?? matchAstro(segments, file, extension)
+    ?? matchNextPages(segments, file, extension)
+    ?? matchNuxt(segments, file, extension)
+    ?? matchHtml(segments, file, extension);
+}
+
+function matchNextApp(segments, file, extension) {
+  const app = lastIndexOf(segments, "app", segments.length - 2);
+  if (app < 0) {
+    return null;
+  }
+  const name = basename(file, extension);
+  const page = name.toLowerCase() === "page" && PAGE_EXTENSIONS.has(extension);
+  const route = name.toLowerCase() === "route" && [".js", ".jsx", ".ts", ".tsx"].includes(extension);
+  if (!page && !route) {
+    return null;
+  }
+  const path = buildPath(segments.slice(app + 1, -1), null);
+  return path === null ? null : { path, kind: route ? "api" : "page", file: segments.join("/"), framework: "next-app" };
+}
+
+function matchNextPages(segments, file, extension) {
+  const pages = lastIndexOf(segments, "pages", segments.length - 2);
+  if (pages < 0 || !PAGE_EXTENSIONS.has(extension)) {
+    return null;
+  }
+  const name = basename(file, extension);
+  if (name.startsWith("_") || ["404", "500", "middleware"].includes(name.toLowerCase())) {
+    return null;
+  }
+  const directories = segments.slice(pages + 1, -1);
+  const api = directories.some((segment) => segment.toLowerCase() === "api");
+  const path = buildPath(directories, name, true);
+  return path === null ? null : { path, kind: api ? "api" : "page", file: segments.join("/"), framework: "next-pages" };
+}
+
+function matchSvelteKit(segments, file) {
+  const routes = lastIndexOf(segments, "routes", segments.length - 2);
+  if (routes < 1 || segments[routes - 1].toLowerCase() !== "src") {
+    return null;
+  }
+  const page = file.toLowerCase() === "+page.svelte";
+  const api = ["+server.js", "+server.ts"].includes(file.toLowerCase());
+  if (!page && !api) {
+    return null;
+  }
+  const path = buildPath(segments.slice(routes + 1, -1), null);
+  return path === null ? null : { path, kind: api ? "api" : "page", file: segments.join("/"), framework: "sveltekit" };
+}
+
+function matchAstro(segments, file, extension) {
+  const pages = lastIndexOf(segments, "pages", segments.length - 2);
+  if (pages < 1 || segments[pages - 1].toLowerCase() !== "src") {
+    return null;
+  }
+  const name = basename(file, extension);
+  if (name.startsWith("_")) {
+    return null;
+  }
+  const page = [".astro", ".md", ".mdx"].includes(extension);
+  const api = segments[pages + 1]?.toLowerCase() === "api" && [".js", ".ts"].includes(extension);
+  if (!page && !api) {
+    return null;
+  }
+  const path = buildPath(segments.slice(pages + 1, -1), name, true);
+  return path === null ? null : { path, kind: api ? "api" : "page", file: segments.join("/"), framework: "astro" };
+}
+
+function matchNuxt(segments, file, extension) {
+  if (extension !== ".vue") {
+    return null;
+  }
+  const pages = lastIndexOf(segments, "pages", segments.length - 2);
+  if (pages < 0) {
+    return null;
+  }
+  const name = basename(file, extension);
+  const path = buildPath(segments.slice(pages + 1, -1), name, true);
+  return path === null ? null : { path, kind: "page", file: segments.join("/"), framework: "nuxt" };
+}
+
+function matchHtml(segments, file, extension) {
+  if (extension !== ".html") {
+    return null;
+  }
+  let start = 0;
+  if (segments.length > 1 && HTML_ROOTS.has(segments[0].toLowerCase())) {
+    start = 1;
+  } else if (segments.length > 1) {
+    return null;
+  }
+  const name = basename(file, extension);
+  if (name.startsWith("_") || ["404", "500"].includes(name.toLowerCase())) {
+    return null;
+  }
+  const path = buildPath(segments.slice(start, -1), name.toLowerCase() === "index" ? null : file, false);
+  return path === null ? null : { path, kind: "page", file: segments.join("/"), framework: "html" };
+}
+
+function isRouterConfig(relativePath) {
+  const name = basename(relativePath).toLowerCase();
+  if (/\.routes\.(js|jsx|ts|tsx)$/.test(name)) {
+    return true;
+  }
+  return ["routes.js", "routes.jsx", "routes.ts", "routes.tsx", "router.js", "router.jsx", "router.ts", "router.tsx", "app.jsx", "app.tsx"].includes(name);
+}
+
+function readRouterConfig(file, relativePath) {
+  let text;
+  try {
+    if (statSync(file).size > 2000000) {
+      return [];
+    }
+    text = readFileSync(file, "utf8");
+  } catch {
+    return [];
+  }
+
+  const endpoints = [];
+  const seen = new Set();
+  addRouterMatches(JSX_ROUTE_PATTERN, text, relativePath, seen, endpoints);
+  addRouterMatches(OBJECT_ROUTE_PATTERN, text, relativePath, seen, endpoints);
+  return endpoints;
+}
+
+function addRouterMatches(pattern, text, relativePath, seen, endpoints) {
+  for (const match of text.matchAll(pattern)) {
+    let value = match[1].trim();
+    if (value === "" || value === "*" || value === "**" || /^https?:/i.test(value)) {
+      continue;
+    }
+    if (!value.startsWith("/")) {
+      value = `/${value}`;
+    }
+    value = value.length > 1 ? value.replace(/\/+$/, "") : value;
+    if (!seen.has(value)) {
+      seen.add(value);
+      endpoints.push({ path: value, kind: "page", file: relativePath, framework: "router-config" });
+    }
+  }
+}
+
+function buildPath(directories, file, dropIndex = false) {
+  const parts = [];
+  for (const segment of directories) {
+    if (!segment || (segment.startsWith("(") && segment.endsWith(")")) || segment.startsWith("@")) {
+      continue;
+    }
+    if (segment.startsWith("_")) {
+      return null;
+    }
+    const converted = convertSegment(segment);
+    if (converted === null) {
+      return null;
+    }
+    parts.push(converted);
+  }
+  if (file !== null && !(dropIndex && file.toLowerCase() === "index")) {
+    const converted = convertSegment(file);
+    if (converted === null) {
+      return null;
+    }
+    parts.push(converted);
+  }
+  return parts.length === 0 ? "/" : `/${parts.join("/")}`;
+}
+
+function convertSegment(segment) {
+  if (segment.length > 4 && segment.startsWith("[[") && segment.endsWith("]]")) {
+    const name = segment.slice(2, -2);
+    return name.startsWith("...") ? `*${name.slice(3)}?` : `:${name}?`;
+  }
+  if (segment.length > 3 && segment.startsWith("[") && segment.endsWith("]")) {
+    const name = segment.slice(1, -1);
+    return name.startsWith("...") ? `*${name.slice(3)}` : `:${name}`;
+  }
+  return segment;
+}
+
+function lastIndexOf(segments, value, start) {
+  for (let i = Math.min(start, segments.length - 1); i >= 0; i -= 1) {
+    if (segments[i].toLowerCase() === value) {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function findResource(root, name, resources) {
+  const normalized = name.replaceAll("\\", "/").replace(/^\/+/, "");
+  for (const staticRoot of STATIC_ROOTS) {
+    const relativePath = staticRoot === "" ? normalized : `${staticRoot}/${normalized}`;
+    try {
+      if (statSync(join(root, relativePath)).isFile()) {
+        const found = { path: `/${normalized}`, file: relativePath, found: true };
+        resources.push(found);
+        return found;
+      }
+    } catch {
+      // Try the next static root.
+    }
+  }
+  const missing = { path: `/${normalized}`, file: "", found: false };
+  resources.push(missing);
+  return missing;
+}
+
+function readSitemap(path, root, locations, report, reportPath, visited) {
+  const fullPath = resolve(path);
+  if (visited.has(fullPath)) {
+    return true;
+  }
+  visited.add(fullPath);
+  let text;
+  try {
+    text = readCapped(fullPath);
+  } catch {
+    report.add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not readable.", reportPath));
+    return false;
+  }
+  const trimmed = text.trimStart();
+  if (!trimmed.startsWith("<") || !/<\/[a-z]/i.test(trimmed)) {
+    report.add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML.", reportPath));
+    return false;
+  }
+
+  if (/<sitemapindex[\s>]/i.test(text)) {
+    let any = false;
+    for (const location of extractLocations(text, "sitemap")) {
+      any = true;
+      const local = resolveSitemapFile(root, location);
+      if (local === null) {
+        report.add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, `A child sitemap is not in the repository: ${location}.`, reportPath));
+      } else {
+        readSitemap(local, root, locations, report, reportPath, visited);
+      }
+    }
+    return any || locations.size > 0;
+  }
+  if (!/<urlset[\s>]/i.test(text)) {
+    report.add(new SeoFinding("sitemap.root.invalid", SeoSeverity.Error, "The sitemap is neither a urlset nor a sitemapindex.", reportPath));
+    return false;
+  }
+
+  for (const location of extractLocations(text, "url")) {
+    let pathValue = location;
+    try {
+      pathValue = new URL(location).pathname;
+    } catch {
+      // A relative loc is used as a path.
+    }
+    locations.add(normalizePath(pathValue));
+  }
+  return true;
+}
+
+function extractLocations(text, block) {
+  const pattern = new RegExp(`<${block}[\\s>][\\s\\S]*?<loc>([^<]+)</loc>[\\s\\S]*?</${block}>`, "gi");
+  const locations = [];
+  for (const match of text.matchAll(pattern)) {
+    locations.push(decodeXml(match[1].trim()));
+  }
+  return locations;
+}
+
+function resolveSitemapFile(root, location) {
+  let pathValue = location;
+  try {
+    pathValue = new URL(location).pathname;
+  } catch {
+    // A relative loc is used as a path.
+  }
+  const relativePath = pathValue.replace(/^\/+/, "");
+  for (const staticRoot of STATIC_ROOTS) {
+    const candidate = resolve(root, staticRoot, relativePath);
+    const inside = relative(root, candidate);
+    if (inside.startsWith("..") || isAbsolute(inside)) {
+      return null;
+    }
+    try {
+      if (statSync(candidate).isFile()) {
+        return candidate;
+      }
+    } catch {
+      // Try the next static root.
+    }
+  }
+  return null;
+}
+
+function decodeXml(value) {
+  return value
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&apos;", "'");
+}
+
+function normalizePath(path) {
+  const clean = path.split(/[?#]/, 1)[0].trim();
+  if (clean === "") {
+    return "/";
+  }
+  return clean.length > 1 ? clean.replace(/\/+$/, "") : clean;
+}
+
+function pageUrl(html, path, baseUrl) {
+  let origin = typeof baseUrl === "string" ? baseUrl.trim().replace(/\/+$/, "") : "";
+  if (origin === "") {
+    const canonical = CANONICAL_ORIGIN_PATTERN.exec(html);
+    if (canonical) {
+      origin = canonical[1];
+    }
+  }
+  return origin === "" ? path : `${origin}${path}`;
+}
+
+function checkJsonLd(html, page, report) {
+  const blocks = [...html.matchAll(JSON_LD_PATTERN)];
+  if (blocks.length === 0) {
+    report.add(new SeoFinding("jsonld.missing", SeoSeverity.Info, "The page carries no JSON-LD structured data.", page));
+    return;
+  }
+  for (const block of blocks) {
+    try {
+      const parsed = JSON.parse(block[1].trim());
+      const object = parsed !== null && typeof parsed === "object" && !Array.isArray(parsed);
+      if (!object || (!("@context" in parsed) && !("@graph" in parsed)) || (!("@type" in parsed) && !("@graph" in parsed))) {
+        report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", page));
+      }
+    } catch {
+      report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON.", page));
+    }
+  }
+}
+
+function readCapped(path, maxChars = 4000000) {
+  try {
+    return readFileSync(path, "utf8").slice(0, maxChars);
+  } catch {
+    return "";
+  }
+}
+
+export { REPOSITORY_DEFAULTS };

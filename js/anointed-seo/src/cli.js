@@ -1,7 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { auditSite } from "./audit.js";
+import { auditRepository } from "./repository.js";
 
 /** Exit codes of the anointed-seo command. */
 export const CLI_EXIT = Object.freeze({
@@ -11,16 +12,21 @@ export const CLI_EXIT = Object.freeze({
 });
 
 /** The command's help text. */
-export const CLI_USAGE = `anointed-seo audits one URL for agent and search readiness.
+export const CLI_USAGE = `anointed-seo audits a local repository's own code, or one URL for agent and search readiness.
 
 Usage:
+  anointed-seo <directory> [options]
   anointed-seo <url> [options]
+
+A directory is scanned offline: page and API routes are mapped from Next.js, SvelteKit,
+Astro, Nuxt and static HTML conventions, and the repository's robots.txt, sitemap.xml,
+llms files, product feeds and static HTML are checked. No network request is made.
 
 Options:
   --json               Print the machine readable report instead of readable text.
   --fail-under <n>     Exit 1 when the score is below n (0-100).
-  --timeout <seconds>  Timeout for each request. Default 30.
-  --no-markdown        Skip the Markdown content negotiation check.
+  --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
+  --no-markdown        Skip the Markdown content negotiation check. URL audits only.
   --quiet              Print nothing; the exit code carries the answer.
   -h, --help           Show this help.
   --version            Show the tool version.
@@ -36,11 +42,11 @@ Exit codes:
  * Parses the command line.
  *
  * @param {string[]} argv Arguments after the executable name.
- * @returns {{url: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
+ * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
  */
 export function parseCliArgs(argv) {
   const options = {
-    url: null,
+    target: null,
     json: false,
     quiet: false,
     checkMarkdown: true,
@@ -73,10 +79,10 @@ export function parseCliArgs(argv) {
       i += 1;
     } else if (argument.startsWith("-")) {
       throw new TypeError(`Unknown option: ${argument}.`);
-    } else if (options.url !== null) {
-      throw new TypeError("Only one URL can be audited at a time.");
+    } else if (options.target !== null) {
+      throw new TypeError("Only one directory or URL can be audited at a time.");
     } else {
-      options.url = argument;
+      options.target = argument;
     }
   }
   return options;
@@ -110,23 +116,41 @@ export async function runSeoCli(argv, io = {}) {
     stdout.write(`${readVersion()}\n`);
     return CLI_EXIT.Passed;
   }
-  if (options.url === null) {
-    stderr.write(`A URL is required.\n\n${CLI_USAGE}`);
+  if (options.target === null) {
+    stderr.write(`A directory or URL is required.\n\n${CLI_USAGE}`);
     return CLI_EXIT.Usage;
   }
 
-  const timedFetch = (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
+  let isDirectory = false;
+  try {
+    isDirectory = statSync(options.target).isDirectory();
+  } catch {
+    isDirectory = false;
+  }
 
   let result;
-  try {
-    result = await auditSite(options.url, { fetch: timedFetch, checkMarkdown: options.checkMarkdown });
-  } catch (error) {
-    if (error instanceof TypeError) {
+  if (isDirectory) {
+    try {
+      result = auditRepository(options.target);
+    } catch (error) {
       stderr.write(`${error.message}\n`);
       return CLI_EXIT.Usage;
     }
-    stderr.write(`The audit failed: ${error.message}\n`);
-    return CLI_EXIT.Failed;
+  } else if (!/^https?:\/\//i.test(options.target)) {
+    stderr.write(`The directory does not exist: ${options.target}.\n\n${CLI_USAGE}`);
+    return CLI_EXIT.Usage;
+  } else {
+    const timedFetch = (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
+    try {
+      result = await auditSite(options.target, { fetch: timedFetch, checkMarkdown: options.checkMarkdown });
+    } catch (error) {
+      if (error instanceof TypeError) {
+        stderr.write(`${error.message}\n`);
+        return CLI_EXIT.Usage;
+      }
+      stderr.write(`The audit failed: ${error.message}\n`);
+      return CLI_EXIT.Failed;
+    }
   }
 
   const passed = result.report.passed && (options.failUnder === null || result.report.score >= options.failUnder);

@@ -23,7 +23,7 @@ MIT licensed. On npm: `npm install @anointedautomation/anointed-seo`.
 | Markdown content negotiation | `handleMarkdown`, `acceptsMarkdown`, `createExpressHandler`, `createWebHandler` | #699 |
 | Agent product feeds (OpenAI ACP and Google Merchant/UCP) | `toAcpJsonLines`, `toAcpTsv`, `toMerchantXml`, `validateFeed` | #700 |
 | HTTP Message Signatures verification (Web Bot Auth) | `verifyWebBotAuth` | #701 |
-| Scored audit tying them together | `auditSite` | #702 |
+| Scored audits tying them together | `auditSite` (a URL), `auditRepository` (local code, no network) | #702 |
 
 ## Results
 
@@ -78,19 +78,45 @@ limits.
 `INDEXNOW_ENGINES` holds api.indexnow.org, Bing and Yandex; `client.submitToEngines(urls)` notifies all three in one
 call. Serve the key file with `createIndexNowKeyWebHandler` (fetch/Next) or `createIndexNowKeyHandler` (Express).
 
-## Audit CLI
+## Audit a repository
 
-The package ships the `anointed-seo` command, built on `auditSite`:
+`auditRepository` scans a local repository's own code and makes no network requests. It maps page and API routes from
+Next.js (App and Pages Router), SvelteKit, Astro, Nuxt, React Router/Angular route config and static HTML conventions,
+then checks the repository's
+`robots.txt`, `sitemap.xml` (including a local sitemap index), `llms.txt`, `llms.json`, product feeds and every static
+HTML page's meta and JSON-LD. Routes the sitemap does not list are reported.
 
-```bash
-npx @anointedautomation/anointed-seo https://example.com
-npx @anointedautomation/anointed-seo https://example.com --json --fail-under 80
+```js
+import { auditRepository } from "@anointedautomation/anointed-seo";
+
+const result = auditRepository("/path/to/your/site");
+for (const endpoint of result.endpoints) {
+  console.log(endpoint.kind, endpoint.path, "from", endpoint.file);
+}
+console.log(result.toText()); // score, endpoints, findings and agent files
+console.log(result.toJson()); // the same for CI
 ```
 
-It checks the page's meta and JSON-LD, then `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms.json`, the conventional
-agent feeds and Markdown negotiation, and prints the scored report as readable text or JSON. Exit codes: `0` passed,
-`1` failed, `2` invalid arguments. `--no-markdown` skips the negotiation request, `--quiet` leaves the exit code to
-carry the answer and `--timeout <seconds>` bounds each request (default 30).
+Dynamic routes (`/blog/:slug`) are listed but skipped by sitemap coverage. Pass `baseUrl` when canonical and hreflang
+checks need a site origin.
+
+## Audit CLI
+
+The package ships the `anointed-seo` command. Point it at a local repository for an offline code audit, or at a URL
+for a deployed site:
+
+```bash
+npx @anointedautomation/anointed-seo ./path/to/your/site
+npx @anointedautomation/anointed-seo https://example.com
+npx @anointedautomation/anointed-seo ./path/to/your/site --json --fail-under 80
+```
+
+A directory is scanned offline: routes, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms.json`, feeds and static HTML are
+checked. A URL checks the page's meta and JSON-LD, then `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms.json`, the
+conventional agent feeds and Markdown negotiation. Both print the scored report as readable text or JSON. Exit codes:
+`0` passed, `1` failed, `2` invalid arguments. `--no-markdown` skips the negotiation request, `--quiet` leaves the exit
+code to carry the answer and `--timeout <seconds>` bounds each request (default 30); the last two options apply to URL
+audits only.
 
 ## License
 

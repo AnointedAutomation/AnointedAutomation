@@ -394,6 +394,45 @@ export function auditSite(
   },
 ): Promise<SeoAuditResult>;
 
+export interface PublicEndpoint {
+  path: string;
+  kind: "page" | "api";
+  file: string;
+  framework: "next-app" | "next-pages" | "sveltekit" | "astro" | "nuxt" | "html" | string;
+}
+
+export interface RepositoryResource {
+  path: string;
+  file: string;
+  found: boolean;
+}
+
+export interface RepositoryAuditResult {
+  root: string;
+  endpoints: PublicEndpoint[];
+  report: SeoReport;
+  resources: RepositoryResource[];
+  toText(): string;
+  toJson(): string;
+}
+
+export const REPOSITORY_DEFAULTS: Readonly<{
+  excludeDirectories: readonly string[];
+  maxFiles: number;
+  feedPaths: readonly string[];
+  baseUrl: string | null;
+}>;
+
+export function auditRepository(
+  root: string,
+  options?: {
+    excludeDirectories?: string[];
+    maxFiles?: number;
+    feedPaths?: string[];
+    baseUrl?: string | null;
+  },
+): RepositoryAuditResult;
+
 export interface WebBotAuthResult {
   verified: boolean;
   status: string;

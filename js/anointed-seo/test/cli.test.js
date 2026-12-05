@@ -2,7 +2,9 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { CLI_EXIT, CLI_USAGE, parseCliArgs, runSeoCli } from "../src/cli.js";
 
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -165,12 +167,36 @@ test("version prints the package version and exits zero", async () => {
   assert.equal(result.stdout.trim(), manifest.version);
 });
 
-test("a missing url is a usage error", async () => {
+test("a missing target is a usage error", async () => {
   const result = await run([], stubFetch({}));
 
   assert.equal(result.exitCode, CLI_EXIT.Usage);
-  assert.match(result.stderr, /A URL is required\./);
+  assert.match(result.stderr, /A directory or URL is required\./);
   assert.equal(result.stdout, "");
+});
+
+test("a directory is audited offline", async () => {
+  const root = mkdtempSync(join(tmpdir(), "anointed-seo-cli-"));
+  try {
+    mkdirSync(join(root, "pages"));
+    mkdirSync(join(root, "public"));
+    writeFileSync(join(root, "pages", "index.tsx"), "export default function Page() { return null; }");
+    writeFileSync(join(root, "public", "robots.txt"), "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n");
+    writeFileSync(join(root, "public", "sitemap.xml"), '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>');
+    writeFileSync(join(root, "public", "llms.txt"), "# Example\n");
+    writeFileSync(join(root, "public", "llms.json"), '{"title":"Example"}');
+    writeFileSync(join(root, "public", "openai.json"), '{"products":[]}');
+
+    const result = await run([root], stubFetch({}));
+
+    assert.equal(result.exitCode, CLI_EXIT.Passed);
+    assert.match(result.stdout, /SEO code audit /);
+    assert.match(result.stdout, /Endpoints:/);
+    assert.match(result.stdout, /page  \//);
+    assert.equal(result.stderr, "");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("an unknown option is a usage error", async () => {
@@ -194,11 +220,11 @@ test("an invalid timeout is a usage error", async () => {
   assert.match(result.stderr, /--timeout needs a number of seconds/);
 });
 
-test("a relative url is a usage error", async () => {
+test("a missing directory is a usage error", async () => {
   const result = await run(["/pricing"], stubFetch(completeSite));
 
   assert.equal(result.exitCode, CLI_EXIT.Usage);
-  assert.match(result.stderr, /absolute http or https URL/);
+  assert.match(result.stderr, /The directory does not exist: \/pricing/);
 });
 
 test("parseCliArgs reads the flags", () => {
@@ -214,7 +240,7 @@ test("parseCliArgs reads the flags", () => {
   ]);
 
   assert.deepEqual(options, {
-    url: "https://example.com/",
+    target: "https://example.com/",
     json: true,
     quiet: true,
     checkMarkdown: false,

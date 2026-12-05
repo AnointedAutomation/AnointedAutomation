@@ -197,14 +197,50 @@ namespace AnointedAutomation.SEO.Cli.Tests
         }
 
         [Fact]
-        public async Task A_missing_url_is_a_usage_error()
+        public async Task A_missing_target_is_a_usage_error()
         {
             (StringWriter output, StringWriter error) = Writers();
             int exit = await SeoCli.RunAsync(Array.Empty<string>(), output, error);
 
             Assert.Equal(SeoCli.UsageError, exit);
-            Assert.Contains("A URL is required.", error.ToString());
+            Assert.Contains("A directory or URL is required.", error.ToString());
             Assert.Equal(string.Empty, output.ToString());
+        }
+
+        [Fact]
+        public async Task A_directory_is_audited_offline()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "anointed-seo-cli-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(root, "pages"));
+                File.WriteAllText(Path.Combine(root, "pages", "index.tsx"), "export default function Page() { return null; }");
+                Directory.CreateDirectory(Path.Combine(root, "public"));
+                File.WriteAllText(Path.Combine(root, "public", "robots.txt"), "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n");
+                File.WriteAllText(Path.Combine(root, "public", "sitemap.xml"), "<?xml version=\"1.0\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://example.com/</loc></url></urlset>");
+                File.WriteAllText(Path.Combine(root, "public", "llms.txt"), "# Example\n");
+                File.WriteAllText(Path.Combine(root, "public", "llms.json"), "{\"title\":\"Example\"}");
+                File.WriteAllText(Path.Combine(root, "public", "openai.json"), "{\"products\":[]}");
+
+                (StringWriter output, StringWriter error) = Writers();
+                int exit = await SeoCli.RunAsync(new[] { root }, output, error);
+
+                Assert.Equal(SeoCli.Passed, exit);
+                Assert.Contains("SEO code audit " + root, output.ToString());
+                Assert.Contains("Endpoints:", output.ToString());
+                Assert.Contains("/", output.ToString());
+                Assert.Equal(string.Empty, error.ToString());
+            }
+            finally
+            {
+                try
+                {
+                    Directory.Delete(root, true);
+                }
+                catch (IOException)
+                {
+                }
+            }
         }
 
         [Fact]
@@ -238,13 +274,13 @@ namespace AnointedAutomation.SEO.Cli.Tests
         }
 
         [Fact]
-        public async Task A_relative_url_is_a_usage_error()
+        public async Task A_missing_directory_is_a_usage_error()
         {
             (StringWriter output, StringWriter error) = Writers();
             int exit = await SeoCli.RunAsync(new[] { "/pricing" }, output, error, Client(CompleteSite));
 
             Assert.Equal(SeoCli.UsageError, exit);
-            Assert.Contains("absolute http or https URL", error.ToString());
+            Assert.Contains("The directory does not exist: /pricing", error.ToString());
         }
 
         private sealed class StubHandler : HttpMessageHandler

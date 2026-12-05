@@ -22,7 +22,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | Markdown content negotiation | `MarkdownNegotiation`, `HtmlMarkdownConverter` | #699 |
 | Agent product feeds (OpenAI ACP and Google Merchant/UCP) | `FeedProduct`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `FeedValidator` | #700 |
 | HTTP Message Signatures verification (Web Bot Auth) | `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` | #701 |
-| Scored audit tying them together | `SeoAudit` | #702 |
+| Scored audits tying them together | `SeoAudit` (a URL), `RepositoryAudit` (local code, no network) | #702 |
 
 ## Results
 
@@ -102,7 +102,31 @@ Console.WriteLine(site.ToLlmsTxt());   // llms.txt (llmstxt.org)
 Console.WriteLine(site.ToLlmsJson());  // llms.json
 ```
 
-## Audit
+## Code audit
+
+`RepositoryAudit` audits a repository's own code, with no network requests. It maps page and API routes from the
+conventions of Next.js (App and Pages Router), SvelteKit, Astro, Nuxt, React Router/Angular route config and static HTML, then checks the repository's
+`robots.txt`, `sitemap.xml` (including a local sitemap index), `llms.txt`, `llms.json`, product feeds and every static
+HTML page's meta and JSON-LD. It also reports routes the sitemap does not list.
+
+```csharp
+using AnointedAutomation.SEO.Audit;
+
+RepositoryAuditResult result = RepositoryAudit.Check("/path/to/your/site");
+foreach (PublicEndpoint endpoint in result.Endpoints)
+{
+    Console.WriteLine(endpoint.Kind + " " + endpoint.Path + " from " + endpoint.File);
+}
+Console.WriteLine(result.ToText());   // score, endpoints, findings and agent files
+Console.WriteLine(result.ToJson());   // the same for CI
+```
+
+Dynamic routes (`/blog/:slug`) are listed but skipped by sitemap coverage, because the concrete URLs are unknown. Set
+`RepositoryAuditOptions.BaseUrl` when the canonical and hreflang checks need a site origin.
+
+## URL audit
+
+For a deployed site, `SeoAudit` fetches the page and the conventional agent files over HTTP:
 
 ```csharp
 using AnointedAutomation.SEO.Audit;

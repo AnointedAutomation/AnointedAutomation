@@ -14,7 +14,7 @@ namespace AnointedAutomation.SEO.Cli
     /// <summary>The parsed command line.</summary>
     internal sealed class SeoCliOptions
     {
-        internal string? Url { get; set; }
+        internal string? Target { get; set; }
 
         internal bool Json { get; set; }
 
@@ -32,8 +32,9 @@ namespace AnointedAutomation.SEO.Cli
     }
 
     /// <summary>
-    /// The <c>anointed-seo</c> tool: audits one URL with <see cref="SeoAudit"/> and prints the scored report as readable
-    /// text or JSON. Kept out of <see cref="Program"/> so tests can drive it with a stub handler and captured writers.
+    /// The <c>anointed-seo</c> tool: audits a local repository with <see cref="RepositoryAudit"/> (no network) or one URL
+    /// with <see cref="SeoAudit"/>, and prints the scored report as readable text or JSON. Kept out of <see cref="Program"/>
+    /// so tests can drive it with a stub handler and captured writers.
     /// </summary>
     internal static class SeoCli
     {
@@ -43,16 +44,21 @@ namespace AnointedAutomation.SEO.Cli
 
         internal const string Usage =
             """
-            anointed-seo audits one URL for agent and search readiness.
+            anointed-seo audits a local repository's own code, or one URL for agent and search readiness.
 
             Usage:
+              anointed-seo <directory> [options]
               anointed-seo <url> [options]
+
+            A directory is scanned offline: page and API routes are mapped from Next.js, SvelteKit,
+            Astro, Nuxt and static HTML conventions, and the repository's robots.txt, sitemap.xml,
+            llms files, product feeds and static HTML are checked. No network request is made.
 
             Options:
               --json               Print the machine readable report instead of readable text.
               --fail-under <n>     Exit 1 when the score is below n (0-100).
-              --timeout <seconds>  Timeout for each request. Default 30.
-              --no-markdown        Skip the Markdown content negotiation check.
+              --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
+              --no-markdown        Skip the Markdown content negotiation check. URL audits only.
               --quiet              Print nothing; the exit code carries the answer.
               -h, --help           Show this help.
               --version            Show the tool version.
@@ -114,9 +120,44 @@ namespace AnointedAutomation.SEO.Cli
                 output.WriteLine(Version());
                 return Passed;
             }
-            if (options.Url is null)
+            if (options.Target is null)
             {
-                error.WriteLine("A URL is required.");
+                error.WriteLine("A directory or URL is required.");
+                error.WriteLine();
+                error.Write(Usage);
+                return UsageError;
+            }
+
+            if (Directory.Exists(options.Target))
+            {
+                try
+                {
+                    RepositoryAuditResult repository = RepositoryAudit.Check(options.Target);
+                    bool repositoryPassed = repository.Report.Passed
+                        && (options.FailUnder is null || repository.Report.Score >= options.FailUnder.Value);
+                    if (!options.Quiet)
+                    {
+                        if (options.Json)
+                        {
+                            output.WriteLine(repository.ToJson());
+                        }
+                        else
+                        {
+                            output.Write(repository.ToText());
+                        }
+                    }
+                    return repositoryPassed ? Passed : Failed;
+                }
+                catch (Exception exception) when (exception is ArgumentException || exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    error.WriteLine(exception.Message);
+                    return UsageError;
+                }
+            }
+            if (!options.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                && !options.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                error.WriteLine("The directory does not exist: " + options.Target + ".");
                 error.WriteLine();
                 error.Write(Usage);
                 return UsageError;
@@ -129,7 +170,7 @@ namespace AnointedAutomation.SEO.Cli
                 try
                 {
                     SeoAuditResult result = await SeoAudit.CheckAsync(
-                        options.Url,
+                        options.Target,
                         httpClient,
                         new SeoAuditOptions { CheckMarkdown = options.CheckMarkdown },
                         timeout.Token).ConfigureAwait(false);
@@ -211,11 +252,11 @@ namespace AnointedAutomation.SEO.Cli
                         {
                             throw new ArgumentException("Unknown option: " + argument + ".");
                         }
-                        if (options.Url is not null)
+                        if (options.Target is not null)
                         {
-                            throw new ArgumentException("Only one URL can be audited at a time.");
+                            throw new ArgumentException("Only one directory or URL can be audited at a time.");
                         }
-                        options.Url = argument;
+                        options.Target = argument;
                         break;
                 }
             }

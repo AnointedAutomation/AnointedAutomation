@@ -46,8 +46,8 @@ Agent and search readiness for .NET with no runtime dependencies. Every checker 
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.SEO` (results), `.Sitemaps`, `.IndexNow`, `.JsonLd`, `.Meta`, `.Redirects`, `.Llms`, `.Robots`, `.Markdown`, `.Feeds`, `.Audit`
-- Key types: `SeoReport`, `SeoFinding`, `SitemapBuilder`, `SitemapAgentResources`, `SitemapSet`, `SitemapIndex`, `IndexNowClient`, `IndexNowEngineResult`, `IndexNowKey`, `JsonLdProduct`, `MetaChecker`, `RedirectTable`, `CanonicalUrl`, `LlmsTxtBuilder`, `RobotsPolicyBuilder`, `MarkdownNegotiation`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `SeoAudit`
-- Notes: errors cost 25 points, warnings 8 and info 1, floored at 0. The sitemap builder adds every enabled agent resource automatically (llms.txt, llms-full.txt, llms.json, Markdown page versions, product feeds, MCP/API docs), enforces the news extension's 1,000-URL and 48-hour limits, and a core document validates against the sitemaps.org 0.9 XSD; `BuildSite` builds the sitemap index automatically when the set splits. IndexNow submits to api.indexnow.org, Bing and Yandex in one call (`IndexNowEngineResult` per engine) and `UseIndexNowKey` serves the key file. `MetaChecker.CheckUrlAsync` reports the HTTP status and `X-Robots-Tag`; `RedirectTable.Validate` checks the whole table for loops and long chains. Web Bot Auth lives in `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` and plugs into its `ICrawlerVerifier`; .NET has no Ed25519, so EdDSA needs a host supplied `IWebBotAuthSignatureVerifier` (ECDSA P-256/P-384 and RSA verify in the box).
+- Key types: `SeoReport`, `SeoFinding`, `SitemapBuilder`, `SitemapAgentResources`, `SitemapSet`, `SitemapIndex`, `IndexNowClient`, `IndexNowEngineResult`, `IndexNowKey`, `JsonLdProduct`, `MetaChecker`, `RedirectTable`, `CanonicalUrl`, `LlmsTxtBuilder`, `RobotsPolicyBuilder`, `MarkdownNegotiation`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `SeoAudit`, `RepositoryAudit`, `RepositoryAuditResult`, `RepositoryAuditOptions`, `PublicEndpoint`, `RepositoryResource`
+- Notes: errors cost 25 points, warnings 8 and info 1, floored at 0. The sitemap builder adds every enabled agent resource automatically (llms.txt, llms-full.txt, llms.json, Markdown page versions, product feeds, MCP/API docs), enforces the news extension's 1,000-URL and 48-hour limits, and a core document validates against the sitemaps.org 0.9 XSD; `BuildSite` builds the sitemap index automatically when the set splits. IndexNow submits to api.indexnow.org, Bing and Yandex in one call (`IndexNowEngineResult` per engine) and `UseIndexNowKey` serves the key file. `MetaChecker.CheckUrlAsync` reports the HTTP status and `X-Robots-Tag`; `RedirectTable.Validate` checks the whole table for loops and long chains. `RepositoryAudit.Check` audits a local repository with no network: it maps page and API routes from Next.js App and Pages Router, SvelteKit, Astro, Nuxt, React Router/Angular route config and static HTML conventions, checks robots.txt, sitemap.xml (including a local sitemap index), llms files, product feeds and static HTML meta/JSON-LD, and reports routes missing from the sitemap. Web Bot Auth lives in `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` and plugs into its `ICrawlerVerifier`; .NET has no Ed25519, so EdDSA needs a host supplied `IWebBotAuthSignatureVerifier` (ECDSA P-256/P-384 and RSA verify in the box).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md)
 
 ```bash
@@ -91,12 +91,12 @@ app.UseMarkdownNegotiation();
 
 ### AnointedAutomation.SEO.Cli 1.0.0
 
-The `anointed-seo` dotnet tool: audits a URL for agent and search readiness and prints a scored readable or JSON report.
+The `anointed-seo` dotnet tool: audits a local repository offline (route map plus robots, sitemap, llms files, feeds and static HTML) or a URL for agent and search readiness, and prints a scored readable or JSON report.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.SEO
 - Namespaces: `AnointedAutomation.SEO.Cli`
 - Key types: `anointed-seo`
-- Notes: exit codes 0 passed, 1 failed, 2 invalid arguments; flags `--json`, `--fail-under`, `--timeout`, `--no-markdown` and `--quiet`. The npm package ships the same command for `npx`.
+- Notes: exit codes 0 passed, 1 failed, 2 invalid arguments; flags `--json`, `--fail-under`, `--timeout`, `--no-markdown` and `--quiet`. A directory argument is scanned offline; `--timeout` and `--no-markdown` apply only to URL audits. The npm package ships the same command for `npx`.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.Cli/README.md)
 
 ```bash
