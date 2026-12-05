@@ -114,6 +114,64 @@ export class SitemapUrl {
   }
 }
 
+/** The news sitemap extension allows at most 1,000 URLs in one sitemap. */
+export const NEWS_MAX_URLS = 1000;
+
+/** The news sitemap extension covers articles published in the last 48 hours. */
+export const NEWS_WINDOW_MS = 48 * 60 * 60 * 1000;
+
+/**
+ * The agent-facing resources a site publishes. Pass one to SitemapBuilder.addAgentResources() so every enabled part of
+ * the kit is listed in sitemap.xml automatically, wherever the resource lives (the owner requirement on #692).
+ */
+export class SitemapAgentResources {
+  /**
+   * @param {string} origin Absolute site origin, for example "https://example.com".
+   */
+  constructor(origin) {
+    if (!isHttpUrl(origin)) {
+      throw new TypeError("Agent resources need an absolute http or https origin.");
+    }
+    this.origin = origin.replace(/\/$/, "");
+    this.llmsTxt = true;
+    this.llmsFullTxt = true;
+    this.llmsJson = true;
+    this.markdownPages = [];
+    this.feeds = [];
+    this.mcpUrl = undefined;
+    this.apiDocsUrl = undefined;
+    this.lastModified = undefined;
+  }
+
+  /** The absolute URLs this configuration adds, in a stable order. */
+  urls() {
+    const urls = [];
+    if (this.llmsTxt) {
+      urls.push(`${this.origin}/llms.txt`);
+    }
+    if (this.llmsFullTxt) {
+      urls.push(`${this.origin}/llms-full.txt`);
+    }
+    if (this.llmsJson) {
+      urls.push(`${this.origin}/llms.json`);
+    }
+    for (const page of this.markdownPages) {
+      const absolute = absoluteFrom(this.origin, page);
+      urls.push(absolute.toLowerCase().endsWith(".md") ? absolute : `${absolute}.md`);
+    }
+    for (const feed of this.feeds) {
+      urls.push(absoluteFrom(this.origin, feed));
+    }
+    if (this.mcpUrl) {
+      urls.push(this.mcpUrl);
+    }
+    if (this.apiDocsUrl) {
+      urls.push(this.apiDocsUrl);
+    }
+    return [...new Set(urls)];
+  }
+}
+
 /**
  * Builds sitemaps.org XML from a page list. Output follows the protocol: the urlset namespaces, UTF-8 XML
  * declaration, escaped text, ISO 8601 lastmod and a priority between 0.0 and 1.0. Documents are split into a sitemap
@@ -153,18 +211,37 @@ export class SitemapBuilder {
   }
 
   /**
-   * Checks every entry: a relative or non-http loc, a duplicated loc, a priority outside 0.0-1.0, a relative image,
-   * video, alternate or license URL, and an empty sitemap.
+   * Adds every enabled agent-facing resource (llms files, Markdown page versions, product feeds, MCP and API docs).
    *
+   * @param {SitemapAgentResources} resources The site's agent resources.
+   * @returns {SitemapBuilder}
+   */
+  addAgentResources(resources) {
+    if (!(resources instanceof SitemapAgentResources)) {
+      throw new TypeError("addAgentResources() takes SitemapAgentResources.");
+    }
+    for (const loc of resources.urls()) {
+      const entry = new SitemapUrl(loc, resources.lastModified);
+      this.add(entry);
+    }
+    return this;
+  }
+
+  /**
+   * Checks every entry: a relative or non-http loc, a duplicated loc, a priority outside 0.0-1.0, a relative image,
+   * video, alternate or license URL, an empty sitemap, and the news extension limits (1,000 URLs and 48 hours).
+   *
+   * @param {Date} [now] The current time, for the news window; defaults to the clock.
    * @returns {SeoReport}
    */
-  validate() {
+  validate(now = new Date()) {
     const report = new SeoReport();
     if (this.urls.length === 0) {
       report.add(new SeoFinding("sitemap.empty", SeoSeverity.Warning, "The sitemap has no URLs."));
     }
 
     const seen = new Set();
+    let newsCount = 0;
     this.urls.forEach((url) => {
       const page = url.loc;
 
@@ -181,6 +258,14 @@ export class SitemapBuilder {
       }
       if (url.lastModified && url.lastModified.getUTCFullYear() < 1900) {
         report.add(new SeoFinding("sitemap.lastmod.invalid", SeoSeverity.Error, "lastmod must be a real date.", page));
+      }
+
+      if (url.news) {
+        newsCount += 1;
+        const age = now.getTime() - url.news.publicationDate.getTime();
+        if (age > NEWS_WINDOW_MS) {
+          report.add(new SeoFinding("sitemap.news.stale", SeoSeverity.Warning, "A news entry is older than 48 hours; Google accepts only recent articles in a news sitemap.", page));
+        }
       }
 
       for (const image of url.images) {
@@ -214,6 +299,10 @@ export class SitemapBuilder {
         }
       }
     });
+
+    if (newsCount > NEWS_MAX_URLS) {
+      report.add(new SeoFinding("sitemap.news.tooMany", SeoSeverity.Error, `A news sitemap allows at most ${NEWS_MAX_URLS} URLs; this one has ${newsCount}.`));
+    }
 
     return report;
   }
@@ -256,6 +345,39 @@ export class SitemapBuilder {
   /** Renders the same documents as build() and gzips each one. */
   buildGzipped() {
     return this.build().map((document) => gzipSync(Buffer.from(document, "utf8")));
+  }
+
+  /**
+   * Renders the documents and, when the set needs more than one, a sitemap index that points at them. The caller names
+   * each document (for example `(i) => \`https://example.com/sitemap-${i + 1}.xml\``), so the index is ready to serve.
+   *
+   * @param {(index: number) => string} documentUrl Absolute URL for the document at a zero-based index.
+   * @param {Date|string} [lastModified] When the set last changed, when known.
+   * @returns {{documents: string[], locations: string[], index: string|null}}
+   */
+  buildSite(documentUrl, lastModified) {
+    if (typeof documentUrl !== "function") {
+      throw new TypeError("buildSite() needs a function that names each sitemap document.");
+    }
+    const documents = this.build();
+    const locations = documents.map((_, index) => {
+      const location = documentUrl(index);
+      if (!isHttpUrl(location)) {
+        throw new TypeError("A sitemap document location must be an absolute http or https URL.");
+      }
+      return location;
+    });
+    const index = documents.length > 1 ? buildSitemapIndex(locations, lastModified) : null;
+    return { documents, locations, index };
+  }
+
+  /** Renders buildSite() and gzips each document. */
+  buildGzippedSite(documentUrl, lastModified) {
+    const site = this.buildSite(documentUrl, lastModified);
+    return {
+      ...site,
+      documents: site.documents.map((document) => gzipSync(Buffer.from(document, "utf8"))),
+    };
   }
 }
 
@@ -389,6 +511,16 @@ function toDate(value, name) {
     throw new TypeError(`A sitemap needs a valid ${name}.`);
   }
   return date;
+}
+
+function absoluteFrom(origin, value) {
+  if (isHttpUrl(value)) {
+    return value;
+  }
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new TypeError("An agent resource needs a path or an absolute URL.");
+  }
+  return value.startsWith("/") ? `${origin}${value}` : `${origin}/${value}`;
 }
 
 function isHttpUrl(value) {

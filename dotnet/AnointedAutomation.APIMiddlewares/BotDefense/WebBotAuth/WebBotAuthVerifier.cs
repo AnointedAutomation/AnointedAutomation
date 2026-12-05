@@ -184,6 +184,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     return WebBotAuthResult.Invalid("The signature does not cover " + required + ", so it could be replayed against another target.", null, agent);
                 }
             }
+            string? tag = input.Parameter("tag");
+            if (!string.Equals(tag, "web-bot-auth", StringComparison.OrdinalIgnoreCase))
+            {
+                return WebBotAuthResult.Invalid("The signature must carry tag=\"web-bot-auth\"; this request names another signature use.", null, agent);
+            }
             string? createdValue = input.Parameter("created");
             if (string.IsNullOrEmpty(createdValue))
             {

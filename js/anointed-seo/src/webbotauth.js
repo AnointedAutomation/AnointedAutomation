@@ -836,6 +836,10 @@ export class WebBotAuthVerifier {
         return WebBotAuthResult.invalid(`The signature does not cover ${required}, so it could be replayed against another target.`, null, agent);
       }
     }
+    const tag = input.parameter("tag");
+    if (typeof tag !== "string" || tag.toLowerCase() !== "web-bot-auth") {
+      return WebBotAuthResult.invalid('The signature must carry tag="web-bot-auth"; this request names another signature use.', null, agent);
+    }
     const createdValue = input.parameter("created");
     if (createdValue === undefined || createdValue === "") {
       return WebBotAuthResult.invalid("The signature has no created parameter.", null, agent);

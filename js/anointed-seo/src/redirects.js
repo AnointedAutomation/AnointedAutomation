@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+
 /** Permanent redirect statuses. */
 export const RedirectStatus = Object.freeze({
   None: 0,
@@ -159,6 +161,40 @@ export class RedirectTable {
       }
     }
     return null;
+  }
+
+  /**
+   * Checks the whole table before it is served: a rule that loops (directly or through other rules) is an error,
+   * and a rule that needs more than one hop is a warning because every extra hop costs a round trip.
+   *
+   * @returns {SeoReport}
+   */
+  validate() {
+    const report = new SeoReport();
+    for (const rule of this.#rules) {
+      const source = rule.isWildcard ? rule.from.slice(0, -1) : rule.from;
+      const result = this.apply(source);
+      if (result.loop) {
+        report.add(
+          new SeoFinding(
+            "redirect.loop",
+            SeoSeverity.Error,
+            `The redirect from ${rule.from} loops: ${result.chain.join(" -> ")}.`,
+            rule.from,
+          ),
+        );
+      } else if (result.chain.length > 1) {
+        report.add(
+          new SeoFinding(
+            "redirect.chain",
+            SeoSeverity.Warning,
+            `The redirect from ${rule.from} needs ${result.chain.length} hops: ${result.chain.join(" -> ")}.`,
+            rule.from,
+          ),
+        );
+      }
+    }
+    return report;
   }
 
   /**

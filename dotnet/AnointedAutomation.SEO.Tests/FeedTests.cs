@@ -102,7 +102,7 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(MerchantFeedBuilder.ToXml(products, "https://shop.example"), Unzip(MerchantFeedBuilder.ToGzippedXml(products, "https://shop.example")));
         }
 
-        /// <summary>A price without a currency is an error and a missing price is a warning.</summary>
+        /// <summary>A price without a currency is an error and a required missing price is an error.</summary>
         [Fact]
         public void ValidatorReportsPriceAndCurrencyProblems()
         {
@@ -116,7 +116,33 @@ namespace AnointedAutomation.SEO.Tests
 
             Assert.False(report.Passed);
             Assert.Contains(report.Findings, finding => finding.Code == "feed.currency.missing" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.price.missing" && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.price.missing" && finding.Severity == SeoSeverity.Error);
+        }
+
+        /// <summary>An unset availability is an error; the default is InStock.</summary>
+        [Fact]
+        public void ValidatorRequiresAvailability()
+        {
+            FeedProduct product = new FeedProduct("sku-5", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/5", "https://shop.example/5.png")
+            {
+                priceAmount = 10m,
+                Currency = "USD",
+                availability = ProductAvailability.None
+            };
+
+            SeoReport report = FeedValidator.Validate(new FeedProduct[] { product });
+
+            Assert.False(report.Passed);
+            Assert.Contains(report.Findings, finding => finding.Code == "feed.availability.missing" && finding.Severity == SeoSeverity.Error);
+        }
+
+        /// <summary>Gzipped TSV round-trips to the plain document.</summary>
+        [Fact]
+        public void GzippedTsvRoundTrips()
+        {
+            IReadOnlyList<FeedProduct> products = Catalog();
+
+            Assert.Equal(AcpFeedBuilder.ToTsv(products), Unzip(AcpFeedBuilder.ToGzippedTsv(products)));
         }
 
         /// <summary>Duplicate variant ids and relative links are errors.</summary>

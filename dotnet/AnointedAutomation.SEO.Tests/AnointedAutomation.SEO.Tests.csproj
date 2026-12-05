@@ -26,4 +26,8 @@
     <ProjectReference Include="..\AnointedAutomation.SEO\AnointedAutomation.SEO.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="TestData\sitemap-0.9.xsd" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

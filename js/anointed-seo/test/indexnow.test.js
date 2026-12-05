@@ -3,9 +3,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  BING_ENDPOINT,
+  createIndexNowKeyHandler,
+  createIndexNowKeyWebHandler,
   createKey,
   DEFAULT_ENDPOINT,
+  handleIndexNowKey,
   IndexNowClient,
+  INDEXNOW_ENGINES,
   IndexNowOptions,
   IndexNowStatus,
   isValidKey,
@@ -13,6 +18,7 @@ import {
   mapStatus,
   MAX_URLS_PER_CALL,
   resolveHost,
+  YANDEX_ENDPOINT,
 } from "../src/indexnow.js";
 
 const KEY = "0123456789abcdef0123456789abcdef";
@@ -123,6 +129,58 @@ test("rejects relative URLs without a request and skips an empty list", async ()
   assert.equal(calls.length, 0);
   assert.equal(empty.accepted, false);
   assert.equal(empty.batches.length, 0);
+});
+
+test("submits to IndexNow, Bing and Yandex in one call", async () => {
+  const { calls, fetchImpl } = recorder(202);
+  const client = new IndexNowClient(new IndexNowOptions({ key: KEY }), fetchImpl);
+
+  const answers = await client.submitToEngines(["https://shop.example/one"]);
+
+  assert.equal(answers.length, 3);
+  assert.deepEqual(calls.map((call) => call.url), [DEFAULT_ENDPOINT, BING_ENDPOINT, YANDEX_ENDPOINT]);
+  assert.deepEqual(answers.map((answer) => answer.engine), ["indexnow", "bing", "yandex"]);
+  assert.ok(answers.every((answer) => answer.accepted));
+  assert.equal(INDEXNOW_ENGINES.length, 3);
+});
+
+test("a fetch runtime can serve the key file", async () => {
+  const request = new Request(`https://shop.example/${KEY}.txt`);
+  const response = handleIndexNowKey(request, KEY);
+
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/plain/);
+  assert.equal(await response.text(), `${KEY}\n`);
+  assert.equal(handleIndexNowKey(new Request("https://shop.example/pricing"), KEY), null);
+
+  const handler = createIndexNowKeyWebHandler({ key: KEY });
+  assert.equal(await handler(request).text(), `${KEY}\n`);
+});
+
+test("express middleware serves the key file and calls next elsewhere", () => {
+  const handler = createIndexNowKeyHandler({ key: KEY });
+  const headers = {};
+  const sent = [];
+  let nextCalls = 0;
+  const response = {
+    setHeader(name, value) {
+      headers[name.toLowerCase()] = value;
+    },
+    send(value) {
+      sent.push(value);
+    },
+  };
+
+  handler({ path: `/${KEY}.txt` }, response, () => {
+    nextCalls += 1;
+  });
+  handler({ path: "/pricing" }, response, () => {
+    nextCalls += 1;
+  });
+
+  assert.deepEqual(sent, [`${KEY}\n`]);
+  assert.equal(headers["content-type"], "text/plain; charset=utf-8");
+  assert.equal(nextCalls, 1);
 });
 
 test("key file, key generation and validation follow the protocol", () => {

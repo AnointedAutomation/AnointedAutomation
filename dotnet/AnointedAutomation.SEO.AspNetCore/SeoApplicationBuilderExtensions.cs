@@ -28,6 +28,24 @@ namespace AnointedAutomation.SEO.AspNetCore
         }
 
         /// <summary>
+        /// Serves the IndexNow key file at <c>/{key}.txt</c>, so an engine can verify a submission's key. Register it
+        /// before the endpoints that serve pages.
+        /// </summary>
+        /// <param name="app">The application pipeline.</param>
+        /// <param name="key">The IndexNow key (8 to 128 letters, digits or dashes).</param>
+        /// <returns>The same pipeline, so calls can be chained.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="key"/> is not a valid key.</exception>
+        public static IApplicationBuilder UseIndexNowKey(this IApplicationBuilder app, string key)
+        {
+            if (app is null)
+            {
+                throw new ArgumentNullException(nameof(app));
+            }
+            return app.UseMiddleware<IndexNowKeyMiddleware>(key);
+        }
+
+        /// <summary>
         /// Adds Markdown content negotiation: <c>Accept: text/markdown</c> and <c>.md</c> URLs get a clean Markdown
         /// version of the page, with <c>Vary: Accept</c>. Register it before the endpoints that render pages.
         /// </summary>

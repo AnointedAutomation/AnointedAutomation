@@ -159,6 +159,57 @@ namespace AnointedAutomation.SEO.IndexNow
             return new IndexNowResult(results);
         }
 
+        /// <summary>
+        /// Submits the same URLs to several engines in one call (api.indexnow.org, Bing and Yandex by default). Each
+        /// engine gets its own batches and its own typed result; a failure at one engine never stops the others.
+        /// </summary>
+        /// <param name="urls">The changed URLs.</param>
+        /// <param name="engines">The engines; null uses <see cref="IndexNowOptions.DefaultEngines"/>.</param>
+        /// <param name="cancellationToken">Cancels the submission.</param>
+        /// <returns>One answer per engine.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="urls"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="engines"/> is empty or names no absolute endpoint.</exception>
+        public async Task<IReadOnlyList<IndexNowEngineResult>> SubmitToEnginesAsync(
+            IEnumerable<string> urls,
+            IEnumerable<KeyValuePair<string, string>>? engines = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (urls is null)
+            {
+                throw new ArgumentNullException(nameof(urls));
+            }
+            List<KeyValuePair<string, string>> list = engines is null
+                ? new List<KeyValuePair<string, string>>(IndexNowOptions.DefaultEngines)
+                : new List<KeyValuePair<string, string>>(engines);
+            if (list.Count == 0)
+            {
+                throw new ArgumentException("A multi-engine submission needs at least one engine.", nameof(engines));
+            }
+
+            List<string> pending = new List<string>(urls);
+            List<IndexNowEngineResult> answers = new List<IndexNowEngineResult>(list.Count);
+            for (int i = 0; i < list.Count; i++)
+            {
+                KeyValuePair<string, string> engine = list[i];
+                if (string.IsNullOrWhiteSpace(engine.Key)
+                    || !Uri.TryCreate(engine.Value, UriKind.Absolute, out Uri? endpoint)
+                    || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
+                {
+                    throw new ArgumentException("An engine needs a name and an absolute http or https endpoint.", nameof(engines));
+                }
+                IndexNowOptions options = new IndexNowOptions
+                {
+                    Key = _options.Key,
+                    KeyLocation = _options.KeyLocation,
+                    Host = _options.Host,
+                    Endpoint = engine.Value
+                };
+                IndexNowClient client = new IndexNowClient(options, _client, ownsClient: false);
+                answers.Add(new IndexNowEngineResult(engine.Key, engine.Value, await client.SubmitAsync(pending, cancellationToken).ConfigureAwait(false)));
+            }
+            return answers;
+        }
+
         private async Task<IndexNowBatchResult> SubmitBatchAsync(List<string> urls, CancellationToken cancellationToken)
         {
             string payload;

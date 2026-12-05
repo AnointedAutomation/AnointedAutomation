@@ -64,7 +64,7 @@
       "id": "AnointedAutomation.SEO",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit.",
+      "description": "Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md",
@@ -99,9 +99,14 @@
         "MarkdownNegotiation",
         "AcpFeedBuilder",
         "MerchantFeedBuilder",
-        "SeoAudit"
+        "SeoAudit",
+        "SitemapAgentResources",
+        "SitemapSet",
+        "SitemapIndex",
+        "IndexNowEngineResult",
+        "IndexNowKey"
       ],
-      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
+      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
     },
     {
       "id": "AnointedAutomation.SEO.AspNetCore",
@@ -127,9 +132,10 @@
         "SeoRedirectOptions",
         "MarkdownNegotiationMiddleware",
         "MarkdownNegotiationOptions",
-        "SeoApplicationBuilderExtensions"
+        "SeoApplicationBuilderExtensions",
+        "IndexNowKeyMiddleware"
       ],
-      "notes": "UseSeoRedirects and UseMarkdownNegotiation register the middleware; the zero-dependency engines stay in AnointedAutomation.SEO."
+      "notes": "UseSeoRedirects, UseMarkdownNegotiation and UseIndexNowKey register the middleware; the zero-dependency engines stay in AnointedAutomation.SEO."
     },
     {
       "id": "AnointedAutomation.SEO.Cli",
@@ -208,9 +214,9 @@
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
-      "version": "4.0.1",
+      "version": "4.1.0",
       "targetFramework": "net10.0",
-      "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.",
+      "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup, plus Web Bot Auth verification for signed agent requests.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.APIMiddlewares",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.APIMiddlewares/README.md",

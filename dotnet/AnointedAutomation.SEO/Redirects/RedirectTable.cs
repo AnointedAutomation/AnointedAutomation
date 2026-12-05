@@ -194,6 +194,39 @@ namespace AnointedAutomation.SEO.Redirects
         }
 
         /// <summary>
+        /// Checks the whole table before it is served: a rule that loops (directly or through other rules) is an error,
+        /// and a rule that needs more than one hop is a warning because every extra hop costs a round trip.
+        /// </summary>
+        /// <returns>The findings as a report.</returns>
+        public SeoReport Validate()
+        {
+            SeoReport report = new SeoReport();
+            for (int i = 0; i < _rules.Count; i++)
+            {
+                RedirectRule rule = _rules[i];
+                string source = rule.IsWildcard ? rule.From.Substring(0, rule.From.Length - 1) : rule.From;
+                RedirectResult result = Apply(source.Length == 0 ? "/" : source);
+                if (result.loop)
+                {
+                    report.Add(new SeoFinding(
+                        "redirect.loop",
+                        SeoSeverity.Error,
+                        "The redirect from " + rule.From + " loops: " + string.Join(" -> ", result.Chain) + ".",
+                        rule.From));
+                }
+                else if (result.Chain.Count > 1)
+                {
+                    report.Add(new SeoFinding(
+                        "redirect.chain",
+                        SeoSeverity.Warning,
+                        "The redirect from " + rule.From + " needs " + result.Chain.Count + " hops: " + string.Join(" -> ", result.Chain) + ".",
+                        rule.From));
+                }
+            }
+            return report;
+        }
+
+        /// <summary>
         /// Applies the table to a path, following chains and stopping at a loop or <see cref="MaxHops"/>.
         /// </summary>
         /// <param name="path">The requested path, with an optional query string.</param>

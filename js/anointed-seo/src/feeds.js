@@ -129,7 +129,7 @@ export function validateFeed(products) {
         report.add(new SeoFinding("feed.currency.missing", SeoSeverity.Error, "A price needs an ISO 4217 currency.", page));
       }
     } else {
-      report.add(new SeoFinding("feed.price.missing", SeoSeverity.Warning, "No price is set; agents cannot compare the offer.", page));
+      report.add(new SeoFinding("feed.price.missing", SeoSeverity.Error, "A price is required; agents cannot compare the offer without one.", page));
     }
 
     if (typeof product.salePriceAmount === "number") {
@@ -147,7 +147,7 @@ export function validateFeed(products) {
       report.add(new SeoFinding("feed.gtin.invalid", SeoSeverity.Error, "GTIN must be 8, 12, 13 or 14 digits.", page));
     }
     if (!AVAILABILITIES.has(product.availability)) {
-      report.add(new SeoFinding("feed.availability.missing", SeoSeverity.Warning, "Availability is not set.", page));
+      report.add(new SeoFinding("feed.availability.missing", SeoSeverity.Error, "Availability is required for both the ACP and Google Merchant feeds.", page));
     }
     if (!CONDITIONS.has(product.condition)) {
       report.add(new SeoFinding("feed.condition.missing", SeoSeverity.Info, "Condition is not set; the feed says new by default.", page));

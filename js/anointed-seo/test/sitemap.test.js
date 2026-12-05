@@ -8,6 +8,7 @@ import {
   ChangeFrequency,
   escapeXml,
   isoDate,
+  SitemapAgentResources,
   SitemapAlternate,
   SitemapBuilder,
   SitemapImage,
@@ -143,6 +144,79 @@ test("an empty sitemap renders one document with a warning", () => {
   assert.equal(documents.length, 1);
   assert.ok(documents[0].includes("<urlset"));
   assert.ok(report.findings.some((finding) => finding.code === "sitemap.empty" && finding.severity === SeoSeverity.Warning));
+});
+
+test("every enabled agent resource is listed automatically", () => {
+  const resources = new SitemapAgentResources("https://shop.example");
+  resources.markdownPages.push("/pricing");
+  resources.feeds.push("https://cdn.example/products.jsonl");
+  resources.mcpUrl = "https://shop.example/mcp";
+  resources.apiDocsUrl = "https://shop.example/docs/api";
+  resources.lastModified = new Date("2026-12-05T09:30:00Z");
+
+  const builder = new SitemapBuilder();
+  builder.add(new SitemapUrl("https://shop.example/"));
+  builder.addAgentResources(resources);
+  const [xml] = builder.build();
+
+  assert.ok(xml.includes("<loc>https://shop.example/llms.txt</loc>"));
+  assert.ok(xml.includes("<loc>https://shop.example/llms-full.txt</loc>"));
+  assert.ok(xml.includes("<loc>https://shop.example/llms.json</loc>"));
+  assert.ok(xml.includes("<loc>https://shop.example/pricing.md</loc>"));
+  assert.ok(xml.includes("<loc>https://cdn.example/products.jsonl</loc>"));
+  assert.ok(xml.includes("<loc>https://shop.example/mcp</loc>"));
+  assert.ok(xml.includes("<loc>https://shop.example/docs/api</loc>"));
+  assert.ok(xml.includes("<lastmod>2026-12-05T09:30:00Z</lastmod>"));
+});
+
+test("a split set builds its index automatically and one document needs none", () => {
+  const builder = new SitemapBuilder({ maxUrlsPerSitemap: 2 });
+  for (let index = 0; index < 3; index += 1) {
+    builder.add(new SitemapUrl(`https://shop.example/page-${index}`));
+  }
+
+  const set = builder.buildSite((index) => `https://shop.example/sitemap-${index + 1}.xml`, new Date("2026-12-05T09:30:00Z"));
+
+  assert.equal(set.documents.length, 2);
+  assert.ok(set.index.includes("<loc>https://shop.example/sitemap-1.xml</loc>"));
+  assert.ok(set.index.includes("<loc>https://shop.example/sitemap-2.xml</loc>"));
+
+  const single = new SitemapBuilder();
+  single.add(new SitemapUrl("https://shop.example/one"));
+  const one = single.buildSite((index) => `https://shop.example/sitemap-${index + 1}.xml`);
+  assert.equal(one.documents.length, 1);
+  assert.equal(one.index, null);
+});
+
+test("a news sitemap enforces 1,000 URLs and the 48-hour window", () => {
+  const now = new Date("2026-12-05T09:30:00Z");
+  const builder = new SitemapBuilder({ maxUrlsPerSitemap: 50000 });
+  for (let index = 0; index < 1001; index += 1) {
+    const url = new SitemapUrl(`https://news.example/story-${index}`);
+    url.news = new SitemapNews("Anointed News", "en", new Date(now.getTime() - 60 * 60 * 1000), `Story ${index}`);
+    builder.add(url);
+  }
+  const stale = new SitemapUrl("https://news.example/old");
+  stale.news = new SitemapNews("Anointed News", "en", new Date(now.getTime() - 49 * 60 * 60 * 1000), "Old story");
+  builder.add(stale);
+
+  const report = builder.validate(now);
+
+  assert.ok(report.findings.some((finding) => finding.code === "sitemap.news.tooMany" && finding.severity === "error"));
+  assert.ok(report.findings.some((finding) => finding.code === "sitemap.news.stale" && finding.severity === "warning"));
+});
+
+test("splits at the real 50,000 URL limit", () => {
+  const builder = new SitemapBuilder();
+  for (let index = 0; index < 50001; index += 1) {
+    builder.add(new SitemapUrl(`https://shop.example/page-${index}`));
+  }
+
+  const documents = builder.build();
+
+  assert.equal(documents.length, 2);
+  assert.equal((documents[0].match(/<url>/g) || []).length, 50000);
+  assert.equal((documents[1].match(/<url>/g) || []).length, 1);
 });
 
 test("builds a sitemap index and rejects a relative location", () => {

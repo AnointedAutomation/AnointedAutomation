@@ -153,10 +153,10 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <summary>Creates an aggregate rating.</summary>
         /// <param name="ratingValue">The average rating, between <paramref name="worstRating"/> and <paramref name="bestRating"/>.</param>
         /// <param name="ratingCount">How many ratings the average covers; must be at least 1.</param>
-        /// <param name="bestRating">The top of the scale. Defaults to 5.</param>
-        /// <param name="worstRating">The bottom of the scale. Defaults to 1.</param>
+        /// <param name="bestRating">The top of the scale. Required; there is no default.</param>
+        /// <param name="worstRating">The bottom of the scale. Required; there is no default.</param>
         /// <exception cref="ArgumentOutOfRangeException">The count is below 1 or the scale is inverted.</exception>
-        public JsonLdAggregateRating(double ratingValue, int ratingCount, double bestRating = 5, double worstRating = 1)
+        public JsonLdAggregateRating(double ratingValue, int ratingCount, double bestRating, double worstRating)
         {
             if (ratingCount < 1)
             {

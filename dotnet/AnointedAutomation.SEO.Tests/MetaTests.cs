@@ -1,6 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using AnointedAutomation.SEO;
 using AnointedAutomation.SEO.Meta;
 using Xunit;
@@ -186,6 +190,36 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
+        public async Task CheckUrlReportsTheHttpStatusAndXRibotsTag()
+        {
+            using HttpClient client = new HttpClient(new UrlHandler(HttpStatusCode.NotFound, "noindex, nofollow", Document("")));
+
+            SeoReport report = await MetaChecker.CheckUrlAsync("https://example.com/missing", client);
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.http.status" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.xrobots.noindex");
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.xrobots.nofollow");
+        }
+
+        [Fact]
+        public void DuplicateDescriptionsAndShortsAreReported()
+        {
+            string shared = "A description shared by two pages that is long enough to be useful in a search result.";
+            List<MetaPage> pages = new List<MetaPage>
+            {
+                new MetaPage("https://example.com/one", Document("<title>A page title that is long enough</title><meta name=\"description\" content=\"" + shared + "\" />")),
+                new MetaPage("https://example.com/two", Document("<title>Another page title that is long enough</title><meta name=\"description\" content=\"" + shared + "\" />"))
+            };
+
+            SeoReport report = new MetaChecker().CheckPages(pages);
+            SeoReport shortReport = new MetaChecker().Check(Document("<title>A page title that is long enough</title><meta name=\"description\" content=\"Too short.\" />"), "https://example.com/one");
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.description.duplicate");
+            Assert.Contains(shortReport.Findings, finding => finding.Code == "meta.description.short");
+            Assert.Contains(shortReport.Findings, finding => finding.Code == "meta.twitter.missing");
+        }
+
+        [Fact]
         public void InvalidHreflangIsReported()
         {
             string head = "<title>A page title that is long enough</title>"
@@ -193,6 +227,30 @@ namespace AnointedAutomation.SEO.Tests
             SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/en");
 
             Assert.Contains(report.Findings, finding => finding.Code == "meta.hreflang.invalid");
+        }
+
+        private sealed class UrlHandler : HttpMessageHandler
+        {
+            private readonly HttpStatusCode _status;
+            private readonly string _xRobots;
+            private readonly string _body;
+
+            public UrlHandler(HttpStatusCode status, string xRobots, string body)
+            {
+                _status = status;
+                _xRobots = xRobots;
+                _body = body;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                HttpResponseMessage response = new HttpResponseMessage(_status)
+                {
+                    Content = new StringContent(_body)
+                };
+                response.Headers.TryAddWithoutValidation("X-Robots-Tag", _xRobots);
+                return Task.FromResult(response);
+            }
         }
     }
 }

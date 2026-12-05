@@ -51,6 +51,20 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <summary>The public endpoint every search engine behind IndexNow shares.</summary>
         public const string DefaultEndpoint = "https://api.indexnow.org/indexnow";
 
+        /// <summary>Bing's own IndexNow endpoint.</summary>
+        public const string BingEndpoint = "https://www.bing.com/indexnow";
+
+        /// <summary>Yandex's own IndexNow endpoint.</summary>
+        public const string YandexEndpoint = "https://yandex.com/indexnow";
+
+        /// <summary>The three built-in engines, so one call can notify all of them.</summary>
+        public static readonly IReadOnlyList<KeyValuePair<string, string>> DefaultEngines = new KeyValuePair<string, string>[]
+        {
+            new KeyValuePair<string, string>("indexnow", DefaultEndpoint),
+            new KeyValuePair<string, string>("bing", BingEndpoint),
+            new KeyValuePair<string, string>("yandex", YandexEndpoint)
+        };
+
         /// <summary>The protocol maximum of URLs in one submission.</summary>
         public const int MaxUrlsPerCall = 10000;
 
@@ -102,6 +116,33 @@ namespace AnointedAutomation.SEO.IndexNow
                 && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
+    }
+
+    /// <summary>One engine's answer in a multi-engine submission.</summary>
+    public sealed class IndexNowEngineResult
+    {
+        /// <summary>Creates an engine answer.</summary>
+        /// <param name="engine">The engine name (indexnow, bing or yandex).</param>
+        /// <param name="endpoint">The endpoint that was called.</param>
+        /// <param name="result">The engine's batch answers.</param>
+        public IndexNowEngineResult(string engine, string endpoint, IndexNowResult result)
+        {
+            this.engine = engine;
+            this.endpoint = endpoint;
+            Result = result;
+        }
+
+        /// <summary>The engine name (indexnow, bing or yandex).</summary>
+        public string engine { get; }
+
+        /// <summary>The endpoint that was called.</summary>
+        public string endpoint { get; }
+
+        /// <summary>The engine's batch answers.</summary>
+        public IndexNowResult Result { get; }
+
+        /// <summary>True when every batch was accepted.</summary>
+        public bool Accepted { get { return Result.Accepted; } }
     }
 
     /// <summary>The answer to one batch of at most <see cref="IndexNowOptions.MaxUrlsPerCall"/> URLs.</summary>

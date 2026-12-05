@@ -47,11 +47,15 @@ function signRequest({
   components = ["@authority", "@target-uri", "signature-agent"],
   agent = AGENT,
   algorithm = "ecdsa-p256-sha256",
+  tag = "web-bot-auth",
 } = {}) {
   const inner = `(${components.map((component) => `"${component}"`).join(" ")})`;
   let params = `;created=${created};keyid="${kid}"`;
   if (algorithm) {
     params += `;alg="${algorithm}"`;
+  }
+  if (tag) {
+    params += `;tag="${tag}"`;
   }
   if (nonce) {
     params += `;nonce="${nonce}"`;
@@ -96,6 +100,24 @@ test("a signature without @authority coverage is rejected", async () => {
   const result = await verifier.verify(signed);
   assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
   assert.match(result.reason, /@authority/);
+});
+
+test("a signature without @target-uri coverage is rejected", async () => {
+  const { privateKey, jwk } = ecKey();
+  const signed = signRequest({ privateKey, components: ["@authority", "signature-agent"] });
+  const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
+  const result = await verifier.verify(signed);
+  assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
+  assert.match(result.reason, /@target-uri/);
+});
+
+test("a signature without the web-bot-auth tag is rejected", async () => {
+  const { privateKey, jwk } = ecKey();
+  const signed = signRequest({ privateKey, tag: null });
+  const verifier = new WebBotAuthVerifier({ directoryClient: directory(jwk) });
+  const result = await verifier.verify(signed);
+  assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
+  assert.match(result.reason, /web-bot-auth/);
 });
 
 test("a stale signature is rejected", async () => {

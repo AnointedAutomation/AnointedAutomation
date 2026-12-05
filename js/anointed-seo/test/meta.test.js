@@ -2,7 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MetaChecker, MetaHead, metaReportToJson } from "../src/meta.js";
+import { checkMetaUrl, MetaChecker, MetaHead, metaReportToJson } from "../src/meta.js";
 
 function document(head) {
   return `<!doctype html><html lang="en"><head>${head}</head><body></body></html>`;
@@ -134,6 +134,40 @@ test("the JSON report carries codes and severity", () => {
   assert.ok(json.includes('"code":"meta.title.missing"'));
   assert.ok(json.includes('"severity":"error"'));
   assert.ok(json.includes('"passed":false'));
+});
+
+test("checkMetaUrl reports the HTTP status and X-Robots-Tag", async () => {
+  const fetchImpl = async () => ({
+    ok: false,
+    status: 404,
+    statusText: "Not Found",
+    headers: { get: (name) => (name.toLowerCase() === "x-robots-tag" ? "noindex, nofollow" : null) },
+    text: async () => document(""),
+  });
+
+  const report = await checkMetaUrl("https://example.com/missing", fetchImpl);
+
+  assert.ok(codes(report).includes("meta.http.status"));
+  assert.ok(codes(report).includes("meta.xrobots.noindex"));
+  assert.ok(codes(report).includes("meta.xrobots.nofollow"));
+});
+
+test("duplicate descriptions, short descriptions and a missing Twitter card are reported", () => {
+  const shared = "A description shared by two pages that is long enough to be useful in a search result.";
+  const pages = [
+    { url: "https://example.com/one", html: document(`<title>A page title that is long enough</title><meta name="description" content="${shared}" />`) },
+    { url: "https://example.com/two", html: document(`<title>Another page title that is long enough</title><meta name="description" content="${shared}" />`) },
+  ];
+
+  const report = new MetaChecker().checkPages(pages);
+  const shortReport = new MetaChecker().check(
+    document('<title>A page title that is long enough</title><meta name="description" content="Too short." />'),
+    "https://example.com/one",
+  );
+
+  assert.ok(codes(report).includes("meta.description.duplicate"));
+  assert.ok(codes(shortReport).includes("meta.description.short"));
+  assert.ok(codes(shortReport).includes("meta.twitter.missing"));
 });
 
 test("an invalid hreflang is reported", () => {

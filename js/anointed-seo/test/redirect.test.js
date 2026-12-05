@@ -110,6 +110,20 @@ test("the engine resolves against the origin", () => {
   assert.equal(engine.evaluate("/old").location, "https://example.com/new");
 });
 
+test("validate finds loops and chains across the whole table", () => {
+  const table = new RedirectTable().add("/a", "/b").add("/b", "/c").add("/x", "/y").add("/y", "/x");
+
+  const report = table.validate();
+
+  assert.equal(report.passed, false);
+  assert.ok(report.findings.some((finding) => finding.code === "redirect.chain" && finding.severity === "warning"));
+  assert.ok(report.findings.some((finding) => finding.code === "redirect.loop" && finding.severity === "error"));
+});
+
+test("canonicalizeUrl can lowercase the path", () => {
+  assert.equal(canonicalizeUrl("https://Example.com/Shop/Shoe", { lowercasePath: true }), "https://example.com/shop/shoe");
+});
+
 test("the Express handler redirects a matched path", () => {
   const redirects = [];
   let nextCalled = false;

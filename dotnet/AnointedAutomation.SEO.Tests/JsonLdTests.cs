@@ -121,10 +121,10 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public void AggregateRatingRequiresACountAndAValidScale()
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => new JsonLdAggregateRating(4.5, 0));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new JsonLdAggregateRating(4.5, 0, 5, 1));
             Assert.Throws<ArgumentOutOfRangeException>(() => new JsonLdAggregateRating(4.5, 2, 1, 5));
 
-            SeoReport report = new JsonLdAggregateRating(9, 3).Validate();
+            SeoReport report = new JsonLdAggregateRating(9, 3, 5, 1).Validate();
             Assert.Contains(report.Findings, finding => finding.Code == "jsonld.rating.value.outOfRange");
         }
 

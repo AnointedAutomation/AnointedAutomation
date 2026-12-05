@@ -390,7 +390,8 @@ export function metaReportToJson(report) {
 }
 
 /**
- * Fetches a URL and checks the response markup. The fetch function is injected so tests never need the network.
+ * Fetches a URL and checks the response markup, the HTTP status and the X-Robots-Tag header. The fetch function is
+ * injected so tests never need the network.
  * @param {string} url
  * @param {typeof fetch} [fetchImpl]
  * @param {Partial<typeof META_DEFAULTS>} [options]
@@ -408,7 +409,29 @@ export async function checkMetaUrl(url, fetchImpl = globalThis.fetch, options) {
     throw new TypeError("The fetch implementation must return a Response.");
   }
   const html = await response.text();
-  return new MetaChecker(options).check(html, url);
+  const report = new MetaChecker(options).check(html, url);
+  if (!response.ok) {
+    report.add(
+      new SeoFinding(
+        "meta.http.status",
+        SeoSeverity.Error,
+        `The page answered ${response.status}${response.statusText ? ` ${response.statusText}` : ""}.`,
+        url,
+      ),
+    );
+  }
+  const xRobots = response.headers && typeof response.headers.get === "function" ? response.headers.get("x-robots-tag") : null;
+  if (xRobots) {
+    const value = String(xRobots);
+    const none = /(^|[,\s])none([,\s]|$)/i.test(value);
+    if (none || /noindex/i.test(value)) {
+      report.add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", url));
+    }
+    if (none || /nofollow/i.test(value)) {
+      report.add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", url));
+    }
+  }
+  return report;
 }
 
 function parseAttributes(text) {

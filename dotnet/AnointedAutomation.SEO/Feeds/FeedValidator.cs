@@ -66,7 +66,7 @@ namespace AnointedAutomation.SEO.Feeds
                 }
                 else
                 {
-                    report.Add(new SeoFinding("feed.price.missing", SeoSeverity.Warning, "No price is set; agents cannot compare the offer.", page));
+                    report.Add(new SeoFinding("feed.price.missing", SeoSeverity.Error, "A price is required; agents cannot compare the offer without one.", page));
                 }
 
                 if (product.salePriceAmount.HasValue)
@@ -93,7 +93,7 @@ namespace AnointedAutomation.SEO.Feeds
 
                 if (product.availability == ProductAvailability.None)
                 {
-                    report.Add(new SeoFinding("feed.availability.missing", SeoSeverity.Warning, "Availability is not set.", page));
+                    report.Add(new SeoFinding("feed.availability.missing", SeoSeverity.Error, "Availability is required for both the ACP and Google Merchant feeds.", page));
                 }
 
                 if (product.condition == ProductCondition.None)

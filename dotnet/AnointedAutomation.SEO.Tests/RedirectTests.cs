@@ -175,6 +175,30 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         [Fact]
+        public void ValidateFindsLoopsAndChainsAcrossTheWholeTable()
+        {
+            RedirectTable table = new RedirectTable()
+                .Add("/a", "/b")
+                .Add("/b", "/c")
+                .Add("/x", "/y")
+                .Add("/y", "/x");
+
+            SeoReport report = table.Validate();
+
+            Assert.False(report.Passed);
+            Assert.Contains(report.Findings, finding => finding.Code == "redirect.chain" && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(report.Findings, finding => finding.Code == "redirect.loop" && finding.Severity == SeoSeverity.Error);
+        }
+
+        [Fact]
+        public void CanonicalUrlCanLowercaseThePath()
+        {
+            CanonicalOptions options = new CanonicalOptions { lowercasePath = true };
+
+            Assert.Equal("https://example.com/shop/shoe", CanonicalUrl.Normalize("https://Example.com/Shop/Shoe", options));
+        }
+
+        [Fact]
         public void CanonicalPathIsNotFlagged()
         {
             bool nonCanonical = RedirectEngine.IsNonCanonical("/x?a=1", out string canonical);

@@ -61,6 +61,23 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
+        /// <summary>One call submits to IndexNow, Bing and Yandex and keeps each engine's answer.</summary>
+        [Fact]
+        public async Task SubmitToEnginesNotifiesEveryBuiltInEngine()
+        {
+            RequestRecord? record = null;
+            using (HttpClient client = new HttpClient(Handler.For(202, ref record)))
+            {
+                IndexNowClient indexNow = new IndexNowClient(Options(), client);
+                IReadOnlyList<IndexNowEngineResult> answers = await indexNow.SubmitToEnginesAsync(new string[] { "https://shop.example/one" });
+
+                Assert.Equal(3, answers.Count);
+                Assert.Equal(new string[] { "indexnow", "bing", "yandex" }, new string[] { answers[0].engine, answers[1].engine, answers[2].engine });
+                Assert.Equal(new string[] { IndexNowOptions.DefaultEndpoint, IndexNowOptions.BingEndpoint, IndexNowOptions.YandexEndpoint }, record!.Uris.ToArray());
+                Assert.All(answers, answer => Assert.True(answer.Accepted));
+            }
+        }
+
         /// <summary>A 429 answer is typed and never thrown, and the key location and host override are sent.</summary>
         [Fact]
         public async Task SubmitMapsA429AndSendsTheKeyLocation()
@@ -202,6 +219,7 @@ namespace AnointedAutomation.SEO.Tests
         private sealed class RequestRecord
         {
             public int Requests;
+            public List<string> Uris = new List<string>();
             public string? Method;
             public string? RequestUri;
             public string? ContentType;
@@ -224,6 +242,10 @@ namespace AnointedAutomation.SEO.Tests
                 _record.Requests++;
                 _record.Method = request.Method.Method;
                 _record.RequestUri = request.RequestUri == null ? null : request.RequestUri.ToString();
+                if (_record.RequestUri != null)
+                {
+                    _record.Uris.Add(_record.RequestUri);
+                }
                 _record.ContentType = request.Content == null || request.Content.Headers.ContentType == null
                     ? null
                     : request.Content.Headers.ContentType.ToString();

@@ -2,7 +2,8 @@
 
 Jesus is King ✝️
 
-Agent and search readiness for Node 18+, Deno and edge runtimes, with no runtime dependencies. Every checker reports
+Agent and search readiness for Node 20+, with no runtime dependencies. The gzip helpers use Node's `node:zlib`; every
+other API is runtime-neutral. Every checker reports
 through the same machine readable result (`SeoFinding` / `SeoReport`), so one report can carry sitemap, robots, llms,
 structured data and meta findings together and be scored once.
 
@@ -12,8 +13,8 @@ MIT licensed. On npm: `npm install @anointedautomation/anointed-seo`.
 
 | Area | Exports | Issue |
 |---|---|---|
-| XML sitemaps (images, video, news, hreflang, index splitting) | `Sitemap`, `SitemapUrl`, `SitemapImage`, `SitemapVideo`, `SitemapNews`, `SitemapAlternate` | #692 |
-| IndexNow submissions and key files | `createIndexNowClient`, `IndexNowResult`, `IndexNowStatus` | #693 |
+| XML sitemaps (images, video, news, hreflang, index splitting, agent resources) | `SitemapBuilder`, `SitemapUrl`, `SitemapImage`, `SitemapVideo`, `SitemapNews`, `SitemapAlternate`, `SitemapAgentResources` | #692 |
+| IndexNow submissions and key files | `IndexNowClient`, `IndexNowResult`, `IndexNowStatus`, `INDEXNOW_ENGINES`, `createIndexNowKeyHandler`, `createIndexNowKeyWebHandler` | #693 |
 | schema.org JSON-LD | `JsonLdProduct`, `JsonLdOrganization`, `JsonLdWebSite`, `JsonLdBreadcrumbList`, `JsonLdFaqPage`, `JsonLdArticle`, `JsonLdLocalBusiness` | #694 |
 | Meta and head tag checking | `checkMeta`, `checkMetaPages`, `MetaHead` | #695 |
 | Redirect maps and canonical rules | `RedirectTable`, `RedirectEngine`, `canonicalizeUrl` | #696 |
@@ -51,6 +52,31 @@ app.use(createExpressHandler({ htmlFor: async (path) => renderPage(path) }));
 
 A request that sends `Accept: text/markdown` (or asks for the `.md` URL) gets the clean Markdown version and
 `Vary: Accept`.
+
+## Sitemaps and agent resources
+
+```js
+import { SitemapAgentResources, SitemapBuilder } from "@anointedautomation/anointed-seo";
+
+const sitemap = new SitemapBuilder();
+const agents = new SitemapAgentResources("https://example.com");
+agents.markdownPages.push("/pricing");
+agents.feeds.push("/openai.json");
+agents.mcpUrl = "https://example.com/mcp";
+sitemap.addAgentResources(agents);
+
+const set = sitemap.buildSite((i) => `https://example.com/sitemap-${i + 1}.xml`);
+// set.documents, set.locations and set.index (null for one document)
+```
+
+Every enabled agent-facing resource is listed automatically: `llms.txt`, `llms-full.txt`, `llms.json`, Markdown page
+versions, product feeds, and the MCP/API docs URLs. The news extension is validated against its 1,000-URL and 48-hour
+limits.
+
+## IndexNow
+
+`INDEXNOW_ENGINES` holds api.indexnow.org, Bing and Yandex; `client.submitToEngines(urls)` notifies all three in one
+call. Serve the key file with `createIndexNowKeyWebHandler` (fetch/Next) or `createIndexNowKeyHandler` (Express).
 
 ## Audit CLI
 

@@ -97,10 +97,11 @@ test("offers reject missing price and currency, and validate their values", () =
 });
 
 test("aggregate ratings need a count and an ordered scale", () => {
-  assert.throws(() => new JsonLdAggregateRating(4.5, 0), RangeError);
+  assert.throws(() => new JsonLdAggregateRating(4.5, 0, { bestRating: 5, worstRating: 1 }), RangeError);
+  assert.throws(() => new JsonLdAggregateRating(4.5, 2), TypeError);
   assert.throws(() => new JsonLdAggregateRating(4.5, 2, { bestRating: 1, worstRating: 5 }), RangeError);
 
-  const report = new JsonLdAggregateRating(9, 3).validate();
+  const report = new JsonLdAggregateRating(9, 3, { bestRating: 5, worstRating: 1 }).validate();
   assert.ok(report.findings.some((finding) => finding.code === "jsonld.rating.value.outOfRange"));
 });
 

@@ -23,6 +23,19 @@ const ACCEPTED = new Set([IndexNowStatus.Ok, IndexNowStatus.Accepted]);
 /** The public endpoint every search engine behind IndexNow shares. */
 export const DEFAULT_ENDPOINT = "https://api.indexnow.org/indexnow";
 
+/** Bing's own IndexNow endpoint. */
+export const BING_ENDPOINT = "https://www.bing.com/indexnow";
+
+/** Yandex's own IndexNow endpoint. */
+export const YANDEX_ENDPOINT = "https://yandex.com/indexnow";
+
+/** The three built-in engines, so one call can notify all of them. */
+export const INDEXNOW_ENGINES = Object.freeze([
+  Object.freeze({ name: "indexnow", endpoint: DEFAULT_ENDPOINT }),
+  Object.freeze({ name: "bing", endpoint: BING_ENDPOINT }),
+  Object.freeze({ name: "yandex", endpoint: YANDEX_ENDPOINT }),
+]);
+
 /** The protocol maximum of URLs in one submission. */
 export const MAX_URLS_PER_CALL = 10000;
 
@@ -85,6 +98,24 @@ export class IndexNowBatchResult {
 
   get accepted() {
     return ACCEPTED.has(this.statusCode);
+  }
+}
+
+/** One engine's answer in a multi-engine submission. */
+export class IndexNowEngineResult {
+  /**
+   * @param {string} engine The engine name (indexnow, bing or yandex).
+   * @param {string} endpoint The endpoint that was called.
+   * @param {IndexNowResult} result The engine's batch answers.
+   */
+  constructor(engine, endpoint, result) {
+    this.engine = engine;
+    this.endpoint = endpoint;
+    this.result = result;
+  }
+
+  get accepted() {
+    return this.result.accepted;
   }
 }
 
@@ -215,6 +246,36 @@ export class IndexNowClient {
     return new IndexNowResult(results);
   }
 
+  /**
+   * Submits the same URLs to several engines in one call (api.indexnow.org, Bing and Yandex by default). Each engine
+   * gets its own batches and its own typed result; a failure at one engine never stops the others.
+   *
+   * @param {Iterable<string>} urls The changed URLs.
+   * @param {{name: string, endpoint: string}[]} [engines] The engines; defaults to INDEXNOW_ENGINES.
+   * @returns {Promise<IndexNowEngineResult[]>}
+   */
+  async submitToEngines(urls, engines = INDEXNOW_ENGINES) {
+    if (!Array.isArray(engines) || engines.length === 0) {
+      throw new TypeError("submitToEngines() needs at least one engine.");
+    }
+    const pending = Array.from(urls);
+    const answers = [];
+    for (const engine of engines) {
+      if (!engine || typeof engine.name !== "string" || !isHttpUrl(engine.endpoint)) {
+        throw new TypeError("An engine needs a name and an absolute http or https endpoint.");
+      }
+      const options = new IndexNowOptions({
+        key: this.options.key,
+        keyLocation: this.options.keyLocation,
+        host: this.options.host,
+        endpoint: engine.endpoint,
+      }).validate();
+      const client = new IndexNowClient(options, this.fetch);
+      answers.push(new IndexNowEngineResult(engine.name, engine.endpoint, await client.submit(pending)));
+    }
+    return answers;
+  }
+
   async submitBatch(urls) {
     let payload;
     try {
@@ -262,6 +323,82 @@ export function keyFileContent(key) {
     throw new TypeError("An IndexNow key is 8 to 128 letters, digits or dashes.");
   }
   return `${key}\n`;
+}
+
+/** The path a key file is served at: /{key}.txt. */
+export function indexNowKeyPath(key) {
+  if (!isValidKey(key)) {
+    throw new TypeError("An IndexNow key is 8 to 128 letters, digits or dashes.");
+  }
+  return `/${key}.txt`;
+}
+
+/**
+ * Answers an IndexNow key request, for any fetch-style runtime (Next.js App Router, a Worker, Deno). The key file
+ * must be served at the host root.
+ *
+ * @param {Request} request The incoming request.
+ * @param {string} key The key.
+ * @returns {Response|null} The key file response, or null when the path is not this key's file.
+ */
+export function handleIndexNowKey(request, key) {
+  if (!request || typeof request.url !== "string") {
+    throw new TypeError("handleIndexNowKey() needs a Request.");
+  }
+  const path = new URL(request.url).pathname;
+  if (path !== indexNowKeyPath(key)) {
+    return null;
+  }
+  return new Response(keyFileContent(key), {
+    status: 200,
+    headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "public, max-age=3600" },
+  });
+}
+
+/**
+ * A framework-neutral handler for Next.js App Router and any fetch runtime: returns a Response for the key file and
+ * null for every other path.
+ *
+ * @param {{key: string}} options The key to serve.
+ * @returns {(request: Request) => Response|null}
+ */
+export function createIndexNowKeyWebHandler(options) {
+  if (!options || !isValidKey(options.key)) {
+    throw new TypeError("A key handler needs a valid IndexNow key.");
+  }
+  return (request) => handleIndexNowKey(request, options.key);
+}
+
+/**
+ * Express/Connect middleware that serves the key file at /{key}.txt and calls next() for every other path.
+ *
+ * @param {{key: string}} options The key to serve.
+ * @returns {(req: object, res: object, next: Function) => void}
+ */
+export function createIndexNowKeyHandler(options) {
+  if (!options || !isValidKey(options.key)) {
+    throw new TypeError("A key handler needs a valid IndexNow key.");
+  }
+  const expected = indexNowKeyPath(options.key);
+  const body = keyFileContent(options.key);
+  return function indexNowKeyHandler(req, res, next) {
+    const path = String(req && req.path ? req.path : "").split("?")[0];
+    if (path !== expected) {
+      next();
+      return;
+    }
+    if (typeof res.setHeader === "function") {
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      res.setHeader("Cache-Control", "public, max-age=3600");
+    }
+    if (typeof res.send === "function") {
+      res.statusCode = 200;
+      res.send(body);
+    } else {
+      res.statusCode = 200;
+      res.end(body);
+    }
+  };
 }
 
 /** Creates a random lowercase hex key, ready to publish and submit. */

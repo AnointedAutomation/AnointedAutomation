@@ -57,52 +57,102 @@ export function checkMetaPages(pages: Iterable<{ url: string; html: string }>, o
 export function checkMetaUrl(url: string, fetchImpl?: typeof fetch, options?: MetaCheckOptions): Promise<SeoReport>;
 export function metaReportToJson(report: SeoReport): string;
 
-export interface SitemapEntryOptions {
-  lastModified?: string | Date;
-  changeFrequency?: string;
-  priority?: number;
-  images?: SitemapImage[];
-  videos?: SitemapVideo[];
-  news?: SitemapNews;
-  alternates?: SitemapAlternate[];
+export interface RedirectResultShape {
+  applies: boolean;
+  location: string | null;
+  statusCode: number;
+  chain: string[];
+  loop: boolean;
+}
+
+export class RedirectRule {
+  constructor(from: string, to: string, statusCode?: number);
+  readonly from: string;
+  readonly to: string;
+  readonly statusCode: number;
+  readonly isWildcard: boolean;
+}
+
+export class RedirectTable {
+  add(from: string | RedirectRule, to?: string, statusCode?: number): this;
+  addRule(rule: RedirectRule): this;
+  readonly rules: RedirectRule[];
+  readonly count: number;
+  find(path: string): RedirectRule | null;
+  validate(): SeoReport;
+  apply(path: string): RedirectResultShape;
+}
+
+export class RedirectEngine {
+  constructor(table: RedirectTable, origin?: string);
+  evaluate(pathAndQuery: string): RedirectResultShape;
+}
+
+export function canonicalizeUrl(url: string, rules?: Record<string, unknown>): string;
+export function canonicalizePath(path: string, rules?: Record<string, unknown>): string;
+export function isTrackingParameter(name: string): boolean;
+export function toNextRedirects(table: RedirectTable): Array<{ source: string; destination: string; permanent: boolean }>;
+export function createExpressRedirectHandler(table: RedirectTable, options?: Record<string, unknown>): unknown;
+export function createNextRedirectMiddleware(table: RedirectTable, options?: Record<string, unknown>): (path: string) => unknown;
+
+export class SitemapUrl {
+  constructor(loc: string, lastModified?: string | Date);
 }
 
 export class SitemapImage {
-  constructor(loc: string, options?: Record<string, unknown>);
+  constructor(loc: string);
 }
 
 export class SitemapVideo {
-  constructor(options: Record<string, unknown>);
+  constructor(thumbnailLoc: string, title: string, description: string);
 }
 
 export class SitemapNews {
-  constructor(options: Record<string, unknown>);
+  constructor(publicationName: string, language: string, publicationDate: string | Date, title: string);
 }
 
 export class SitemapAlternate {
   constructor(hreflang: string, href: string);
 }
 
-export class SitemapUrl {
-  constructor(loc: string, options?: SitemapEntryOptions);
+export class SitemapAgentResources {
+  constructor(origin: string);
+  origin: string;
+  llmsTxt: boolean;
+  llmsFullTxt: boolean;
+  llmsJson: boolean;
+  markdownPages: string[];
+  feeds: string[];
+  mcpUrl?: string;
+  apiDocsUrl?: string;
+  lastModified?: string | Date;
+  urls(): string[];
 }
 
 export class SitemapBuilder {
-  constructor(maxUrlsPerSitemap?: number, maxBytesPerSitemap?: number);
+  constructor(options?: { maxUrlsPerSitemap?: number; maxBytesPerSitemap?: number });
   readonly count: number;
-  add(url: SitemapUrl | string): this;
-  validate(): SeoReport;
+  add(url: SitemapUrl): this;
+  addAgentResources(resources: SitemapAgentResources): this;
+  validate(now?: Date): SeoReport;
   build(): string[];
   buildGzipped(): Uint8Array[];
+  buildSite(documentUrl: (index: number) => string, lastModified?: string | Date): { documents: string[]; locations: string[]; index: string | null };
+  buildGzippedSite(documentUrl: (index: number) => string, lastModified?: string | Date): { documents: Uint8Array[]; locations: string[]; index: string | null };
 }
 
 export const ChangeFrequency: Record<string, string>;
+export const NEWS_MAX_URLS: number;
+export const NEWS_WINDOW_MS: number;
 export function buildSitemapIndex(locations: string[], lastModified?: string | Date): string;
 export function escapeXml(value: string): string;
 export function isoDate(value: string | Date): string;
 
 export const IndexNowStatus: Record<string, string>;
 export const DEFAULT_ENDPOINT: string;
+export const BING_ENDPOINT: string;
+export const YANDEX_ENDPOINT: string;
+export const INDEXNOW_ENGINES: ReadonlyArray<{ name: string; endpoint: string }>;
 export const MAX_URLS_PER_CALL: number;
 
 export interface IndexNowOptionsShape {
@@ -116,27 +166,43 @@ export class IndexNowClient {
   constructor(options: IndexNowOptionsShape, fetchImpl?: typeof fetch);
   readonly key: string;
   submit(urls: Iterable<string>): Promise<IndexNowResult>;
+  submitToEngines(urls: Iterable<string>, engines?: ReadonlyArray<{ name: string; endpoint: string }>): Promise<IndexNowEngineResult[]>;
   createPayload(urls: Iterable<string>): unknown;
 }
 
+export class IndexNowEngineResult {
+  constructor(engine: string, endpoint: string, result: IndexNowResult);
+  readonly engine: string;
+  readonly endpoint: string;
+  readonly result: IndexNowResult;
+  readonly accepted: boolean;
+}
+
 export class IndexNowBatchResult {
-  readonly statusCode: number;
-  readonly status: string;
-  readonly urlCount: number;
+  readonly statusCode: string;
+  readonly httpStatusCode: number;
+  readonly count: number;
+  readonly message?: string;
+  readonly accepted: boolean;
 }
 
 export class IndexNowResult {
   readonly accepted: boolean;
-  readonly statusCode: number;
+  readonly statusCode: string;
   readonly urlCount: number;
+  readonly message?: string;
   readonly batches: IndexNowBatchResult[];
 }
 
 export function isValidKey(key: string): boolean;
 export function keyFileContent(key: string): string;
+export function indexNowKeyPath(key: string): string;
+export function handleIndexNowKey(request: Request, key: string): Response | null;
+export function createIndexNowKeyWebHandler(options: { key: string }): (request: Request) => Response | null;
+export function createIndexNowKeyHandler(options: { key: string }): (req: unknown, res: unknown, next: () => void) => void;
 export function createKey(length?: number): string;
 export function mapStatus(statusCode: number): string;
-export function resolveHost(url: string): string | null;
+export function resolveHost(url: string): string;
 
 export class JsonLdNode {
   toJson(): string;
@@ -169,7 +235,7 @@ export class JsonLdOffer {
   constructor(price: number | string, currency: string, options?: Record<string, unknown>);
 }
 export class JsonLdAggregateRating {
-  constructor(ratingValue: number, reviewCount: number, options?: Record<string, unknown>);
+  constructor(ratingValue: number, ratingCount: number, options: { bestRating: number; worstRating: number });
 }
 export class JsonLdSearchAction {
   constructor(target: string, queryInput?: string);
@@ -263,10 +329,22 @@ export function createExpressHandler(options: { htmlFor: (path: string) => strin
 export function createWebHandler(options: { htmlFor: (path: string) => string | null | undefined }): unknown;
 
 export class FeedProduct {
-  constructor(fields: Record<string, unknown>);
+  constructor(id: string, title: string, description: string, link: string, imageLink: string);
   readonly id: string;
   readonly title: string;
+  readonly description: string;
   readonly link: string;
+  readonly imageLink: string;
+  brand?: string;
+  gtin?: string;
+  mpn?: string;
+  itemGroupId?: string;
+  condition: string;
+  availability: string;
+  priceAmount?: number;
+  currency?: string;
+  salePriceAmount?: number;
+  variantAttributes?: Record<string, string>;
 }
 
 export const ProductCondition: Record<string, string>;

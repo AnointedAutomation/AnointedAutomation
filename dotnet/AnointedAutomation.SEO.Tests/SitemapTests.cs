@@ -5,6 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.Text;
+using System.Xml;
+using System.Xml.Schema;
 using AnointedAutomation.SEO;
 using AnointedAutomation.SEO.Sitemaps;
 using Xunit;
@@ -168,6 +170,120 @@ namespace AnointedAutomation.SEO.Tests
 
             Assert.Contains(report.Findings, finding => finding.Code == "sitemap.empty" && finding.Severity == SeoSeverity.Warning);
             Assert.Contains("<urlset", xml, StringComparison.Ordinal);
+        }
+
+        /// <summary>Every enabled agent resource is listed automatically, including Markdown page versions and feeds.</summary>
+        [Fact]
+        public void AgentResourcesAreAddedAutomatically()
+        {
+            SitemapAgentResources resources = new SitemapAgentResources("https://shop.example");
+            resources.MarkdownPages.Add("/pricing");
+            resources.Feeds.Add("https://cdn.example/products.jsonl");
+            resources.McpUrl = "https://shop.example/mcp";
+            resources.ApiDocsUrl = "https://shop.example/docs/api";
+            resources.lastModified = new DateTimeOffset(2026, 12, 5, 9, 30, 0, TimeSpan.Zero);
+
+            SitemapBuilder builder = new SitemapBuilder();
+            builder.Add(new SitemapUrl("https://shop.example/"));
+            builder.AddAgentResources(resources);
+            string xml = Assert.Single(builder.Build());
+
+            Assert.Contains("<loc>https://shop.example/llms.txt</loc>", xml, StringComparison.Ordinal);
+            Assert.Contains("<loc>https://shop.example/llms-full.txt</loc>", xml, StringComparison.Ordinal);
+            Assert.Contains("<loc>https://shop.example/llms.json</loc>", xml, StringComparison.Ordinal);
+            Assert.Contains("<loc>https://shop.example/pricing.md</loc>", xml, StringComparison.Ordinal);
+            Assert.Contains("<loc>https://cdn.example/products.jsonl</loc>", xml, StringComparison.Ordinal);
+            Assert.Contains("<loc>https://shop.example/mcp</loc>", xml, StringComparison.Ordinal);
+            Assert.Contains("<loc>https://shop.example/docs/api</loc>", xml, StringComparison.Ordinal);
+            Assert.Contains("<lastmod>2026-12-05T09:30:00Z</lastmod>", xml, StringComparison.Ordinal);
+        }
+
+        /// <summary>A split set builds its sitemap index automatically, and one document needs no index.</summary>
+        [Fact]
+        public void BuildSiteBuildsTheIndexOnlyWhenThereAreSeveralDocuments()
+        {
+            SitemapBuilder builder = new SitemapBuilder(maxUrlsPerSitemap: 2);
+            for (int i = 0; i < 3; i++)
+            {
+                builder.Add(new SitemapUrl("https://shop.example/page-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            }
+
+            SitemapSet set = builder.BuildSite(index => "https://shop.example/sitemap-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".xml", new DateTimeOffset(2026, 12, 5, 9, 30, 0, TimeSpan.Zero));
+
+            Assert.Equal(2, set.Documents.Count);
+            Assert.NotNull(set.Index);
+            Assert.Contains("<loc>https://shop.example/sitemap-1.xml</loc>", set.Index, StringComparison.Ordinal);
+            Assert.Contains("<loc>https://shop.example/sitemap-2.xml</loc>", set.Index, StringComparison.Ordinal);
+
+            SitemapBuilder single = new SitemapBuilder();
+            single.Add(new SitemapUrl("https://shop.example/one"));
+            SitemapSet one = single.BuildSite(index => "https://shop.example/sitemap-" + (index + 1) + ".xml");
+            Assert.Single(one.Documents);
+            Assert.Null(one.Index);
+        }
+
+        /// <summary>A news sitemap enforces 1,000 URLs and the 48-hour window.</summary>
+        [Fact]
+        public void NewsSitemapEnforcesItsLimits()
+        {
+            DateTimeOffset now = new DateTimeOffset(2026, 12, 5, 9, 30, 0, TimeSpan.Zero);
+            SitemapBuilder builder = new SitemapBuilder(maxUrlsPerSitemap: 50000);
+            for (int i = 0; i < 1001; i++)
+            {
+                SitemapUrl url = new SitemapUrl("https://news.example/story-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                url.News = new SitemapNews("Anointed News", "en", now.AddHours(-1), "Story " + i);
+                builder.Add(url);
+            }
+            SitemapUrl stale = new SitemapUrl("https://news.example/old");
+            stale.News = new SitemapNews("Anointed News", "en", now.AddHours(-49), "Old story");
+            builder.Add(stale);
+
+            SeoReport report = builder.Validate(now);
+
+            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.news.tooMany" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.news.stale" && finding.Severity == SeoSeverity.Warning);
+        }
+
+        /// <summary>The default 50,000 URL budget is the protocol limit and is tested at the real boundary.</summary>
+        [Fact]
+        public void SplitsAtTheReal50000UrlLimit()
+        {
+            SitemapBuilder builder = new SitemapBuilder();
+            for (int i = 0; i < 50001; i++)
+            {
+                builder.Add(new SitemapUrl("https://shop.example/page-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            }
+
+            IReadOnlyList<string> documents = builder.Build();
+
+            Assert.Equal(2, documents.Count);
+            Assert.Equal(50000, CountOccurrences(documents[0], "<url>"));
+            Assert.Equal(1, CountOccurrences(documents[1], "<url>"));
+        }
+
+        /// <summary>A core sitemap validates against the sitemaps.org 0.9 XSD.</summary>
+        [Fact]
+        public void CoreSitemapValidatesAgainstTheSitemapsOrgXsd()
+        {
+            SitemapBuilder builder = new SitemapBuilder();
+            builder.Add(new SitemapUrl("https://shop.example/", new DateTimeOffset(2026, 12, 5, 9, 30, 0, TimeSpan.Zero)) { priority = 1.0 });
+            builder.Add(new SitemapUrl("https://shop.example/about") { changeFrequency = ChangeFrequency.Monthly });
+            string xml = Assert.Single(builder.Build());
+
+            XmlSchemaSet schemas = new XmlSchemaSet();
+            schemas.Add("http://www.sitemaps.org/schemas/sitemap/0.9", Path.Combine(System.AppContext.BaseDirectory, "TestData", "sitemap-0.9.xsd"));
+            XmlReaderSettings settings = new XmlReaderSettings
+            {
+                ValidationType = ValidationType.Schema,
+                Schemas = schemas
+            };
+            using (StringReader text = new StringReader(xml))
+            using (XmlReader reader = XmlReader.Create(text, settings))
+            {
+                while (reader.Read())
+                {
+                }
+            }
         }
 
         /// <summary>The sitemap index points at the documents, and a relative location is rejected.</summary>

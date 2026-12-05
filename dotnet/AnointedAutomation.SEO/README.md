@@ -12,8 +12,8 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 
 | Area | Types | Issue |
 |---|---|---|
-| XML sitemaps (images, video, news, hreflang, index splitting) | `Sitemap`, `SitemapUrl`, `SitemapImage`, `SitemapVideo`, `SitemapNews`, `SitemapAlternate`, `SitemapIndex` | #692 |
-| IndexNow submissions and key files | `IndexNowClient`, `IndexNowResult`, `IndexNowStatus` | #693 |
+| XML sitemaps (images, video, news, hreflang, index splitting, agent resources) | `SitemapBuilder`, `SitemapUrl`, `SitemapImage`, `SitemapVideo`, `SitemapNews`, `SitemapAlternate`, `SitemapAgentResources`, `SitemapIndex` | #692 |
+| IndexNow submissions and key files | `IndexNowClient`, `IndexNowResult`, `IndexNowEngineResult`, `IndexNowStatus`, `IndexNowKey` | #693 |
 | schema.org JSON-LD (Product, Offer, AggregateRating, Organization, WebSite, BreadcrumbList, FAQPage, Article, LocalBusiness) | `JsonLdProduct`, `JsonLdOrganization`, `JsonLdWebSite`, `JsonLdBreadcrumbList`, `JsonLdFaqPage`, `JsonLdArticle`, `JsonLdLocalBusiness` | #694 |
 | Meta and head tag checking | `MetaChecker`, `MetaHead` | #695 |
 | Redirect maps and canonical URL rules | `RedirectTable`, `RedirectEngine`, `CanonicalUrl` | #696 |
@@ -45,18 +45,30 @@ undetermined severity.
 ```csharp
 using AnointedAutomation.SEO.Sitemaps;
 
-var sitemap = new Sitemap();
+var sitemap = new SitemapBuilder();
 sitemap.Add(new SitemapUrl("https://example.com/pricing")
 {
-    ChangeFrequency = SitemapChangeFrequency.Monthly,
-    Priority = 0.8m,
-    LastModified = new DateTime(2026, 11, 30, 0, 0, 0, DateTimeKind.Utc),
+    changeFrequency = ChangeFrequency.Monthly,
+    priority = 0.8,
+    lastModified = new DateTimeOffset(2026, 11, 30, 0, 0, 0, TimeSpan.Zero),
     Images = { new SitemapImage("https://example.com/og/pricing.png") { Title = "Pricing" } },
 });
 
-string xml = sitemap.ToXml();          // urlset, 50,000 URL and 50 MB split into a sitemap index
-string href = sitemap.WriteTo(directory); // writes sitemap.xml (or sitemap-1.xml, ... plus sitemap-index.xml)
+// Every enabled agent resource is listed automatically: llms.txt, llms-full.txt,
+// llms.json, Markdown page versions, product feeds, the MCP URL and API docs.
+var agents = new SitemapAgentResources("https://example.com");
+agents.MarkdownPages.Add("/pricing");
+agents.Feeds.Add("/openai.json");
+agents.McpUrl = "https://example.com/mcp";
+sitemap.AddAgentResources(agents);
+
+SitemapSet set = sitemap.BuildSite(i => $"https://example.com/sitemap-{i + 1}.xml");
+// set.Documents: the urlset documents (50,000 URL / 50 MB split)
+// set.Index: the sitemapindex, or null for one document
 ```
+
+The news extension is validated against its 1,000-URL and 48-hour limits, and a core document validates against the
+sitemaps.org 0.9 XSD.
 
 ## robots.txt
 
@@ -74,7 +86,9 @@ var policy = new RobotsPolicyBuilder()
 Console.WriteLine(policy.ToString());
 ```
 
-The bot list (`CrawlerBots`) is the same one APIMiddlewares uses for crawler verification, not a copy.
+The bot list (`CrawlerBots`) is the one catalog the robots presets use, not a copy per preset. Content Signals follows
+the current draft vocabulary; IETF AIPREF (https://ietf.org/blog/ai-pref-progress) is tracked for the standard
+`Content-Signal`/preference vocabulary as it is finalized.
 
 ## llms.txt
 
@@ -111,7 +125,11 @@ app.UseSeoRedirects(options =>
     options.EnforceCanonical = true;     // trailing slash, case, tracking parameters
 });
 app.UseMarkdownNegotiation();            // Accept: text/markdown and .md URLs, with Vary: Accept
+app.UseIndexNowKey(indexNowKey);         // serves /{key}.txt for IndexNow (#693)
 ```
+
+`IndexNowClient.SubmitToEnginesAsync` submits to api.indexnow.org, Bing and Yandex in one call and returns one typed
+`IndexNowEngineResult` per engine.
 
 ## Command line
 

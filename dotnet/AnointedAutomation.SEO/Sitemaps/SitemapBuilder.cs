@@ -27,6 +27,12 @@ namespace AnointedAutomation.SEO.Sitemaps
 
         private const string UrlSetClose = "</urlset>\n";
 
+        /// <summary>The news sitemap extension allows at most 1,000 URLs in one sitemap.</summary>
+        public const int NewsMaxUrls = 1000;
+
+        /// <summary>The news sitemap extension covers articles published in the last 48 hours.</summary>
+        public static readonly TimeSpan NewsWindow = TimeSpan.FromHours(48);
+
         private readonly List<SitemapUrl> _urls = new List<SitemapUrl>();
 
         /// <summary>Creates a builder.</summary>
@@ -69,11 +75,40 @@ namespace AnointedAutomation.SEO.Sitemaps
         }
 
         /// <summary>
+        /// Adds every enabled agent-facing resource (llms files, Markdown page versions, product feeds, MCP and API docs).
+        /// </summary>
+        /// <param name="resources">The site's agent resources. Not null.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="resources"/> is null.</exception>
+        public void AddAgentResources(SitemapAgentResources resources)
+        {
+            if (resources is null)
+            {
+                throw new ArgumentNullException(nameof(resources));
+            }
+            IReadOnlyList<string> urls = resources.Urls();
+            for (int i = 0; i < urls.Count; i++)
+            {
+                Add(new SitemapUrl(urls[i], resources.lastModified));
+            }
+        }
+
+        /// <summary>
         /// Checks every entry and returns the findings: a relative or non-http loc, a duplicated loc, a priority outside
-        /// 0.0-1.0, a relative image, video, alternate or license URL, and an empty sitemap.
+        /// 0.0-1.0, a relative image, video, alternate or license URL, an empty sitemap, and the news extension limits
+        /// (1,000 URLs and 48 hours).
         /// </summary>
         /// <returns>The findings as a report.</returns>
         public SeoReport Validate()
+        {
+            return Validate(DateTimeOffset.UtcNow);
+        }
+
+        /// <summary>
+        /// Checks every entry as <see cref="Validate()"/> does, using <paramref name="now"/> for the news window.
+        /// </summary>
+        /// <param name="now">The current time, for the 48-hour news window.</param>
+        /// <returns>The findings as a report.</returns>
+        public SeoReport Validate(DateTimeOffset now)
         {
             SeoReport report = new SeoReport();
             if (_urls.Count == 0)
@@ -81,6 +116,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                 report.Add(new SeoFinding("sitemap.empty", SeoSeverity.Warning, "The sitemap has no URLs."));
             }
 
+            int newsCount = 0;
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < _urls.Count; i++)
             {
@@ -102,6 +138,15 @@ namespace AnointedAutomation.SEO.Sitemaps
                 if (url.lastModified.HasValue && url.lastModified.Value.Year < 1900)
                 {
                     report.Add(new SeoFinding("sitemap.lastmod.invalid", SeoSeverity.Error, "lastmod must be a real date.", page));
+                }
+
+                if (url.News is not null)
+                {
+                    newsCount++;
+                    if (now - url.News.publicationDateUtc > NewsWindow)
+                    {
+                        report.Add(new SeoFinding("sitemap.news.stale", SeoSeverity.Warning, "A news entry is older than 48 hours; Google accepts only recent articles in a news sitemap.", page));
+                    }
                 }
 
                 for (int imageIndex = 0; imageIndex < url.Images.Count; imageIndex++)
@@ -152,6 +197,11 @@ namespace AnointedAutomation.SEO.Sitemaps
                 }
             }
 
+            if (newsCount > NewsMaxUrls)
+            {
+                report.Add(new SeoFinding("sitemap.news.tooMany", SeoSeverity.Error, "A news sitemap allows at most " + NewsMaxUrls + " URLs; this one has " + newsCount + "."));
+            }
+
             return report;
         }
 
@@ -195,6 +245,38 @@ namespace AnointedAutomation.SEO.Sitemaps
 
             documents.Add(UrlSetOpen + current.ToString() + UrlSetClose);
             return documents;
+        }
+
+        /// <summary>
+        /// Renders the documents and, when the set needs more than one, a sitemap index that points at them. The caller
+        /// names each document (for example <c>i =&gt; "https://example.com/sitemap-" + (i + 1) + ".xml"</c>), so the
+        /// index is ready to serve.
+        /// </summary>
+        /// <param name="documentUrl">Absolute URL for the document at a zero-based index.</param>
+        /// <param name="lastModified">When the set last changed, when known.</param>
+        /// <returns>The documents, their locations and the index (null for a single document).</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="documentUrl"/> is null.</exception>
+        /// <exception cref="ArgumentException">A produced location is not absolute.</exception>
+        public SitemapSet BuildSite(Func<int, string> documentUrl, DateTimeOffset? lastModified = null)
+        {
+            if (documentUrl is null)
+            {
+                throw new ArgumentNullException(nameof(documentUrl));
+            }
+            IReadOnlyList<string> documents = Build();
+            List<string> locations = new List<string>(documents.Count);
+            for (int i = 0; i < documents.Count; i++)
+            {
+                string location = documentUrl(i);
+                if (!Uri.TryCreate(location, UriKind.Absolute, out Uri? uri)
+                    || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                {
+                    throw new ArgumentException("A sitemap document location must be an absolute http or https URL.", nameof(documentUrl));
+                }
+                locations.Add(location);
+            }
+            string? index = documents.Count > 1 ? SitemapIndex.Build(locations, lastModified) : null;
+            return new SitemapSet(documents, locations, index);
         }
 
         /// <summary>Renders the same documents as <see cref="Build"/> and gzips each one.</summary>
@@ -391,6 +473,26 @@ namespace AnointedAutomation.SEO.Sitemaps
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
                 && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
+    }
+
+    /// <summary>A built sitemap set: the documents, the URLs they are served at, and the index when there is more than one.</summary>
+    public sealed class SitemapSet
+    {
+        internal SitemapSet(IReadOnlyList<string> documents, IReadOnlyList<string> locations, string? index)
+        {
+            Documents = documents;
+            Locations = locations;
+            Index = index;
+        }
+
+        /// <summary>The urlset documents, in order.</summary>
+        public IReadOnlyList<string> Documents { get; }
+
+        /// <summary>The absolute URL of each document, in order.</summary>
+        public IReadOnlyList<string> Locations { get; }
+
+        /// <summary>The sitemapindex, or null when one document is enough.</summary>
+        public string? Index { get; }
     }
 
     /// <summary>Renders a <c>sitemapindex</c> that points at the documents <see cref="SitemapBuilder.Build"/> produces.</summary>

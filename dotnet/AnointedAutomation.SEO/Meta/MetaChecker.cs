@@ -154,8 +154,42 @@ namespace AnointedAutomation.SEO.Meta
             }
             Uri uri = new Uri(url);
             using HttpResponseMessage response = await client.GetAsync(uri).ConfigureAwait(false);
-            string html = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-            return new MetaChecker(options).Check(html, url);
+            string html = response.Content is null ? string.Empty : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            SeoReport report = new MetaChecker(options).Check(html, url);
+            if (!response.IsSuccessStatusCode)
+            {
+                report.Add(new SeoFinding(
+                    "meta.http.status",
+                    SeoSeverity.Error,
+                    "The page answered " + (int)response.StatusCode + " " + response.ReasonPhrase + ".",
+                    url));
+            }
+            if (response.Headers.TryGetValues("X-Robots-Tag", out System.Collections.Generic.IEnumerable<string>? tags))
+            {
+                CheckXRibots(report, tags, url);
+            }
+            return report;
+        }
+
+        private static void CheckXRibots(SeoReport report, System.Collections.Generic.IEnumerable<string> tags, string page)
+        {
+            foreach (string tag in tags)
+            {
+                if (string.IsNullOrWhiteSpace(tag))
+                {
+                    continue;
+                }
+                string value = tag.Trim();
+                bool none = value.IndexOf("none", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (none || value.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    report.Add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", page));
+                }
+                if (none || value.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    report.Add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", page));
+                }
+            }
         }
 
         /// <summary>Renders a report as JSON: passed, score, counts and the findings with code, severity, message and page.</summary>

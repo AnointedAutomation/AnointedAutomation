@@ -12,6 +12,7 @@ import {
   toAcpTsv,
   toGzippedJsonLines,
   toGzippedMerchantXml,
+  toGzippedTsv,
   toMerchantXml,
   validateFeed,
 } from "../src/feeds.js";
@@ -95,6 +96,11 @@ test("gzipped JSONL round-trips", () => {
   assert.equal(gunzipSync(toGzippedJsonLines(products)).toString("utf8"), toAcpJsonLines(products));
 });
 
+test("gzipped TSV round-trips", () => {
+  const products = catalog();
+  assert.equal(gunzipSync(toGzippedTsv(products)).toString("utf8"), toAcpTsv(products));
+});
+
 test("Merchant XML is RSS 2.0 with the Google namespace and escaped text", () => {
   const products = catalog();
   products[0].brand = "Lamp & Co";
@@ -124,7 +130,19 @@ test("validation reports price and currency problems", () => {
 
   assert.equal(report.passed, false);
   assert.ok(report.findings.some((finding) => finding.code === "feed.currency.missing" && finding.severity === "error"));
-  assert.ok(report.findings.some((finding) => finding.code === "feed.price.missing" && finding.severity === "warning"));
+  assert.ok(report.findings.some((finding) => finding.code === "feed.price.missing" && finding.severity === "error"));
+});
+
+test("validation requires availability", () => {
+  const product = new FeedProduct("sku-5", "Lamp", "A lamp that is described for long enough to be useful to an agent.", "https://shop.example/5", "https://shop.example/5.png");
+  product.priceAmount = 10;
+  product.currency = "USD";
+  product.availability = ProductAvailability.None;
+
+  const report = validateFeed([product]);
+
+  assert.equal(report.passed, false);
+  assert.ok(report.findings.some((finding) => finding.code === "feed.availability.missing" && finding.severity === "error"));
 });
 
 test("validation reports duplicate ids and relative links", () => {

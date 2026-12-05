@@ -142,19 +142,22 @@ export class JsonLdOffer {
   }
 }
 
-/** A schema.org AggregateRating. Rating value and count are required. */
+/** A schema.org AggregateRating. Rating value, count and the rating scale are required and have no defaults. */
 export class JsonLdAggregateRating {
   /**
    * @param {number} ratingValue The average rating.
    * @param {number} ratingCount How many ratings it covers (at least 1).
-   * @param {object} [options] bestRating (default 5), worstRating (default 1).
+   * @param {{bestRating: number, worstRating: number}} options The scale. Both values are required; there are no defaults.
    */
-  constructor(ratingValue, ratingCount, options = {}) {
+  constructor(ratingValue, ratingCount, options) {
     if (!Number.isInteger(ratingCount) || ratingCount < 1) {
       throw new RangeError("An aggregate rating needs at least one rating.");
     }
-    const bestRating = options.bestRating ?? 5;
-    const worstRating = options.worstRating ?? 1;
+    if (!options || typeof options !== "object" || typeof options.bestRating !== "number" || typeof options.worstRating !== "number") {
+      throw new TypeError("An aggregate rating needs bestRating and worstRating; there are no defaults.");
+    }
+    const bestRating = options.bestRating;
+    const worstRating = options.worstRating;
     if (bestRating <= worstRating) {
       throw new RangeError("bestRating must be greater than worstRating.");
     }

@@ -69,6 +69,38 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         [Fact]
+        public async Task SignatureWithoutTargetUriCoverageIsRejected()
+        {
+            using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            WebBotAuthRequest request = Sign(key, KeyId, Target, Now(), null, new string[] { "@authority", "signature-agent" });
+            WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
+
+            WebBotAuthResult result = await verifier.VerifyAsync(request);
+
+            Assert.Equal(WebBotAuthStatus.InvalidSignature, result.status);
+            Assert.Contains("@target-uri", result.Reason, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task SignatureWithoutTheWebBotAuthTagIsRejected()
+        {
+            using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            WebBotAuthRequest signed = Sign(key, KeyId, Target, Now(), null);
+            string signatureInput = signed.Header("Signature-Input")!.Replace(";tag=\"web-bot-auth\"", string.Empty, StringComparison.Ordinal);
+            Dictionary<string, string> headers = new Dictionary<string, string>(signed.Headers)
+            {
+                ["Signature-Input"] = signatureInput
+            };
+            WebBotAuthRequest request = new WebBotAuthRequest("GET", Target, headers);
+            WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
+
+            WebBotAuthResult result = await verifier.VerifyAsync(request);
+
+            Assert.Equal(WebBotAuthStatus.InvalidSignature, result.status);
+            Assert.Contains("web-bot-auth", result.Reason, StringComparison.Ordinal);
+        }
+
+        [Fact]
         public async Task StaleSignatureIsRejected()
         {
             using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
@@ -138,7 +170,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             {
                 new WebBotAuthKey("OKP", "Ed25519", Base64Url.Encode(new byte[32]), null, null, null, KeyId, "ed25519")
             });
-            string signatureInput = "sig1=(\"@authority\" \"@target-uri\" \"signature-agent\");created=" + Now() + ";keyid=\"" + KeyId + "\";alg=\"ed25519\"";
+            string signatureInput = "sig1=(\"@authority\" \"@target-uri\" \"signature-agent\");created=" + Now() + ";keyid=\"" + KeyId + "\";alg=\"ed25519\";tag=\"web-bot-auth\"";
             Dictionary<string, string> headers = new Dictionary<string, string>
             {
                 ["Signature-Agent"] = "\"" + Agent + "\"",
@@ -260,7 +292,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             }
             inner.Append(')');
             string signatureInput = "sig1=" + inner + ";created=" + created.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + ";keyid=\"" + keyId + "\";alg=\"ecdsa-p256-sha256\"";
+                + ";keyid=\"" + keyId + "\";alg=\"ecdsa-p256-sha256\";tag=\"web-bot-auth\"";
             if (nonce != null)
             {
                 signatureInput += ";nonce=\"" + nonce + "\"";
