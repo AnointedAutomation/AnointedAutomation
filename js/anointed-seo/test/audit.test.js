@@ -4,6 +4,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { auditSite } from "../src/audit.js";
 
+const PUBLIC_ADDRESSES = ["93.184.216.34"];
+
+function audit(url, options = {}) {
+  return auditSite(url, { resolveHost: async () => PUBLIC_ADDRESSES, ...options });
+}
+
 function stubFetch(pages) {
   return async (url, init = {}) => {
     const accept = init.headers?.accept;
@@ -20,6 +26,23 @@ function stubFetch(pages) {
       },
     });
   };
+}
+
+function cappedResponse(counter) {
+  let sent = 0;
+  const stream = new ReadableStream({
+    pull(controller) {
+      if (sent >= 1024) {
+        controller.close();
+        return;
+      }
+      const size = Math.min(16, 1024 - sent);
+      sent += size;
+      counter.pulled += size;
+      controller.enqueue(new Uint8Array(size).fill(120));
+    },
+  });
+  return new Response(stream, { headers: { "content-type": "text/plain" } });
 }
 
 const completeSite = {
@@ -42,7 +65,7 @@ const completeSite = {
 };
 
 test("a complete site passes with a perfect score and records the resources", async () => {
-  const result = await auditSite("https://example.com/", { fetch: stubFetch(completeSite) });
+  const result = await audit("https://example.com/", { fetch: stubFetch(completeSite) });
 
   assert.equal(result.report.passed, true);
   assert.equal(result.report.score, 100);
@@ -51,7 +74,7 @@ test("a complete site passes with a perfect score and records the resources", as
 });
 
 test("missing files are reported and an unreachable page is an error", async () => {
-  const result = await auditSite("https://example.com/", {
+  const result = await audit("https://example.com/", {
     fetch: stubFetch({ "https://example.com/": { body: "<html><head></head></html>" } }),
   });
 
@@ -64,14 +87,14 @@ test("missing files are reported and an unreachable page is an error", async () 
 });
 
 test("an unreachable page stops the checks and is a single error", async () => {
-  const result = await auditSite("https://example.com/", { fetch: async () => new Response("down", { status: 503 }) });
+  const result = await audit("https://example.com/", { fetch: async () => new Response("down", { status: 503 }) });
 
   assert.equal(result.report.passed, false);
   assert.ok(result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
 });
 
 test("invalid sitemap and JSON-LD are reported with severity", async () => {
-  const result = await auditSite("https://example.com/", {
+  const result = await audit("https://example.com/", {
     fetch: stubFetch({
       "https://example.com/": {
         body: '<html><head><title>Example</title></head><body><script type="application/ld+json">{not json}</script></body></html>',
@@ -85,7 +108,7 @@ test("invalid sitemap and JSON-LD are reported with severity", async () => {
 });
 
 test("prefixed but malformed files fail, and any catalogued bot counts as policy", async () => {
-  const result = await auditSite("https://example.com/", {
+  const result = await audit("https://example.com/", {
     fetch: stubFetch({
       "https://example.com/": {
         body: '<html><head><title>Example</title></head><body><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite"}</script></body></html>',
@@ -109,7 +132,7 @@ test("prefixed but malformed files fail, and any catalogued bot counts as policy
 });
 
 test("the scored audit reads X-Robots-Tag from the page response", async () => {
-  const result = await auditSite("https://example.com/", {
+  const result = await audit("https://example.com/", {
     fetch: async (url, init = {}) => {
       if (url === "https://example.com/" && !init.headers?.accept) {
         return new Response("<html><head><title>Example</title></head></html>", {
@@ -125,7 +148,7 @@ test("the scored audit reads X-Robots-Tag from the page response", async () => {
 });
 
 test("text and JSON output carry the score and the findings", async () => {
-  const result = await auditSite("https://example.com/", { fetch: stubFetch({}) });
+  const result = await audit("https://example.com/", { fetch: stubFetch({}) });
   const text = result.toText();
   const json = JSON.parse(result.toJson());
 
@@ -137,7 +160,7 @@ test("text and JSON output carry the score and the findings", async () => {
 
 test("an SPA catch-all answer is a soft 404, not an agent file", async () => {
   const page = '<!DOCTYPE html><html><head><title>App</title></head><body><div id="root"></div></body></html>';
-  const result = await auditSite("https://example.com/", {
+  const result = await audit("https://example.com/", {
     fetch: stubFetch({
       "https://example.com/": { body: "<html><head><title>Example</title></head></html>" },
       "https://example.com/robots.txt": { body: page, contentType: "text/html" },
@@ -162,5 +185,116 @@ test("an SPA catch-all answer is a soft 404, not an agent file", async () => {
 });
 
 test("a relative URL is rejected", async () => {
-  await assert.rejects(() => auditSite("/pricing", { fetch: stubFetch({}) }), TypeError);
+  await assert.rejects(() => audit("/pricing", { fetch: stubFetch({}) }), TypeError);
+});
+
+const PRIVATE_TARGETS = [
+  "http://127.0.0.1/",
+  "http://10.1.2.3/",
+  "http://172.16.9.9/",
+  "http://192.168.0.10/",
+  "http://169.254.169.254/latest/meta-data/",
+  "http://[::1]/",
+  "http://[fd00::1]/",
+  "http://[fe80::1]/",
+  "http://[::ffff:192.168.0.1]/",
+  "http://localhost/",
+  "http://metadata.google.internal/",
+];
+
+for (const target of PRIVATE_TARGETS) {
+  test(`a private target is blocked before any request: ${target}`, async () => {
+    const requested = [];
+    const result = await audit(target, {
+      fetch: async (url) => {
+        requested.push(url);
+        return new Response("ok");
+      },
+    });
+
+    assert.deepEqual(requested, []);
+    assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked" && finding.severity === "error"));
+  });
+}
+
+test("a host name that resolves to a private address is blocked", async () => {
+  const requested = [];
+  const result = await audit("https://internal.example/", {
+    fetch: async (url) => {
+      requested.push(url);
+      return new Response("ok");
+    },
+    resolveHost: async () => ["10.0.0.7"],
+  });
+
+  assert.deepEqual(requested, []);
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
+});
+
+test("a redirect to a loopback host is blocked before that host is requested", async () => {
+  const requested = [];
+  const fetch = async (url) => {
+    requested.push(url);
+    if (url === "https://example.com/") {
+      return new Response(null, {
+        status: 302,
+        headers: { location: "http://169.254.169.254/latest/meta-data/" },
+      });
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  const result = await audit("https://example.com/", { fetch });
+
+  assert.ok(!requested.some((url) => url.includes("169.254.169.254")));
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
+});
+
+test("a redirect loop ends at the configured limit", async () => {
+  let requests = 0;
+  const fetch = async () => {
+    requests += 1;
+    return new Response(null, { status: 302, headers: { location: "https://example.com/again" } });
+  };
+
+  const result = await audit("https://example.com/", { fetch, maxRedirects: 2 });
+
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
+  assert.ok(requests <= 24);
+});
+
+test("bodies are read only up to their byte limits", async () => {
+  const page = { pulled: 0 };
+  const robots = { pulled: 0 };
+  const fetch = async (url, init = {}) => {
+    if (url === "https://example.com/" && !init.headers?.accept) {
+      return cappedResponse(page);
+    }
+    if (url === "https://example.com/robots.txt") {
+      return cappedResponse(robots);
+    }
+    return new Response("not found", { status: 404 });
+  };
+
+  await audit("https://example.com/", { fetch, maxPageBytes: 40, maxFileBytes: 24 });
+
+  assert.ok(page.pulled <= 40 + 32, `page pulled ${page.pulled} bytes`);
+  assert.ok(robots.pulled <= 24 + 32, `robots pulled ${robots.pulled} bytes`);
+  assert.ok(page.pulled < 1024);
+  assert.ok(robots.pulled < 1024);
+});
+
+test("allowPrivateHosts lets a local target through", async () => {
+  const requested = [];
+  const result = await audit("http://127.0.0.1:3000/", {
+    fetch: async (url) => {
+      requested.push(url);
+      return new Response("not found", { status: 404 });
+    },
+    allowPrivateHosts: true,
+  });
+
+  assert.ok(requested.includes("http://127.0.0.1:3000/"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
 });

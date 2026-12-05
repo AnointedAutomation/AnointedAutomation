@@ -163,7 +163,7 @@
       "keyTypes": [
         "anointed-seo"
       ],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.SEO.Cli. A directory argument is scanned offline; a URL is audited over HTTP. Exit codes: 0 passed, 1 failed, 2 invalid arguments. Flags: --json, --fail-under, --timeout, --no-markdown, --quiet; --timeout and --no-markdown apply only to URL audits. The npm package ships the same command for npx."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.SEO.Cli. A directory argument is scanned offline; a URL is audited over HTTP. Exit codes: 0 passed, 1 failed, 2 invalid arguments. Flags: --json, --fail-under, --timeout, --no-markdown, --allow-private-hosts, --quiet; --timeout, --no-markdown and --allow-private-hosts apply only to URL audits. The npm package ships the same command for npx."
     },
     {
       "id": "AnointedAutomation.Algorithms",

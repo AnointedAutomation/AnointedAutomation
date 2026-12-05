@@ -2,8 +2,10 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -28,7 +30,7 @@ namespace AnointedAutomation.SEO.Tests
                 .Add("https://example.com/openai.json", "{\"products\":[]}", "application/json")
                 .Add("https://example.com/", "# Example\n", "text/markdown", "Accept", "text/markdown");
 
-            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.True(result.Report.Passed);
             Assert.Equal(100, result.Report.Score);
@@ -43,7 +45,7 @@ namespace AnointedAutomation.SEO.Tests
             StubHandler handler = new StubHandler()
                 .Add("https://example.com/", "<html><head></head><body></body></html>", "text/html");
 
-            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.False(result.Report.Passed);
             Assert.Contains(result.Report.Findings, finding => finding.Code == "jsonld.missing");
@@ -61,7 +63,7 @@ namespace AnointedAutomation.SEO.Tests
                 .Add("https://example.com/", "<html><head><title>Example</title></head><body><script type=\"application/ld+json\">{not json}</script></body></html>", "text/html")
                 .Add("https://example.com/sitemap.xml", "<not-a-sitemap/>", "text/plain");
 
-            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.Contains(result.Report.Findings, finding => finding.Code == "sitemap.root.invalid" && finding.Severity == SeoSeverity.Error);
             Assert.Contains(result.Report.Findings, finding => finding.Code == "jsonld.block.invalid" && finding.Severity == SeoSeverity.Error);
@@ -78,7 +80,7 @@ namespace AnointedAutomation.SEO.Tests
                 .Add("https://example.com/llms.txt", "# Example\n", "text/plain")
                 .Add("https://example.com/llms.json", "{\"title\":", "application/json");
 
-            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.Contains(result.Report.Findings, finding => finding.Code == "sitemap.invalid" && finding.Severity == SeoSeverity.Error);
             Assert.Contains(result.Report.Findings, finding => finding.Code == "llms.json.invalid" && finding.Severity == SeoSeverity.Warning);
@@ -92,7 +94,7 @@ namespace AnointedAutomation.SEO.Tests
             StubHandler handler = new StubHandler()
                 .Add("https://example.com/", "<html><head><title>Example</title></head></html>", "text/html", xRobotsTag: "noindex, nofollow");
 
-            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.Contains(result.Report.Findings, finding => finding.Code == "meta.xrobots.noindex" && finding.Severity == SeoSeverity.Info);
             Assert.Contains(result.Report.Findings, finding => finding.Code == "meta.xrobots.nofollow" && finding.Severity == SeoSeverity.Warning);
@@ -103,7 +105,7 @@ namespace AnointedAutomation.SEO.Tests
         public async Task ResultRendersTextAndJson()
         {
             StubHandler handler = new StubHandler();
-            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             string text = result.ToText();
             string json = result.ToJson();
@@ -126,7 +128,7 @@ namespace AnointedAutomation.SEO.Tests
                 .Add("https://example.com/llms.txt", "<!doctype html><html></html>", "application/octet-stream")
                 .Add("https://example.com/llms.json", "<html></html>", "text/html");
 
-            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", new HttpClient(handler));
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.robots.soft-404" && finding.Severity == SeoSeverity.Warning);
             Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.sitemap.soft-404" && finding.Severity == SeoSeverity.Warning);
@@ -143,12 +145,94 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public async Task RelativeUrlIsRejected()
         {
-            await Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckAsync("/pricing", new HttpClient(new StubHandler())));
+            await Assert.ThrowsAsync<ArgumentException>(() => SeoAudit.CheckAsync("/pricing", Options(new StubHandler())));
+        }
+
+        /// <summary>Loopback, private, link-local and internal names are refused before any request is sent.</summary>
+        [Theory]
+        [InlineData("http://127.0.0.1/")]
+        [InlineData("http://10.1.2.3/")]
+        [InlineData("http://172.16.9.9/")]
+        [InlineData("http://192.168.0.10/")]
+        [InlineData("http://169.254.169.254/latest/meta-data/")]
+        [InlineData("http://[::1]/")]
+        [InlineData("http://[fd00::1]/")]
+        [InlineData("http://[fe80::1]/")]
+        [InlineData("http://[::ffff:192.168.0.1]/")]
+        [InlineData("http://localhost/")]
+        [InlineData("http://metadata.google.internal/")]
+        public async Task PrivateTargetsAreBlocked(string target)
+        {
+            StubHandler handler = new StubHandler();
+            SeoAuditResult result = await SeoAudit.CheckAsync(target, Options(handler));
+
+            Assert.Empty(handler.Requests);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked" && finding.Severity == SeoSeverity.Error);
+        }
+
+        /// <summary>A redirect to a loopback host is refused before that host is requested.</summary>
+        [Fact]
+        public async Task RedirectToAPrivateTargetIsBlocked()
+        {
+            StubHandler handler = new StubHandler()
+                .AddRedirect("https://example.com/", "http://127.0.0.1:9000/admin");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
+
+            Assert.DoesNotContain(handler.Requests, request => request.Contains("127.0.0.1", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked");
+            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "audit.page.unreachable");
+        }
+
+        /// <summary>A redirect loop ends at the configured limit instead of running forever.</summary>
+        [Fact]
+        public async Task RedirectLoopsAreBounded()
+        {
+            StubHandler handler = new StubHandler()
+                .AddRedirect("https://example.com/", "https://example.com/again")
+                .AddRedirect("https://example.com/again", "https://example.com/again");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler, options => options.MaxRedirects = 2));
+
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.page.unreachable");
+            Assert.True(handler.Requests.Count <= 12);
+        }
+
+        /// <summary>The page and each agent file are read only up to their byte limits.</summary>
+        [Fact]
+        public async Task BodiesAreReadOnlyToTheByteLimits()
+        {
+            CountingHandler handler = new CountingHandler(4096);
+            SeoAuditOptions options = Options(handler, policy =>
+            {
+                policy.MaxPageBytes = 64;
+                policy.MaxFileBytes = 32;
+            });
+
+            await SeoAudit.CheckAsync("https://example.com/", options);
+
+            Assert.Equal(64, handler.Read["https://example.com/"]);
+            Assert.Equal(32, handler.Read["https://example.com/robots.txt"]);
+            Assert.Equal(32, handler.Read["https://example.com/openai.json"]);
+        }
+
+        private static SeoAuditOptions Options(HttpMessageHandler handler, Action<SeoAuditOptions>? configure = null)
+        {
+            SeoAuditOptions options = new SeoAuditOptions
+            {
+                Handler = handler,
+                ResolveHost = (_, _) => Task.FromResult<IReadOnlyList<IPAddress>>(new[] { IPAddress.Parse("93.184.216.34") }),
+            };
+            configure?.Invoke(options);
+            return options;
         }
 
         private sealed class StubHandler : HttpMessageHandler
         {
             private readonly Dictionary<string, StubAnswer> _answers = new Dictionary<string, StubAnswer>(StringComparer.Ordinal);
+            private readonly Dictionary<string, StubRedirect> _redirects = new Dictionary<string, StubRedirect>(StringComparer.Ordinal);
+
+            internal List<string> Requests { get; } = new List<string>();
 
             internal StubHandler Add(string url, string body, string contentType, string? vary = null, string? accept = null, string? xRobotsTag = null)
             {
@@ -156,9 +240,22 @@ namespace AnointedAutomation.SEO.Tests
                 return this;
             }
 
+            internal StubHandler AddRedirect(string url, string location, int statusCode = 302)
+            {
+                _redirects[url] = new StubRedirect(location, statusCode);
+                return this;
+            }
+
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 string key = request.RequestUri is null ? string.Empty : request.RequestUri.ToString();
+                Requests.Add(key);
+                if (_redirects.TryGetValue(key, out StubRedirect? redirect))
+                {
+                    HttpResponseMessage moved = new HttpResponseMessage((HttpStatusCode)redirect.StatusCode) { RequestMessage = request };
+                    moved.Headers.Location = new Uri(redirect.Location, UriKind.Absolute);
+                    return Task.FromResult(moved);
+                }
                 string? accept = request.Headers.Accept.Count > 0 ? request.Headers.Accept.ToString() : null;
                 StubAnswer? answer;
                 if (accept is not null && _answers.TryGetValue(key + " " + accept, out StubAnswer? negotiated))
@@ -203,6 +300,137 @@ namespace AnointedAutomation.SEO.Tests
             internal string ContentType { get; }
             internal string? Vary { get; }
             internal string? XRobotsTag { get; }
+        }
+
+        private sealed class StubRedirect
+        {
+            internal StubRedirect(string location, int statusCode)
+            {
+                Location = location;
+                StatusCode = statusCode;
+            }
+
+            internal string Location { get; }
+
+            internal int StatusCode { get; }
+        }
+
+        private sealed class CountingHandler : HttpMessageHandler
+        {
+            private readonly int _size;
+
+            internal CountingHandler(int size)
+            {
+                _size = size;
+            }
+
+            internal Dictionary<string, int> Read { get; } = new Dictionary<string, int>(StringComparer.Ordinal);
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                string url = request.RequestUri is null ? string.Empty : request.RequestUri.ToString();
+                CountingContent content = new CountingContent(new string('x', _size), url, Read);
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
+            }
+        }
+
+        private sealed class CountingContent : HttpContent
+        {
+            private readonly byte[] _bytes;
+            private readonly string _url;
+            private readonly Dictionary<string, int> _read;
+
+            internal CountingContent(string body, string url, Dictionary<string, int> read)
+            {
+                _bytes = Encoding.UTF8.GetBytes(body);
+                _url = url;
+                _read = read;
+                Headers.ContentType = new MediaTypeHeaderValue("text/plain");
+            }
+
+            protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            {
+                return stream.WriteAsync(_bytes, 0, _bytes.Length);
+            }
+
+            protected override bool TryComputeLength(out long length)
+            {
+                length = _bytes.Length;
+                return true;
+            }
+
+            protected override Task<Stream> CreateContentReadStreamAsync(CancellationToken cancellationToken)
+            {
+                return Task.FromResult<Stream>(new CountingStream(_bytes, _url, _read));
+            }
+        }
+
+        private sealed class CountingStream : Stream
+        {
+            private readonly byte[] _bytes;
+            private readonly string _url;
+            private readonly Dictionary<string, int> _read;
+            private int _position;
+
+            internal CountingStream(byte[] bytes, string url, Dictionary<string, int> read)
+            {
+                _bytes = bytes;
+                _url = url;
+                _read = read;
+            }
+
+            public override bool CanRead { get { return true; } }
+
+            public override bool CanSeek { get { return false; } }
+
+            public override bool CanWrite { get { return false; } }
+
+            public override long Length { get { throw new NotSupportedException(); } }
+
+            public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
+
+            public override void Flush()
+            {
+            }
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                return ReadCore(buffer.AsSpan(offset, count));
+            }
+
+            public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(ReadCore(buffer.AsSpan(offset, count)));
+            }
+
+            public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+            {
+                return new ValueTask<int>(ReadCore(buffer.Span));
+            }
+
+            public override long Seek(long offset, SeekOrigin origin)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void SetLength(long value)
+            {
+                throw new NotSupportedException();
+            }
+
+            public override void Write(byte[] buffer, int offset, int count)
+            {
+                throw new NotSupportedException();
+            }
+
+            private int ReadCore(Span<byte> buffer)
+            {
+                int count = Math.Min(buffer.Length, _bytes.Length - _position);
+                _bytes.AsSpan(_position, count).CopyTo(buffer);
+                _position += count;
+                _read[_url] = _position;
+                return count;
+            }
         }
     }
 }

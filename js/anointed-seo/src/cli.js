@@ -27,6 +27,7 @@ Options:
   --fail-under <n>     Exit 1 when the score is below n (0-100).
   --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
   --no-markdown        Skip the Markdown content negotiation check. URL audits only.
+  --allow-private-hosts  Allow loopback and private network targets. URL audits only.
   --quiet              Print nothing; the exit code carries the answer.
   -h, --help           Show this help.
   --version            Show the tool version.
@@ -42,7 +43,7 @@ Exit codes:
  * Parses the command line.
  *
  * @param {string[]} argv Arguments after the executable name.
- * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
+ * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, allowPrivateHosts: boolean, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
  */
 export function parseCliArgs(argv) {
   const options = {
@@ -50,6 +51,7 @@ export function parseCliArgs(argv) {
     json: false,
     quiet: false,
     checkMarkdown: true,
+    allowPrivateHosts: false,
     failUnder: null,
     timeoutMs: 30000,
     help: false,
@@ -71,6 +73,8 @@ export function parseCliArgs(argv) {
       options.quiet = true;
     } else if (argument === "--no-markdown") {
       options.checkMarkdown = false;
+    } else if (argument === "--allow-private-hosts") {
+      options.allowPrivateHosts = true;
     } else if (argument === "--fail-under") {
       options.failUnder = parseScore(nextValue(args, i, argument));
       i += 1;
@@ -142,7 +146,11 @@ export async function runSeoCli(argv, io = {}) {
   } else {
     const timedFetch = (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
     try {
-      result = await auditSite(options.target, { fetch: timedFetch, checkMarkdown: options.checkMarkdown });
+      result = await auditSite(options.target, {
+        fetch: timedFetch,
+        checkMarkdown: options.checkMarkdown,
+        allowPrivateHosts: options.allowPrivateHosts,
+      });
     } catch (error) {
       if (error instanceof TypeError) {
         stderr.write(`${error.message}\n`);

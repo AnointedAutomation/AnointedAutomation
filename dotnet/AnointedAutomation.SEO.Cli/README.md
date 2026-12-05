@@ -35,6 +35,7 @@ anointed-seo <url> [options]
   --fail-under <n>     Exit 1 when the score is below n (0-100).
   --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
   --no-markdown        Skip the Markdown content negotiation check. URL audits only.
+  --allow-private-hosts  Allow loopback and private network targets. URL audits only.
   --quiet              Print nothing; the exit code carries the answer.
   -h, --help           Show this help.
   --version            Show the tool version.

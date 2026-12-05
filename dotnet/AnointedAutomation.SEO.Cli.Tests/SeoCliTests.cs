@@ -25,9 +25,9 @@ namespace AnointedAutomation.SEO.Cli.Tests
             + "<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Example\"}</script>"
             + "</body></html>";
 
-        private static HttpClient Client(Func<HttpRequestMessage, HttpResponseMessage> respond)
+        private static HttpMessageHandler Client(Func<HttpRequestMessage, HttpResponseMessage> respond)
         {
-            return new HttpClient(new StubHandler(respond));
+            return new StubHandler(respond);
         }
 
         private static HttpResponseMessage Answer(string body, string contentType = "text/plain; charset=utf-8", HttpStatusCode status = HttpStatusCode.OK)
@@ -148,7 +148,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task No_markdown_skips_the_negotiation_request()
         {
             int markdownRequests = 0;
-            HttpClient client = Client(request =>
+            HttpMessageHandler handler = Client(request =>
             {
                 if (request.Headers.TryGetValues("Accept", out System.Collections.Generic.IEnumerable<string>? accept)
                     && string.Join(",", accept).Contains("text/markdown", StringComparison.OrdinalIgnoreCase))
@@ -159,10 +159,46 @@ namespace AnointedAutomation.SEO.Cli.Tests
             });
 
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--no-markdown" }, output, error, client);
+            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--no-markdown" }, output, error, handler);
 
             Assert.Equal(SeoCli.Passed, exit);
             Assert.Equal(0, markdownRequests);
+        }
+
+        [Fact]
+        public async Task Allow_private_hosts_is_needed_for_a_loopback_target()
+        {
+            int blockedRequests = 0;
+            (StringWriter blockedOutput, StringWriter blockedError) = Writers();
+            int blockedExit = await SeoCli.RunAsync(
+                new[] { "http://127.0.0.1:3000/", "--quiet" },
+                blockedOutput,
+                blockedError,
+                Client(_ =>
+                {
+                    blockedRequests += 1;
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }));
+
+            Assert.Equal(SeoCli.Failed, blockedExit);
+            Assert.Equal(0, blockedRequests);
+            Assert.Equal(string.Empty, blockedError.ToString());
+
+            int allowedRequests = 0;
+            (StringWriter allowedOutput, StringWriter allowedError) = Writers();
+            int allowedExit = await SeoCli.RunAsync(
+                new[] { "http://127.0.0.1:3000/", "--quiet", "--allow-private-hosts" },
+                allowedOutput,
+                allowedError,
+                Client(_ =>
+                {
+                    allowedRequests += 1;
+                    return new HttpResponseMessage(HttpStatusCode.NotFound);
+                }));
+
+            Assert.Equal(SeoCli.Failed, allowedExit);
+            Assert.True(allowedRequests > 0);
+            Assert.Equal(string.Empty, allowedError.ToString());
         }
 
         [Fact]

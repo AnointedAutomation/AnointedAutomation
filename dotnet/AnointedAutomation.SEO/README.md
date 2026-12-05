@@ -141,7 +141,7 @@ For a deployed site, `SeoAudit` fetches the page and the conventional agent file
 ```csharp
 using AnointedAutomation.SEO.Audit;
 
-SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com", httpClient);
+SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com");
 Console.WriteLine(result.Report.Score);
 Console.WriteLine(result.ToText());
 ```
@@ -149,6 +149,13 @@ Console.WriteLine(result.ToText());
 An agent file that answers 200 with the site's HTML page (the usual catch-all route) is reported as
 `audit.robots.soft-404`, `audit.sitemap.soft-404`, `audit.llms.soft-404` or `audit.llms-json.soft-404`; the page is not
 parsed as robots, sitemap or llms content.
+
+Every request is checked before it is sent: loopback, private, link-local, multicast and internal targets are refused
+on the first URL and again on every redirect, and reported as `audit.fetch.blocked`. Host names are resolved and each
+answer must be public, so one private answer blocks the request. The page is read up to `MaxPageBytes` (400 KB) and
+each agent file or feed up to `MaxFileBytes` (4 MB), streaming stops at the limit instead of buffering the whole body.
+Set `AllowPrivateHosts` to audit your own machine. A custom `Handler` must not follow redirects itself, because the
+audit follows and re-checks each hop; the default handler does not.
 
 ## ASP.NET Core middleware
 

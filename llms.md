@@ -96,7 +96,7 @@ The `anointed-seo` dotnet tool: audits a local repository offline (route map plu
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.SEO
 - Namespaces: `AnointedAutomation.SEO.Cli`
 - Key types: `anointed-seo`
-- Notes: exit codes 0 passed, 1 failed, 2 invalid arguments; flags `--json`, `--fail-under`, `--timeout`, `--no-markdown` and `--quiet`. A directory argument is scanned offline; `--timeout` and `--no-markdown` apply only to URL audits. The npm package ships the same command for `npx`.
+- Notes: exit codes 0 passed, 1 failed, 2 invalid arguments; flags `--json`, `--fail-under`, `--timeout`, `--no-markdown`, `--allow-private-hosts` and `--quiet`. A directory argument is scanned offline; `--timeout`, `--no-markdown` and `--allow-private-hosts` apply only to URL audits. The npm package ships the same command for `npx`.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.Cli/README.md)
 
 ```bash

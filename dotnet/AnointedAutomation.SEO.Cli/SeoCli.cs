@@ -22,6 +22,8 @@ namespace AnointedAutomation.SEO.Cli
 
         internal bool CheckMarkdown { get; set; } = true;
 
+        internal bool AllowPrivateHosts { get; set; }
+
         internal int? FailUnder { get; set; }
 
         internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
@@ -59,6 +61,7 @@ namespace AnointedAutomation.SEO.Cli
               --fail-under <n>     Exit 1 when the score is below n (0-100).
               --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
               --no-markdown        Skip the Markdown content negotiation check. URL audits only.
+              --allow-private-hosts  Allow loopback and private network targets. URL audits only.
               --quiet              Print nothing; the exit code carries the answer.
               -h, --help           Show this help.
               --version            Show the tool version.
@@ -74,14 +77,14 @@ namespace AnointedAutomation.SEO.Cli
         /// <param name="args">The command line, without the executable name.</param>
         /// <param name="output">Standard output.</param>
         /// <param name="error">Standard error.</param>
-        /// <param name="client">The client for the audit; null creates one with <c>--timeout</c>.</param>
+        /// <param name="handler">The handler for the URL audit; it must not follow redirects itself. Null uses the audit's default.</param>
         /// <param name="cancellationToken">Cancels the run.</param>
         /// <returns>The process exit code: 0 passed, 1 failed, 2 invalid arguments.</returns>
         internal static async Task<int> RunAsync(
             string[] args,
             TextWriter output,
             TextWriter error,
-            HttpClient? client = null,
+            HttpMessageHandler? handler = null,
             CancellationToken cancellationToken = default)
         {
             if (args is null)
@@ -163,7 +166,6 @@ namespace AnointedAutomation.SEO.Cli
                 return UsageError;
             }
 
-            HttpClient httpClient = client ?? new HttpClient { Timeout = options.Timeout };
             using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 timeout.CancelAfter(options.Timeout);
@@ -171,8 +173,12 @@ namespace AnointedAutomation.SEO.Cli
                 {
                     SeoAuditResult result = await SeoAudit.CheckAsync(
                         options.Target,
-                        httpClient,
-                        new SeoAuditOptions { CheckMarkdown = options.CheckMarkdown },
+                        new SeoAuditOptions
+                        {
+                            CheckMarkdown = options.CheckMarkdown,
+                            AllowPrivateHosts = options.AllowPrivateHosts,
+                            Handler = handler,
+                        },
                         timeout.Token).ConfigureAwait(false);
 
                     bool passed = result.Report.Passed
@@ -201,13 +207,6 @@ namespace AnointedAutomation.SEO.Cli
                 {
                     error.WriteLine("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.");
                     return Failed;
-                }
-                finally
-                {
-                    if (client is null)
-                    {
-                        httpClient.Dispose();
-                    }
                 }
             }
         }
@@ -240,6 +239,9 @@ namespace AnointedAutomation.SEO.Cli
                         break;
                     case "--no-markdown":
                         options.CheckMarkdown = false;
+                        break;
+                    case "--allow-private-hosts":
+                        options.AllowPrivateHosts = true;
                         break;
                     case "--fail-under":
                         options.FailUnder = ParseScore(Next(args, ref i, argument));

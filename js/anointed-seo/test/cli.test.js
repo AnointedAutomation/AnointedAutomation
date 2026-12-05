@@ -227,12 +227,35 @@ test("a missing directory is a usage error", async () => {
   assert.match(result.stderr, /The directory does not exist: \/pricing/);
 });
 
+test("--allow-private-hosts is required for a loopback target", async () => {
+  const localSite = {
+    "http://127.0.0.1:3000/": { body: "<html><head><title>Local</title></head></html>", contentType: "text/html" },
+  };
+  let blockedRequests = 0;
+  const blocked = await run(["http://127.0.0.1:3000/"], stubFetch(localSite, () => {
+    blockedRequests += 1;
+  }));
+
+  assert.equal(blocked.exitCode, CLI_EXIT.Failed);
+  assert.equal(blockedRequests, 0);
+  assert.match(blocked.stdout, /audit\.fetch\.blocked/);
+
+  let allowedRequests = 0;
+  const allowed = await run(["http://127.0.0.1:3000/", "--allow-private-hosts"], stubFetch(localSite, () => {
+    allowedRequests += 1;
+  }));
+
+  assert.ok(allowedRequests > 0);
+  assert.ok(!allowed.stdout.includes("audit.fetch.blocked"));
+});
+
 test("parseCliArgs reads the flags", () => {
   const options = parseCliArgs([
     "https://example.com/",
     "--json",
     "--quiet",
     "--no-markdown",
+    "--allow-private-hosts",
     "--fail-under",
     "80",
     "--timeout",
@@ -244,6 +267,7 @@ test("parseCliArgs reads the flags", () => {
     json: true,
     quiet: true,
     checkMarkdown: false,
+    allowPrivateHosts: true,
     failUnder: 80,
     timeoutMs: 1500,
     help: false,
