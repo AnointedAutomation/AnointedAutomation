@@ -211,6 +211,12 @@
         "ICrawlerVerifier",
         "ICaptchaVerifier",
         "CaptchaVerifier",
+        "WebBotAuthVerifier",
+        "WebBotAuthOptions",
+        "WebBotAuthResult",
+        "IWebBotAuthSignatureVerifier",
+        "WebBotAuthCrawlerVerifier",
+        "WebBotAuthServiceCollectionExtensions",
         "APIKeyAttribute",
         "IPBlacklist"
       ],
