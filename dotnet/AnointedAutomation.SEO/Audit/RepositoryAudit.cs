@@ -221,13 +221,13 @@ namespace AnointedAutomation.SEO.Audit
 
             SeoReport report = new SeoReport();
             bool truncated;
-            List<string> files = EnumerateFiles(fullRoot, options, out truncated);
+            List<string> files = EnumerateFiles(fullRoot, options, out truncated, report);
             if (truncated)
             {
                 report.Add(new SeoFinding("repository.scan.truncated", SeoSeverity.Warning, "The scan stopped at " + options.MaxFiles + " files, so later routes were not inspected.", null));
             }
 
-            List<PublicEndpoint> endpoints = RepositoryRouteScanner.Scan(files, fullRoot);
+            List<PublicEndpoint> endpoints = RepositoryRouteScanner.Scan(files, fullRoot, report);
             if (endpoints.Count == 0)
             {
                 report.Add(new SeoFinding("repository.endpoints.missing", SeoSeverity.Warning, "No page or API routes matched a known convention.", null));
@@ -331,7 +331,7 @@ namespace AnointedAutomation.SEO.Audit
             return new RepositoryAuditResult(fullRoot, endpoints, report, resources);
         }
 
-        private static List<string> EnumerateFiles(string root, RepositoryAuditOptions options, out bool truncated)
+        private static List<string> EnumerateFiles(string root, RepositoryAuditOptions options, out bool truncated, SeoReport report)
         {
             HashSet<string> excluded = new HashSet<string>(options.ExcludeDirectories, StringComparer.OrdinalIgnoreCase);
             List<string> files = new List<string>();
@@ -361,11 +361,13 @@ namespace AnointedAutomation.SEO.Audit
                         files.Add(file);
                     }
                 }
-                catch (UnauthorizedAccessException)
+                catch (UnauthorizedAccessException ex)
                 {
+                    report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
                 }
-                catch (IOException)
+                catch (IOException ex)
                 {
+                    report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
                 }
             }
             files.Sort(StringComparer.Ordinal);

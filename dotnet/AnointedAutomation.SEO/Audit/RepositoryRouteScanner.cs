@@ -39,10 +39,11 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>Scans the files and returns the routes they expose, deduplicated and sorted.</summary>
         /// <param name="files">The full paths of the files to inspect.</param>
         /// <param name="root">The repository root.</param>
+        /// <param name="report">The report that records files the scanner could not read, or null to stay silent.</param>
         /// <returns>The public endpoints.</returns>
-        internal static List<PublicEndpoint> Scan(IReadOnlyList<string> files, string root)
+        internal static List<PublicEndpoint> Scan(IReadOnlyList<string> files, string root, SeoReport? report = null)
         {
-            HashSet<string> siteRoots = FindSiteRoots(files, root);
+            HashSet<string> siteRoots = FindSiteRoots(files, root, report);
             Dictionary<string, KeyValuePair<PublicEndpoint, int>> best = new Dictionary<string, KeyValuePair<PublicEndpoint, int>>(StringComparer.Ordinal);
             for (int i = 0; i < files.Count; i++)
             {
@@ -61,7 +62,7 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 if (IsRouterConfig(relative))
                 {
-                    candidates.AddRange(ReadRouterConfig(files[i], relative));
+                    candidates.AddRange(ReadRouterConfig(files[i], relative, report));
                 }
                 for (int c = 0; c < candidates.Count; c++)
                 {
@@ -413,7 +414,7 @@ namespace AnointedAutomation.SEO.Audit
                 || string.Equals(name, "app.jsx", StringComparison.Ordinal) || string.Equals(name, "app.tsx", StringComparison.Ordinal) || string.Equals(name, "main.jsx", StringComparison.Ordinal) || string.Equals(name, "main.tsx", StringComparison.Ordinal);
         }
 
-        private static List<PublicEndpoint> ReadRouterConfig(string path, string relative)
+        private static List<PublicEndpoint> ReadRouterConfig(string path, string relative, SeoReport? report)
         {
             List<PublicEndpoint> endpoints = new List<PublicEndpoint>();
             string text;
@@ -426,12 +427,14 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 text = File.ReadAllText(path);
             }
-            catch (IOException)
+            catch (IOException ex)
             {
+                report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                 return endpoints;
             }
-            catch (UnauthorizedAccessException)
+            catch (UnauthorizedAccessException ex)
             {
+                report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                 return endpoints;
             }
 
@@ -484,7 +487,7 @@ namespace AnointedAutomation.SEO.Audit
             return string.Join("/", parts);
         }
 
-        private static HashSet<string> FindSiteRoots(IReadOnlyList<string> files, string root)
+        private static HashSet<string> FindSiteRoots(IReadOnlyList<string> files, string root, SeoReport? report)
         {
             HashSet<string> roots = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < files.Count; i++)
@@ -513,20 +516,22 @@ namespace AnointedAutomation.SEO.Audit
                                 || text.IndexOf("@vitejs/plugin-", StringComparison.Ordinal) >= 0)
                             {
                                 string directory = string.Empty;
-                    string? parent = Path.GetDirectoryName(relative);
-                    if (parent != null)
-                    {
-                        directory = parent.Replace('\\', '/');
-                    }
+                                string? parent = Path.GetDirectoryName(relative);
+                                if (parent != null)
+                                {
+                                    directory = parent.Replace('\\', '/');
+                                }
                                 roots.Add(directory);
                             }
                         }
                     }
-                    catch (IOException)
+                    catch (IOException ex)
                     {
+                        report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                     }
-                    catch (UnauthorizedAccessException)
+                    catch (UnauthorizedAccessException ex)
                     {
+                        report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                     }
                 }
             }
