@@ -55,6 +55,9 @@ get_version() {
 declare -A PACKAGES=(
     ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="anointedautomation.algorithms"
     ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="anointedautomation.search"
+    ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="anointedautomation.seo"
+    ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
+    ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="anointedautomation.seo.cli"
     ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="anointedautomation.imaging"
     ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
     ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
@@ -135,6 +138,9 @@ ORDERED_PROJECTS=(
     "AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"
     "AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"
     "templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"
+    "AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"
+    "AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"
+    "AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"
 )
 for PROJECT_PATH in "${!PACKAGES[@]}"; do
     case " ${ORDERED_PROJECTS[*]} " in *" $PROJECT_PATH "*) ;; *) ORDERED_PROJECTS+=("$PROJECT_PATH") ;; esac

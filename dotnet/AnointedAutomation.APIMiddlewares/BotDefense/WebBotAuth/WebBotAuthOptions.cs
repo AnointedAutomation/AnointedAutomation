@@ -1,0 +1,269 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using Microsoft.AspNetCore.Http;
+
+namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
+{
+    /// <summary>
+    /// Outcome of verifying a Web Bot Auth signed request. <see cref="None"/> is the undetermined value (the enum
+    /// convention for value 0) and is never returned.
+    /// </summary>
+    public enum WebBotAuthStatus
+    {
+        /// <summary>Not determined.</summary>
+        None = 0,
+
+        /// <summary>The signature verified against the agent's published key directory.</summary>
+        Verified = 1,
+
+        /// <summary>The request carried no Signature-Input or Signature header.</summary>
+        Unsigned = 2,
+
+        /// <summary>The signature was present but did not verify, or did not cover the required components.</summary>
+        InvalidSignature = 3,
+
+        /// <summary>The signature used an algorithm this build cannot verify (Ed25519 without a host verifier).</summary>
+        UnsupportedAlgorithm = 4,
+
+        /// <summary>The agent's key directory could not be fetched or parsed.</summary>
+        DirectoryUnavailable = 5,
+
+        /// <summary>The signature headers were present but could not be parsed.</summary>
+        Malformed = 6
+    }
+
+    /// <summary>
+    /// The result of one verification: a status, a human readable reason, and the agent and key when they were
+    /// identified.
+    /// </summary>
+    public sealed class WebBotAuthResult
+    {
+        private WebBotAuthResult(WebBotAuthStatus status, string reason, string? keyId, string? agent)
+        {
+            this.status = status;
+            Reason = reason;
+            KeyId = keyId;
+            Agent = agent;
+        }
+
+        /// <summary>How the verification ended.</summary>
+        public WebBotAuthStatus status { get; }
+
+        /// <summary>True only when <see cref="status"/> is <see cref="WebBotAuthStatus.Verified"/>.</summary>
+        public bool verified
+        {
+            get { return status == WebBotAuthStatus.Verified; }
+        }
+
+        /// <summary>Why the verification ended that way.</summary>
+        public string Reason { get; }
+
+        /// <summary>The key id that verified, when one did.</summary>
+        public string? KeyId { get; }
+
+        /// <summary>The agent origin named by Signature-Agent, when it was readable.</summary>
+        public string? Agent { get; }
+
+        /// <summary>A verified request.</summary>
+        /// <param name="keyId">The key id that verified.</param>
+        /// <param name="agent">The agent origin.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Verified(string keyId, string agent)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.Verified, "Signature verified with key '" + keyId + "'.", keyId, agent);
+        }
+
+        /// <summary>A request with no signature headers.</summary>
+        /// <param name="reason">Why it counts as unsigned.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Unsigned(string reason)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.Unsigned, reason, null, null);
+        }
+
+        /// <summary>A signature that did not verify.</summary>
+        /// <param name="reason">Why it failed.</param>
+        /// <param name="keyId">The key id that was tried, when known.</param>
+        /// <param name="agent">The agent origin, when known.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Invalid(string reason, string? keyId = null, string? agent = null)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.InvalidSignature, reason, keyId, agent);
+        }
+
+        /// <summary>An algorithm this build cannot verify.</summary>
+        /// <param name="reason">Which algorithm and how to support it.</param>
+        /// <param name="keyId">The key id, when known.</param>
+        /// <param name="agent">The agent origin, when known.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Unsupported(string reason, string? keyId = null, string? agent = null)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.UnsupportedAlgorithm, reason, keyId, agent);
+        }
+
+        /// <summary>A key directory that could not be fetched or parsed.</summary>
+        /// <param name="reason">Why it was unavailable.</param>
+        /// <param name="agent">The agent origin, when known.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult DirectoryUnavailable(string reason, string? agent = null)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.DirectoryUnavailable, reason, null, agent);
+        }
+
+        /// <summary>Signature headers that could not be parsed.</summary>
+        /// <param name="reason">What was wrong.</param>
+        /// <param name="agent">The agent origin, when known.</param>
+        /// <returns>The result.</returns>
+        public static WebBotAuthResult Malformed(string reason, string? agent = null)
+        {
+            return new WebBotAuthResult(WebBotAuthStatus.Malformed, reason, null, agent);
+        }
+
+        /// <summary>Renders <c>status: reason</c>.</summary>
+        /// <returns>The readable line.</returns>
+        public override string ToString()
+        {
+            return status + ": " + Reason;
+        }
+    }
+
+    /// <summary>
+    /// A transport-neutral request to verify: method, absolute target URI and headers. Keeping it out of
+    /// <see cref="HttpRequest"/> lets the verifier run in tests and outside ASP.NET Core. Header lookup is
+    /// case-insensitive.
+    /// </summary>
+    public sealed class WebBotAuthRequest
+    {
+        private readonly Dictionary<string, string> _headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Creates a request to verify.</summary>
+        /// <param name="method">The HTTP method, for example GET.</param>
+        /// <param name="targetUri">The absolute target URI as the server received it.</param>
+        /// <param name="headers">The request headers; names are matched case-insensitively.</param>
+        /// <exception cref="ArgumentException">The method or target URI is null or blank.</exception>
+        /// <exception cref="ArgumentNullException"><paramref name="headers"/> is null.</exception>
+        public WebBotAuthRequest(string method, string targetUri, IReadOnlyDictionary<string, string> headers)
+        {
+            if (string.IsNullOrWhiteSpace(method))
+            {
+                throw new ArgumentException("A request needs a method.", nameof(method));
+            }
+            if (string.IsNullOrWhiteSpace(targetUri))
+            {
+                throw new ArgumentException("A request needs a target URI.", nameof(targetUri));
+            }
+            if (headers is null)
+            {
+                throw new ArgumentNullException(nameof(headers));
+            }
+            Method = method;
+            TargetUri = targetUri;
+            foreach (KeyValuePair<string, string> header in headers)
+            {
+                _headers[header.Key] = header.Value;
+            }
+        }
+
+        /// <summary>The HTTP method.</summary>
+        public string Method { get; }
+
+        /// <summary>The absolute target URI.</summary>
+        public string TargetUri { get; }
+
+        /// <summary>The headers, matched case-insensitively.</summary>
+        public IReadOnlyDictionary<string, string> Headers
+        {
+            get { return _headers; }
+        }
+
+        /// <summary>Reads one header, or null when it is absent.</summary>
+        /// <param name="name">The header name (case-insensitive).</param>
+        /// <returns>The header value, or null.</returns>
+        public string? Header(string name)
+        {
+            string? value;
+            return _headers.TryGetValue(name, out value) ? value : null;
+        }
+
+        /// <summary>Builds the verifier input from an ASP.NET Core request.</summary>
+        /// <param name="request">The request.</param>
+        /// <returns>The transport-neutral request.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
+        public static WebBotAuthRequest FromHttpRequest(HttpRequest request)
+        {
+            if (request is null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+            Dictionary<string, string> headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (KeyValuePair<string, Microsoft.Extensions.Primitives.StringValues> header in request.Headers)
+            {
+                headers[header.Key] = header.Value.ToString();
+            }
+            string targetUri = request.Scheme + "://" + request.Host.Value + request.PathBase.Value + request.Path.Value + request.QueryString.Value;
+            return new WebBotAuthRequest(request.Method, targetUri, headers);
+        }
+    }
+
+    /// <summary>
+    /// Limits for Web Bot Auth verification. The defaults follow the IETF Web Bot Auth draft: a key directory is
+    /// cached for an hour, and a signature made more than five minutes ago is stale (allow for clock skew).
+    /// </summary>
+    public sealed class WebBotAuthOptions
+    {
+        /// <summary>How long a fetched key directory is reused.</summary>
+        public TimeSpan KeyDirectoryCacheFor { get; set; } = TimeSpan.FromHours(1);
+
+        /// <summary>The most key directories cached; beyond it the oldest entry is dropped.</summary>
+        public int MaxCachedDirectories { get; set; } = 500;
+
+        /// <summary>How far a created/expires time may be off before it counts as invalid.</summary>
+        public TimeSpan ClockSkew { get; set; } = TimeSpan.FromMinutes(5);
+
+        /// <summary>How old a signature may be. <see cref="TimeSpan.Zero"/> disables the age check; expires still applies.</summary>
+        public TimeSpan MaxSignatureAge { get; set; } = TimeSpan.FromMinutes(5);
+
+        /// <summary>Whether Signature-Agent must be an https origin. On by default.</summary>
+        public bool RequireHttps { get; set; } = true;
+
+        /// <summary>Whether a nonce is remembered and replayed nonces are rejected. Off by default.</summary>
+        public bool ReplayGuardEnabled { get; set; }
+
+        /// <summary>The most nonces remembered by the replay guard.</summary>
+        public int ReplayCapacity { get; set; } = 10000;
+
+        /// <summary>The most bytes read from one key directory.</summary>
+        public int MaxKeyDirectoryBytes { get; set; } = 256 * 1024;
+
+        /// <summary>The well-known path appended to a Signature-Agent origin.</summary>
+        public string KeyDirectoryPath { get; set; } = "/.well-known/http-message-signatures-directory";
+
+        /// <summary>Throws when the options cannot work, so a bad configuration fails at startup.</summary>
+        /// <exception cref="InvalidOperationException">A value is out of range.</exception>
+        public void Validate()
+        {
+            if (KeyDirectoryCacheFor <= TimeSpan.Zero)
+            {
+                throw new InvalidOperationException("WebBotAuth KeyDirectoryCacheFor must be positive.");
+            }
+            if (ClockSkew < TimeSpan.Zero)
+            {
+                throw new InvalidOperationException("WebBotAuth ClockSkew must not be negative.");
+            }
+            if (MaxSignatureAge < TimeSpan.Zero)
+            {
+                throw new InvalidOperationException("WebBotAuth MaxSignatureAge must not be negative.");
+            }
+            if (MaxCachedDirectories < 1 || ReplayCapacity < 1 || MaxKeyDirectoryBytes < 1)
+            {
+                throw new InvalidOperationException("WebBotAuth limits must be positive.");
+            }
+            if (KeyDirectoryPath.Length == 0 || !KeyDirectoryPath.StartsWith("/", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("WebBotAuth KeyDirectoryPath must start with \"/\".");
+            }
+        }
+    }
+}

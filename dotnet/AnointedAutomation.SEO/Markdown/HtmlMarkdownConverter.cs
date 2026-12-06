@@ -1,0 +1,737 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace AnointedAutomation.SEO.Markdown
+{
+    /// <summary>
+    /// Converts a page to clean Markdown for agents: headings, paragraphs, links, lists, tables, emphasis, code and the
+    /// facts in JSON-LD blocks are kept; nav, header, footer, aside, form, script, style and svg chrome is dropped. The
+    /// scanner is deliberately tolerant (unclosed tags, attributes it does not know) and uses no external parser.
+    /// </summary>
+    public static class HtmlMarkdownConverter
+    {
+        private static readonly string[] ChromeTags = new string[]
+        {
+            "script",
+            "style",
+            "nav",
+            "header",
+            "footer",
+            "aside",
+            "form",
+            "noscript",
+            "template",
+            "svg"
+        };
+
+        /// <summary>Converts HTML to Markdown.</summary>
+        /// <param name="html">The page HTML. Null or blank returns an empty document.</param>
+        /// <returns>The Markdown document, trimmed, with at most one blank line between blocks.</returns>
+        public static string ToMarkdown(string? html)
+        {
+            if (string.IsNullOrWhiteSpace(html))
+            {
+                return string.Empty;
+            }
+
+            List<string> jsonLd = ExtractJsonLd(html!);
+            string body = RemoveComments(html!);
+            for (int i = 0; i < ChromeTags.Length; i++)
+            {
+                body = RemoveElement(body, ChromeTags[i]);
+            }
+
+            Renderer renderer = new Renderer();
+            renderer.Render(body);
+            string markdown = Normalize(renderer.Result);
+
+            if (jsonLd.Count > 0)
+            {
+                StringBuilder withFacts = new StringBuilder(markdown);
+                if (withFacts.Length > 0)
+                {
+                    withFacts.Append("\n\n");
+                }
+                withFacts.Append("## Structured data");
+                for (int i = 0; i < jsonLd.Count; i++)
+                {
+                    withFacts.Append("\n\n```json\n");
+                    withFacts.Append(jsonLd[i]);
+                    withFacts.Append("\n```");
+                }
+                markdown = withFacts.ToString();
+            }
+
+            return markdown;
+        }
+
+        private static List<string> ExtractJsonLd(string html)
+        {
+            List<string> blocks = new List<string>();
+            int index = 0;
+            while (index < html.Length)
+            {
+                int start = IndexOfIgnoreCase(html, "<script", index);
+                if (start < 0)
+                {
+                    break;
+                }
+                int openEnd = html.IndexOf('>', start);
+                if (openEnd < 0)
+                {
+                    break;
+                }
+                int close = IndexOfIgnoreCase(html, "</script", openEnd);
+                int contentEnd = close < 0 ? html.Length : close;
+                string openTag = html.Substring(start, openEnd - start + 1);
+                if (openTag.IndexOf("application/ld+json", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    string content = html.Substring(openEnd + 1, contentEnd - openEnd - 1).Trim();
+                    if (content.Length > 0)
+                    {
+                        blocks.Add(content);
+                    }
+                }
+                if (close < 0)
+                {
+                    break;
+                }
+                int closeEnd = html.IndexOf('>', close);
+                index = closeEnd < 0 ? html.Length : closeEnd + 1;
+            }
+            return blocks;
+        }
+
+        private static string RemoveComments(string html)
+        {
+            StringBuilder builder = new StringBuilder(html.Length);
+            int index = 0;
+            while (index < html.Length)
+            {
+                int start = html.IndexOf("<!--", index, StringComparison.Ordinal);
+                if (start < 0)
+                {
+                    builder.Append(html, index, html.Length - index);
+                    break;
+                }
+                builder.Append(html, index, start - index);
+                int end = html.IndexOf("-->", start + 4, StringComparison.Ordinal);
+                index = end < 0 ? html.Length : end + 3;
+            }
+            return builder.ToString();
+        }
+
+        private static string RemoveElement(string html, string tag)
+        {
+            string open = "<" + tag;
+            string close = "</" + tag;
+            StringBuilder builder = new StringBuilder(html.Length);
+            int index = 0;
+            while (index < html.Length)
+            {
+                int start = IndexOfIgnoreCase(html, open, index);
+                if (start < 0)
+                {
+                    builder.Append(html, index, html.Length - index);
+                    break;
+                }
+                // "<header" must not match "<headerx"; the character after the name must be a tag boundary.
+                int after = start + open.Length;
+                if (after < html.Length)
+                {
+                    char next = html[after];
+                    if (next != '>' && next != '/' && next != ' ' && next != '\t' && next != '\r' && next != '\n')
+                    {
+                        builder.Append(html, index, after - index);
+                        index = after;
+                        continue;
+                    }
+                }
+
+                // A self-closing tag such as <svg /> is removed without consuming the rest of the document.
+                int openEnd = html.IndexOf('>', start);
+                if (openEnd > start && html[openEnd - 1] == '/')
+                {
+                    builder.Append(html, index, start - index);
+                    index = openEnd + 1;
+                    continue;
+                }
+
+                builder.Append(html, index, start - index);
+                int depth = 1;
+                int cursor = after;
+                while (depth > 0 && cursor < html.Length)
+                {
+                    int nextOpen = IndexOfIgnoreCase(html, open, cursor);
+                    int nextClose = IndexOfIgnoreCase(html, close, cursor);
+                    if (nextClose < 0)
+                    {
+                        cursor = html.Length;
+                        break;
+                    }
+                    if (nextOpen >= 0 && nextOpen < nextClose)
+                    {
+                        depth++;
+                        cursor = nextOpen + open.Length;
+                    }
+                    else
+                    {
+                        depth--;
+                        int closeEnd = html.IndexOf('>', nextClose);
+                        cursor = closeEnd < 0 ? html.Length : closeEnd + 1;
+                    }
+                }
+                index = cursor;
+            }
+            return builder.ToString();
+        }
+
+        private static string Normalize(string markdown)
+        {
+            string[] lines = markdown.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
+            StringBuilder builder = new StringBuilder(markdown.Length);
+            int blank = 0;
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].TrimEnd();
+                if (line.Length == 0)
+                {
+                    blank++;
+                    continue;
+                }
+                if (builder.Length > 0)
+                {
+                    builder.Append('\n');
+                    if (blank > 0)
+                    {
+                        builder.Append('\n');
+                    }
+                }
+                builder.Append(line);
+                blank = 0;
+            }
+            return builder.ToString();
+        }
+
+        private static int IndexOfIgnoreCase(string text, string value, int start)
+        {
+            return text.IndexOf(value, start, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private sealed class Renderer
+        {
+            private readonly StringBuilder _out = new StringBuilder();
+            private readonly StringBuilder _cell = new StringBuilder();
+            private readonly List<string> _cells = new List<string>();
+            private readonly List<ListState> _lists = new List<ListState>();
+            private readonly List<string> _links = new List<string>();
+            private bool _inCell;
+            private bool _inPre;
+            private int _tableRows;
+
+            public string Result
+            {
+                get { return _out.ToString(); }
+            }
+
+            public void Render(string html)
+            {
+                int index = 0;
+                while (index < html.Length)
+                {
+                    int lt = html.IndexOf('<', index);
+                    if (lt < 0)
+                    {
+                        AppendText(html.Substring(index));
+                        break;
+                    }
+                    if (lt > index)
+                    {
+                        AppendText(html.Substring(index, lt - index));
+                    }
+                    int gt = html.IndexOf('>', lt + 1);
+                    if (gt < 0)
+                    {
+                        break;
+                    }
+                    HandleTag(html.Substring(lt + 1, gt - lt - 1));
+                    index = gt + 1;
+                }
+            }
+
+            private void HandleTag(string raw)
+            {
+                string tag = raw.Trim();
+                if (tag.Length == 0)
+                {
+                    return;
+                }
+                bool closing = tag[0] == '/';
+                if (closing)
+                {
+                    tag = tag.Substring(1).Trim();
+                }
+                bool selfClosing = tag.EndsWith("/", StringComparison.Ordinal);
+                if (selfClosing)
+                {
+                    tag = tag.Substring(0, tag.Length - 1).Trim();
+                }
+
+                int space = tag.IndexOfAny(new char[] { ' ', '\t', '\r', '\n' });
+                string name = (space < 0 ? tag : tag.Substring(0, space)).ToLowerInvariant();
+                string attributes = space < 0 ? string.Empty : tag.Substring(space);
+
+                if (!closing)
+                {
+                    if (name == "br")
+                    {
+                        AppendInline("\n");
+                        return;
+                    }
+                    if (name == "hr")
+                    {
+                        EnsureBreak(2);
+                        AppendLine("---");
+                        EnsureBreak(2);
+                        return;
+                    }
+                    if (name == "img")
+                    {
+                        string? alt = Attribute(attributes, "alt");
+                        string? src = Attribute(attributes, "src");
+                        if (!string.IsNullOrWhiteSpace(src))
+                        {
+                            AppendInline("![" + (alt ?? string.Empty) + "](" + src + ")");
+                        }
+                        return;
+                    }
+                }
+
+                switch (name)
+                {
+                    case "h1":
+                    case "h2":
+                    case "h3":
+                    case "h4":
+                    case "h5":
+                    case "h6":
+                        HandleHeading(name, closing);
+                        return;
+                    case "p":
+                    case "div":
+                    case "section":
+                    case "article":
+                    case "main":
+                        if (closing)
+                        {
+                            EnsureBreak(2);
+                        }
+                        else
+                        {
+                            EnsureBreak(2);
+                        }
+                        return;
+                    case "strong":
+                    case "b":
+                        AppendInline("**");
+                        return;
+                    case "em":
+                    case "i":
+                        AppendInline("*");
+                        return;
+                    case "code":
+                        if (!_inPre)
+                        {
+                            AppendInline("`");
+                        }
+                        return;
+                    case "pre":
+                        if (closing)
+                        {
+                            EnsureBreak(1);
+                            AppendLine("```");
+                            EnsureBreak(2);
+                            _inPre = false;
+                        }
+                        else
+                        {
+                            EnsureBreak(2);
+                            AppendLine("```");
+                            _inPre = true;
+                        }
+                        return;
+                    case "blockquote":
+                        if (closing)
+                        {
+                            EnsureBreak(2);
+                        }
+                        else
+                        {
+                            EnsureBreak(2);
+                            AppendInline("> ");
+                        }
+                        return;
+                    case "ul":
+                    case "ol":
+                        if (closing)
+                        {
+                            if (_lists.Count > 0)
+                            {
+                                _lists.RemoveAt(_lists.Count - 1);
+                            }
+                            EnsureBreak(2);
+                        }
+                        else
+                        {
+                            EnsureBreak(_lists.Count == 0 ? 2 : 1);
+                            _lists.Add(new ListState(name == "ol"));
+                        }
+                        return;
+                    case "li":
+                        HandleListItem(closing);
+                        return;
+                    case "a":
+                        if (closing)
+                        {
+                            string href = _links.Count > 0 ? _links[_links.Count - 1] : string.Empty;
+                            if (_links.Count > 0)
+                            {
+                                _links.RemoveAt(_links.Count - 1);
+                            }
+                            AppendInline(string.IsNullOrWhiteSpace(href) ? "]" : "](" + href + ")");
+                        }
+                        else
+                        {
+                            _links.Add(Attribute(attributes, "href") ?? string.Empty);
+                            AppendInline("[");
+                        }
+                        return;
+                    case "table":
+                        if (closing)
+                        {
+                            EnsureBreak(2);
+                        }
+                        else
+                        {
+                            EnsureBreak(2);
+                            _tableRows = 0;
+                        }
+                        return;
+                    case "tr":
+                        if (closing)
+                        {
+                            EndRow();
+                        }
+                        else
+                        {
+                            _cells.Clear();
+                        }
+                        return;
+                    case "td":
+                    case "th":
+                        if (closing)
+                        {
+                            _cells.Add(_cell.ToString().Trim());
+                            _cell.Clear();
+                            _inCell = false;
+                        }
+                        else
+                        {
+                            _cell.Clear();
+                            _inCell = true;
+                        }
+                        return;
+                    default:
+                        return;
+                }
+            }
+
+            private void HandleHeading(string name, bool closing)
+            {
+                if (closing)
+                {
+                    EnsureBreak(2);
+                    return;
+                }
+                int level = name[1] - '0';
+                EnsureBreak(2);
+                AppendInline(new string('#', level) + " ");
+            }
+
+            private void HandleListItem(bool closing)
+            {
+                if (closing)
+                {
+                    EnsureBreak(1);
+                    return;
+                }
+                EnsureBreak(_lists.Count == 0 ? 2 : 1);
+                ListState? list = _lists.Count > 0 ? _lists[_lists.Count - 1] : null;
+                int indent = _lists.Count > 0 ? (_lists.Count - 1) * 2 : 0;
+                string marker = "- ";
+                if (list is not null && list.Ordered)
+                {
+                    list.Counter++;
+                    marker = list.Counter.ToString(System.Globalization.CultureInfo.InvariantCulture) + ". ";
+                }
+                AppendInline(new string(' ', indent) + marker);
+            }
+
+            private void EndRow()
+            {
+                if (_cells.Count == 0)
+                {
+                    return;
+                }
+                EnsureBreak(1);
+                StringBuilder row = new StringBuilder("|");
+                for (int i = 0; i < _cells.Count; i++)
+                {
+                    row.Append(' ');
+                    row.Append(_cells[i].Replace('|', '/'));
+                    row.Append(" |");
+                }
+                AppendLine(row.ToString());
+                if (_tableRows == 0)
+                {
+                    StringBuilder separator = new StringBuilder("|");
+                    for (int i = 0; i < _cells.Count; i++)
+                    {
+                        separator.Append(" --- |");
+                    }
+                    AppendLine(separator.ToString());
+                }
+                _tableRows++;
+                _cells.Clear();
+            }
+
+            private void AppendText(string raw)
+            {
+                string text = Decode(raw);
+                if (!_inPre)
+                {
+                    text = Collapse(text);
+                }
+                if (text.Length == 0)
+                {
+                    return;
+                }
+                StringBuilder target = _inCell ? _cell : _out;
+                if (!_inPre && target.Length > 0)
+                {
+                    char last = target[target.Length - 1];
+                    if (last == '\n' || last == ' ')
+                    {
+                        text = text.TrimStart(' ');
+                    }
+                }
+                target.Append(text);
+            }
+
+            private void AppendInline(string text)
+            {
+                StringBuilder target = _inCell ? _cell : _out;
+                target.Append(text);
+            }
+
+            private void AppendLine(string text)
+            {
+                StringBuilder target = _inCell ? _cell : _out;
+                target.Append(text);
+                target.Append('\n');
+            }
+
+            private void EnsureBreak(int count)
+            {
+                if (_inCell)
+                {
+                    return;
+                }
+                int have = 0;
+                int index = _out.Length - 1;
+                while (index >= 0 && (_out[index] == '\n' || _out[index] == ' '))
+                {
+                    if (_out[index] == '\n')
+                    {
+                        have++;
+                    }
+                    index--;
+                }
+                if (have == 0 && _out.Length == 0)
+                {
+                    return;
+                }
+                _out.Length = index + 1;
+                for (int i = 0; i < count; i++)
+                {
+                    _out.Append('\n');
+                }
+            }
+
+            private static string Collapse(string text)
+            {
+                StringBuilder builder = new StringBuilder(text.Length);
+                bool space = false;
+                for (int i = 0; i < text.Length; i++)
+                {
+                    char c = text[i];
+                    if (c == ' ' || c == '\t' || c == '\r' || c == '\n')
+                    {
+                        space = true;
+                        continue;
+                    }
+                    if (space && builder.Length > 0)
+                    {
+                        builder.Append(' ');
+                    }
+                    space = false;
+                    builder.Append(c);
+                }
+                return builder.ToString();
+            }
+
+            private static string Decode(string text)
+            {
+                if (text.IndexOf('&') < 0)
+                {
+                    return text;
+                }
+                StringBuilder builder = new StringBuilder(text.Length);
+                int index = 0;
+                while (index < text.Length)
+                {
+                    char c = text[index];
+                    if (c != '&')
+                    {
+                        builder.Append(c);
+                        index++;
+                        continue;
+                    }
+                    int semicolon = text.IndexOf(';', index + 1);
+                    if (semicolon < 0 || semicolon - index > 10)
+                    {
+                        builder.Append(c);
+                        index++;
+                        continue;
+                    }
+                    string entity = text.Substring(index + 1, semicolon - index - 1);
+                    string? decoded = DecodeEntity(entity);
+                    if (decoded is null)
+                    {
+                        builder.Append(c);
+                        index++;
+                        continue;
+                    }
+                    builder.Append(decoded);
+                    index = semicolon + 1;
+                }
+                return builder.ToString();
+            }
+
+            private static string? DecodeEntity(string entity)
+            {
+                switch (entity)
+                {
+                    case "amp":
+                        return "&";
+                    case "lt":
+                        return "<";
+                    case "gt":
+                        return ">";
+                    case "quot":
+                        return "\"";
+                    case "apos":
+                        return "'";
+                    case "nbsp":
+                        return " ";
+                    case "mdash":
+                        return "\u2014";
+                    case "ndash":
+                        return "\u2013";
+                    case "hellip":
+                        return "\u2026";
+                }
+                if (entity.Length > 1 && entity[0] == '#')
+                {
+                    bool hex = entity[1] == 'x' || entity[1] == 'X';
+                    string digits = hex ? entity.Substring(2) : entity.Substring(1);
+                    if (int.TryParse(digits, hex ? System.Globalization.NumberStyles.HexNumber : System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out int code)
+                        && code > 0 && code <= 0x10FFFF)
+                    {
+                        return char.ConvertFromUtf32(code);
+                    }
+                }
+                return null;
+            }
+
+            private static string? Attribute(string attributes, string name)
+            {
+                int index = 0;
+                while (index < attributes.Length)
+                {
+                    int found = IndexOfIgnoreCase(attributes, name, index);
+                    if (found < 0)
+                    {
+                        return null;
+                    }
+                    int after = found + name.Length;
+                    if (after < attributes.Length)
+                    {
+                        char next = attributes[after];
+                        if (next != '=' && next != ' ' && next != '\t' && next != '\r' && next != '\n')
+                        {
+                            index = after;
+                            continue;
+                        }
+                    }
+                    int equals = attributes.IndexOf('=', after);
+                    if (equals < 0)
+                    {
+                        return null;
+                    }
+                    int valueStart = equals + 1;
+                    while (valueStart < attributes.Length && char.IsWhiteSpace(attributes[valueStart]))
+                    {
+                        valueStart++;
+                    }
+                    if (valueStart >= attributes.Length)
+                    {
+                        return null;
+                    }
+                    char quote = attributes[valueStart];
+                    if (quote == '"' || quote == '\'')
+                    {
+                        int end = attributes.IndexOf(quote, valueStart + 1);
+                        if (end < 0)
+                        {
+                            return null;
+                        }
+                        return attributes.Substring(valueStart + 1, end - valueStart - 1);
+                    }
+                    int valueEnd = valueStart;
+                    while (valueEnd < attributes.Length && !char.IsWhiteSpace(attributes[valueEnd]) && attributes[valueEnd] != '>')
+                    {
+                        valueEnd++;
+                    }
+                    return attributes.Substring(valueStart, valueEnd - valueStart);
+                }
+                return null;
+            }
+
+            private sealed class ListState
+            {
+                public ListState(bool ordered)
+                {
+                    Ordered = ordered;
+                }
+
+                public bool Ordered { get; }
+
+                public int Counter { get; set; }
+            }
+        }
+    }
+}

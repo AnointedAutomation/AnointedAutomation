@@ -1,5 +1,14 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 4.2.0
+
+Additive: Web Bot Auth verification for signed agent requests (IETF Web Bot Auth HTTP Message Signatures draft).
+
+- `WebBotAuthVerifier` verifies a request against the agent's published key directory. The signature must cover both `@authority` and `@target-uri`, carry `tag="web-bot-auth"` and a `created` parameter; `expires` is honoured and the age is capped by `WebBotAuthOptions.MaxSignatureAge`. An optional `WebBotAuthNonceGuard` rejects a replayed signature. Outcomes are typed (`Verified`, `InvalidSignature`, `Malformed`, `Unsigned`, `DirectoryUnavailable`, `UnsupportedAlgorithm`).
+- `BclWebBotAuthSignatureVerifier` covers ECDSA P-256/P-384/P-521 and RSA PKCS#1 v1.5/PSS through the base class library. Ed25519/EdDSA is reported as unsupported because .NET has no public Ed25519 implementation; register an `IWebBotAuthSignatureVerifier` for it.
+- `WebBotAuthKeyDirectoryClient` fetches and caches `/.well-known/http-message-signatures-directory`, and `WebBotAuthCrawlerVerifier` plugs the verifier into the existing `ICrawlerVerifier` path.
+- `WebBotAuthServiceCollectionExtensions.AddWebBotAuth` registers the directory client, nonce guard and verifier.
+
 ## 4.1.0
 
 - `X-Forwarded-For` is no longer trusted unless `AddTrustedProxies` lists the socket peer. When it does, the right-most hop that is not a trusted proxy is the client; otherwise the header is ignored and the socket peer is used, so a forged `X-Forwarded-For` can no longer choose the address that gets banned.
