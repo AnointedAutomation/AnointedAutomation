@@ -62,7 +62,7 @@ export function auditRepository(root, options = {}) {
 
   const report = new SeoReport();
   const files = walk(fullRoot, settings, report);
-  const endpoints = scanRoutes(files, fullRoot);
+  const endpoints = scanRoutes(files, fullRoot, report);
   if (endpoints.length === 0) {
     report.add(new SeoFinding("repository.endpoints.missing", SeoSeverity.Warning, "No page or API routes matched a known convention.", null));
   }
@@ -188,7 +188,8 @@ function walk(root, settings, report) {
     let entries;
     try {
       entries = readdirSync(directory, { withFileTypes: true });
-    } catch {
+    } catch (error) {
+      report.add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, `The audit could not read ${directory}: ${error.message}`, null));
       continue;
     }
     for (const entry of entries) {
@@ -211,8 +212,8 @@ function walk(root, settings, report) {
   return files;
 }
 
-function scanRoutes(files, root) {
-  const siteRoots = findSiteRoots(files, root);
+function scanRoutes(files, root, report) {
+  const siteRoots = findSiteRoots(files, root, report);
   const best = new Map();
   for (const file of files) {
     const relativePath = relative(root, file).split("\\").join("/");
@@ -226,7 +227,7 @@ function scanRoutes(files, root) {
       candidates.push(vite);
     }
     if (isRouterConfig(relativePath)) {
-      candidates.push(...readRouterConfig(file, relativePath));
+      candidates.push(...readRouterConfig(file, relativePath, report));
     }
     for (const candidate of candidates) {
       const priority = candidate.framework === "html" ? 1 : 0;
@@ -435,14 +436,15 @@ function isRouterConfig(relativePath) {
   ].includes(name);
 }
 
-function readRouterConfig(file, relativePath) {
+function readRouterConfig(file, relativePath, report) {
   let text;
   try {
     if (statSync(file).size > 2000000) {
       return [];
     }
     text = readFileSync(file, "utf8");
-  } catch {
+  } catch (error) {
+    report.add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, `The route scanner could not read ${relativePath}: ${error.message}`, null));
     return [];
   }
 
@@ -481,7 +483,7 @@ function normalizeDynamicSegments(value) {
     .join("/");
 }
 
-function findSiteRoots(files, root) {
+function findSiteRoots(files, root, report) {
   const roots = new Set();
   for (const file of files) {
     const relativePath = relative(root, file).split("\\").join("/");
@@ -496,8 +498,8 @@ function findSiteRoots(files, root) {
             roots.add(dirname(relativePath) === "." ? "" : dirname(relativePath));
           }
         }
-      } catch {
-        // A package.json that cannot be read does not add a site root.
+      } catch (error) {
+        report.add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, `The route scanner could not read ${relativePath}: ${error.message}`, null));
       }
     }
   }
