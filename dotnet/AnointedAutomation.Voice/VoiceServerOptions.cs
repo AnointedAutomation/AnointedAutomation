@@ -72,6 +72,9 @@ namespace AnointedAutomation.Voice
     {
         private long _connectionsAccepted;
         private long _connectionsActive;
+        private long _bytesOut;
+        private long _roomsActive;
+        private long _playersActive;
         private long _authFailures;
         private long _framesIn;
         private long _bytesIn;
@@ -86,6 +89,8 @@ namespace AnointedAutomation.Voice
         internal void ConnectionClosed() { Interlocked.Decrement(ref _connectionsActive); }
         internal void CountAuthFailure() { Interlocked.Increment(ref _authFailures); }
         internal void CountFrameIn(int bytes) { Interlocked.Increment(ref _framesIn); Interlocked.Add(ref _bytesIn, bytes); }
+        internal void CountBytesOut(int bytes) { Interlocked.Add(ref _bytesOut, bytes); }
+        internal void SetGauges(int rooms, int players) { Interlocked.Exchange(ref _roomsActive, rooms); Interlocked.Exchange(ref _playersActive, players); }
         internal void CountForwarded(int listeners, int dropped) { Interlocked.Add(ref _framesForwarded, listeners); if (dropped > 0) { Interlocked.Add(ref _framesDroppedQueue, dropped); } }
         internal void CountRateDrop() { Interlocked.Increment(ref _framesDroppedRate); }
         internal void CountControl() { Interlocked.Increment(ref _controlCommands); }
@@ -102,6 +107,12 @@ namespace AnointedAutomation.Voice
         public long FramesIn { get { return Interlocked.Read(ref _framesIn); } }
         /// <summary>Audio payload bytes received.</summary>
         public long BytesIn { get { return Interlocked.Read(ref _bytesIn); } }
+        /// <summary>Bytes written to client sockets since start, framing included. Railway bills egress, so this is the number to alert on.</summary>
+        public long BytesOut { get { return Interlocked.Read(ref _bytesOut); } }
+        /// <summary>Rooms held in memory now (a gauge, refreshed on membership changes).</summary>
+        public long RoomsActive { get { return Interlocked.Read(ref _roomsActive); } }
+        /// <summary>Live authenticated players now, across every room (a gauge, refreshed on membership changes).</summary>
+        public long PlayersActive { get { return Interlocked.Read(ref _playersActive); } }
         /// <summary>Frames enqueued to listeners.</summary>
         public long FramesForwarded { get { return Interlocked.Read(ref _framesForwarded); } }
         /// <summary>Oldest frames dropped from full listener queues.</summary>

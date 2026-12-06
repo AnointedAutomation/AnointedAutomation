@@ -65,6 +65,9 @@ jobs:
           declare -A PROJECTS=(
             ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="AnointedAutomation.Algorithms"
             ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="AnointedAutomation.Search"
+            ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="AnointedAutomation.SEO"
+            ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="AnointedAutomation.SEO.AspNetCore"
+            ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="AnointedAutomation.SEO.Cli"
             ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="AnointedAutomation.Imaging"
             ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="AnointedAutomation.Enums"
             ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="AnointedAutomation.Logging"

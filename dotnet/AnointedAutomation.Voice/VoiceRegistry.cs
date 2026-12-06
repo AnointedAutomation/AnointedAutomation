@@ -99,6 +99,7 @@ namespace AnointedAutomation.Voice
                 }
                 room = new VoiceRoom(roomId, _options.MaxAllowedPerListener);
                 _rooms[roomId] = room;
+                UpdateGauges();
                 return room;
             }
         }
@@ -155,6 +156,7 @@ namespace AnointedAutomation.Voice
                 {
                     previous.Close(VoiceCloseReason.Replaced);
                 }
+                UpdateGauges();
                 return room;
             }
         }
@@ -170,6 +172,7 @@ namespace AnointedAutomation.Voice
             {
                 EvictIfEmpty(room, HostStateCutoff());
             }
+            UpdateGauges();
         }
 
         /// <summary>Expires per-user host state older than <see cref="EmptyRoomMaxAgeSeconds"/> in every room and evicts rooms left with no members and no state. Returns rooms evicted.</summary>
@@ -184,6 +187,7 @@ namespace AnointedAutomation.Voice
                     evicted++;
                 }
             }
+            UpdateGauges();
             return evicted;
         }
 
@@ -191,6 +195,13 @@ namespace AnointedAutomation.Voice
         public VoiceControlStatus Apply(VoiceControlCommand command, long nowUnixSeconds)
         {
             _metrics.CountControl();
+            VoiceControlStatus status = ApplyCore(command, nowUnixSeconds);
+            UpdateGauges();
+            return status;
+        }
+
+        private VoiceControlStatus ApplyCore(VoiceControlCommand command, long nowUnixSeconds)
+        {
             switch (command.Op)
             {
                 case VoiceControlOp.SetAllowed:
@@ -264,6 +275,7 @@ namespace AnointedAutomation.Voice
                     _invalidatedAt.TryRemove(pair.Key, out ignored);
                 }
             }
+            UpdateGauges();
             return dropped;
         }
 
@@ -279,6 +291,7 @@ namespace AnointedAutomation.Voice
                 }
             }
             _rooms.Clear();
+            UpdateGauges();
         }
 
         private VoiceControlStatus ApplyToRoom(VoiceControlCommand command)
@@ -315,6 +328,20 @@ namespace AnointedAutomation.Voice
         private long HostStateCutoff()
         {
             return _clock() - EmptyRoomMaxAgeSeconds;
+        }
+
+        /// <summary>
+        /// Refreshes the room and player gauges. Called on connect, disconnect and control changes (never per audio frame),
+        /// so the O(rooms) walk costs nothing on the forwarding path.
+        /// </summary>
+        private void UpdateGauges()
+        {
+            int players = 0;
+            foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
+            {
+                players += pair.Value.MemberCount;
+            }
+            _metrics.SetGauges(_rooms.Count, players);
         }
 
         private bool EvictIfEmpty(VoiceRoom room, long hostStateCutoff)

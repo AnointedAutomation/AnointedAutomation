@@ -40,6 +40,70 @@ int size = matrix.Size;
 ```
 
 
+### AnointedAutomation.SEO 1.0.0
+
+Agent and search readiness for .NET with no runtime dependencies. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.SEO` (results), `.Sitemaps`, `.IndexNow`, `.JsonLd`, `.Meta`, `.Redirects`, `.Llms`, `.Robots`, `.Markdown`, `.Feeds`, `.Audit`
+- Key types: `SeoReport`, `SeoFinding`, `SitemapBuilder`, `SitemapAgentResources`, `SitemapSet`, `SitemapIndex`, `IndexNowClient`, `IndexNowEngineResult`, `IndexNowKey`, `JsonLdProduct`, `MetaChecker`, `RedirectTable`, `CanonicalUrl`, `LlmsTxtBuilder`, `RobotsPolicyBuilder`, `MarkdownNegotiation`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `FeedTarget`, `SeoAudit`, `RepositoryAudit`, `RepositoryAuditResult`, `RepositoryAuditOptions`, `PublicEndpoint`, `RepositoryResource`
+- Notes: errors cost 25 points, warnings 8 and info 1, floored at 0. The sitemap builder adds every enabled agent resource automatically (llms.txt, llms-full.txt, llms.json, Markdown page versions, product feeds, MCP/API docs), enforces the news extension's 1,000-URL and 48-hour limits, and a core document validates against the sitemaps.org 0.9 XSD; `BuildSite` builds the sitemap index automatically when the set splits. IndexNow submits to api.indexnow.org, Bing and Yandex in one call (`IndexNowEngineResult` per engine) and `UseIndexNowKey` serves the key file. `MetaChecker.CheckUrlAsync` reports the HTTP status and `X-Robots-Tag`; `RedirectTable.Validate` checks the whole table for loops and long chains. `RepositoryAudit.Check` audits a local repository with no network: it maps page and API routes from Next.js App and Pages Router, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions, checks robots.txt, sitemap.xml (including a local sitemap index), llms files, product feeds and static HTML meta/JSON-LD, and reports routes missing from the sitemap. Product feeds use `FeedTarget`: `AcpFeedBuilder` renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and `MerchantFeedBuilder` renders Google Merchant RSS 2.0; `AcpFeedBuilder` is not the nested ACP `Product` resource. Web Bot Auth lives in `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` and plugs into its `ICrawlerVerifier`; .NET has no Ed25519, so EdDSA needs a host supplied `IWebBotAuthSignatureVerifier` (ECDSA P-256/P-384 and RSA verify in the box).
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO/README.md)
+
+```bash
+dotnet add package AnointedAutomation.SEO
+```
+
+```csharp
+using AnointedAutomation.SEO;
+using AnointedAutomation.SEO.Robots;
+
+RobotsPolicy policy = new RobotsPolicyBuilder()
+    .AllowSearchAndCitationBots()
+    .BlockTrainingBots()
+    .ContentSignals(ContentSignalValue.Yes, ContentSignalValue.Yes, ContentSignalValue.No)
+    .Sitemap("https://example.com/sitemap.xml")
+    .Build();
+
+Console.WriteLine(policy.ToText());
+```
+
+### AnointedAutomation.SEO.AspNetCore 1.0.0
+
+ASP.NET Core middleware for the SEO kit: permanent redirects with chain and loop detection and canonical URL enforcement, and Markdown content negotiation with `Vary: Accept`.
+
+- Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.SEO
+- Namespaces: `AnointedAutomation.SEO.AspNetCore`
+- Key types: `SeoRedirectMiddleware`, `SeoRedirectOptions`, `MarkdownNegotiationMiddleware`, `MarkdownNegotiationOptions`, `IndexNowKeyMiddleware`, `SeoApplicationBuilderExtensions`
+- Notes: `UseSeoRedirects` redirects GET and HEAD only and ignores a table loop; `UseMarkdownNegotiation` buffers the downstream HTML response and serves `Accept: text/markdown` and `.md` URLs as Markdown, with `Vary: Accept` on every HTML and Markdown answer; `UseIndexNowKey` serves `/{key}.txt` for IndexNow.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.AspNetCore (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.AspNetCore/README.md)
+
+```bash
+dotnet add package AnointedAutomation.SEO.AspNetCore
+```
+
+```csharp
+using AnointedAutomation.SEO.AspNetCore;
+
+app.UseSeoRedirects(options => options.EnforceCanonical = true);
+app.UseMarkdownNegotiation();
+```
+
+### AnointedAutomation.SEO.Cli 1.0.0
+
+The `anointed-seo` dotnet tool: audits a local repository offline (route map plus robots, sitemap, llms files, feeds and static HTML) or a URL for agent and search readiness, and prints a scored readable or JSON report.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.SEO
+- Namespaces: `AnointedAutomation.SEO.Cli`
+- Key types: `anointed-seo`
+- Notes: exit codes 0 passed, 1 failed, 2 invalid arguments; flags `--json`, `--fail-under`, `--timeout`, `--no-markdown`, `--allow-private-hosts` and `--quiet`. A directory argument is scanned offline; `--timeout`, `--no-markdown` and `--allow-private-hosts` apply only to URL audits. The npm package ships the same command for `npx`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SEO.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SEO.Cli/README.md)
+
+```bash
+dotnet tool install --global AnointedAutomation.SEO.Cli
+anointed-seo https://example.com --json --fail-under 80
+```
+
 ### AnointedAutomation.Search 2.0.1
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
@@ -53,14 +117,14 @@ Full-text search in-process, without Lucene.NET or Elasticsearch. In-process ful
 dotnet add package AnointedAutomation.Search
 ```
 
-### AnointedAutomation.APIMiddlewares 4.0.1
+### AnointedAutomation.APIMiddlewares 4.1.0
 
 Drop-in request guards for small ASP.NET Core APIs: API key check, IP bans, 404/401/403 tracking, idle GC. ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.
 
 - Depends on: NuGet Microsoft.AspNetCore.App (framework reference); AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Memory
 - Namespaces: `AnointedAutomation.APIMiddleware`, `AnointedAutomation.APIMiddleware.BotDefense`, `AnointedAutomation.APIMiddleware.Filters`, `AnointedAutomation.APIMiddleware.Objects`, `AnointedAutomation.APIMiddleware.Security`, `AnointedAutomation.APIMiddleware.Utility`
-- Key types: `ApiKeyAuthMiddleware`, `IPBlacklistMiddleware`, `InvalidEndpointTrackerMiddleware`, `InvalidEndpointTrackerOptions`, `EndpointAccessMiddleware`, `IpAllowlistMiddleware`, `ClientIpOptions`, `ClientIpHeaderSetting`, `ClientIpExtensions`, `ClientIpResolver`, `CountryBlockMiddleware`, `CountryBlockOptions`, `CountryBlockExtensions`, `ICountryLookup`, `RirDelegatedCountryLookup`, `BotDefenseMiddleware`, `BotDefenseOptions`, `BotDefenseExtensions`, `FormBotGuard`, `HoneypotPathOptions`, `ZipBomb`, `IBanStore`, `BanRecord`, `BanCategory`, `HoneypotMatcher`, `HoneypotCategory`, `ICrawlerVerifier`, `ICaptchaVerifier`, `CaptchaVerifier`, `APIKeyAttribute`, `IPBlacklist`
-- Notes: Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. 1.2.0: ApiKeyAuthMiddleware throws ArgumentException when expectedKey is null or empty. 2.0.0 (breaking): IBanStore.BanAsync takes category, path and user agent; BanCategory added; HoneypotPathOptions members removed. 2.1.0: opt-in BotDefenseOptions.UnbanRequestUrl, UnbanLinkPaths, UnbanRequestPath and HoneypotPathOptions.Permanent (IBanStore.BanAsync gets TimeSpan.MaxValue for a permanent ban). Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP on Railway): services.AddClientIpHeader("X-Real-IP") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, APIKeyAttribute, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. See the package CHANGELOG.md. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs().
+- Key types: `ApiKeyAuthMiddleware`, `IPBlacklistMiddleware`, `InvalidEndpointTrackerMiddleware`, `InvalidEndpointTrackerOptions`, `EndpointAccessMiddleware`, `IpAllowlistMiddleware`, `ClientIpOptions`, `ClientIpHeaderSetting`, `ClientIpExtensions`, `ClientIpResolver`, `CountryBlockMiddleware`, `CountryBlockOptions`, `CountryBlockExtensions`, `ICountryLookup`, `RirDelegatedCountryLookup`, `BotDefenseMiddleware`, `BotDefenseOptions`, `BotDefenseExtensions`, `FormBotGuard`, `HoneypotPathOptions`, `ZipBomb`, `IBanStore`, `BanRecord`, `BanCategory`, `HoneypotMatcher`, `HoneypotCategory`, `ICrawlerVerifier`, `ICaptchaVerifier`, `CaptchaVerifier`, `WebBotAuthVerifier`, `WebBotAuthOptions`, `WebBotAuthResult`, `IWebBotAuthSignatureVerifier`, `WebBotAuthCrawlerVerifier`, `WebBotAuthServiceCollectionExtensions`, `APIKeyAttribute`, `IPBlacklist`
+- Notes: Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. 1.2.0: ApiKeyAuthMiddleware throws ArgumentException when expectedKey is null or empty. 2.0.0 (breaking): IBanStore.BanAsync takes category, path and user agent; BanCategory added; HoneypotPathOptions members removed. 2.1.0: opt-in BotDefenseOptions.UnbanRequestUrl, UnbanLinkPaths, UnbanRequestPath and HoneypotPathOptions.Permanent (IBanStore.BanAsync gets TimeSpan.MaxValue for a permanent ban). Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP on Railway): services.AddClientIpHeader("X-Real-IP") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, APIKeyAttribute, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. See the package CHANGELOG.md. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs(). 4.1.0 (additive): Web Bot Auth verification for signed agent requests (WebBotAuthVerifier, WebBotAuthOptions, WebBotAuthResult, IWebBotAuthSignatureVerifier, WebBotAuthCrawlerVerifier, WebBotAuthServiceCollectionExtensions); the signature must cover @authority and @target-uri, carry tag="web-bot-auth" and a created parameter; ECDSA P-256/P-384/P-521 and RSA verify in the box, EdDSA needs a host verifier.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.APIMiddlewares (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.APIMiddlewares/README.md)
 
 ```bash

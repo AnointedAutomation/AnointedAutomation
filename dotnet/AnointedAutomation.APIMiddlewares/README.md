@@ -304,6 +304,31 @@ public sealed class MongoBanStore : IBanStore
 }
 ```
 
+## Web Bot Auth (signed agent requests)
+
+Web Bot Auth verifies the HTTP Message Signature an automated agent sends (IETF Web Bot Auth draft). The signature must
+cover `@authority` and `@target-uri`, carry `tag="web-bot-auth"` and a `created` parameter, and be no older than
+`MaxSignatureAge`; `expires` and an optional nonce replay guard are honoured. The agent's public key comes from the key
+directory named by `Signature-Agent`, fetched once and cached.
+
+```csharp
+services.AddWebBotAuth(options =>
+{
+    options.MaxSignatureAge = TimeSpan.FromMinutes(5);
+    options.ReplayGuardEnabled = true;
+});
+services.AddWebBotAuthCrawlerVerifier(); // replaces ICrawlerVerifier, so BotDefense uses it
+
+// Or verify one request yourself:
+var verifier = app.Services.GetRequiredService<WebBotAuthVerifier>();
+WebBotAuthResult result = await verifier.VerifyAsync(WebBotAuthRequest.FromHttpRequest(context.Request));
+if (result.verified) { /* the agent proved its identity */ }
+```
+
+ECDSA P-256/P-384/P-521 and RSA verify in the box. Ed25519/EdDSA is reported as unsupported because .NET has no public
+Ed25519 implementation; register an `IWebBotAuthSignatureVerifier` for it. Outcomes are typed (`Verified`,
+`InvalidSignature`, `Malformed`, `Unsigned`, `DirectoryUnavailable`, `UnsupportedAlgorithm`).
+
 ## Persisting and observing bans
 
 The blacklist is in memory and is lost on restart. Use the events to persist bans and reload them at startup:

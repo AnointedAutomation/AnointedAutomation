@@ -1,0 +1,204 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+import { readFileSync, statSync } from "node:fs";
+import { auditSite } from "./audit.js";
+import { auditRepository } from "./repository.js";
+
+/** Exit codes of the anointed-seo command. */
+export const CLI_EXIT = Object.freeze({
+  Passed: 0,
+  Failed: 1,
+  Usage: 2,
+});
+
+/** The command's help text. */
+export const CLI_USAGE = `anointed-seo audits a local repository's own code, or one URL for agent and search readiness.
+
+Usage:
+  anointed-seo <directory> [options]
+  anointed-seo <url> [options]
+
+A directory is scanned offline: page and API routes are mapped from Next.js, SvelteKit,
+Astro, Nuxt, Remix, React Router/TanStack, Vite and static HTML conventions, and the repository's robots.txt, sitemap.xml,
+llms files, product feeds and static HTML are checked. No network request is made.
+
+Options:
+  --json               Print the machine readable report instead of readable text.
+  --fail-under <n>     Exit 1 when the score is below n (0-100).
+  --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
+  --no-markdown        Skip the Markdown content negotiation check. URL audits only.
+  --allow-private-hosts  Allow loopback and private network targets. URL audits only.
+  --quiet              Print nothing; the exit code carries the answer.
+  -h, --help           Show this help.
+  --version            Show the tool version.
+
+Exit codes:
+  0  the audit passed (no errors and the score met --fail-under)
+  1  the audit failed
+  2  the arguments were invalid
+
+`;
+
+/**
+ * Parses the command line.
+ *
+ * @param {string[]} argv Arguments after the executable name.
+ * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, allowPrivateHosts: boolean, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
+ */
+export function parseCliArgs(argv) {
+  const options = {
+    target: null,
+    json: false,
+    quiet: false,
+    checkMarkdown: true,
+    allowPrivateHosts: false,
+    failUnder: null,
+    timeoutMs: 30000,
+    help: false,
+    version: false,
+  };
+  const args = [...(argv || [])];
+  if (args[0] === "audit") {
+    args.shift();
+  }
+  for (let i = 0; i < args.length; i += 1) {
+    const argument = args[i];
+    if (argument === "-h" || argument === "--help") {
+      options.help = true;
+    } else if (argument === "--version") {
+      options.version = true;
+    } else if (argument === "--json") {
+      options.json = true;
+    } else if (argument === "--quiet") {
+      options.quiet = true;
+    } else if (argument === "--no-markdown") {
+      options.checkMarkdown = false;
+    } else if (argument === "--allow-private-hosts") {
+      options.allowPrivateHosts = true;
+    } else if (argument === "--fail-under") {
+      options.failUnder = parseScore(nextValue(args, i, argument));
+      i += 1;
+    } else if (argument === "--timeout") {
+      options.timeoutMs = parseTimeout(nextValue(args, i, argument));
+      i += 1;
+    } else if (argument.startsWith("-")) {
+      throw new TypeError(`Unknown option: ${argument}.`);
+    } else if (options.target !== null) {
+      throw new TypeError("Only one directory or URL can be audited at a time.");
+    } else {
+      options.target = argument;
+    }
+  }
+  return options;
+}
+
+/**
+ * Runs the command, writing the report to stdout and problems to stderr.
+ *
+ * @param {string[]} argv Arguments after the executable name.
+ * @param {{stdout?: {write: Function}, stderr?: {write: Function}, fetch?: typeof fetch}} [io]
+ * @returns {Promise<number>} The process exit code.
+ */
+export async function runSeoCli(argv, io = {}) {
+  const stdout = io.stdout ?? process.stdout;
+  const stderr = io.stderr ?? process.stderr;
+  const fetchImpl = io.fetch ?? globalThis.fetch;
+
+  let options;
+  try {
+    options = parseCliArgs(argv);
+  } catch (error) {
+    stderr.write(`${error.message}\n\n${CLI_USAGE}`);
+    return CLI_EXIT.Usage;
+  }
+
+  if (options.help) {
+    stdout.write(CLI_USAGE);
+    return CLI_EXIT.Passed;
+  }
+  if (options.version) {
+    stdout.write(`${readVersion()}\n`);
+    return CLI_EXIT.Passed;
+  }
+  if (options.target === null) {
+    stderr.write(`A directory or URL is required.\n\n${CLI_USAGE}`);
+    return CLI_EXIT.Usage;
+  }
+
+  let isDirectory = false;
+  try {
+    isDirectory = statSync(options.target).isDirectory();
+  } catch {
+    isDirectory = false;
+  }
+
+  let result;
+  if (isDirectory) {
+    try {
+      result = auditRepository(options.target);
+    } catch (error) {
+      stderr.write(`${error.message}\n`);
+      return CLI_EXIT.Usage;
+    }
+  } else if (!/^https?:\/\//i.test(options.target)) {
+    stderr.write(`The directory does not exist: ${options.target}.\n\n${CLI_USAGE}`);
+    return CLI_EXIT.Usage;
+  } else {
+    const timedFetch = (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
+    try {
+      result = await auditSite(options.target, {
+        fetch: timedFetch,
+        checkMarkdown: options.checkMarkdown,
+        allowPrivateHosts: options.allowPrivateHosts,
+      });
+    } catch (error) {
+      if (error instanceof TypeError) {
+        stderr.write(`${error.message}\n`);
+        return CLI_EXIT.Usage;
+      }
+      stderr.write(`The audit failed: ${error.message}\n`);
+      return CLI_EXIT.Failed;
+    }
+  }
+
+  const passed = result.report.passed && (options.failUnder === null || result.report.score >= options.failUnder);
+  if (!options.quiet) {
+    stdout.write(options.json ? `${result.toJson()}\n` : result.toText());
+  }
+  return passed ? CLI_EXIT.Passed : CLI_EXIT.Failed;
+}
+
+function nextValue(args, index, option) {
+  if (index + 1 >= args.length) {
+    throw new TypeError(`${option} needs a value.`);
+  }
+  return args[index + 1];
+}
+
+function parseScore(value) {
+  if (!/^\d+$/.test(value)) {
+    throw new TypeError("--fail-under needs a score from 0 to 100.");
+  }
+  const score = Number.parseInt(value, 10);
+  if (score < 0 || score > 100) {
+    throw new TypeError("--fail-under needs a score from 0 to 100.");
+  }
+  return score;
+}
+
+function parseTimeout(value) {
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) {
+    throw new TypeError("--timeout needs a number of seconds from 0 to 600.");
+  }
+  return Math.round(seconds * 1000);
+}
+
+function readVersion() {
+  try {
+    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    return manifest.version ?? "1.0.0";
+  } catch {
+    return "1.0.0";
+  }
+}

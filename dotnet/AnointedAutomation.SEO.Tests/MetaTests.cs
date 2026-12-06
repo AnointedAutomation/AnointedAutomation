@@ -1,0 +1,256 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System.Collections.Generic;
+using System.Net;
+using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.SEO;
+using AnointedAutomation.SEO.Meta;
+using Xunit;
+
+namespace AnointedAutomation.SEO.Tests
+{
+    /// <summary>Covers #695: the meta and head tag checker.</summary>
+    public class MetaTests
+    {
+        private static string Document(string head)
+        {
+            return "<!doctype html><html lang=\"en\"><head>" + head + "</head><body></body></html>";
+        }
+
+        [Fact]
+        public void MissingTitleIsAnError()
+        {
+            SeoReport report = new MetaChecker().Check(Document("<meta name=\"description\" content=\"A description long enough to pass the minimum length check in this test case.\" />"));
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.title.missing");
+            Assert.False(report.Passed);
+            Assert.Equal(1, report.ErrorCount);
+        }
+
+        [Fact]
+        public void LongTitleWarns()
+        {
+            string title = new string('a', 80);
+            SeoReport report = new MetaChecker().Check(Document("<title>" + title + "</title>"));
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.title.long");
+        }
+
+        [Fact]
+        public void ShortTitleWarns()
+        {
+            SeoReport report = new MetaChecker().Check(Document("<title>Hi</title>"));
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.title.short");
+        }
+
+        [Fact]
+        public void ConflictingCanonicalsAreAnError()
+        {
+            string head = "<title>A page title that is long enough</title>"
+                + "<link rel=\"canonical\" href=\"https://example.com/a\" />"
+                + "<link rel=\"canonical\" href=\"https://example.com/b\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/a");
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.canonical.conflict");
+            Assert.False(report.Passed);
+        }
+
+        [Fact]
+        public void RelativeCanonicalWarns()
+        {
+            string head = "<title>A page title that is long enough</title>"
+                + "<link rel=\"canonical\" href=\"/a\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/a");
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.canonical.relative");
+        }
+
+        [Fact]
+        public void MissingCanonicalWarns()
+        {
+            SeoReport report = new MetaChecker().Check(Document("<title>A page title that is long enough</title>"));
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.canonical.missing");
+        }
+
+        [Fact]
+        public void IncompleteOpenGraphWarns()
+        {
+            string head = "<title>A page title that is long enough</title>"
+                + "<meta property=\"og:title\" content=\"Only the title\" />";
+            SeoReport report = new MetaChecker().Check(Document(head));
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.og.incomplete");
+        }
+
+        [Fact]
+        public void NoIndexIsReportedWithoutFailing()
+        {
+            string head = "<title>A page title that is long enough</title>"
+                + "<meta name=\"robots\" content=\"noindex, nofollow\" />";
+            SeoReport report = new MetaChecker().Check(Document(head));
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.robots.noindex");
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.robots.nofollow");
+        }
+
+        [Fact]
+        public void ParsesHeadAndDecodesEntities()
+        {
+            string head = "<title>A &amp; B page title that is long enough</title>"
+                + "<meta name=\"description\" content=\"Fish &amp; chips, described at a length that clears the minimum threshold used here.\" />"
+                + "<meta property=\"og:title\" content=\"A &amp; B\" />"
+                + "<meta name=\"twitter:card\" content=\"summary_large_image\" />";
+            MetaHead parsed = MetaHead.Parse(Document(head));
+
+            Assert.Equal("A & B page title that is long enough", parsed.Title);
+            Assert.StartsWith("Fish & chips", parsed.Description);
+            Assert.Equal("A & B", parsed.OpenGraph("og:title"));
+            Assert.Equal("summary_large_image", parsed.Twitter("card"));
+            Assert.Equal("en", parsed.Lang);
+        }
+
+        [Fact]
+        public void DuplicateTitlesAcrossPagesAreReported()
+        {
+            string head = "<title>The very same page title for every page</title>"
+                + "<link rel=\"canonical\" href=\"https://example.com/a\" />";
+            string other = head.Replace("https://example.com/a", "https://example.com/b", System.StringComparison.Ordinal);
+            List<MetaPage> pages = new List<MetaPage>
+            {
+                new MetaPage("https://example.com/a", Document(head)),
+                new MetaPage("https://example.com/b", Document(other))
+            };
+
+            SeoReport report = new MetaChecker().CheckPages(pages);
+            int duplicates = 0;
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                if (report.Findings[i].Code == "meta.title.duplicate")
+                {
+                    duplicates++;
+                }
+            }
+
+            Assert.Equal(2, duplicates);
+        }
+
+        [Fact]
+        public void HreflangReciprocityIsCheckedAcrossPages()
+        {
+            string english = "<title>An English page title that is long enough</title>"
+                + "<link rel=\"alternate\" hreflang=\"en\" href=\"https://example.com/en\" />"
+                + "<link rel=\"alternate\" hreflang=\"fr\" href=\"https://example.com/fr\" />";
+            string french = "<title>Une page francaise avec un titre assez long</title>"
+                + "<link rel=\"alternate\" hreflang=\"fr\" href=\"https://example.com/fr\" />"
+                + "<link rel=\"alternate\" hreflang=\"de\" href=\"https://example.com/de\" />";
+            List<MetaPage> pages = new List<MetaPage>
+            {
+                new MetaPage("https://example.com/en", Document(english)),
+                new MetaPage("https://example.com/fr", Document(french))
+            };
+
+            SeoReport report = new MetaChecker().CheckPages(pages);
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.hreflang.not-reciprocal" && finding.Page == "https://example.com/en");
+        }
+
+        [Fact]
+        public void CleanPagePasses()
+        {
+            string title = "A complete product page for testing";
+            string description = "This page describes the product in enough detail for a search snippet to be useful.";
+            string head = "<title>" + title + "</title>"
+                + "<meta name=\"description\" content=\"" + description + "\" />"
+                + "<link rel=\"canonical\" href=\"https://example.com/clean\" />"
+                + "<link rel=\"alternate\" hreflang=\"en\" href=\"https://example.com/clean\" />"
+                + "<meta property=\"og:title\" content=\"" + title + "\" />"
+                + "<meta property=\"og:description\" content=\"" + description + "\" />"
+                + "<meta property=\"og:image\" content=\"https://example.com/clean.png\" />"
+                + "<meta name=\"twitter:card\" content=\"summary_large_image\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/clean");
+
+            Assert.True(report.Passed);
+            Assert.Empty(report.Findings);
+            Assert.Equal(100, report.Score);
+        }
+
+        [Fact]
+        public void JsonReportCarriesCodesAndSeverity()
+        {
+            SeoReport report = new MetaChecker().Check(Document(string.Empty));
+            string json = MetaChecker.ToJson(report);
+
+            Assert.Contains("\"code\":\"meta.title.missing\"", json, System.StringComparison.Ordinal);
+            Assert.Contains("\"severity\":\"error\"", json, System.StringComparison.Ordinal);
+            Assert.Contains("\"passed\":false", json, System.StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public async Task CheckUrlReportsTheHttpStatusAndXRibotsTag()
+        {
+            using HttpClient client = new HttpClient(new UrlHandler(HttpStatusCode.NotFound, "noindex, nofollow", Document("")));
+
+            SeoReport report = await MetaChecker.CheckUrlAsync("https://example.com/missing", client);
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.http.status" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.xrobots.noindex");
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.xrobots.nofollow");
+        }
+
+        [Fact]
+        public void DuplicateDescriptionsAndShortsAreReported()
+        {
+            string shared = "A description shared by two pages that is long enough to be useful in a search result.";
+            List<MetaPage> pages = new List<MetaPage>
+            {
+                new MetaPage("https://example.com/one", Document("<title>A page title that is long enough</title><meta name=\"description\" content=\"" + shared + "\" />")),
+                new MetaPage("https://example.com/two", Document("<title>Another page title that is long enough</title><meta name=\"description\" content=\"" + shared + "\" />"))
+            };
+
+            SeoReport report = new MetaChecker().CheckPages(pages);
+            SeoReport shortReport = new MetaChecker().Check(Document("<title>A page title that is long enough</title><meta name=\"description\" content=\"Too short.\" />"), "https://example.com/one");
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.description.duplicate");
+            Assert.Contains(shortReport.Findings, finding => finding.Code == "meta.description.short");
+            Assert.Contains(shortReport.Findings, finding => finding.Code == "meta.twitter.missing");
+        }
+
+        [Fact]
+        public void InvalidHreflangIsReported()
+        {
+            string head = "<title>A page title that is long enough</title>"
+                + "<link rel=\"alternate\" hreflang=\"english\" href=\"https://example.com/en\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/en");
+
+            Assert.Contains(report.Findings, finding => finding.Code == "meta.hreflang.invalid");
+        }
+
+        private sealed class UrlHandler : HttpMessageHandler
+        {
+            private readonly HttpStatusCode _status;
+            private readonly string _xRobots;
+            private readonly string _body;
+
+            public UrlHandler(HttpStatusCode status, string xRobots, string body)
+            {
+                _status = status;
+                _xRobots = xRobots;
+                _body = body;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                HttpResponseMessage response = new HttpResponseMessage(_status)
+                {
+                    Content = new StringContent(_body)
+                };
+                response.Headers.TryAddWithoutValidation("X-Robots-Tag", _xRobots);
+                return Task.FromResult(response);
+            }
+        }
+    }
+}

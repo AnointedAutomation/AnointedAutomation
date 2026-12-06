@@ -1,0 +1,586 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using AnointedAutomation.SEO.Redirects;
+
+namespace AnointedAutomation.SEO.Meta
+{
+    /// <summary>
+    /// Thresholds and requirements for <see cref="MetaChecker"/>. The length defaults follow Google's common guidance:
+    /// about 60 characters for a title and 155 for a description.
+    /// </summary>
+    public sealed class MetaCheckOptions
+    {
+        /// <summary>Longest recommended title. Default 60.</summary>
+        public int titleMaxLength { get; set; } = 60;
+
+        /// <summary>Shortest recommended title. Default 30.</summary>
+        public int titleMinLength { get; set; } = 30;
+
+        /// <summary>Longest recommended description. Default 155.</summary>
+        public int descriptionMaxLength { get; set; } = 155;
+
+        /// <summary>Shortest recommended description. Default 70.</summary>
+        public int descriptionMinLength { get; set; } = 70;
+
+        /// <summary>Require <c>og:title</c>, <c>og:description</c> and <c>og:image</c>. Default true.</summary>
+        public bool requireOpenGraph { get; set; } = true;
+
+        /// <summary>Report a missing Twitter card as a warning instead of info. Default false.</summary>
+        public bool requireTwitterCard { get; set; }
+    }
+
+    /// <summary>
+    /// One page handed to <see cref="MetaChecker.CheckPages"/>, so duplicates and hreflang reciprocity can be checked
+    /// across a set.
+    /// </summary>
+    public sealed class MetaPage
+    {
+        /// <summary>Creates a page.</summary>
+        /// <param name="url">The page URL. Not null or empty.</param>
+        /// <param name="html">The page markup.</param>
+        /// <exception cref="ArgumentException"><paramref name="url"/> is null or whitespace.</exception>
+        public MetaPage(string url, string? html)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new ArgumentException("A page needs a URL.", nameof(url));
+            }
+            Url = url;
+            Html = html ?? string.Empty;
+        }
+
+        /// <summary>The page URL.</summary>
+        public string Url { get; }
+
+        /// <summary>The page markup.</summary>
+        public string Html { get; }
+    }
+
+    /// <summary>
+    /// Checks title, description, canonical, robots, Open Graph, Twitter card and hreflang, alone or across a page set
+    /// (which adds duplicate title/description detection and hreflang reciprocity). Every result is a
+    /// <see cref="SeoFinding"/> in a <see cref="SeoReport"/>, so it can be scored and merged into an audit.
+    /// </summary>
+    public sealed class MetaChecker
+    {
+        private static readonly string[] OpenGraphRequired = { "og:title", "og:description", "og:image" };
+
+        /// <summary>Creates a checker.</summary>
+        /// <param name="options">The thresholds; null uses the defaults.</param>
+        public MetaChecker(MetaCheckOptions? options = null)
+        {
+            Options = options ?? new MetaCheckOptions();
+        }
+
+        /// <summary>The thresholds this checker applies.</summary>
+        public MetaCheckOptions Options { get; }
+
+        /// <summary>Checks one document.</summary>
+        /// <param name="html">The document markup.</param>
+        /// <param name="page">The page URL, used for the canonical comparison and in findings.</param>
+        /// <returns>The findings.</returns>
+        public SeoReport Check(string? html, string? page = null)
+        {
+            return CheckHead(MetaHead.Parse(html), page);
+        }
+
+        /// <summary>
+        /// Checks a page set: each page on its own, then duplicate titles and descriptions, hreflang self-reference and
+        /// reciprocity between pages in the set.
+        /// </summary>
+        /// <param name="pages">The pages to check.</param>
+        /// <returns>The combined findings.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="pages"/> is null.</exception>
+        public SeoReport CheckPages(IEnumerable<MetaPage> pages)
+        {
+            if (pages is null)
+            {
+                throw new ArgumentNullException(nameof(pages));
+            }
+
+            SeoReport report = new SeoReport();
+            List<MetaPage> list = new List<MetaPage>(pages);
+            Dictionary<string, MetaHead> heads = new Dictionary<string, MetaHead>(StringComparer.Ordinal);
+            Dictionary<string, List<string>> titles = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            Dictionary<string, List<string>> descriptions = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+
+            for (int i = 0; i < list.Count; i++)
+            {
+                MetaPage page = list[i];
+                MetaHead head = MetaHead.Parse(page.Html);
+                report.AddRange(CheckHead(head, page.Url));
+                heads[NormalizePage(page.Url)] = head;
+
+                if (head.Title is not null)
+                {
+                    AddToGroup(titles, GroupKey(head.Title), page.Url);
+                }
+                if (head.Description is not null)
+                {
+                    AddToGroup(descriptions, GroupKey(head.Description), page.Url);
+                }
+            }
+
+            AddDuplicates(report, titles, "meta.title.duplicate", "Title");
+            AddDuplicates(report, descriptions, "meta.description.duplicate", "Description");
+            CheckHreflang(report, list, heads);
+            return report;
+        }
+
+        /// <summary>
+        /// Fetches a URL and checks the response markup. Kept separate from <see cref="Check"/> so tests never need the
+        /// network: pass a client with a stub handler.
+        /// </summary>
+        /// <param name="url">The absolute URL to fetch.</param>
+        /// <param name="client">The HTTP client to use.</param>
+        /// <param name="options">The thresholds; null uses the defaults.</param>
+        /// <returns>The findings.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="client"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="url"/> is not an absolute URL.</exception>
+        public static async Task<SeoReport> CheckUrlAsync(string url, HttpClient client, MetaCheckOptions? options = null)
+        {
+            if (client is null)
+            {
+                throw new ArgumentNullException(nameof(client));
+            }
+            if (!IsAbsoluteHttpUrl(url))
+            {
+                throw new ArgumentException("An absolute URL is required.", nameof(url));
+            }
+            Uri uri = new Uri(url);
+            using HttpResponseMessage response = await client.GetAsync(uri).ConfigureAwait(false);
+            string html = response.Content is null ? string.Empty : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            SeoReport report = new MetaChecker(options).Check(html, url);
+            if (!response.IsSuccessStatusCode)
+            {
+                report.Add(new SeoFinding(
+                    "meta.http.status",
+                    SeoSeverity.Error,
+                    "The page answered " + (int)response.StatusCode + " " + response.ReasonPhrase + ".",
+                    url));
+            }
+            if (response.Headers.TryGetValues("X-Robots-Tag", out System.Collections.Generic.IEnumerable<string>? tags))
+            {
+                CheckXRibots(report, tags, url);
+            }
+            return report;
+        }
+
+        internal static void CheckXRibots(SeoReport report, System.Collections.Generic.IEnumerable<string> tags, string page)
+        {
+            foreach (string tag in tags)
+            {
+                if (string.IsNullOrWhiteSpace(tag))
+                {
+                    continue;
+                }
+                string value = tag.Trim();
+                bool none = value.IndexOf("none", StringComparison.OrdinalIgnoreCase) >= 0;
+                if (none || value.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    report.Add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", page));
+                }
+                if (none || value.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    report.Add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", page));
+                }
+            }
+        }
+
+        /// <summary>Renders a report as JSON: passed, score, counts and the findings with code, severity, message and page.</summary>
+        /// <param name="report">The report to render.</param>
+        /// <returns>The JSON document.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
+        public static string ToJson(SeoReport report)
+        {
+            if (report is null)
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+            StringBuilder builder = new StringBuilder(256);
+            builder.Append("{\"passed\":").Append(report.Passed ? "true" : "false");
+            builder.Append(",\"score\":").Append(report.Score);
+            builder.Append(",\"errors\":").Append(report.ErrorCount);
+            builder.Append(",\"warnings\":").Append(report.WarningCount);
+            builder.Append(",\"info\":").Append(report.InfoCount);
+            builder.Append(",\"findings\":[");
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                if (i > 0)
+                {
+                    builder.Append(',');
+                }
+                SeoFinding finding = report.Findings[i];
+                builder.Append("{\"code\":\"").Append(Escape(finding.Code));
+                builder.Append("\",\"severity\":\"").Append(SeverityName(finding.Severity));
+                builder.Append("\",\"message\":\"").Append(Escape(finding.Message)).Append('"');
+                if (finding.Page is not null)
+                {
+                    builder.Append(",\"page\":\"").Append(Escape(finding.Page)).Append('"');
+                }
+                builder.Append('}');
+            }
+            builder.Append("]}");
+            return builder.ToString();
+        }
+
+        private SeoReport CheckHead(MetaHead head, string? page)
+        {
+            SeoReport report = new SeoReport();
+
+            if (head.Title is null)
+            {
+                report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
+            }
+            else
+            {
+                if (head.Title.Length > Options.titleMaxLength)
+                {
+                    report.Add(new SeoFinding("meta.title.long", SeoSeverity.Warning, "Title is " + head.Title.Length + " characters; search results truncate around " + Options.titleMaxLength + ".", page));
+                }
+                else if (head.Title.Length < Options.titleMinLength)
+                {
+                    report.Add(new SeoFinding("meta.title.short", SeoSeverity.Warning, "Title is only " + head.Title.Length + " characters; it says little about the page.", page));
+                }
+            }
+
+            if (head.Description is null)
+            {
+                report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
+            }
+            else
+            {
+                if (head.Description.Length > Options.descriptionMaxLength)
+                {
+                    report.Add(new SeoFinding("meta.description.long", SeoSeverity.Warning, "Description is " + head.Description.Length + " characters; snippets truncate around " + Options.descriptionMaxLength + ".", page));
+                }
+                else if (head.Description.Length < Options.descriptionMinLength)
+                {
+                    report.Add(new SeoFinding("meta.description.short", SeoSeverity.Warning, "Description is only " + head.Description.Length + " characters.", page));
+                }
+            }
+
+            CheckCanonical(report, head, page);
+            CheckRobots(report, head, page);
+            CheckOpenGraph(report, head, page);
+            CheckLanguage(report, head, page);
+
+            if (head.Alternates.Count > 0 && page is not null)
+            {
+                string pageKey = NormalizePage(page);
+                bool selfReferenced = false;
+                for (int i = 0; i < head.Alternates.Count; i++)
+                {
+                    string href = head.Alternates[i].Href;
+                    if (!IsValidHreflang(head.Alternates[i].Hreflang))
+                    {
+                        report.Add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, "hreflang \"" + head.Alternates[i].Hreflang + "\" is not a language tag.", page));
+                    }
+                    if (string.Equals(NormalizePage(href), pageKey, StringComparison.Ordinal))
+                    {
+                        selfReferenced = true;
+                    }
+                }
+                if (!selfReferenced)
+                {
+                    report.Add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
+                }
+            }
+
+            return report;
+        }
+
+        private void CheckCanonical(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Canonicals.Count == 0)
+            {
+                report.Add(new SeoFinding("meta.canonical.missing", SeoSeverity.Warning, "The document declares no canonical URL.", page));
+                return;
+            }
+            if (head.Canonicals.Count > 1)
+            {
+                report.Add(new SeoFinding("meta.canonical.conflict", SeoSeverity.Error, "The document declares " + head.Canonicals.Count + " canonical URLs; search engines ignore all of them.", page));
+            }
+
+            string canonical = head.Canonicals[0];
+            HashSet<string> seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (int i = 0; i < head.Canonicals.Count; i++)
+            {
+                string value = head.Canonicals[i];
+                if (!IsAbsoluteHttpUrl(value))
+                {
+                    report.Add(new SeoFinding("meta.canonical.relative", SeoSeverity.Warning, "Canonical \"" + value + "\" is not an absolute URL.", page));
+                }
+                if (!seen.Add(value))
+                {
+                    report.Add(new SeoFinding("meta.canonical.conflict", SeoSeverity.Error, "Canonical \"" + value + "\" is declared more than once.", page));
+                }
+            }
+
+            if (page is not null && IsAbsoluteHttpUrl(canonical)
+                && !string.Equals(NormalizePage(page), NormalizePage(new Uri(canonical).AbsoluteUri), StringComparison.Ordinal))
+            {
+                report.Add(new SeoFinding("meta.canonical.other", SeoSeverity.Info, "Canonical points at " + canonical + ", not at this page.", page));
+            }
+        }
+
+        private void CheckRobots(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Robots is null)
+            {
+                return;
+            }
+            if (head.NoIndex)
+            {
+                report.Add(new SeoFinding("meta.robots.noindex", SeoSeverity.Info, "robots asks search engines not to index this page.", page));
+            }
+            if (head.Robots.IndexOf("nofollow", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                report.Add(new SeoFinding("meta.robots.nofollow", SeoSeverity.Warning, "robots tells crawlers not to follow this page's links.", page));
+            }
+        }
+
+        private void CheckOpenGraph(SeoReport report, MetaHead head, string? page)
+        {
+            List<string> missing = new List<string>();
+            for (int i = 0; i < OpenGraphRequired.Length; i++)
+            {
+                string property = OpenGraphRequired[i];
+                if (string.IsNullOrWhiteSpace(head.OpenGraph(property)))
+                {
+                    missing.Add(property);
+                }
+            }
+            if (missing.Count > 0)
+            {
+                report.Add(new SeoFinding(
+                    "meta.og.incomplete",
+                    Options.requireOpenGraph ? SeoSeverity.Warning : SeoSeverity.Info,
+                    "Missing Open Graph tags: " + string.Join(", ", missing) + ".",
+                    page));
+            }
+
+            if (string.IsNullOrWhiteSpace(head.Twitter("card")))
+            {
+                report.Add(new SeoFinding(
+                    "meta.twitter.missing",
+                    Options.requireTwitterCard ? SeoSeverity.Warning : SeoSeverity.Info,
+                    "The document has no twitter:card, so shared links fall back to Open Graph.",
+                    page));
+            }
+        }
+
+        private static void CheckLanguage(SeoReport report, MetaHead head, string? page)
+        {
+            if (head.Lang is null)
+            {
+                report.Add(new SeoFinding("meta.lang.missing", SeoSeverity.Warning, "The <html> element has no lang attribute.", page));
+            }
+        }
+
+        private static void CheckHreflang(SeoReport report, List<MetaPage> pages, Dictionary<string, MetaHead> heads)
+        {
+            for (int i = 0; i < pages.Count; i++)
+            {
+                string pageKey = NormalizePage(pages[i].Url);
+                MetaHead head = MetaHead.Parse(pages[i].Html);
+                for (int j = 0; j < head.Alternates.Count; j++)
+                {
+                    HreflangLink alternate = head.Alternates[j];
+                    if (string.Equals(alternate.Hreflang, "x-default", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                    string targetKey = NormalizePage(alternate.Href);
+                    if (!heads.TryGetValue(targetKey, out MetaHead? target) || string.Equals(targetKey, pageKey, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    bool returns = false;
+                    for (int k = 0; k < target.Alternates.Count; k++)
+                    {
+                        if (string.Equals(NormalizePage(target.Alternates[k].Href), pageKey, StringComparison.Ordinal))
+                        {
+                            returns = true;
+                            break;
+                        }
+                    }
+                    if (!returns)
+                    {
+                        report.Add(new SeoFinding(
+                            "meta.hreflang.not-reciprocal",
+                            SeoSeverity.Warning,
+                            "hreflang " + alternate.Hreflang + " points at " + alternate.Href + ", which does not point back.",
+                            pages[i].Url));
+                    }
+                }
+            }
+        }
+
+        private static void AddToGroup(Dictionary<string, List<string>> groups, string key, string url)
+        {
+            if (!groups.TryGetValue(key, out List<string>? urls))
+            {
+                urls = new List<string>();
+                groups.Add(key, urls);
+            }
+            urls.Add(url);
+        }
+
+        private static void AddDuplicates(SeoReport report, Dictionary<string, List<string>> groups, string code, string label)
+        {
+            foreach (KeyValuePair<string, List<string>> group in groups)
+            {
+                if (group.Value.Count < 2)
+                {
+                    continue;
+                }
+                for (int i = 0; i < group.Value.Count; i++)
+                {
+                    report.Add(new SeoFinding(
+                        code,
+                        SeoSeverity.Warning,
+                        label + " is shared by " + group.Value.Count + " pages: " + string.Join(", ", group.Value) + ".",
+                        group.Value[i]));
+                }
+            }
+        }
+
+        private static bool IsAbsoluteHttpUrl(string value)
+        {
+            return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+        }
+
+        private static bool IsValidHreflang(string value)
+        {
+            if (string.Equals(value, "x-default", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            string[] parts = value.Split('-');
+            if (parts.Length == 0 || parts.Length > 3 || !IsAlpha(parts[0], 2, 3))
+            {
+                return false;
+            }
+            for (int i = 1; i < parts.Length; i++)
+            {
+                string part = parts[i];
+                if (IsAlpha(part, 4, 4) || IsAlpha(part, 2, 2) || IsDigits(part, 3))
+                {
+                    continue;
+                }
+                return false;
+            }
+            return true;
+        }
+
+        private static bool IsAlpha(string value, int minLength, int maxLength)
+        {
+            if (value.Length < minLength || value.Length > maxLength)
+            {
+                return false;
+            }
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (!char.IsLetter(value[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static bool IsDigits(string value, int length)
+        {
+            if (value.Length != length)
+            {
+                return false;
+            }
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (!char.IsDigit(value[i]))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        private static string NormalizePage(string url)
+        {
+            try
+            {
+                return CanonicalUrl.Normalize(url);
+            }
+            catch (ArgumentException)
+            {
+                return url.Trim();
+            }
+        }
+
+        private static string GroupKey(string value)
+        {
+            string collapsed = System.Text.RegularExpressions.Regex.Replace(value, "\\s+", " ").Trim();
+            return collapsed.ToLowerInvariant();
+        }
+
+        private static string SeverityName(SeoSeverity severity)
+        {
+            switch (severity)
+            {
+                case SeoSeverity.Error:
+                    return "error";
+                case SeoSeverity.Warning:
+                    return "warning";
+                case SeoSeverity.Info:
+                    return "info";
+                default:
+                    return "none";
+            }
+        }
+
+        private static string Escape(string value)
+        {
+            StringBuilder builder = new StringBuilder(value.Length + 8);
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                switch (c)
+                {
+                    case '"':
+                        builder.Append("\\\"");
+                        break;
+                    case '\\':
+                        builder.Append("\\\\");
+                        break;
+                    case '\n':
+                        builder.Append("\\n");
+                        break;
+                    case '\r':
+                        builder.Append("\\r");
+                        break;
+                    case '\t':
+                        builder.Append("\\t");
+                        break;
+                    default:
+                        if (c < ' ')
+                        {
+                            builder.Append("\\u").Append(((int)c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));
+                        }
+                        else
+                        {
+                            builder.Append(c);
+                        }
+                        break;
+                }
+            }
+            return builder.ToString();
+        }
+    }
+}
