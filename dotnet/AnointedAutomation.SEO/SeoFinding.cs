@@ -89,7 +89,7 @@ namespace AnointedAutomation.SEO
         /// <param name="findings">The findings. A null list is treated as empty.</param>
         public SeoReport(IEnumerable<SeoFinding>? findings = null)
         {
-            _findings = findings is null ? new List<SeoFinding>() : new List<SeoFinding>(findings);
+            _findings = findings == null ? new List<SeoFinding>() : new List<SeoFinding>(findings);
         }
 
         /// <summary>Every finding, in insertion order.</summary>
@@ -122,7 +122,7 @@ namespace AnointedAutomation.SEO
         /// <exception cref="ArgumentNullException"><paramref name="finding"/> is null.</exception>
         public void Add(SeoFinding finding)
         {
-            if (finding is null)
+            if (finding == null)
             {
                 throw new ArgumentNullException(nameof(finding));
             }
@@ -133,7 +133,7 @@ namespace AnointedAutomation.SEO
         /// <param name="report">The report to merge. A null report is ignored.</param>
         public void AddRange(SeoReport? report)
         {
-            if (report is null)
+            if (report == null)
             {
                 return;
             }

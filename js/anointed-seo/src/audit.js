@@ -11,14 +11,13 @@ import {
 } from "./agent-files.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
 import { checkMeta, checkXRibots } from "./meta.js";
+import { addressFamily, ipBytes, isBlockedAddress, isBlockedHostName } from "./host-guard.js";
 
 const DEFAULT_MAX_PAGE_BYTES = 400_000;
 const DEFAULT_MAX_FILE_BYTES = 4_000_000;
 const DEFAULT_MAX_REDIRECTS = 5;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
-const BLOCKED_HOST_NAMES = new Set(["localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback", "metadata"]);
-const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".localdomain", ".internal", ".home.arpa", ".lan"];
 
 /** One resource the audit fetched, and what came back. */
 export class AuditResource {
@@ -109,150 +108,6 @@ function combine(origin, path) {
   return path.startsWith("/") ? `${origin}${path}` : `${origin}/${path}`;
 }
 
-function ipv4Bytes(value) {
-  const parts = value.split(".");
-  if (parts.length !== 4) {
-    return null;
-  }
-  const bytes = [];
-  for (const part of parts) {
-    if (!/^\d{1,3}$/.test(part)) {
-      return null;
-    }
-    const octet = Number(part);
-    if (octet > 255) {
-      return null;
-    }
-    bytes.push(octet);
-  }
-  return bytes;
-}
-
-function ipv6Groups(value) {
-  const halves = value.split("::");
-  if (halves.length > 2) {
-    return null;
-  }
-  const parseSide = (side) => {
-    if (!side) {
-      return [];
-    }
-    const groups = [];
-    for (const part of side.split(":")) {
-      if (part.includes(".")) {
-        const v4 = ipv4Bytes(part);
-        if (!v4) {
-          return null;
-        }
-        groups.push(((v4[0] << 8) | v4[1]).toString(16), ((v4[2] << 8) | v4[3]).toString(16));
-      } else {
-        groups.push(part);
-      }
-    }
-    return groups;
-  };
-  const head = parseSide(halves[0]);
-  const tail = halves.length === 2 ? parseSide(halves[1]) : [];
-  if (!head || !tail) {
-    return null;
-  }
-  const groups = [...head, ...tail];
-  if (groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) {
-    return null;
-  }
-  if (halves.length === 2) {
-    const missing = 8 - groups.length;
-    if (missing < 1) {
-      return null;
-    }
-    return [...head, ...Array(missing).fill("0"), ...tail];
-  }
-  return groups.length === 8 ? groups : null;
-}
-
-/** The address as bytes, or null when the value is not an IPv4 or IPv6 literal. */
-function ipBytes(value) {
-  const host = String(value).trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
-  if (!host) {
-    return null;
-  }
-  const v4 = ipv4Bytes(host);
-  if (v4) {
-    return v4;
-  }
-  if (!host.includes(":")) {
-    return null;
-  }
-  const groups = ipv6Groups(host);
-  if (!groups) {
-    return null;
-  }
-  const bytes = [];
-  for (const group of groups) {
-    const half = parseInt(group, 16);
-    bytes.push((half >> 8) & 0xff, half & 0xff);
-  }
-  return bytes;
-}
-
-/** True for loopback, private, link-local, multicast and other addresses a scan must not reach. */
-function isBlockedAddress(value) {
-  const bytes = ipBytes(value);
-  if (!bytes) {
-    return false;
-  }
-  if (bytes.length === 4) {
-    const [a, b, c] = bytes;
-    return (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && (b & 0xc0) === 64) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && (b & 0xf0) === 16) ||
-      (a === 192 && b === 168) ||
-      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
-      (a === 198 && (b & 0xfe) === 18) ||
-      (a === 198 && b === 51 && c === 100) ||
-      (a === 203 && b === 0 && c === 113) ||
-      a >= 224
-    );
-  }
-  if (bytes.every((byte) => byte === 0)) {
-    return true;
-  }
-  if (bytes.slice(0, 15).every((byte) => byte === 0) && bytes[15] === 1) {
-    return true;
-  }
-  if ((bytes[0] & 0xfe) === 0xfc) {
-    return true;
-  }
-  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) {
-    return true;
-  }
-  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0xc0) {
-    return true;
-  }
-  if (bytes[0] === 0xff) {
-    return true;
-  }
-  if (bytes.slice(0, 10).every((byte) => byte === 0) && bytes[10] === 0xff && bytes[11] === 0xff) {
-    return isBlockedAddress(bytes.slice(12).join("."));
-  }
-  return false;
-}
-
-/** True for names that never identify a public site. */
-function isBlockedHostName(host) {
-  const name = host.toLowerCase().replace(/\.$/, "");
-  if (!name) {
-    return true;
-  }
-  return (
-    BLOCKED_HOST_NAMES.has(name) || BLOCKED_HOST_SUFFIXES.some((suffix) => name.endsWith(suffix))
-  );
-}
-
 /**
  * Resolves a host through the system resolver. Browsers have no resolver to reach and already refuse private
  * network requests, so a runtime without `node:dns` falls back to the browser's own policy.
@@ -299,12 +154,80 @@ async function blockedTarget(url, settings) {
   try {
     addresses = await settings.resolveHost(host);
   } catch {
-    return null;
+    return url;
   }
   if (!Array.isArray(addresses) || addresses.length === 0) {
-    return null;
+    return url;
   }
   return addresses.some((address) => isBlockedAddress(address)) ? url : null;
+}
+
+/**
+ * Builds a fetch that resolves through the guarded resolver in the socket's own lookup, so the address that was
+ * validated is the address that is connected to. A second resolution after the pre-check cannot rebind it.
+ */
+function createPinnedFetch({ https, http, Readable }, settings) {
+  return async function pinnedFetch(url, init = {}) {
+    const parsed = new URL(url);
+    const transport = parsed.protocol === "http:" ? http : https;
+    const lookup = (hostname, options, callback) => {
+      settings
+        .resolveHost(hostname)
+        .then((addresses) => {
+          if (!Array.isArray(addresses) || addresses.length === 0) {
+            callback(new Error(`No public address was found for ${hostname}.`));
+            return;
+          }
+          if (addresses.some((address) => isBlockedAddress(address))) {
+            callback(new Error(`Refusing to connect to a non-public address for ${hostname}.`));
+            return;
+          }
+          if (options && options.all) {
+            callback(null, addresses.map((address) => ({ address, family: addressFamily(address) })));
+            return;
+          }
+          callback(null, addresses[0], addressFamily(addresses[0]));
+        })
+        .catch((error) => callback(error));
+    };
+    const incoming = await new Promise((resolve, reject) => {
+      const request = transport.request(
+        url,
+        { method: "GET", headers: init.headers || {}, lookup, signal: AbortSignal.timeout(30000) },
+        resolve,
+      );
+      request.on("error", reject);
+      request.end();
+    });
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(incoming.headers)) {
+      if (value !== undefined) {
+        headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+      }
+    }
+    const nullBody = incoming.statusCode === 204 || incoming.statusCode === 205 || incoming.statusCode === 304;
+    return new Response(nullBody ? null : Readable.toWeb(incoming), {
+      status: incoming.statusCode,
+      statusText: incoming.statusMessage,
+      headers,
+    });
+  };
+}
+
+/**
+ * The default transport. Node gets a fetch whose connect lookup is the guarded resolver; a runtime without the
+ * Node modules falls back to the platform fetch, and allowPrivateHosts opts out for a local target.
+ */
+async function defaultFetch(settings) {
+  if (settings.allowPrivateHosts || typeof globalThis.fetch !== "function") {
+    return globalThis.fetch;
+  }
+  try {
+    const [https, http, stream] = await Promise.all([import("node:https"), import("node:http"), import("node:stream")]);
+    return createPinnedFetch({ https, http, Readable: stream.Readable }, settings);
+  } catch {
+    return globalThis.fetch;
+  }
 }
 
 /** Reads at most maxBytes from the response stream, so an oversized answer is never buffered whole. */
@@ -472,10 +395,6 @@ export async function auditSite(url, options = {}) {
   if (!isAbsoluteHttpUrl(url)) {
     throw new TypeError("auditSite() needs an absolute http or https URL.");
   }
-  const fetchImpl = options.fetch ?? globalThis.fetch;
-  if (typeof fetchImpl !== "function") {
-    throw new TypeError("auditSite() needs a fetch function.");
-  }
   if (options.resolveHost !== undefined && typeof options.resolveHost !== "function") {
     throw new TypeError("auditSite() resolveHost must be a function.");
   }
@@ -489,6 +408,10 @@ export async function auditSite(url, options = {}) {
       ? Math.max(0, options.maxRedirects)
       : DEFAULT_MAX_REDIRECTS,
   };
+  const fetchImpl = options.fetch ?? (await defaultFetch(settings));
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("auditSite() needs a fetch function.");
+  }
   const report = new SeoReport();
   const resources = [];
 

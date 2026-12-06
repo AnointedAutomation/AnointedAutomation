@@ -18,7 +18,7 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
         public static IApplicationBuilder UseSeoRedirects(this IApplicationBuilder app, Action<SeoRedirectOptions>? configure = null)
         {
-            if (app is null)
+            if (app == null)
             {
                 throw new ArgumentNullException(nameof(app));
             }
@@ -38,7 +38,7 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentException"><paramref name="key"/> is not a valid key.</exception>
         public static IApplicationBuilder UseIndexNowKey(this IApplicationBuilder app, string key)
         {
-            if (app is null)
+            if (app == null)
             {
                 throw new ArgumentNullException(nameof(app));
             }
@@ -55,7 +55,7 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentNullException"><paramref name="app"/> is null.</exception>
         public static IApplicationBuilder UseMarkdownNegotiation(this IApplicationBuilder app, Action<MarkdownNegotiationOptions>? configure = null)
         {
-            if (app is null)
+            if (app == null)
             {
                 throw new ArgumentNullException(nameof(app));
             }

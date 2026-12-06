@@ -114,13 +114,13 @@ namespace AnointedAutomation.SEO.Feeds
         /// <exception cref="ArgumentNullException"><paramref name="product"/> is null.</exception>
         public static Dictionary<string, object?> ToRow(FeedProduct product)
         {
-            if (product is null)
+            if (product == null)
             {
                 throw new ArgumentNullException(nameof(product));
             }
 
             bool hasVariants = !Blank(product.ItemGroupId)
-                && product.VariantAttributes is not null
+                && product.VariantAttributes != null
                 && product.VariantAttributes.Count > 0;
             Dictionary<string, object?> row = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
@@ -133,7 +133,7 @@ namespace AnointedAutomation.SEO.Feeds
                 ["seller_name"] = Blank(product.SellerName) ? null : product.SellerName,
                 ["availability"] = AvailabilityText(product.availability),
                 ["price"] = PriceText(product.priceAmount, product.Currency),
-                ["target_countries"] = product.TargetCountries is null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
+                ["target_countries"] = product.TargetCountries == null || product.TargetCountries.Count == 0 ? null : product.TargetCountries,
                 ["store_country"] = Blank(product.StoreCountry) ? null : product.StoreCountry,
                 ["condition"] = ConditionText(product.condition),
                 ["sale_price"] = PriceText(product.salePriceAmount, product.Currency),
@@ -201,7 +201,7 @@ namespace AnointedAutomation.SEO.Feeds
 
         private static string TsvCell(object? value)
         {
-            if (value is null)
+            if (value == null)
             {
                 return string.Empty;
             }
@@ -224,7 +224,8 @@ namespace AnointedAutomation.SEO.Feeds
             }
             else
             {
-                text = Convert.ToString(value, CultureInfo.InvariantCulture) ?? string.Empty;
+                string? converted = Convert.ToString(value, CultureInfo.InvariantCulture);
+                text = converted == null ? string.Empty : converted;
             }
             return text.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ').Trim();
         }
@@ -236,7 +237,7 @@ namespace AnointedAutomation.SEO.Feeds
 
         private static void EnsurePublishable(IReadOnlyList<FeedProduct>? products)
         {
-            if (products is null)
+            if (products == null)
             {
                 throw new ArgumentNullException(nameof(products));
             }

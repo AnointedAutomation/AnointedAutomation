@@ -80,7 +80,7 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="link"/> is null.</exception>
         public LlmsSection Add(LlmsLink link)
         {
-            if (link is null)
+            if (link == null)
             {
                 throw new ArgumentNullException(nameof(link));
             }

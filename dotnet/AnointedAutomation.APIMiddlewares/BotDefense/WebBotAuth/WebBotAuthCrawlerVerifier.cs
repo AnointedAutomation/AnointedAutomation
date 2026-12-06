@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -15,34 +16,51 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
     /// <summary>
     /// Adapts <see cref="WebBotAuthVerifier"/> to <see cref="ICrawlerVerifier"/>, so BotDefense's claimed-crawler
-    /// branch can prove an agent by its signature instead of reverse DNS. The interface only receives an address and
-    /// host suffixes; the request itself is read from the current <see cref="HttpContext"/>, which is where the
-    /// signature headers live. The address and host suffixes are therefore ignored: this verifier trusts
-    /// cryptography, not DNS.
+    /// branch can prove an agent by its signature instead of reverse DNS. A verified signature identifies the
+    /// agent origin named by Signature-Agent; it does not identify the User-Agent the request typed. The adapter
+    /// therefore returns true only when the claimed crawler lists that origin in
+    /// <see cref="GoodCrawler.SignatureAgentOrigins"/>, and returns false when the list is empty. Without that
+    /// mapping any operator could sign its own requests while claiming Googlebot.
     /// </summary>
     public sealed class WebBotAuthCrawlerVerifier : ICrawlerVerifier
     {
         private readonly WebBotAuthVerifier _verifier;
         private readonly IHttpContextAccessor _accessor;
+        private readonly IOptions<BotDefenseOptions> _options;
 
         /// <summary>Creates the adapter.</summary>
         /// <param name="verifier">The Web Bot Auth verifier.</param>
         /// <param name="accessor">Supplies the current request.</param>
+        /// <param name="options">Supplies the good crawlers and the origins each may use.</param>
         /// <exception cref="ArgumentNullException">A parameter is null.</exception>
-        public WebBotAuthCrawlerVerifier(WebBotAuthVerifier verifier, IHttpContextAccessor accessor)
+        public WebBotAuthCrawlerVerifier(WebBotAuthVerifier verifier, IHttpContextAccessor accessor, IOptions<BotDefenseOptions> options)
         {
-            _verifier = verifier ?? throw new ArgumentNullException(nameof(verifier));
-            _accessor = accessor ?? throw new ArgumentNullException(nameof(accessor));
+            if (verifier == null)
+            {
+                throw new ArgumentNullException(nameof(verifier));
+            }
+            if (accessor == null)
+            {
+                throw new ArgumentNullException(nameof(accessor));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            _verifier = verifier;
+            _accessor = accessor;
+            _options = options;
         }
 
         /// <summary>
-        /// Verifies the current request's Web Bot Auth signature. Returns false when there is no current request or
-        /// the signature does not verify; a failure never throws.
+        /// Verifies the current request's Web Bot Auth signature and confirms that the verified agent origin is the
+        /// one mapped to the crawler its User-Agent claims. Returns false when there is no current request, no
+        /// claimed crawler, no mapped origin, or the signature does not verify; a failure never throws.
         /// </summary>
-        /// <param name="address">Ignored.</param>
-        /// <param name="hostSuffixes">Ignored.</param>
+        /// <param name="address">Ignored; the signature, not the address, proves the agent.</param>
+        /// <param name="hostSuffixes">Ignored; the origin allowlist replaces reverse DNS.</param>
         /// <param name="cancellationToken">Cancellation.</param>
-        /// <returns>True only when the signature verifies.</returns>
+        /// <returns>True only when the signature verifies for an origin mapped to the claimed crawler.</returns>
         public async Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
         {
             HttpContext? context = _accessor.HttpContext;
@@ -50,6 +68,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return false;
             }
+            GoodCrawler? claimed = FindClaimedCrawler(context.Request.Headers["User-Agent"].ToString());
+            if (claimed == null)
+            {
+                return false;
+            }
+            if (claimed.SignatureAgentOrigins == null || claimed.SignatureAgentOrigins.Count == 0)
+            {
+                return false;
+            }
+
             WebBotAuthResult result;
             try
             {
@@ -59,11 +87,74 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw;
             }
-            catch (Exception)
+            catch (Exception ex)
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + ".", ex));
+                return false;
+            }
+            if (!result.verified)
             {
                 return false;
             }
-            return result.verified;
+            return OriginIsMapped(result.Agent, claimed.SignatureAgentOrigins);
+        }
+
+        private GoodCrawler? FindClaimedCrawler(string userAgent)
+        {
+            if (string.IsNullOrEmpty(userAgent))
+            {
+                return null;
+            }
+            IReadOnlyList<GoodCrawler> crawlers = _options.Value.UserAgent.ResolveGoodCrawlers();
+            for (int i = 0; i < crawlers.Count; i++)
+            {
+                GoodCrawler crawler = crawlers[i];
+                if (string.IsNullOrEmpty(crawler.UserAgentFragment))
+                {
+                    continue;
+                }
+                if (userAgent.IndexOf(crawler.UserAgentFragment, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return crawler;
+                }
+            }
+            return null;
+        }
+
+        private static bool OriginIsMapped(string? agent, IReadOnlyList<string> origins)
+        {
+            string? agentOrigin = NormalizeOrigin(agent);
+            if (agentOrigin == null)
+            {
+                return false;
+            }
+            for (int i = 0; i < origins.Count; i++)
+            {
+                string? allowed = NormalizeOrigin(origins[i]);
+                if (allowed != null && string.Equals(agentOrigin, allowed, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static string? NormalizeOrigin(string? value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return null;
+            }
+            Uri? parsed;
+            if (!Uri.TryCreate(value.Trim(), UriKind.Absolute, out parsed))
+            {
+                return null;
+            }
+            if (parsed.Scheme != Uri.UriSchemeHttps && parsed.Scheme != Uri.UriSchemeHttp)
+            {
+                return null;
+            }
+            return parsed.GetLeftPart(UriPartial.Authority).ToLowerInvariant();
         }
     }
 
@@ -83,11 +174,22 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="ArgumentNullException">A parameter is null.</exception>
         public static IServiceCollection AddWebBotAuth(this IServiceCollection services, Action<WebBotAuthOptions> configure)
         {
-            ArgumentNullException.ThrowIfNull(services);
-            ArgumentNullException.ThrowIfNull(configure);
+            if (services == null)
+            {
+                throw new ArgumentNullException(nameof(services));
+            }
+            if (configure == null)
+            {
+                throw new ArgumentNullException(nameof(configure));
+            }
             services.Configure(configure);
             services.AddHttpContextAccessor();
-            services.TryAddSingleton(provider => new HttpClient { Timeout = TimeSpan.FromSeconds(10) });
+            services.TryAddSingleton(provider =>
+            {
+                WebBotAuthOptions options = provider.GetRequiredService<IOptions<WebBotAuthOptions>>().Value;
+                options.Validate();
+                return HttpWebBotAuthKeyDirectoryClient.CreateHttpClient(options);
+            });
             // Enumerable so a host's own verifier (for example Ed25519) runs beside the base class library one,
             // instead of replacing it and losing ECDSA/RSA support.
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IWebBotAuthSignatureVerifier, BclWebBotAuthSignatureVerifier>());
@@ -113,14 +215,19 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         /// <summary>
         /// Replaces the registered <see cref="ICrawlerVerifier"/> with <see cref="WebBotAuthCrawlerVerifier"/>. Call
-        /// it after <see cref="AddWebBotAuth"/> and after any other crawler registration, so it wins.
+        /// it after <see cref="AddWebBotAuth"/> and after any other crawler registration, so it wins. Map every
+        /// crawler that may use Web Bot Auth to its allowed Signature-Agent origins with
+        /// <see cref="GoodCrawler.SignatureAgentOrigins"/>; a crawler without a mapping is never verified this way.
         /// </summary>
         /// <param name="services">The services.</param>
         /// <returns>The services.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="services"/> is null.</exception>
         public static IServiceCollection AddWebBotAuthCrawlerVerifier(this IServiceCollection services)
         {
-            ArgumentNullException.ThrowIfNull(services);
+            if (services == null)
+            {
+                throw new ArgumentNullException(nameof(services));
+            }
             services.AddHttpContextAccessor();
             services.Replace(ServiceDescriptor.Singleton<ICrawlerVerifier, WebBotAuthCrawlerVerifier>());
             return services;

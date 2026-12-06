@@ -133,6 +133,20 @@ namespace AnointedAutomation.SEO.AspNetCore.Tests
         }
 
         [Fact]
+        public async Task Canonical_enforcement_never_emits_a_scheme_relative_location()
+        {
+            SeoRedirectMiddleware middleware = new SeoRedirectMiddleware(
+                Terminal(),
+                new SeoRedirectOptions { EnforceCanonical = true });
+
+            DefaultHttpContext context = Context("//evil.com/");
+            await middleware.InvokeAsync(context);
+
+            Assert.Equal(301, context.Response.StatusCode);
+            Assert.Equal("/evil.com", context.Response.Headers.Location.ToString());
+        }
+
+        [Fact]
         public async Task Canonical_enforcement_drops_tracking_parameters()
         {
             SeoRedirectMiddleware middleware = new SeoRedirectMiddleware(

@@ -286,25 +286,26 @@ namespace AnointedAutomation.SEO.Markdown
 
                 if (!closing)
                 {
-                    if (name == "br")
+                    if (string.Equals(name, "br", StringComparison.Ordinal))
                     {
                         AppendInline("\n");
                         return;
                     }
-                    if (name == "hr")
+                    if (string.Equals(name, "hr", StringComparison.Ordinal))
                     {
                         EnsureBreak(2);
                         AppendLine("---");
                         EnsureBreak(2);
                         return;
                     }
-                    if (name == "img")
+                    if (string.Equals(name, "img", StringComparison.Ordinal))
                     {
                         string? alt = Attribute(attributes, "alt");
                         string? src = Attribute(attributes, "src");
                         if (!string.IsNullOrWhiteSpace(src))
                         {
-                            AppendInline("![" + (alt ?? string.Empty) + "](" + src + ")");
+                            string altText = alt == null ? string.Empty : alt;
+                            AppendInline("![" + altText + "](" + src + ")");
                         }
                         return;
                     }
@@ -387,7 +388,7 @@ namespace AnointedAutomation.SEO.Markdown
                         else
                         {
                             EnsureBreak(_lists.Count == 0 ? 2 : 1);
-                            _lists.Add(new ListState(name == "ol"));
+                            _lists.Add(new ListState(string.Equals(name, "ol", StringComparison.Ordinal)));
                         }
                         return;
                     case "li":
@@ -405,7 +406,8 @@ namespace AnointedAutomation.SEO.Markdown
                         }
                         else
                         {
-                            _links.Add(Attribute(attributes, "href") ?? string.Empty);
+                            string? href = Attribute(attributes, "href");
+                            _links.Add(href == null ? string.Empty : href);
                             AppendInline("[");
                         }
                         return;
@@ -472,7 +474,7 @@ namespace AnointedAutomation.SEO.Markdown
                 ListState? list = _lists.Count > 0 ? _lists[_lists.Count - 1] : null;
                 int indent = _lists.Count > 0 ? (_lists.Count - 1) * 2 : 0;
                 string marker = "- ";
-                if (list is not null && list.Ordered)
+                if (list != null && list.Ordered)
                 {
                     list.Counter++;
                     marker = list.Counter.ToString(System.Globalization.CultureInfo.InvariantCulture) + ". ";
@@ -619,7 +621,7 @@ namespace AnointedAutomation.SEO.Markdown
                     }
                     string entity = text.Substring(index + 1, semicolon - index - 1);
                     string? decoded = DecodeEntity(entity);
-                    if (decoded is null)
+                    if (decoded == null)
                     {
                         builder.Append(c);
                         index++;

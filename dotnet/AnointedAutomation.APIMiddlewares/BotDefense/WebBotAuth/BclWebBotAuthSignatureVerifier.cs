@@ -2,6 +2,7 @@
 
 using System;
 using System.Security.Cryptography;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
@@ -50,15 +51,15 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <inheritdoc />
         public WebBotAuthSignatureCheck Verify(string algorithm, WebBotAuthKey key, byte[] signatureBase, byte[] signature)
         {
-            if (key is null)
+            if (key == null)
             {
                 throw new ArgumentNullException(nameof(key));
             }
-            if (signatureBase is null)
+            if (signatureBase == null)
             {
                 throw new ArgumentNullException(nameof(signatureBase));
             }
-            if (signature is null)
+            if (signature == null)
             {
                 throw new ArgumentNullException(nameof(signature));
             }
@@ -137,7 +138,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private static WebBotAuthSignatureCheck VerifyEcdsa(WebBotAuthKey key, string curve, HashAlgorithmName hash, byte[] signatureBase, byte[] signature)
         {
-            if (!string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase) || key.X is null || key.Y is null)
+            if (!string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase) || key.X == null || key.Y == null)
             {
                 return WebBotAuthSignatureCheck.Invalid;
             }
@@ -149,26 +150,33 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 using ECDsa ecdsa = ECDsa.Create(new ECParameters
                 {
-                    Curve = curve == "P-384" ? ECCurve.NamedCurves.nistP384 : curve == "P-521" ? ECCurve.NamedCurves.nistP521 : ECCurve.NamedCurves.nistP256,
+                    Curve = string.Equals(curve, "P-384", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP384 : string.Equals(curve, "P-521", StringComparison.Ordinal) ? ECCurve.NamedCurves.nistP521 : ECCurve.NamedCurves.nistP256,
                     Q = new ECPoint { X = Base64Url.Decode(key.X), Y = Base64Url.Decode(key.Y) }
                 });
                 return ecdsa.VerifyData(signatureBase, signature, hash, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)
                     ? WebBotAuthSignatureCheck.Valid
                     : WebBotAuthSignatureCheck.Invalid;
             }
-            catch (CryptographicException)
+            catch (CryptographicException ex)
             {
+                LogKeyFailure("ECDSA", key, ex);
                 return WebBotAuthSignatureCheck.Invalid;
             }
-            catch (ArgumentException)
+            catch (FormatException ex)
             {
+                LogKeyFailure("ECDSA", key, ex);
+                return WebBotAuthSignatureCheck.Invalid;
+            }
+            catch (ArgumentException ex)
+            {
+                LogKeyFailure("ECDSA", key, ex);
                 return WebBotAuthSignatureCheck.Invalid;
             }
         }
 
         private static WebBotAuthSignatureCheck VerifyRsa(WebBotAuthKey key, HashAlgorithmName hash, RSASignaturePadding padding, byte[] signatureBase, byte[] signature)
         {
-            if (!string.Equals(key.Kty, "RSA", StringComparison.OrdinalIgnoreCase) || key.N is null || key.E is null)
+            if (!string.Equals(key.Kty, "RSA", StringComparison.OrdinalIgnoreCase) || key.N == null || key.E == null)
             {
                 return WebBotAuthSignatureCheck.Invalid;
             }
@@ -179,14 +187,27 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     ? WebBotAuthSignatureCheck.Valid
                     : WebBotAuthSignatureCheck.Invalid;
             }
-            catch (CryptographicException)
+            catch (CryptographicException ex)
             {
+                LogKeyFailure("RSA", key, ex);
                 return WebBotAuthSignatureCheck.Invalid;
             }
-            catch (ArgumentException)
+            catch (FormatException ex)
             {
+                LogKeyFailure("RSA", key, ex);
                 return WebBotAuthSignatureCheck.Invalid;
             }
+            catch (ArgumentException ex)
+            {
+                LogKeyFailure("RSA", key, ex);
+                return WebBotAuthSignatureCheck.Invalid;
+            }
+        }
+
+        private static void LogKeyFailure(string algorithm, WebBotAuthKey key, Exception ex)
+        {
+            string keyId = key.Kid == null ? "unknown" : key.Kid;
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth " + algorithm + " verification failed for key '" + keyId + "'.", ex));
         }
     }
 
@@ -199,7 +220,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="FormatException">The text is not valid base64url.</exception>
         public static byte[] Decode(string value)
         {
-            if (value is null)
+            if (value == null)
             {
                 throw new ArgumentNullException(nameof(value));
             }
@@ -221,7 +242,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <returns>The encoded text.</returns>
         public static string Encode(byte[] value)
         {
-            if (value is null)
+            if (value == null)
             {
                 throw new ArgumentNullException(nameof(value));
             }

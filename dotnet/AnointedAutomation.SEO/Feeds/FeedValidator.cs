@@ -32,7 +32,7 @@ namespace AnointedAutomation.SEO.Feeds
         public static SeoReport Validate(IEnumerable<FeedProduct>? products, FeedTarget target = FeedTarget.All)
         {
             SeoReport report = new SeoReport();
-            if (products is null)
+            if (products == null)
             {
                 report.Add(new SeoFinding("feed.catalog.missing", SeoSeverity.Error, "The product catalog is null."));
                 return report;
@@ -81,7 +81,7 @@ namespace AnointedAutomation.SEO.Feeds
                     ValidateUrl(report, product.SellerUrl!, "feed.seller_url", page, "Seller URL");
                 }
 
-                if (requireOpenAiFields && (product.TargetCountries is null || product.TargetCountries.Count == 0))
+                if (requireOpenAiFields && (product.TargetCountries == null || product.TargetCountries.Count == 0))
                 {
                     report.Add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
                 }
@@ -154,7 +154,7 @@ namespace AnointedAutomation.SEO.Feeds
                     report.Add(new SeoFinding("feed.description.short", SeoSeverity.Info, "Description is under 50 characters; agents have little to read.", page));
                 }
 
-                bool hasVariants = product.VariantAttributes is not null && product.VariantAttributes.Count > 0;
+                bool hasVariants = product.VariantAttributes != null && product.VariantAttributes.Count > 0;
                 bool hasGroup = !string.IsNullOrWhiteSpace(product.ItemGroupId);
                 if (hasVariants && !hasGroup)
                 {
@@ -193,7 +193,7 @@ namespace AnointedAutomation.SEO.Feeds
 
         private static bool IsCountryCode(string? value)
         {
-            if (value is null || value.Length != 2)
+            if (value == null || value.Length != 2)
             {
                 return false;
             }

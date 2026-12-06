@@ -31,7 +31,11 @@ namespace AnointedAutomation.SEO.Markdown
             Method = method;
             Path = path;
             AcceptHeader = acceptHeader;
-            HtmlProvider = htmlProvider ?? throw new ArgumentNullException(nameof(htmlProvider));
+            if (htmlProvider == null)
+            {
+                throw new ArgumentNullException(nameof(htmlProvider));
+            }
+            HtmlProvider = htmlProvider;
         }
 
         /// <summary>HTTP method, for example GET or HEAD.</summary>
@@ -143,21 +147,21 @@ namespace AnointedAutomation.SEO.Markdown
                 }
 
                 media = media.Trim().ToLowerInvariant();
-                if (media == "text/markdown" || media == "text/x-markdown")
+                if (string.Equals(media, "text/markdown", StringComparison.Ordinal) || string.Equals(media, "text/x-markdown", StringComparison.Ordinal))
                 {
                     if (quality > markdown)
                     {
                         markdown = quality;
                     }
                 }
-                else if (media == "text/html")
+                else if (string.Equals(media, "text/html", StringComparison.Ordinal))
                 {
                     if (quality > html)
                     {
                         html = quality;
                     }
                 }
-                else if (media == "text/*" || media == "*/*")
+                else if (string.Equals(media, "text/*", StringComparison.Ordinal) || string.Equals(media, "*/*", StringComparison.Ordinal))
                 {
                     if (quality > markdown)
                     {
@@ -179,7 +183,7 @@ namespace AnointedAutomation.SEO.Markdown
         /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
         public static MarkdownResponse Handle(MarkdownRequest request)
         {
-            if (request is null)
+            if (request == null)
             {
                 throw new ArgumentNullException(nameof(request));
             }
@@ -204,7 +208,7 @@ namespace AnointedAutomation.SEO.Markdown
             }
 
             string? html = request.HtmlProvider(target);
-            if (html is null)
+            if (html == null)
             {
                 return new MarkdownResponse(404, "Not Found", "text/plain; charset=utf-8", true);
             }

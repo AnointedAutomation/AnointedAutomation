@@ -210,7 +210,10 @@ namespace AnointedAutomation.SEO.Audit
             {
                 throw new DirectoryNotFoundException("The repository directory does not exist: " + fullRoot);
             }
-            options ??= new RepositoryAuditOptions();
+            if (options == null)
+            {
+                options = new RepositoryAuditOptions();
+            }
             if (options.MaxFiles <= 0)
             {
                 throw new ArgumentOutOfRangeException(nameof(options), "MaxFiles must be positive.");
@@ -405,7 +408,7 @@ namespace AnointedAutomation.SEO.Audit
                 return false;
             }
 
-            string rootName = document.Root?.Name.LocalName ?? string.Empty;
+            string rootName = document.Root == null ? string.Empty : document.Root.Name.LocalName;
             if (string.Equals(rootName, "sitemapindex", StringComparison.OrdinalIgnoreCase))
             {
                 bool any = false;
@@ -416,13 +419,13 @@ namespace AnointedAutomation.SEO.Audit
                         continue;
                     }
                     string? location = ChildValue(child, "loc");
-                    if (location is null)
+                    if (location == null)
                     {
                         continue;
                     }
                     any = true;
                     string? local = ResolveSitemapFile(root, location);
-                    if (local is null)
+                    if (local == null)
                     {
                         report.Add(new SeoFinding("repository.sitemap.child-missing", SeoSeverity.Info, "A child sitemap is not in the repository: " + location + ".", reportPath));
                     }
@@ -446,7 +449,7 @@ namespace AnointedAutomation.SEO.Audit
                     continue;
                 }
                 string? location = ChildValue(url, "loc");
-                if (location is null)
+                if (location == null)
                 {
                     continue;
                 }
@@ -511,7 +514,11 @@ namespace AnointedAutomation.SEO.Audit
 
         private static string PageUrl(string html, string path, string? baseUrl)
         {
-            string origin = baseUrl?.Trim().TrimEnd('/') ?? string.Empty;
+            string origin = string.Empty;
+            if (baseUrl != null)
+            {
+                origin = baseUrl.Trim().TrimEnd('/');
+            }
             if (origin.Length == 0)
             {
                 Match canonical = CanonicalOriginPattern.Match(html);

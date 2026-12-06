@@ -20,7 +20,11 @@ namespace AnointedAutomation.SEO.Redirects
         /// <exception cref="ArgumentNullException"><paramref name="table"/> is null.</exception>
         public RedirectEngine(RedirectTable table, Uri? origin = null)
         {
-            _table = table ?? throw new ArgumentNullException(nameof(table));
+            if (table == null)
+            {
+                throw new ArgumentNullException(nameof(table));
+            }
+            _table = table;
             _origin = origin;
         }
 
@@ -36,7 +40,7 @@ namespace AnointedAutomation.SEO.Redirects
         public RedirectResult Evaluate(string pathAndQuery)
         {
             RedirectResult result = _table.Apply(pathAndQuery);
-            if (!result.applies || result.Location is null || _origin is null)
+            if (!result.applies || result.Location == null || _origin == null)
             {
                 return result;
             }
@@ -45,7 +49,19 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 return result;
             }
-            string location = result.Location.StartsWith("/", StringComparison.Ordinal) ? result.Location : "/" + result.Location;
+            string location = result.Location;
+            if (location.Length >= 2 && (location[0] == '/' || location[0] == '\\') && (location[1] == '/' || location[1] == '\\'))
+            {
+                location = "/" + location.TrimStart('/', '\\');
+            }
+            else if (location.Length == 0 || (location[0] != '/' && location[0] != '\\'))
+            {
+                location = "/" + location;
+            }
+            else if (location[0] == '\\')
+            {
+                location = "/" + location.TrimStart('\\');
+            }
             return new RedirectResult(true, new Uri(_origin, location).AbsoluteUri, result.statusCode, result.Chain, result.loop);
         }
 

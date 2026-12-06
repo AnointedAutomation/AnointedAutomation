@@ -67,7 +67,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         /// <exception cref="ArgumentNullException"><paramref name="url"/> is null.</exception>
         public void Add(SitemapUrl url)
         {
-            if (url is null)
+            if (url == null)
             {
                 throw new ArgumentNullException(nameof(url));
             }
@@ -81,7 +81,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         /// <exception cref="ArgumentNullException"><paramref name="resources"/> is null.</exception>
         public void AddAgentResources(SitemapAgentResources resources)
         {
-            if (resources is null)
+            if (resources == null)
             {
                 throw new ArgumentNullException(nameof(resources));
             }
@@ -140,7 +140,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                     report.Add(new SeoFinding("sitemap.lastmod.invalid", SeoSeverity.Error, "lastmod must be a real date.", page));
                 }
 
-                if (url.News is not null)
+                if (url.News != null)
                 {
                     newsCount++;
                     if (now - url.News.publicationDateUtc > NewsWindow)
@@ -259,7 +259,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         /// <exception cref="ArgumentException">A produced location is not absolute.</exception>
         public SitemapSet BuildSite(Func<int, string> documentUrl, DateTimeOffset? lastModified = null)
         {
-            if (documentUrl is null)
+            if (documentUrl == null)
             {
                 throw new ArgumentNullException(nameof(documentUrl));
             }
@@ -297,7 +297,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         /// <returns>The gzipped bytes.</returns>
         public static byte[] Gzip(string content)
         {
-            if (content is null)
+            if (content == null)
             {
                 throw new ArgumentNullException(nameof(content));
             }
@@ -416,7 +416,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                 builder.Append("    </video:video>\n");
             }
 
-            if (url.News is not null)
+            if (url.News != null)
             {
                 builder.Append("    <news:news>\n");
                 builder.Append("      <news:publication>\n");
@@ -506,7 +506,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         /// <exception cref="ArgumentException">A location is relative, or no location is given.</exception>
         public static string Build(IEnumerable<string> sitemapLocations, DateTimeOffset? lastModified = null)
         {
-            if (sitemapLocations is null)
+            if (sitemapLocations == null)
             {
                 throw new ArgumentNullException(nameof(sitemapLocations));
             }

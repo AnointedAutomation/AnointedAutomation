@@ -9,6 +9,8 @@
  * ES256/ES384 and RS256/PS256/PS512.
  */
 
+import { isBlockedAddress, isBlockedHostName } from "./host-guard.js";
+
 const encoder = new TextEncoder();
 
 /** Outcome of a verification. "None" is the undetermined value and is never returned. */
@@ -611,20 +613,85 @@ export function parseKeyDirectory(agent, json) {
   return keys.length === 0 ? null : { agent, keys };
 }
 
+/** Resolves a host through the system resolver. A runtime without node:dns fails closed. */
+async function resolveHostWithDns(host) {
+  const { lookup } = await import("node:dns/promises");
+  const answers = await lookup(host, { all: true });
+  return answers.map((answer) => answer.address);
+}
+
+/** Reads a response body as bytes up to limit, cancelling the stream as soon as it is exceeded. */
+async function readBoundedBody(response, limit) {
+  if (!response.body || typeof response.body.getReader !== "function") {
+    const text = await response.text();
+    const size = new TextEncoder().encode(text).length;
+    if (size > limit) {
+      throw new Error(`The key directory is larger than ${limit} bytes.`);
+    }
+    return text;
+  }
+  const reader = response.body.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        break;
+      }
+      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
+      total += chunk.length;
+      if (total > limit) {
+        throw new Error(`The key directory is larger than ${limit} bytes.`);
+      }
+      chunks.push(chunk);
+    }
+  } finally {
+    try {
+      await reader.cancel();
+    } catch {
+      // The stream was already released.
+    }
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 /**
  * Default directory client: GETs `{agent}{keyDirectoryPath}` over HTTPS, reads a bounded body, parses the JWK Set
- * and caches it for keyDirectoryCacheFor. A failed fetch is not cached, so an agent that was down is retried.
+ * and caches it for keyDirectoryCacheFor. The origin is validated first: only an https origin whose literal or
+ * resolved addresses are public is fetched. Redirects are refused, the body is read as a stream up to the limit and
+ * the failure reason is kept in lastFailure.
  */
 export class HttpWebBotAuthKeyDirectoryClient {
   #cache = new Map();
 
-  constructor({ fetchImpl = globalThis.fetch, options = {}, clock = () => Date.now() } = {}) {
+  constructor({ fetchImpl = globalThis.fetch, options = {}, clock = () => Date.now(), resolveHost = resolveHostWithDns } = {}) {
     if (typeof fetchImpl !== "function") {
       throw new TypeError("A fetch implementation is required.");
     }
+    if (typeof resolveHost !== "function") {
+      throw new TypeError("resolveHost must be a function.");
+    }
     this.fetchImpl = fetchImpl;
-    this.options = { keyDirectoryCacheFor: 3600000, maxCachedDirectories: 500, maxKeyDirectoryBytes: 262144, ...options };
+    this.resolveHost = resolveHost;
+    this.options = {
+      keyDirectoryCacheFor: 3600000,
+      maxCachedDirectories: 500,
+      maxKeyDirectoryBytes: 262144,
+      keyDirectoryPath: "/.well-known/http-message-signatures-directory",
+      requireHttps: true,
+      allowPrivateHosts: false,
+      timeoutMs: 10000,
+      ...options,
+    };
     this.clock = clock;
+    this.lastFailure = null;
   }
 
   get cacheCount() {
@@ -640,30 +707,100 @@ export class HttpWebBotAuthKeyDirectoryClient {
     if (cached && cached.expires > now) {
       return cached.keySet;
     }
-    const url = `${agent.replace(/\/+$/, "")}${this.options.keyDirectoryPath ?? "/.well-known/http-message-signatures-directory"}`;
+
+    let origin;
+    try {
+      origin = this.#validateAgent(agent);
+    } catch (error) {
+      this.#fail(error.message);
+      return null;
+    }
+
+    if (!this.options.allowPrivateHosts) {
+      let addresses;
+      try {
+        addresses = await this.resolveHost(origin.hostname.replace(/^\[|\]$/g, ""));
+      } catch (error) {
+        this.#fail(`The key directory host ${origin.hostname} could not be resolved: ${error.message}`);
+        return null;
+      }
+      if (!Array.isArray(addresses) || addresses.length === 0) {
+        this.#fail(`The key directory host ${origin.hostname} did not resolve to an address.`);
+        return null;
+      }
+      if (addresses.some((address) => isBlockedAddress(address))) {
+        this.#fail(`The key directory host ${origin.hostname} resolves to a non-public address.`);
+        return null;
+      }
+    }
+
+    const url = `${origin.origin}${this.options.keyDirectoryPath}`;
     let response;
     try {
-      response = await this.fetchImpl(url, { headers: { accept: "application/json" } });
-    } catch {
+      response = await this.fetchImpl(url, {
+        headers: { accept: "application/json" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(this.options.timeoutMs),
+      });
+    } catch (error) {
+      this.#fail(`The key directory at ${url} could not be read: ${error.message}`);
       return null;
     }
-    if (!response || !response.ok) {
+    if (!response) {
+      this.#fail(`The key directory at ${url} returned no response.`);
       return null;
     }
+    if (response.status >= 300 && response.status < 400) {
+      this.#fail(`The key directory at ${url} answered a redirect, which is not followed.`);
+      return null;
+    }
+    if (!response.ok) {
+      this.#fail(`The key directory at ${url} answered ${response.status}.`);
+      return null;
+    }
+
     let text;
     try {
-      text = await response.text();
-    } catch {
-      return null;
-    }
-    if (text.length > this.options.maxKeyDirectoryBytes) {
+      text = await readBoundedBody(response, this.options.maxKeyDirectoryBytes);
+    } catch (error) {
+      this.#fail(error.message);
       return null;
     }
     const keySet = parseKeyDirectory(agent, text);
-    if (keySet) {
-      this.remember(agent, keySet, now);
+    if (!keySet) {
+      this.#fail(`The key directory at ${url} is not a JWK Set with at least one key.`);
+      return null;
     }
+    this.lastFailure = null;
+    this.remember(agent, keySet, now);
     return keySet;
+  }
+
+  #validateAgent(agent) {
+    let parsed;
+    try {
+      parsed = new URL(agent);
+    } catch {
+      throw new Error("The Signature-Agent origin is not an absolute URL.");
+    }
+    if (parsed.protocol !== "https:" && (parsed.protocol !== "http:" || this.options.requireHttps)) {
+      throw new Error("The Signature-Agent origin must be an https origin.");
+    }
+    if (parsed.username !== "" || parsed.password !== "" || parsed.search !== "" || parsed.hash !== "" || parsed.pathname !== "/") {
+      throw new Error("The Signature-Agent origin must not carry credentials, a path, a query or a fragment.");
+    }
+    const host = parsed.hostname.replace(/^\[|\]$/g, "");
+    if (host === "" || isBlockedHostName(host)) {
+      throw new Error("The Signature-Agent origin is not a public host name.");
+    }
+    if (!this.options.allowPrivateHosts && isBlockedAddress(host)) {
+      throw new Error("The Signature-Agent origin is not a public address.");
+    }
+    return parsed;
+  }
+
+  #fail(message) {
+    this.lastFailure = message;
   }
 
   remember(agent, keySet, now) {

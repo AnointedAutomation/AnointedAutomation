@@ -2,6 +2,9 @@
 
 using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
@@ -154,7 +157,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw new ArgumentException("A request needs a target URI.", nameof(targetUri));
             }
-            if (headers is null)
+            if (headers == null)
             {
                 throw new ArgumentNullException(nameof(headers));
             }
@@ -193,7 +196,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
         public static WebBotAuthRequest FromHttpRequest(HttpRequest request)
         {
-            if (request is null)
+            if (request == null)
             {
                 throw new ArgumentNullException(nameof(request));
             }
@@ -239,6 +242,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         /// <summary>The well-known path appended to a Signature-Agent origin.</summary>
         public string KeyDirectoryPath { get; set; } = "/.well-known/http-message-signatures-directory";
+
+        /// <summary>
+        /// When true, a key directory may be fetched from loopback or a private network. Off by default, so a
+        /// Signature-Agent header chosen by an attacker cannot make the server probe its own network. Turn it on
+        /// only for an agent you host yourself.
+        /// </summary>
+        public bool AllowPrivateHosts { get; set; }
+
+        /// <summary>Resolves a key directory host for the guard. Defaults to the system resolver; tests replace it.</summary>
+        public Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? ResolveHost { get; set; }
 
         /// <summary>Throws when the options cannot work, so a bad configuration fails at startup.</summary>
         /// <exception cref="InvalidOperationException">A value is out of range.</exception>

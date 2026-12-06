@@ -20,7 +20,7 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static string Build(LlmsSiteModel model)
         {
-            if (model is null)
+            if (model == null)
             {
                 throw new ArgumentNullException(nameof(model));
             }
@@ -28,15 +28,15 @@ namespace AnointedAutomation.SEO.Llms
             StringBuilder builder = new StringBuilder(256);
             builder.Append("# ").Append(LlmsText.Inline(model.Title)).Append('\n');
 
-            if (model.Summary is not null)
+            if (model.Summary != null)
             {
                 builder.Append("\n> ").Append(LlmsText.Inline(model.Summary)).Append('\n');
             }
-            if (model.Details is not null)
+            if (model.Details != null)
             {
                 builder.Append('\n').Append(LlmsText.Block(model.Details)).Append('\n');
             }
-            if (model.FullTextUrl is not null)
+            if (model.FullTextUrl != null)
             {
                 builder.Append("\nFull text: [llms-full.txt](").Append(LlmsText.Url(model.FullTextUrl)).Append(")\n");
             }
@@ -46,7 +46,7 @@ namespace AnointedAutomation.SEO.Llms
             {
                 LlmsSection section = sections[i];
                 builder.Append("\n## ").Append(LlmsText.Inline(section.Title)).Append('\n');
-                if (section.Details is not null)
+                if (section.Details != null)
                 {
                     builder.Append('\n').Append(LlmsText.Block(section.Details)).Append('\n');
                 }
@@ -74,7 +74,7 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static string Build(LlmsSiteModel model)
         {
-            if (model is null)
+            if (model == null)
             {
                 throw new ArgumentNullException(nameof(model));
             }
@@ -82,11 +82,11 @@ namespace AnointedAutomation.SEO.Llms
             StringBuilder builder = new StringBuilder(1024);
             builder.Append("# ").Append(LlmsText.Inline(model.Title)).Append('\n');
 
-            if (model.Summary is not null)
+            if (model.Summary != null)
             {
                 builder.Append("\n> ").Append(LlmsText.Inline(model.Summary)).Append('\n');
             }
-            if (model.Details is not null)
+            if (model.Details != null)
             {
                 builder.Append('\n').Append(LlmsText.Block(model.Details)).Append('\n');
             }
@@ -96,7 +96,7 @@ namespace AnointedAutomation.SEO.Llms
             {
                 LlmsSection section = sections[i];
                 builder.Append("\n## ").Append(LlmsText.Inline(section.Title)).Append('\n');
-                if (section.Details is not null)
+                if (section.Details != null)
                 {
                     builder.Append('\n').Append(LlmsText.Block(section.Details)).Append('\n');
                 }
@@ -105,7 +105,7 @@ namespace AnointedAutomation.SEO.Llms
                 {
                     LlmsLink link = links[j];
                     builder.Append(LlmsText.Line(link));
-                    if (link.Content is not null)
+                    if (link.Content != null)
                     {
                         builder.Append('\n').Append(LlmsText.Indent(link.Content)).Append('\n');
                     }
@@ -128,22 +128,22 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static string Build(LlmsSiteModel model)
         {
-            if (model is null)
+            if (model == null)
             {
                 throw new ArgumentNullException(nameof(model));
             }
 
             StringBuilder builder = new StringBuilder(256);
             builder.Append("{\"title\":\"").Append(LlmsText.Json(LlmsText.Inline(model.Title))).Append('"');
-            if (model.Summary is not null)
+            if (model.Summary != null)
             {
                 builder.Append(",\"summary\":\"").Append(LlmsText.Json(LlmsText.Inline(model.Summary))).Append('"');
             }
-            if (model.Details is not null)
+            if (model.Details != null)
             {
                 builder.Append(",\"details\":\"").Append(LlmsText.Json(LlmsText.Block(model.Details))).Append('"');
             }
-            if (model.FullTextUrl is not null)
+            if (model.FullTextUrl != null)
             {
                 builder.Append(",\"fullTextUrl\":\"").Append(LlmsText.Json(model.FullTextUrl)).Append('"');
             }
@@ -158,7 +158,7 @@ namespace AnointedAutomation.SEO.Llms
                 }
                 LlmsSection section = sections[i];
                 builder.Append("{\"title\":\"").Append(LlmsText.Json(LlmsText.Inline(section.Title))).Append('"');
-                if (section.Details is not null)
+                if (section.Details != null)
                 {
                     builder.Append(",\"details\":\"").Append(LlmsText.Json(LlmsText.Block(section.Details))).Append('"');
                 }
@@ -173,7 +173,7 @@ namespace AnointedAutomation.SEO.Llms
                     LlmsLink link = links[j];
                     builder.Append("{\"name\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Name))).Append('"');
                     builder.Append(",\"url\":\"").Append(LlmsText.Json(link.Url)).Append('"');
-                    if (link.Description is not null)
+                    if (link.Description != null)
                     {
                         builder.Append(",\"description\":\"").Append(LlmsText.Json(LlmsText.Inline(link.Description))).Append('"');
                     }
@@ -199,17 +199,17 @@ namespace AnointedAutomation.SEO.Llms
         /// <exception cref="ArgumentNullException"><paramref name="model"/> is null.</exception>
         public static SeoReport Validate(LlmsSiteModel model)
         {
-            if (model is null)
+            if (model == null)
             {
                 throw new ArgumentNullException(nameof(model));
             }
 
             SeoReport report = new SeoReport();
-            if (model.FullTextUrl is not null && !IsAbsoluteUrl(model.FullTextUrl))
+            if (model.FullTextUrl != null && !IsAbsoluteUrl(model.FullTextUrl))
             {
                 report.Add(new SeoFinding("llms.full-text.url", SeoSeverity.Error, "The full text URL \"" + model.FullTextUrl + "\" is not an absolute http(s) URL."));
             }
-            if (model.Summary is null)
+            if (model.Summary == null)
             {
                 report.Add(new SeoFinding("llms.summary.missing", SeoSeverity.Info, "The model has no summary blockquote; llmstxt.org recommends one."));
             }
@@ -237,7 +237,7 @@ namespace AnointedAutomation.SEO.Llms
                     {
                         report.Add(new SeoFinding("llms.link.url", SeoSeverity.Error, "Link \"" + link.Name + "\" points at \"" + link.Url + "\", which is not an absolute http(s) URL.", link.Url));
                     }
-                    if (link.Description is null)
+                    if (link.Description == null)
                     {
                         report.Add(new SeoFinding("llms.link.description", SeoSeverity.Info, "Link \"" + link.Name + "\" has no description.", link.Url));
                     }
@@ -320,7 +320,7 @@ namespace AnointedAutomation.SEO.Llms
         {
             StringBuilder builder = new StringBuilder(64);
             builder.Append("- [").Append(Escape(Inline(link.Name))).Append("](").Append(Url(link.Url)).Append(')');
-            if (link.Description is not null)
+            if (link.Description != null)
             {
                 builder.Append(": ").Append(Inline(link.Description));
             }

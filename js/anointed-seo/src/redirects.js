@@ -66,6 +66,9 @@ export class RedirectRule {
     if (typeof to !== "string" || to.trim() === "") {
       throw new TypeError("A target is required.");
     }
+    if (to.startsWith("\\") || /^[/\\]{2}/.test(to)) {
+      throw new TypeError("A target must not start with a double slash or a backslash.");
+    }
     if (statusCode !== RedirectStatus.MovedPermanently && statusCode !== RedirectStatus.PermanentRedirect) {
       throw new TypeError("Only 301 and 308 are permanent redirects.");
     }
@@ -266,7 +269,12 @@ export class RedirectEngine {
     if (!result.applies || !result.location || !this.origin) {
       return result;
     }
-    const location = result.location.startsWith("/") ? result.location : `/${result.location}`;
+    let location = result.location;
+    if (/^[/\\]{2}/.test(location)) {
+      location = `/${location.replace(/^[/\\]+/, "")}`;
+    } else if (!location.startsWith("/")) {
+      location = location.startsWith("\\") ? `/${location.replace(/^\\+/, "")}` : `/${location}`;
+    }
     return { ...result, location: new URL(location, this.origin).href };
   }
 }
@@ -338,9 +346,11 @@ export function canonicalizePath(path, options) {
     working = working.slice(0, question);
   }
 
-  if (!working.startsWith("/")) {
-    working = `/${working}`;
+  let firstPathCharacter = 0;
+  while (firstPathCharacter < working.length && (working[firstPathCharacter] === "/" || working[firstPathCharacter] === "\\")) {
+    firstPathCharacter += 1;
   }
+  working = `/${working.slice(firstPathCharacter)}`;
   if (rules.lowercasePath) {
     working = working.toLowerCase();
   }
@@ -481,9 +491,7 @@ function expand(rule, key) {
   }
   const prefix = keyOf(rule.from.slice(0, -1));
   let remainder = key.length >= prefix.length ? key.slice(prefix.length) : "";
-  if (remainder.startsWith("/")) {
-    remainder = remainder.slice(1);
-  }
+  remainder = remainder.replace(/^[/\\]+/, "");
   return rule.to.replaceAll("*", remainder);
 }
 

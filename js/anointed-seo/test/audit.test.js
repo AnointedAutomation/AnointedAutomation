@@ -198,6 +198,9 @@ const PRIVATE_TARGETS = [
   "http://[fd00::1]/",
   "http://[fe80::1]/",
   "http://[::ffff:192.168.0.1]/",
+  "http://[64:ff9b::7f00:1]/",
+  "http://[2002:7f00:1::]/",
+  "http://[::7f00:1]/",
   "http://localhost/",
   "http://metadata.google.internal/",
 ];
@@ -216,6 +219,22 @@ for (const target of PRIVATE_TARGETS) {
     assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked" && finding.severity === "error"));
   });
 }
+
+test("a resolver failure is blocked", async () => {
+  const requested = [];
+  const result = await audit("https://example.com/", {
+    fetch: async (url) => {
+      requested.push(url);
+      return new Response("ok");
+    },
+    resolveHost: async () => {
+      throw new Error("resolver down");
+    },
+  });
+
+  assert.deepEqual(requested, []);
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
+});
 
 test("a host name that resolves to a private address is blocked", async () => {
   const requested = [];

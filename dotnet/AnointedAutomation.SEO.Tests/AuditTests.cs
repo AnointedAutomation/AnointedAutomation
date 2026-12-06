@@ -6,6 +6,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -159,6 +160,9 @@ namespace AnointedAutomation.SEO.Tests
         [InlineData("http://[fd00::1]/")]
         [InlineData("http://[fe80::1]/")]
         [InlineData("http://[::ffff:192.168.0.1]/")]
+        [InlineData("http://[64:ff9b::7f00:1]/")]
+        [InlineData("http://[2002:7f00:1::]/")]
+        [InlineData("http://[::7f00:1]/")]
         [InlineData("http://localhost/")]
         [InlineData("http://metadata.google.internal/")]
         public async Task PrivateTargetsAreBlocked(string target)
@@ -168,6 +172,36 @@ namespace AnointedAutomation.SEO.Tests
 
             Assert.Empty(handler.Requests);
             Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked" && finding.Severity == SeoSeverity.Error);
+        }
+
+        /// <summary>A resolver failure is a refusal, not a pass.</summary>
+        [Fact]
+        public async Task ResolverFailureIsBlocked()
+        {
+            StubHandler handler = new StubHandler();
+            SeoAuditOptions options = Options(handler);
+            options.ResolveHost = (_, _) => throw new SocketException();
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", options);
+
+            Assert.Empty(handler.Requests);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked");
+        }
+
+        /// <summary>A name that resolves to a NAT64 or 6to4 address hiding a loopback IPv4 address is refused.</summary>
+        [Theory]
+        [InlineData("64:ff9b::7f00:1")]
+        [InlineData("2002:7f00:1::")]
+        public async Task ResolvedEmbeddedPrivateAddressesAreBlocked(string answer)
+        {
+            StubHandler handler = new StubHandler();
+            SeoAuditOptions options = Options(handler);
+            options.ResolveHost = (_, _) => Task.FromResult<IReadOnlyList<IPAddress>>(new[] { IPAddress.Parse(answer) });
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", options);
+
+            Assert.Empty(handler.Requests);
+            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked");
         }
 
         /// <summary>A redirect to a loopback host is refused before that host is requested.</summary>

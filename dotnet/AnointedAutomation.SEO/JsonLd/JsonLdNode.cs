@@ -102,7 +102,7 @@ namespace AnointedAutomation.SEO.JsonLd
 
         internal static void CheckImageList(SeoReport report, string code, IReadOnlyList<string>? values, string property)
         {
-            if (values is null)
+            if (values == null)
             {
                 return;
             }
@@ -122,7 +122,7 @@ namespace AnointedAutomation.SEO.JsonLd
 
         internal static void PutList(JsonObject target, string name, IReadOnlyList<string>? values)
         {
-            if (values is null || values.Count == 0)
+            if (values == null || values.Count == 0)
             {
                 return;
             }
@@ -136,7 +136,7 @@ namespace AnointedAutomation.SEO.JsonLd
 
         internal static void CheckIsoDate(SeoReport report, string code, DateTimeOffset? value, string property)
         {
-            if (value is null)
+            if (value == null)
             {
                 return;
             }
