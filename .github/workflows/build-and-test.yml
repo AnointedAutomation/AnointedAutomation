@@ -22,7 +22,6 @@ jobs:
     defaults:
       run:
         working-directory: dotnet
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.actor == 'dependabot[bot]'
 
     steps:
       - name: Checkout code
@@ -52,7 +51,6 @@ jobs:
       run:
         working-directory: dotnet
     needs: build
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.actor == 'dependabot[bot]'
 
     steps:
       - name: Checkout code
@@ -153,7 +151,6 @@ jobs:
       run:
         working-directory: dotnet
     needs: build
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.actor == 'dependabot[bot]'
 
     steps:
       - name: Checkout code
