@@ -23,7 +23,6 @@ jobs:
     defaults:
       run:
         working-directory: dotnet
-    if: github.event_name == 'push' || github.event_name == 'schedule' || github.actor == 'dependabot[bot]'
     permissions:
       actions: read
       contents: read

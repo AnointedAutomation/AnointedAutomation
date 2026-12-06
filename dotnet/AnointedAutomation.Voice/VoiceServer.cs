@@ -234,7 +234,7 @@ namespace AnointedAutomation.Voice
                     {
                         Metrics.CountAuthFailure();
                         LogMessage.Warning("Voice first frame rejected", ("connectionId", connectionId), ("frameType", (int)header[0]));
-                        await SendClosingAsync(ssl, VoiceCloseReason.ProtocolViolation, preAuth.Token).ConfigureAwait(false);
+                        await SendClosingAsync(ssl, VoiceCloseReason.ProtocolViolation, preAuth.Token, Metrics).ConfigureAwait(false);
                         return;
                     }
                     byte[] payload = new byte[length];
@@ -248,10 +248,11 @@ namespace AnointedAutomation.Voice
                         {
                             Metrics.CountAuthFailure();
                             LogMessage.Warning("Voice control secret rejected", ("connectionId", connectionId));
-                            await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
+                            await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token, Metrics).ConfigureAwait(false);
                             return;
                         }
                         await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.HelloOk, ReadOnlySpan<byte>.Empty), preAuth.Token).ConfigureAwait(false);
+                        Metrics.CountBytesOut(VoiceProtocol.HeaderSize);
                         handedOff = true;
                         LogMessage.Info("Voice control channel opened", ("connectionId", connectionId));
                         await RunControlAsync(connectionId, ssl).ConfigureAwait(false);
@@ -264,7 +265,7 @@ namespace AnointedAutomation.Voice
                     {
                         Metrics.CountAuthFailure();
                         LogMessage.Warning("Voice token rejected", ("connectionId", connectionId), ("error", error.ToString()));
-                        await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
+                        await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token, Metrics).ConfigureAwait(false);
                         return;
                     }
                     VoiceClientConnection connection = new VoiceClientConnection(connectionId, token, ssl, _options, Metrics);
@@ -275,7 +276,7 @@ namespace AnointedAutomation.Voice
                     {
                         Metrics.CountAuthFailure();
                         LogMessage.Warning("Voice join rejected", ("connectionId", connectionId), ("userId", token.UserId), ("reason", rejectReason.ToString()));
-                        await SendClosingAsync(ssl, rejectReason, preAuth.Token).ConfigureAwait(false);
+                        await SendClosingAsync(ssl, rejectReason, preAuth.Token, Metrics).ConfigureAwait(false);
                         return;
                     }
                     handedOff = true;
@@ -347,6 +348,7 @@ namespace AnointedAutomation.Voice
                     }
                     ack[VoiceProtocol.HeaderSize] = (byte)status;
                     await ssl.WriteAsync(ack, _stopCts.Token).ConfigureAwait(false);
+                    Metrics.CountBytesOut(ack.Length);
                 }
             }
             catch (OperationCanceledException ex)
@@ -364,12 +366,13 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        private static async Task SendClosingAsync(Stream stream, VoiceCloseReason reason, CancellationToken cancellationToken)
+        private static async Task SendClosingAsync(Stream stream, VoiceCloseReason reason, CancellationToken cancellationToken, VoiceMetrics metrics)
         {
             byte[] frame = new byte[VoiceProtocol.HeaderSize + 1];
             VoiceProtocol.WriteHeader(frame, VoiceFrameType.Closing, 1);
             frame[VoiceProtocol.HeaderSize] = (byte)reason;
             await stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
+            metrics.CountBytesOut(frame.Length);
         }
     }
 }

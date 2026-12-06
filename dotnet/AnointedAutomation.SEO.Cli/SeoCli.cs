@@ -1,0 +1,310 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Globalization;
+using System.IO;
+using System.Net.Http;
+using System.Reflection;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.SEO.Audit;
+
+namespace AnointedAutomation.SEO.Cli
+{
+    /// <summary>The parsed command line.</summary>
+    internal sealed class SeoCliOptions
+    {
+        internal string? Target { get; set; }
+
+        internal bool Json { get; set; }
+
+        internal bool Quiet { get; set; }
+
+        internal bool CheckMarkdown { get; set; } = true;
+
+        internal bool AllowPrivateHosts { get; set; }
+
+        internal int? FailUnder { get; set; }
+
+        internal TimeSpan Timeout { get; set; } = TimeSpan.FromSeconds(30);
+
+        internal bool Help { get; set; }
+
+        internal bool Version { get; set; }
+    }
+
+    /// <summary>
+    /// The <c>anointed-seo</c> tool: audits a local repository with <see cref="RepositoryAudit"/> (no network) or one URL
+    /// with <see cref="SeoAudit"/>, and prints the scored report as readable text or JSON. Kept out of <see cref="Program"/>
+    /// so tests can drive it with a stub handler and captured writers.
+    /// </summary>
+    internal static class SeoCli
+    {
+        internal const int Passed = 0;
+        internal const int Failed = 1;
+        internal const int UsageError = 2;
+
+        internal const string Usage =
+            """
+            anointed-seo audits a local repository's own code, or one URL for agent and search readiness.
+
+            Usage:
+              anointed-seo <directory> [options]
+              anointed-seo <url> [options]
+
+            A directory is scanned offline: page and API routes are mapped from Next.js, SvelteKit,
+            Astro, Nuxt, Remix, React Router/TanStack, Vite and static HTML conventions, and the repository's robots.txt, sitemap.xml,
+            llms files, product feeds and static HTML are checked. No network request is made.
+
+            Options:
+              --json               Print the machine readable report instead of readable text.
+              --fail-under <n>     Exit 1 when the score is below n (0-100).
+              --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
+              --no-markdown        Skip the Markdown content negotiation check. URL audits only.
+              --allow-private-hosts  Allow loopback and private network targets. URL audits only.
+              --quiet              Print nothing; the exit code carries the answer.
+              -h, --help           Show this help.
+              --version            Show the tool version.
+
+            Exit codes:
+              0  the audit passed (no errors and the score met --fail-under)
+              1  the audit failed
+              2  the arguments were invalid
+
+            """;
+
+        /// <summary>Runs the tool.</summary>
+        /// <param name="args">The command line, without the executable name.</param>
+        /// <param name="output">Standard output.</param>
+        /// <param name="error">Standard error.</param>
+        /// <param name="handler">The handler for the URL audit; it must not follow redirects itself. Null uses the audit's default.</param>
+        /// <param name="cancellationToken">Cancels the run.</param>
+        /// <returns>The process exit code: 0 passed, 1 failed, 2 invalid arguments.</returns>
+        internal static async Task<int> RunAsync(
+            string[] args,
+            TextWriter output,
+            TextWriter error,
+            HttpMessageHandler? handler = null,
+            CancellationToken cancellationToken = default)
+        {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+            if (output == null)
+            {
+                throw new ArgumentNullException(nameof(output));
+            }
+            if (error == null)
+            {
+                throw new ArgumentNullException(nameof(error));
+            }
+
+            SeoCliOptions options;
+            try
+            {
+                options = Parse(args);
+            }
+            catch (ArgumentException exception)
+            {
+                error.WriteLine(exception.Message);
+                error.WriteLine();
+                error.Write(Usage);
+                return UsageError;
+            }
+
+            if (options.Help)
+            {
+                output.Write(Usage);
+                return Passed;
+            }
+            if (options.Version)
+            {
+                output.WriteLine(Version());
+                return Passed;
+            }
+            if (options.Target == null)
+            {
+                error.WriteLine("A directory or URL is required.");
+                error.WriteLine();
+                error.Write(Usage);
+                return UsageError;
+            }
+
+            if (Directory.Exists(options.Target))
+            {
+                try
+                {
+                    RepositoryAuditResult repository = RepositoryAudit.Check(options.Target);
+                    bool repositoryPassed = repository.Report.Passed
+                        && (options.FailUnder == null || repository.Report.Score >= options.FailUnder.Value);
+                    if (!options.Quiet)
+                    {
+                        if (options.Json)
+                        {
+                            output.WriteLine(repository.ToJson());
+                        }
+                        else
+                        {
+                            output.Write(repository.ToText());
+                        }
+                    }
+                    return repositoryPassed ? Passed : Failed;
+                }
+                catch (Exception exception) when (exception is ArgumentException || exception is IOException || exception is UnauthorizedAccessException)
+                {
+                    error.WriteLine(exception.Message);
+                    return UsageError;
+                }
+            }
+            if (!options.Target.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+                && !options.Target.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                error.WriteLine("The directory does not exist: " + options.Target + ".");
+                error.WriteLine();
+                error.Write(Usage);
+                return UsageError;
+            }
+
+            using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
+            {
+                timeout.CancelAfter(options.Timeout);
+                try
+                {
+                    SeoAuditResult result = await SeoAudit.CheckAsync(
+                        options.Target,
+                        new SeoAuditOptions
+                        {
+                            CheckMarkdown = options.CheckMarkdown,
+                            AllowPrivateHosts = options.AllowPrivateHosts,
+                            Handler = handler,
+                        },
+                        timeout.Token).ConfigureAwait(false);
+
+                    bool passed = result.Report.Passed
+                        && (options.FailUnder == null || result.Report.Score >= options.FailUnder.Value);
+                    if (!options.Quiet)
+                    {
+                        if (options.Json)
+                        {
+                            output.WriteLine(result.ToJson());
+                        }
+                        else
+                        {
+                            output.Write(result.ToText());
+                        }
+                    }
+                    return passed ? Passed : Failed;
+                }
+                catch (ArgumentException exception)
+                {
+                    error.WriteLine(exception.Message);
+                    error.WriteLine();
+                    error.Write(Usage);
+                    return UsageError;
+                }
+                catch (OperationCanceledException)
+                {
+                    error.WriteLine("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.");
+                    return Failed;
+                }
+            }
+        }
+
+        /// <summary>Parses the command line.</summary>
+        /// <param name="args">The command line, without the executable name.</param>
+        /// <returns>The parsed options. An invalid argument throws.</returns>
+        /// <exception cref="ArgumentException">An option is unknown or has no valid value, or two URLs are given.</exception>
+        internal static SeoCliOptions Parse(string[] args)
+        {
+            SeoCliOptions options = new SeoCliOptions();
+            int start = args.Length > 0 && string.Equals(args[0], "audit", StringComparison.OrdinalIgnoreCase) ? 1 : 0;
+            for (int i = start; i < args.Length; i++)
+            {
+                string argument = args[i];
+                switch (argument)
+                {
+                    case "-h":
+                    case "--help":
+                        options.Help = true;
+                        break;
+                    case "--version":
+                        options.Version = true;
+                        break;
+                    case "--json":
+                        options.Json = true;
+                        break;
+                    case "--quiet":
+                        options.Quiet = true;
+                        break;
+                    case "--no-markdown":
+                        options.CheckMarkdown = false;
+                        break;
+                    case "--allow-private-hosts":
+                        options.AllowPrivateHosts = true;
+                        break;
+                    case "--fail-under":
+                        options.FailUnder = ParseScore(Next(args, ref i, argument));
+                        break;
+                    case "--timeout":
+                        options.Timeout = ParseTimeout(Next(args, ref i, argument));
+                        break;
+                    default:
+                        if (argument.StartsWith("-", StringComparison.Ordinal))
+                        {
+                            throw new ArgumentException("Unknown option: " + argument + ".");
+                        }
+                        if (options.Target != null)
+                        {
+                            throw new ArgumentException("Only one directory or URL can be audited at a time.");
+                        }
+                        options.Target = argument;
+                        break;
+                }
+            }
+            return options;
+        }
+
+        private static string Next(string[] args, ref int index, string option)
+        {
+            if (index + 1 >= args.Length)
+            {
+                throw new ArgumentException(option + " needs a value.");
+            }
+            index++;
+            return args[index];
+        }
+
+        private static int ParseScore(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int score) || score < 0 || score > 100)
+            {
+                throw new ArgumentException("--fail-under needs a score from 0 to 100.");
+            }
+            return score;
+        }
+
+        private static TimeSpan ParseTimeout(string value)
+        {
+            if (!double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out double seconds)
+                || seconds <= 0
+                || seconds > 600)
+            {
+                throw new ArgumentException("--timeout needs a number of seconds from 0 to 600.");
+            }
+            return TimeSpan.FromSeconds(seconds);
+        }
+
+        private static string Version()
+        {
+            AssemblyInformationalVersionAttribute? attribute = typeof(SeoCli).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
+            string version = "1.0.0";
+            if (attribute != null && attribute.InformationalVersion != null)
+            {
+                version = attribute.InformationalVersion;
+            }
+            int plus = version.IndexOf('+');
+            return plus < 0 ? version : version.Substring(0, plus);
+        }
+    }
+}

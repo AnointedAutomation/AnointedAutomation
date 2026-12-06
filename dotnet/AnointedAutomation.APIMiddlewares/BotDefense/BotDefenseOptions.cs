@@ -349,6 +349,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     {
                         throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' needs a UserAgentFragment and HostSuffixes.");
                     }
+                    if (crawler.SignatureAgentOrigins != null)
+                    {
+                        foreach (string origin in crawler.SignatureAgentOrigins)
+                        {
+                            if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed)
+                                || parsed.Scheme != Uri.UriSchemeHttps
+                                || parsed.UserInfo.Length != 0
+                                || (parsed.AbsolutePath.Length > 1 && parsed.AbsolutePath != "/")
+                                || parsed.Query.Length != 0
+                                || parsed.Fragment.Length != 0)
+                            {
+                                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' has an invalid SignatureAgentOrigins entry; use an https origin such as https://agent.example.");
+                            }
+                        }
+                    }
                 }
             }
             if (RateLimit.Enabled)

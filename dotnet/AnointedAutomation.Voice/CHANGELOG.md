@@ -1,5 +1,13 @@
 # Changelog: AnointedAutomation.Voice
 
+## 0.2.3
+
+Egress is now measurable, for hosts that pay for bandwidth (Railway bills egress). Additive; no behaviour change.
+
+- `VoiceMetrics.BytesOut` counts every byte written to a client socket, framing included: relayed and coalesced audio, HelloOk, control acknowledgements and Closing frames.
+- `VoiceMetrics.RoomsActive` and `VoiceMetrics.PlayersActive` are gauges for rooms held in memory and live authenticated players, refreshed on connect, disconnect and control changes (never on the audio path).
+- Gauges carry no ids or content, like the existing counters. Unit coverage joins two clients and asserts egress and both gauges, and the forwarding path is covered by the existing integration tests.
+
 ## 0.2.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. Protocol and relay behaviour are unchanged.
