@@ -49,7 +49,7 @@ namespace AnointedAutomation.SEO.Robots
             Name = name.Trim();
             Category = category;
 
-            if (userAgentFragments is null || userAgentFragments.Length == 0)
+            if (userAgentFragments == null || userAgentFragments.Length == 0)
             {
                 _userAgentFragments.Add(Name);
                 return;

@@ -19,7 +19,7 @@ namespace AnointedAutomation.SEO.Meta
         {
             Name = name;
             Property = property;
-            Content = content ?? string.Empty;
+            Content = content == null ? string.Empty : content;
         }
 
         /// <summary>The <c>name</c> attribute, when present.</summary>
@@ -126,7 +126,7 @@ namespace AnointedAutomation.SEO.Meta
         /// <summary>True when the robots meta asks search engines not to index the page.</summary>
         public bool NoIndex
         {
-            get { return Robots is not null && Robots.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0; }
+            get { return Robots != null && Robots.IndexOf("noindex", StringComparison.OrdinalIgnoreCase) >= 0; }
         }
 
         /// <summary>
@@ -173,15 +173,16 @@ namespace AnointedAutomation.SEO.Meta
                 {
                     string? name = Get(attributes, "name");
                     string? property = Get(attributes, "property");
-                    string content = Get(attributes, "content") ?? string.Empty;
+                    string? rawContent = Get(attributes, "content");
+                    string content = rawContent == null ? string.Empty : rawContent;
                     string decoded = Decode(content);
                     tags.Add(new MetaTag(name, property, decoded));
 
-                    if (name is not null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description is null)
+                    if (name != null && string.Equals(name, "description", StringComparison.OrdinalIgnoreCase) && description == null)
                     {
                         description = CollapseWhitespace(decoded);
                     }
-                    else if (name is not null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots is null)
+                    else if (name != null && string.Equals(name, "robots", StringComparison.OrdinalIgnoreCase) && robots == null)
                     {
                         robots = decoded.Trim();
                     }
@@ -190,7 +191,7 @@ namespace AnointedAutomation.SEO.Meta
                 {
                     string? rel = Get(attributes, "rel");
                     string? href = Get(attributes, "href");
-                    if (rel is null || href is null)
+                    if (rel == null || href == null)
                     {
                         continue;
                     }
@@ -201,7 +202,7 @@ namespace AnointedAutomation.SEO.Meta
                     else if (HasToken(rel, "alternate"))
                     {
                         string? hreflang = Get(attributes, "hreflang");
-                        if (hreflang is not null && hreflang.Trim().Length > 0)
+                        if (hreflang != null && hreflang.Trim().Length > 0)
                         {
                             alternates.Add(new HreflangLink(hreflang.Trim(), Decode(href).Trim()));
                         }
@@ -209,7 +210,7 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
 
-            if (description is not null && description.Length == 0)
+            if (description != null && description.Length == 0)
             {
                 description = null;
             }
@@ -224,14 +225,14 @@ namespace AnointedAutomation.SEO.Meta
         /// <returns>The content, or null when no tag declares the property.</returns>
         public string? OpenGraph(string property)
         {
-            if (property is null)
+            if (property == null)
             {
                 throw new ArgumentNullException(nameof(property));
             }
             for (int i = 0; i < _tags.Count; i++)
             {
                 MetaTag tag = _tags[i];
-                if (tag.Property is not null && string.Equals(tag.Property, property, StringComparison.OrdinalIgnoreCase))
+                if (tag.Property != null && string.Equals(tag.Property, property, StringComparison.OrdinalIgnoreCase))
                 {
                     return tag.Content;
                 }
@@ -246,7 +247,7 @@ namespace AnointedAutomation.SEO.Meta
         /// <returns>The content, or null when no tag declares it.</returns>
         public string? Twitter(string name)
         {
-            if (name is null)
+            if (name == null)
             {
                 throw new ArgumentNullException(nameof(name));
             }
@@ -254,7 +255,7 @@ namespace AnointedAutomation.SEO.Meta
             for (int i = 0; i < _tags.Count; i++)
             {
                 MetaTag tag = _tags[i];
-                if (tag.Name is not null && string.Equals(tag.Name, wanted, StringComparison.OrdinalIgnoreCase))
+                if (tag.Name != null && string.Equals(tag.Name, wanted, StringComparison.OrdinalIgnoreCase))
                 {
                     return tag.Content;
                 }

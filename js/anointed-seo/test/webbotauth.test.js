@@ -205,6 +205,7 @@ test("the directory client fetches, parses and caches", async () => {
       lastUrl = url;
       return { ok: true, text: async () => JSON.stringify({ keys: [jwk] }) };
     },
+    resolveHost: async () => ["93.184.216.34"],
   });
   const first = await client.get(AGENT);
   const second = await client.get(AGENT);
@@ -214,4 +215,66 @@ test("the directory client fetches, parses and caches", async () => {
   assert.equal(calls, 1);
   assert.equal(client.cacheCount, 1);
   assert.equal(lastUrl, `${AGENT}/.well-known/http-message-signatures-directory`);
+  assert.equal(client.lastFailure, null);
+});
+
+test("the directory client refuses a private agent origin", async () => {
+  let calls = 0;
+  const client = new HttpWebBotAuthKeyDirectoryClient({
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response("{\"keys\":[]}", { status: 200 });
+    },
+    resolveHost: async () => ["93.184.216.34"],
+  });
+
+  const keys = await client.get("https://127.0.0.1");
+
+  assert.equal(keys, null);
+  assert.equal(calls, 0);
+  assert.match(client.lastFailure, /public/);
+});
+
+test("the directory client treats a resolver failure as blocked", async () => {
+  let calls = 0;
+  const client = new HttpWebBotAuthKeyDirectoryClient({
+    fetchImpl: async () => {
+      calls += 1;
+      return new Response("{\"keys\":[]}", { status: 200 });
+    },
+    resolveHost: async () => {
+      throw new Error("resolver down");
+    },
+  });
+
+  const keys = await client.get(AGENT);
+
+  assert.equal(keys, null);
+  assert.equal(calls, 0);
+  assert.match(client.lastFailure, /could not be resolved/);
+});
+
+test("the directory client refuses a redirect", async () => {
+  const client = new HttpWebBotAuthKeyDirectoryClient({
+    fetchImpl: async () => new Response(null, { status: 302, headers: { location: "https://evil.example/" } }),
+    resolveHost: async () => ["93.184.216.34"],
+  });
+
+  const keys = await client.get(AGENT);
+
+  assert.equal(keys, null);
+  assert.match(client.lastFailure, /redirect/);
+});
+
+test("the directory client reads a body only up to its limit", async () => {
+  const client = new HttpWebBotAuthKeyDirectoryClient({
+    fetchImpl: async () => new Response("x".repeat(100), { status: 200 }),
+    resolveHost: async () => ["93.184.216.34"],
+    options: { maxKeyDirectoryBytes: 10 },
+  });
+
+  const keys = await client.get(AGENT);
+
+  assert.equal(keys, null);
+  assert.match(client.lastFailure, /larger than 10 bytes/);
 });

@@ -38,8 +38,16 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentNullException"><paramref name="next"/> or <paramref name="options"/> is null.</exception>
         public MarkdownNegotiationMiddleware(RequestDelegate next, MarkdownNegotiationOptions options)
         {
-            _next = next ?? throw new ArgumentNullException(nameof(next));
-            _options = options ?? throw new ArgumentNullException(nameof(options));
+            if (next == null)
+            {
+                throw new ArgumentNullException(nameof(next));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            _next = next;
+            _options = options;
         }
 
         /// <summary>Handles one request.</summary>
@@ -48,7 +56,7 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
         public async Task InvokeAsync(HttpContext context)
         {
-            if (context is null)
+            if (context == null)
             {
                 throw new ArgumentNullException(nameof(context));
             }
@@ -59,7 +67,11 @@ namespace AnointedAutomation.SEO.AspNetCore
                 return;
             }
 
-            string path = context.Request.Path.Value ?? "/";
+            string? path = context.Request.Path.Value;
+            if (path == null)
+            {
+                path = "/";
+            }
             if (path.Length == 0)
             {
                 path = "/";
@@ -138,7 +150,7 @@ namespace AnointedAutomation.SEO.AspNetCore
 
         private static bool IsHtml(string? contentType)
         {
-            return contentType is not null && contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase);
+            return contentType != null && contentType.StartsWith("text/html", StringComparison.OrdinalIgnoreCase);
         }
 
         private static void AppendVaryAccept(HttpResponse response)
@@ -153,7 +165,7 @@ namespace AnointedAutomation.SEO.AspNetCore
             for (int i = 0; i < values.Length; i++)
             {
                 string value = values[i].Trim();
-                if (value.Equals("Accept", StringComparison.OrdinalIgnoreCase) || value == "*")
+                if (value.Equals("Accept", StringComparison.OrdinalIgnoreCase) || string.Equals(value, "*", StringComparison.Ordinal))
                 {
                     return;
                 }

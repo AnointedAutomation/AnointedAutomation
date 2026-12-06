@@ -87,15 +87,15 @@ namespace AnointedAutomation.SEO.Cli
             HttpMessageHandler? handler = null,
             CancellationToken cancellationToken = default)
         {
-            if (args is null)
+            if (args == null)
             {
                 throw new ArgumentNullException(nameof(args));
             }
-            if (output is null)
+            if (output == null)
             {
                 throw new ArgumentNullException(nameof(output));
             }
-            if (error is null)
+            if (error == null)
             {
                 throw new ArgumentNullException(nameof(error));
             }
@@ -123,7 +123,7 @@ namespace AnointedAutomation.SEO.Cli
                 output.WriteLine(Version());
                 return Passed;
             }
-            if (options.Target is null)
+            if (options.Target == null)
             {
                 error.WriteLine("A directory or URL is required.");
                 error.WriteLine();
@@ -137,7 +137,7 @@ namespace AnointedAutomation.SEO.Cli
                 {
                     RepositoryAuditResult repository = RepositoryAudit.Check(options.Target);
                     bool repositoryPassed = repository.Report.Passed
-                        && (options.FailUnder is null || repository.Report.Score >= options.FailUnder.Value);
+                        && (options.FailUnder == null || repository.Report.Score >= options.FailUnder.Value);
                     if (!options.Quiet)
                     {
                         if (options.Json)
@@ -182,7 +182,7 @@ namespace AnointedAutomation.SEO.Cli
                         timeout.Token).ConfigureAwait(false);
 
                     bool passed = result.Report.Passed
-                        && (options.FailUnder is null || result.Report.Score >= options.FailUnder.Value);
+                        && (options.FailUnder == null || result.Report.Score >= options.FailUnder.Value);
                     if (!options.Quiet)
                     {
                         if (options.Json)
@@ -254,7 +254,7 @@ namespace AnointedAutomation.SEO.Cli
                         {
                             throw new ArgumentException("Unknown option: " + argument + ".");
                         }
-                        if (options.Target is not null)
+                        if (options.Target != null)
                         {
                             throw new ArgumentException("Only one directory or URL can be audited at a time.");
                         }
@@ -298,7 +298,11 @@ namespace AnointedAutomation.SEO.Cli
         private static string Version()
         {
             AssemblyInformationalVersionAttribute? attribute = typeof(SeoCli).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>();
-            string version = attribute?.InformationalVersion ?? "1.0.0";
+            string version = "1.0.0";
+            if (attribute != null && attribute.InformationalVersion != null)
+            {
+                version = attribute.InformationalVersion;
+            }
             int plus = version.IndexOf('+');
             return plus < 0 ? version : version.Substring(0, plus);
         }

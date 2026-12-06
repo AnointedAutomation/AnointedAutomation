@@ -231,11 +231,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="FormatException">A covered component is neither a known derived component nor a request header.</exception>
         public static byte[] BuildSignatureBase(WebBotAuthRequest request, WebBotAuthSignatureInput input)
         {
-            if (request is null)
+            if (request == null)
             {
                 throw new ArgumentNullException(nameof(request));
             }
-            if (input is null)
+            if (input == null)
             {
                 throw new ArgumentNullException(nameof(input));
             }
@@ -281,7 +281,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     return target.Scheme;
                 case "@signature-agent":
                     string? agent = request.Header("Signature-Agent");
-                    if (agent is null)
+                    if (agent == null)
                     {
                         throw new FormatException("@signature-agent is covered but Signature-Agent is absent.");
                     }
@@ -302,7 +302,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         private static string HeaderValue(WebBotAuthRequest request, string name)
         {
             string? value = request.Header(name);
-            if (value is null)
+            if (value == null)
             {
                 throw new FormatException("Covered header '" + name + "' is absent.");
             }

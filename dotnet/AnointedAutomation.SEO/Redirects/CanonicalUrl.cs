@@ -109,7 +109,7 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 throw new ArgumentException("A URL is required.", nameof(url));
             }
-            CanonicalOptions rules = options ?? new CanonicalOptions();
+            CanonicalOptions rules = options == null ? new CanonicalOptions() : options;
 
             string working = url.Trim();
             if (rules.stripFragment)
@@ -132,7 +132,7 @@ namespace AnointedAutomation.SEO.Redirects
             string host = rules.lowercaseHost ? uri.Host.ToLowerInvariant() : uri.Host;
             string authority = uri.IsDefaultPort ? host : host + ":" + uri.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
             string result = uri.Scheme.ToLowerInvariant() + "://" + authority + path;
-            if (query is not null)
+            if (query != null)
             {
                 result += "?" + query;
             }
@@ -152,7 +152,7 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 throw new ArgumentException("A path is required.", nameof(path));
             }
-            CanonicalOptions rules = options ?? new CanonicalOptions();
+            CanonicalOptions rules = options == null ? new CanonicalOptions() : options;
 
             string working = path.Trim();
             if (rules.stripFragment)
@@ -172,10 +172,12 @@ namespace AnointedAutomation.SEO.Redirects
                 working = working.Substring(0, question);
             }
 
-            if (working.Length == 0 || working[0] != '/')
+            int firstPathCharacter = 0;
+            while (firstPathCharacter < working.Length && (working[firstPathCharacter] == '/' || working[firstPathCharacter] == '\\'))
             {
-                working = "/" + working;
+                firstPathCharacter++;
             }
+            working = "/" + working.Substring(firstPathCharacter);
             if (rules.lowercasePath)
             {
                 working = working.ToLowerInvariant();
@@ -202,7 +204,7 @@ namespace AnointedAutomation.SEO.Redirects
             }
 
             string? normalizedQuery = NormalizeQuery(query, rules);
-            return normalizedQuery is null ? working : working + "?" + normalizedQuery;
+            return normalizedQuery == null ? working : working + "?" + normalizedQuery;
         }
 
         private static string? NormalizeQuery(string? query, CanonicalOptions rules)
@@ -248,7 +250,7 @@ namespace AnointedAutomation.SEO.Redirects
 
         private static bool IsKept(string name, CanonicalOptions rules)
         {
-            if (rules.keepQueryParameters is null)
+            if (rules.keepQueryParameters == null)
             {
                 return false;
             }

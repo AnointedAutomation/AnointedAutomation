@@ -44,7 +44,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 throw new ArgumentOutOfRangeException(nameof(capacity));
             }
             _capacity = capacity;
-            _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+            if (clock == null)
+            {
+                throw new ArgumentNullException(nameof(clock));
+            }
+            _clock = clock;
         }
 
         /// <summary>The number of nonces remembered.</summary>

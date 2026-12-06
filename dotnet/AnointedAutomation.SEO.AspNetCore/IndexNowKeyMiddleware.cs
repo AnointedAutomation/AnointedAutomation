@@ -25,7 +25,11 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentException"><paramref name="key"/> is not a valid key.</exception>
         public IndexNowKeyMiddleware(RequestDelegate next, string key)
         {
-            _next = next ?? throw new ArgumentNullException(nameof(next));
+            if (next == null)
+            {
+                throw new ArgumentNullException(nameof(next));
+            }
+            _next = next;
             if (!IndexNowClient.IsValidKey(key))
             {
                 throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(key));
@@ -43,12 +47,16 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
         public async Task InvokeAsync(HttpContext context)
         {
-            if (context is null)
+            if (context == null)
             {
                 throw new ArgumentNullException(nameof(context));
             }
 
-            string path = context.Request.Path.Value ?? string.Empty;
+            string? path = context.Request.Path.Value;
+            if (path == null)
+            {
+                path = string.Empty;
+            }
             if ((HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
                 && string.Equals(path, _path, StringComparison.Ordinal)
                 && !context.Response.HasStarted)

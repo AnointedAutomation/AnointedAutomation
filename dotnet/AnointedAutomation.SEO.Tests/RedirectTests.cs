@@ -114,6 +114,43 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Throws<ArgumentException>(() => new RedirectRule("/old", "/old"));
         }
 
+        [Theory]
+        [InlineData("//evil.com")]
+        [InlineData("/\\evil.com")]
+        [InlineData("\\evil.com")]
+        public void SchemeRelativeTargetsAreRejected(string target)
+        {
+            Assert.Throws<ArgumentException>(() => new RedirectRule("/old", target));
+        }
+
+        [Fact]
+        public void WildcardRemainderCannotEscapeTheOrigin()
+        {
+            RedirectTable table = new RedirectTable().Add("/old/*", "/*");
+
+            RedirectResult result = table.Apply("/old///evil.com");
+
+            Assert.True(result.applies);
+            Assert.Equal("/evil.com", result.Location);
+        }
+
+        [Fact]
+        public void CanonicalPathCollapsesLeadingSlashesAndBackslashes()
+        {
+            Assert.Equal("/evil.com", CanonicalUrl.NormalizePath("//evil.com/"));
+            Assert.Equal("/evil.com", CanonicalUrl.NormalizePath("/\\evil.com/"));
+        }
+
+        [Fact]
+        public void EngineCannotBuildASchemeRelativeLocation()
+        {
+            RedirectEngine engine = new RedirectEngine(new RedirectTable().Add("/old/*", "/*"), new Uri("https://example.com"));
+
+            RedirectResult result = engine.Evaluate("/old//evil.com");
+
+            Assert.Equal("https://example.com/evil.com", result.Location);
+        }
+
         [Fact]
         public void CanonicalUrlLowercasesHostAndDropsTracking()
         {

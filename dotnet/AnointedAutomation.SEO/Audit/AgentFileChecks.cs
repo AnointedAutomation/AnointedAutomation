@@ -48,7 +48,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <returns>True when the answer is an HTML document.</returns>
         internal static bool IsHtmlResponse(string? contentType, string body)
         {
-            if (contentType is not null
+            if (contentType != null
                 && (contentType.IndexOf("text/html", StringComparison.OrdinalIgnoreCase) >= 0
                     || contentType.IndexOf("application/xhtml+xml", StringComparison.OrdinalIgnoreCase) >= 0))
             {
@@ -140,7 +140,7 @@ namespace AnointedAutomation.SEO.Audit
                 using (System.IO.MemoryStream stream = new System.IO.MemoryStream(System.Text.Encoding.UTF8.GetBytes(text)))
                 {
                     XDocument document = XDocument.Load(stream);
-                    string root = document.Root?.Name.LocalName ?? string.Empty;
+                    string root = document.Root == null ? string.Empty : document.Root.Name.LocalName;
                     if (!string.Equals(root, "urlset", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(root, "sitemapindex", StringComparison.OrdinalIgnoreCase))
                     {

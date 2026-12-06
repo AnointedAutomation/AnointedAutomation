@@ -34,7 +34,7 @@ namespace AnointedAutomation.SEO.Robots
         /// <exception cref="ArgumentException">No user agent is given, or one is null or whitespace.</exception>
         public RobotsGroup(params string[] userAgents)
         {
-            if (userAgents is null || userAgents.Length == 0)
+            if (userAgents == null || userAgents.Length == 0)
             {
                 throw new ArgumentException("A group needs at least one user agent.", nameof(userAgents));
             }
@@ -514,7 +514,7 @@ namespace AnointedAutomation.SEO.Robots
 
         private RobotsGroup Current()
         {
-            if (_current is null)
+            if (_current == null)
             {
                 throw new InvalidOperationException("Start a group with StartGroup before adding rules.");
             }

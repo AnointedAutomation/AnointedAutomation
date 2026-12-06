@@ -50,12 +50,12 @@ namespace AnointedAutomation.SEO.Audit
                 string[] segments = relative.Split('/');
                 List<PublicEndpoint> candidates = new List<PublicEndpoint>();
                 PublicEndpoint? endpoint = Match(segments);
-                if (endpoint is not null)
+                if (endpoint != null)
                 {
                     candidates.Add(endpoint);
                 }
                 PublicEndpoint? vite = MatchViteHtml(relative, segments, siteRoots);
-                if (vite is not null)
+                if (vite != null)
                 {
                     candidates.Add(vite);
                 }
@@ -66,7 +66,7 @@ namespace AnointedAutomation.SEO.Audit
                 for (int c = 0; c < candidates.Count; c++)
                 {
                     PublicEndpoint candidate = candidates[c];
-                    int priority = candidate.Framework == "html" ? 1 : 0;
+                    int priority = string.Equals(candidate.Framework, "html", StringComparison.Ordinal) ? 1 : 0;
                     string key = candidate.Kind + "|" + candidate.Path;
                     if (!best.TryGetValue(key, out KeyValuePair<PublicEndpoint, int> existing) || priority < existing.Value)
                     {
@@ -94,32 +94,32 @@ namespace AnointedAutomation.SEO.Audit
             string extension = Path.GetExtension(file);
 
             PublicEndpoint? endpoint = MatchNextApp(segments, file, extension);
-            if (endpoint is not null)
+            if (endpoint != null)
             {
                 return endpoint;
             }
             endpoint = MatchRemix(segments, file, extension);
-            if (endpoint is not null)
+            if (endpoint != null)
             {
                 return endpoint;
             }
             endpoint = MatchSvelteKit(segments, file);
-            if (endpoint is not null)
+            if (endpoint != null)
             {
                 return endpoint;
             }
             endpoint = MatchAstro(segments, file, extension);
-            if (endpoint is not null)
+            if (endpoint != null)
             {
                 return endpoint;
             }
             endpoint = MatchNextPages(segments, file, extension);
-            if (endpoint is not null)
+            if (endpoint != null)
             {
                 return endpoint;
             }
             endpoint = MatchNuxt(segments, file, extension);
-            if (endpoint is not null)
+            if (endpoint != null)
             {
                 return endpoint;
             }
@@ -152,7 +152,7 @@ namespace AnointedAutomation.SEO.Audit
                 directories.Add(segments[i]);
             }
             string? path = BuildPath(directories, null);
-            if (path is null)
+            if (path == null)
             {
                 return null;
             }
@@ -186,7 +186,7 @@ namespace AnointedAutomation.SEO.Audit
                 directories.Add(segments[i]);
             }
             string? path = BuildPath(directories, name, true);
-            return path is null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "next-pages");
+            return path == null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "next-pages");
         }
 
         private static PublicEndpoint? MatchRemix(string[] segments, string file, string extension)
@@ -215,7 +215,7 @@ namespace AnointedAutomation.SEO.Audit
             for (int i = routes + 1; i < segments.Length - 1; i++)
             {
                 string? segment = ConvertRemixSegment(segments[i]);
-                if (segment is null)
+                if (segment == null)
                 {
                     return null;
                 }
@@ -236,7 +236,7 @@ namespace AnointedAutomation.SEO.Audit
                     continue;
                 }
                 string? converted = ConvertRemixSegment(part);
-                if (converted is null)
+                if (converted == null)
                 {
                     return null;
                 }
@@ -263,7 +263,7 @@ namespace AnointedAutomation.SEO.Audit
             {
                 return string.Empty;
             }
-            if (segment == "$")
+            if (string.Equals(segment, "$", StringComparison.Ordinal))
             {
                 return "*";
             }
@@ -294,7 +294,7 @@ namespace AnointedAutomation.SEO.Audit
                 directories.Add(segments[i]);
             }
             string? path = BuildPath(directories, null);
-            return path is null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "sveltekit");
+            return path == null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "sveltekit");
         }
 
         private static PublicEndpoint? MatchAstro(string[] segments, string file, string extension)
@@ -327,7 +327,7 @@ namespace AnointedAutomation.SEO.Audit
                 directories.Add(segments[i]);
             }
             string? path = BuildPath(directories, name, true);
-            return path is null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "astro");
+            return path == null ? null : new PublicEndpoint(path, api ? "api" : "page", Relative(segments), "astro");
         }
 
         private static PublicEndpoint? MatchNuxt(string[] segments, string file, string extension)
@@ -348,7 +348,7 @@ namespace AnointedAutomation.SEO.Audit
                 directories.Add(segments[i]);
             }
             string? path = BuildPath(directories, name, true);
-            return path is null ? null : new PublicEndpoint(path, "page", Relative(segments), "nuxt");
+            return path == null ? null : new PublicEndpoint(path, "page", Relative(segments), "nuxt");
         }
 
         private static PublicEndpoint? MatchHtml(string[] segments, string file, string extension)
@@ -380,14 +380,14 @@ namespace AnointedAutomation.SEO.Audit
                 directories.Add(segments[i]);
             }
             string? path = BuildPath(directories, string.Equals(name, "index", StringComparison.OrdinalIgnoreCase) ? null : file, false);
-            return path is null ? null : new PublicEndpoint(path, "page", Relative(segments), "html");
+            return path == null ? null : new PublicEndpoint(path, "page", Relative(segments), "html");
         }
 
         private static bool IsRouterConfig(string relative)
         {
             string name = Path.GetFileName(relative).ToLowerInvariant();
             string extension = Path.GetExtension(relative).ToLowerInvariant();
-            if (extension == ".js" || extension == ".jsx" || extension == ".ts" || extension == ".tsx")
+            if (string.Equals(extension, ".js", StringComparison.Ordinal) || string.Equals(extension, ".jsx", StringComparison.Ordinal) || string.Equals(extension, ".ts", StringComparison.Ordinal) || string.Equals(extension, ".tsx", StringComparison.Ordinal))
             {
                 string[] segments = relative.Split('/');
                 for (int i = 0; i < segments.Length - 1; i++)
@@ -406,11 +406,11 @@ namespace AnointedAutomation.SEO.Audit
             {
                 return true;
             }
-            return name == "routes.js" || name == "routes.jsx" || name == "routes.ts" || name == "routes.tsx"
-                || name == "router.js" || name == "router.jsx" || name == "router.ts" || name == "router.tsx"
-                || name == "app-router.js" || name == "app-router.jsx" || name == "app-router.ts" || name == "app-router.tsx"
-                || name == "router-config.js" || name == "router-config.jsx" || name == "router-config.ts" || name == "router-config.tsx"
-                || name == "app.jsx" || name == "app.tsx" || name == "main.jsx" || name == "main.tsx";
+            return string.Equals(name, "routes.js", StringComparison.Ordinal) || string.Equals(name, "routes.jsx", StringComparison.Ordinal) || string.Equals(name, "routes.ts", StringComparison.Ordinal) || string.Equals(name, "routes.tsx", StringComparison.Ordinal)
+                || string.Equals(name, "router.js", StringComparison.Ordinal) || string.Equals(name, "router.jsx", StringComparison.Ordinal) || string.Equals(name, "router.ts", StringComparison.Ordinal) || string.Equals(name, "router.tsx", StringComparison.Ordinal)
+                || string.Equals(name, "app-router.js", StringComparison.Ordinal) || string.Equals(name, "app-router.jsx", StringComparison.Ordinal) || string.Equals(name, "app-router.ts", StringComparison.Ordinal) || string.Equals(name, "app-router.tsx", StringComparison.Ordinal)
+                || string.Equals(name, "router-config.js", StringComparison.Ordinal) || string.Equals(name, "router-config.jsx", StringComparison.Ordinal) || string.Equals(name, "router-config.ts", StringComparison.Ordinal) || string.Equals(name, "router-config.tsx", StringComparison.Ordinal)
+                || string.Equals(name, "app.jsx", StringComparison.Ordinal) || string.Equals(name, "app.tsx", StringComparison.Ordinal) || string.Equals(name, "main.jsx", StringComparison.Ordinal) || string.Equals(name, "main.tsx", StringComparison.Ordinal);
         }
 
         private static List<PublicEndpoint> ReadRouterConfig(string path, string relative)
@@ -451,7 +451,7 @@ namespace AnointedAutomation.SEO.Audit
             for (int i = 0; i < matches.Count; i++)
             {
                 string value = matches[i].Groups["path"].Value.Trim();
-                if (value.Length == 0 || value == "*" || value == "**" || value.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                if (value.Length == 0 || string.Equals(value, "*", StringComparison.Ordinal) || string.Equals(value, "**", StringComparison.Ordinal) || value.StartsWith("http", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
@@ -478,7 +478,7 @@ namespace AnointedAutomation.SEO.Audit
             {
                 if (parts[i].StartsWith("$", StringComparison.Ordinal))
                 {
-                    parts[i] = parts[i] == "$" ? "*" : ":" + parts[i].Substring(1);
+                    parts[i] = string.Equals(parts[i], "$", StringComparison.Ordinal) ? "*" : ":" + parts[i].Substring(1);
                 }
             }
             return string.Join("/", parts);
@@ -493,7 +493,12 @@ namespace AnointedAutomation.SEO.Audit
                 string name = Path.GetFileName(relative).ToLowerInvariant();
                 if (name.StartsWith("vite.config.", StringComparison.Ordinal))
                 {
-                    string directory = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
+                    string directory = string.Empty;
+                    string? parent = Path.GetDirectoryName(relative);
+                    if (parent != null)
+                    {
+                        directory = parent.Replace('\\', '/');
+                    }
                     roots.Add(directory);
                 }
                 else if (string.Equals(name, "package.json", StringComparison.Ordinal))
@@ -507,7 +512,12 @@ namespace AnointedAutomation.SEO.Audit
                             if (text.IndexOf("\"vite\"", StringComparison.Ordinal) >= 0
                                 || text.IndexOf("@vitejs/plugin-", StringComparison.Ordinal) >= 0)
                             {
-                                string directory = Path.GetDirectoryName(relative)?.Replace('\\', '/') ?? string.Empty;
+                                string directory = string.Empty;
+                    string? parent = Path.GetDirectoryName(relative);
+                    if (parent != null)
+                    {
+                        directory = parent.Replace('\\', '/');
+                    }
                                 roots.Add(directory);
                             }
                         }
@@ -534,19 +544,19 @@ namespace AnointedAutomation.SEO.Audit
             {
                 if (siteRoot.Length == 0
                     || (relative.StartsWith(siteRoot + "/", StringComparison.Ordinal)
-                        && (matchedRoot is null || siteRoot.Length > matchedRoot.Length)))
+                        && (matchedRoot == null || siteRoot.Length > matchedRoot.Length)))
                 {
                     matchedRoot = siteRoot;
                 }
             }
-            if (matchedRoot is null)
+            if (matchedRoot == null)
             {
                 return null;
             }
             string underRoot = matchedRoot.Length == 0 ? relative : relative.Substring(matchedRoot.Length + 1);
             string[] parts = underRoot.Split('/');
             int start = 0;
-            if (parts.Length > 1 && (parts[0] == "public" || parts[0] == "static" || parts[0] == "www"))
+            if (parts.Length > 1 && (string.Equals(parts[0], "public", StringComparison.Ordinal) || string.Equals(parts[0], "static", StringComparison.Ordinal) || string.Equals(parts[0], "www", StringComparison.Ordinal)))
             {
                 start = 1;
             }
@@ -563,7 +573,7 @@ namespace AnointedAutomation.SEO.Audit
                 directories.Add(parts[i]);
             }
             string? path = BuildPath(directories, string.Equals(name, "index", StringComparison.OrdinalIgnoreCase) ? null : parts[parts.Length - 1], false);
-            return path is null ? null : new PublicEndpoint(path, "page", relative, "vite");
+            return path == null ? null : new PublicEndpoint(path, "page", relative, "vite");
         }
 
         private static string? BuildPath(List<string> directories, string? file, bool dropIndex = false)
@@ -589,17 +599,17 @@ namespace AnointedAutomation.SEO.Audit
                     return null;
                 }
                 string? converted = ConvertSegment(segment);
-                if (converted is null)
+                if (converted == null)
                 {
                     return null;
                 }
                 parts.Add(converted);
             }
 
-            if (file is not null && !(dropIndex && string.Equals(file, "index", StringComparison.OrdinalIgnoreCase)))
+            if (file != null && !(dropIndex && string.Equals(file, "index", StringComparison.OrdinalIgnoreCase)))
             {
                 string? converted = ConvertSegment(file);
-                if (converted is null)
+                if (converted == null)
                 {
                     return null;
                 }

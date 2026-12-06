@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
@@ -11,6 +12,7 @@ using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware.BotDefense;
 using AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests
@@ -223,7 +225,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             string body = "{\"keys\":[" + Jwk(key, KeyId) + "]}";
             CountingHandler handler = new CountingHandler(body);
-            HttpWebBotAuthKeyDirectoryClient client = new HttpWebBotAuthKeyDirectoryClient(new HttpClient(handler), new WebBotAuthOptions());
+            WebBotAuthOptions options = new WebBotAuthOptions
+            {
+                ResolveHost = (_, _) => Task.FromResult<IReadOnlyList<IPAddress>>(new[] { IPAddress.Parse("93.184.216.34") })
+            };
+            HttpWebBotAuthKeyDirectoryClient client = new HttpWebBotAuthKeyDirectoryClient(new HttpClient(handler), options);
 
             WebBotAuthKeySet? first = await client.GetAsync(Agent, CancellationToken.None);
             WebBotAuthKeySet? second = await client.GetAsync(Agent, CancellationToken.None);
@@ -248,6 +254,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             context.Request.Host = new HostString("shop.example");
             context.Request.Path = "/pricing";
             context.Request.QueryString = new QueryString("?plan=pro");
+            context.Request.Headers["User-Agent"] = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
             foreach (KeyValuePair<string, string> header in signed.Headers)
             {
                 context.Request.Headers[header.Key] = header.Value;
@@ -255,10 +262,60 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             HttpContextAccessor accessor = new HttpContextAccessor { HttpContext = context };
             WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
 
-            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor);
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions("https://agent.example"));
             bool verified = await adapter.VerifyAsync(IPAddress.Loopback, new string[] { ".googlebot.com" }, CancellationToken.None);
 
             Assert.True(verified);
+        }
+
+        [Fact]
+        public async Task CrawlerVerifierAdapterRejectsAnUnmappedAgentOrigin()
+        {
+            using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            WebBotAuthRequest signed = Sign(key, KeyId, Target, Now(), null);
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Request.Method = "GET";
+            context.Request.Scheme = "https";
+            context.Request.Host = new HostString("shop.example");
+            context.Request.Path = "/pricing";
+            context.Request.QueryString = new QueryString("?plan=pro");
+            context.Request.Headers["User-Agent"] = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+            foreach (KeyValuePair<string, string> header in signed.Headers)
+            {
+                context.Request.Headers[header.Key] = header.Value;
+            }
+            HttpContextAccessor accessor = new HttpContextAccessor { HttpContext = context };
+            WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
+
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions("https://someone-else.example"));
+            bool verified = await adapter.VerifyAsync(IPAddress.Loopback, new string[] { ".googlebot.com" }, CancellationToken.None);
+
+            Assert.False(verified);
+        }
+
+        [Fact]
+        public async Task CrawlerVerifierAdapterReturnsFalseWithoutAMappedOrigin()
+        {
+            using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            WebBotAuthRequest signed = Sign(key, KeyId, Target, Now(), null);
+            DefaultHttpContext context = new DefaultHttpContext();
+            context.Request.Method = "GET";
+            context.Request.Scheme = "https";
+            context.Request.Host = new HostString("shop.example");
+            context.Request.Path = "/pricing";
+            context.Request.QueryString = new QueryString("?plan=pro");
+            context.Request.Headers["User-Agent"] = "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)";
+            foreach (KeyValuePair<string, string> header in signed.Headers)
+            {
+                context.Request.Headers[header.Key] = header.Value;
+            }
+            HttpContextAccessor accessor = new HttpContextAccessor { HttpContext = context };
+            WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
+
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions(null));
+            bool verified = await adapter.VerifyAsync(IPAddress.Loopback, new string[] { ".googlebot.com" }, CancellationToken.None);
+
+            Assert.False(verified);
         }
 
         [Fact]
@@ -266,11 +323,67 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         {
             using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
-            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, new HttpContextAccessor());
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, new HttpContextAccessor(), CrawlerOptions("https://agent.example"));
 
             bool verified = await adapter.VerifyAsync(IPAddress.Loopback, Array.Empty<string>(), CancellationToken.None);
 
             Assert.False(verified);
+        }
+
+        [Fact]
+        public async Task DirectoryClientRefusesAPrivateAgentOrigin()
+        {
+            CountingHandler handler = new CountingHandler("{\"keys\":[]}");
+            HttpWebBotAuthKeyDirectoryClient client = new HttpWebBotAuthKeyDirectoryClient(new HttpClient(handler), new WebBotAuthOptions());
+
+            WebBotAuthKeySet? keys = await client.GetAsync("https://127.0.0.1", CancellationToken.None);
+
+            Assert.Null(keys);
+            Assert.Equal(0, handler.Calls);
+            Assert.NotNull(client.LastFailure);
+        }
+
+        [Fact]
+        public async Task DirectoryClientTreatsAResolverFailureAsBlocked()
+        {
+            CountingHandler handler = new CountingHandler("{\"keys\":[]}");
+            WebBotAuthOptions options = new WebBotAuthOptions
+            {
+                ResolveHost = (_, _) => throw new SocketException()
+            };
+            HttpWebBotAuthKeyDirectoryClient client = new HttpWebBotAuthKeyDirectoryClient(new HttpClient(handler), options);
+
+            WebBotAuthKeySet? keys = await client.GetAsync(Agent, CancellationToken.None);
+
+            Assert.Null(keys);
+            Assert.Equal(0, handler.Calls);
+            Assert.NotNull(client.LastFailure);
+        }
+
+        private static IOptions<BotDefenseOptions> CrawlerOptions(string? allowedOrigin)
+        {
+            List<string> origins = new List<string>();
+            if (allowedOrigin != null)
+            {
+                origins.Add(allowedOrigin);
+            }
+            return Options.Create(new BotDefenseOptions
+            {
+                UserAgent = new UserAgentOptions
+                {
+                    Enabled = true,
+                    GoodCrawlers = new List<GoodCrawler>
+                    {
+                        new GoodCrawler
+                        {
+                            Name = "Googlebot",
+                            UserAgentFragment = "Googlebot",
+                            HostSuffixes = new List<string> { ".googlebot.com" },
+                            SignatureAgentOrigins = origins
+                        }
+                    }
+                }
+            });
         }
 
         private static long Now()
@@ -360,7 +473,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 LastUri = request.RequestUri?.ToString();
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
-                    Content = new StringContent(_body, Encoding.UTF8, "application/json")
+                    Content = new StringContent(_body, Encoding.UTF8, "application/json"),
+                    RequestMessage = request
                 });
             }
         }

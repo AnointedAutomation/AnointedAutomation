@@ -83,7 +83,8 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>
         /// The handler every request goes through. It must not follow redirects itself, because the audit follows
         /// each one and re-checks the target; the default handler does not. When null, the audit creates and disposes
-        /// its own handler.
+        /// its own handler, which also resolves once in a connect callback, refuses a non-public answer there and
+        /// connects to the address it validated. A supplied handler owns that connect-time guard.
         /// </summary>
         public HttpMessageHandler? Handler { get; set; }
     }
@@ -124,7 +125,7 @@ namespace AnointedAutomation.SEO.Audit
             text.AppendLine("Resources:");
             for (int i = 0; i < Resources.Count; i++)
             {
-                text.AppendLine("  " + Resources[i].Path + " -> " + Resources[i].statusCode + (Resources[i].ContentType is null ? string.Empty : " (" + Resources[i].ContentType + ")"));
+                text.AppendLine("  " + Resources[i].Path + " -> " + Resources[i].statusCode + (Resources[i].ContentType == null ? string.Empty : " (" + Resources[i].ContentType + ")"));
             }
             return text.ToString();
         }
@@ -177,17 +178,20 @@ namespace AnointedAutomation.SEO.Audit
             {
                 throw new ArgumentException("The audit needs an absolute http or https URL.", nameof(url));
             }
-            options ??= new SeoAuditOptions();
+            if (options == null)
+            {
+                options = new SeoAuditOptions();
+            }
             SeoReport report = new SeoReport();
             List<AuditResource> resources = new List<AuditResource>();
 
-            bool ownsHandler = options.Handler is null;
-            HttpMessageHandler handler = options.Handler ?? new SocketsHttpHandler { AllowAutoRedirect = false };
+            bool ownsHandler = options.Handler == null;
+            HttpMessageHandler handler = options.Handler == null ? CreateGuardedHandler(options) : options.Handler;
             using (HttpClient client = new HttpClient(handler, disposeHandler: ownsHandler))
             {
                 PageAnswer page = await GetAsync(client, options, url, null, options.MaxPageBytes, cancellationToken).ConfigureAwait(false);
                 resources.Add(new AuditResource(url, page.statusCode, page.ContentType));
-                if (page.BlockedUrl is not null)
+                if (page.BlockedUrl != null)
                 {
                     report.Add(BlockedFinding(page.BlockedUrl));
                 }
@@ -198,7 +202,7 @@ namespace AnointedAutomation.SEO.Audit
                 else
                 {
                     report.AddRange(new MetaChecker().Check(page.Body, url));
-                    if (page.XRobotsTag is not null)
+                    if (page.XRobotsTag != null)
                     {
                         MetaChecker.CheckXRibots(report, new[] { page.XRobotsTag }, url);
                     }
@@ -229,7 +233,7 @@ namespace AnointedAutomation.SEO.Audit
                     string path = options.FeedPaths[i];
                     PageAnswer answer = await GetAsync(client, options, Combine(origin, path), null, options.MaxFileBytes, cancellationToken).ConfigureAwait(false);
                     resources.Add(new AuditResource(path, answer.statusCode, answer.ContentType));
-                    if (answer.BlockedUrl is not null)
+                    if (answer.BlockedUrl != null)
                     {
                         report.Add(BlockedFinding(answer.BlockedUrl));
                         continue;
@@ -248,8 +252,8 @@ namespace AnointedAutomation.SEO.Audit
                 if (options.CheckMarkdown && page.statusCode == 200)
                 {
                     PageAnswer markdown = await GetAsync(client, options, url, "text/markdown", options.MaxPageBytes, cancellationToken).ConfigureAwait(false);
-                    bool served = markdown.ContentType is not null && markdown.ContentType.IndexOf("text/markdown", StringComparison.OrdinalIgnoreCase) >= 0;
-                    if (markdown.BlockedUrl is not null)
+                    bool served = markdown.ContentType != null && markdown.ContentType.IndexOf("text/markdown", StringComparison.OrdinalIgnoreCase) >= 0;
+                    if (markdown.BlockedUrl != null)
                     {
                         report.Add(BlockedFinding(markdown.BlockedUrl));
                     }
@@ -257,7 +261,7 @@ namespace AnointedAutomation.SEO.Audit
                     {
                         report.Add(new SeoFinding("markdown.negotiation.missing", SeoSeverity.Info, "Accept: text/markdown is not served a Markdown representation.", url));
                     }
-                    else if (markdown.Vary is null || markdown.Vary.IndexOf("Accept", StringComparison.OrdinalIgnoreCase) < 0)
+                    else if (markdown.Vary == null || markdown.Vary.IndexOf("Accept", StringComparison.OrdinalIgnoreCase) < 0)
                     {
                         report.Add(new SeoFinding("markdown.vary.missing", SeoSeverity.Warning, "The Markdown answer does not set Vary: Accept, so caches can mix the two representations.", url));
                     }
@@ -271,7 +275,7 @@ namespace AnointedAutomation.SEO.Audit
         {
             PageAnswer answer = await GetAsync(client, options, Combine(origin, path), null, options.MaxFileBytes, cancellationToken).ConfigureAwait(false);
             resources.Add(new AuditResource(path, answer.statusCode, answer.ContentType));
-            if (answer.BlockedUrl is not null)
+            if (answer.BlockedUrl != null)
             {
                 report.Add(BlockedFinding(answer.BlockedUrl));
                 return;
@@ -300,7 +304,7 @@ namespace AnointedAutomation.SEO.Audit
             for (int hop = 0; hop <= maxRedirects; hop++)
             {
                 string? blocked = await BlockedTargetAsync(current, options, cancellationToken).ConfigureAwait(false);
-                if (blocked is not null)
+                if (blocked != null)
                 {
                     return PageAnswer.Blocked(blocked);
                 }
@@ -308,13 +312,13 @@ namespace AnointedAutomation.SEO.Audit
                 {
                     using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, current))
                     {
-                        if (accept is not null)
+                        if (accept != null)
                         {
                             request.Headers.TryAddWithoutValidation("Accept", accept);
                         }
                         using (HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
                         {
-                            if (IsRedirect((int)response.StatusCode) && response.Headers.Location is not null)
+                            if (IsRedirect((int)response.StatusCode) && response.Headers.Location != null)
                             {
                                 Uri next = response.Headers.Location.IsAbsoluteUri
                                     ? response.Headers.Location
@@ -324,7 +328,7 @@ namespace AnointedAutomation.SEO.Audit
                             }
 
                             string? unguarded = await UnguardedTargetAsync(response, current, options, cancellationToken).ConfigureAwait(false);
-                            if (unguarded is not null)
+                            if (unguarded != null)
                             {
                                 return PageAnswer.Blocked(unguarded);
                             }
@@ -369,42 +373,111 @@ namespace AnointedAutomation.SEO.Audit
             }
             Uri parsed = new Uri(url);
             string host = parsed.DnsSafeHost.Trim('[', ']');
-            if (IPAddress.TryParse(host, out IPAddress? literal))
+            try
             {
-                return IsBlockedAddress(literal) ? url : null;
+                await ResolveGuardedAsync(host, options, cancellationToken).ConfigureAwait(false);
+                return null;
             }
-            if (IsBlockedHostName(host))
+            catch (HttpRequestException)
             {
                 return url;
             }
+        }
 
-            IReadOnlyList<IPAddress>? addresses;
+        /// <summary>
+        /// Resolves a host and refuses the answer when any address is not public. A resolver failure is a refusal,
+        /// never a pass. The default handler calls this again from its connect callback, so a name that rebinds
+        /// between the pre-check and the connection still cannot reach a private address.
+        /// </summary>
+        /// <param name="host">The host name or literal address.</param>
+        /// <param name="options">The options, including the resolver and AllowPrivateHosts.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>The addresses that may be connected to.</returns>
+        /// <exception cref="HttpRequestException">The host is private, unresolvable or has no addresses.</exception>
+        internal static async Task<IReadOnlyList<IPAddress>> ResolveGuardedAsync(string host, SeoAuditOptions options, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                throw new HttpRequestException("The host is empty.");
+            }
+            IPAddress? literal;
+            if (IPAddress.TryParse(host.Trim('[', ']'), out literal))
+            {
+                if (!options.AllowPrivateHosts && IsBlockedAddress(literal))
+                {
+                    throw new HttpRequestException("The host " + host + " is not a public address.");
+                }
+                return new IPAddress[] { literal };
+            }
+            if (!options.AllowPrivateHosts && IsBlockedHostName(host))
+            {
+                throw new HttpRequestException("The host " + host + " is not a public host name.");
+            }
+            IReadOnlyList<IPAddress> addresses;
             try
             {
-                addresses = options.ResolveHost is not null
+                addresses = options.ResolveHost != null
                     ? await options.ResolveHost(host, cancellationToken).ConfigureAwait(false)
                     : await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
             }
-            catch (SocketException)
+            catch (SocketException ex)
             {
-                return null;
+                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
-                return null;
+                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
             }
-            if (addresses is null || addresses.Count == 0)
+            if (addresses == null || addresses.Count == 0)
             {
-                return null;
+                throw new HttpRequestException("The host " + host + " did not resolve to an address.");
             }
-            for (int i = 0; i < addresses.Count; i++)
+            if (!options.AllowPrivateHosts)
             {
-                if (IsBlockedAddress(addresses[i]))
+                for (int i = 0; i < addresses.Count; i++)
                 {
-                    return url;
+                    if (IsBlockedAddress(addresses[i]))
+                    {
+                        throw new HttpRequestException("The host " + host + " resolves to a non-public address.");
+                    }
                 }
             }
-            return null;
+            return addresses;
+        }
+
+        /// <summary>
+        /// The default handler: no redirects, and a connect callback that resolves, validates and connects to the
+        /// validated address, so DNS rebinding cannot move the connection to a private target.
+        /// </summary>
+        private static HttpMessageHandler CreateGuardedHandler(SeoAuditOptions options)
+        {
+            SocketsHttpHandler handler = new SocketsHttpHandler { AllowAutoRedirect = false };
+            handler.ConnectCallback = async (context, cancellationToken) =>
+            {
+                IReadOnlyList<IPAddress> addresses = await ResolveGuardedAsync(context.DnsEndPoint.Host, options, cancellationToken).ConfigureAwait(false);
+                Exception? last = null;
+                for (int i = 0; i < addresses.Count; i++)
+                {
+                    Socket socket = new Socket(addresses[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                    try
+                    {
+                        await socket.ConnectAsync(new IPEndPoint(addresses[i], context.DnsEndPoint.Port), cancellationToken).ConfigureAwait(false);
+                        return new NetworkStream(socket, ownsSocket: true);
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        socket.Dispose();
+                        throw;
+                    }
+                    catch (SocketException ex)
+                    {
+                        socket.Dispose();
+                        last = ex;
+                    }
+                }
+                throw new HttpRequestException("No validated address for " + context.DnsEndPoint.Host + " could be reached.", last);
+            };
+            return handler;
         }
 
         /// <summary>
@@ -414,7 +487,7 @@ namespace AnointedAutomation.SEO.Audit
         private static async Task<string?> UnguardedTargetAsync(HttpResponseMessage response, string requested, SeoAuditOptions options, CancellationToken cancellationToken)
         {
             Uri? finalUri = response.RequestMessage?.RequestUri;
-            if (finalUri is null || string.Equals(finalUri.ToString(), requested, StringComparison.Ordinal))
+            if (finalUri == null || string.Equals(finalUri.ToString(), requested, StringComparison.Ordinal))
             {
                 return null;
             }
@@ -448,15 +521,39 @@ namespace AnointedAutomation.SEO.Audit
             }
             if (address.AddressFamily == AddressFamily.InterNetworkV6)
             {
+                byte[] groups = address.GetAddressBytes();
+                if (groups[0] == 0 && groups[1] == 0x64 && groups[2] == 0xFF && groups[3] == 0x9B && OnlyZeros(groups, 4, 12))
+                {
+                    return IsBlockedAddress(new IPAddress(new byte[] { groups[12], groups[13], groups[14], groups[15] }));
+                }
+                if (groups[0] == 0x20 && groups[1] == 0x02)
+                {
+                    return IsBlockedAddress(new IPAddress(new byte[] { groups[2], groups[3], groups[4], groups[5] }));
+                }
+                if (OnlyZeros(groups, 0, 12))
+                {
+                    return true;
+                }
                 if (address.Equals(IPAddress.IPv6Loopback) || address.Equals(IPAddress.IPv6Any))
                 {
                     return true;
                 }
-                byte[] groups = address.GetAddressBytes();
                 return (groups[0] & 0xFE) == 0xFC
                     || (groups[0] == 0xFE && (groups[1] & 0xC0) == 0x80)
                     || (groups[0] == 0xFE && (groups[1] & 0xC0) == 0xC0)
                     || groups[0] == 0xFF;
+            }
+            return true;
+        }
+
+        private static bool OnlyZeros(byte[] bytes, int start, int end)
+        {
+            for (int i = start; i < end; i++)
+            {
+                if (bytes[i] != 0)
+                {
+                    return false;
+                }
             }
             return true;
         }
@@ -469,7 +566,7 @@ namespace AnointedAutomation.SEO.Audit
             {
                 return true;
             }
-            if (name == "localhost" || name == "localhost.localdomain" || name == "ip6-localhost" || name == "ip6-loopback" || name == "metadata")
+            if (string.Equals(name, "localhost", StringComparison.Ordinal) || string.Equals(name, "localhost.localdomain", StringComparison.Ordinal) || string.Equals(name, "ip6-localhost", StringComparison.Ordinal) || string.Equals(name, "ip6-loopback", StringComparison.Ordinal) || string.Equals(name, "metadata", StringComparison.Ordinal))
             {
                 return true;
             }
@@ -484,7 +581,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>Reads a body only up to the byte limit, so an oversized answer is never buffered whole.</summary>
         private static async Task<string> ReadCappedAsync(HttpContent? content, int maxBytes, CancellationToken cancellationToken)
         {
-            if (content is null || maxBytes <= 0)
+            if (content == null || maxBytes <= 0)
             {
                 return string.Empty;
             }

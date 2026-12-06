@@ -49,8 +49,16 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentNullException"><paramref name="next"/> or <paramref name="options"/> is null.</exception>
         public SeoRedirectMiddleware(RequestDelegate next, SeoRedirectOptions options)
         {
-            _next = next ?? throw new ArgumentNullException(nameof(next));
-            _options = options ?? throw new ArgumentNullException(nameof(options));
+            if (next == null)
+            {
+                throw new ArgumentNullException(nameof(next));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            _next = next;
+            _options = options;
             _engine = new RedirectEngine(options.Table, options.Origin);
         }
 
@@ -60,7 +68,7 @@ namespace AnointedAutomation.SEO.AspNetCore
         /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
         public async Task InvokeAsync(HttpContext context)
         {
-            if (context is null)
+            if (context == null)
             {
                 throw new ArgumentNullException(nameof(context));
             }
@@ -68,15 +76,24 @@ namespace AnointedAutomation.SEO.AspNetCore
             if ((HttpMethods.IsGet(context.Request.Method) || HttpMethods.IsHead(context.Request.Method))
                 && !context.Response.HasStarted)
             {
-                string path = context.Request.Path.Value ?? "/";
+                string? path = context.Request.Path.Value;
+                if (path == null)
+                {
+                    path = "/";
+                }
                 if (path.Length == 0)
                 {
                     path = "/";
                 }
-                string pathAndQuery = path + (context.Request.QueryString.Value ?? string.Empty);
+                string? query = context.Request.QueryString.Value;
+                if (query == null)
+                {
+                    query = string.Empty;
+                }
+                string pathAndQuery = path + query;
 
                 RedirectResult result = _engine.Evaluate(pathAndQuery);
-                if (result.applies && !result.loop && result.Location is not null)
+                if (result.applies && !result.loop && result.Location != null && IsSafeLocation(result.Location))
                 {
                     context.Response.StatusCode = result.statusCode;
                     context.Response.Headers.Location = result.Location;
@@ -86,7 +103,7 @@ namespace AnointedAutomation.SEO.AspNetCore
                 if (_options.EnforceCanonical)
                 {
                     string canonical = CanonicalUrl.NormalizePath(pathAndQuery, _options.Canonical);
-                    if (!string.Equals(canonical, pathAndQuery, StringComparison.Ordinal))
+                    if (IsSafeLocation(canonical) && !string.Equals(canonical, pathAndQuery, StringComparison.Ordinal))
                     {
                         context.Response.StatusCode = StatusCodes.Status301MovedPermanently;
                         context.Response.Headers.Location = canonical;
@@ -96,6 +113,14 @@ namespace AnointedAutomation.SEO.AspNetCore
             }
 
             await _next(context).ConfigureAwait(false);
+        }
+
+        private static bool IsSafeLocation(string location)
+        {
+            return !location.StartsWith("//", StringComparison.Ordinal)
+                && !location.StartsWith("/\\", StringComparison.Ordinal)
+                && !location.StartsWith("\\\\", StringComparison.Ordinal)
+                && !location.StartsWith("\\", StringComparison.Ordinal);
         }
     }
 }

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
@@ -62,8 +63,12 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="ArgumentNullException">A parameter is null.</exception>
         public WebBotAuthVerifier(IWebBotAuthKeyDirectoryClient directories, IEnumerable<IWebBotAuthSignatureVerifier> signatures, WebBotAuthOptions options, WebBotAuthNonceGuard? nonces, Func<DateTimeOffset>? clock)
         {
-            _directories = directories ?? throw new ArgumentNullException(nameof(directories));
-            if (signatures is null)
+            if (directories == null)
+            {
+                throw new ArgumentNullException(nameof(directories));
+            }
+            _directories = directories;
+            if (signatures == null)
             {
                 throw new ArgumentNullException(nameof(signatures));
             }
@@ -72,11 +77,20 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw new ArgumentException("At least one signature verifier is required.", nameof(signatures));
             }
-            Options = options ?? throw new ArgumentNullException(nameof(options));
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            Options = options;
             Options.Validate();
             _signatures = list;
             _nonces = nonces;
-            _clock = clock ?? (() => DateTimeOffset.UtcNow);
+            Func<DateTimeOffset>? effectiveClock = clock;
+            if (effectiveClock == null)
+            {
+                effectiveClock = () => DateTimeOffset.UtcNow;
+            }
+            _clock = effectiveClock;
         }
 
         /// <summary>The options in effect.</summary>
@@ -89,7 +103,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="ArgumentNullException"><paramref name="request"/> is null.</exception>
         public async Task<WebBotAuthResult> VerifyAsync(WebBotAuthRequest request, CancellationToken cancellationToken = default)
         {
-            if (request is null)
+            if (request == null)
             {
                 throw new ArgumentNullException(nameof(request));
             }
@@ -112,7 +126,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return WebBotAuthResult.Malformed(ex.Message);
             }
-            if (agent is null)
+            if (agent == null)
             {
                 return WebBotAuthResult.Malformed("Signature-Agent is required and names the agent's key directory.");
             }
@@ -143,9 +157,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (Exception ex)
             {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth could not read the key directory at " + agent + ".", ex));
                 return WebBotAuthResult.DirectoryUnavailable("The key directory at " + agent + " could not be read: " + ex.Message, agent);
             }
-            if (keySet is null)
+            if (keySet == null)
             {
                 return WebBotAuthResult.DirectoryUnavailable("The key directory at " + agent + " is unavailable or empty.", agent);
             }
@@ -172,7 +187,11 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     failure = result;
                 }
             }
-            return failure ?? WebBotAuthResult.Invalid("No signature could be verified.", null, agent);
+            if (failure == null)
+            {
+                return WebBotAuthResult.Invalid("No signature could be verified.", null, agent);
+            }
+            return failure;
         }
 
         private WebBotAuthResult VerifyOne(WebBotAuthRequest request, WebBotAuthSignatureInput input, byte[] signature, WebBotAuthKeySet keySet, string agent)
@@ -267,7 +286,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                             }
                         }
                     }
-                    return WebBotAuthResult.Verified(key.Kid ?? "unknown", agent);
+                    return WebBotAuthResult.Verified(key.Kid == null ? "unknown" : key.Kid, agent);
                 }
                 if (check == WebBotAuthSignatureCheck.Invalid)
                 {

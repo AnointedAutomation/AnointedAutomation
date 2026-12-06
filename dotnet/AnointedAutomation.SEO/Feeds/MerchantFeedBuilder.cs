@@ -36,7 +36,7 @@ namespace AnointedAutomation.SEO.Feeds
             string? title = null,
             string? description = null)
         {
-            if (products is null)
+            if (products == null)
             {
                 throw new ArgumentNullException(nameof(products));
             }
@@ -140,7 +140,7 @@ namespace AnointedAutomation.SEO.Feeds
 
         private static void AppendVariantAxes(StringBuilder xml, IReadOnlyDictionary<string, string>? attributes)
         {
-            if (attributes is null || attributes.Count == 0)
+            if (attributes == null || attributes.Count == 0)
             {
                 return;
             }

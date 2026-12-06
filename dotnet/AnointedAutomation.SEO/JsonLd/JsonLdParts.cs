@@ -101,7 +101,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }
@@ -110,7 +110,7 @@ namespace AnointedAutomation.SEO.JsonLd
             target["priceCurrency"] = PriceCurrency;
             JsonLdRules.Put(target, "availability", Availability);
             JsonLdRules.Put(target, "url", Url);
-            if (PriceValidUntil is not null)
+            if (PriceValidUntil != null)
             {
                 target["priceValidUntil"] = PriceValidUntil.Value.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             }
@@ -189,7 +189,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }
@@ -239,7 +239,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }
@@ -324,7 +324,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }
@@ -381,7 +381,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }
@@ -417,7 +417,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }
@@ -465,7 +465,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target, int position)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }
@@ -508,7 +508,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <exception cref="ArgumentNullException"><paramref name="target"/> is null.</exception>
         public void WriteTo(JsonObject target)
         {
-            if (target is null)
+            if (target == null)
             {
                 throw new ArgumentNullException(nameof(target));
             }

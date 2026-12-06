@@ -26,6 +26,10 @@ namespace AnointedAutomation.SEO.Redirects
             {
                 throw new ArgumentException("A target is required.", nameof(to));
             }
+            if (to[0] == '\\' || (to.Length >= 2 && (to[0] == '/' || to[0] == '\\') && (to[1] == '/' || to[1] == '\\')))
+            {
+                throw new ArgumentException("A target must not start with a double slash or a backslash.", nameof(to));
+            }
             if (statusCode != 301 && statusCode != 308)
             {
                 throw new ArgumentException("Only 301 and 308 are permanent redirects.", nameof(statusCode));
@@ -134,7 +138,7 @@ namespace AnointedAutomation.SEO.Redirects
         /// <exception cref="ArgumentException">The source is already mapped.</exception>
         public RedirectTable Add(RedirectRule rule)
         {
-            if (rule is null)
+            if (rule == null)
             {
                 throw new ArgumentNullException(nameof(rule));
             }
@@ -250,7 +254,7 @@ namespace AnointedAutomation.SEO.Redirects
             for (int hop = 0; hop < MaxHops; hop++)
             {
                 RedirectRule? rule = Find(key);
-                if (rule is null)
+                if (rule == null)
                 {
                     break;
                 }
@@ -284,10 +288,7 @@ namespace AnointedAutomation.SEO.Redirects
             }
             string prefix = Key(rule.From.Substring(0, rule.From.Length - 1));
             string remainder = key.Length >= prefix.Length ? key.Substring(prefix.Length) : string.Empty;
-            if (remainder.StartsWith("/", StringComparison.Ordinal))
-            {
-                remainder = remainder.Substring(1);
-            }
+            remainder = remainder.TrimStart('/', '\\');
             return rule.To.Replace("*", remainder, StringComparison.Ordinal);
         }
 

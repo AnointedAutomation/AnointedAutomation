@@ -74,6 +74,27 @@ test("duplicate, invalid and self rules are rejected", () => {
   assert.throws(() => table.add("/old/", "/other"), TypeError);
   assert.throws(() => new RedirectRule("/old", "/new", 302), TypeError);
   assert.throws(() => new RedirectRule("/old", "/old"), TypeError);
+  assert.throws(() => new RedirectRule("/old", "//evil.com"), TypeError);
+  assert.throws(() => new RedirectRule("/old", "/\\evil.com"), TypeError);
+  assert.throws(() => new RedirectRule("/old", "\\evil.com"), TypeError);
+});
+
+test("a wildcard remainder cannot escape the origin", () => {
+  const result = new RedirectTable().add("/old/*", "/*").apply("/old///evil.com");
+
+  assert.equal(result.applies, true);
+  assert.equal(result.location, "/evil.com");
+});
+
+test("canonicalizePath collapses leading slashes and backslashes", () => {
+  assert.equal(canonicalizePath("//evil.com/"), "/evil.com");
+  assert.equal(canonicalizePath("/\\evil.com/"), "/evil.com");
+});
+
+test("the engine cannot build a scheme-relative location", () => {
+  const engine = new RedirectEngine(new RedirectTable().add("/old/*", "/*"), "https://example.com");
+
+  assert.equal(engine.evaluate("/old//evil.com").location, "https://example.com/evil.com");
 });
 
 test("canonicalizeUrl lowercases the host and drops tracking", () => {

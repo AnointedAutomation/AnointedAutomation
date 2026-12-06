@@ -27,7 +27,7 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
         /// <exception cref="ArgumentException">The options are not valid (see <see cref="IndexNowOptions.Validate"/>).</exception>
         public IndexNowClient(IndexNowOptions options, HttpMessageHandler? handler = null)
-            : this(options, handler is null ? new HttpClient() : new HttpClient(handler), handler is null)
+            : this(options, handler == null ? new HttpClient() : new HttpClient(handler), handler == null)
         {
         }
 
@@ -39,11 +39,11 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <exception cref="ArgumentException">The options are not valid (see <see cref="IndexNowOptions.Validate"/>).</exception>
         public IndexNowClient(IndexNowOptions options, HttpClient client, bool ownsClient = false)
         {
-            if (options is null)
+            if (options == null)
             {
                 throw new ArgumentNullException(nameof(options));
             }
-            if (client is null)
+            if (client == null)
             {
                 throw new ArgumentNullException(nameof(client));
             }
@@ -92,7 +92,7 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <exception cref="ArgumentException">The list is null or empty, or a URL is not absolute.</exception>
         public string CreatePayload(IReadOnlyList<string> urls)
         {
-            if (urls is null)
+            if (urls == null)
             {
                 throw new ArgumentNullException(nameof(urls));
             }
@@ -138,7 +138,7 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <returns>One answer per batch.</returns>
         public async Task<IndexNowResult> SubmitAsync(IEnumerable<string> urls, CancellationToken cancellationToken = default)
         {
-            if (urls is null)
+            if (urls == null)
             {
                 throw new ArgumentNullException(nameof(urls));
             }
@@ -174,11 +174,11 @@ namespace AnointedAutomation.SEO.IndexNow
             IEnumerable<KeyValuePair<string, string>>? engines = null,
             CancellationToken cancellationToken = default)
         {
-            if (urls is null)
+            if (urls == null)
             {
                 throw new ArgumentNullException(nameof(urls));
             }
-            List<KeyValuePair<string, string>> list = engines is null
+            List<KeyValuePair<string, string>> list = engines == null
                 ? new List<KeyValuePair<string, string>>(IndexNowOptions.DefaultEngines)
                 : new List<KeyValuePair<string, string>>(engines);
             if (list.Count == 0)
@@ -241,9 +241,15 @@ namespace AnointedAutomation.SEO.IndexNow
                             body = string.Empty;
                         }
 
-                        string message = string.IsNullOrWhiteSpace(body)
-                            ? response.ReasonPhrase ?? string.Empty
-                            : body.Trim();
+                        string message;
+                        if (string.IsNullOrWhiteSpace(body))
+                        {
+                            message = response.ReasonPhrase == null ? string.Empty : response.ReasonPhrase;
+                        }
+                        else
+                        {
+                            message = body.Trim();
+                        }
                         return new IndexNowBatchResult(MapStatus(code), code, urls.Count, Truncate(message));
                     }
                 }

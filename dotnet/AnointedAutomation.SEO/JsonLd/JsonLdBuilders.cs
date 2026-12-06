@@ -24,7 +24,7 @@ namespace AnointedAutomation.SEO.JsonLd
             {
                 throw new ArgumentException("A product needs a name.", nameof(name));
             }
-            if (offers is null)
+            if (offers == null)
             {
                 throw new ArgumentException("A product needs offers.", nameof(offers));
             }
@@ -96,7 +96,7 @@ namespace AnointedAutomation.SEO.JsonLd
                 offers.Add(offer);
             }
             properties["offers"] = offers;
-            if (AggregateRating is not null)
+            if (AggregateRating != null)
             {
                 JsonObject rating = new JsonObject();
                 AggregateRating.WriteTo(rating);
@@ -108,7 +108,7 @@ namespace AnointedAutomation.SEO.JsonLd
         /// <param name="report">The report to fill.</param>
         protected override void ValidateCore(SeoReport report)
         {
-            if (Images is null || Images.Count == 0)
+            if (Images == null || Images.Count == 0)
             {
                 report.Add(new SeoFinding("jsonld.product.image.missing", SeoSeverity.Warning, "Google asks for at least one product image.", Name));
             }
@@ -137,7 +137,7 @@ namespace AnointedAutomation.SEO.JsonLd
                     report.Add(offerReport.Findings[j]);
                 }
             }
-            if (AggregateRating is not null)
+            if (AggregateRating != null)
             {
                 SeoReport ratingReport = AggregateRating.Validate();
                 for (int j = 0; j < ratingReport.Findings.Count; j++)
@@ -212,7 +212,7 @@ namespace AnointedAutomation.SEO.JsonLd
             {
                 JsonLdRules.CheckUrl(report, "jsonld.organization.logo.invalid", Logo, "logo", SeoSeverity.Warning);
             }
-            if (SameAs is not null)
+            if (SameAs != null)
             {
                 for (int i = 0; i < SameAs.Count; i++)
                 {
@@ -262,7 +262,7 @@ namespace AnointedAutomation.SEO.JsonLd
         {
             properties["name"] = Name;
             properties["url"] = Url;
-            if (SearchAction is not null)
+            if (SearchAction != null)
             {
                 JsonObject action = new JsonObject();
                 SearchAction.WriteTo(action);
@@ -275,7 +275,7 @@ namespace AnointedAutomation.SEO.JsonLd
         protected override void ValidateCore(SeoReport report)
         {
             JsonLdRules.CheckUrl(report, "jsonld.webSite.url.invalid", Url, "url", SeoSeverity.Error);
-            if (SearchAction is null)
+            if (SearchAction == null)
             {
                 report.Add(new SeoFinding("jsonld.webSite.searchAction.missing", SeoSeverity.Warning, "Add a SearchAction to qualify for the sitelinks search box.", Name));
                 return;
@@ -300,7 +300,7 @@ namespace AnointedAutomation.SEO.JsonLd
         public JsonLdBreadcrumbList(IEnumerable<JsonLdBreadcrumbItem> items)
             : base("BreadcrumbList")
         {
-            if (items is null)
+            if (items == null)
             {
                 throw new ArgumentException("A breadcrumb list needs items.", nameof(items));
             }
@@ -360,7 +360,7 @@ namespace AnointedAutomation.SEO.JsonLd
         public JsonLdFaqPage(IEnumerable<JsonLdQuestion> questions)
             : base("FAQPage")
         {
-            if (questions is null)
+            if (questions == null)
             {
                 throw new ArgumentException("An FAQ page needs questions.", nameof(questions));
             }
@@ -424,7 +424,7 @@ namespace AnointedAutomation.SEO.JsonLd
             {
                 throw new ArgumentException("An article needs a headline.", nameof(headline));
             }
-            if (author is null)
+            if (author == null)
             {
                 throw new ArgumentNullException(nameof(author));
             }
@@ -473,7 +473,7 @@ namespace AnointedAutomation.SEO.JsonLd
             JsonLdRules.Put(properties, "description", Description);
             properties["image"] = Image;
             properties["datePublished"] = DatePublished.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture);
-            if (DateModified is not null)
+            if (DateModified != null)
             {
                 properties["dateModified"] = DateModified.Value.ToString("yyyy-MM-ddTHH:mm:ssK", CultureInfo.InvariantCulture);
             }
@@ -482,7 +482,7 @@ namespace AnointedAutomation.SEO.JsonLd
             properties["author"] = author;
             JsonLdRules.Put(properties, "url", Url);
             JsonLdRules.Put(properties, "articleSection", Section);
-            if (Publisher is not null)
+            if (Publisher != null)
             {
                 JsonObject publisher = new JsonObject();
                 Publisher.WriteNested(publisher);
@@ -499,13 +499,13 @@ namespace AnointedAutomation.SEO.JsonLd
                 report.Add(new SeoFinding("jsonld.article.headline.tooLong", SeoSeverity.Warning, "Google renders roughly 110 characters of the headline.", Headline));
             }
             JsonLdRules.CheckIsoDate(report, "jsonld.article.datePublished.implausible", DatePublished, "datePublished");
-            if (DateModified is null)
+            if (DateModified == null)
             {
                 report.Add(new SeoFinding("jsonld.article.dateModified.missing", SeoSeverity.Info, "Add dateModified so agents can tell how fresh the article is.", Headline));
             }
             JsonLdRules.CheckUrl(report, "jsonld.article.image.invalid", Image, "image", SeoSeverity.Warning);
             JsonLdRules.CheckUrl(report, "jsonld.article.url.invalid", Url, "url", SeoSeverity.Warning);
-            if (Publisher is null)
+            if (Publisher == null)
             {
                 report.Add(new SeoFinding("jsonld.article.publisher.missing", SeoSeverity.Warning, "Google recommends a publisher with a logo.", Headline));
             }
@@ -542,7 +542,7 @@ namespace AnointedAutomation.SEO.JsonLd
             {
                 throw new ArgumentException("A local business needs a name.", nameof(name));
             }
-            if (address is null)
+            if (address == null)
             {
                 throw new ArgumentNullException(nameof(address));
             }
@@ -587,7 +587,7 @@ namespace AnointedAutomation.SEO.JsonLd
             JsonLdRules.Put(properties, "url", Url);
             JsonLdRules.Put(properties, "image", Image);
             JsonLdRules.PutList(properties, "openingHours", OpeningHours);
-            if (Geo is not null)
+            if (Geo != null)
             {
                 JsonObject geo = new JsonObject();
                 Geo.WriteTo(geo);
@@ -610,7 +610,7 @@ namespace AnointedAutomation.SEO.JsonLd
             {
                 report.Add(new SeoFinding("jsonld.localBusiness.telephone.missing", SeoSeverity.Warning, "Google recommends a telephone number.", Name));
             }
-            if (OpeningHours is null || OpeningHours.Count == 0)
+            if (OpeningHours == null || OpeningHours.Count == 0)
             {
                 report.Add(new SeoFinding("jsonld.localBusiness.hours.missing", SeoSeverity.Info, "Add openingHours so agents can answer 'are they open'.", Name));
             }

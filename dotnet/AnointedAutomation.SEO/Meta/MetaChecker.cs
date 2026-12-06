@@ -51,7 +51,7 @@ namespace AnointedAutomation.SEO.Meta
                 throw new ArgumentException("A page needs a URL.", nameof(url));
             }
             Url = url;
-            Html = html ?? string.Empty;
+            Html = html == null ? string.Empty : html;
         }
 
         /// <summary>The page URL.</summary>
@@ -74,7 +74,7 @@ namespace AnointedAutomation.SEO.Meta
         /// <param name="options">The thresholds; null uses the defaults.</param>
         public MetaChecker(MetaCheckOptions? options = null)
         {
-            Options = options ?? new MetaCheckOptions();
+            Options = options == null ? new MetaCheckOptions() : options;
         }
 
         /// <summary>The thresholds this checker applies.</summary>
@@ -98,7 +98,7 @@ namespace AnointedAutomation.SEO.Meta
         /// <exception cref="ArgumentNullException"><paramref name="pages"/> is null.</exception>
         public SeoReport CheckPages(IEnumerable<MetaPage> pages)
         {
-            if (pages is null)
+            if (pages == null)
             {
                 throw new ArgumentNullException(nameof(pages));
             }
@@ -116,11 +116,11 @@ namespace AnointedAutomation.SEO.Meta
                 report.AddRange(CheckHead(head, page.Url));
                 heads[NormalizePage(page.Url)] = head;
 
-                if (head.Title is not null)
+                if (head.Title != null)
                 {
                     AddToGroup(titles, GroupKey(head.Title), page.Url);
                 }
-                if (head.Description is not null)
+                if (head.Description != null)
                 {
                     AddToGroup(descriptions, GroupKey(head.Description), page.Url);
                 }
@@ -144,7 +144,7 @@ namespace AnointedAutomation.SEO.Meta
         /// <exception cref="ArgumentException"><paramref name="url"/> is not an absolute URL.</exception>
         public static async Task<SeoReport> CheckUrlAsync(string url, HttpClient client, MetaCheckOptions? options = null)
         {
-            if (client is null)
+            if (client == null)
             {
                 throw new ArgumentNullException(nameof(client));
             }
@@ -154,7 +154,7 @@ namespace AnointedAutomation.SEO.Meta
             }
             Uri uri = new Uri(url);
             using HttpResponseMessage response = await client.GetAsync(uri).ConfigureAwait(false);
-            string html = response.Content is null ? string.Empty : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
+            string html = response.Content == null ? string.Empty : await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             SeoReport report = new MetaChecker(options).Check(html, url);
             if (!response.IsSuccessStatusCode)
             {
@@ -198,7 +198,7 @@ namespace AnointedAutomation.SEO.Meta
         /// <exception cref="ArgumentNullException"><paramref name="report"/> is null.</exception>
         public static string ToJson(SeoReport report)
         {
-            if (report is null)
+            if (report == null)
             {
                 throw new ArgumentNullException(nameof(report));
             }
@@ -219,7 +219,7 @@ namespace AnointedAutomation.SEO.Meta
                 builder.Append("{\"code\":\"").Append(Escape(finding.Code));
                 builder.Append("\",\"severity\":\"").Append(SeverityName(finding.Severity));
                 builder.Append("\",\"message\":\"").Append(Escape(finding.Message)).Append('"');
-                if (finding.Page is not null)
+                if (finding.Page != null)
                 {
                     builder.Append(",\"page\":\"").Append(Escape(finding.Page)).Append('"');
                 }
@@ -233,7 +233,7 @@ namespace AnointedAutomation.SEO.Meta
         {
             SeoReport report = new SeoReport();
 
-            if (head.Title is null)
+            if (head.Title == null)
             {
                 report.Add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
             }
@@ -249,7 +249,7 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
 
-            if (head.Description is null)
+            if (head.Description == null)
             {
                 report.Add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
             }
@@ -270,7 +270,7 @@ namespace AnointedAutomation.SEO.Meta
             CheckOpenGraph(report, head, page);
             CheckLanguage(report, head, page);
 
-            if (head.Alternates.Count > 0 && page is not null)
+            if (head.Alternates.Count > 0 && page != null)
             {
                 string pageKey = NormalizePage(page);
                 bool selfReferenced = false;
@@ -322,7 +322,7 @@ namespace AnointedAutomation.SEO.Meta
                 }
             }
 
-            if (page is not null && IsAbsoluteHttpUrl(canonical)
+            if (page != null && IsAbsoluteHttpUrl(canonical)
                 && !string.Equals(NormalizePage(page), NormalizePage(new Uri(canonical).AbsoluteUri), StringComparison.Ordinal))
             {
                 report.Add(new SeoFinding("meta.canonical.other", SeoSeverity.Info, "Canonical points at " + canonical + ", not at this page.", page));
@@ -331,7 +331,7 @@ namespace AnointedAutomation.SEO.Meta
 
         private void CheckRobots(SeoReport report, MetaHead head, string? page)
         {
-            if (head.Robots is null)
+            if (head.Robots == null)
             {
                 return;
             }
@@ -377,7 +377,7 @@ namespace AnointedAutomation.SEO.Meta
 
         private static void CheckLanguage(SeoReport report, MetaHead head, string? page)
         {
-            if (head.Lang is null)
+            if (head.Lang == null)
             {
                 report.Add(new SeoFinding("meta.lang.missing", SeoSeverity.Warning, "The <html> element has no lang attribute.", page));
             }

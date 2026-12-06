@@ -191,13 +191,13 @@ namespace AnointedAutomation.SEO.IndexNow
         public IndexNowResult(IEnumerable<IndexNowBatchResult>? batches = null)
         {
             _batches = new List<IndexNowBatchResult>();
-            if (batches is null)
+            if (batches == null)
             {
                 return;
             }
             foreach (IndexNowBatchResult batch in batches)
             {
-                if (batch is null)
+                if (batch == null)
                 {
                     throw new ArgumentException("A batch result is null.", nameof(batches));
                 }

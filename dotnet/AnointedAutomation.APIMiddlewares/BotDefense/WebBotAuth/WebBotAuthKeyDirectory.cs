@@ -4,10 +4,13 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
+using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
@@ -104,8 +107,16 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="ArgumentNullException"><paramref name="agent"/> or <paramref name="keys"/> is null.</exception>
         public WebBotAuthKeySet(string agent, IReadOnlyList<WebBotAuthKey> keys)
         {
-            Agent = agent ?? throw new ArgumentNullException(nameof(agent));
-            Keys = keys ?? throw new ArgumentNullException(nameof(keys));
+            if (agent == null)
+            {
+                throw new ArgumentNullException(nameof(agent));
+            }
+            if (keys == null)
+            {
+                throw new ArgumentNullException(nameof(keys));
+            }
+            Agent = agent;
+            Keys = keys;
         }
 
         /// <summary>The agent origin the keys were fetched from.</summary>
@@ -127,8 +138,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
     /// <summary>
     /// Default directory client: GETs <c>{agent}{KeyDirectoryPath}</c> over HTTPS, reads a bounded body, parses the
-    /// JWK Set and caches it for <see cref="WebBotAuthOptions.KeyDirectoryCacheFor"/>. A failed fetch is not cached,
-    /// so an agent that was down is retried on the next request.
+    /// JWK Set and caches it for <see cref="WebBotAuthOptions.KeyDirectoryCacheFor"/>. The origin is validated
+    /// before the request: only an https origin, with a public literal address or public resolved addresses, is
+    /// fetched. Redirects are refused, the body is read as a stream up to the limit, and a failure is cached briefly
+    /// so one dead agent cannot make every request wait for its timeout.
     /// </summary>
     public sealed class HttpWebBotAuthKeyDirectoryClient : IWebBotAuthKeyDirectoryClient
     {
@@ -145,11 +158,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             public WebBotAuthKeySet KeySet { get; }
         }
 
+        private static readonly TimeSpan FailureCacheFor = TimeSpan.FromSeconds(30);
         private static readonly JsonDocumentOptions DocumentOptions = new JsonDocumentOptions { AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip };
         private readonly HttpClient _http;
         private readonly WebBotAuthOptions _options;
         private readonly Func<DateTimeOffset> _clock;
         private readonly ConcurrentDictionary<string, CacheEntry> _cache = new ConcurrentDictionary<string, CacheEntry>(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, DateTimeOffset> _failures = new ConcurrentDictionary<string, DateTimeOffset>(StringComparer.Ordinal);
+        private readonly ConcurrentDictionary<string, Task<WebBotAuthKeySet?>> _inflight = new ConcurrentDictionary<string, Task<WebBotAuthKeySet?>>(StringComparer.Ordinal);
 
         /// <summary>Creates the client.</summary>
         /// <param name="http">The HTTP client used for directory fetches.</param>
@@ -167,9 +183,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <exception cref="ArgumentNullException">A parameter is null.</exception>
         public HttpWebBotAuthKeyDirectoryClient(HttpClient http, WebBotAuthOptions options, Func<DateTimeOffset> clock)
         {
-            _http = http ?? throw new ArgumentNullException(nameof(http));
-            _options = options ?? throw new ArgumentNullException(nameof(options));
-            _clock = clock ?? throw new ArgumentNullException(nameof(clock));
+            if (http == null)
+            {
+                throw new ArgumentNullException(nameof(http));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            if (clock == null)
+            {
+                throw new ArgumentNullException(nameof(clock));
+            }
+            _http = http;
+            _options = options;
+            _clock = clock;
             _options.Validate();
         }
 
@@ -177,6 +205,54 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         public int CacheCount
         {
             get { return _cache.Count; }
+        }
+
+        /// <summary>The reason the last fetch failed, or null after a success.</summary>
+        public string? LastFailure { get; private set; }
+
+        /// <summary>
+        /// Creates the HttpClient the default registration uses: no automatic redirects, and a connect callback that
+        /// resolves the origin, refuses private or unresolvable addresses, and connects to the address it validated.
+        /// </summary>
+        /// <param name="options">The options.</param>
+        /// <returns>The client; the caller owns it.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+        public static HttpClient CreateHttpClient(WebBotAuthOptions options)
+        {
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            SocketsHttpHandler handler = new SocketsHttpHandler
+            {
+                AllowAutoRedirect = false,
+                ConnectCallback = async (context, cancellationToken) =>
+                {
+                    IReadOnlyList<IPAddress> addresses = await ResolveGuardedAsync(context.DnsEndPoint.Host, options, cancellationToken).ConfigureAwait(false);
+                    Exception? last = null;
+                    for (int i = 0; i < addresses.Count; i++)
+                    {
+                        Socket socket = new Socket(addresses[i].AddressFamily, SocketType.Stream, ProtocolType.Tcp);
+                        try
+                        {
+                            await socket.ConnectAsync(new IPEndPoint(addresses[i], context.DnsEndPoint.Port), cancellationToken).ConfigureAwait(false);
+                            return new NetworkStream(socket, ownsSocket: true);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            socket.Dispose();
+                            throw;
+                        }
+                        catch (SocketException ex)
+                        {
+                            socket.Dispose();
+                            last = ex;
+                        }
+                    }
+                    throw new HttpRequestException("No validated address for " + context.DnsEndPoint.Host + " could be reached.", last);
+                }
+            };
+            return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
         }
 
         /// <inheritdoc />
@@ -192,21 +268,107 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return cached.KeySet;
             }
-            string url = agent.TrimEnd('/') + _options.KeyDirectoryPath;
-            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
-            request.Headers.Accept.ParseAdd("application/json");
-            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode)
+            DateTimeOffset retryAfter;
+            if (_failures.TryGetValue(agent, out retryAfter) && retryAfter > now)
             {
                 return null;
             }
-            using Stream stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-            byte[] body = await ReadBoundedAsync(stream, _options.MaxKeyDirectoryBytes, cancellationToken).ConfigureAwait(false);
-            WebBotAuthKeySet? keys = Parse(agent, body);
-            if (keys != null)
+
+            Task<WebBotAuthKeySet?> fetch = _inflight.GetOrAdd(agent, key => FetchAsync(key));
+            try
             {
-                Remember(agent, keys, now);
+                return await fetch.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
+            finally
+            {
+                if (fetch.IsCompleted)
+                {
+                    Task<WebBotAuthKeySet?> removed;
+                    _inflight.TryRemove(agent, out removed!);
+                }
+            }
+        }
+
+        private async Task<WebBotAuthKeySet?> FetchAsync(string agent)
+        {
+            DateTimeOffset now = _clock();
+            CacheEntry cached;
+            if (_cache.TryGetValue(agent, out cached!) && cached.expires > now)
+            {
+                return cached.KeySet;
+            }
+            DateTimeOffset retryAfter;
+            if (_failures.TryGetValue(agent, out retryAfter) && retryAfter > now)
+            {
+                return null;
+            }
+            try
+            {
+                WebBotAuthKeySet? keys = await FetchCoreAsync(agent, now).ConfigureAwait(false);
+                if (keys == null)
+                {
+                    RememberFailure(agent, now);
+                    return null;
+                }
+                LastFailure = null;
+                return keys;
+            }
+            catch (Exception ex)
+            {
+                RememberFailure(agent, now);
+                LastFailure = "The key directory at " + agent + " could not be read: " + ex.Message;
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth key directory " + agent + " could not be read.", ex));
+                return null;
+            }
+        }
+
+        private async Task<WebBotAuthKeySet?> FetchCoreAsync(string agent, DateTimeOffset now)
+        {
+            Uri origin;
+            if (!TryValidateAgent(agent, out origin))
+            {
+                LastFailure = "The Signature-Agent origin " + agent + " is not a public https origin.";
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth refused the Signature-Agent origin " + agent + " because it is not a public https origin."));
+                return null;
+            }
+
+            IReadOnlyList<IPAddress> addresses = await ResolveGuardedAsync(origin.DnsSafeHost.Trim('[', ']'), _options, CancellationToken.None).ConfigureAwait(false);
+            if (addresses.Count == 0)
+            {
+                LastFailure = "The Signature-Agent origin " + agent + " did not resolve.";
+                return null;
+            }
+
+            string path = _options.KeyDirectoryPath;
+            string url = origin.GetLeftPart(UriPartial.Authority) + path;
+            using HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Accept.ParseAdd("application/json");
+            using HttpResponseMessage response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, CancellationToken.None).ConfigureAwait(false);
+            if (IsRedirect((int)response.StatusCode))
+            {
+                LastFailure = "The key directory at " + url + " answered a redirect, which is not followed.";
+                return null;
+            }
+            if (!response.IsSuccessStatusCode)
+            {
+                LastFailure = "The key directory at " + url + " answered " + (int)response.StatusCode + ".";
+                return null;
+            }
+            Uri? finalUri = response.RequestMessage == null ? null : response.RequestMessage.RequestUri;
+            if (finalUri == null || !SameOriginAndPath(finalUri, origin, path))
+            {
+                LastFailure = "The key directory at " + url + " was served from another origin or path.";
+                return null;
+            }
+            using Stream stream = await response.Content.ReadAsStreamAsync(CancellationToken.None).ConfigureAwait(false);
+            byte[] body = await ReadBoundedAsync(stream, _options.MaxKeyDirectoryBytes, CancellationToken.None).ConfigureAwait(false);
+            WebBotAuthKeySet? keys = Parse(agent, body);
+            if (keys == null)
+            {
+                LastFailure = "The key directory at " + url + " is not a JWK Set with at least one usable key.";
+                return null;
+            }
+            Remember(agent, keys, now);
             return keys;
         }
 
@@ -235,14 +397,60 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 }
                 return keys.Count == 0 ? null : new WebBotAuthKeySet(agent, keys);
             }
-            catch (JsonException)
+            catch (JsonException ex)
             {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("The Web Bot Auth key directory from " + agent + " is not valid JSON.", ex));
                 return null;
             }
         }
 
+        private bool TryValidateAgent(string agent, out Uri origin)
+        {
+            origin = null!;
+            Uri? parsed;
+            if (!Uri.TryCreate(agent, UriKind.Absolute, out parsed))
+            {
+                return false;
+            }
+            if (parsed.Scheme != Uri.UriSchemeHttps && (parsed.Scheme != Uri.UriSchemeHttp || _options.RequireHttps))
+            {
+                return false;
+            }
+            if (parsed.UserInfo.Length != 0 || parsed.Query.Length != 0 || parsed.Fragment.Length != 0 || !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
+            {
+                return false;
+            }
+            string host = parsed.DnsSafeHost.Trim('[', ']');
+            if (host.Length == 0 || IsBlockedHostName(host))
+            {
+                return false;
+            }
+            IPAddress? literal;
+            if (IPAddress.TryParse(host, out literal) && !_options.AllowPrivateHosts && IsBlockedAddress(literal))
+            {
+                return false;
+            }
+            origin = parsed;
+            return true;
+        }
+
+        private static bool SameOriginAndPath(Uri finalUri, Uri origin, string path)
+        {
+            return string.Equals(finalUri.Scheme, origin.Scheme, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(finalUri.Host, origin.Host, StringComparison.OrdinalIgnoreCase)
+                && finalUri.Port == origin.Port
+                && string.Equals(finalUri.AbsolutePath, path, StringComparison.Ordinal);
+        }
+
+        private static bool IsRedirect(int statusCode)
+        {
+            return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
+        }
+
         private void Remember(string agent, WebBotAuthKeySet keys, DateTimeOffset now)
         {
+            DateTimeOffset ignored;
+            _failures.TryRemove(agent, out ignored);
             if (_cache.Count >= _options.MaxCachedDirectories && !_cache.ContainsKey(agent))
             {
                 string? oldest = null;
@@ -266,6 +474,171 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 }
             }
             _cache[agent] = new CacheEntry(now + _options.KeyDirectoryCacheFor, keys);
+        }
+
+        private void RememberFailure(string agent, DateTimeOffset now)
+        {
+            if (_failures.Count >= _options.MaxCachedDirectories && !_failures.ContainsKey(agent))
+            {
+                foreach (KeyValuePair<string, DateTimeOffset> entry in _failures)
+                {
+                    if (entry.Value <= now)
+                    {
+                        DateTimeOffset removed;
+                        _failures.TryRemove(entry.Key, out removed);
+                    }
+                }
+                if (_failures.Count >= _options.MaxCachedDirectories)
+                {
+                    return;
+                }
+            }
+            _failures[agent] = now + FailureCacheFor;
+        }
+
+        /// <summary>
+        /// Resolves a host and refuses the answer when any address is not public. A resolver failure is a refusal,
+        /// never a pass. The connect callback calls this again, so a name that rebinds between the pre-check and the
+        /// connection still cannot reach a private address.
+        /// </summary>
+        /// <param name="host">The host name or literal address.</param>
+        /// <param name="options">The options, including the resolver and AllowPrivateHosts.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>The addresses that may be connected to.</returns>
+        /// <exception cref="HttpRequestException">The host is private, unresolvable or has no addresses.</exception>
+        internal static async Task<IReadOnlyList<IPAddress>> ResolveGuardedAsync(string host, WebBotAuthOptions options, CancellationToken cancellationToken)
+        {
+            if (string.IsNullOrWhiteSpace(host))
+            {
+                throw new HttpRequestException("The host is empty.");
+            }
+            IPAddress? literal;
+            if (IPAddress.TryParse(host.Trim('[', ']'), out literal))
+            {
+                if (!options.AllowPrivateHosts && IsBlockedAddress(literal))
+                {
+                    throw new HttpRequestException("The host " + host + " is not a public address.");
+                }
+                return new IPAddress[] { literal };
+            }
+            if (!options.AllowPrivateHosts && IsBlockedHostName(host))
+            {
+                throw new HttpRequestException("The host " + host + " is not a public host name.");
+            }
+            IReadOnlyList<IPAddress> addresses;
+            try
+            {
+                addresses = options.ResolveHost != null
+                    ? await options.ResolveHost(host, cancellationToken).ConfigureAwait(false)
+                    : await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);
+            }
+            catch (SocketException ex)
+            {
+                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
+            }
+            if (addresses == null || addresses.Count == 0)
+            {
+                throw new HttpRequestException("The host " + host + " did not resolve to an address.");
+            }
+            if (!options.AllowPrivateHosts)
+            {
+                for (int i = 0; i < addresses.Count; i++)
+                {
+                    if (IsBlockedAddress(addresses[i]))
+                    {
+                        throw new HttpRequestException("The host " + host + " resolves to a non-public address.");
+                    }
+                }
+            }
+            return addresses;
+        }
+
+        /// <summary>True for loopback, private, link-local, multicast and other addresses a fetch must not reach.</summary>
+        /// <param name="address">The address to classify.</param>
+        /// <returns>True when the address is not a public internet address.</returns>
+        internal static bool IsBlockedAddress(IPAddress address)
+        {
+            if (address.IsIPv4MappedToIPv6)
+            {
+                address = address.MapToIPv4();
+            }
+            if (address.AddressFamily == AddressFamily.InterNetwork)
+            {
+                byte[] octets = address.GetAddressBytes();
+                return octets[0] == 0
+                    || octets[0] == 10
+                    || octets[0] == 127
+                    || (octets[0] == 100 && (octets[1] & 0xC0) == 64)
+                    || (octets[0] == 169 && octets[1] == 254)
+                    || (octets[0] == 172 && (octets[1] & 0xF0) == 16)
+                    || (octets[0] == 192 && octets[1] == 168)
+                    || (octets[0] == 192 && octets[1] == 0 && (octets[2] == 0 || octets[2] == 2))
+                    || (octets[0] == 198 && (octets[1] & 0xFE) == 18)
+                    || (octets[0] == 198 && octets[1] == 51 && octets[2] == 100)
+                    || (octets[0] == 203 && octets[1] == 0 && octets[2] == 113)
+                    || octets[0] >= 224;
+            }
+            if (address.AddressFamily == AddressFamily.InterNetworkV6)
+            {
+                byte[] groups = address.GetAddressBytes();
+                if (groups[0] == 0 && groups[1] == 0x64 && groups[2] == 0xFF && groups[3] == 0x9B && OnlyZeros(groups, 4, 12))
+                {
+                    return IsBlockedAddress(new IPAddress(new byte[] { groups[12], groups[13], groups[14], groups[15] }));
+                }
+                if (groups[0] == 0x20 && groups[1] == 0x02)
+                {
+                    return IsBlockedAddress(new IPAddress(new byte[] { groups[2], groups[3], groups[4], groups[5] }));
+                }
+                if (OnlyZeros(groups, 0, 12))
+                {
+                    return true;
+                }
+                if (address.Equals(IPAddress.IPv6Loopback) || address.Equals(IPAddress.IPv6Any))
+                {
+                    return true;
+                }
+                return (groups[0] & 0xFE) == 0xFC
+                    || (groups[0] == 0xFE && (groups[1] & 0xC0) == 0x80)
+                    || (groups[0] == 0xFE && (groups[1] & 0xC0) == 0xC0)
+                    || groups[0] == 0xFF;
+            }
+            return true;
+        }
+
+        private static bool OnlyZeros(byte[] bytes, int start, int end)
+        {
+            for (int i = start; i < end; i++)
+            {
+                if (bytes[i] != 0)
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /// <summary>True for names that never identify a public site.</summary>
+        internal static bool IsBlockedHostName(string host)
+        {
+            string name = host.TrimEnd('.').ToLowerInvariant();
+            if (name.Length == 0)
+            {
+                return true;
+            }
+            if (string.Equals(name, "localhost", StringComparison.Ordinal) || string.Equals(name, "localhost.localdomain", StringComparison.Ordinal) || string.Equals(name, "ip6-localhost", StringComparison.Ordinal) || string.Equals(name, "ip6-loopback", StringComparison.Ordinal) || string.Equals(name, "metadata", StringComparison.Ordinal))
+            {
+                return true;
+            }
+            return name.EndsWith(".localhost", StringComparison.Ordinal)
+                || name.EndsWith(".local", StringComparison.Ordinal)
+                || name.EndsWith(".localdomain", StringComparison.Ordinal)
+                || name.EndsWith(".internal", StringComparison.Ordinal)
+                || name.EndsWith(".home.arpa", StringComparison.Ordinal)
+                || name.EndsWith(".lan", StringComparison.Ordinal);
         }
 
         private static async Task<byte[]> ReadBoundedAsync(Stream stream, int limit, CancellationToken cancellationToken)
