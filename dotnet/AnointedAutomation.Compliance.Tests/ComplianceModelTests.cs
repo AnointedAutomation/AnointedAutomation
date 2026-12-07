@@ -144,7 +144,7 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// The simplest legitimate outcome — a named control that passed and has nothing else attached — is validated
+        /// The simplest legitimate outcome, a named control that passed and has nothing else attached, is validated
         /// and must not throw. This guards the opposite failure from the other cases: validation so strict that it
         /// blocks an honest clearest-case result and makes the tool unusable for its main purpose.
         /// </summary>
@@ -161,8 +161,8 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A failing control that carries a critical finding is validated and must be accepted. Failure is a normal,
-        /// expected result, so this confirms the rules do not reject the very evidence the product exists to record,
+        /// A failing control that carries a critical finding is validated and must be accepted. Failure is a normal.
+        /// expected result, so this confirms the rules do not reject the very evidence the product exists to record.
         /// which would push teams back to reporting problems informally.
         /// </summary>
         [Fact]
