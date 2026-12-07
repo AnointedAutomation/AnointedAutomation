@@ -42,11 +42,13 @@ Namespace: `AnointedAutomation.Compliance`
 | `ComplianceFramework` | `Unknown`, `Soc2`, `Iso27001`, `Hipaa`, `Gdpr`, `AppStores` |
 | `Finding` | `RuleId`, `Message`, `FilePath`, `line`, `severity`, `Remediation` |
 | `EvidenceItem` | `Kind`, `Description`, `FilePath`, `line` |
+| `Finding.Validate()` | Rejects a finding with no rule id, an undefined or unknown severity, or a negative line |
+| `EvidenceItem.Validate()` | Rejects evidence with a negative line |
 | `ControlResult` | `ControlId`, `Title`, `status`, `Findings`, `Evidence`, `HumanEvidenceChecklist`, `Validate()` |
-| `ComplianceRun` | `Id`, `framework`, `startedAt`, `finishedAt`, `RootPath`, `ToolVersion`, `Controls`, `Disclaimer`, `CountWithStatus()`, `Validate()` |
+| `ComplianceRun` | `Id`, `framework`, `startedAt`, `finishedAt`, `RootPath`, `ToolVersion`, `Controls`, `Disclaimer` (get-only, always `DisclaimerText`), `CountWithStatus()`, `Validate()` |
 | `ComplianceJson` | `Serialize(ComplianceRun)`, `Deserialize(string)` |
 
-`ControlResult.Validate()` rejects a control with no id, no status, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `ComplianceRun.Validate()` rejects an unknown framework, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it.
+`ControlResult.Validate()` rejects an undefined or unknown status, a control with no id, a null findings, evidence or human evidence checklist (or a null entry in one), a finding or evidence item that does not validate, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `Finding.Validate()` rejects a finding with no rule id, an undefined or unknown severity, or a negative line, and `EvidenceItem.Validate()` rejects evidence with a negative line. `ComplianceRun.Validate()` rejects an undefined or unknown framework, a null control list or control entry, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it. `Disclaimer` has no setter, so it always returns `DisclaimerText` and JSON cannot blank it.
 
 ## Readiness, not certification
 

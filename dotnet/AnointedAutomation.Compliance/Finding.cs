@@ -47,19 +47,25 @@ namespace AnointedAutomation.Compliance
         public string Remediation { get; set; } = string.Empty;
 
         /// <summary>
-        /// Throws when the finding cannot be acted on: no rule id, no severity, or a negative line number.
+        /// Throws when the finding cannot be acted on: no rule id, an undefined or unknown severity, or a negative line
+        /// number.
         /// </summary>
         /// <exception cref="InvalidOperationException">The finding is not consistent.</exception>
         public void Validate()
         {
-            if (severity == FindingSeverity.Unknown)
-            {
-                throw new InvalidOperationException($"Finding {RuleId} has no severity.");
-            }
-
             if (string.IsNullOrWhiteSpace(RuleId))
             {
                 throw new InvalidOperationException("A finding has no rule id.");
+            }
+
+            if (!Enum.IsDefined(typeof(FindingSeverity), severity))
+            {
+                throw new InvalidOperationException($"Finding {RuleId} has an undefined severity {severity}.");
+            }
+
+            if (severity == FindingSeverity.Unknown)
+            {
+                throw new InvalidOperationException($"Finding {RuleId} has no severity.");
             }
 
             if (line < 0)

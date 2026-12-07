@@ -194,6 +194,48 @@ namespace AnointedAutomation.Compliance.Tests
 
         [Fact]
         /// <summary>
+        /// Verifies that a finding with a severity cast from outside the enum fails validation, and that an empty rule id
+        /// is still reported before the severity.
+        /// </summary>
+        public void FindingValidate_UndefinedSeverity_Throws()
+        {
+            Finding finding = new Finding { RuleId = "AC-01", severity = (FindingSeverity)99, line = 0 };
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => finding.Validate());
+
+            Assert.Contains("AC-01", exception.Message);
+            Assert.Equal("Finding AC-01 has an undefined severity 99.", exception.Message);
+
+            Finding noRuleId = new Finding { RuleId = string.Empty, severity = (FindingSeverity)99 };
+            InvalidOperationException ruleException = Assert.Throws<InvalidOperationException>(() => noRuleId.Validate());
+
+            Assert.Equal("A finding has no rule id.", ruleException.Message);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a run holding a finding with an undefined severity is refused by validation before the
+        /// serializer runs, so callers see the documented InvalidOperationException and not a JsonSerializationException.
+        /// </summary>
+        public void Serialize_UndefinedFindingSeverity_ThrowsInvalidOperation()
+        {
+            ComplianceRun run = ValidRun();
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding> { new Finding { RuleId = "AC-01", severity = (FindingSeverity)99 } }
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ComplianceJson.Serialize(run));
+
+            Assert.Contains("AC-01", exception.Message);
+            Assert.Equal("Finding AC-01 has an undefined severity 99.", exception.Message);
+        }
+
+        [Fact]
+        /// <summary>
         /// Verifies that a control validates every finding it holds.
         /// </summary>
         public void ControlValidate_InvalidFinding_Throws()
