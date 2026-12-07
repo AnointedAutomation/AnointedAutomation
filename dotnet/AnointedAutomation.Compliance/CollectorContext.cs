@@ -244,6 +244,13 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
+            // A missing parent folder is an ordinary "not found", not a directory that could not be read: the guard
+            // keeps Directory.EnumerateFiles from throwing DirectoryNotFoundException, which would log noise.
+            if (!Directory.Exists(directory))
+            {
+                return false;
+            }
+
             bool haveIgnoreCaseMatch = false;
             string ignoreCaseMatch = string.Empty;
             try

@@ -14,6 +14,11 @@ namespace AnointedAutomation.Compliance.Tests
     public class CollectorContextTests : IDisposable
     {
         /// <summary>
+        /// The warning the shared lookup logs when a directory that exists cannot be read.
+        /// </summary>
+        private const string DirectoryReadWarning = "CollectorContext.FileExists: the directory could not be read.";
+
+        /// <summary>
         /// The throwaway checkout every test in this class builds.
         /// </summary>
         private readonly string Root;
@@ -232,6 +237,105 @@ namespace AnointedAutomation.Compliance.Tests
             }
 
             Assert.True(warned, "an invalid path must be logged as a warning, not swallowed");
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a path whose parent folder does not exist is an ordinary miss: false, an empty actual path
+        /// and no directory-read warning, because nothing went wrong.
+        /// </summary>
+        public void FileExists_ParentDirectoryMissing_ReturnsFalseWithoutWarning()
+        {
+            CollectorContext context = new CollectorContext(Root);
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
+                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            string actual;
+            bool found;
+            bool exists;
+            try
+            {
+                exists = context.FileExists("docs/LICENSE");
+                found = context.TryFindFile("docs/LICENSE", out actual);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.False(exists);
+            Assert.False(found);
+            Assert.Equal(string.Empty, actual);
+            Assert.False(Directory.Exists(Path.Combine(Root, "docs")));
+            Assert.Empty(warnings);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a directory that exists but cannot be read is a real read failure: the lookup returns false and
+        /// logs the directory-read warning exactly once. Unix file modes drive the catch; Windows cannot deny the owner
+        /// through them, so there the catch is left to the Unix lane.
+        /// </summary>
+        public void FileExists_DirectoryThatCannotBeRead_ReturnsFalseAndLogsOneWarning()
+        {
+            string locked = Path.Combine(Root, "locked");
+            Directory.CreateDirectory(locked);
+            File.WriteAllText(Path.Combine(Root, "README.md"), "readme");
+
+            if (OperatingSystem.IsWindows())
+            {
+                CollectorContext windowsContext = new CollectorContext(Root);
+
+                Assert.False(windowsContext.FileExists("locked/LICENSE"));
+                return;
+            }
+
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
+                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                File.SetUnixFileMode(locked, UnixFileMode.None);
+                try
+                {
+                    CollectorContext context = new CollectorContext(Root);
+                    string actual;
+
+                    Assert.False(context.TryFindFile("locked/LICENSE", out actual));
+                    Assert.Equal(string.Empty, actual);
+                    Assert.Single(warnings);
+                }
+                finally
+                {
+                    File.SetUnixFileMode(
+                        locked,
+                        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+                }
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
         }
 
         [Fact]
