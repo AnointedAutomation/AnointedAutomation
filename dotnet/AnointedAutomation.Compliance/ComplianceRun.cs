@@ -59,10 +59,13 @@ namespace AnointedAutomation.Compliance
         public List<ControlResult> Controls { get; set; } = new List<ControlResult>();
 
         /// <summary>
-        /// The readiness disclaimer, defaulting to <see cref="DisclaimerText"/>.
+        /// The readiness disclaimer. Always <see cref="DisclaimerText"/>: there is no setter, so JSON cannot blank it.
         /// </summary>
         [JsonProperty("disclaimer")]
-        public string Disclaimer { get; set; } = DisclaimerText;
+        public string Disclaimer
+        {
+            get { return DisclaimerText; }
+        }
 
         /// <summary>
         /// Counts the controls that have the given status.
@@ -84,11 +87,17 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Throws when the run has no framework, finishes before it starts, or holds a control that does not validate.
+        /// Throws when the run has an undefined or unknown framework, finishes before it starts, has no control list,
+        /// holds a null control, or holds a control that does not validate.
         /// </summary>
         /// <exception cref="InvalidOperationException">The run or one of its controls is not consistent.</exception>
         public void Validate()
         {
+            if (!Enum.IsDefined(typeof(ComplianceFramework), framework))
+            {
+                throw new InvalidOperationException($"The run has framework value {(int)framework}, which is not defined.");
+            }
+
             if (framework == ComplianceFramework.Unknown)
             {
                 throw new InvalidOperationException("The run has no framework.");
@@ -99,8 +108,19 @@ namespace AnointedAutomation.Compliance
                 throw new InvalidOperationException("The run finishes before it starts.");
             }
 
-            foreach (ControlResult control in Controls)
+            if (Controls == null)
             {
+                throw new InvalidOperationException("The run has no control list.");
+            }
+
+            for (int i = 0; i < Controls.Count; i++)
+            {
+                ControlResult? control = Controls[i];
+                if (control == null)
+                {
+                    throw new InvalidOperationException($"The run holds a null control at index {i}.");
+                }
+
                 control.Validate();
             }
         }

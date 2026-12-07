@@ -13,13 +13,14 @@ namespace AnointedAutomation.Compliance
     public static class ComplianceJson
     {
         /// <summary>
-        /// The serializer settings shared by both directions: indented output, null members kept, enums as their names.
+        /// The serializer settings shared by both directions: indented output, null members kept, enums as their names
+        /// only. Integer enum values are refused, so a hostile value such as <c>99</c> cannot become an undefined member.
         /// </summary>
         private static readonly JsonSerializerSettings Settings = new JsonSerializerSettings
         {
             Formatting = Formatting.Indented,
             NullValueHandling = NullValueHandling.Include,
-            Converters = new List<JsonConverter> { new StringEnumConverter() }
+            Converters = new List<JsonConverter> { new StringEnumConverter { AllowIntegerValues = false } }
         };
 
         /// <summary>

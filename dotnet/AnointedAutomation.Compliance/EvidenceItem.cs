@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using Newtonsoft.Json;
 
 namespace AnointedAutomation.Compliance
@@ -32,5 +33,17 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         [JsonProperty("line")]
         public int line { get; set; }
+
+        /// <summary>
+        /// Throws when the evidence points at a negative line number.
+        /// </summary>
+        /// <exception cref="InvalidOperationException">The evidence item is not consistent.</exception>
+        public void Validate()
+        {
+            if (line < 0)
+            {
+                throw new InvalidOperationException($"Evidence {Kind} has line {line}, which is negative.");
+            }
+        }
     }
 }

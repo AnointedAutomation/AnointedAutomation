@@ -162,7 +162,6 @@ namespace AnointedAutomation.Compliance.Tests
         public void Disclaimer_DefaultsToDisclaimerText()
         {
             ComplianceRun run = FullRun();
-            run.Disclaimer = ComplianceRun.DisclaimerText;
 
             string json = ComplianceJson.Serialize(run);
 
