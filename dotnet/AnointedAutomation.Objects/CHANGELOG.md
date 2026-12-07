@@ -1,5 +1,10 @@
 # Changelog: AnointedAutomation.Objects
 
+## 5.1.0 (additive)
+
+`ResponseData.Links` and `ResponseData<T>.Links` gain three keys: `MCP` (https://mcp.anointedautomation.net), `StoreCredit`
+(the store-credit gift card product) and `AddFunds` (https://www.anointedautomation.net/wallet/add-funds). No existing key changed.
+
 ## 5.0.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). Properties that can be absent are now annotated nullable, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
