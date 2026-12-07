@@ -70,6 +70,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             return IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && l.Message.Contains(path, StringComparison.Ordinal)).ToList();
         }
 
+        /// <summary>
+        /// Registering trusted proxies with a missing service collection or a missing network list is rejected with an
+        /// argument error, and the process-wide setting is left untouched. Bad wiring is normally a start-up mistake,
+        /// so failing immediately tells the operator instead of silently trusting nobody — or worse, throwing on the
+        /// first request once the site is already serving visitors.
+        /// </summary>
         [Fact]
         public void AddTrustedProxies_RejectsNullServicesAndNullList()
         {
@@ -81,6 +87,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Null(TrustedProxySetting.Current);
         }
 
+        /// <summary>
+        /// An empty list of proxies registers successfully, returns the same service collection, and produces a
+        /// configured setting that trusts no address at all. The distinction matters: "configured with nothing" must
+        /// differ from "never configured", otherwise an operator who deliberately trusts no proxy could fall back to
+        /// a default that does trust one, and forged forwarding headers would be believed again.
+        /// </summary>
         [Fact]
         public void AddTrustedProxies_EmptyListTrustsNoProxyButIsStillConfigured()
         {
@@ -95,6 +107,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.False(current.Contains(IPAddress.Parse("203.0.113.7")));
         }
 
+        /// <summary>
+        /// Registering an IPv4 range and a Cloudflare IPv6 range leaves exactly two networks configured that contain
+        /// addresses from inside each range and exclude an outside public address. It proves the registration really
+        /// reaches the resolver and that nearby addresses are not swept in, because trusting too wide a range would
+        /// let any client in it forge a forwarding header and pick its own identity.
+        /// </summary>
         [Fact]
         public void AddTrustedProxies_ConfiguresTheNetworks()
         {
@@ -108,6 +126,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.False(current.Contains(IPAddress.Parse("198.51.100.9")));
         }
 
+        /// <summary>
+        /// A missing list, an unparseable network, and a subnet written without its prefix length are all rejected,
+        /// and the previously valid trusted-proxy setting survives intact. A half-applied configuration would be the
+        /// dangerous outcome: the site would quietly trust the wrong proxies, so any caller could pick its own client
+        /// address and evade every ban and rate limit the package enforces.
+        /// </summary>
         [Fact]
         public void Configure_RejectsNullAndMalformedEntriesAndKeepsThePreviousSetting()
         {
@@ -123,6 +147,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.True(current.Contains(IPAddress.Parse("10.1.2.3")));
         }
 
+        /// <summary>
+        /// A forwarded-for header claiming loopback, a private address, or a carrier-grade NAT address is ignored in
+        /// favour of the real peer, and exactly one warning is logged naming the raw header value and calling it a
+        /// possible spoofing attempt; the next identical request in the same window is answered from the peer with no
+        /// second warning. Operators therefore learn that someone is probing without their log filling up, and the
+        /// claimed address never becomes the identity used for a ban.
+        /// </summary>
         [Theory]
         [InlineData("127.0.0.1")]
         [InlineData("10.0.0.5")]
@@ -144,6 +175,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Single(LogsFor(path));
         }
 
+        /// <summary>
+        /// Reading the client from a named header that claims a private or carrier-grade NAT address returns the
+        /// connection's peer instead and logs a single warning quoting the header name and the claimed value. Builds
+        /// that resolve the client themselves need the same guard, or one spoofed header would let a caller appear as
+        /// internal infrastructure and escape the bans and limits applied to their real address.
+        /// </summary>
         [Theory]
         [InlineData("10.0.0.5")]
         [InlineData("100.64.0.9")]
