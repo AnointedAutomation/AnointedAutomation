@@ -35,11 +35,22 @@ namespace AnointedAutomation.Compliance
         public int line { get; set; }
 
         /// <summary>
-        /// Throws when the evidence points at a negative line number.
+        /// Throws when the evidence has a null <see cref="Kind"/> or <see cref="Description"/>, or points at a negative
+        /// line number. <see cref="FilePath"/> may stay null: evidence that is not a file has no path.
         /// </summary>
         /// <exception cref="InvalidOperationException">The evidence item is not consistent.</exception>
         public void Validate()
         {
+            if (object.ReferenceEquals(Kind, null))
+            {
+                throw new InvalidOperationException("An evidence item has a null Kind.");
+            }
+
+            if (object.ReferenceEquals(Description, null))
+            {
+                throw new InvalidOperationException($"Evidence {Kind} has a null Description.");
+            }
+
             if (line < 0)
             {
                 throw new InvalidOperationException($"Evidence {Kind} has line {line}, which is negative.");

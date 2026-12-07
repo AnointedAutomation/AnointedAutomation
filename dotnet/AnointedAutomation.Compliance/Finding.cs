@@ -47,8 +47,8 @@ namespace AnointedAutomation.Compliance
         public string Remediation { get; set; } = string.Empty;
 
         /// <summary>
-        /// Throws when the finding cannot be acted on: no rule id, an undefined or unknown severity, or a negative line
-        /// number.
+        /// Throws when the finding cannot be acted on: no rule id, a null message, file path or remediation, an undefined
+        /// or unknown severity, or a negative line number.
         /// </summary>
         /// <exception cref="InvalidOperationException">The finding is not consistent.</exception>
         public void Validate()
@@ -56,6 +56,21 @@ namespace AnointedAutomation.Compliance
             if (string.IsNullOrWhiteSpace(RuleId))
             {
                 throw new InvalidOperationException("A finding has no rule id.");
+            }
+
+            if (object.ReferenceEquals(Message, null))
+            {
+                throw new InvalidOperationException($"Finding {RuleId} has a null Message.");
+            }
+
+            if (object.ReferenceEquals(FilePath, null))
+            {
+                throw new InvalidOperationException($"Finding {RuleId} has a null FilePath.");
+            }
+
+            if (object.ReferenceEquals(Remediation, null))
+            {
+                throw new InvalidOperationException($"Finding {RuleId} has a null Remediation.");
             }
 
             if (!Enum.IsDefined(typeof(FindingSeverity), severity))

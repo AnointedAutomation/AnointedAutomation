@@ -87,12 +87,28 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Throws when the run has an undefined or unknown framework, finishes before it starts, has no control list,
-        /// holds a null control, or holds a control that does not validate.
+        /// Throws when the run has a null <see cref="Id"/>, <see cref="RootPath"/> or <see cref="ToolVersion"/>, an
+        /// undefined or unknown framework, finishes before it starts, has no control list, holds a null control, or holds
+        /// a control that does not validate.
         /// </summary>
         /// <exception cref="InvalidOperationException">The run or one of its controls is not consistent.</exception>
         public void Validate()
         {
+            if (object.ReferenceEquals(Id, null))
+            {
+                throw new InvalidOperationException("The run has a null Id.");
+            }
+
+            if (object.ReferenceEquals(RootPath, null))
+            {
+                throw new InvalidOperationException("The run has a null RootPath.");
+            }
+
+            if (object.ReferenceEquals(ToolVersion, null))
+            {
+                throw new InvalidOperationException("The run has a null ToolVersion.");
+            }
+
             if (!Enum.IsDefined(typeof(ComplianceFramework), framework))
             {
                 throw new InvalidOperationException($"The run has framework value {(int)framework}, which is not defined.");

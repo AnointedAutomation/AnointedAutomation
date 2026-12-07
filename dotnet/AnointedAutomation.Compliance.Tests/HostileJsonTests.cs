@@ -308,6 +308,87 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(ComplianceRun.DisclaimerText, copy.Disclaimer);
         }
 
+        [Fact]
+        /// <summary>
+        /// Verifies that an explicit null id on the wire is refused, so a later reader cannot dereference it.
+        /// </summary>
+        public void Deserialize_NullRunId_ThrowsInvalidOperation()
+        {
+            string json = "{\"id\":null,\"framework\":\"Soc2\","
+                + "\"startedAt\":\"2026-12-07T11:00:00+00:00\",\"finishedAt\":\"2026-12-07T11:05:00+00:00\","
+                + "\"rootPath\":\"/repo\",\"toolVersion\":\"1.0.0\",\"controls\":[]}";
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ComplianceJson.Deserialize(json));
+
+            Assert.Equal("The run has a null Id.", exception.Message);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that an explicit null title on a control is refused and names the control.
+        /// </summary>
+        public void Deserialize_NullControlTitle_ThrowsInvalidOperation()
+        {
+            string json = "{\"framework\":\"Soc2\","
+                + "\"controls\":[{\"controlId\":\"CC6.1\",\"title\":null,\"status\":\"Fail\"}]}";
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ComplianceJson.Deserialize(json));
+
+            Assert.Equal("Control CC6.1 has a null Title.", exception.Message);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that an explicit null message on a finding is refused and names the rule.
+        /// </summary>
+        public void Deserialize_NullFindingMessage_ThrowsInvalidOperation()
+        {
+            string json = "{\"framework\":\"Soc2\",\"controls\":[{\"controlId\":\"CC6.1\",\"title\":\"t\","
+                + "\"status\":\"Fail\",\"findings\":[{\"ruleId\":\"AC-01\",\"message\":null,\"severity\":\"High\"}]}]}";
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ComplianceJson.Deserialize(json));
+
+            Assert.Equal("Finding AC-01 has a null Message.", exception.Message);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that an explicit null kind on an evidence item is refused without interpolating the null kind.
+        /// </summary>
+        public void Deserialize_NullEvidenceKind_ThrowsInvalidOperation()
+        {
+            string json = "{\"framework\":\"Soc2\",\"controls\":[{\"controlId\":\"CC6.1\",\"title\":\"t\","
+                + "\"status\":\"Fail\",\"evidence\":[{\"kind\":null,\"description\":\"d\"}]}]}";
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ComplianceJson.Deserialize(json));
+
+            Assert.Equal("An evidence item has a null Kind.", exception.Message);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that evidence that is not a file keeps its null file path through a round trip: only the
+        /// non-nullable string members are refused.
+        /// </summary>
+        public void Deserialize_FilelessEvidence_KeepsNullFilePath()
+        {
+            ComplianceRun run = ValidRun();
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Evidence = new List<EvidenceItem>
+                {
+                    new EvidenceItem { Kind = "attestation", Description = "Signed access review" }
+                }
+            });
+
+            ComplianceRun copy = ComplianceJson.Deserialize(ComplianceJson.Serialize(run));
+
+            Assert.Null(copy.Controls[0].Evidence[0].FilePath);
+        }
+
         /// <summary>
         /// Builds a minimal run that validates.
         /// </summary>

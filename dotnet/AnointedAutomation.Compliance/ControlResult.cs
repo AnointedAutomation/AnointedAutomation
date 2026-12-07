@@ -48,9 +48,9 @@ namespace AnointedAutomation.Compliance
         public List<string> HumanEvidenceChecklist { get; set; } = new List<string>();
 
         /// <summary>
-        /// Throws when the result contradicts itself: a status that is not a defined member or was never set, a missing
-        /// or null list, a null entry in a list, a finding or evidence item that does not validate, a pass with
-        /// problems, or human evidence that is missing where it is needed.
+        /// Throws when the result contradicts itself: no id, a null title, a status that is not a defined member or was
+        /// never set, a missing or null list, a null entry in a list, a finding or evidence item that does not validate, a
+        /// pass with problems, or human evidence that is missing where it is needed.
         /// </summary>
         /// <exception cref="InvalidOperationException">The result or one of its findings or evidence items is not consistent.</exception>
         public void Validate()
@@ -58,6 +58,11 @@ namespace AnointedAutomation.Compliance
             if (string.IsNullOrWhiteSpace(ControlId))
             {
                 throw new InvalidOperationException("A control has no id.");
+            }
+
+            if (object.ReferenceEquals(Title, null))
+            {
+                throw new InvalidOperationException($"Control {ControlId} has a null Title.");
             }
 
             if (!Enum.IsDefined(typeof(ControlStatus), status))
