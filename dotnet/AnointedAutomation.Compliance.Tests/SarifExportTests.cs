@@ -13,20 +13,28 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class SarifExportTests
     {
-        [Fact]
         /// <summary>
-        /// Verifies that a null run throws.
+        /// Handing the exporter no run at all is refused immediately with an argument error instead of producing an
+        /// empty log. This matters because a caller that forgot to pass a run would otherwise upload a blank report and
+        /// the security review would look clean when nothing had actually been checked.
         /// </summary>
+        [Fact]
         public void ToSarif_NullRun_Throws()
         {
             // The null is intentional: it exercises the ArgumentNullException guard.
             Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(null!));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies the driver, the results in order, the level mapping, the uris and the region of a two control run.
+        /// A run with two failing controls and three findings (high, low and critical) must export the SARIF version and
+        /// schema, a single run, the tool driver's name, version and information link, and then every finding in order
+        /// with its rule id, message, control id and remediation. Findings that name a file must carry the forward slash
+        /// uri plus starting line while the finding with no file path gets no locations block, and high and critical
+        /// must come out as errors with low as a note. This is the whole upload contract: if any part of it drifted, code
+        /// scanning would reject the log or pin the findings to the wrong place, so a committed secret at line 42 could
+        /// go unreported or be blamed on a harmless line.
         /// </summary>
+        [Fact]
         public void ToSarif_TwoControls_WritesEveryResult()
         {
             ComplianceRun run = new ComplianceRun
@@ -117,10 +125,14 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(7, (int)Req(log, "runs[0].results[2].locations[0].physicalLocation.region.startLine"));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a shared rule id yields one rule, in first seen order, described by its rule id.
+        /// Three findings share two rule ids, appearing as the shared id, then a different one, then the shared id
+        /// again. The log must define exactly two rules in the order they were first seen, each named and described by
+        /// its rule id, while all three findings still appear as separate results. Repeating a rule per finding would
+        /// bloat the report and shuffle its order between runs, which makes two scans of the same code hard to compare
+        /// and hides whether anything actually changed.
         /// </summary>
+        [Fact]
         public void ToSarif_SharedRuleId_WritesOneRuleInFirstSeenOrder()
         {
             ComplianceRun run = new ComplianceRun
@@ -160,10 +172,13 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("warning", (string?)Req(log, "runs[0].results[2].level"));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that the run validation rejects a finding with no rule id before anything is written.
+        /// A run whose first finding has a blank rule id is handed to the exporter alongside a second, properly named
+        /// finding, and the export must refuse with the message that a finding has no rule id. This keeps an unlabelled
+        /// finding out of the upload, where it could not be tied to a rule or tracked over time and would make the whole
+        /// report invalid, so a genuine issue would vanish along with the log.
         /// </summary>
+        [Fact]
         public void ToSarif_EmptyRuleId_IsRejectedByValidation()
         {
             ComplianceRun run = new ComplianceRun
@@ -193,10 +208,13 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("A finding has no rule id.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that an empty tool version leaves the driver version out of the log.
+        /// A run built without a version stamp exports a driver that names the tool and links to it but carries no
+        /// version field at all, rather than an empty one. An empty version string is not allowed by the SARIF schema,
+        /// so emitting it would make the upload fail outright and developers building locally would never see their
+        /// findings.
         /// </summary>
+        [Fact]
         public void ToSarif_EmptyToolVersion_OmitsVersion()
         {
             ComplianceRun run = new ComplianceRun
@@ -225,10 +243,13 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Null(log.SelectToken("runs[0].tool.driver.version"));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that an unknown severity is rejected by validation before any mapping.
+        /// A finding left at the "unknown" severity is rejected with the message that it has no severity, instead of
+        /// being quietly mapped to some default level. This is the safeguard against an un-triaged finding being
+        /// published as a harmless note, which would bury a real problem in the upload rather than forcing someone to
+        /// grade it.
         /// </summary>
+        [Fact]
         public void ToSarif_UnknownSeverity_IsRejected()
         {
             ComplianceRun run = new ComplianceRun
@@ -256,11 +277,14 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Finding rule-unknown has no severity.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a severity outside the enum stops the export, naming the rule that produced the finding.
+        /// A finding carrying a severity number that the severity list does not define is refused by the validation
+        /// that runs before anything is written, and the error names both the rule and the bad number. This catches
+        /// corrupt or hand-edited data being exported under a level nobody chose, which would mislead the people
+        /// triaging the report about how serious the issue really is.
         /// </summary>
-        public void ToSarif_UndefinedSeverity_ThrowsNamingTheRule()
+        [Fact]
+        public void ToSarif_UndefinedSeverity_RejectedByValidationNamingTheRule()
         {
             ComplianceRun run = new ComplianceRun
             {
@@ -287,10 +311,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Finding rule-undefined has an undefined severity 9.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a path outside the run root keeps its full normalised path in the uri.
+        /// A finding in a directory outside the repository root the run inspected keeps its full path, written with
+        /// forward slashes, as the reported uri. Stripping the root regardless would garble that location and point
+        /// reviewers at a file that does not exist, so a real problem outside the tree could never be opened and fixed.
         /// </summary>
+        [Fact]
         public void ToSarif_PathOutsideRoot_KeepsFullUri()
         {
             ComplianceRun run = new ComplianceRun
@@ -319,10 +345,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("D:/elsewhere/file.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that an empty run root reports the finding path with forward slashes and nothing stripped.
+        /// A run that was given no repository root still reports the finding's own path with forward slashes and
+        /// nothing trimmed from it. Scans run without a root would otherwise lose the location of the problem, leaving
+        /// nobody able to tell which file to open.
         /// </summary>
+        [Fact]
         public void ToSarif_EmptyRootPath_ReportsTheFilePath()
         {
             ComplianceRun run = new ComplianceRun
