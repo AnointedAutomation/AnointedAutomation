@@ -33,7 +33,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
         }
         /// <summary>
         /// A request arriving from an address inside the configured trusted proxy range is attributed to the client
-        /// address named in the forwarded-for header. Behind a load balancer every connection comes from the proxy.
+        /// address named in the forwarded-for header. Behind a load balancer every connection comes from the proxy,
         /// so if the header were ignored the proxy's own address would be recorded for every visitor and one ban would
         /// lock out the entire site while individual attackers went unnoticed.
         /// </summary>
@@ -252,7 +252,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 
         /// <summary>
         /// A forwarded-for header containing only spaces, with no peer address available either, yields the unknown
-        /// address placeholder instead of the spaces. Text that is not an address must never be handed back as one.
+        /// address placeholder instead of the spaces. Text that is not an address must never be handed back as one,
         /// because a downstream decision, a ban, a rate limit, a country check, taken on that nonsense would either
         /// crash or silently apply to one shared bucket, letting attackers hide behind the same fake value.
         /// </summary>

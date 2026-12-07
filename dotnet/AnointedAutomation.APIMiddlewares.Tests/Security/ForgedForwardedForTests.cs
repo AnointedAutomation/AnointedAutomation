@@ -67,7 +67,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         /// Every shape of address that cannot belong to an outside visitor is classified as non-public: IPv4 and IPv6
         /// loopback, the RFC 1918 private ranges, link-local, an IPv4 address wrapped in IPv6 form, and the all-zeros
         /// unspecified address. Nothing in this suite stops a forged header from naming one of these, so if any were
-        /// treated as public the firewall would ban a machine inside the operator's own network or the proxy itself.
+        /// treated as public the firewall would ban a machine inside the operator's own network or the proxy itself,
         /// taking the site or an innocent customer offline while the real attacker keeps sending requests.
         /// </summary>
         [Theory]
