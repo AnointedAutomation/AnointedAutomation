@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Enumeration;
 using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Compliance
@@ -78,25 +79,47 @@ namespace AnointedAutomation.Compliance
                 AttributesToSkip = FileAttributes.None
             };
 
-            try
+            FileSystemEnumerable<string> enumerable = new FileSystemEnumerable<string>(
+                RootPath,
+                (ref FileSystemEntry entry) => entry.ToFullPath(),
+                options)
             {
-                foreach (string fullPath in Directory.EnumerateFiles(RootPath, "*", options))
+                ShouldRecursePredicate = (ref FileSystemEntry entry) =>
                 {
-                    string relative = RelativeTo(fullPath);
-                    if (IsInSkippedDirectory(relative))
+                    foreach (string skipped in SkippedDirectoryNames)
                     {
-                        continue;
-                    }
-
-                    string name = Path.GetFileName(fullPath);
-                    foreach (string candidate in wanted)
-                    {
-                        if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
+                        if (entry.FileName.Equals(skipped, StringComparison.OrdinalIgnoreCase))
                         {
-                            matches.Add(relative);
-                            break;
+                            return false;
                         }
                     }
+
+                    return true;
+                },
+                ShouldIncludePredicate = (ref FileSystemEntry entry) =>
+                {
+                    if (entry.IsDirectory)
+                    {
+                        return false;
+                    }
+
+                    foreach (string candidate in wanted)
+                    {
+                        if (entry.FileName.Equals(candidate, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                }
+            };
+
+            try
+            {
+                foreach (string fullPath in enumerable)
+                {
+                    matches.Add(RelativeTo(fullPath));
                 }
             }
             catch (IOException ex)
@@ -115,7 +138,8 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a file exists under the root, ignoring case, or anywhere else.
+        /// Tells whether a file exists under the root, matching the file name ignoring case; a path outside the root is
+        /// never found.
         /// </summary>
         /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
         /// <returns>
@@ -124,6 +148,25 @@ namespace AnointedAutomation.Compliance
         /// </returns>
         public bool FileExists(string relativePath)
         {
+            return TryFindFile(relativePath, out _);
+        }
+
+        /// <summary>
+        /// Tells whether a file exists under the root, matching the file name ignoring case; a path outside the root is
+        /// never found.
+        /// </summary>
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <param name="actualPath">
+        /// The repository relative path of the file as it is on disk, with forward slashes, or an empty string when the
+        /// file was not found.
+        /// </param>
+        /// <returns>
+        /// True when the file exists under the root; false for a null or blank path, a missing file, or a path that
+        /// resolves outside the root.
+        /// </returns>
+        public bool TryFindFile(string relativePath, out string actualPath)
+        {
+            actualPath = string.Empty;
             if (string.IsNullOrWhiteSpace(relativePath))
             {
                 return false;
@@ -157,29 +200,15 @@ namespace AnointedAutomation.Compliance
 
             if (File.Exists(fullPath))
             {
+                actualPath = RelativeTo(fullPath);
                 return true;
             }
 
-            return FileNameMatches(fullPath);
-        }
-
-        /// <summary>
-        /// Tells whether a directory segment of a repository relative path is one the walk skips.
-        /// </summary>
-        /// <param name="relativePath">The repository relative path of a file.</param>
-        /// <returns>True when any directory above the file is on the skip list.</returns>
-        private static bool IsInSkippedDirectory(string relativePath)
-        {
-            string[] segments = relativePath.Split('/');
-            for (int i = 0; i < segments.Length - 1; i++)
+            string actualFullPath;
+            if (TryMatchFileName(fullPath, out actualFullPath))
             {
-                foreach (string skipped in SkippedDirectoryNames)
-                {
-                    if (string.Equals(segments[i], skipped, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return true;
-                    }
-                }
+                actualPath = RelativeTo(actualFullPath);
+                return true;
             }
 
             return false;
@@ -205,9 +234,15 @@ namespace AnointedAutomation.Compliance
         /// Looks for a file name in its directory ignoring case, for file systems that compare names exactly.
         /// </summary>
         /// <param name="fullPath">The full path of the file whose name to match.</param>
-        /// <returns>True when a file with the same name, whatever its case, exists in the directory.</returns>
-        private static bool FileNameMatches(string fullPath)
+        /// <param name="actualFullPath">
+        /// The full path of the matching entry as it is on disk, or an empty string when nothing matches.
+        /// </param>
+        /// <returns>
+        /// True when a file with the same name, whatever its case, exists in the directory.
+        /// </returns>
+        private static bool TryMatchFileName(string fullPath, out string actualFullPath)
         {
+            actualFullPath = string.Empty;
             string? directory = Path.GetDirectoryName(fullPath);
             string name = Path.GetFileName(fullPath);
             if (string.IsNullOrEmpty(directory) || name.Length == 0)
@@ -221,6 +256,7 @@ namespace AnointedAutomation.Compliance
                 {
                     if (string.Equals(Path.GetFileName(candidate), name, StringComparison.OrdinalIgnoreCase))
                     {
+                        actualFullPath = candidate;
                         return true;
                     }
                 }

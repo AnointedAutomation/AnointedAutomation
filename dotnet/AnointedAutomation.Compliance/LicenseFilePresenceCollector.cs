@@ -46,9 +46,10 @@ namespace AnointedAutomation.Compliance
             string licenseFile = string.Empty;
             foreach (string candidate in LicenseFileNames)
             {
-                if (context.FileExists(candidate))
+                string actualPath;
+                if (context.TryFindFile(candidate, out actualPath))
                 {
-                    licenseFile = candidate;
+                    licenseFile = actualPath;
                     break;
                 }
             }

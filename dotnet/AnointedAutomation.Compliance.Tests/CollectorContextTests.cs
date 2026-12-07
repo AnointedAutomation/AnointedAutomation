@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
@@ -196,6 +197,96 @@ namespace AnointedAutomation.Compliance.Tests
                 CollectorContext context = new CollectorContext(Root);
 
                 Assert.False(context.FileExists(outside));
+            }
+            finally
+            {
+                File.Delete(outside);
+            }
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that an invalid path is reported as missing instead of throwing, and that the refusal is logged.
+        /// </summary>
+        public void FileExists_PathWithNullCharacter_ReturnsFalseAndLogsWarning()
+        {
+            CollectorContext context = new CollectorContext(Root);
+            bool warned = false;
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning
+                    && e.Log.Message != null
+                    && e.Log.Message.StartsWith("CollectorContext.FileExists: the path is not valid.", StringComparison.Ordinal))
+                {
+                    warned = true;
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                Assert.False(context.FileExists("LICENSE\u0000x"));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.True(warned, "an invalid path must be logged as a warning, not swallowed");
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that the shared lookup returns the repository relative path of a file that is on disk.
+        /// </summary>
+        public void TryFindFile_ExistingFile_ReturnsRelativePath()
+        {
+            string nested = Path.Combine(Root, "docs");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(Path.Combine(nested, "LICENSE.md"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+            string actual;
+
+            Assert.True(context.TryFindFile("docs/LICENSE.md", out actual));
+            Assert.Equal("docs/LICENSE.md", actual);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a case-insensitive hit reports the file name as it is on disk, not the requested name.
+        /// </summary>
+        public void TryFindFile_DifferentCase_ReturnsOnDiskName()
+        {
+            File.WriteAllText(Path.Combine(Root, "license"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+            string actual;
+
+            Assert.True(context.TryFindFile("LICENSE", out actual));
+            Assert.Equal("license", actual);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a blank or escaping path is refused and leaves the actual path empty.
+        /// </summary>
+        public void TryFindFile_BlankOrOutsideRoot_ReturnsFalseWithEmptyPath()
+        {
+            string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(outside, "outside");
+            try
+            {
+                CollectorContext context = new CollectorContext(Root);
+                string actual;
+
+                Assert.False(context.TryFindFile(null!, out actual));
+                Assert.Equal(string.Empty, actual);
+                Assert.False(context.TryFindFile("   ", out actual));
+                Assert.Equal(string.Empty, actual);
+                Assert.False(context.TryFindFile("../" + Path.GetFileName(outside), out actual));
+                Assert.Equal(string.Empty, actual);
+                Assert.False(context.TryFindFile(outside, out actual));
+                Assert.Equal(string.Empty, actual);
             }
             finally
             {

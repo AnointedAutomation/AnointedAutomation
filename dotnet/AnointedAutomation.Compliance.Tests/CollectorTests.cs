@@ -60,6 +60,25 @@ namespace AnointedAutomation.Compliance.Tests
 
         [Fact]
         /// <summary>
+        /// Verifies that a lower-case license file passes and that the evidence is the name on disk, not the
+        /// requested name.
+        /// </summary>
+        public void LicenseCollector_LowerCaseLicenseFile_PassesWithOnDiskNameAsEvidence()
+        {
+            File.WriteAllText(Path.Combine(Root, "license"), "MIT");
+
+            ControlResult result = new LicenseFilePresenceCollector().Collect(new CollectorContext(Root));
+
+            Assert.Equal(ControlStatus.Pass, result.status);
+            Assert.Empty(result.Findings);
+            Assert.Single(result.Evidence);
+            Assert.Equal("license", result.Evidence[0].FilePath);
+            Assert.NotEqual("LICENSE", result.Evidence[0].FilePath);
+            result.Validate();
+        }
+
+        [Fact]
+        /// <summary>
         /// Verifies that a checkout without a license fails with one High finding, a human checklist and the
         /// root-only message.
         /// </summary>
