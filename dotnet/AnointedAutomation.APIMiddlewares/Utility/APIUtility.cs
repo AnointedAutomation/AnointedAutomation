@@ -10,9 +10,10 @@ using AnointedAutomation.Optimization.Logging;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.Extensions.Primitives;
 
 using System;
-using System.Linq;
+using System.Net;
 
 namespace AnointedAutomation.APIMiddleware.Utility
 {
@@ -26,6 +27,9 @@ namespace AnointedAutomation.APIMiddleware.Utility
 
         /// <summary>One "no client IP" warning per 5 minutes, with the count of the ones held back.</summary>
         internal static readonly WindowLogGate MissingIpThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
+
+        /// <summary>One "X-Forwarded-For claims a private address" warning per 5 minutes, with the count held back.</summary>
+        private static readonly WindowLogGate SpoofedHeaderThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
 
         /// <summary>
         /// "METHOD /path" for log lines (no query string, which can carry tokens). Never throws.
@@ -62,23 +66,53 @@ namespace AnointedAutomation.APIMiddleware.Utility
 
         /// <summary>
         /// The raw client IP text: the named header (normalized, with the socket peer as the logged fallback) when one
-        /// is given, otherwise the first X-Forwarded-For value, then the socket peer.
+        /// is given, otherwise the resolver's answer, which reads X-Forwarded-For only from a trusted proxy.
         /// </summary>
         private static string? ReadClientIp(HttpContext context, string? clientIpHeader)
         {
             if (!string.IsNullOrWhiteSpace(clientIpHeader))
             {
-                System.Net.IPAddress? resolved = ClientIpResolver.ResolveFromHeader(context, clientIpHeader.Trim());
-                return resolved == null ? null : resolved.ToString();
+                IPAddress? resolvedHeader = ClientIpResolver.ResolveFromHeader(context, clientIpHeader.Trim());
+                return resolvedHeader == null ? null : resolvedHeader.ToString();
             }
-            string? ipAddress = context.Request.Headers["X-Forwarded-For"].FirstOrDefault();
-            if (string.IsNullOrEmpty(ipAddress))
+            IPAddress? resolved = ClientIpResolver.Resolve(context, TrustedProxySetting.Current, false, null, null);
+            if (!StringValues.IsNullOrEmpty(context.Request.Headers["X-Forwarded-For"]))
             {
-                // Null-conditional: RemoteIpAddress is null for IP-less requests (DefaultHttpContext /
-                // TestServer / some health checks).
-                ipAddress = context.Connection.RemoteIpAddress?.ToString();
+                WarnIfSpoofedForwardedFor(context, resolved);
             }
-            return ipAddress;
+            // Null = no socket peer at all (RemoteIpAddress is null for IP-less requests: DefaultHttpContext /
+            // TestServer / some health checks).
+            return resolved == null ? null : ClientIpResolver.Normalize(resolved)!.ToString();
+        }
+
+        /// <summary>
+        /// Warns once per window when X-Forwarded-For claims a loopback or private address, since only a spoofing
+        /// probe (or a broken edge) sends one and the claim was ignored.
+        /// </summary>
+        /// <param name="context">The request.</param>
+        /// <param name="resolved">The address that was actually used, or null.</param>
+        private static void WarnIfSpoofedForwardedFor(HttpContext context, IPAddress? resolved)
+        {
+            string raw = context.Request.Headers["X-Forwarded-For"].ToString();
+            foreach (string entry in raw.Split(','))
+            {
+                IPAddress? parsed;
+                if (!IPAddress.TryParse(entry.Trim(), out parsed) || !ClientIpResolver.IsNonPublic(parsed))
+                {
+                    continue;
+                }
+                if (SpoofedHeaderThrottle.TryEnter(DateTime.UtcNow, out int suppressed))
+                {
+                    IPBlacklistMiddleware.AddLog(
+                        LogMessage.Warning(
+                            "APIUtility: X-Forwarded-For claims a loopback or private address for " + DescribeRequest(context)
+                            + " (raw X-Forwarded-For: '" + raw + "'); ignored, using " + (resolved == null ? "(none)" : resolved.ToString())
+                            + ". Possible spoofing probe. " + suppressed + " more in the previous 5 min were not logged."
+                        )
+                    );
+                }
+                return;
+            }
         }
 
         /// <summary>
@@ -87,9 +121,9 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// <param name="context">The HTTP context containing request information.</param>
         /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
         /// <remarks>
-        /// This method checks the X-Forwarded-For header first, then falls back to the remote IP address.
-        /// If the IP is ::1 (localhost) or if an error occurs, returns 198.51.100.255. When a client IP header is
-        /// configured (<see cref="ClientIpHeaderSetting"/>), only that header is used instead of X-Forwarded-For.
+        /// X-Forwarded-For is read only through <see cref="ClientIpExtensions.AddTrustedProxies"/>; without that (and
+        /// without a client IP header, see <see cref="ClientIpHeaderSetting"/>) the socket peer is the client. A
+        /// loopback, private, link-local or unspecified address, or an error, returns 198.51.100.255.
         /// </remarks>
         public static string GetClientPublicIPAddress(HttpContext context)
         {
@@ -103,8 +137,10 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// <param name="clientIpHeader">The header the host's edge overwrites with the real client address (for example "X-Real-IP"), or null for the X-Forwarded-For behavior.</param>
         /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
         /// <remarks>
-        /// With a header, X-Forwarded-For is never read: a missing or malformed header logs a throttled Warning and the
-        /// remote IP address is used. If the IP is ::1 (localhost) or if an error occurs, returns 198.51.100.255.
+        /// With a header, X-Forwarded-For is never read: a missing, malformed or non-public header logs a throttled
+        /// Warning and the remote IP address is used. Without one, X-Forwarded-For is read only through
+        /// <see cref="ClientIpExtensions.AddTrustedProxies"/>. A loopback, private, link-local or unspecified address,
+        /// or an error, returns 198.51.100.255.
         /// </remarks>
         public static string GetClientPublicIPAddress(HttpContext context, string? clientIpHeader)
         {
@@ -119,11 +155,13 @@ namespace AnointedAutomation.APIMiddleware.Utility
                     return UnknownClientIp;
                 }
 
-                if (string.Equals(ipAddress, "::1", StringComparison.Ordinal))
+                IPAddress? parsedAddress;
+                if (IPAddress.TryParse(ipAddress, out parsedAddress) && ClientIpResolver.IsNonPublic(parsedAddress))
                 {
-                    // Localhost loopback = a real but local connection (dev / same-host health checks); benign.
+                    // Loopback, private, link-local or unspecified = a real but local connection (dev / same-host
+                    // health checks) or a proxy header; never a public client.
                     IPBlacklistMiddleware.AddLog(
-                        LogMessage.Info($"Localhost (::1) client IP for {DescribeRequest(context)}; using {UnknownClientIp}")
+                        LogMessage.Info($"Non-public client IP {ipAddress} for {DescribeRequest(context)}; using {UnknownClientIp}")
                     );
                     return UnknownClientIp;
                 }
@@ -145,9 +183,9 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// <param name="context">The action executing context containing request information.</param>
         /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
         /// <remarks>
-        /// This method checks the X-Forwarded-For header first, then falls back to the remote IP address.
-        /// If the IP is ::1 (localhost) or if invalid, returns 198.51.100.255. When a client IP header is
-        /// configured (<see cref="ClientIpHeaderSetting"/>), only that header is used instead of X-Forwarded-For.
+        /// X-Forwarded-For is read only through <see cref="ClientIpExtensions.AddTrustedProxies"/>; without that (and
+        /// without a client IP header, see <see cref="ClientIpHeaderSetting"/>) the socket peer is the client. A
+        /// loopback, private, link-local or unspecified address, or an error, returns 198.51.100.255.
         /// </remarks>
         public static string GetClientPublicIPAddress(ActionExecutingContext context)
         {
@@ -161,8 +199,10 @@ namespace AnointedAutomation.APIMiddleware.Utility
         /// <param name="clientIpHeader">The header the host's edge overwrites with the real client address (for example "X-Real-IP"), or null for the X-Forwarded-For behavior.</param>
         /// <returns>The client's IP address, or a default IP if unable to determine.</returns>
         /// <remarks>
-        /// With a header, X-Forwarded-For is never read: a missing or malformed header logs a throttled Warning and the
-        /// remote IP address is used. If the IP is ::1 (localhost) or if invalid, returns 198.51.100.255.
+        /// With a header, X-Forwarded-For is never read: a missing, malformed or non-public header logs a throttled
+        /// Warning and the remote IP address is used. Without one, X-Forwarded-For is read only through
+        /// <see cref="ClientIpExtensions.AddTrustedProxies"/>. A loopback, private, link-local or unspecified address,
+        /// or an error, returns 198.51.100.255.
         /// </remarks>
         public static string GetClientPublicIPAddress(ActionExecutingContext context, string? clientIpHeader)
         {
@@ -175,11 +215,12 @@ namespace AnointedAutomation.APIMiddleware.Utility
                 return UnknownClientIp;
             }
 
-            // Localhost loopback = a real but local connection (dev / same-host health checks); benign.
-            if (ipAddress.Equals("::1"))
+            // Loopback, private, link-local or unspecified = a local connection or a proxy header; never a public client.
+            IPAddress? parsedAddress;
+            if (IPAddress.TryParse(ipAddress, out parsedAddress) && ClientIpResolver.IsNonPublic(parsedAddress))
             {
                 IPBlacklistMiddleware.AddLog(
-                    LogMessage.Info($"Localhost (::1) client IP for {DescribeRequest(context.HttpContext)}; using {UnknownClientIp}")
+                    LogMessage.Info($"Non-public client IP {ipAddress} for {DescribeRequest(context.HttpContext)}; using {UnknownClientIp}")
                 );
                 return UnknownClientIp;
             }

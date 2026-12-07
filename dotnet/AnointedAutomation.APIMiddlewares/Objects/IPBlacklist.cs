@@ -2,11 +2,14 @@
 
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-11-29 00:00:00
+using AnointedAutomation.APIMiddleware.Security;
+using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Optimization.Logging;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Net;
 using System.Threading;
 
 namespace AnointedAutomation.APIMiddleware.Objects
@@ -94,6 +97,16 @@ namespace AnointedAutomation.APIMiddleware.Objects
             {
                 IPBlacklistMiddleware.AddLog(
                     LogMessage.Warning("Attempted to add null or empty IP to blacklist. Ignoring.")
+                );
+                return;
+            }
+            // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
+            IPAddress? parsed;
+            if (string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
+                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed)))
+            {
+                IPBlacklistMiddleware.AddLog(
+                    LogMessage.Warning("IPBlacklist: refused to ban non-public or unknown address " + ip + ". Reason it would have been banned for: " + reason)
                 );
                 return;
             }

@@ -361,6 +361,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         private async Task<bool> BanAsync(string ip, BanRecord record)
         {
+            // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
+            IPAddress? parsed;
+            if (string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
+                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed)))
+            {
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("BotDefense: refused to ban non-public or unknown address " + ip + " for " + record.Reason));
+                return false;
+            }
             try
             {
                 await _bans.BanAsync(ip, record.Reason, record.Category, record.Path, record.UserAgent, _options.HoneypotPaths.Permanent ? TimeSpan.MaxValue : _options.HoneypotPaths.BanDuration, CancellationToken.None);

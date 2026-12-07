@@ -7,7 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 namespace AnointedAutomation.APIMiddleware.Security
 {
     /// <summary>
-    /// Registration for the client IP header (see <see cref="ClientIpHeaderSetting"/>).
+    /// Registration for the client IP header (see <see cref="ClientIpHeaderSetting"/>) and the trusted proxies
+    /// (see <see cref="TrustedProxySetting"/>).
     /// </summary>
     public static class ClientIpExtensions
     {
@@ -32,6 +33,24 @@ namespace AnointedAutomation.APIMiddleware.Security
                 throw new ArgumentNullException(nameof(services));
             }
             ClientIpHeaderSetting.Configure(headerName);
+            return services;
+        }
+
+        /// <summary>
+        /// Names the trusted proxy networks: X-Forwarded-For is read only when the socket peer is in these networks,
+        /// and then the right-most hop that is not a trusted proxy is used. Without this call (and without
+        /// <see cref="AddClientIpHeader"/>), X-Forwarded-For is ignored and the socket peer is the client.
+        /// </summary>
+        /// <param name="services">The services.</param>
+        /// <param name="cidrs">The trusted proxy networks, for example "10.0.0.0/8".</param>
+        /// <returns>The services.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="services"/> or <paramref name="cidrs"/> is null.</exception>
+        /// <exception cref="FormatException">Thrown when an entry is not an address or CIDR range.</exception>
+        public static IServiceCollection AddTrustedProxies(this IServiceCollection services, params string[] cidrs)
+        {
+            ArgumentNullException.ThrowIfNull(services);
+            ArgumentNullException.ThrowIfNull(cidrs);
+            TrustedProxySetting.Configure(cidrs);
             return services;
         }
     }

@@ -59,7 +59,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
-            string testIP = "192.168.1.50";
+            string testIP = "203.0.113.50";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             
             // Add IP to blacklist
@@ -87,7 +87,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
-            string testIP = "192.168.1.51";
+            string testIP = "203.0.113.51";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             
             // Ensure IP is not blocked
@@ -119,7 +119,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
-            string testIP = "192.168.1.52";
+            string testIP = "203.0.113.52";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/nonexistent-endpoint";
             
@@ -157,7 +157,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
-            string testIP = "192.168.1.56";
+            string testIP = "203.0.113.56";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/api/users/999"; // Existing endpoint but user not found
             
@@ -195,7 +195,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             
             var context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
-            string testIP = "192.168.1.57";
+            string testIP = "203.0.113.57";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/"; // Root path
             
@@ -231,7 +231,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
-            string testIP = "192.168.1.53";
+            string testIP = "203.0.113.53";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/unauthorized-endpoint";
             
@@ -269,7 +269,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
             
             var context = new DefaultHttpContext();
-            string testIP = "192.168.1.54";
+            string testIP = "203.0.113.54";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/forbidden-endpoint";
             
@@ -308,7 +308,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream(); // Need a writable stream
-            string testIP = "192.168.1.55";
+            string testIP = "203.0.113.55";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/test/.env";
 
@@ -373,7 +373,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
-            string testIP = "192.168.1.60";
+            string testIP = "203.0.113.60";
 
             // Ensure IP is not blocked
             if (IPBlacklist.GetBlockReason(testIP) != null)
@@ -410,7 +410,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             InvalidEndpointTrackerMiddleware middleware = new InvalidEndpointTrackerMiddleware(next, TrackerTestOptions.Create());
 
-            string testIP = "192.168.1.61";
+            string testIP = "203.0.113.61";
             string samePath = "/repeated-path";
 
             // Ensure IP is not blocked
@@ -451,7 +451,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
-            string testIP = "192.168.1.62";
+            string testIP = "203.0.113.62";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/valid-endpoint";
 
@@ -485,7 +485,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
-            string testIP = "192.168.1.63";
+            string testIP = "203.0.113.63";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/server-error";
 
@@ -519,7 +519,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
-            string testIP = "192.168.1.64";
+            string testIP = "203.0.113.64";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/.env.local"; // Another .env variant
 
@@ -555,7 +555,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
-            string testIP = "192.168.1.65";
+            string testIP = "203.0.113.65";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/.ENV"; // Uppercase
 
@@ -588,7 +588,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
-            string testIP = "192.168.1.66";
+            string testIP = "203.0.113.66";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             string longPath = "/" + new string('a', 5000);
             context.Request.Path = longPath;
@@ -620,7 +620,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = new System.IO.MemoryStream();
-            string testIP = "192.168.1.67";
+            string testIP = "203.0.113.67";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/test/@!#$%^&*()";
 
@@ -652,7 +652,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             System.IO.MemoryStream originalStream = new System.IO.MemoryStream();
             DefaultHttpContext context = new DefaultHttpContext();
             context.Response.Body = originalStream;
-            string testIP = "192.168.1.68";
+            string testIP = "203.0.113.68";
             context.Connection.RemoteIpAddress = IPAddress.Parse(testIP);
             context.Request.Path = "/test-restore";
 

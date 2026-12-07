@@ -57,10 +57,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var middleware = new IPBlacklistMiddleware(next);
             
             var context = new DefaultHttpContext();
-            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.168.1.20");
+            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.20");
             
             // Add IP to blacklist
-            IPBlacklist.AddBannedIP("192.168.1.20", "Test blocking for middleware test");
+            IPBlacklist.AddBannedIP("203.0.113.20", "Test blocking for middleware test");
             
             // Clear any existing logs
             IPBlacklistMiddleware.ClearLogs();
@@ -91,7 +91,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var middleware = new IPBlacklistMiddleware(next);
             
             var context = new DefaultHttpContext();
-            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("192.168.1.21");
+            context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("203.0.113.21");
             
             // IP should not be blacklisted due to test setup
             

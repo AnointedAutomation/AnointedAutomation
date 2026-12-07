@@ -30,7 +30,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_AddsIPToBlacklist()
         {
             // Arrange
-            string ip = "192.168.1.1";
+            string ip = "203.0.113.1";
             string reason = "Test reason";
             
             bool eventRaised = false;
@@ -58,7 +58,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_WhenIPAlreadyExists_DoesNotRaiseEvent()
         {
             // Arrange
-            string ip = "192.168.1.2";
+            string ip = "203.0.113.2";
             string reason1 = "Test reason 1";
             string reason2 = "Test reason 2";
             
@@ -85,7 +85,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void GetBlockReason_ForNonBlacklistedIP_ReturnsNull()
         {
             // Arrange
-            string ip = "192.168.1.100"; // Assuming this IP is not blacklisted
+            string ip = "203.0.113.100"; // Assuming this IP is not blacklisted
             
             // Act
             string? reason = IPBlacklist.GetBlockReason(ip);
@@ -98,7 +98,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void IsIPBlocked_ForNonBlacklistedIP_ReturnsFalse()
         {
             // Arrange
-            string ip = "192.168.1.101"; // Assuming this IP is not blacklisted
+            string ip = "203.0.113.101"; // Assuming this IP is not blacklisted
             
             // Act
             bool isBlocked = IPBlacklist.IsIPBlocked(ip);
@@ -111,10 +111,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_WithMultipleIPs_AllAreBlacklisted()
         {
             // Arrange
-            string ip1 = "192.168.1.11";
+            string ip1 = "203.0.113.11";
             string reason1 = "Test reason 1";
 
-            string ip2 = "192.168.1.12";
+            string ip2 = "203.0.113.12";
             string reason2 = "Test reason 2";
 
             // Act
@@ -166,7 +166,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_WithNullReason_AddsToBlacklist()
         {
             // Arrange
-            string ip = "192.168.1.200";
+            string ip = "203.0.113.200";
             string? reason = null;
 
             // Act
@@ -181,7 +181,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_WithEmptyStringReason_AddsToBlacklist()
         {
             // Arrange
-            string ip = "192.168.1.201";
+            string ip = "203.0.113.201";
             string reason = "";
 
             // Act
@@ -250,7 +250,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void IsIPBlocked_WhenIPIsBlocked_CallsAddLog()
         {
             // Arrange
-            string ip = "192.168.1.250";
+            string ip = "203.0.113.250";
             string reason = "Test logging";
             IPBlacklist.AddBannedIP(ip, reason);
 
@@ -287,7 +287,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_WithSpecialCharactersInReason_AddsToBlacklist()
         {
             // Arrange
-            string ip = "192.168.1.202";
+            string ip = "203.0.113.202";
             string reason = "Test with special chars: !@#$%^&*()_+-=[]{}|;':\",./<>?";
 
             // Act
@@ -302,7 +302,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         public void AddBannedIP_WithVeryLongReason_AddsToBlacklist()
         {
             // Arrange
-            string ip = "192.168.1.203";
+            string ip = "203.0.113.203";
             string reason = new string('A', 10000); // 10,000 character reason
 
             // Act

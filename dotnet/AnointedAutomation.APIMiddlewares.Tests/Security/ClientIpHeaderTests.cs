@@ -271,7 +271,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [InlineData("2001:db8::1", "2001:db8::1")]
         [InlineData("[2001:db8::1]", "2001:db8::1")]
         [InlineData("[2001:db8::1]:443", "2001:db8::1")]
-        [InlineData("fe80::1%5", "fe80::1")]
+        [InlineData("2001:db8::1%5", "2001:db8::1")]
         public void Resolver_NormalizesIpv6MappedIpv4BracketsPortsAndScope(string sent, string expected)
         {
             DefaultHttpContext context = Make(Edge, sent, null);
@@ -357,9 +357,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         [Fact]
-        public void ApiUtility_LoopbackHeaderValueStillMapsToTheUnknownAddress()
+        public void ApiUtility_LoopbackAddressStillMapsToTheUnknownAddress()
         {
-            DefaultHttpContext context = Make(Edge, "::1", null);
+            // Both the header and the peer claim loopback; a non-public address is never the client.
+            DefaultHttpContext context = Make("127.0.0.1", "::1", null);
             Assert.Equal("198.51.100.255", APIUtility.GetClientPublicIPAddress(context, Header));
         }
 
@@ -371,17 +372,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         [Fact]
-        public void ApiUtility_DefaultBehaviorIsUnchangedWhenNothingIsSet()
+        public void ApiUtility_WithoutAHeader_UsesThePeerAndOnlyTrustedForwarding()
         {
             Assert.Null(ClientIpHeaderSetting.Current);
+            TrustedProxySetting.Configure(new string[] { "89.222.0.0/16" });
             DefaultHttpContext withForwarded = Make(Edge, Client, "198.51.100.77, " + Edge);
-            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(withForwarded));
-            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(withForwarded, null));
-            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(NewActionContext(withForwarded)));
+            Assert.Equal("198.51.100.77", APIUtility.GetClientPublicIPAddress(withForwarded));
+            Assert.Equal("198.51.100.77", APIUtility.GetClientPublicIPAddress(withForwarded, null));
+            Assert.Equal("198.51.100.77", APIUtility.GetClientPublicIPAddress(NewActionContext(withForwarded)));
             DefaultHttpContext peerOnly = Make(Edge, Client, null);
             Assert.Equal(Edge, APIUtility.GetClientPublicIPAddress(peerOnly));
             DefaultHttpContext mapped = Make("::ffff:89.222.1.7", null, null);
-            Assert.Equal("::ffff:89.222.1.7", APIUtility.GetClientPublicIPAddress(mapped));
+            Assert.Equal(Edge, APIUtility.GetClientPublicIPAddress(mapped));
         }
 
         [Fact]

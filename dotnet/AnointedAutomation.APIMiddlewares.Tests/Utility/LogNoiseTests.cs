@@ -104,7 +104,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             {
                 DefaultHttpContext context = new DefaultHttpContext();
                 context.Request.Path = path;
-                context.Request.Headers["X-Forwarded-For"] = "::1";
+                context.Connection.RemoteIpAddress = System.Net.IPAddress.Parse("::1");
 
                 APIUtility.GetClientPublicIPAddress(context);
 

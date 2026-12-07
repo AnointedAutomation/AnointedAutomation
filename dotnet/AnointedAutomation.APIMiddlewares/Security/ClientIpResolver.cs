@@ -23,6 +23,13 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>Gets Cloudflare's edge ranges as shipped with the package, the only peers whose CF-Connecting-IP is used by default.</summary>
         public static IpNetworkList CloudflareEdge { get; } = IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(IpProviderPresets.Cloudflare));
 
+        /// <summary>The addresses that are never a public client: unspecified, loopback, private and link-local, IPv4 and IPv6.</summary>
+        private static readonly IpNetworkList NonPublicNetworks = IpNetworkList.Parse(new[]
+        {
+            "0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+            "::", "::1", "fc00::/7", "fe80::/10"
+        });
+
         /// <summary>
         /// Resolves the client IP. The direct peer is the answer unless it is a trusted proxy; then
         /// CF-Connecting-IP (when enabled and the peer is a Cloudflare edge, see <see cref="CloudflareEdge"/>) or the
@@ -135,7 +142,12 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             else if (TryParseSingleAddress(raw, out IPAddress? parsed))
             {
-                return Normalize(parsed);
+                if (!IsNonPublic(parsed))
+                {
+                    return Normalize(parsed);
+                }
+                // A loopback or private address is never the visitor: a spoofing probe (or a broken edge) sent it.
+                problem = "claims a loopback or private address ('" + raw + "')";
             }
             else
             {
@@ -153,6 +165,16 @@ namespace AnointedAutomation.APIMiddleware.Security
                 );
             }
             return peer;
+        }
+
+        /// <summary>
+        /// Whether the address is loopback, private, link-local or unspecified, so it is never a public client.
+        /// </summary>
+        /// <param name="address">The address.</param>
+        /// <returns>True when the normalized address is in a non-public network.</returns>
+        public static bool IsNonPublic(IPAddress address)
+        {
+            return NonPublicNetworks.Contains(Normalize(address));
         }
 
         /// <summary>

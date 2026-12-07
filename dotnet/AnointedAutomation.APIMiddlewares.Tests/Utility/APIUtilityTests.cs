@@ -2,7 +2,9 @@
 
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
+using System;
 using Xunit;
+using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -18,15 +20,26 @@ using Microsoft.AspNetCore.Routing;
 namespace AnointedAutomation.APIMiddlewares.Tests.Utility
 {
     [Collection("Sequential")]
-    public class APIUtilityTests
+    public class APIUtilityTests : IDisposable
     {
+        public APIUtilityTests()
+        {
+            TrustedProxySetting.Reset();
+        }
+
+        public void Dispose()
+        {
+            TrustedProxySetting.Reset();
+        }
         [Fact]
         public void GetClientPublicIPAddress_FromHttpContext_WithXForwardedFor_ReturnsCorrectIP()
         {
             // Arrange
             var httpContext = new DefaultHttpContext();
             string expectedIP = "203.0.113.1";
-            
+
+            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.200");
             httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
             
             // Act
@@ -72,7 +85,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             // Arrange
             var httpContext = new DefaultHttpContext();
             string expectedIP = "203.0.113.2";
-            
+
+            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24" });
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.201");
             httpContext.Request.Headers["X-Forwarded-For"] = expectedIP;
             
             var actionContext = new ActionContext(
@@ -224,7 +239,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
         }
 
         [Fact]
-        public void GetClientPublicIPAddress_FromHttpContext_WithWhitespaceXForwardedFor_ReturnsWhitespace()
+        public void GetClientPublicIPAddress_FromHttpContext_WithWhitespaceXForwardedFor_ReturnsDefaultIP()
         {
             // Arrange
             var httpContext = new DefaultHttpContext();
@@ -235,7 +250,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
-            Assert.Equal("   ", resultIP);
+            Assert.Equal("198.51.100.255", resultIP);
         }
 
         [Fact]
@@ -245,6 +260,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             var httpContext = new DefaultHttpContext();
             string firstIP = "203.0.113.10";
 
+            // The peer and the two later hops are the trusted proxies, so the first (client) hop is the answer.
+            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24", "203.0.113.11/32", "203.0.113.12/32" });
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.200");
             httpContext.Request.Headers["X-Forwarded-For"] = new StringValues(new[] { firstIP, "203.0.113.11", "203.0.113.12" });
 
             // Act
@@ -261,6 +279,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             var httpContext = new DefaultHttpContext();
             string firstIP = "203.0.113.20";
 
+            // The peer and the later hop are the trusted proxies, so the first (client) hop is the answer.
+            TrustedProxySetting.Configure(new string[] { "198.51.100.0/24", "203.0.113.21/32" });
+            httpContext.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.201");
             httpContext.Request.Headers["X-Forwarded-For"] = new StringValues(new[] { firstIP, "203.0.113.21" });
 
             var actionContext = new ActionContext(
@@ -343,8 +364,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             string resultIP = APIUtility.GetClientPublicIPAddress(httpContext);
 
             // Assert
-            // Note: Implementation doesn't specifically check for 127.0.0.1, only ::1
-            Assert.Equal("127.0.0.1", resultIP);
+            // Loopback is not a public client, so the unknown address is returned.
+            Assert.Equal("198.51.100.255", resultIP);
         }
 
         [Fact]
