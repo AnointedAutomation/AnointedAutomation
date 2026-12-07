@@ -11,37 +11,46 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class ComplianceModelTests
     {
-        [Fact]
         /// <summary>
-        /// Verifies that value 0 of ControlStatus is Unknown.
+        /// A control's status falls back to its zero value whenever a caller forgets to set one, and here that value is
+        /// asserted to be the named Unknown member. Because the project reserves zero for "not determined", an unset
+        /// control is treated as undecided and stopped by validation instead of quietly being counted as a pass in the
+        /// report an auditor reads.
         /// </summary>
+        [Fact]
         public void ControlStatus_ValueZero_IsUnknown()
         {
             Assert.Equal("Unknown", Enum.GetName(typeof(ControlStatus), 0));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that value 0 of FindingSeverity is Unknown.
+        /// A finding's severity also falls back to its zero value when unfilled, and this asserts that zero is the named
+        /// Unknown member rather than a real level. If zero were a genuine severity such as Low, a finding nobody had
+        /// triaged would be printed as a minor note and a serious flaw would be dismissed as trivial.
         /// </summary>
+        [Fact]
         public void FindingSeverity_ValueZero_IsUnknown()
         {
             Assert.Equal("Unknown", Enum.GetName(typeof(FindingSeverity), 0));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that value 0 of ComplianceFramework is Unknown.
+        /// The same zero-value rule is checked for the framework a run is audited against, which must read Unknown when
+        /// set to zero. Otherwise an unfinished run would silently be filed under a real standard such as SOC 2 and look
+        /// like a compliance statement about a framework nobody actually assessed.
         /// </summary>
+        [Fact]
         public void ComplianceFramework_ValueZero_IsUnknown()
         {
             Assert.Equal("Unknown", Enum.GetName(typeof(ComplianceFramework), 0));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a pass with findings is rejected.
+        /// A control marked as passing while still carrying a finding is submitted for validation, and the call is
+        /// expected to fail with a message naming the control and both contradictory facts. This catches the worst kind
+        /// of reporting bug: a known defect shipped to an auditor under the label "passing".
         /// </summary>
+        [Fact]
         public void ControlValidate_PassWithFindings_Throws()
         {
             ControlResult control = new ControlResult
@@ -56,10 +65,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Control CC6.1 is Pass but has findings.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a pass with a human evidence checklist is rejected.
+        /// A control marked as passing but still listing human evidence that has not been collected is submitted, and
+        /// validation must refuse it with a message saying the control needs that evidence. Without this, work that no
+        /// person has yet verified would be reported as done, and the gap would only surface during an audit.
         /// </summary>
+        [Fact]
         public void ControlValidate_PassWithHumanEvidence_Throws()
         {
             ControlResult control = new ControlResult
@@ -74,10 +85,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Control CC6.1 is Pass but needs human evidence.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that NeedsHumanEvidence without a checklist is rejected.
+        /// A control is marked as needing human evidence but given no checklist, and validation is expected to report
+        /// that the checklist is missing. An empty checklist leaves no instruction for whoever must gather the proof, so
+        /// the requirement would sit unfinished with no record of what was even asked for.
         /// </summary>
+        [Fact]
         public void ControlValidate_NeedsHumanEvidenceWithoutChecklist_Throws()
         {
             ControlResult control = new ControlResult
@@ -91,10 +104,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Control CC6.1 needs human evidence but has no checklist.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a control with an unknown status is rejected.
+        /// A control left at the default Unknown status is submitted, and validation is asserted to fail with a message
+        /// saying the control has no status. This stops a half-filled control from appearing in the finished report
+        /// where a reader would find a row with no verdict at all and no way to tell whether it passed.
         /// </summary>
+        [Fact]
         public void ControlValidate_UnknownStatus_Throws()
         {
             ControlResult control = new ControlResult
@@ -108,10 +123,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Control CC6.1 has no status.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a control without an id is rejected before anything else.
+        /// A control whose identifier is only blank spaces is submitted together with a finding, so it fails two rules
+        /// at once, and the expected error is the missing identifier. This proves the identity check runs first: a
+        /// nameless control cannot be traced back to a requirement, so nothing else about it is worth reporting yet.
         /// </summary>
+        [Fact]
         public void ControlValidate_NoId_Throws()
         {
             ControlResult control = new ControlResult
@@ -126,10 +143,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("A control has no id.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a clean pass validates.
+        /// The simplest legitimate outcome — a named control that passed and has nothing else attached — is validated
+        /// and must not throw. This guards the opposite failure from the other cases: validation so strict that it
+        /// blocks an honest clearest-case result and makes the tool unusable for its main purpose.
         /// </summary>
+        [Fact]
         public void ControlValidate_CleanPass_DoesNotThrow()
         {
             ControlResult control = new ControlResult
@@ -141,10 +160,12 @@ namespace AnointedAutomation.Compliance.Tests
             control.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a fail with a finding validates.
+        /// A failing control that carries a critical finding is validated and must be accepted. Failure is a normal,
+        /// expected result, so this confirms the rules do not reject the very evidence the product exists to record,
+        /// which would push teams back to reporting problems informally.
         /// </summary>
+        [Fact]
         public void ControlValidate_FailWithFinding_DoesNotThrow()
         {
             ControlResult control = new ControlResult
@@ -157,10 +178,12 @@ namespace AnointedAutomation.Compliance.Tests
             control.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that NeedsHumanEvidence with a checklist validates.
+        /// A control correctly marked as needing human evidence, with a checklist of what to collect, is validated and
+        /// must pass. This confirms the manual-review path works end to end, so teams relying on human sign-off are not
+        /// forced to mislabel their work just to produce a file.
         /// </summary>
+        [Fact]
         public void ControlValidate_NeedsHumanEvidenceWithChecklist_DoesNotThrow()
         {
             ControlResult control = new ControlResult
@@ -173,10 +196,12 @@ namespace AnointedAutomation.Compliance.Tests
             control.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a run without a framework is rejected.
+        /// An otherwise complete run is given the empty Unknown framework and validated, and the error must say the run
+        /// has no framework. A report that never states which standard it covers is unreadable as an audit record, and
+        /// the failure also stops anyone from later assuming it meant whichever standard suits them.
         /// </summary>
+        [Fact]
         public void RunValidate_UnknownFramework_Throws()
         {
             ComplianceRun run = ValidRun();
@@ -187,10 +212,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("The run has no framework.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a run that finishes before it starts is rejected.
+        /// A valid run has its timestamps swapped so it finishes an hour before it began, and validation is expected to
+        /// reject it as finishing before it starts. An impossible time window means the record cannot be trusted to say
+        /// when the checks were actually performed, which is precisely the fact an auditor relies on.
         /// </summary>
+        [Fact]
         public void RunValidate_FinishesBeforeStart_Throws()
         {
             ComplianceRun run = ValidRun();
@@ -202,10 +229,13 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("The run finishes before it starts.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a run validates its controls and reports the bad control's message.
+        /// A control that contradicts itself is added to a run whose own fields are all fine, and validating the run
+        /// must fail with the offending control's own message rather than a generic one. This shows that run-level
+        /// checks descend into every control, so no bad entry can ride into the final report merely because the header
+        /// fields looked correct.
         /// </summary>
+        [Fact]
         public void RunValidate_BadControl_ThrowsControlMessage()
         {
             ComplianceRun run = ValidRun();
@@ -221,10 +251,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Control A1.2 is Pass but has findings.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that CountWithStatus counts each status exactly.
+        /// Four controls covering passed, failed and awaiting-human-evidence outcomes are tallied by status, and each
+        /// count must be exact, including zero for a status no control uses. These numbers become the summary totals a
+        /// reader trusts at a glance; a miscount would misstate how much of the audit actually passed.
         /// </summary>
+        [Fact]
         public void CountWithStatus_CountsEachStatus()
         {
             ComplianceRun run = ValidRun();
