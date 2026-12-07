@@ -19,8 +19,8 @@ namespace AnointedAutomation.Compliance.Tests
         /// </summary>
         public void ToSarif_NullRun_Throws()
         {
-            dynamic? noRun = null;
-            Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(noRun));
+            // The null is intentional: it exercises the ArgumentNullException guard.
+            Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(null!));
         }
 
         [Fact]
@@ -162,9 +162,9 @@ namespace AnointedAutomation.Compliance.Tests
 
         [Fact]
         /// <summary>
-        /// Verifies that a finding with no rule id stops the export, naming the control that owns it.
+        /// Verifies that the run validation rejects a finding with no rule id before anything is written.
         /// </summary>
-        public void ToSarif_EmptyRuleId_ThrowsNamingTheControl()
+        public void ToSarif_EmptyRuleId_IsRejectedByValidation()
         {
             ComplianceRun run = new ComplianceRun
             {
@@ -254,6 +254,37 @@ namespace AnointedAutomation.Compliance.Tests
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
 
             Assert.Equal("Finding rule-unknown has no severity.", exception.Message);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a severity outside the enum stops the export, naming the rule that produced the finding.
+        /// </summary>
+        public void ToSarif_UndefinedSeverity_ThrowsNamingTheRule()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-8",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-undefined", Message = "Unrated.", line = 0, severity = (FindingSeverity)9 }
+                }
+            });
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
+
+            Assert.Equal("Finding rule-undefined has an undefined severity 9.", exception.Message);
         }
 
         [Fact]

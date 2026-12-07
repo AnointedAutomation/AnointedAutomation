@@ -9,7 +9,8 @@ namespace AnointedAutomation.Compliance
 {
     /// <summary>
     /// Writes a <see cref="ComplianceRun"/> as a SARIF 2.1.0 log, so its findings can be uploaded to code scanning.
-    /// The driver version is omitted when the run carries none, and a finding with no rule id is refused.
+    /// The driver version is omitted when the run carries none, and a finding with no rule id or an undefined severity
+    /// is refused by the validation that runs before anything is written.
     /// </summary>
     public static class SarifExport
     {
@@ -34,7 +35,11 @@ namespace AnointedAutomation.Compliance
         /// <param name="run">The run to write.</param>
         /// <returns>The SARIF 2.1.0 log as indented JSON.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The run is not consistent, or a finding has no rule id.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The run is not consistent, or a finding has no rule id, or a finding carries a severity that
+        /// <see cref="FindingSeverity"/> does not define (all reported by the run validation before anything is
+        /// written; <see cref="MapLevel"/> keeps a guard for the last that validation makes unreachable).
+        /// </exception>
         public static string ToSarif(ComplianceRun run)
         {
             if (run == null)
@@ -52,11 +57,6 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (Finding finding in control.Findings)
                 {
-                    if (string.IsNullOrEmpty(finding.RuleId))
-                    {
-                        throw new InvalidOperationException($"Control {control.ControlId} has a finding with no rule id.");
-                    }
-
                     if (seenRuleIds.Add(finding.RuleId))
                     {
                         rules.Add(new JObject
@@ -119,7 +119,7 @@ namespace AnointedAutomation.Compliance
             JObject result = new JObject
             {
                 ["ruleId"] = finding.RuleId,
-                ["level"] = MapLevel(finding.severity),
+                ["level"] = MapLevel(finding.severity, finding.RuleId),
                 ["message"] = new JObject
                 {
                     ["text"] = finding.Message
@@ -165,8 +165,10 @@ namespace AnointedAutomation.Compliance
         /// Maps a severity to the SARIF level.
         /// </summary>
         /// <param name="severity">The severity to map.</param>
+        /// <param name="ruleId">The id of the rule that produced the finding.</param>
         /// <returns>The SARIF level.</returns>
-        private static string MapLevel(FindingSeverity severity)
+        /// <exception cref="InvalidOperationException">The severity is not defined by <see cref="FindingSeverity"/>.</exception>
+        private static string MapLevel(FindingSeverity severity, string ruleId)
         {
             switch (severity)
             {
@@ -178,7 +180,7 @@ namespace AnointedAutomation.Compliance
                 case FindingSeverity.Low:
                     return "note";
                 default:
-                    return "none";
+                    throw new InvalidOperationException($"Finding {ruleId} has an undefined severity {severity}.");
             }
         }
 
