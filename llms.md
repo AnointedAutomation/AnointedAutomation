@@ -231,6 +231,31 @@ GarbageCollection gc = new GarbageCollection();
 gc.PerformGarbageCollection(null);
 ```
 
+### AnointedAutomation.Compliance 1.0.0
+
+Typed results for an open-source compliance readiness audit: a run, its control results, findings and evidence, serialized to JSON. Readiness only, not a certification.
+
+- Depends on: NuGet Newtonsoft.Json 13.0.4 (through AnointedAutomation.Objects); AnointedAutomation AnointedAutomation.Objects
+- Namespaces: `AnointedAutomation.Compliance`
+- Key types: `ControlStatus`, `FindingSeverity`, `ComplianceFramework`, `Finding`, `EvidenceItem`, `ControlResult`, `ComplianceRun`, `ComplianceJson`
+- Notes: `ComplianceJson.Serialize` and `Deserialize` validate the run first and write enums as their names. `ComplianceRun.Disclaimer` defaults to `DisclaimerText`; `CountWithStatus` tallies the controls; `Validate` rejects a run with no framework or a finish before its start, and a control with no id, no status, a pass carrying findings or a human evidence checklist, or `NeedsHumanEvidence` with an empty checklist.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Compliance (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Compliance
+```
+
+```csharp
+using System;
+using AnointedAutomation.Compliance;
+
+ComplianceRun run = new ComplianceRun { Id = "run-1", framework = ComplianceFramework.Soc2, RootPath = "/repo", ToolVersion = "1.0.0" };
+run.startedAt = DateTimeOffset.UtcNow;
+run.finishedAt = DateTimeOffset.UtcNow;
+run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical access", status = ControlStatus.Pass });
+string json = ComplianceJson.Serialize(run);
+```
+
 ### AnointedAutomation.Voice 0.2.2
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked, e.g. Railway). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.

@@ -401,6 +401,35 @@
       "notes": "Used by APIMiddlewares EndpointAccessMiddleware for idle time cleanup."
     },
     {
+      "id": "AnointedAutomation.Compliance",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR): runs, control results, findings and evidence, serialized to JSON. Readiness only, not a certification.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Compliance",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Compliance",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/README.md",
+      "dependencies": {
+        "nuget": [
+          "Newtonsoft.Json 13.0.4"
+        ],
+        "anointed": ["AnointedAutomation.Objects"]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Compliance"
+      ],
+      "keyTypes": [
+        "ControlStatus",
+        "FindingSeverity",
+        "ComplianceFramework",
+        "Finding",
+        "EvidenceItem",
+        "ControlResult",
+        "ComplianceRun",
+        "ComplianceJson"
+      ],
+      "notes": "ComplianceJson.Serialize and Deserialize validate the run first and write enums as their names. ComplianceRun.Disclaimer defaults to DisclaimerText; CountWithStatus tallies the controls; Validate rejects a run with no framework or a finish before its start, and a control with no id, no status, a pass carrying findings or a human evidence checklist, or NeedsHumanEvidence with an empty checklist. Readiness only, not a certification."
+    },
+    {
       "id": "AnointedAutomation.Voice",
       "version": "0.2.2",
       "targetFramework": "net10.0",
