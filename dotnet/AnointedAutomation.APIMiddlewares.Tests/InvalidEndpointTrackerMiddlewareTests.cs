@@ -45,6 +45,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.NotNull(middleware);
         }
 
+        /// <summary>
+        /// A request from an address that is already banned is answered with 403 and the rest of the pipeline is not
+        /// called. Once an address has earned a ban, letting its requests reach application code would mean the ban
+        /// only decorated the response while the work it was meant to stop still happened.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithBlockedIP_Returns403()
         {
@@ -73,6 +78,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.False(nextCalled, "Next delegate should not be called for blocked IP");
         }
 
+        /// <summary>
+        /// A request from an address with no ban on record passes through to the next stage of the pipeline. This is
+        /// the normal case for every visitor, so an error here would block all legitimate traffic the moment the
+        /// tracker was enabled rather than only the traffic that deserves it.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithNonBlockedIP_CallsNext()
         {
@@ -104,6 +114,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.True(nextCalled, "Next delegate should be called for non-blocked IP");
         }
 
+        /// <summary>
+        /// A 404 produced with no response content, which is how a genuinely missing route answers, adds an entry to
+        /// the log of failed attempts. That log is what eventually bans a scanner, so if this did not count, an
+        /// attacker probing nonexistent paths could knock on thousands of doors without ever accumulating a ban.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithNonExistentEndpoint_RecordsFailedAttempt()
         {
@@ -142,6 +157,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.True(newLogCount > initialLogCount, "A log entry should be added for the failed attempt on non-existent endpoint");
         }
 
+        /// <summary>
+        /// A 404 that carries a JSON error body, which is how an existing endpoint reports a missing record, adds no
+        /// failed attempt. Counting it would mean ordinary visitors asking for an item that no longer exists slowly
+        /// ban themselves, and the operator would lose paying customers for behaving exactly as intended.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithExistingEndpointReturning404_DoesNotRecordFailedAttempt()
         {
@@ -180,6 +200,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Equal(initialLogCount, newLogCount);
         }
 
+        /// <summary>
+        /// A 404 on the site root records no failed attempt. The root is requested by browsers, link checkers, and
+        /// users who mistyped a domain, so treating it as probing would ban a large share of harmless traffic and
+        /// inflate the ban list until the protection became an outage.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithRootPath404_DoesNotRecordFailedAttempt()
         {
@@ -218,6 +243,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Equal(initialLogCount, newLogCount);
         }
 
+        /// <summary>
+        /// A 401 response is recorded as a failed attempt and the resulting log entry says the request was
+        /// unauthorized. Repeated unauthorized requests are exactly the signature of credential guessing, so this is
+        /// one of the two signals that must reliably accumulate toward a ban.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_With401Response_RecordsFailedAttempt()
         {
@@ -256,6 +286,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Contains("unauthorized", lastLog.Message?.ToLower());
         }
 
+        /// <summary>
+        /// A 403 response is recorded as a failed attempt and the log entry names it as forbidden. An address kept
+        /// hitting doors it is not allowed to open is probing for a way in, so missing this count would let a
+        /// determined attacker stay just under the ban threshold indefinitely.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_With403Response_RecordsFailedAttempt()
         {
@@ -294,6 +329,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Contains("forbidden", lastLog.Message?.ToLower());
         }
 
+        /// <summary>
+        /// A single request for a missing /.env file bans the caller immediately, and the stored reason mentions the
+        /// .env path. Nobody reaches that URL by accident; it is a search for leaked secrets, so the address is cut
+        /// off on first contact rather than after a series of warnings that a scanner would happily use up.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithEnvEndpoint_BansIP()
         {
@@ -360,6 +400,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Null(ex);
         }
 
+        /// <summary>
+        /// Ten separate requests to paths that do not exist ban the caller, with the reason describing repeated
+        /// unauthorized attempts. This is the escalation the whole feature exists for: a client walking a list of
+        /// invented URLs is stopped automatically instead of being served forever, and the threshold is proven at the
+        /// documented number of attempts rather than somewhere near it.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithMultipleFailedAttempts_EventuallyBansIP()
         {
@@ -398,6 +444,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Contains("repeated unauthorized attempts", blockReason.ToLower());
         }
 
+        /// <summary>
+        /// Five requests to the same missing path produce at least five failure log entries, so repeats on one URL
+        /// are not collapsed into a single attempt. A scanner that retries a single endpoint — very common — would
+        /// otherwise never reach the ban threshold and could probe one address all day without consequence.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithSamePathMultipleTimes_CountsAllAttempts()
         {
@@ -437,6 +488,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.True(logs.Count >= 5, "Should have at least 5 log entries for failed attempts");
         }
 
+        /// <summary>
+        /// A normal successful response produces no failure log entry whatsoever. Success has to be silent, because
+        /// any attempt accumulated here would be held against well-behaved visitors and, over a busy day, would ban
+        /// the site's best customers first.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithValidEndpoint_DoesNotRecordAttempt()
         {
@@ -471,6 +527,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Empty(logs);
         }
 
+        /// <summary>
+        /// A server error response records no failed attempt. When the operator's own code is failing, every visitor
+        /// sees the same 500, so counting those would ban the entire audience during an outage — punishing customers
+        /// for a fault that was never theirs and making a bad incident far worse.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_With500Error_DoesNotRecordAttempt()
         {
@@ -505,6 +566,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Empty(logs);
         }
 
+        /// <summary>
+        /// A request for /.env.local is not banned straight away, because only a path ending exactly in .env triggers
+        /// the immediate ban. This pins the deliberately narrow match: widening it would block legitimate files whose
+        /// names merely start the same way, while also documenting that this variant only accumulates as an ordinary
+        /// failed attempt.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithDifferentEnvPaths_BansIP()
         {
@@ -541,6 +608,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Null(blockReason);
         }
 
+        /// <summary>
+        /// A request for /.ENV in capitals is not banned immediately, because the secret-file match is case sensitive.
+        /// Windows and some servers treat those paths as the same file, so this test records the exact behaviour
+        /// rather than implying coverage: the request still counts as a failed attempt, but this shortcut does not
+        /// fire for it.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithEnvEndpointDifferentCase_DoesNotBan()
         {
@@ -574,6 +647,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Null(blockReason); // .ENV is different from .env
         }
 
+        /// <summary>
+        /// A request whose path is five thousand characters long is processed without an exception. Long paths are a
+        /// cheap way to try to break request handling, and a middleware that threw here would answer with its own
+        /// server error on every attempt, turning a probing nuisance into a self-inflicted outage.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithVeryLongPath_HandlesCorrectly()
         {
@@ -606,6 +684,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Null(ex);
         }
 
+        /// <summary>
+        /// A path built from punctuation and symbols is processed without an exception. Attackers deliberately send
+        /// malformed URLs to trip naive parsing, so a crash here would hand them a way to flood the logs and take the
+        /// protection offline instead of being tracked by it.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithSpecialCharactersInPath_HandlesCorrectly()
         {
@@ -637,6 +720,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Null(ex);
         }
 
+        /// <summary>
+        /// After the middleware finishes, the response body is the same stream the application supplied rather than a
+        /// wrapper the middleware left behind. Inspecting a response means temporarily swapping that stream, and if
+        /// it were not put back, later writes would go to a buffer nobody reads — visitors would get truncated or
+        /// empty pages while the server reported success.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_ResponseBodyIsRestoredAfterExecution()
         {
