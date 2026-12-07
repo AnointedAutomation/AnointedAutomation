@@ -263,6 +263,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Null(ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header));
         }
 
+        /// <summary>
+        /// One header value written many legal ways — with a port, with surrounding spaces, as an IPv4 address wrapped
+        /// in IPv6 form, inside square brackets, as plain IPv6, and with an interface scope suffix — always resolves
+        /// to the same address, both as text and as a parsed address. Every representation names the same visitor, so
+        /// if any variant produced a different value an attacker could step around an existing ban by reformatting
+        /// their address, and a scope suffix could silently break the match.
+        /// </summary>
         [Theory]
         [InlineData("71.236.11.10:443", "71.236.11.10")]
         [InlineData(" 71.236.11.10 ", "71.236.11.10")]
@@ -356,6 +363,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal(expected, APIUtility.GetClientPublicIPAddress(context, Header));
         }
 
+        /// <summary>
+        /// When both the connection and the registered header claim a loopback address, the utility reports the
+        /// unknown-address placeholder rather than loopback. Loopback means "this machine", not a visitor, so treating
+        /// it as a client would let local traffic be counted and banned, cutting off the site's own health checks.
+        /// </summary>
         [Fact]
         public void ApiUtility_LoopbackAddressStillMapsToTheUnknownAddress()
         {
@@ -371,6 +383,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal("198.51.100.255", APIUtility.GetClientPublicIPAddress(context, Header));
         }
 
+        /// <summary>
+        /// With no header registered and a trusted proxy range configured, the visitor is taken from the forwarded-for
+        /// chain only past that trusted hop, all three public entry points agree on the same answer, an address that
+        /// arrives only as the peer is reported as itself, and an IPv4 address wrapped in IPv6 form is reduced to the
+        /// plain form of the same address. If the wrapping were not normalized the same visitor would appear under two
+        /// different keys, so bans and rate limits could be evaded simply by connecting over a different stack.
+        /// </summary>
         [Fact]
         public void ApiUtility_WithoutAHeader_UsesThePeerAndOnlyTrustedForwarding()
         {
