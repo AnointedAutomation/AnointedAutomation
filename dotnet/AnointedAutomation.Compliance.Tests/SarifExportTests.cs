@@ -345,6 +345,107 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A rooted path with no drive sits outside the repo root, so it is reported as a file URI instead of throwing
+        /// <see cref="UriFormatException"/> out of the whole run. <c>new Uri("/other/x.cs")</c> refuses a forward-slashed
+        /// drive-less rooted path on Windows, which would take every other finding down with it.
+        /// </summary>
+        [Fact]
+        public void ToSarif_DriveLessRootedPathOutsideRoot_IsFileUri()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-6",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\other\x.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("file:///other/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// A UNC path outside the root is reported as a file URI with the server as the authority, rather than throwing
+        /// <see cref="UriFormatException"/> out of the whole run. <c>new Uri("//server/share/x.cs")</c> has no scheme for
+        /// <see cref="Uri"/> to read on Windows, so a single such finding would end the export.
+        /// </summary>
+        [Fact]
+        public void ToSarif_UncPathOutsideRoot_IsFileUri()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-6",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\\server\share\x.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("file://server/share/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// The hand-built absolute file URI still percent-encodes a space and a hash in each segment, so a real path
+        /// outside the root stays a single valid reference instead of being split at the hash or left with a raw space.
+        /// </summary>
+        [Fact]
+        public void ToSarif_DriveLessRootedPathWithSpaceAndHash_IsPercentEncoded()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-6",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"\logs\My Run#1\x.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("file:///logs/My%20Run%231/x.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
         /// A finding in a file whose name contains a space is reported with the space percent-encoded. SARIF requires
         /// artifactLocation.uri to be a valid URI reference, and a raw space is not one, so an upload with the space
         /// left bare could be rejected or pin the finding to a file nobody can find.

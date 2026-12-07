@@ -209,7 +209,7 @@ namespace AnointedAutomation.Compliance
             if (IsAbsoluteOrDrivePath(normalized))
             {
                 // An absolute path has no meaningful relative form; emit it as a file URI so the uri stays a valid reference.
-                return new Uri(normalized).AbsoluteUri;
+                return AbsoluteFileUri(normalized);
             }
 
             return EncodeSegments(normalized);
@@ -218,6 +218,8 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Percent-encodes each forward-slash separated segment of a relative path, so the result is a valid URI reference.
         /// </summary>
+        /// <param name="relativePath">A forward-slash separated path whose segments are to be escaped.</param>
+        /// <returns>The path with each segment percent-encoded, joined by <c>/</c>.</returns>
         private static string EncodeSegments(string relativePath)
         {
             string[] segments = relativePath.Split('/');
@@ -229,8 +231,44 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Builds a <c>file://</c> URI for an absolute path by percent-encoding each segment itself, rather than
+        /// handing the path to <see cref="Uri"/>. A forward-slashed drive-less rooted path (<c>/x</c>) or UNC path
+        /// (<c>//server/share/x</c>) is a valid absolute path that <see cref="Uri"/> refuses to parse on Windows,
+        /// which would throw an undocumented <see cref="UriFormatException"/> out of the whole export; building the
+        /// URI by hand gives the same result on every platform and never throws.
+        /// </summary>
+        /// <param name="normalizedPath">An absolute path that already uses <c>/</c> as its separator.</param>
+        /// <returns>A <c>file://</c> URI whose path segments are percent-encoded.</returns>
+        private static string AbsoluteFileUri(string normalizedPath)
+        {
+            if (normalizedPath.StartsWith("//", StringComparison.Ordinal))
+            {
+                string rest = normalizedPath.Substring(2);
+                int slash = rest.IndexOf('/');
+                if (slash < 0)
+                {
+                    return "file://" + rest;
+                }
+                string authority = rest.Substring(0, slash);
+                string path = rest.Substring(slash + 1);
+                return "file://" + authority + "/" + EncodeSegments(path);
+            }
+
+            if (normalizedPath.Length >= 3 && char.IsLetter(normalizedPath[0]) && normalizedPath[1] == ':' && normalizedPath[2] == '/')
+            {
+                string drive = normalizedPath.Substring(0, 2);
+                string path = normalizedPath.Substring(3);
+                return "file:///" + drive + "/" + EncodeSegments(path);
+            }
+
+            return "file://" + EncodeSegments(normalizedPath);
+        }
+
+        /// <summary>
         /// True when the path is rooted on this platform or carries a Windows drive letter (which is not rooted on Linux).
         /// </summary>
+        /// <param name="normalizedPath">A path that already uses <c>/</c> as its separator.</param>
+        /// <returns><c>true</c> when the path is absolute or carries a drive letter; otherwise <c>false</c>.</returns>
         private static bool IsAbsoluteOrDrivePath(string normalizedPath)
         {
             if (Path.IsPathRooted(normalizedPath))
