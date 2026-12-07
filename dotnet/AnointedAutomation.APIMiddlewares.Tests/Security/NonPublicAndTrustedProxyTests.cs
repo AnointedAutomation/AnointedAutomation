@@ -72,8 +72,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
 
         /// <summary>
         /// Registering trusted proxies with a missing service collection or a missing network list is rejected with an
-        /// argument error, and the process-wide setting is left untouched. Bad wiring is normally a start-up mistake,
-        /// so failing immediately tells the operator instead of silently trusting nobody — or worse, throwing on the
+        /// argument error, and the process-wide setting is left untouched. Bad wiring is normally a start-up mistake.
+        /// so failing immediately tells the operator instead of silently trusting nobody, or worse, throwing on the
         /// first request once the site is already serving visitors.
         /// </summary>
         [Fact]
@@ -127,7 +127,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         /// <summary>
-        /// A missing list, an unparseable network, and a subnet written without its prefix length are all rejected,
+        /// A missing list, an unparseable network, and a subnet written without its prefix length are all rejected.
         /// and the previously valid trusted-proxy setting survives intact. A half-applied configuration would be the
         /// dangerous outcome: the site would quietly trust the wrong proxies, so any caller could pick its own client
         /// address and evade every ban and rate limit the package enforces.

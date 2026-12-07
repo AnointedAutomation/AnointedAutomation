@@ -331,7 +331,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         /// <summary>
         /// A reason containing quotes, brackets, and punctuation is stored and read back exactly as supplied, and the
         /// address is blocked. Ban reasons commonly quote the hostile request, such as a path or user agent full of
-        /// symbols, so mangling the text would damage the audit trail precisely for the most interesting attacks —
+        /// symbols, so mangling the text would damage the audit trail precisely for the most interesting attacks.
         /// and a parser that choked on it could drop the ban altogether.
         /// </summary>
         [Fact]

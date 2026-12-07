@@ -67,7 +67,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         /// Every shape of address that cannot belong to an outside visitor is classified as non-public: IPv4 and IPv6
         /// loopback, the RFC 1918 private ranges, link-local, an IPv4 address wrapped in IPv6 form, and the all-zeros
         /// unspecified address. Nothing in this suite stops a forged header from naming one of these, so if any were
-        /// treated as public the firewall would ban a machine inside the operator's own network or the proxy itself,
+        /// treated as public the firewall would ban a machine inside the operator's own network or the proxy itself.
         /// taking the site or an innocent customer offline while the real attacker keeps sending requests.
         /// </summary>
         [Theory]
@@ -134,8 +134,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
 
         /// <summary>
         /// A public address written into the forwarded-for header by an untrusted peer is likewise ignored and the
-        /// real peer is reported. If the header were believed, an attacker could nominate somebody else's address —
-        /// a public DNS resolver here — and get that innocent third party banned by the operator's own firewall.
+        /// real peer is reported. If the header were believed, an attacker could nominate somebody else's address (a
+        /// public DNS resolver here) and get that innocent third party banned by the operator's own firewall.
         /// </summary>
         [Fact]
         public void ForgedPublicForwardedForIsIgnoredWithoutTrustedProxies()

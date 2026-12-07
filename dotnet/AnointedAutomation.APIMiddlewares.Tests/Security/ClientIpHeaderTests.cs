@@ -264,8 +264,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         /// <summary>
-        /// One header value written many legal ways — with a port, with surrounding spaces, as an IPv4 address wrapped
-        /// in IPv6 form, inside square brackets, as plain IPv6, and with an interface scope suffix — always resolves
+        /// One header value written many legal ways, with a port, with surrounding spaces, as an IPv4 address wrapped
+        /// in IPv6 form, inside square brackets, as plain IPv6, and with an interface scope suffix, always resolves
         /// to the same address, both as text and as a parsed address. Every representation names the same visitor, so
         /// if any variant produced a different value an attacker could step around an existing ban by reformatting
         /// their address, and a scope suffix could silently break the match.

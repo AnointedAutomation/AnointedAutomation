@@ -403,8 +403,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         /// <summary>
         /// Ten separate requests to paths that do not exist ban the caller, with the reason describing repeated
         /// unauthorized attempts. This is the escalation the whole feature exists for: a client walking a list of
-        /// invented URLs is stopped automatically instead of being served forever, and the threshold is proven at the
-        /// documented number of attempts rather than somewhere near it.
+        /// invented URLs is stopped automatically once its failed attempts reach the configured threshold, instead of
+        /// being served forever.
         /// </summary>
         [Fact]
         public async Task InvokeAsync_WithMultipleFailedAttempts_EventuallyBansIP()
@@ -446,7 +446,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
         /// <summary>
         /// Five requests to the same missing path produce at least five failure log entries, so repeats on one URL
-        /// are not collapsed into a single attempt. A scanner that retries a single endpoint — very common — would
+        /// are not collapsed into a single attempt. A scanner that retries a single endpoint, very common, would
         /// otherwise never reach the ban threshold and could probe one address all day without consequence.
         /// </summary>
         [Fact]
@@ -529,7 +529,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
         /// <summary>
         /// A server error response records no failed attempt. When the operator's own code is failing, every visitor
-        /// sees the same 500, so counting those would ban the entire audience during an outage — punishing customers
+        /// sees the same 500, so counting those would ban the entire audience during an outage, punishing customers
         /// for a fault that was never theirs and making a bad incident far worse.
         /// </summary>
         [Fact]
@@ -610,9 +610,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
         /// <summary>
         /// A request for /.ENV in capitals is not banned immediately, because the secret-file match is case sensitive.
-        /// Windows and some servers treat those paths as the same file, so this test records the exact behaviour
-        /// rather than implying coverage: the request still counts as a failed attempt, but this shortcut does not
-        /// fire for it.
+        /// Windows and some servers treat those paths as the same file, so this test records the exact behaviour: the
+        /// case-sensitive secret-file shortcut does not fire for an uppercase path, so that request alone does not ban.
         /// </summary>
         [Fact]
         public async Task InvokeAsync_WithEnvEndpointDifferentCase_DoesNotBan()
@@ -723,7 +722,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         /// <summary>
         /// After the middleware finishes, the response body is the same stream the application supplied rather than a
         /// wrapper the middleware left behind. Inspecting a response means temporarily swapping that stream, and if
-        /// it were not put back, later writes would go to a buffer nobody reads — visitors would get truncated or
+        /// it were not put back, later writes would go to a buffer nobody reads, visitors would get truncated or
         /// empty pages while the server reported success.
         /// </summary>
         [Fact]
