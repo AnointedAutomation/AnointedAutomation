@@ -37,10 +37,13 @@ namespace AnointedAutomation.Compliance.Tests
             }
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a checkout with LICENSE.md passes with the file as its only evidence.
+        /// A checkout holding a single license file at its root is examined by the license control. The control passes
+        /// with no findings, one piece of evidence that names that file and carries no line number, and the result
+        /// survives its own validation. This is the finding every licensed repository depends on: it proves the
+        /// repository is recorded as compliant, and that the licence itself is attached as the proof an auditor asks for.
         /// </summary>
+        [Fact]
         public void LicenseCollector_LicenseFilePresent_Passes()
         {
             File.WriteAllText(Path.Combine(Root, "LICENSE.md"), "MIT");
@@ -58,11 +61,13 @@ namespace AnointedAutomation.Compliance.Tests
             result.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a lower-case license file passes and that the evidence is the name on disk, not the
-        /// requested name.
+        /// A repository whose license file is spelled in lower case is examined. The control still passes, and the
+        /// evidence quotes the spelling that is actually on disk rather than the capitalised name the collector looked
+        /// for. Without this, a report could point reviewers at a file name that does not exist on the audited machine,
+        /// and the same repository would read differently on case-sensitive and case-insensitive systems.
         /// </summary>
+        [Fact]
         public void LicenseCollector_LowerCaseLicenseFile_PassesWithOnDiskNameAsEvidence()
         {
             File.WriteAllText(Path.Combine(Root, "license"), "MIT");
@@ -77,11 +82,13 @@ namespace AnointedAutomation.Compliance.Tests
             result.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a checkout without a license fails with one High finding, a human checklist and the
-        /// root-only message.
+        /// A repository with no license file anywhere is examined by the license control. It fails with no evidence, a
+        /// single high-severity finding naming the rule and explaining that nothing was found at the root, plus one
+        /// plain-language task telling a person what to do about it. Shipping code without a licence is a real legal
+        /// exposure, so the scan must fail loudly and hand the owner a fix rather than a bare error code.
         /// </summary>
+        [Fact]
         public void LicenseCollector_NoLicense_FailsWithFindingAndChecklist()
         {
             ControlResult result = new LicenseFilePresenceCollector().Collect(new CollectorContext(Root));
@@ -97,10 +104,12 @@ namespace AnointedAutomation.Compliance.Tests
             result.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a LICENSE only under node_modules does not pass the root-only check.
+        /// The only license file in the repository sits inside a downloaded dependency folder. The control fails rather
+        /// than counting it. Licences of third-party packages say nothing about this repository's own terms, so
+        /// accepting one would let any project claim compliance purely by installing dependencies.
         /// </summary>
+        [Fact]
         public void LicenseCollector_LicenseOnlyUnderNodeModules_Fails()
         {
             string nested = Path.Combine(Root, "node_modules", "some-package");
@@ -117,10 +126,13 @@ namespace AnointedAutomation.Compliance.Tests
             result.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a LICENSE in any ordinary subdirectory does not pass the root-only check.
+        /// The only license file in the repository sits in an ordinary subfolder such as a documentation directory. The
+        /// control fails, with no evidence and one finding. The licence has to be where people and tools look for it at
+        /// the top of the repository; a copy buried in a subfolder is easy to miss and does not state the project's terms
+        /// where it matters.
         /// </summary>
+        [Fact]
         public void LicenseCollector_LicenseInSubdirectory_Fails()
         {
             string nested = Path.Combine(Root, "docs");
@@ -135,10 +147,13 @@ namespace AnointedAutomation.Compliance.Tests
             result.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that the runner assembles one validated control and a sane time span.
+        /// A licensed checkout is scanned through the runner with one collector, a framework, a tool version and a
+        /// context. The run comes back with exactly that one control, the framework and root it was given, the same tool
+        /// version, a finish time no earlier than the start, and it validates. This proves the wrapper around every
+        /// control stamps the report correctly, which is what lets an auditor tell when and against what a scan ran.
         /// </summary>
+        [Fact]
         public void CollectorRunner_RunsCollectorIntoValidRun()
         {
             File.WriteAllText(Path.Combine(Root, "LICENSE"), "MIT");
@@ -155,10 +170,13 @@ namespace AnointedAutomation.Compliance.Tests
             run.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that an empty collector list still produces a valid run.
+        /// The runner is handed no collectors at all, alongside a framework and a valid context. It still produces a run
+        /// with no controls that passes validation, instead of crashing or emitting a malformed report. A scan configured
+        /// with the wrong set of checks must say "nothing was checked" clearly rather than fail in a way that looks like
+        /// a compliance problem.
         /// </summary>
+        [Fact]
         public void CollectorRunner_EmptyCollectors_ReturnsValidRunWithNoControls()
         {
             CollectorContext context = new CollectorContext(Root);
@@ -171,10 +189,12 @@ namespace AnointedAutomation.Compliance.Tests
             run.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a null tool version is refused by parameter name.
+        /// The runner is called with no tool version. It refuses the call and names the missing argument, rather than
+        /// starting a scan that would produce a report with no record of which version of the tool made it. An
+        /// unattributable report is of little use when a customer or auditor asks how a result was produced.
         /// </summary>
+        [Fact]
         public void CollectorRunner_NullToolVersion_Throws()
         {
             CollectorContext context = new CollectorContext(Root);
@@ -186,10 +206,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("toolVersion", exception.ParamName);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a null context is refused by parameter name.
+        /// The runner is called with no repository context. It refuses the call and names the missing argument instead of
+        /// continuing with nothing to scan. Without that context a check could reach for the wrong folder or the whole
+        /// file system, so the failure has to point straight at the mistake in the caller.
         /// </summary>
+        [Fact]
         public void CollectorRunner_NullContext_Throws()
         {
             List<IComplianceCollector> collectors = new List<IComplianceCollector> { new LicenseFilePresenceCollector() };
@@ -200,10 +222,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("context", exception.ParamName);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a null collector list is refused by parameter name.
+        /// The runner is called with no list of collectors. It refuses the call and names the missing argument. A scan
+        /// that silently ran with no checks would report a clean bill of health for a repository nothing had been
+        /// examined in, which is the most dangerous failure a compliance tool can have.
         /// </summary>
+        [Fact]
         public void CollectorRunner_NullCollectors_Throws()
         {
             CollectorContext context = new CollectorContext(Root);
@@ -214,10 +238,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("collectors", exception.ParamName);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a null entry in the collector list is refused.
+        /// The list of collectors contains a real collector followed by an empty slot. The runner refuses the call,
+        /// names the list argument and points at slot one, so the operator can find which entry is wrong. A gap in the
+        /// list would otherwise either crash partway through a scan or quietly drop a control from the report.
         /// </summary>
+        [Fact]
         public void CollectorRunner_NullCollectorEntry_Throws()
         {
             CollectorContext context = new CollectorContext(Root);
@@ -230,13 +256,16 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("index 1", exception.Message);
         }
 
+        /// <summary>
+        /// A collector that reports no control identifier, whether absent, empty or only spaces, is placed second in the
+        /// list behind a real one. The runner refuses the whole run before any collector executes and names slot one.
+        /// Findings are traced back to their control by that identifier, so an unnamed control would produce evidence
+        /// that cannot be matched to any requirement in the audit.
+        /// </summary>
         [Theory]
         [InlineData(null)]
         [InlineData("")]
         [InlineData("   ")]
-        /// <summary>
-        /// Verifies that a collector without a control id is refused before any collector runs, naming its index.
-        /// </summary>
         public void CollectorRunner_CollectorWithoutControlId_ThrowsNamingIndex(string? controlId)
         {
             CollectorContext context = new CollectorContext(Root);
@@ -253,10 +282,13 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Contains("index 1", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a collector that throws becomes a failed control with a COLLECTOR-FAILED finding.
+        /// A single collector throws while examining the checkout. Instead of stopping the scan, the runner records that
+        /// control as failed, with one critical finding naming the failure rule and quoting the error, and the run still
+        /// validates. One broken check must not take down a whole audit: the remaining checks still run, and the crash
+        /// itself becomes a visible, serious result rather than an empty report.
         /// </summary>
+        [Fact]
         public void CollectorRunner_CollectorThrows_RecordsFailure()
         {
             CollectorContext context = new CollectorContext(Root);
@@ -274,10 +306,12 @@ namespace AnointedAutomation.Compliance.Tests
             run.Validate();
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a collector returning null becomes a failed control instead of stopping the run.
+        /// A collector finishes without producing any result at all. The runner turns that hole into a failed control
+        /// carrying one failure finding that names the collector, and the run stays valid. A missing answer must never
+        /// be read as a pass, because a check that silently contributes nothing would let a gap in the audit disappear.
         /// </summary>
+        [Fact]
         public void CollectorRunner_CollectorReturnsNull_RecordsFailure()
         {
             CollectorContext context = new CollectorContext(Root);
