@@ -311,12 +311,12 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A finding in a directory outside the repository root the run inspected keeps its full path, written with
-        /// forward slashes, as the reported uri. Stripping the root regardless would garble that location and point
-        /// reviewers at a file that does not exist, so a real problem outside the tree could never be opened and fixed.
+        /// A finding on a drive outside the repository root the run inspected cannot be made relative, so it is
+        /// reported as a file URI of its full path. A bare <c>D:/...</c> path would be read as the scheme <c>D</c>,
+        /// which is not a usable location and would leave a real problem outside the tree unopenable.
         /// </summary>
         [Fact]
-        public void ToSarif_PathOutsideRoot_KeepsFullUri()
+        public void ToSarif_PathOutsideRoot_IsFileUri()
         {
             ComplianceRun run = new ComplianceRun
             {
@@ -341,7 +341,75 @@ namespace AnointedAutomation.Compliance.Tests
 
             JObject log = JObject.Parse(SarifExport.ToSarif(run));
 
-            Assert.Equal("D:/elsewhere/file.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+            Assert.Equal("file:///D:/elsewhere/file.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// A finding in a file whose name contains a space is reported with the space percent-encoded. SARIF requires
+        /// artifactLocation.uri to be a valid URI reference, and a raw space is not one, so an upload with the space
+        /// left bare could be rejected or pin the finding to a file nobody can find.
+        /// </summary>
+        [Fact]
+        public void ToSarif_PathWithSpace_IsPercentEncoded()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-9",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"C:\repo\docs\My Policy.md", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("docs/My%20Policy.md", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// A finding in a file whose name contains a hash is reported with the hash percent-encoded instead of being
+        /// read as a fragment. Left bare, <c>src/a#b.cs</c> names the file <c>src/a</c> with fragment <c>b.cs</c>, so the
+        /// location would point at a file that does not exist.
+        /// </summary>
+        [Fact]
+        public void ToSarif_PathWithHash_IsPercentEncoded()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-10",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"C:\repo\src\a#b.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("src/a%23b.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
         }
 
         /// <summary>

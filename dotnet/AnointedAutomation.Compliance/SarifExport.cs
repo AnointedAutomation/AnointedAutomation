@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -185,29 +186,58 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Turns a file path into a forward slash uri, relative to the run root when it sits under it.
+        /// Turns a file path into a valid URI reference, relative to the run root when it sits under it, with each
+        /// segment escaped.
         /// </summary>
         /// <param name="rootPath">The repository root the run inspected.</param>
         /// <param name="filePath">The path of the file.</param>
         /// <returns>The uri to report.</returns>
         private static string RelativeUri(string rootPath, string filePath)
         {
-            string uri = filePath.Replace('\\', '/');
+            string normalized = filePath.Replace('\\', '/');
 
-            if (string.IsNullOrEmpty(rootPath))
+            if (!string.IsNullOrEmpty(rootPath))
             {
-                return uri;
+                string root = rootPath.Replace('\\', '/').TrimEnd('/');
+                string prefix = root + "/";
+                if (normalized.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return EncodeSegments(normalized.Substring(prefix.Length));
+                }
             }
 
-            string root = rootPath.Replace('\\', '/').TrimEnd('/');
-            string prefix = root + "/";
-
-            if (uri.StartsWith(prefix, StringComparison.Ordinal))
+            if (IsAbsoluteOrDrivePath(normalized))
             {
-                return uri.Substring(prefix.Length);
+                // An absolute path has no meaningful relative form; emit it as a file URI so the uri stays a valid reference.
+                return new Uri(normalized).AbsoluteUri;
             }
 
-            return uri;
+            return EncodeSegments(normalized);
+        }
+
+        /// <summary>
+        /// Percent-encodes each forward-slash separated segment of a relative path, so the result is a valid URI reference.
+        /// </summary>
+        private static string EncodeSegments(string relativePath)
+        {
+            string[] segments = relativePath.Split('/');
+            for (int index = 0; index < segments.Length; index++)
+            {
+                segments[index] = Uri.EscapeDataString(segments[index]);
+            }
+            return string.Join("/", segments);
+        }
+
+        /// <summary>
+        /// True when the path is rooted on this platform or carries a Windows drive letter (which is not rooted on Linux).
+        /// </summary>
+        private static bool IsAbsoluteOrDrivePath(string normalizedPath)
+        {
+            if (Path.IsPathRooted(normalizedPath))
+            {
+                return true;
+            }
+            return normalizedPath.Length >= 2 && char.IsLetter(normalizedPath[0]) && normalizedPath[1] == ':';
         }
     }
 }
