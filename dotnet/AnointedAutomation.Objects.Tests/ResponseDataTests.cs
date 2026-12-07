@@ -97,7 +97,7 @@ namespace AnointedAutomation.Objects.Tests
         }
     
         [Theory]
-        [InlineData("StoreMCP", "https://store.anointed.company/api/mcp")]
+        [InlineData("MCP", "https://mcp.anointedautomation.net")]
         [InlineData("StoreCredit", "https://store.anointed.company/products/store-credit-gift-card")]
         [InlineData("AddFunds", "https://www.anointedautomation.net/wallet/add-funds")]
         public void BothResponseShapes_Links_IncludeTheWaysToSupportUs(string key, string url)

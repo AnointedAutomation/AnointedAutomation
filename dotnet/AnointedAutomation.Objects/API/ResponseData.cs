@@ -75,7 +75,7 @@ namespace AnointedAutomation.Objects
 			{ "Shopping", "https://www.mart.club" },
 			{ "Steward", "https://www.alexanderfields.me" },
 			{ "VR Mall", "https://mallmart.online" },
-			{ "StoreMCP", "https://store.anointed.company/api/mcp" },
+			{ "MCP", "https://mcp.anointedautomation.net" },
 			{ "StoreCredit", "https://store.anointed.company/products/store-credit-gift-card" },
 			{ "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
 			{ "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
@@ -137,7 +137,7 @@ namespace AnointedAutomation.Objects
 			{ "OpenSource", "https://www.anointedautomation.net/open-source" },
 			{ "Shopping", "https://www.mart.club" },
 			{ "Steward", "https://www.alexanderfields.me" },
-			{ "StoreMCP", "https://store.anointed.company/api/mcp" },
+			{ "MCP", "https://mcp.anointedautomation.net" },
 			{ "StoreCredit", "https://store.anointed.company/products/store-credit-gift-card" },
 			{ "AddFunds", "https://www.anointedautomation.net/wallet/add-funds" },
 			{ "ChristianEngineMCP", "https://api.anointedautomation.net/api/christian-engine/mcp" }
