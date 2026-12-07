@@ -142,7 +142,7 @@ namespace AnointedAutomation.Compliance.Tests
 
         /// <summary>
         /// The four-letter text null is fed in, which is valid JSON that describes no object at all, and the reader must
-        /// report that this is not a compliance run. Without this check the reader could hand back a default-filled run.
+        /// report that this is not a compliance run. Without this check the reader could hand back a default-filled run,
         /// inventing an empty report that looks like a clean audit of nothing.
         /// </summary>
         [Fact]
@@ -154,7 +154,7 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// An otherwise complete run has one contradictory control added, marked passing while carrying a finding.
+        /// An otherwise complete run has one contradictory control added, marked passing while carrying a finding,
         /// and serializing must fail, naming that control and the problem. Writing is blocked before any output is
         /// produced, so an invalid record can never reach a file, an upload or another team's dashboard.
         /// </summary>
