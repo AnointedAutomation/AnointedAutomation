@@ -1,0 +1,209 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+
+namespace AnointedAutomation.Compliance
+{
+    /// <summary>
+    /// Writes a <see cref="ComplianceRun"/> as a SARIF 2.1.0 log, so its findings can be uploaded to code scanning.
+    /// </summary>
+    public static class SarifExport
+    {
+        /// <summary>
+        /// The schema every SARIF 2.1.0 log names.
+        /// </summary>
+        private const string SchemaUrl = "https://json.schemastore.org/sarif-2.1.0.json";
+
+        /// <summary>
+        /// The driver name reported in the log.
+        /// </summary>
+        private const string DriverName = "AnointedAutomation.Compliance";
+
+        /// <summary>
+        /// The information address reported in the log.
+        /// </summary>
+        private const string InformationUri = "https://github.com/AnointedAutomation/AnointedAutomation";
+
+        /// <summary>
+        /// The version reported when the run carries none.
+        /// </summary>
+        private const string FallbackVersion = "0.0.0";
+
+        /// <summary>
+        /// Validates a run and writes it as a SARIF 2.1.0 log.
+        /// </summary>
+        /// <param name="run">The run to write.</param>
+        /// <returns>The SARIF 2.1.0 log as indented JSON.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The run is not consistent.</exception>
+        public static string ToSarif(ComplianceRun run)
+        {
+            if (run == null)
+            {
+                throw new ArgumentNullException(nameof(run));
+            }
+
+            run.Validate();
+
+            JArray rules = new JArray();
+            JArray results = new JArray();
+            List<string> seenRuleIds = new List<string>();
+
+            foreach (ControlResult control in run.Controls)
+            {
+                foreach (Finding finding in control.Findings)
+                {
+                    if (string.IsNullOrEmpty(finding.RuleId))
+                    {
+                        continue;
+                    }
+
+                    if (!seenRuleIds.Contains(finding.RuleId))
+                    {
+                        seenRuleIds.Add(finding.RuleId);
+                        rules.Add(new JObject
+                        {
+                            ["id"] = finding.RuleId,
+                            ["name"] = finding.RuleId,
+                            ["shortDescription"] = new JObject
+                            {
+                                ["text"] = finding.Message
+                            }
+                        });
+                    }
+
+                    results.Add(BuildResult(run, control, finding));
+                }
+            }
+
+            JObject log = new JObject
+            {
+                ["version"] = "2.1.0",
+                ["$schema"] = SchemaUrl,
+                ["runs"] = new JArray
+                {
+                    new JObject
+                    {
+                        ["tool"] = new JObject
+                        {
+                            ["driver"] = new JObject
+                            {
+                                ["name"] = DriverName,
+                                ["version"] = string.IsNullOrEmpty(run.ToolVersion) ? FallbackVersion : run.ToolVersion,
+                                ["informationUri"] = InformationUri,
+                                ["rules"] = rules
+                            }
+                        },
+                        ["results"] = results
+                    }
+                }
+            };
+
+            return log.ToString(Formatting.Indented);
+        }
+
+        /// <summary>
+        /// Builds one SARIF result for a finding.
+        /// </summary>
+        /// <param name="run">The run that owns the finding.</param>
+        /// <param name="control">The control that owns the finding.</param>
+        /// <param name="finding">The finding to turn into a result.</param>
+        /// <returns>The result object.</returns>
+        private static JObject BuildResult(ComplianceRun run, ControlResult control, Finding finding)
+        {
+            JObject result = new JObject
+            {
+                ["ruleId"] = finding.RuleId,
+                ["level"] = MapLevel(finding.severity),
+                ["message"] = new JObject
+                {
+                    ["text"] = finding.Message
+                },
+                ["properties"] = new JObject
+                {
+                    ["controlId"] = control.ControlId,
+                    ["remediation"] = finding.Remediation
+                }
+            };
+
+            if (!string.IsNullOrEmpty(finding.FilePath))
+            {
+                JObject physicalLocation = new JObject
+                {
+                    ["artifactLocation"] = new JObject
+                    {
+                        ["uri"] = RelativeUri(run.RootPath, finding.FilePath)
+                    }
+                };
+
+                if (finding.line > 0)
+                {
+                    physicalLocation["region"] = new JObject
+                    {
+                        ["startLine"] = finding.line
+                    };
+                }
+
+                result["locations"] = new JArray
+                {
+                    new JObject
+                    {
+                        ["physicalLocation"] = physicalLocation
+                    }
+                };
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Maps a severity to the SARIF level.
+        /// </summary>
+        /// <param name="severity">The severity to map.</param>
+        /// <returns>The SARIF level.</returns>
+        private static string MapLevel(FindingSeverity severity)
+        {
+            switch (severity)
+            {
+                case FindingSeverity.Critical:
+                case FindingSeverity.High:
+                    return "error";
+                case FindingSeverity.Medium:
+                    return "warning";
+                case FindingSeverity.Low:
+                    return "note";
+                default:
+                    return "none";
+            }
+        }
+
+        /// <summary>
+        /// Turns a file path into a forward slash uri, relative to the run root when it sits under it.
+        /// </summary>
+        /// <param name="rootPath">The repository root the run inspected.</param>
+        /// <param name="filePath">The path of the file.</param>
+        /// <returns>The uri to report.</returns>
+        private static string RelativeUri(string rootPath, string filePath)
+        {
+            string uri = filePath.Replace('\\', '/');
+
+            if (string.IsNullOrEmpty(rootPath))
+            {
+                return uri;
+            }
+
+            string root = rootPath.Replace('\\', '/').TrimEnd('/');
+            string prefix = root + "/";
+
+            if (uri.StartsWith(prefix, StringComparison.Ordinal))
+            {
+                return uri.Substring(prefix.Length);
+            }
+
+            return uri;
+        }
+    }
+}
