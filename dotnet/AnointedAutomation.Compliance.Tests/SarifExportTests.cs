@@ -187,9 +187,10 @@ namespace AnointedAutomation.Compliance.Tests
                 }
             });
 
+            // ToSarif validates the run first, so the model invariant (Finding.Validate) rejects the empty rule id.
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
 
-            Assert.Equal("Control Art.32 has a finding with no rule id.", exception.Message);
+            Assert.Equal("A finding has no rule id.", exception.Message);
         }
 
         [Fact]
@@ -226,9 +227,9 @@ namespace AnointedAutomation.Compliance.Tests
 
         [Fact]
         /// <summary>
-        /// Verifies that an unknown severity maps to the SARIF level none.
+        /// Verifies that an unknown severity is rejected by validation before any mapping.
         /// </summary>
-        public void ToSarif_UnknownSeverity_MapsToNone()
+        public void ToSarif_UnknownSeverity_IsRejected()
         {
             ComplianceRun run = new ComplianceRun
             {
@@ -250,9 +251,9 @@ namespace AnointedAutomation.Compliance.Tests
                 }
             });
 
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
 
-            Assert.Equal("none", (string?)Req(log, "runs[0].results[0].level"));
+            Assert.Equal("Finding rule-unknown has no severity.", exception.Message);
         }
 
         [Fact]
