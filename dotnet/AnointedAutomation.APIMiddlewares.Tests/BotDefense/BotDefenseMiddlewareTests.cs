@@ -455,6 +455,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             }
         }
 
+        /// <summary>
+        /// Asking the middleware to ban a private, carrier-grade NAT, loopback, or unknown address returns false, never
+        /// touches the ban store, and writes one warning that the ban was refused and which address was named. This
+        /// stops a forged client address from writing a ban against the operator's own gateway, proxy, or the site's
+        /// own health checks, which would take real visitors offline while leaving the attacker free.
+        /// </summary>
         [Theory]
         [InlineData("10.1.2.3")]
         [InlineData("100.64.0.5")]
@@ -477,6 +483,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             Assert.Contains(ip, log.Message);
         }
 
+        /// <summary>
+        /// A ban for an ordinary public address reports success, reaches the store exactly once with that address, and
+        /// writes no warning. The refusal above must not swallow real bans: an attacker hammering the honeypot has to
+        /// stay blocked, and the absence of a warning keeps the logs meaningful for genuine mistakes.
+        /// </summary>
         [Fact]
         public async Task BanAsync_WritesAPublicAddressToTheStore()
         {
