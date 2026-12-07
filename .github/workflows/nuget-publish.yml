@@ -88,6 +88,7 @@ jobs:
             ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
             ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
             ["AnointedAutomation.Memory/AnointedAutomation.Memory.csproj"]="anointedautomation.memory"
+            ["AnointedAutomation.Compliance/AnointedAutomation.Compliance.csproj"]="anointedautomation.compliance"
             ["AnointedAutomation.Voice/AnointedAutomation.Voice.csproj"]="anointedautomation.voice"
             ["AnointedAutomation.APIMiddlewares/AnointedAutomation.APIMiddlewares.csproj"]="anointedautomation.apimiddlewares"
             ["AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"]="anointedautomation.repository.mongo"
@@ -164,7 +165,7 @@ jobs:
           # logs, SSO before SSO.UI before Templates), then the rest.
           shopt -s nocaseglob
           ORDERED=""
-          for pattern in "AnointedAutomation.Logging.[0-9]*.nupkg" "AnointedAutomation.Memory.[0-9]*.nupkg" "AnointedAutomation.Voice.[0-9]*.nupkg" "AnointedAutomation.Serialization.[0-9]*.nupkg" "AnointedAutomation.Shopify.[0-9]*.nupkg" "AnointedAutomation.Objects.[0-9]*.nupkg" "AnointedAutomation.Repository.Mongo.[0-9]*.nupkg" "AnointedAutomation.Objects.API.[0-9]*.nupkg" "AnointedAutomation.SSO.[0-9]*.nupkg" "AnointedAutomation.SSO.UI.[0-9]*.nupkg" "AnointedAutomation.Templates.[0-9]*.nupkg"; do
+          for pattern in "AnointedAutomation.Logging.[0-9]*.nupkg" "AnointedAutomation.Memory.[0-9]*.nupkg" "AnointedAutomation.Voice.[0-9]*.nupkg" "AnointedAutomation.Serialization.[0-9]*.nupkg" "AnointedAutomation.Shopify.[0-9]*.nupkg" "AnointedAutomation.Objects.[0-9]*.nupkg" "AnointedAutomation.Repository.Mongo.[0-9]*.nupkg" "AnointedAutomation.Objects.API.[0-9]*.nupkg" "AnointedAutomation.Compliance.[0-9]*.nupkg" "AnointedAutomation.SSO.[0-9]*.nupkg" "AnointedAutomation.SSO.UI.[0-9]*.nupkg" "AnointedAutomation.Templates.[0-9]*.nupkg"; do
             for package in ./nupkgs/$pattern; do
               if [ -f "$package" ]; then ORDERED="$ORDERED $package"; fi
             done

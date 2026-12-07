@@ -12,6 +12,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging/)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
+- [AnointedAutomation.Compliance](https://www.nuget.org/packages/AnointedAutomation.Compliance/)
 - [AnointedAutomation.Voice](https://www.nuget.org/packages/AnointedAutomation.Voice/)
 - [AnointedAutomation.Objects](https://www.nuget.org/packages/AnointedAutomation.Objects/)
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API/)

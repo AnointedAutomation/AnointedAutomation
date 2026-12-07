@@ -231,6 +231,32 @@ GarbageCollection gc = new GarbageCollection();
 gc.PerformGarbageCollection(null);
 ```
 
+### AnointedAutomation.Compliance 1.0.0
+
+Typed results for an open-source compliance readiness audit: a run, its control results, findings and evidence, serialized to JSON. Readiness only, not a certification.
+
+- Depends on: NuGet Newtonsoft.Json 13.0.4 (through AnointedAutomation.Objects); AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Objects
+- Namespaces: `AnointedAutomation.Compliance`
+- Key types: `ControlStatus`, `FindingSeverity`, `ComplianceFramework`, `Finding`, `EvidenceItem`, `ControlResult`, `ComplianceRun`, `ComplianceJson`, `SarifExport`, `CollectorContext`, `IComplianceCollector`, `CollectorRunner`, `LicenseFilePresenceCollector`
+- Collectors: `CollectorContext` finds files under a checkout root (`FindFiles`, `FileExists`, normalised `RootPath`); `IComplianceCollector.Collect(CollectorContext)` returns one `ControlResult`; `CollectorRunner.Run(framework, toolVersion, context, collectors)` runs the collectors in order into a validated `ComplianceRun` and records a throwing collector as a Fail control with a `COLLECTOR-FAILED` finding. `LicenseFilePresenceCollector` (`AA-DOC-LICENSE`) passes on a `LICENSE`, `LICENSE.md` or `LICENSE.txt` file at the repository root. `FindFiles` never walks `.git`, `node_modules`, `bin` or `obj`; `FileExists` ignores case and refuses a path that resolves outside the root; `CollectorRunner.Run` rejects a collector without a `ControlId` before running anything.
+- Notes: `ComplianceJson.Serialize` and `Deserialize` validate the run first and write enums as their names. `SarifExport.ToSarif` validates the run and writes a SARIF 2.1.0 log (one rule per distinct rule id, severities mapped to `error`/`warning`/`note`, file paths repo-relative, the driver version omitted when the run has none) for upload to code scanning; the run validation rejects a finding with no rule id (`A finding has no rule id.`) and an undefined severity before the log is written, and `SarifExport` keeps an unreachable `MapLevel` guard that would otherwise refuse an undefined severity with `InvalidOperationException` rather than upload it as `none`. `ComplianceRun.Disclaimer` is get-only and always returns `DisclaimerText`, so JSON cannot blank it; `CountWithStatus` tallies the controls; `Validate` rejects undefined enum values, null collections and null entries, null non-nullable string members, invalid findings and evidence items, a run with no framework or a finish before its start, and a control with no id, no status, a pass carrying findings or a human evidence checklist, or `NeedsHumanEvidence` with an empty checklist. `Finding.Validate` rejects a finding with no rule id, an undefined or unknown severity or a negative line; `EvidenceItem.Validate` rejects evidence with a negative line.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Compliance (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Compliance
+```
+
+```csharp
+using System;
+using AnointedAutomation.Compliance;
+
+ComplianceRun run = new ComplianceRun { Id = "run-1", framework = ComplianceFramework.Soc2, RootPath = "/repo", ToolVersion = "1.0.0" };
+run.startedAt = DateTimeOffset.UtcNow;
+run.finishedAt = DateTimeOffset.UtcNow;
+run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical access", status = ControlStatus.Pass });
+string json = ComplianceJson.Serialize(run);
+```
+
 ### AnointedAutomation.Voice 0.2.2
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked, e.g. Railway). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.
