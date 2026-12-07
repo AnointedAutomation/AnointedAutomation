@@ -9,6 +9,7 @@ namespace AnointedAutomation.Compliance
 {
     /// <summary>
     /// Writes a <see cref="ComplianceRun"/> as a SARIF 2.1.0 log, so its findings can be uploaded to code scanning.
+    /// The driver version is omitted when the run carries none, and a finding with no rule id is refused.
     /// </summary>
     public static class SarifExport
     {
@@ -28,17 +29,12 @@ namespace AnointedAutomation.Compliance
         private const string InformationUri = "https://github.com/AnointedAutomation/AnointedAutomation";
 
         /// <summary>
-        /// The version reported when the run carries none.
-        /// </summary>
-        private const string FallbackVersion = "0.0.0";
-
-        /// <summary>
         /// Validates a run and writes it as a SARIF 2.1.0 log.
         /// </summary>
         /// <param name="run">The run to write.</param>
         /// <returns>The SARIF 2.1.0 log as indented JSON.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The run is not consistent.</exception>
+        /// <exception cref="InvalidOperationException">The run is not consistent, or a finding has no rule id.</exception>
         public static string ToSarif(ComplianceRun run)
         {
             if (run == null)
@@ -50,7 +46,7 @@ namespace AnointedAutomation.Compliance
 
             JArray rules = new JArray();
             JArray results = new JArray();
-            List<string> seenRuleIds = new List<string>();
+            HashSet<string> seenRuleIds = new HashSet<string>(StringComparer.Ordinal);
 
             foreach (ControlResult control in run.Controls)
             {
@@ -58,19 +54,18 @@ namespace AnointedAutomation.Compliance
                 {
                     if (string.IsNullOrEmpty(finding.RuleId))
                     {
-                        continue;
+                        throw new InvalidOperationException($"Control {control.ControlId} has a finding with no rule id.");
                     }
 
-                    if (!seenRuleIds.Contains(finding.RuleId))
+                    if (seenRuleIds.Add(finding.RuleId))
                     {
-                        seenRuleIds.Add(finding.RuleId);
                         rules.Add(new JObject
                         {
                             ["id"] = finding.RuleId,
                             ["name"] = finding.RuleId,
                             ["shortDescription"] = new JObject
                             {
-                                ["text"] = finding.Message
+                                ["text"] = finding.RuleId
                             }
                         });
                     }
@@ -78,6 +73,19 @@ namespace AnointedAutomation.Compliance
                     results.Add(BuildResult(run, control, finding));
                 }
             }
+
+            JObject driver = new JObject
+            {
+                ["name"] = DriverName
+            };
+
+            if (!string.IsNullOrEmpty(run.ToolVersion))
+            {
+                driver["version"] = run.ToolVersion;
+            }
+
+            driver["informationUri"] = InformationUri;
+            driver["rules"] = rules;
 
             JObject log = new JObject
             {
@@ -89,13 +97,7 @@ namespace AnointedAutomation.Compliance
                     {
                         ["tool"] = new JObject
                         {
-                            ["driver"] = new JObject
-                            {
-                                ["name"] = DriverName,
-                                ["version"] = string.IsNullOrEmpty(run.ToolVersion) ? FallbackVersion : run.ToolVersion,
-                                ["informationUri"] = InformationUri,
-                                ["rules"] = rules
-                            }
+                            ["driver"] = driver
                         },
                         ["results"] = results
                     }

@@ -8,7 +8,8 @@ using Xunit;
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
-    /// Tests for <see cref="SarifExport"/>: the log shape, rule distinctness, level mapping and skipped findings.
+    /// Tests for <see cref="SarifExport"/>: the log shape, rule distinctness, level mapping, uris and rejecting a
+    /// finding that has no rule id.
     /// </summary>
     public class SarifExportTests
     {
@@ -18,7 +19,8 @@ namespace AnointedAutomation.Compliance.Tests
         /// </summary>
         public void ToSarif_NullRun_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(null!));
+            dynamic? noRun = null;
+            Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(noRun));
         }
 
         [Fact]
@@ -86,41 +88,38 @@ namespace AnointedAutomation.Compliance.Tests
 
             JObject log = JObject.Parse(SarifExport.ToSarif(run));
 
-            Assert.Equal("2.1.0", (string?)log["version"]);
-            Assert.Equal("https://json.schemastore.org/sarif-2.1.0.json", (string?)log["$schema"]);
-            Assert.Single((JArray)log["runs"]!);
+            Assert.Equal("2.1.0", (string?)Req(log, "version"));
+            Assert.Equal("https://json.schemastore.org/sarif-2.1.0.json", (string?)Req(log, "['$schema']"));
+            Assert.Single((JArray)Req(log, "runs"));
 
-            JObject tool = (JObject)log["runs"]![0]!["tool"]!;
-            JObject driver = (JObject)tool["driver"]!;
-            Assert.Equal("AnointedAutomation.Compliance", (string?)driver["name"]);
-            Assert.Equal("1.2.3", (string?)driver["version"]);
-            Assert.Equal("https://github.com/AnointedAutomation/AnointedAutomation", (string?)driver["informationUri"]);
+            Assert.Equal("AnointedAutomation.Compliance", (string?)Req(log, "runs[0].tool.driver.name"));
+            Assert.Equal("1.2.3", (string?)Req(log, "runs[0].tool.driver.version"));
+            Assert.Equal("https://github.com/AnointedAutomation/AnointedAutomation", (string?)Req(log, "runs[0].tool.driver.informationUri"));
 
-            JArray results = (JArray)log["runs"]![0]!["results"]!;
-            Assert.Equal(3, results.Count);
+            Assert.Equal(3, ((JArray)Req(log, "runs[0].results")).Count);
 
-            Assert.Equal("rule-high", (string?)results[0]!["ruleId"]);
-            Assert.Equal("error", (string?)results[0]!["level"]);
-            Assert.Equal("A secret is committed.", (string?)results[0]!["message"]!["text"]);
-            Assert.Equal("CC6.1", (string?)results[0]!["properties"]!["controlId"]);
-            Assert.Equal("Rotate the secret.", (string?)results[0]!["properties"]!["remediation"]);
-            Assert.Equal("src/app.cs", (string?)results[0]!["locations"]![0]!["physicalLocation"]!["artifactLocation"]!["uri"]);
-            Assert.Equal(42, (int)results[0]!["locations"]![0]!["physicalLocation"]!["region"]!["startLine"]!);
+            Assert.Equal("rule-high", (string?)Req(log, "runs[0].results[0].ruleId"));
+            Assert.Equal("error", (string?)Req(log, "runs[0].results[0].level"));
+            Assert.Equal("A secret is committed.", (string?)Req(log, "runs[0].results[0].message.text"));
+            Assert.Equal("CC6.1", (string?)Req(log, "runs[0].results[0].properties.controlId"));
+            Assert.Equal("Rotate the secret.", (string?)Req(log, "runs[0].results[0].properties.remediation"));
+            Assert.Equal("src/app.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+            Assert.Equal(42, (int)Req(log, "runs[0].results[0].locations[0].physicalLocation.region.startLine"));
 
-            Assert.Equal("rule-low", (string?)results[1]!["ruleId"]);
-            Assert.Equal("note", (string?)results[1]!["level"]);
-            Assert.Null(results[1]!["locations"]);
-            Assert.Equal(string.Empty, (string?)results[1]!["properties"]!["remediation"]);
+            Assert.Equal("rule-low", (string?)Req(log, "runs[0].results[1].ruleId"));
+            Assert.Equal("note", (string?)Req(log, "runs[0].results[1].level"));
+            Assert.Null(log.SelectToken("runs[0].results[1].locations"));
+            Assert.Equal(string.Empty, (string?)Req(log, "runs[0].results[1].properties.remediation"));
 
-            Assert.Equal("rule-critical", (string?)results[2]!["ruleId"]);
-            Assert.Equal("error", (string?)results[2]!["level"]);
-            Assert.Equal("docs/policy.md", (string?)results[2]!["locations"]![0]!["physicalLocation"]!["artifactLocation"]!["uri"]);
-            Assert.Equal(7, (int)results[2]!["locations"]![0]!["physicalLocation"]!["region"]!["startLine"]!);
+            Assert.Equal("rule-critical", (string?)Req(log, "runs[0].results[2].ruleId"));
+            Assert.Equal("error", (string?)Req(log, "runs[0].results[2].level"));
+            Assert.Equal("docs/policy.md", (string?)Req(log, "runs[0].results[2].locations[0].physicalLocation.artifactLocation.uri"));
+            Assert.Equal(7, (int)Req(log, "runs[0].results[2].locations[0].physicalLocation.region.startLine"));
         }
 
         [Fact]
         /// <summary>
-        /// Verifies that a shared rule id yields one rule, in first seen order, described by its first finding.
+        /// Verifies that a shared rule id yields one rule, in first seen order, described by its rule id.
         /// </summary>
         public void ToSarif_SharedRuleId_WritesOneRuleInFirstSeenOrder()
         {
@@ -147,27 +146,25 @@ namespace AnointedAutomation.Compliance.Tests
             });
 
             JObject log = JObject.Parse(SarifExport.ToSarif(run));
-            JArray rules = (JArray)log["runs"]![0]!["tool"]!["driver"]!["rules"]!;
 
-            Assert.Equal(2, rules.Count);
-            Assert.Equal("shared", (string?)rules[0]!["id"]);
-            Assert.Equal("shared", (string?)rules[0]!["name"]);
-            Assert.Equal("First message.", (string?)rules[0]!["shortDescription"]!["text"]);
-            Assert.Equal("other", (string?)rules[1]!["id"]);
-            Assert.Equal("Other message.", (string?)rules[1]!["shortDescription"]!["text"]);
+            Assert.Equal(2, ((JArray)Req(log, "runs[0].tool.driver.rules")).Count);
+            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].id"));
+            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].name"));
+            Assert.Equal("shared", (string?)Req(log, "runs[0].tool.driver.rules[0].shortDescription.text"));
+            Assert.Equal("other", (string?)Req(log, "runs[0].tool.driver.rules[1].id"));
+            Assert.Equal("other", (string?)Req(log, "runs[0].tool.driver.rules[1].shortDescription.text"));
 
-            JArray results = (JArray)log["runs"]![0]!["results"]!;
-            Assert.Equal(3, results.Count);
-            Assert.Equal("warning", (string?)results[0]!["level"]);
-            Assert.Equal("warning", (string?)results[1]!["level"]);
-            Assert.Equal("warning", (string?)results[2]!["level"]);
+            Assert.Equal(3, ((JArray)Req(log, "runs[0].results")).Count);
+            Assert.Equal("warning", (string?)Req(log, "runs[0].results[0].level"));
+            Assert.Equal("warning", (string?)Req(log, "runs[0].results[1].level"));
+            Assert.Equal("warning", (string?)Req(log, "runs[0].results[2].level"));
         }
 
         [Fact]
         /// <summary>
-        /// Verifies that a finding with no rule id is left out of the results and the rules.
+        /// Verifies that a finding with no rule id stops the export, naming the control that owns it.
         /// </summary>
-        public void ToSarif_EmptyRuleId_SkipsFinding()
+        public void ToSarif_EmptyRuleId_ThrowsNamingTheControl()
         {
             ComplianceRun run = new ComplianceRun
             {
@@ -190,21 +187,16 @@ namespace AnointedAutomation.Compliance.Tests
                 }
             });
 
-            JObject log = JObject.Parse(SarifExport.ToSarif(run));
-            JArray rules = (JArray)log["runs"]![0]!["tool"]!["driver"]!["rules"]!;
-            JArray results = (JArray)log["runs"]![0]!["results"]!;
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SarifExport.ToSarif(run));
 
-            Assert.Single(rules);
-            Assert.Equal("kept", (string?)rules[0]!["id"]);
-            Assert.Single(results);
-            Assert.Equal("kept", (string?)results[0]!["ruleId"]);
+            Assert.Equal("Control Art.32 has a finding with no rule id.", exception.Message);
         }
 
         [Fact]
         /// <summary>
-        /// Verifies that an empty tool version is reported as 0.0.0.
+        /// Verifies that an empty tool version leaves the driver version out of the log.
         /// </summary>
-        public void ToSarif_EmptyToolVersion_WritesFallbackVersion()
+        public void ToSarif_EmptyToolVersion_OmitsVersion()
         {
             ComplianceRun run = new ComplianceRun
             {
@@ -228,7 +220,116 @@ namespace AnointedAutomation.Compliance.Tests
 
             JObject log = JObject.Parse(SarifExport.ToSarif(run));
 
-            Assert.Equal("0.0.0", (string?)log["runs"]![0]!["tool"]!["driver"]!["version"]);
+            Assert.Equal("AnointedAutomation.Compliance", (string?)Req(log, "runs[0].tool.driver.name"));
+            Assert.Null(log.SelectToken("runs[0].tool.driver.version"));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that an unknown severity maps to the SARIF level none.
+        /// </summary>
+        public void ToSarif_UnknownSeverity_MapsToNone()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-5",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-unknown", Message = "Unrated.", severity = FindingSeverity.Unknown }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("none", (string?)Req(log, "runs[0].results[0].level"));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a path outside the run root keeps its full normalised path in the uri.
+        /// </summary>
+        public void ToSarif_PathOutsideRoot_KeepsFullUri()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-6",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = @"C:\repo",
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"D:\elsewhere\file.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("D:/elsewhere/file.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that an empty run root reports the finding path with forward slashes and nothing stripped.
+        /// </summary>
+        public void ToSarif_EmptyRootPath_ReportsTheFilePath()
+        {
+            ComplianceRun run = new ComplianceRun
+            {
+                Id = "run-7",
+                framework = ComplianceFramework.Soc2,
+                startedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero),
+                finishedAt = new DateTimeOffset(2026, 1, 2, 3, 4, 6, TimeSpan.Zero),
+                RootPath = string.Empty,
+                ToolVersion = "1.2.3"
+            };
+
+            run.Controls.Add(new ControlResult
+            {
+                ControlId = "CC6.1",
+                Title = "Logical access",
+                status = ControlStatus.Fail,
+                Findings = new List<Finding>
+                {
+                    new Finding { RuleId = "rule-1", Message = "Issue.", FilePath = @"src\app.cs", severity = FindingSeverity.High }
+                }
+            });
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+
+            Assert.Equal("src/app.cs", (string?)Req(log, "runs[0].results[0].locations[0].physicalLocation.artifactLocation.uri"));
+        }
+
+        /// <summary>
+        /// Reads a required token by path, failing the test when the path is missing.
+        /// </summary>
+        /// <param name="token">The token to search.</param>
+        /// <param name="path">The token path, such as <c>runs[0].results[0].level</c>.</param>
+        /// <returns>The token at the path.</returns>
+        private static JToken Req(JToken token, string path)
+        {
+            JToken? found = token.SelectToken(path);
+            Assert.NotNull(found);
+            return found;
         }
     }
 }

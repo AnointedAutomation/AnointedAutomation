@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR): runs, control results, findings and evidence, serialized to JSON. Readiness only, not a certification.
+Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR): runs, control results, findings and evidence, serialized to JSON. The package can also emit a SARIF 2.1.0 log for upload to code scanning. Readiness only, not a certification.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Compliance.svg)](https://www.nuget.org/packages/AnointedAutomation.Compliance) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Compliance.svg)](https://www.nuget.org/packages/AnointedAutomation.Compliance)
 
@@ -47,8 +47,11 @@ Namespace: `AnointedAutomation.Compliance`
 | `ControlResult` | `ControlId`, `Title`, `status`, `Findings`, `Evidence`, `HumanEvidenceChecklist`, `Validate()` |
 | `ComplianceRun` | `Id`, `framework`, `startedAt`, `finishedAt`, `RootPath`, `ToolVersion`, `Controls`, `Disclaimer` (get-only, always `DisclaimerText`), `CountWithStatus()`, `Validate()` |
 | `ComplianceJson` | `Serialize(ComplianceRun)`, `Deserialize(string)` |
+| `SarifExport` | `ToSarif(ComplianceRun)`, writes the run as a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log |
 
 `ControlResult.Validate()` rejects an undefined or unknown status, a control with no id, a null findings, evidence or human evidence checklist (or a null entry in one), a finding or evidence item that does not validate, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `Finding.Validate()` rejects a finding with no rule id, an undefined or unknown severity, or a negative line, and `EvidenceItem.Validate()` rejects evidence with a negative line. `ComplianceRun.Validate()` rejects an undefined or unknown framework, a null control list or control entry, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it. `Disclaimer` has no setter, so it always returns `DisclaimerText` and JSON cannot blank it.
+
+`SarifExport.ToSarif(run)` validates the run, then writes one SARIF rule per distinct rule id and one result per finding, mapping severities to `error`, `warning`, `note` or `none` and stripping the run root from file paths that sit under it. The driver `version` is left out when the run carries no tool version, and a finding with no rule id throws `InvalidOperationException` naming its control rather than uploading an incomplete log.
 
 ## Readiness, not certification
 
