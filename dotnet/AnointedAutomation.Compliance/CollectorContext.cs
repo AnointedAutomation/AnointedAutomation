@@ -231,10 +231,17 @@ namespace AnointedAutomation.Compliance
         /// <param name="actualFullPath">
         /// The full path of the matching entry as it is on disk, or an empty string when nothing matches.
         /// </param>
+        /// <param name="enumerateFiles">
+        /// The listing of one directory the match is drawn from. The real caller passes the file system, and a test
+        /// passes a crafted listing or a failure, so the catches below are reached on every OS and under every user.
+        /// </param>
         /// <returns>
         /// True when a file with the same name, whatever its case, exists in the directory.
         /// </returns>
-        private static bool TryMatchFileName(string fullPath, out string actualFullPath)
+        internal static bool TryMatchFileName(
+            string fullPath,
+            out string actualFullPath,
+            Func<string, IEnumerable<string>> enumerateFiles)
         {
             actualFullPath = string.Empty;
             string? directory = Path.GetDirectoryName(fullPath);
@@ -255,7 +262,7 @@ namespace AnointedAutomation.Compliance
             string ignoreCaseMatch = string.Empty;
             try
             {
-                foreach (string candidate in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
+                foreach (string candidate in enumerateFiles(directory))
                 {
                     string candidateName = Path.GetFileName(candidate);
                     if (string.Equals(candidateName, name, StringComparison.Ordinal))
@@ -289,6 +296,24 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Looks for a file name in its directory ignoring case, for file systems that compare names exactly.
+        /// </summary>
+        /// <param name="fullPath">The full path of the file whose name to match.</param>
+        /// <param name="actualFullPath">
+        /// The full path of the matching entry as it is on disk, or an empty string when nothing matches.
+        /// </param>
+        /// <returns>
+        /// True when a file with the same name, whatever its case, exists in the directory.
+        /// </returns>
+        private static bool TryMatchFileName(string fullPath, out string actualFullPath)
+        {
+            return TryMatchFileName(
+                fullPath,
+                out actualFullPath,
+                directory => Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly));
         }
 
         /// <summary>

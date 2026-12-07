@@ -313,38 +313,16 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A folder that exists but denies all access is the only way to reach the code that deals with a folder which
-        /// cannot be read. On Unix the lookup reports the file as absent, leaves the path empty and logs exactly one
-        /// directory-read warning; on Windows, where permissions cannot be revoked this way, it simply reports the file
-        /// as absent. The test refuses to run under a privileged account, because root ignores those permissions and the
-        /// check would otherwise pass without proving anything. Logging exactly once matters: an unreadable folder
-        /// should tell the operator once, not bury the report in repeated copies of the same warning.
+        /// The directory listing fails with an IO error while the folder itself exists. The lookup reports the file as
+        /// absent, leaves the path empty and logs exactly one warning saying the directory could not be read. The failure
+        /// arrives through the enumeration seam rather than through file permissions, so the same catch is exercised
+        /// whether the suite runs as root in a container, as an ordinary user or on Windows. Logging exactly once
+        /// matters: an unreadable folder should tell the operator once, not bury the report in repeated copies of the
+        /// same warning.
         /// </summary>
         [Fact]
-        public void FileExists_DirectoryThatCannotBeRead_ReturnsFalseAndLogsOneWarning()
+        public void TryMatchFileName_EnumerationThrowsIOException_ReturnsFalseAndLogsOneWarning()
         {
-            // A privileged process (root, or an elevated administrator) bypasses Unix permission bits, so denying the
-            // folder would leave the catch untouched and the warning list empty. Fail loudly rather than pass a vacuous
-            // assertion: the suite is meant to run unprivileged, as continuous integration does.
-            if (!OperatingSystem.IsWindows())
-            {
-                Assert.False(
-                    Environment.IsPrivilegedProcess,
-                    "Run the test suite as a non-privileged user; root bypasses the permission check this test needs.");
-            }
-
-            string locked = Path.Combine(Root, "locked");
-            Directory.CreateDirectory(locked);
-            File.WriteAllText(Path.Combine(Root, "README.md"), "readme");
-
-            if (OperatingSystem.IsWindows())
-            {
-                CollectorContext windowsContext = new CollectorContext(Root);
-
-                Assert.False(windowsContext.FileExists("locked/LICENSE"));
-                return;
-            }
-
             List<LogMessage> warnings = new List<LogMessage>();
             LogMessage.LogAddedEventHandler handler = (sender, e) =>
             {
@@ -358,29 +336,89 @@ namespace AnointedAutomation.Compliance.Tests
                 }
             };
             LogMessage.LogAdded += handler;
+            string actual;
+            bool matched;
             try
             {
-                File.SetUnixFileMode(locked, UnixFileMode.None);
-                try
-                {
-                    CollectorContext context = new CollectorContext(Root);
-                    string actual;
-
-                    Assert.False(context.TryFindFile("locked/LICENSE", out actual));
-                    Assert.Equal(string.Empty, actual);
-                    Assert.Single(warnings);
-                }
-                finally
-                {
-                    File.SetUnixFileMode(
-                        locked,
-                        UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
-                }
+                matched = CollectorContext.TryMatchFileName(
+                    Path.Combine(Root, "LICENSE"),
+                    out actual,
+                    _ => throw new IOException("The directory could not be listed."));
             }
             finally
             {
                 LogMessage.LogAdded -= handler;
             }
+
+            Assert.False(matched);
+            Assert.Equal(string.Empty, actual);
+            Assert.Single(warnings);
+            Assert.StartsWith(DirectoryReadWarning, warnings[0].Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The directory listing is denied rather than broken. The lookup again reports the file as absent, leaves the
+        /// path empty and logs exactly one directory-read warning with the same message the IO case uses. Denied access
+        /// is the failure a locked down checkout actually produces, and injecting it keeps that answer testable without
+        /// an account that can be trusted to lack permission.
+        /// </summary>
+        [Fact]
+        public void TryMatchFileName_EnumerationThrowsUnauthorizedAccess_ReturnsFalseAndLogsOneWarning()
+        {
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
+                    && e.Log.Message.StartsWith(DirectoryReadWarning, StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            string actual;
+            bool matched;
+            try
+            {
+                matched = CollectorContext.TryMatchFileName(
+                    Path.Combine(Root, "LICENSE"),
+                    out actual,
+                    _ => throw new UnauthorizedAccessException("The directory is not readable."));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.False(matched);
+            Assert.Equal(string.Empty, actual);
+            Assert.Single(warnings);
+            Assert.StartsWith(DirectoryReadWarning, warnings[0].Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The listing holds the file twice, once in lower case and once exactly as asked for, with the lower case entry
+        /// first. The lookup returns the exact spelling, not the first entry that merely ignores case. Evidence then
+        /// names the file a reader will find, and the order of a directory listing cannot change which path a report
+        /// points at.
+        /// </summary>
+        [Fact]
+        public void TryMatchFileName_ExactNameAfterIgnoreCaseMatch_ReturnsExactPath()
+        {
+            string ignoreCaseCandidate = Path.Combine(Root, "license");
+            string exactCandidate = Path.Combine(Root, "LICENSE");
+            List<string> listing = new List<string> { ignoreCaseCandidate, exactCandidate };
+
+            string actual;
+            bool matched = CollectorContext.TryMatchFileName(
+                Path.Combine(Root, "LICENSE"),
+                out actual,
+                _ => listing);
+
+            Assert.True(matched);
+            Assert.Equal(exactCandidate, actual);
         }
 
         /// <summary>
