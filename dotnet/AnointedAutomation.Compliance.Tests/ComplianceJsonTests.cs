@@ -13,10 +13,13 @@ namespace AnointedAutomation.Compliance.Tests
     /// </summary>
     public class ComplianceJsonTests
     {
-        [Fact]
         /// <summary>
-        /// Verifies that a run with every status, a finding and an evidence item round-trips member by member.
+        /// A run containing one control of every status, a fully populated finding and an evidence item is written to
+        /// JSON and read back, then compared member by member, including the original timezone offset on the
+        /// timestamps. Every detail must survive, because a silently dropped file path, line number or severity would
+        /// leave an auditor holding a report that points at nothing.
         /// </summary>
+        [Fact]
         public void SerializeDeserialize_RoundTripsEveryMember()
         {
             ComplianceRun original = FullRun();
@@ -67,10 +70,13 @@ namespace AnointedAutomation.Compliance.Tests
             }
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies the exact JSON wire names and that enums are written as their names.
+        /// A run is serialized and the JSON object is inspected directly: the top-level keys must appear in exactly the
+        /// documented order and names, and the framework and status must be written as readable words rather than
+        /// numbers. Other tools and stored reports read these field names, so a rename or a switch to numeric enums
+        /// would break their parsers and turn every earlier file into gibberish.
         /// </summary>
+        [Fact]
         public void Serialize_UsesExactWireNames()
         {
             ComplianceRun run = new ComplianceRun
@@ -112,28 +118,34 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("NeedsHumanEvidence", status!.ToString());
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a null run is refused.
+        /// A caller passes no run at all, and the serializer must reject it with a clear argument error. Failing
+        /// immediately with a message about the caller's mistake is far easier to diagnose than a vague crash deeper in
+        /// the library while a report was being written.
         /// </summary>
+        [Fact]
         public void Serialize_NullRun_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => ComplianceJson.Serialize(null!));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that null JSON is refused.
+        /// A caller supplies no JSON text to read, and the deserializer must refuse it with an argument error rather
+        /// than passing the missing text into the parser. A clear "you gave me nothing" error stops a caller from
+        /// mistaking a bug in their own code for a corrupt or unreadable compliance file.
         /// </summary>
+        [Fact]
         public void Deserialize_NullJson_Throws()
         {
             Assert.Throws<ArgumentNullException>(() => ComplianceJson.Deserialize(null!));
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that the JSON literal null is not a run.
+        /// The four-letter text null is fed in, which is valid JSON that describes no object at all, and the reader must
+        /// report that this is not a compliance run. Without this check the reader could hand back a default-filled run,
+        /// inventing an empty report that looks like a clean audit of nothing.
         /// </summary>
+        [Fact]
         public void Deserialize_LiteralNull_Throws()
         {
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ComplianceJson.Deserialize("null"));
@@ -141,10 +153,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Not a compliance run.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that serializing an invalid run throws before anything is written.
+        /// An otherwise complete run has one contradictory control added — marked passing while carrying a finding —
+        /// and serializing must fail, naming that control and the problem. Writing is blocked before any output is
+        /// produced, so an invalid record can never reach a file, an upload or another team's dashboard.
         /// </summary>
+        [Fact]
         public void Serialize_InvalidRun_Throws()
         {
             ComplianceRun run = FullRun();
@@ -155,10 +169,12 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal("Control BAD is Pass but has findings.", exception.Message);
         }
 
-        [Fact]
         /// <summary>
-        /// Verifies that a run carries the readiness disclaimer by default and in its JSON.
+        /// A freshly created run is checked for the standard readiness disclaimer, and the text must both be the
+        /// documented wording and be present in the serialized output. This keeps every report honest about the fact
+        /// that it records automated checks and is not itself a certification, protecting readers from over-reading it.
         /// </summary>
+        [Fact]
         public void Disclaimer_DefaultsToDisclaimerText()
         {
             ComplianceRun run = FullRun();
