@@ -43,6 +43,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.NotNull(middleware);
         }
 
+        /// <summary>
+        /// A request whose peer address is on the block list is answered with 403 and the rest of the pipeline never
+        /// runs, with a log entry left behind for the operator. This is the core promise of the middleware: once an
+        /// address has been banned, its traffic must not reach application code at all, or the ban would only be
+        /// advisory while the application kept doing the work the ban was meant to prevent.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithBlockedIP_Returns403()
         {
@@ -77,6 +83,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.NotEmpty(logs);
         }
 
+        /// <summary>
+        /// An address that is not on the block list is passed straight through to the rest of the pipeline and is not
+        /// answered with 403. Without this every visitor would be blocked whenever the list happened to be empty or
+        /// stale, turning a protective feature into a site-wide outage the moment the list was cleared.
+        /// </summary>
         [Fact]
         public async Task InvokeAsync_WithNonBlockedIP_CallsNext()
         {
