@@ -84,6 +84,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Utility
             Assert.Equal("(no HttpContext)", APIUtility.DescribeRequest(null));
         }
 
+        /// <summary>
+        /// A request from IPv6 loopback produces exactly one log entry for that request, and it is at informational
+        /// level rather than a warning or critical error. Local health checks and probes run constantly, so if they
+        /// were logged loudly the operator's real security alerts would be buried in noise and the log budget spent
+        /// on traffic that is expected by design.
+        /// </summary>
         [Fact]
         public void Localhost_IsInformational()
         {
