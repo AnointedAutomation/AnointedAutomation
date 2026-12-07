@@ -198,12 +198,6 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            if (File.Exists(fullPath))
-            {
-                actualPath = RelativeTo(fullPath);
-                return true;
-            }
-
             string actualFullPath;
             if (TryMatchFileName(fullPath, out actualFullPath))
             {
@@ -250,24 +244,41 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
+            bool haveIgnoreCaseMatch = false;
+            string ignoreCaseMatch = string.Empty;
             try
             {
                 foreach (string candidate in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
                 {
-                    if (string.Equals(Path.GetFileName(candidate), name, StringComparison.OrdinalIgnoreCase))
+                    string candidateName = Path.GetFileName(candidate);
+                    if (string.Equals(candidateName, name, StringComparison.Ordinal))
                     {
                         actualFullPath = candidate;
                         return true;
+                    }
+
+                    if (!haveIgnoreCaseMatch && string.Equals(candidateName, name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ignoreCaseMatch = candidate;
+                        haveIgnoreCaseMatch = true;
                     }
                 }
             }
             catch (IOException ex)
             {
                 LogMessage.Warning("CollectorContext.FileExists: the directory could not be read.", ex);
+                return false;
             }
             catch (UnauthorizedAccessException ex)
             {
                 LogMessage.Warning("CollectorContext.FileExists: the directory could not be read.", ex);
+                return false;
+            }
+
+            if (haveIgnoreCaseMatch)
+            {
+                actualFullPath = ignoreCaseMatch;
+                return true;
             }
 
             return false;
