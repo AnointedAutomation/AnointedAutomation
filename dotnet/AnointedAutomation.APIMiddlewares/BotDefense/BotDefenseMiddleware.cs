@@ -31,11 +31,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         private readonly FixedWindowRateLimiter _limiter;
         private readonly PathExemptions _exemptions;
         private readonly IpNetworkList _trustedProxies;
-        private static readonly string[] NonRoutable = new string[]
-        {
-            "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10",
-            "::1/128", "fc00::/7", "fe80::/10"
-        };
         private readonly HoneypotMatcher _honeypot;
         private readonly IpNetworkList _neverBan;
         private readonly List<string> _returnMessages;
@@ -87,7 +82,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             _exemptions = new PathExemptions(_options.ExemptPaths);
             _trustedProxies = _options.ClientIp.BuildTrustedProxies();
             _honeypot = new HoneypotMatcher(_options.HoneypotPaths);
-            List<string> neverBan = new List<string>(NonRoutable);
+            // One shared non-routable list (ClientIpResolver), never a private copy: bot defense, the ban store and the tracker must agree on who is not a visitor.
+            List<string> neverBan = new List<string>(ClientIpResolver.NonPublicRanges);
             if (_options.HoneypotPaths.NeverBanCdnEdges)
             {
                 foreach (string provider in IpProviderPresets.Names)
@@ -359,7 +355,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
             return true;
         }
 
-        private async Task<bool> BanAsync(string ip, BanRecord record)
+        internal async Task<bool> BanAsync(string ip, BanRecord record)
         {
             // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
             IPAddress? parsed;

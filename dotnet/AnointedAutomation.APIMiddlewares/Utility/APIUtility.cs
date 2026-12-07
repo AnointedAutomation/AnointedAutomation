@@ -29,7 +29,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
         internal static readonly WindowLogGate MissingIpThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
 
         /// <summary>One "X-Forwarded-For claims a private address" warning per 5 minutes, with the count held back.</summary>
-        private static readonly WindowLogGate SpoofedHeaderThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
+        internal static readonly WindowLogGate SpoofedHeaderThrottle = new WindowLogGate(TimeSpan.FromMinutes(5));
 
         /// <summary>
         /// "METHOD /path" for log lines (no query string, which can carry tokens). Never throws.

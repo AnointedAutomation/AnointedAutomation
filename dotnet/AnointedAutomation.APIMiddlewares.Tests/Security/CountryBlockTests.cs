@@ -192,6 +192,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             CountryBlockOptions options = Options(CountryBlockMode.AllowOnly, UnknownCountryAction.Block, "US");
             Assert.True((await Run(options, new FakeLookup(), "10.1.2.3")).nextCalled);
+            Assert.True((await Run(options, new FakeLookup(), "100.64.0.5")).nextCalled);
             Assert.True((await Run(options, new FakeLookup(), "::1")).nextCalled);
             options.AllowPrivateAddresses = false;
             Assert.False((await Run(options, new FakeLookup(), "10.1.2.3")).nextCalled);

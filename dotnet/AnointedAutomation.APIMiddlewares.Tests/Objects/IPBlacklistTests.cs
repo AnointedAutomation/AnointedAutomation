@@ -5,7 +5,10 @@
 using Xunit;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware;
+using AnointedAutomation.APIMiddleware.Utility;
+using AnointedAutomation.Optimization.Logging;
 using System;
+using System.Linq;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Objects
 {
@@ -296,6 +299,27 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
             // Assert
             Assert.Equal(reason, IPBlacklist.GetBlockReason(ip));
             Assert.True(IPBlacklist.IsIPBlocked(ip));
+        }
+
+        [Theory]
+        [InlineData("10.1.2.3")]
+        [InlineData("100.64.0.5")]
+        [InlineData(APIUtility.UnknownClientIp)]
+        public void AddBannedIP_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
+        {
+            // Arrange
+            string reason = "Test refusal";
+
+            // Act
+            IPBlacklist.AddBannedIP(ip, reason);
+
+            // Assert
+            Assert.False(IPBlacklist.IsIPBlocked(ip));
+            Assert.Null(IPBlacklist.GetBlockReason(ip));
+            LogMessage log = Assert.Single(IPBlacklistMiddleware.GetLogs().Where(l => l.Message != null && l.Message.StartsWith("IPBlacklist: refused to ban", StringComparison.Ordinal)).ToList());
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Contains(ip, log.Message);
+            Assert.Contains(reason, log.Message);
         }
 
         [Fact]

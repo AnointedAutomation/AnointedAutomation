@@ -2,6 +2,7 @@
 
 // Edited by Takeria Thompson
 using System;
+using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
@@ -23,12 +24,19 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>Gets Cloudflare's edge ranges as shipped with the package, the only peers whose CF-Connecting-IP is used by default.</summary>
         public static IpNetworkList CloudflareEdge { get; } = IpNetworkList.Parse(IpProviderPresets.GetShippedRanges(IpProviderPresets.Cloudflare));
 
-        /// <summary>The addresses that are never a public client: unspecified, loopback, private and link-local, IPv4 and IPv6.</summary>
-        private static readonly IpNetworkList NonPublicNetworks = IpNetworkList.Parse(new[]
+        /// <summary>
+        /// The ranges that are never a public client: unspecified, loopback, shared (the RFC 6598 100.64.0.0/10 CGNAT
+        /// space), private and link-local, IPv4 and IPv6. The only copy in the package: bot defense and the country
+        /// block read it from here through <see cref="IsNonPublic"/> and this list, so every rule agrees.
+        /// </summary>
+        internal static readonly IReadOnlyList<string> NonPublicRanges = new string[]
         {
-            "0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
+            "0.0.0.0/8", "10.0.0.0/8", "100.64.0.0/10", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.168.0.0/16",
             "::", "::1", "fc00::/7", "fe80::/10"
-        });
+        };
+
+        /// <summary><see cref="NonPublicRanges"/> parsed for matching.</summary>
+        private static readonly IpNetworkList NonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
 
         /// <summary>
         /// Resolves the client IP. The direct peer is the answer unless it is a trusted proxy; then
@@ -168,7 +176,8 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         /// <summary>
-        /// Whether the address is loopback, private, link-local or unspecified, so it is never a public client.
+        /// Whether the address is loopback, shared (100.64.0.0/10), private, link-local or unspecified, so it is never
+        /// a public client.
         /// </summary>
         /// <param name="address">The address.</param>
         /// <returns>True when the normalized address is in a non-public network.</returns>

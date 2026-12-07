@@ -88,6 +88,16 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.False(ClientIpResolver.IsNonPublic(IPAddress.Parse(address)));
         }
 
+        [Theory]
+        [InlineData("100.64.0.1", true)]
+        [InlineData("100.127.255.255", true)]
+        [InlineData("100.63.255.255", false)]
+        [InlineData("100.128.0.0", false)]
+        public void IsNonPublic_CoversTheSharedAddressSpace100_64_0_0_10(string address, bool expected)
+        {
+            Assert.Equal(expected, ClientIpResolver.IsNonPublic(IPAddress.Parse(address)));
+        }
+
         [Fact]
         public void ForgedLoopbackForwardedForIsIgnoredWithoutTrustedProxies()
         {
