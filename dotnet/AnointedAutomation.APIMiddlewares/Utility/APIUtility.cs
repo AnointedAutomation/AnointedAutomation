@@ -82,7 +82,7 @@ namespace AnointedAutomation.APIMiddleware.Utility
             }
             // Null = no socket peer at all (RemoteIpAddress is null for IP-less requests: DefaultHttpContext /
             // TestServer / some health checks).
-            return resolved == null ? null : ClientIpResolver.Normalize(resolved)!.ToString();
+            return resolved == null ? null : ClientIpResolver.Normalize(resolved).ToString();
         }
 
         /// <summary>

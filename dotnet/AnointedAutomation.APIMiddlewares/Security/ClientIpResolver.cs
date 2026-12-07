@@ -182,6 +182,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// </summary>
         /// <param name="address">The address, or null.</param>
         /// <returns>The canonical address, or null.</returns>
+        [return: NotNullIfNotNull(nameof(address))]
         internal static IPAddress? Normalize(IPAddress? address)
         {
             if (address == null)
