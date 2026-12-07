@@ -288,6 +288,16 @@ namespace AnointedAutomation.Compliance.Tests
         /// </summary>
         public void FileExists_DirectoryThatCannotBeRead_ReturnsFalseAndLogsOneWarning()
         {
+            // A privileged process (root, or an elevated administrator) bypasses Unix permission bits, so denying the
+            // folder would leave the catch untouched and the warning list empty. Fail loudly rather than pass a vacuous
+            // assertion: the suite is meant to run unprivileged, as continuous integration does.
+            if (!OperatingSystem.IsWindows())
+            {
+                Assert.False(
+                    Environment.IsPrivilegedProcess,
+                    "Run the test suite as a non-privileged user; root bypasses the permission check this test needs.");
+            }
+
             string locked = Path.Combine(Root, "locked");
             Directory.CreateDirectory(locked);
             File.WriteAllText(Path.Combine(Root, "README.md"), "readme");
