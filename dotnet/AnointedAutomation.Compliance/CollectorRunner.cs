@@ -25,6 +25,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="collectors">The collectors to run, in order.</param>
         /// <returns>The validated run. A collector that throws becomes a Fail control with a <c>COLLECTOR-FAILED</c> finding instead of stopping the run.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="toolVersion"/>, <paramref name="context"/>, <paramref name="collectors"/> or one of its entries is null.</exception>
+        /// <exception cref="ArgumentException">A collector has no <see cref="IComplianceCollector.ControlId"/>; the message names its index.</exception>
         public static ComplianceRun Run(ComplianceFramework framework, string toolVersion, CollectorContext context, IReadOnlyList<IComplianceCollector> collectors)
         {
             if (toolVersion == null)
@@ -42,6 +43,20 @@ namespace AnointedAutomation.Compliance
                 throw new ArgumentNullException(nameof(collectors));
             }
 
+            for (int i = 0; i < collectors.Count; i++)
+            {
+                IComplianceCollector collector = collectors[i];
+                if (collector == null)
+                {
+                    throw new ArgumentNullException(nameof(collectors), $"The collector at index {i} is null.");
+                }
+
+                if (string.IsNullOrWhiteSpace(collector.ControlId))
+                {
+                    throw new ArgumentException($"The collector at index {i} has no ControlId.", nameof(collectors));
+                }
+            }
+
             ComplianceRun run = new ComplianceRun
             {
                 framework = framework,
@@ -52,11 +67,6 @@ namespace AnointedAutomation.Compliance
 
             foreach (IComplianceCollector collector in collectors)
             {
-                if (collector == null)
-                {
-                    throw new ArgumentNullException(nameof(collectors), "A collector in the list is null.");
-                }
-
                 run.Controls.Add(CollectOne(collector, context));
             }
 
@@ -68,7 +78,7 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Runs one collector, turning a throw into a Fail control instead of letting it escape.
         /// </summary>
-        /// <param name="collector">The collector to run.</param>
+        /// <param name="collector">The collector to run; its id is already known to be present.</param>
         /// <param name="context">The checkout to inspect.</param>
         /// <returns>The collector's result, or a Fail control describing what it threw.</returns>
         private static ControlResult CollectOne(IComplianceCollector collector, CollectorContext context)
@@ -90,7 +100,7 @@ namespace AnointedAutomation.Compliance
 
                 ControlResult failed = new ControlResult
                 {
-                    ControlId = collector.ControlId ?? string.Empty,
+                    ControlId = collector.ControlId,
                     Title = "The collector did not complete",
                     status = ControlStatus.Fail
                 };

@@ -8,7 +8,7 @@ using Xunit;
 namespace AnointedAutomation.Compliance.Tests
 {
     /// <summary>
-    /// Tests for <see cref="CollectorContext"/>: file lookup, path normalisation and a missing name.
+    /// Tests for <see cref="CollectorContext"/>: file lookup, path containment, path normalisation and bad input.
     /// </summary>
     public class CollectorContextTests : IDisposable
     {
@@ -67,6 +67,160 @@ namespace AnointedAutomation.Compliance.Tests
             IReadOnlyList<string> matches = context.FindFiles("LICENSE", "LICENSE.md", "LICENSE.txt");
 
             Assert.Empty(matches);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that the walk never descends into .git, node_modules, bin or obj, whatever the segment's case.
+        /// </summary>
+        public void FindFiles_SkippedDirectories_AreNotWalked()
+        {
+            string[] skipped = { ".git", "node_modules", "Node_Modules", "bin", "obj" };
+            foreach (string name in skipped)
+            {
+                string directory = Path.Combine(Root, name, "nested");
+                Directory.CreateDirectory(directory);
+                File.WriteAllText(Path.Combine(directory, "LICENSE"), "MIT");
+            }
+
+            string kept = Path.Combine(Root, "docs");
+            Directory.CreateDirectory(kept);
+            File.WriteAllText(Path.Combine(kept, "LICENSE"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+            IReadOnlyList<string> matches = context.FindFiles("LICENSE");
+
+            Assert.Single(matches);
+            Assert.Equal("docs/LICENSE", matches[0]);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that calling the lookup without names returns an empty list.
+        /// </summary>
+        public void FindFiles_NoNames_ReturnsEmpty()
+        {
+            File.WriteAllText(Path.Combine(Root, "LICENSE"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+
+            Assert.Empty(context.FindFiles());
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a blank name is ignored and not treated as a file to find.
+        /// </summary>
+        public void FindFiles_BlankName_ReturnsEmpty()
+        {
+            File.WriteAllText(Path.Combine(Root, "LICENSE"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+
+            Assert.Empty(context.FindFiles("", "   "));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a root that does not exist returns an empty list instead of throwing.
+        /// </summary>
+        public void FindFiles_MissingRoot_ReturnsEmpty()
+        {
+            CollectorContext context = new CollectorContext(Path.Combine(Root, "no-such-checkout"));
+
+            Assert.Empty(context.FindFiles("LICENSE"));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a blank root is refused.
+        /// </summary>
+        public void Constructor_BlankRoot_Throws()
+        {
+            ArgumentException blank = Assert.Throws<ArgumentException>(() => new CollectorContext("   "));
+            ArgumentException missing = Assert.Throws<ArgumentException>(() => new CollectorContext(null!));
+
+            Assert.Equal("rootPath", blank.ParamName);
+            Assert.Equal("rootPath", missing.ParamName);
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a file at the root is found, whatever the case of the requested name.
+        /// </summary>
+        public void FileExists_ExistingFile_ReturnsTrue()
+        {
+            File.WriteAllText(Path.Combine(Root, "LICENSE.md"), "MIT");
+
+            CollectorContext context = new CollectorContext(Root);
+
+            Assert.True(context.FileExists("LICENSE.md"));
+            Assert.True(context.FileExists("./LICENSE.md"));
+            Assert.True(context.FileExists("license.MD"));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a file that is not there returns false.
+        /// </summary>
+        public void FileExists_MissingFile_ReturnsFalse()
+        {
+            CollectorContext context = new CollectorContext(Root);
+
+            Assert.False(context.FileExists("LICENSE"));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a null or blank path returns false.
+        /// </summary>
+        public void FileExists_NullOrBlank_ReturnsFalse()
+        {
+            CollectorContext context = new CollectorContext(Root);
+
+            Assert.False(context.FileExists(null!));
+            Assert.False(context.FileExists(""));
+            Assert.False(context.FileExists("   "));
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that an absolute path to an existing file outside the root returns false.
+        /// </summary>
+        public void FileExists_RootedAbsolutePath_ReturnsFalse()
+        {
+            string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(outside, "outside");
+            try
+            {
+                CollectorContext context = new CollectorContext(Root);
+
+                Assert.False(context.FileExists(outside));
+            }
+            finally
+            {
+                File.Delete(outside);
+            }
+        }
+
+        [Fact]
+        /// <summary>
+        /// Verifies that a parent traversal to an existing file outside the root returns false.
+        /// </summary>
+        public void FileExists_ParentEscape_ReturnsFalse()
+        {
+            string outside = Path.Combine(Path.GetTempPath(), "aa-compliance-outside-" + Guid.NewGuid().ToString("N") + ".txt");
+            File.WriteAllText(outside, "outside");
+            try
+            {
+                CollectorContext context = new CollectorContext(Root);
+
+                Assert.False(context.FileExists("../" + Path.GetFileName(outside)));
+            }
+            finally
+            {
+                File.Delete(outside);
+            }
         }
 
         [Fact]

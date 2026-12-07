@@ -13,6 +13,11 @@ namespace AnointedAutomation.Compliance
     public sealed class CollectorContext
     {
         /// <summary>
+        /// The directory names a walk never descends into, matched on a path segment ignoring case.
+        /// </summary>
+        private static readonly string[] SkippedDirectoryNames = { ".git", "node_modules", "bin", "obj" };
+
+        /// <summary>
         /// Creates a context over one checkout.
         /// </summary>
         /// <param name="rootPath">The repository root to inspect.</param>
@@ -38,8 +43,12 @@ namespace AnointedAutomation.Compliance
         /// <param name="fileNames">The file names to look for, for example <c>LICENSE</c>.</param>
         /// <returns>
         /// The repository relative paths with forward slashes, sorted, or an empty list when nothing matches, no name was
-        /// given or the root does not exist. A missing directory never throws.
+        /// given or the root does not exist. A missing directory never throws, and a directory the walk cannot read is
+        /// skipped instead of ending the walk, except for an IO error, which stops the walk and returns what was found.
         /// </returns>
+        /// <remarks>
+        /// The walk never descends into <c>.git</c>, <c>node_modules</c>, <c>bin</c> or <c>obj</c>.
+        /// </remarks>
         public IReadOnlyList<string> FindFiles(params string[] fileNames)
         {
             List<string> matches = new List<string>();
@@ -62,24 +71,42 @@ namespace AnointedAutomation.Compliance
                 return matches;
             }
 
+            EnumerationOptions options = new EnumerationOptions
+            {
+                RecurseSubdirectories = true,
+                IgnoreInaccessible = true,
+                AttributesToSkip = FileAttributes.None
+            };
+
             try
             {
-                foreach (string fullPath in Directory.EnumerateFiles(RootPath, "*", SearchOption.AllDirectories))
+                foreach (string fullPath in Directory.EnumerateFiles(RootPath, "*", options))
                 {
+                    string relative = RelativeTo(fullPath);
+                    if (IsInSkippedDirectory(relative))
+                    {
+                        continue;
+                    }
+
                     string name = Path.GetFileName(fullPath);
                     foreach (string candidate in wanted)
                     {
                         if (string.Equals(name, candidate, StringComparison.OrdinalIgnoreCase))
                         {
-                            matches.Add(RelativeTo(fullPath));
+                            matches.Add(relative);
                             break;
                         }
                     }
                 }
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            catch (IOException ex)
             {
-                // A directory that disappears or is unreadable mid-walk must not fail the whole audit.
+                // A directory that disappears mid-walk must not fail the whole audit; keep what was gathered.
+                LogMessage.Warning("CollectorContext.FindFiles: the checkout could not be walked to the end.", ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                // An unreadable directory must not fail the whole audit; keep what was gathered.
                 LogMessage.Warning("CollectorContext.FindFiles: part of the checkout could not be read.", ex);
             }
 
@@ -88,10 +115,13 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a file exists under the root.
+        /// Tells whether a file exists under the root, ignoring case, or anywhere else.
         /// </summary>
         /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
-        /// <returns>True when the file exists; false for a null or empty path, or a missing file.</returns>
+        /// <returns>
+        /// True when the file exists under the root; false for a null or blank path, a missing file, or a path that
+        /// resolves outside the root.
+        /// </returns>
         public bool FileExists(string relativePath)
         {
             if (string.IsNullOrWhiteSpace(relativePath))
@@ -99,7 +129,112 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            return File.Exists(Path.Combine(RootPath, relativePath.Replace('\\', '/')));
+            string fullPath;
+            try
+            {
+                string rootFullPath = Path.GetFullPath(RootPath);
+                fullPath = Path.GetFullPath(Path.Combine(rootFullPath, relativePath.Replace('\\', '/')));
+                if (!IsUnderRoot(rootFullPath, fullPath))
+                {
+                    return false;
+                }
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the path is not valid.", ex);
+                return false;
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the path could not be resolved.", ex);
+                return false;
+            }
+            catch (NotSupportedException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the path is not supported.", ex);
+                return false;
+            }
+
+            if (File.Exists(fullPath))
+            {
+                return true;
+            }
+
+            return FileNameMatches(fullPath);
+        }
+
+        /// <summary>
+        /// Tells whether a directory segment of a repository relative path is one the walk skips.
+        /// </summary>
+        /// <param name="relativePath">The repository relative path of a file.</param>
+        /// <returns>True when any directory above the file is on the skip list.</returns>
+        private static bool IsInSkippedDirectory(string relativePath)
+        {
+            string[] segments = relativePath.Split('/');
+            for (int i = 0; i < segments.Length - 1; i++)
+            {
+                foreach (string skipped in SkippedDirectoryNames)
+                {
+                    if (string.Equals(segments[i], skipped, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether two full paths put the second under the first, comparing whole segments only.
+        /// </summary>
+        /// <param name="rootFullPath">The full path of the root.</param>
+        /// <param name="fullPath">The full path to check.</param>
+        /// <returns>True when <paramref name="fullPath"/> is strictly under <paramref name="rootFullPath"/>.</returns>
+        private static bool IsUnderRoot(string rootFullPath, string fullPath)
+        {
+            string rootPrefix = Path.EndsInDirectorySeparator(rootFullPath)
+                ? rootFullPath
+                : rootFullPath + Path.DirectorySeparatorChar;
+
+            return fullPath.Length > rootPrefix.Length
+                && fullPath.StartsWith(rootPrefix, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Looks for a file name in its directory ignoring case, for file systems that compare names exactly.
+        /// </summary>
+        /// <param name="fullPath">The full path of the file whose name to match.</param>
+        /// <returns>True when a file with the same name, whatever its case, exists in the directory.</returns>
+        private static bool FileNameMatches(string fullPath)
+        {
+            string? directory = Path.GetDirectoryName(fullPath);
+            string name = Path.GetFileName(fullPath);
+            if (string.IsNullOrEmpty(directory) || name.Length == 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                foreach (string candidate in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
+                {
+                    if (string.Equals(Path.GetFileName(candidate), name, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the directory could not be read.", ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogMessage.Warning("CollectorContext.FileExists: the directory could not be read.", ex);
+            }
+
+            return false;
         }
 
         /// <summary>

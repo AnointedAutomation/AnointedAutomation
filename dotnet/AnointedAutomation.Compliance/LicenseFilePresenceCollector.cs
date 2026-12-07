@@ -1,12 +1,11 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Collections.Generic;
 
 namespace AnointedAutomation.Compliance
 {
     /// <summary>
-    /// The reference collector: checks that the checkout carries a license file.
+    /// The reference collector: checks that the checkout carries a license file at its root.
     /// </summary>
     public sealed class LicenseFilePresenceCollector : IComplianceCollector
     {
@@ -21,7 +20,7 @@ namespace AnointedAutomation.Compliance
         public const string ControlTitle = "A license file is present";
 
         /// <summary>
-        /// The file names the collector accepts as a license file.
+        /// The file names the collector accepts as a license file, each looked up at the repository root.
         /// </summary>
         private static readonly string[] LicenseFileNames = { "LICENSE", "LICENSE.md", "LICENSE.txt" };
 
@@ -31,12 +30,8 @@ namespace AnointedAutomation.Compliance
         public string ControlId => ControlIdentifier;
 
         /// <summary>
-        /// The framework the control belongs to: SOC 2.
-        /// </summary>
-        public ComplianceFramework Framework => ComplianceFramework.Soc2;
-
-        /// <summary>
-        /// Looks for a license file and reports it as evidence, or reports the missing file as a finding.
+        /// Looks for a license file at the repository root and reports it as evidence, or reports the missing file as a
+        /// finding.
         /// </summary>
         /// <param name="context">The checkout to inspect.</param>
         /// <returns>A Pass with the license file as evidence, or a Fail with a High finding and a human checklist.</returns>
@@ -48,7 +43,15 @@ namespace AnointedAutomation.Compliance
                 throw new ArgumentNullException(nameof(context));
             }
 
-            IReadOnlyList<string> licenseFiles = context.FindFiles(LicenseFileNames);
+            string licenseFile = string.Empty;
+            foreach (string candidate in LicenseFileNames)
+            {
+                if (context.FileExists(candidate))
+                {
+                    licenseFile = candidate;
+                    break;
+                }
+            }
 
             ControlResult result = new ControlResult
             {
@@ -56,14 +59,14 @@ namespace AnointedAutomation.Compliance
                 Title = ControlTitle
             };
 
-            if (licenseFiles.Count > 0)
+            if (licenseFile.Length > 0)
             {
                 result.status = ControlStatus.Pass;
                 result.Evidence.Add(new EvidenceItem
                 {
                     Kind = "file",
                     Description = "License file",
-                    FilePath = licenseFiles[0],
+                    FilePath = licenseFile,
                     line = 0
                 });
 
@@ -80,7 +83,7 @@ namespace AnointedAutomation.Compliance
                 FilePath = string.Empty,
                 line = 0
             });
-            result.HumanEvidenceChecklist.Add("Confirm the license is the intended one.");
+            result.HumanEvidenceChecklist.Add("Choose a license and add it at the repository root.");
 
             return result;
         }

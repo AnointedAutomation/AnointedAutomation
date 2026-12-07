@@ -13,11 +13,6 @@ namespace AnointedAutomation.Compliance
         string ControlId { get; }
 
         /// <summary>
-        /// The framework the control belongs to.
-        /// </summary>
-        ComplianceFramework Framework { get; }
-
-        /// <summary>
         /// Inspects the checkout and reports the control result.
         /// </summary>
         /// <param name="context">The checkout to inspect.</param>
