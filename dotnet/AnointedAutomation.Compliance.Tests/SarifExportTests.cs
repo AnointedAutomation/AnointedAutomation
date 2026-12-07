@@ -210,9 +210,8 @@ namespace AnointedAutomation.Compliance.Tests
 
         /// <summary>
         /// A run built without a version stamp exports a driver that names the tool and links to it but carries no
-        /// version field at all, rather than an empty one. An empty version string is not allowed by the SARIF schema,
-        /// so emitting it would make the upload fail outright and developers building locally would never see their
-        /// findings.
+        /// version field at all, rather than an empty one. The SARIF schema would accept a blank version, but an empty
+        /// string carries no information, so the driver leaves the field out instead of publishing a meaningless value.
         /// </summary>
         [Fact]
         public void ToSarif_EmptyToolVersion_OmitsVersion()
