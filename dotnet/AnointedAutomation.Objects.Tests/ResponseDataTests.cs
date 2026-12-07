@@ -95,7 +95,7 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Null(response.Note);
             Assert.Null(typed.Note);
         }
-    
+
         [Theory]
         [InlineData("MCP", "https://mcp.anointedautomation.net")]
         [InlineData("StoreCredit", "https://store.anointed.company/products/store-credit-gift-card")]
@@ -105,5 +105,5 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal(url, new ResponseData().Links[key]);
             Assert.Equal(url, new ResponseData<string>().Links[key]);
         }
-}
+    }
 }
