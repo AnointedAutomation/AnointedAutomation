@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.BotDefense;
+using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.APIMiddlewares.Tests.Security;
 using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Builder;
@@ -429,6 +430,76 @@ namespace AnointedAutomation.APIMiddlewares.Tests.BotDefense
             List<LogMessage> logs = _logs.Get().ToList();
             Assert.Contains(logs, l => l.messageType == MessageType.Error && l.Message != null && l.Message.Contains("not banned"));
             Assert.Contains(logs, l => l.messageType == MessageType.Warning);
+        }
+
+        private sealed class CountingBanStore : IBanStore
+        {
+            public int BanCalls;
+            public List<string> Banned { get; } = new List<string>();
+
+            public Task<BanRecord?> GetBanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.FromResult<BanRecord?>(null);
+            }
+
+            public Task BanAsync(string ip, string reason, BanCategory category, string? path, string? userAgent, TimeSpan duration, CancellationToken cancellationToken)
+            {
+                BanCalls++;
+                Banned.Add(ip);
+                return Task.CompletedTask;
+            }
+
+            public Task UnbanAsync(string ip, CancellationToken cancellationToken)
+            {
+                return Task.CompletedTask;
+            }
+        }
+
+        /// <summary>
+        /// Asking the middleware to ban a private, carrier-grade NAT, loopback, or unknown address returns false, never
+        /// touches the ban store, and writes one warning that the ban was refused and which address was named. This
+        /// stops a forged client address from writing a ban against the operator's own gateway, proxy, or the site's
+        /// own health checks, which would take real visitors offline while leaving the attacker free.
+        /// </summary>
+        [Theory]
+        [InlineData("10.1.2.3")]
+        [InlineData("100.64.0.5")]
+        [InlineData("127.0.0.1")]
+        [InlineData(APIUtility.UnknownClientIp)]
+        public async Task BanAsync_RefusesNonPublicOrUnknownAddressAndLogsRefusal(string ip)
+        {
+            CountingBanStore store = new CountingBanStore();
+            BotDefenseMiddleware middleware = Build(On(), store, () => { });
+            BanRecord record = new BanRecord { Ip = ip, Reason = "honeypot path /wp-admin", Category = BanCategory.Honeypot };
+
+            bool banned = await middleware.BanAsync(ip, record);
+
+            Assert.False(banned);
+            Assert.Equal(0, store.BanCalls);
+            Assert.Empty(store.Banned);
+            LogMessage log = _logs.Get().Single();
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Contains("refused to ban", log.Message);
+            Assert.Contains(ip, log.Message);
+        }
+
+        /// <summary>
+        /// A ban for an ordinary public address reports success, reaches the store exactly once with that address, and
+        /// writes no warning. The refusal above must not swallow real bans: an attacker hammering the honeypot has to
+        /// stay blocked, and the absence of a warning keeps the logs meaningful for genuine mistakes.
+        /// </summary>
+        [Fact]
+        public async Task BanAsync_WritesAPublicAddressToTheStore()
+        {
+            CountingBanStore store = new CountingBanStore();
+            BotDefenseMiddleware middleware = Build(On(), store, () => { });
+            BanRecord record = new BanRecord { Ip = "203.0.113.9", Reason = "honeypot path /wp-admin", Category = BanCategory.Honeypot };
+
+            Assert.True(await middleware.BanAsync("203.0.113.9", record));
+
+            Assert.Equal(1, store.BanCalls);
+            Assert.Equal("203.0.113.9", Assert.Single(store.Banned));
+            Assert.Empty(_logs.Get());
         }
 
         private sealed class ThrowingWriteStore : IBanStore

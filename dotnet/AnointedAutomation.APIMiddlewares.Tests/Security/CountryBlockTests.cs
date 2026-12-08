@@ -187,11 +187,19 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.True((await Run(Options(CountryBlockMode.Block, UnknownCountryAction.Allow, "DE"), new FakeLookup(), null)).nextCalled);
         }
 
+        /// <summary>
+        /// Requests arriving from a private address, a carrier-grade NAT address, and IPv6 loopback are passed through
+        /// by default even in an allow-only country mode, but once private addresses are opted into checking the same
+        /// private request is blocked. Internal monitors, health checks, and proxied internal traffic carry no country,
+        /// so blocking them by default would make the site unreachable from its own network the first time the country
+        /// rule was enabled.
+        /// </summary>
         [Fact]
         public async Task PrivateAddress_SkipsCheckByDefaultAndCanBeChecked()
         {
             CountryBlockOptions options = Options(CountryBlockMode.AllowOnly, UnknownCountryAction.Block, "US");
             Assert.True((await Run(options, new FakeLookup(), "10.1.2.3")).nextCalled);
+            Assert.True((await Run(options, new FakeLookup(), "100.64.0.5")).nextCalled);
             Assert.True((await Run(options, new FakeLookup(), "::1")).nextCalled);
             options.AllowPrivateAddresses = false;
             Assert.False((await Run(options, new FakeLookup(), "10.1.2.3")).nextCalled);

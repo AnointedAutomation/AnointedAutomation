@@ -1,5 +1,12 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 4.1.0
+
+- `X-Forwarded-For` is no longer trusted unless `AddTrustedProxies` lists the socket peer. When it does, the right-most hop that is not a trusted proxy is the client; otherwise the header is ignored and the socket peer is used, so a forged `X-Forwarded-For` can no longer choose the address that gets banned.
+- Loopback, shared, private, link-local and unspecified addresses are never banned by `IPBlacklist` or `BotDefense`, and they resolve to `198.51.100.255`. IPv4 `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10` (the RFC 6598 shared address space), `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12` and `192.168.0.0/16`, and IPv6 `::`, `::1`, `fc00::/7` and `fe80::/10`, are covered (`ClientIpResolver.IsNonPublic`), and that one list is the only copy in the package: bot defense and the country block read it too.
+- A forwarded or client IP header that claims such an address is ignored and logged as a possible spoofing probe (throttled, with the raw header), and the socket peer is used.
+- Consumers behind an edge must call `AddClientIpHeader("X-Real-IP")` (Railway) or `AddTrustedProxies(...)`, otherwise every client resolves to the socket peer.
+
 ## 4.0.0 (breaking)
 
 Requires AnointedAutomation.Logging 3.0.0, whose `LogMessage` members are PascalCase. This package exposes `LogMessage` and `LogMessageEventArgs` in its public API (`IPBlacklistMiddleware.LogAdded` and `GetLogs()`), so handlers move to the new names: `e.log` is `e.Log`, and `.message`, `.messageSource`, `.localOperationName` and the other reference-type members are `Message`, `MessageSource`, `LocalOperationName` and so on. Middleware behaviour is unchanged.

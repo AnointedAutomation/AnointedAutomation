@@ -19,12 +19,6 @@ namespace AnointedAutomation.APIMiddleware.Security
     /// </summary>
     public class CountryBlockMiddleware
     {
-        private static readonly IpNetworkList NonRoutable = IpNetworkList.Parse(new string[]
-        {
-            "127.0.0.0/8", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "169.254.0.0/16", "100.64.0.0/10",
-            "::1/128", "fc00::/7", "fe80::/10"
-        });
-
         private readonly RequestDelegate _next;
         private readonly CountryBlockOptions _options;
         private readonly ICountryLookup _lookup;
@@ -79,7 +73,8 @@ namespace AnointedAutomation.APIMiddleware.Security
             }
             IpNetworkList cloudflareEdge = _cloudflareEdge();
             IPAddress? client = ClientIpResolver.Resolve(context, _trustedProxies, _options.ClientIp.HonorCfConnectingIp, cloudflareEdge, ClientIpHeaderSetting.Effective(_options.ClientIp.ClientIpHeader));
-            if (client != null && _options.AllowPrivateAddresses && NonRoutable.Contains(client))
+            // One shared non-routable list (ClientIpResolver), never a private copy: the country block and the ban rules must agree on who is not a visitor.
+            if (client != null && _options.AllowPrivateAddresses && ClientIpResolver.IsNonPublic(client))
             {
                 await _next(context);
                 return;

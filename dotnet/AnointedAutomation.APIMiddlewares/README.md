@@ -376,9 +376,11 @@ Some hosts (Railway, for example) put their own edge in front of your service, s
 
 ```csharp
 builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, [APIKey], BotDefense, form guard, allowlist, country block
+builder.Services.AddTrustedProxies("10.0.0.0/8"); // read X-Forwarded-For only from these proxies
 ```
 
 - It is opt-in. Without it nothing changes.
+- Without either call, `X-Forwarded-For` is ignored: the socket peer is the client.
 - When set, `X-Forwarded-For` and `CF-Connecting-IP` are never used for identity, and `ClientIp.TrustedProxies` is not consulted.
 - The value is normalized: `::ffff:1.2.3.4` becomes `1.2.3.4`, brackets, ports and IPv6 scope ids are stripped.
 - A missing or malformed header (or a list of addresses) logs a Warning, at most once per 5 minutes with the count held back, and the socket peer is used.
