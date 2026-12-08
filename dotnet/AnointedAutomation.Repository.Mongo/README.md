@@ -201,6 +201,10 @@ Additive `IMongoHelper` members with default interface bodies (`MongoHelper` run
 bool inserted = await helper.TryInsertAsync("events", doc,
     new MongoDurabilityPolicy(MongoWriteConcernMode.W1, journal: true), cancellationToken);
 
+// Any write with its own durability: Update/UpdateMany/Upsert/FindOneAndUpdate/Delete/DeleteMany overloads take the policy.
+await helper.UpdateDocumentAsync("payments", filter, update,
+    new MongoDurabilityPolicy(MongoWriteConcernMode.W1, journal: true), cancellationToken);
+
 // Replace a same-named index whose definition changed (IndexOptionsConflict or IndexKeySpecsConflict).
 await helper.EnsureIndexRecreatingOnConflictAsync("events", new CreateIndexModel<Event>(
     Builders<Event>.IndexKeys.Ascending(e => e.Key), new CreateIndexOptions { Name = "by_key", Unique = true }), cancellationToken);

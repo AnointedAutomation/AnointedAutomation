@@ -950,5 +950,87 @@ namespace AnointedAutomation.Repository.Mongo
         {
             return await MongoGatewayOps.CreateCollectionIfMissingAsync(Database, collectionName, compressor, cancellationToken);
         }
+
+        // ---- Per-operation write durability (additive, default bodies, 5.2.0) ---------------------------------------
+        // The same writes as above, each with the write concern and journal flag of that one operation, applied on top of
+        // the collection's own policy. MongoDurabilityPolicy.Default leaves the collection's write concern unchanged.
+
+        /// <summary><see cref="UpdateDocumentAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="updateDefinition">The update definition.</param>
+        /// <param name="durability">The write durability of this update; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The update result.</returns>
+        async Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
+        }
+
+        /// <summary><see cref="UpdateManyAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="update">The update definition.</param>
+        /// <param name="durability">The write durability of this update; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The update result.</returns>
+        async Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
+        }
+
+        /// <summary><see cref="UpsertAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="update">The update definition.</param>
+        /// <param name="durability">The write durability of this upsert; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The update result.</returns>
+        async Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+        }
+
+        /// <summary><see cref="FindOneAndUpdateAsync{T}(string, FilterDefinition{T}, UpdateDefinition{T}, FindOneAndUpdateOptions{T, T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match the document.</param>
+        /// <param name="update">The update definition.</param>
+        /// <param name="options">The driver options; required.</param>
+        /// <param name="durability">The write durability of this update; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The matched document (before or after the update, per the options), or null.</returns>
+        async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+        }
+
+        /// <summary><see cref="DeleteDocumentAsync{T}(string, FilterDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="durability">The write durability of this delete; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The delete result.</returns>
+        async Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).DeleteOneAsync(filter, cancellationToken);
+        }
+
+        /// <summary><see cref="DeleteManyAsync{T}(string, FilterDefinition{T}, CancellationToken)"/> with an explicit write durability for this operation only.</summary>
+        /// <typeparam name="T">The type of document.</typeparam>
+        /// <param name="collectionName">The name of the collection.</param>
+        /// <param name="filter">The filter to match.</param>
+        /// <param name="durability">The write durability of this delete; required.</param>
+        /// <param name="cancellationToken">Cancels the call.</param>
+        /// <returns>The delete result.</returns>
+        async Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(Database.GetCollection<T>(collectionName), durability).DeleteManyAsync(filter, cancellationToken);
+        }
     }
 }

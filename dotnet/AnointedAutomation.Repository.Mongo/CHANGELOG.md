@@ -9,6 +9,7 @@ Generic operations a database gateway needs, additive. Same shape as 5.1.0: ever
 - `CreateCollectionAsync(collection, MongoBlockCompressor, token)`: creates a missing collection with the `zstd`, `snappy` or `zlib` WiredTiger block compressor (`ServerDefault` passes none). An existing collection is left alone and losing a creation race is not an error. Returns whether this call created it.
 - `MongoOncePerDatabase`: runs setup work once per (scope, database name) for the life of the process, for helpers whose database is only known at use time. A failed run is not marked and runs again.
 - `MongoLeasedQueueBase<TJob, TStatus>`: the primitives of a leased work queue over `IMongoHelper` (atomic claim of a queued or lease-expired job, batch claim, lease and attempt updates, reclaim of lapsed jobs).
+- Per-operation write durability on the other writes: `UpdateDocumentAsync`, `UpdateManyAsync`, `UpsertAsync`, `FindOneAndUpdateAsync` (with options) and `DeleteDocumentAsync` / `DeleteManyAsync` each gain an overload taking a `MongoDurabilityPolicy` before the token (for example `w: 1` plus `j: true` for a money write), applied on top of the collection's own policy; `MongoDurabilityPolicy.Default` leaves it unchanged. An implementer that queues writes overrides them and keeps the policy with the queued write.
 - `GatewayOperationsTests` covers each operation against a real in-process MongoDB, through `MongoHelper` and through the default interface bodies.
 
 ## 5.1.0

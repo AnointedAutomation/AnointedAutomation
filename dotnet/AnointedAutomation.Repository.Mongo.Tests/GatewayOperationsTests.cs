@@ -134,6 +134,191 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             collection.Verify(c => c.WithWriteConcern(It.IsAny<WriteConcern>()), Times.Never);
         }
 
+        // ---- Per-operation durability on update, upsert, find-and-modify and delete ----
+
+        private static readonly MongoDurabilityPolicy MoneyPolicy = new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true);
+
+        private static void AssertMoneyConcern(WriteConcern? applied)
+        {
+            Assert.NotNull(applied);
+            WriteConcern.WCount count = Assert.IsType<WriteConcern.WCount>(applied.W);
+            Assert.Equal(1, count.Value);
+            Assert.Equal(true, applied.Journal);
+            Assert.Equal(TimeSpan.FromSeconds(7), applied.WTimeout);
+        }
+
+        private sealed class ScopedCollectionRig
+        {
+            public Mock<IMongoCollection<TestDoc>> Collection { get; } = new Mock<IMongoCollection<TestDoc>>();
+            public Mock<IMongoCollection<TestDoc>> Scoped { get; } = new Mock<IMongoCollection<TestDoc>>();
+            public WriteConcern? Applied { get; private set; }
+            public IMongoHelper Helper { get; }
+
+            public ScopedCollectionRig(bool applyConcern)
+            {
+                MongoCollectionSettings settings = new MongoCollectionSettings { WriteConcern = WriteConcern.Acknowledged.With(wTimeout: TimeSpan.FromSeconds(7)) };
+                Collection.SetupGet(c => c.Settings).Returns(settings);
+                Collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "docs"));
+                if (applyConcern)
+                {
+                    Collection.Setup(c => c.WithWriteConcern(It.IsAny<WriteConcern>())).Callback<WriteConcern>(w => Applied = w).Returns(Scoped.Object);
+                }
+                Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
+                database.Setup(d => d.GetCollection<TestDoc>("docs", It.IsAny<MongoCollectionSettings>())).Returns(Collection.Object);
+                Mock<IMongoHelper> mock = new Mock<IMongoHelper> { CallBase = true };
+                mock.SetupGet(h => h.Database).Returns(database.Object);
+                Helper = mock.Object;
+            }
+        }
+
+        [Fact]
+        public async Task UpdateDocument_WithDurability_RunsOnTheScopedCollection()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            rig.Scoped.Setup(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
+
+            UpdateResult result = await rig.Helper.UpdateDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), MoneyPolicy, CancellationToken.None);
+
+            Assert.Equal(1, result.ModifiedCount);
+            AssertMoneyConcern(rig.Applied);
+            rig.Scoped.Verify(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()), Times.Once);
+        }
+
+        [Fact]
+        public async Task UpdateMany_WithDurability_RunsOnTheScopedCollection()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            rig.Scoped.Setup(c => c.UpdateManyAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new UpdateResult.Acknowledged(3, 3, null));
+
+            UpdateResult result = await rig.Helper.UpdateManyAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), MoneyPolicy, CancellationToken.None);
+
+            Assert.Equal(3, result.ModifiedCount);
+            AssertMoneyConcern(rig.Applied);
+        }
+
+        [Fact]
+        public async Task Upsert_WithDurability_RunsOnTheScopedCollectionAsAnUpsert()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            UpdateOptions? seen = null;
+            rig.Scoped.Setup(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
+                .Callback<FilterDefinition<TestDoc>, UpdateDefinition<TestDoc>, UpdateOptions, CancellationToken>((f, u, o, t) => seen = o)
+                .ReturnsAsync(new UpdateResult.Acknowledged(0, 0, BsonValue.Create("x")));
+
+            await rig.Helper.UpsertAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), MoneyPolicy, CancellationToken.None);
+
+            AssertMoneyConcern(rig.Applied);
+            Assert.NotNull(seen);
+            Assert.True(seen.IsUpsert);
+        }
+
+        [Fact]
+        public async Task FindOneAndUpdate_WithDurability_RunsOnTheScopedCollectionWithTheOptions()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            TestDoc found = Doc("a", 1);
+            FindOneAndUpdateOptions<TestDoc, TestDoc> options = new FindOneAndUpdateOptions<TestDoc, TestDoc> { ReturnDocument = ReturnDocument.After };
+            FindOneAndUpdateOptions<TestDoc, TestDoc>? seen = null;
+            rig.Scoped.Setup(c => c.FindOneAndUpdateAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<FindOneAndUpdateOptions<TestDoc, TestDoc>>(), It.IsAny<CancellationToken>()))
+                .Callback<FilterDefinition<TestDoc>, UpdateDefinition<TestDoc>, FindOneAndUpdateOptions<TestDoc, TestDoc>, CancellationToken>((f, u, o, t) => seen = o)
+                .ReturnsAsync(found);
+
+            TestDoc? result = await rig.Helper.FindOneAndUpdateAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), options, MoneyPolicy, CancellationToken.None);
+
+            Assert.Same(found, result);
+            Assert.Same(options, seen);
+            AssertMoneyConcern(rig.Applied);
+        }
+
+        [Fact]
+        public async Task DeleteDocument_WithDurability_RunsOnTheScopedCollection()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            rig.Scoped.Setup(c => c.DeleteOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DeleteResult.Acknowledged(1));
+
+            DeleteResult result = await rig.Helper.DeleteDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
+
+            Assert.Equal(1, result.DeletedCount);
+            AssertMoneyConcern(rig.Applied);
+        }
+
+        [Fact]
+        public async Task DeleteMany_WithDurability_RunsOnTheScopedCollection()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(true);
+            rig.Scoped.Setup(c => c.DeleteManyAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DeleteResult.Acknowledged(4));
+
+            DeleteResult result = await rig.Helper.DeleteManyAsync("docs", Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
+
+            Assert.Equal(4, result.DeletedCount);
+            AssertMoneyConcern(rig.Applied);
+        }
+
+        [Fact]
+        public async Task DurabilityWrites_DefaultPolicy_LeaveTheCollectionWriteConcernAlone()
+        {
+            ScopedCollectionRig rig = new ScopedCollectionRig(false);
+            rig.Collection.Setup(c => c.UpdateOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<UpdateDefinition<TestDoc>>(), It.IsAny<UpdateOptions>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new UpdateResult.Acknowledged(1, 1, null));
+            rig.Collection.Setup(c => c.DeleteOneAsync(It.IsAny<FilterDefinition<TestDoc>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new DeleteResult.Acknowledged(1));
+
+            await rig.Helper.UpdateDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Set(d => d.Value, 2), MongoDurabilityPolicy.Default, CancellationToken.None);
+            await rig.Helper.DeleteDocumentAsync("docs", Builders<TestDoc>.Filter.Empty, MongoDurabilityPolicy.Default, CancellationToken.None);
+
+            rig.Collection.Verify(c => c.WithWriteConcern(It.IsAny<WriteConcern>()), Times.Never);
+        }
+
+        [Fact]
+        public async Task DurabilityWrites_NullDurability_Throws()
+        {
+            FilterDefinition<TestDoc> filter = Builders<TestDoc>.Filter.Empty;
+            UpdateDefinition<TestDoc> update = Builders<TestDoc>.Update.Set(d => d.Value, 2);
+            string coll = NewCollection();
+
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpdateDocumentAsync(coll, filter, update, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpdateManyAsync(coll, filter, update, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.UpsertAsync(coll, filter, update, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.DeleteDocumentAsync(coll, filter, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.DeleteManyAsync(coll, filter, null!, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => _concrete.FindOneAndUpdateAsync(coll, filter, update, new FindOneAndUpdateOptions<TestDoc, TestDoc>(), null!, CancellationToken.None));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task DurabilityWrites_AgainstARealServer_UpdateUpsertFindAndDelete(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            TestDoc first = Doc("a", 1);
+            TestDoc second = Doc("b", 1);
+            await helper.CreateDocumentAsync(coll, first, CancellationToken.None);
+            await helper.CreateDocumentAsync(coll, second, CancellationToken.None);
+
+            UpdateResult one = await helper.UpdateDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), Builders<TestDoc>.Update.Set(d => d.Value, 5), MoneyPolicy, CancellationToken.None);
+            UpdateResult many = await helper.UpdateManyAsync(coll, Builders<TestDoc>.Filter.Empty, Builders<TestDoc>.Update.Inc(d => d.Value, 10), MoneyPolicy, CancellationToken.None);
+            TestDoc upsertDoc = Doc("c", 0);
+            UpdateResult upserted = await helper.UpsertAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, upsertDoc.Id), Builders<TestDoc>.Update.Set(d => d.Name, "c"), MoneyPolicy, CancellationToken.None);
+            TestDoc? claimed = await helper.FindOneAndUpdateAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, second.Id), Builders<TestDoc>.Update.Set(d => d.Value, 99),
+                new FindOneAndUpdateOptions<TestDoc, TestDoc> { ReturnDocument = ReturnDocument.After }, MoneyPolicy, CancellationToken.None);
+            DeleteResult deletedOne = await helper.DeleteDocumentAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), MoneyPolicy, CancellationToken.None);
+            DeleteResult deletedMany = await helper.DeleteManyAsync(coll, Builders<TestDoc>.Filter.Empty, MoneyPolicy, CancellationToken.None);
+
+            Assert.Equal(1, one.ModifiedCount);
+            Assert.Equal(2, many.ModifiedCount);
+            Assert.NotNull(upserted.UpsertedId);
+            Assert.NotNull(claimed);
+            Assert.Equal(99, claimed.Value);
+            Assert.Equal(1, deletedOne.DeletedCount);
+            Assert.Equal(2, deletedMany.DeletedCount);
+            Assert.Equal(0, await helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
+        }
+
         // ---- EnsureIndexRecreatingOnConflictAsync ----
 
         [Theory]
