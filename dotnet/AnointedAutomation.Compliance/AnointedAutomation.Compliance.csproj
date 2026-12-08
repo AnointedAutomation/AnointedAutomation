@@ -30,6 +30,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Resources/logging-markers.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
   </ItemGroup>

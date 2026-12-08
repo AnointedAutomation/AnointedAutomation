@@ -1,0 +1,15 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+
+namespace GdprGaps.Models
+{
+    public class Customer
+    {
+        public string Email { get; set; }
+        public string FullName { get; set; }
+        public DateTimeOffset DateOfBirth { get; set; }
+        public string IpAddress { get; set; }
+        public bool MarketingConsent { get; set; } = true;
+    }
+}

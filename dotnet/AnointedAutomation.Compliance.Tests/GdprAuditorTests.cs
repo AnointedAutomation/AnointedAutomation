@@ -1,0 +1,357 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Xunit;
+
+namespace AnointedAutomation.Compliance.Tests
+{
+    /// <summary>
+    /// Audits the GDPR fixtures end to end: every known gap in the gap fixture must be flagged, the clean fixture must
+    /// contain no failing control, and the controls that need a document must never report a pass.
+    /// </summary>
+    public class GdprAuditorTests : IDisposable
+    {
+        /// <summary>
+        /// The throwaway roots this test class creates, removed when the class is disposed.
+        /// </summary>
+        private readonly List<string> TempRoots = new List<string>();
+
+        /// <summary>
+        /// Removes every throwaway root this class created.
+        /// </summary>
+        public void Dispose()
+        {
+            foreach (string root in TempRoots)
+            {
+                if (Directory.Exists(root))
+                {
+                    Directory.Delete(root, true);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The gap fixture is audited control by control. Each deliberately planted gap must come back as a failing
+        /// control with at least one finding, so a service that keeps an incomplete inventory, misses a data-subject
+        /// right, never deletes expired data, logs raw personal data, calls unrecorded processors, has no breach hook,
+        /// defaults privacy settings on and publishes no notice cannot look ready.
+        /// </summary>
+        /// <param name="controlId">The control that must fail.</param>
+        [Theory]
+        [InlineData("GDPR-DATA-INVENTORY")]
+        [InlineData("GDPR-LAWFUL-BASIS")]
+        [InlineData("GDPR-DSR-ACCESS")]
+        [InlineData("GDPR-DSR-RECTIFICATION")]
+        [InlineData("GDPR-DSR-ERASURE")]
+        [InlineData("GDPR-DSR-PORTABILITY")]
+        [InlineData("GDPR-DSR-OBJECTION")]
+        [InlineData("GDPR-RETENTION-JOBS")]
+        [InlineData("GDPR-LOG-PII")]
+        [InlineData("GDPR-TRANSFERS")]
+        [InlineData("GDPR-BREACH-NOTIFICATION")]
+        [InlineData("GDPR-PRIVACY-BY-DEFAULT")]
+        [InlineData("GDPR-PRIVACY-NOTICE")]
+        public void Audit_Gaps_FlagsEachKnownGap(string controlId)
+        {
+            ComplianceRun run = AuditFixture("gaps");
+
+            ControlResult control = FindControl(run, controlId);
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Assert.NotEmpty(control.Findings);
+            Assert.Equal(0, run.CountWithStatus(ControlStatus.Pass));
+        }
+
+        /// <summary>
+        /// The four documents code cannot prove are reported as human evidence with a checklist, never as a pass. The
+        /// processor control must also name the processors the gap fixture calls, so the checklist asks for the right
+        /// agreements instead of a generic one.
+        /// </summary>
+        [Fact]
+        public void Audit_Gaps_MarksDocumentControlsAsHumanEvidence()
+        {
+            ComplianceRun run = AuditFixture("gaps");
+
+            foreach (string controlId in new[] { "GDPR-ROPA", "GDPR-PROCESSOR-DPA", "GDPR-DPIA", "GDPR-DPO" })
+            {
+                ControlResult control = FindControl(run, controlId);
+                Assert.Equal(ControlStatus.NeedsHumanEvidence, control.status);
+                Assert.NotEmpty(control.HumanEvidenceChecklist);
+                Assert.Empty(control.Findings);
+            }
+
+            ControlResult dpa = FindControl(run, "GDPR-PROCESSOR-DPA");
+            Assert.Contains(dpa.Evidence, item => item.Kind == "processor" && item.Description.Contains("api.sendgrid.com", StringComparison.Ordinal));
+            Assert.Contains(dpa.HumanEvidenceChecklist, item => item.Contains("api.stripe.com", StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Findings must be actionable: each carries the control id as its rule id, a repository relative file, a one
+        /// based line and the catalog remediation. A bare message would leave the owner to find the problem themselves.
+        /// </summary>
+        [Fact]
+        public void Audit_Gaps_FindingsCarryLocationAndRemediation()
+        {
+            ComplianceRun run = AuditFixture("gaps");
+
+            foreach (string controlId in new[] { "GDPR-LOG-PII", "GDPR-TRANSFERS", "GDPR-PRIVACY-BY-DEFAULT", "GDPR-DATA-INVENTORY" })
+            {
+                ControlResult control = FindControl(run, controlId);
+                Assert.NotEmpty(control.Findings);
+                foreach (Finding finding in control.Findings)
+                {
+                    Assert.Equal(controlId, finding.RuleId);
+                    Assert.False(string.IsNullOrWhiteSpace(finding.FilePath));
+                    Assert.True(finding.line > 0);
+                    Assert.False(string.IsNullOrWhiteSpace(finding.Remediation));
+                }
+            }
+        }
+
+        /// <summary>
+        /// The clean fixture must contain no failing control. This is the false-positive guard: a service with a complete
+        /// inventory, every right, a scheduled retention job, pseudonymised logs, a recorded transfer mechanism, a breach
+        /// hook and privacy-by-default flags must be allowed through, with the documents left as human evidence rather
+        /// than invented failures.
+        /// </summary>
+        [Fact]
+        public void Audit_Clean_HasNoFailures()
+        {
+            ComplianceRun run = AuditFixture("clean");
+
+            Assert.Equal(0, run.CountWithStatus(ControlStatus.Fail));
+            foreach (ControlResult control in run.Controls)
+            {
+                Assert.NotEqual(ControlStatus.Fail, control.status);
+                if (control.status == ControlStatus.Pass)
+                {
+                    Assert.Empty(control.Findings);
+                    Assert.Empty(control.HumanEvidenceChecklist);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The clean fixture passes every automated control that code can prove and keeps the privacy notice and the
+        /// four documents as human evidence. This proves the notice check does not treat a found file as a finished
+        /// review, and that the automated checks accept the documented compliant patterns.
+        /// </summary>
+        [Fact]
+        public void Audit_Clean_PassesAutomatedControlsAndKeepsDocumentsAsHumanEvidence()
+        {
+            ComplianceRun run = AuditFixture("clean");
+
+            foreach (string controlId in new[]
+            {
+                "GDPR-DATA-INVENTORY", "GDPR-LAWFUL-BASIS", "GDPR-DSR-ACCESS", "GDPR-DSR-RECTIFICATION",
+                "GDPR-DSR-ERASURE", "GDPR-DSR-PORTABILITY", "GDPR-DSR-OBJECTION", "GDPR-RETENTION-JOBS",
+                "GDPR-LOG-PII", "GDPR-TRANSFERS", "GDPR-BREACH-NOTIFICATION", "GDPR-PRIVACY-BY-DEFAULT"
+            })
+            {
+                Assert.Equal(ControlStatus.Pass, FindControl(run, controlId).status);
+            }
+
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(run, "GDPR-PRIVACY-NOTICE").status);
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(run, "GDPR-ROPA").status);
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(run, "GDPR-PROCESSOR-DPA").status);
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(run, "GDPR-DPIA").status);
+            Assert.Equal(ControlStatus.NeedsHumanEvidence, FindControl(run, "GDPR-DPO").status);
+        }
+
+        /// <summary>
+        /// The run must carry the GDPR framework, a stable id, the tool version it was given, one control per catalog
+        /// entry and the readiness disclaimer, and it must survive a JSON round trip. A run that loses any of these
+        /// cannot be filed as an audit record or compared with an earlier one.
+        /// </summary>
+        [Fact]
+        public void Audit_RunCarriesFrameworkVersionAndDisclaimer()
+        {
+            ComplianceRun run = AuditFixture("clean");
+
+            Assert.Equal(ComplianceFramework.Gdpr, run.framework);
+            Assert.Equal("gdpr", run.Id);
+            Assert.Equal("1.0.0", run.ToolVersion);
+            Assert.Equal(ComplianceRun.DisclaimerText, run.Disclaimer);
+            Assert.Equal(GdprControlCatalog.All.Count, run.Controls.Count);
+
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            foreach (ControlResult control in run.Controls)
+            {
+                Assert.True(ids.Add(control.ControlId), "Control " + control.ControlId + " appears twice.");
+            }
+
+            ComplianceRun roundTripped = ComplianceJson.Deserialize(ComplianceJson.Serialize(run));
+            Assert.Equal(run.Controls.Count, roundTripped.Controls.Count);
+            Assert.Equal(ComplianceFramework.Gdpr, roundTripped.framework);
+        }
+
+        /// <summary>
+        /// The auditor is called without a checkout, without a tool version and with a blank tool version. Each call
+        /// must be refused before any file is read, naming the bad input, so an audit cannot be attributed to no tool
+        /// or started from no path.
+        /// </summary>
+        [Fact]
+        public void Audit_MissingInputs_AreRefused()
+        {
+            CollectorContext context = new CollectorContext(NewTempRoot());
+
+            Assert.Equal("context", Assert.Throws<ArgumentNullException>(
+                () => GdprAuditor.Audit(null!, "1.0.0")).ParamName);
+            Assert.Equal("toolVersion", Assert.Throws<ArgumentNullException>(
+                () => GdprAuditor.Audit(context, null!)).ParamName);
+            Assert.Equal("toolVersion", Assert.Throws<ArgumentOutOfRangeException>(
+                () => GdprAuditor.Audit(context, "  ")).ParamName);
+        }
+
+        /// <summary>
+        /// The log check distinguishes a raw value from a pseudonymised one. A line that hashes the address passes while
+        /// the same line without the hash fails, so the control does not simply fail every log call that mentions a
+        /// personal data field.
+        /// </summary>
+        [Fact]
+        public void Audit_LogPii_RejectsRawValueAndAcceptsPseudonymisedValue()
+        {
+            string rawRoot = NewTempRoot();
+            Write(rawRoot, "src/Logs.cs", "public class User { public string Email { get; set; } }\n"
+                + "public class Logs { public void A(AuditLog logger, User u) { logger.LogInformation(\"user \" + u.Email); } }\n");
+
+            string maskedRoot = NewTempRoot();
+            Write(maskedRoot, "src/Logs.cs", "public class User { public string Email { get; set; } }\n"
+                + "public class Logs { public void A(AuditLog logger, User u) { logger.LogInformation(\"user {U}\", Pseudonymiser.Hash(u.Email)); } }\n");
+
+            Assert.Equal(ControlStatus.Fail, FindControl(GdprAuditor.Audit(new CollectorContext(rawRoot), "1.0.0"), "GDPR-LOG-PII").status);
+            Assert.Equal(ControlStatus.Pass, FindControl(GdprAuditor.Audit(new CollectorContext(maskedRoot), "1.0.0"), "GDPR-LOG-PII").status);
+        }
+
+        /// <summary>
+        /// The privacy-by-default check only fails a privacy setting that defaults to true. The same declaration with a
+        /// false default passes, which proves the control reads the default instead of the setting name.
+        /// </summary>
+        [Fact]
+        public void Audit_PrivacyByDefault_RejectsDefaultOnAndAcceptsDefaultOff()
+        {
+            string onRoot = NewTempRoot();
+            Write(onRoot, "src/Settings.cs", "public class Settings { public bool AnalyticsConsent { get; set; } = true; }\n");
+
+            string offRoot = NewTempRoot();
+            Write(offRoot, "src/Settings.cs", "public class Settings { public bool AnalyticsConsent { get; set; } = false; }\n");
+
+            Assert.Equal(ControlStatus.Fail, FindControl(GdprAuditor.Audit(new CollectorContext(onRoot), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT").status);
+            Assert.Equal(ControlStatus.Pass, FindControl(GdprAuditor.Audit(new CollectorContext(offRoot), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT").status);
+        }
+
+        /// <summary>
+        /// A consent-based inventory entry fails the lawful-basis control until a consent record with a policy version
+        /// and a timestamp exists. This proves the check links the declared basis to the evidence rather than accepting
+        /// the word "consent" on its own.
+        /// </summary>
+        [Fact]
+        public void Audit_LawfulBasis_RequiresConsentCaptureForConsentEntries()
+        {
+            string missingRoot = NewTempRoot();
+            Write(missingRoot, "docs/gdpr/data-inventory.yaml", "personalData:\n  - field: email\n    purpose: marketing\n    retention: 12 months\n    lawfulBasis: consent\n");
+            Write(missingRoot, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            string capturedRoot = NewTempRoot();
+            Write(capturedRoot, "docs/gdpr/data-inventory.yaml", "personalData:\n  - field: email\n    purpose: marketing\n    retention: 12 months\n    lawfulBasis: consent\n");
+            Write(capturedRoot, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+            Write(capturedRoot, "src/ConsentRecord.cs", "public class ConsentRecord { public string Email { get; set; } public string PolicyVersion { get; set; } public System.DateTimeOffset GrantedAt { get; set; } }\n");
+
+            Assert.Equal(ControlStatus.Fail, FindControl(GdprAuditor.Audit(new CollectorContext(missingRoot), "1.0.0"), "GDPR-LAWFUL-BASIS").status);
+            Assert.Equal(ControlStatus.Pass, FindControl(GdprAuditor.Audit(new CollectorContext(capturedRoot), "1.0.0"), "GDPR-LAWFUL-BASIS").status);
+        }
+
+        /// <summary>
+        /// A transfer document that forgets one processor produces Partial with a finding at the processor call, not a
+        /// pass. This proves the check compares every detected endpoint with the record instead of accepting any
+        /// transfer document.
+        /// </summary>
+        [Fact]
+        public void Audit_Transfers_FlagsAProcessorTheRecordForgets()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Client.cs", "public class Client { public void Send() { var a = \"https://api.sendgrid.com/v3/mail/send\"; var b = \"https://api.stripe.com/v1/customers\"; } }\n");
+            Write(root, "docs/gdpr/transfers.md", "SendGrid transfers rely on the standard contractual clauses.\n");
+
+            ControlResult transfers = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-TRANSFERS");
+
+            Assert.Equal(ControlStatus.Partial, transfers.status);
+            Assert.Contains(transfers.Findings, item => item.Message.Contains("api.stripe.com", StringComparison.Ordinal) && item.line > 0);
+        }
+
+        /// <summary>
+        /// A checkout with no personal data and no inventory reports the inventory control as not applicable with the
+        /// reason in evidence, instead of inventing a failure for a service that handles no personal data.
+        /// </summary>
+        [Fact]
+        public void Audit_NoPersonalData_MarksInventoryNotApplicable()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Health.cs", "public class Health { public bool IsRunning { get; set; } }\n");
+
+            ControlResult inventory = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DATA-INVENTORY");
+
+            Assert.Equal(ControlStatus.NotApplicable, inventory.status);
+            Assert.NotEmpty(inventory.Evidence);
+            Assert.Empty(inventory.Findings);
+        }
+
+        /// <summary>
+        /// Finds one control in a run by id.
+        /// </summary>
+        /// <param name="run">The run to search.</param>
+        /// <param name="controlId">The id to find.</param>
+        /// <returns>The control.</returns>
+        private static ControlResult FindControl(ComplianceRun run, string controlId)
+        {
+            foreach (ControlResult control in run.Controls)
+            {
+                if (control.ControlId == controlId)
+                {
+                    return control;
+                }
+            }
+
+            throw new InvalidOperationException("The run has no control " + controlId + ".");
+        }
+
+        /// <summary>
+        /// Audits one fixture directory.
+        /// </summary>
+        /// <param name="name">The fixture directory name.</param>
+        /// <returns>The run.</returns>
+        private static ComplianceRun AuditFixture(string name)
+        {
+            string root = Path.Combine(AppContext.BaseDirectory, "Fixtures", "gdpr", name);
+            Assert.True(Directory.Exists(root), "The fixture is missing: " + root);
+            return GdprAuditor.Audit(new CollectorContext(root), "1.0.0");
+        }
+
+        /// <summary>
+        /// Creates a unique throwaway root and remembers it for cleanup.
+        /// </summary>
+        /// <returns>The root path.</returns>
+        private string NewTempRoot()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "aa-gdpr-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            TempRoots.Add(root);
+            return root;
+        }
+
+        /// <summary>
+        /// Writes a file under a throwaway root, creating its directory.
+        /// </summary>
+        /// <param name="root">The root.</param>
+        /// <param name="relativePath">The file path relative to the root.</param>
+        /// <param name="text">The file contents.</param>
+        private static void Write(string root, string relativePath, string text)
+        {
+            string path = Path.Combine(root, relativePath);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, text);
+        }
+    }
+}

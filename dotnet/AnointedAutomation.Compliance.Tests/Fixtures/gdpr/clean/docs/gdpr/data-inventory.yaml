@@ -1,0 +1,28 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# The personal data inventory: every field with its purpose, retention period and lawful basis.
+
+version: 1
+owner: privacy@example.com
+
+personalData:
+  - field: customer.email
+    purpose: account sign-in and service notices
+    retention: 24 months after account closure
+    lawfulBasis: contract
+  - field: customer.fullName
+    purpose: account display name
+    retention: 24 months after account closure
+    lawfulBasis: contract
+  - field: customer.dateOfBirth
+    purpose: age assurance
+    retention: 24 months after account closure
+    lawfulBasis: legal obligation
+  - field: customer.ipAddress
+    purpose: security and abuse prevention
+    retention: 90 days
+    lawfulBasis: legitimate interest
+  - field: customer.marketingConsent
+    purpose: marketing email
+    retention: until consent is withdrawn
+    lawfulBasis: consent

@@ -54,6 +54,8 @@ Namespace: `AnointedAutomation.Compliance`
 | `AppStoreReadiness` | `Apple` and `Google` runs, `ApplePrivacyLabel`, `GoogleDataSafety`, `HasFailures`, `Validate()` |
 | `ApplePrivacyLabelDraft` / `GoogleDataSafetyDraft` | `DataCollected`, `DataShared` (Google), `Tracking`, `ThirdPartySdks` and `ToPasteText()` |
 | `DataCategoryDraft` | `Category`, `Detail`, `Purposes`, `linkedToUser`, `usedForTracking`, `sharedWithThirdParties` |
+| `GdprControlDefinition` / `GdprControlCatalog` | The GDPR control catalog: id, title, GDPR requirement, remediation and whether the control always needs human evidence |
+| `GdprAuditor` | `Audit(CollectorContext, toolVersion)` and `BreachNotificationDeadlineHours` (72) |
 
 `ControlResult.Validate()` rejects an undefined or unknown status, a control with no id, a null findings, evidence or human evidence checklist (or a null entry in one), a finding or evidence item that does not validate, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `Finding.Validate()` rejects a finding with no rule id, an undefined or unknown severity, or a negative line, and `EvidenceItem.Validate()` rejects evidence with a negative line. `ComplianceRun.Validate()` rejects an undefined or unknown framework, a null control list or control entry, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it. `Disclaimer` has no setter, so it always returns `DisclaimerText` and JSON cannot blank it.
 
@@ -78,6 +80,25 @@ with [controls.yaml](https://github.com/AnointedAutomation/AnointedAutomation/bl
 Passing this readiness check does not guarantee store approval.
 
 `SarifExport.ToSarif(run)` validates the run first, then writes one SARIF rule per distinct rule id and one result per finding, mapping severities to `error`, `warning` or `note` and stripping the run root from file paths that sit under it. The driver `version` is left out when the run carries no tool version. Neither a finding with no rule id nor one carrying an undefined severity ever reaches the export: `ToSarif` calls [`ComplianceRun.Validate()`](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/ComplianceRun.cs), which walks every finding through [`Finding.Validate()`](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/Finding.cs) and throws `InvalidOperationException` with `"A finding has no rule id."` or `"Finding {id} has an undefined severity {severity}."` respectively. `MapLevel` keeps a default branch that would throw the same undefined-severity message rather than upload the finding as level `none`, but run validation makes it unreachable.
+
+## GDPR readiness
+
+`GdprAuditor.Audit(context, "1.0.0")` reads the checkout once and returns a validated `ComplianceRun` with
+`framework = ComplianceFramework.Gdpr`, id `gdpr` and one `ControlResult` per control in `GdprControlCatalog`. The
+automated checks cover the personal-data inventory (field, purpose, retention), the lawful basis and consent capture, the
+five data-subject rights (access, rectification, erasure, portability and objection), the scheduled retention and
+deletion job, log calls that carry raw personal data, the third-party processor endpoints and their transfer mechanism,
+the 72-hour breach notification hook and privacy-by-default settings. Findings carry the file, the line and the catalog
+remediation.
+
+Controls code cannot prove are reported as `NeedsHumanEvidence` with a checklist instead of a pass: the Article 30
+record of processing activities (`GDPR-ROPA`), the processor agreements (`GDPR-PROCESSOR-DPA`), the DPIA (`GDPR-DPIA`),
+the DPO appointment (`GDPR-DPO`) and the privacy notice wording (`GDPR-PRIVACY-NOTICE`). The logging markers the log
+check matches are data, embedded from `Resources/logging-markers.json`. The skill that documents the procedure and the
+full control catalog is
+[skills/compliance/gdpr/SKILL.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/skills/compliance/gdpr/SKILL.md),
+with [controls.yaml](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/skills/compliance/gdpr/controls.yaml).
+Passing this readiness check is not a certification; certification needs an accredited auditor.
 
 ## Readiness, not certification
 

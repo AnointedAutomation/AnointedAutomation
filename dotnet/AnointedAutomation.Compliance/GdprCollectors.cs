@@ -1,0 +1,1285 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Text.RegularExpressions;
+
+namespace AnointedAutomation.Compliance
+{
+    /// <summary>
+    /// The base of every GDPR control collector: it owns the scan, stamps the catalog title on the result and offers the
+    /// little helpers each control repeats.
+    /// </summary>
+    internal abstract class GdprCollector : IComplianceCollector
+    {
+        /// <summary>
+        /// Creates a collector over one scan.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        protected GdprCollector(GdprProjectScan scan)
+        {
+            Scan = scan;
+        }
+
+        /// <summary>
+        /// The checkout scan.
+        /// </summary>
+        protected GdprProjectScan Scan { get; }
+
+        /// <summary>
+        /// The stable id of the control, which is also its rule id.
+        /// </summary>
+        public abstract string ControlId { get; }
+
+        /// <summary>
+        /// The catalog definition of the control.
+        /// </summary>
+        protected GdprControlDefinition Definition
+        {
+            get
+            {
+                GdprControlDefinition? definition = GdprControlCatalog.Find(ControlId);
+                if (definition == null)
+                {
+                    throw new InvalidOperationException($"Control {ControlId} is not in the GDPR catalog.");
+                }
+
+                return definition;
+            }
+        }
+
+        /// <summary>
+        /// Runs the control over the checkout.
+        /// </summary>
+        /// <param name="context">The checkout to inspect.</param>
+        /// <returns>The control result, with its id and catalog title already set.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
+        public ControlResult Collect(CollectorContext context)
+        {
+            if (context == null)
+            {
+                throw new ArgumentNullException(nameof(context));
+            }
+
+            ControlResult result = new ControlResult
+            {
+                ControlId = ControlId,
+                Title = Definition.Title
+            };
+
+            CollectCore(result);
+            return result;
+        }
+
+        /// <summary>
+        /// Fills the result the collector was given.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected abstract void CollectCore(ControlResult result);
+
+        /// <summary>
+        /// Builds a finding at the first file and line that carries a token, or with no location when no file does.
+        /// </summary>
+        /// <param name="severity">The severity.</param>
+        /// <param name="message">What is wrong.</param>
+        /// <param name="token">The token to locate, or null.</param>
+        /// <returns>The finding.</returns>
+        protected Finding At(FindingSeverity severity, string message, string? token)
+        {
+            return Scan.FindingAt(ControlId, severity, message, Definition.Remediation, token);
+        }
+
+        /// <summary>
+        /// Builds a finding at a known file and line.
+        /// </summary>
+        /// <param name="filePath">The repository relative path of the file.</param>
+        /// <param name="line">The one based line, or 0 for the whole file.</param>
+        /// <param name="severity">The severity.</param>
+        /// <param name="message">What is wrong.</param>
+        /// <returns>The finding.</returns>
+        protected Finding InFile(string filePath, int line, FindingSeverity severity, string message)
+        {
+            return new Finding
+            {
+                RuleId = ControlId,
+                severity = severity,
+                Message = message,
+                Remediation = Definition.Remediation,
+                FilePath = filePath,
+                line = line
+            };
+        }
+
+        /// <summary>
+        /// Marks a control as passing and records what proves it.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="description">What the evidence shows.</param>
+        protected void Pass(ControlResult result, string description)
+        {
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "scan",
+                Description = description,
+                FilePath = null,
+                line = 0
+            });
+        }
+
+        /// <summary>
+        /// Marks a control as passing and records the file that proves it.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="description">What the evidence shows.</param>
+        /// <param name="filePath">The repository relative path of the file.</param>
+        /// <param name="line">The one based line, or 0 for the whole file.</param>
+        protected void Pass(ControlResult result, string description, string filePath, int line)
+        {
+            result.status = ControlStatus.Pass;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "source",
+                Description = description,
+                FilePath = filePath,
+                line = line
+            });
+        }
+
+        /// <summary>
+        /// Marks a control as needing a document or attestation a person must supply.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected void NeedsHuman(ControlResult result)
+        {
+            result.status = ControlStatus.NeedsHumanEvidence;
+        }
+
+        /// <summary>
+        /// Marks a control as not applying to this checkout and records why.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <param name="reason">Why the control does not apply.</param>
+        protected void NotApplicable(ControlResult result, string reason)
+        {
+            result.status = ControlStatus.NotApplicable;
+            result.Evidence.Add(new EvidenceItem
+            {
+                Kind = "scan",
+                Description = reason,
+                FilePath = null,
+                line = 0
+            });
+        }
+
+        /// <summary>
+        /// Builds a finding at the first personal data field the code handles, so a missing capability still points at
+        /// the code that should have it.
+        /// </summary>
+        /// <param name="severity">The severity.</param>
+        /// <param name="message">What is wrong.</param>
+        /// <returns>The finding.</returns>
+        protected Finding AtFirstPersonalData(FindingSeverity severity, string message)
+        {
+            if (Scan.DetectedFields.Count > 0)
+            {
+                DetectedField field = Scan.DetectedFields[0];
+                return InFile(field.FilePath, field.line, severity, message);
+            }
+
+            return At(severity, message, null);
+        }
+
+        /// <summary>
+        /// Lists the personal data kinds the scan detected, in scan order.
+        /// </summary>
+        /// <returns>The field names, or an empty string when none was found.</returns>
+        protected string DetectedFieldNames()
+        {
+            List<string> names = new List<string>();
+            foreach (DetectedField field in Scan.DetectedFields)
+            {
+                names.Add(field.Name);
+            }
+
+            return names.Count == 0 ? string.Empty : string.Join(", ", names);
+        }
+    }
+
+    /// <summary>
+    /// Checks that every personal data field the code handles is declared in the data inventory with a purpose and a
+    /// retention period.
+    /// </summary>
+    internal sealed class GdprDataInventoryCollector : GdprCollector
+    {
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprDataInventoryCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-DATA-INVENTORY";
+
+        /// <summary>
+        /// Reports every invented field that is missing, every entry without a purpose or retention, and every field the
+        /// code handles but the inventory does not name.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            if (Scan.Inventory.Count == 0)
+            {
+                if (Scan.DetectedFields.Count == 0)
+                {
+                    NotApplicable(result, "No personal data field and no data inventory were found in this checkout.");
+                    return;
+                }
+
+                result.status = ControlStatus.Fail;
+                result.Findings.Add(AtFirstPersonalData(
+                    FindingSeverity.High,
+                    "The code handles personal data (" + DetectedFieldNames()
+                        + ") but no data-inventory.yaml declares its fields, purposes and retention periods."));
+                return;
+            }
+
+            foreach (PersonalDataEntry entry in Scan.Inventory)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Field))
+                {
+                    result.Findings.Add(InFile(
+                        entry.FilePath,
+                        entry.line,
+                        FindingSeverity.High,
+                        "An inventory entry declares no field."));
+                    continue;
+                }
+
+                if (string.IsNullOrWhiteSpace(entry.Purpose))
+                {
+                    result.Findings.Add(InFile(
+                        entry.FilePath,
+                        entry.line,
+                        FindingSeverity.High,
+                        "The inventory entry for " + entry.Field + " declares no purpose."));
+                }
+
+                if (string.IsNullOrWhiteSpace(entry.Retention))
+                {
+                    result.Findings.Add(InFile(
+                        entry.FilePath,
+                        entry.line,
+                        FindingSeverity.High,
+                        "The inventory entry for " + entry.Field + " declares no retention period."));
+                }
+            }
+
+            foreach (DetectedField field in Scan.DetectedFields)
+            {
+                if (Covered(field.Name))
+                {
+                    continue;
+                }
+
+                result.Findings.Add(InFile(
+                    field.FilePath,
+                    field.line,
+                    FindingSeverity.High,
+                    "The code handles the personal data field '" + field.Name + "' but the data inventory does not name it."));
+            }
+
+            if (result.Findings.Count > 0)
+            {
+                result.status = ControlStatus.Fail;
+                return;
+            }
+
+            Pass(
+                result,
+                "The data inventory declares " + Scan.Inventory.Count
+                    + " field(s) with a purpose and a retention period, including every personal data field the code handles.");
+        }
+
+        /// <summary>
+        /// Tells whether an inventory entry covers a detected field.
+        /// </summary>
+        /// <param name="name">The canonical field name.</param>
+        /// <returns>True when an entry names the field.</returns>
+        private bool Covered(string name)
+        {
+            foreach (PersonalDataEntry entry in Scan.Inventory)
+            {
+                if (entry.Field.IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Checks that every inventory entry declares a lawful basis and that consent-based processing records who consented,
+    /// when, and to which policy version.
+    /// </summary>
+    internal sealed class GdprLawfulBasisCollector : GdprCollector
+    {
+        /// <summary>
+        /// The tokens that prove a consent record stores the policy version.
+        /// </summary>
+        private static readonly string[] VersionTokens = { "version", "policyversion", "policy-version" };
+
+        /// <summary>
+        /// The tokens that prove a consent record stores when consent was given.
+        /// </summary>
+        private static readonly string[] TimeTokens = { "timestamp", "grantedat", "granted-at", "capturedat", "recordedat", "createdat", "consentedat" };
+
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprLawfulBasisCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-LAWFUL-BASIS";
+
+        /// <summary>
+        /// Reports entries with no lawful basis, and consent-based processing with no consent capture.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            if (Scan.Inventory.Count == 0)
+            {
+                if (Scan.DetectedFields.Count == 0)
+                {
+                    NotApplicable(result, "No personal data field and no data inventory were found in this checkout.");
+                    return;
+                }
+
+                result.status = ControlStatus.Fail;
+                result.Findings.Add(AtFirstPersonalData(
+                    FindingSeverity.High,
+                    "No data inventory declares a lawful basis for the personal data this code handles."));
+                return;
+            }
+
+            PersonalDataEntry? consentEntry = null;
+            foreach (PersonalDataEntry entry in Scan.Inventory)
+            {
+                if (string.IsNullOrWhiteSpace(entry.LawfulBasis))
+                {
+                    result.Findings.Add(InFile(
+                        entry.FilePath,
+                        entry.line,
+                        FindingSeverity.High,
+                        "The inventory entry for '"
+                            + (string.IsNullOrWhiteSpace(entry.Field) ? "an unnamed field" : entry.Field)
+                            + "' declares no lawful basis."));
+                    continue;
+                }
+
+                if (entry.LawfulBasis.IndexOf("consent", StringComparison.OrdinalIgnoreCase) >= 0
+                    && consentEntry == null)
+                {
+                    consentEntry = entry;
+                }
+            }
+
+            if (consentEntry != null && !HasConsentCapture())
+            {
+                result.Findings.Add(InFile(
+                    consentEntry.FilePath,
+                    consentEntry.line,
+                    FindingSeverity.High,
+                    "Consent-based processing is declared for '"
+                        + consentEntry.Field
+                        + "' but no source file records the consent with its policy version and the time it was given."));
+            }
+
+            if (result.Findings.Count > 0)
+            {
+                result.status = ControlStatus.Fail;
+                return;
+            }
+
+            Pass(
+                result,
+                "All " + Scan.Inventory.Count + " inventory entr(y/ies) declare a lawful basis; consent-based processing has a capture record.");
+        }
+
+        /// <summary>
+        /// Tells whether a source file records a consent with its policy version and its timestamp.
+        /// </summary>
+        /// <returns>True when a consent record was found.</returns>
+        private bool HasConsentCapture()
+        {
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                if (!file.Contains("consent"))
+                {
+                    continue;
+                }
+
+                bool hasVersion = false;
+                foreach (string token in VersionTokens)
+                {
+                    if (file.Contains(token))
+                    {
+                        hasVersion = true;
+                        break;
+                    }
+                }
+
+                if (!hasVersion)
+                {
+                    continue;
+                }
+
+                foreach (string token in TimeTokens)
+                {
+                    if (file.Contains(token))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Checks that an endpoint or handler exists for one data-subject right.
+    /// </summary>
+    internal sealed class GdprDataSubjectRightCollector : GdprCollector
+    {
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        private readonly string controlId;
+
+        /// <summary>
+        /// The name of the right used in the finding.
+        /// </summary>
+        private readonly string rightName;
+
+        /// <summary>
+        /// The tokens that prove an endpoint or handler for the right exists.
+        /// </summary>
+        private readonly string[] tokens;
+
+        /// <summary>
+        /// Creates a collector for one data-subject right.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        /// <param name="controlId">The control id.</param>
+        /// <param name="rightName">The name of the right, for example <c>access</c>.</param>
+        /// <param name="tokens">The tokens that prove the endpoint or handler exists.</param>
+        public GdprDataSubjectRightCollector(GdprProjectScan scan, string controlId, string rightName, string[] tokens)
+            : base(scan)
+        {
+            this.controlId = controlId;
+            this.rightName = rightName;
+            this.tokens = tokens;
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => controlId;
+
+        /// <summary>
+        /// Passes when an endpoint or handler named for the right exists, and fails otherwise.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            foreach (string token in tokens)
+            {
+                ScannedFile? file = Scan.FirstFileContaining(token);
+                if (file == null)
+                {
+                    continue;
+                }
+
+                Pass(result, "An endpoint or handler for the right of " + rightName + " was found.", file.Path, file.LineOf(token));
+                return;
+            }
+
+            result.status = ControlStatus.Fail;
+            result.Findings.Add(AtFirstPersonalData(
+                FindingSeverity.High,
+                "No endpoint or handler for the right of " + rightName + " was found in the checkout."));
+        }
+    }
+
+    /// <summary>
+    /// Checks that a scheduled job deletes personal data when its retention period ends.
+    /// </summary>
+    internal sealed class GdprRetentionJobCollector : GdprCollector
+    {
+        /// <summary>
+        /// The words that show data is removed.
+        /// </summary>
+        private static readonly string[] DeletionTokens = { "delete", "purge", "erase", "anonymi", "remove" };
+
+        /// <summary>
+        /// The words that show the removal runs on a schedule.
+        /// </summary>
+        private static readonly string[] ScheduleTokens = { "cron", "schedule", "backgroundservice", "ihostedservice", "timer", "quartz", "hangfire" };
+
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprRetentionJobCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-RETENTION-JOBS";
+
+        /// <summary>
+        /// Reports a missing retention job, and a retention job with no scheduled trigger.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            ScannedFile? job = FindRetentionJob();
+            if (job == null)
+            {
+                result.status = ControlStatus.Fail;
+                result.Findings.Add(AtFirstPersonalData(
+                    FindingSeverity.High,
+                    "No source file deletes or anonymises personal data when its retention period ends."));
+                return;
+            }
+
+            int line = job.LineOf("retention");
+            if (line == 0)
+            {
+                line = job.LineOfAny(DeletionTokens);
+            }
+
+            bool scheduled = false;
+            foreach (string token in ScheduleTokens)
+            {
+                if (job.Contains(token))
+                {
+                    scheduled = true;
+                    break;
+                }
+            }
+
+            if (!scheduled)
+            {
+                result.status = ControlStatus.Partial;
+                result.Findings.Add(InFile(
+                    job.Path,
+                    line,
+                    FindingSeverity.Medium,
+                    "Retention deletion exists but no scheduled trigger was found, so it runs only when something calls it."));
+                return;
+            }
+
+            Pass(result, "A scheduled retention job deletes personal data when its retention period ends.", job.Path, line);
+        }
+
+        /// <summary>
+        /// Finds the first source file that deletes personal data by retention.
+        /// </summary>
+        /// <returns>The file, or null when none was found.</returns>
+        private ScannedFile? FindRetentionJob()
+        {
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                if (!file.Contains("retention") && !file.Contains("retain"))
+                {
+                    continue;
+                }
+
+                foreach (string token in DeletionTokens)
+                {
+                    if (file.Contains(token))
+                    {
+                        return file;
+                    }
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Checks that log calls never write raw personal data, which would spread it beyond the systems that need it.
+    /// </summary>
+    internal sealed class GdprLogPiiCollector : GdprCollector
+    {
+        /// <summary>
+        /// The maximum number of findings one control reports, so a large checkout cannot flood the report.
+        /// </summary>
+        private const int MaxFindings = 25;
+
+        /// <summary>
+        /// Matches a logging call, built from the markers in the embedded <c>Resources/logging-markers.json</c> data file.
+        /// </summary>
+        private static readonly Regex LogCallPattern = BuildLogCallPattern();
+
+        /// <summary>
+        /// Matches a personal data word.
+        /// </summary>
+        private static readonly Regex PiiTokenPattern = new Regex(
+            @"\b(email|emailaddress|phone|phonenumber|ssn|socialsecuritynumber|dateofbirth|dob|fullname|firstname|lastname|address|ipaddress|passport|iban|nationalid)\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a call that hides the value before it is written, which is the compliant pattern.
+        /// </summary>
+        private static readonly Regex PseudonymisationPattern = new Regex(
+            @"(pseudonym|redact|mask|hash|anonymi|tokeni|sha256|hmac)",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprLogPiiCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-LOG-PII";
+
+        /// <summary>
+        /// Reports every log call that carries a personal data word without hiding it first.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            int total = 0;
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                string[] lines = file.Text.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    string line = lines[i];
+                    if (!LogCallPattern.IsMatch(line) || !PiiTokenPattern.IsMatch(line) || PseudonymisationPattern.IsMatch(line))
+                    {
+                        continue;
+                    }
+
+                    total++;
+                    if (result.Findings.Count < MaxFindings)
+                    {
+                        result.Findings.Add(InFile(
+                            file.Path,
+                            i + 1,
+                            FindingSeverity.High,
+                            "A log call writes personal data without pseudonymising it first."));
+                    }
+                }
+            }
+
+            if (total > MaxFindings)
+            {
+                result.Findings.Add(At(
+                    FindingSeverity.High,
+                    "The scan stopped listing log calls after " + MaxFindings + "; " + (total - MaxFindings) + " more were found.",
+                    null));
+            }
+
+            if (total > 0)
+            {
+                result.status = ControlStatus.Fail;
+                return;
+            }
+
+            Pass(result, "No log call in the " + CountCodeFiles() + " source file(s) writes raw personal data.");
+        }
+
+        /// <summary>
+        /// Builds the logging call matcher from the data markers, so no logging-library name is written in this file.
+        /// </summary>
+        /// <returns>The matcher.</returns>
+        /// <exception cref="InvalidOperationException">The marker data holds no usable marker.</exception>
+        private static Regex BuildLogCallPattern()
+        {
+            List<string> prefixes = Escaped(LoggingMarkers.LogPrefixes);
+            List<string> methods = Escaped(LoggingMarkers.LogMethods);
+            if (prefixes.Count == 0 || methods.Count == 0)
+            {
+                throw new InvalidOperationException("The logging marker data must name at least one log prefix and one log method.");
+            }
+
+            // A method may carry the "log" prefix, as LogInformation and LogError do, so the prefix is optional and the
+            // matcher never needs a second hard-coded spelling of every logging method.
+            string pattern = "(?:" + string.Join("|", prefixes) + ")\\s*\\.\\s*(?:log)?(?:" + string.Join("|", methods) + ")\\s*\\(|\\bprint\\s*\\(";
+            return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        /// <summary>
+        /// Escapes the markers so a marker that contains regular expression syntax matches literally.
+        /// </summary>
+        /// <param name="markers">The markers to escape.</param>
+        /// <returns>The escaped markers, with blank entries dropped.</returns>
+        private static List<string> Escaped(IReadOnlyList<string> markers)
+        {
+            List<string> escaped = new List<string>();
+            foreach (string marker in markers)
+            {
+                if (!string.IsNullOrWhiteSpace(marker))
+                {
+                    escaped.Add(Regex.Escape(marker.Trim()));
+                }
+            }
+
+            return escaped;
+        }
+
+        /// <summary>
+        /// Counts the source files the control inspected.
+        /// </summary>
+        /// <returns>The number of source files.</returns>
+        private int CountCodeFiles()
+        {
+            int count = 0;
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                count++;
+            }
+
+            return count;
+        }
+    }
+
+    /// <summary>
+    /// One third-party processor endpoint the code calls, with where it was first found.
+    /// </summary>
+    internal sealed class GdprTransferPoint
+    {
+        /// <summary>
+        /// Creates a transfer point.
+        /// </summary>
+        /// <param name="host">The processor host.</param>
+        /// <param name="filePath">The file it was first found in.</param>
+        /// <param name="line">The one based line it was first found on.</param>
+        public GdprTransferPoint(string host, string filePath, int line)
+        {
+            Host = host;
+            FilePath = filePath;
+            this.line = line;
+        }
+
+        /// <summary>
+        /// The processor host, for example <c>api.sendgrid.com</c>.
+        /// </summary>
+        public string Host { get; }
+
+        /// <summary>
+        /// The repository relative path of the file it was first found in.
+        /// </summary>
+        public string FilePath { get; }
+
+        /// <summary>
+        /// The one based line it was first found on.
+        /// </summary>
+        public int line { get; }
+    }
+
+    /// <summary>
+    /// Finds the third-party processor endpoints the checkout calls and the document that records their transfer
+    /// mechanism.
+    /// </summary>
+    internal static class GdprTransferScan
+    {
+        /// <summary>
+        /// The processor hosts the audit recognises.
+        /// </summary>
+        private static readonly string[] ProcessorHosts =
+        {
+            "api.sendgrid.com", "api.stripe.com", "api.twilio.com", "api.openai.com", "googleapis.com",
+            "amazonaws.com", "sentry.io", "api.segment.io", "cdn.segment.com", "auth0.com",
+            "api.mailchimp.com", "api.hubspot.com", "salesforce.com", "datadoghq.com", "api.mixpanel.com",
+            "api.braze.com", "api.iterable.com", "api.postmarkapp.com", "api.mailgun.net"
+        };
+
+        /// <summary>
+        /// The phrases that show a document records a transfer mechanism.
+        /// </summary>
+        private static readonly string[] MechanismTokens =
+        {
+            "standard contractual clauses", "adequacy decision", "binding corporate rules", "data privacy framework"
+        };
+
+        /// <summary>
+        /// Lists the processor endpoints the checkout calls, one entry per host.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        /// <returns>The transfer points, in host order.</returns>
+        public static List<GdprTransferPoint> Points(GdprProjectScan scan)
+        {
+            List<GdprTransferPoint> points = new List<GdprTransferPoint>();
+            foreach (string host in ProcessorHosts)
+            {
+                ScannedFile? file = scan.FirstFileContaining(host);
+                if (file != null)
+                {
+                    points.Add(new GdprTransferPoint(host, file.Path, file.LineOf(host)));
+                }
+            }
+
+            return points;
+        }
+
+        /// <summary>
+        /// Finds the line of the transfer mechanism in the record, or the line naming a transfer when the mechanism is
+        /// stated in another way.
+        /// </summary>
+        /// <param name="file">The transfer record.</param>
+        /// <returns>The one based line, or 0 when neither is found.</returns>
+        public static int RecordLine(ScannedFile file)
+        {
+            int line = file.LineOfAny(MechanismTokens);
+            return line > 0 ? line : file.LineOf("transfer");
+        }
+
+        /// <summary>
+        /// Finds the document that records the transfer mechanism.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        /// <returns>The document, or null when none was found.</returns>
+        public static ScannedFile? Record(GdprProjectScan scan)
+        {
+            foreach (ScannedFile file in scan.Files)
+            {
+                if (file.Path.IndexOf("transfer", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    return file;
+                }
+            }
+
+            foreach (ScannedFile file in scan.Files)
+            {
+                foreach (string token in MechanismTokens)
+                {
+                    if (file.Contains(token))
+                    {
+                        return file;
+                    }
+                }
+            }
+
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Checks that every third-party processor endpoint is covered by a documented transfer mechanism.
+    /// </summary>
+    internal sealed class GdprTransferCollector : GdprCollector
+    {
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprTransferCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-TRANSFERS";
+
+        /// <summary>
+        /// Reports processor calls with no transfer document, and processors the document does not name.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            List<GdprTransferPoint> points = GdprTransferScan.Points(Scan);
+            if (points.Count == 0)
+            {
+                NotApplicable(result, "No third-party processor endpoint was found in this checkout.");
+                return;
+            }
+
+            ScannedFile? record = GdprTransferScan.Record(Scan);
+            if (record == null)
+            {
+                result.status = ControlStatus.Fail;
+                GdprTransferPoint first = points[0];
+                result.Findings.Add(InFile(
+                    first.FilePath,
+                    first.line,
+                    FindingSeverity.High,
+                    "The code calls " + points.Count + " third-party processor endpoint(s) (" + HostList(points)
+                        + ") but no transfer document records an adequacy decision or the standard contractual clauses."));
+                return;
+            }
+
+            foreach (GdprTransferPoint point in points)
+            {
+                if (record.Text.IndexOf(point.Host, StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    continue;
+                }
+
+                result.Findings.Add(InFile(
+                    point.FilePath,
+                    point.line,
+                    FindingSeverity.Medium,
+                    "The transfer record does not name the processor " + point.Host + "."));
+            }
+
+            if (result.Findings.Count > 0)
+            {
+                result.status = ControlStatus.Partial;
+                return;
+            }
+
+            Pass(
+                result,
+                "The transfer record names all " + points.Count + " processor endpoint(s): " + HostList(points) + ".",
+                record.Path,
+                GdprTransferScan.RecordLine(record));
+        }
+
+        /// <summary>
+        /// Renders the detected hosts.
+        /// </summary>
+        /// <param name="points">The transfer points.</param>
+        /// <returns>The hosts, separated by commas.</returns>
+        private static string HostList(List<GdprTransferPoint> points)
+        {
+            List<string> hosts = new List<string>();
+            foreach (GdprTransferPoint point in points)
+            {
+                hosts.Add(point.Host);
+            }
+
+            return string.Join(", ", hosts);
+        }
+    }
+
+    /// <summary>
+    /// Checks that a personal data breach hook notifies the supervisory authority within 72 hours.
+    /// </summary>
+    internal sealed class GdprBreachNotificationCollector : GdprCollector
+    {
+        /// <summary>
+        /// The words that show a breach is reported.
+        /// </summary>
+        private static readonly string[] NotifyTokens = { "notify", "notification", "report", "supervisory", "inform" };
+
+        /// <summary>
+        /// The words that show the deadline is enforced.
+        /// </summary>
+        private static readonly string[] DeadlineTokens = { "72", "hour", "deadline", "supervisory" };
+
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprBreachNotificationCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-BREACH-NOTIFICATION";
+
+        /// <summary>
+        /// Passes when a breach hook reports and enforces the 72-hour deadline, and fails otherwise.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            ScannedFile? mention = null;
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                if (!file.Contains("breach"))
+                {
+                    continue;
+                }
+
+                if (mention == null)
+                {
+                    mention = file;
+                }
+
+                if (HasAny(file, NotifyTokens) && HasAny(file, DeadlineTokens))
+                {
+                    Pass(
+                        result,
+                        "A personal data breach hook reports to the supervisory authority within 72 hours.",
+                        file.Path,
+                        file.LineOf("breach"));
+                    return;
+                }
+            }
+
+            result.status = ControlStatus.Fail;
+            if (mention != null)
+            {
+                result.Findings.Add(InFile(
+                    mention.Path,
+                    mention.LineOf("breach"),
+                    FindingSeverity.High,
+                    "A personal data breach is mentioned but no notification hook reports it to the supervisory authority within 72 hours."));
+                return;
+            }
+
+            result.Findings.Add(AtFirstPersonalData(
+                FindingSeverity.High,
+                "No personal data breach notification hook was found in the source."));
+        }
+
+        /// <summary>
+        /// Tells whether a file contains any of the tokens.
+        /// </summary>
+        /// <param name="file">The file to search.</param>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>True when one token occurs.</returns>
+        private static bool HasAny(ScannedFile file, string[] tokens)
+        {
+            foreach (string token in tokens)
+            {
+                if (file.Contains(token))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Checks that privacy settings default to off, so no more data is processed than the data subject chose.
+    /// </summary>
+    internal sealed class GdprPrivacyByDefaultCollector : GdprCollector
+    {
+        /// <summary>
+        /// The maximum number of findings one control reports.
+        /// </summary>
+        private const int MaxFindings = 25;
+
+        /// <summary>
+        /// Matches a privacy-related setting that defaults to true.
+        /// </summary>
+        private static readonly Regex DefaultOnPattern = new Regex(
+            @"\b\w*(?:marketing|tracking|analytics|advertising|profiling|newsletter|share|optional|consent)\w*\b[^=:\n]*(?:=|:)\s*true\b",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprPrivacyByDefaultCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-PRIVACY-BY-DEFAULT";
+
+        /// <summary>
+        /// Reports every privacy-related setting that is on unless the data subject turns it off.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            int total = 0;
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                string[] lines = file.Text.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                {
+                    if (!DefaultOnPattern.IsMatch(lines[i]))
+                    {
+                        continue;
+                    }
+
+                    total++;
+                    if (result.Findings.Count < MaxFindings)
+                    {
+                        result.Findings.Add(InFile(
+                            file.Path,
+                            i + 1,
+                            FindingSeverity.High,
+                            "A privacy-related setting defaults to true, so processing happens without an explicit choice."));
+                    }
+                }
+            }
+
+            if (total > MaxFindings)
+            {
+                result.Findings.Add(At(
+                    FindingSeverity.High,
+                    "The scan stopped listing defaulted settings after " + MaxFindings + "; " + (total - MaxFindings) + " more were found.",
+                    null));
+            }
+
+            if (total > 0)
+            {
+                result.status = ControlStatus.Fail;
+                return;
+            }
+
+            Pass(result, "No marketing, tracking, analytics, sharing or consent setting defaults to true.");
+        }
+    }
+
+    /// <summary>
+    /// Checks that a privacy notice exists, and asks a person to review its wording.
+    /// </summary>
+    internal sealed class GdprPrivacyNoticeCollector : GdprCollector
+    {
+        /// <summary>
+        /// Matches a web address whose path names a privacy notice.
+        /// </summary>
+        private static readonly Regex PrivacyUrlPattern = new Regex(
+            @"https?://[^\s""'<>\)\]]*privacy[^\s""'<>\)\]]*",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Creates the collector.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        public GdprPrivacyNoticeCollector(GdprProjectScan scan)
+            : base(scan)
+        {
+        }
+
+        /// <summary>
+        /// The id of the control.
+        /// </summary>
+        public override string ControlId => "GDPR-PRIVACY-NOTICE";
+
+        /// <summary>
+        /// Fails when no notice exists, and asks a person to review the wording when one does.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        protected override void CollectCore(ControlResult result)
+        {
+            foreach (ScannedFile file in Scan.Files)
+            {
+                string path = file.Path.ToLowerInvariant();
+                if (path.IndexOf("privacy", StringComparison.Ordinal) < 0
+                    || (path.IndexOf("notice", StringComparison.Ordinal) < 0 && path.IndexOf("policy", StringComparison.Ordinal) < 0))
+                {
+                    continue;
+                }
+
+                NeedsHuman(result);
+                result.Evidence.Add(new EvidenceItem
+                {
+                    Kind = "document",
+                    Description = "A privacy notice is held in the repository; a person must confirm its wording.",
+                    FilePath = file.Path,
+                    line = 0
+                });
+                AddChecklist(result);
+                return;
+            }
+
+            foreach (ScannedFile file in Scan.Files)
+            {
+                Match match = PrivacyUrlPattern.Match(file.Text);
+                if (!match.Success)
+                {
+                    continue;
+                }
+
+                NeedsHuman(result);
+                result.Evidence.Add(new EvidenceItem
+                {
+                    Kind = "url",
+                    Description = "A privacy notice URL is referenced by the project; a person must open it and review the wording.",
+                    FilePath = file.Path,
+                    line = file.LineOf(match.Value)
+                });
+                AddChecklist(result);
+                return;
+            }
+
+            result.status = ControlStatus.Fail;
+            result.Findings.Add(AtFirstPersonalData(
+                FindingSeverity.High,
+                "No privacy notice and no privacy policy URL were found in the checkout."));
+        }
+
+        /// <summary>
+        /// Adds the wording review the notice needs.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        private static void AddChecklist(ControlResult result)
+        {
+            result.HumanEvidenceChecklist.Add("Confirm the privacy notice states the controller's identity and contact details (Article 13(1)(a)).");
+            result.HumanEvidenceChecklist.Add("Confirm it names every purpose, lawful basis, recipient and third-country transfer in the data inventory.");
+            result.HumanEvidenceChecklist.Add("Confirm it states the retention periods and every data-subject right, including the right to complain to a supervisory authority.");
+            result.HumanEvidenceChecklist.Add("Confirm it gives the DPO contact details and the date of its last review.");
+        }
+    }
+
+    /// <summary>
+    /// Assembles the GDPR controls in catalog order.
+    /// </summary>
+    internal static class GdprCollectorFactory
+    {
+        /// <summary>
+        /// Creates the collectors for one checkout.
+        /// </summary>
+        /// <param name="scan">The checkout scan.</param>
+        /// <returns>The collectors, in the order the controls appear in the catalog.</returns>
+        public static IReadOnlyList<IComplianceCollector> Create(GdprProjectScan scan)
+        {
+            return new List<IComplianceCollector>
+            {
+                new GdprDataInventoryCollector(scan),
+                new GdprLawfulBasisCollector(scan),
+                new GdprDataSubjectRightCollector(scan, "GDPR-DSR-ACCESS", "access", new[] { "gdpr/access", "datasubjectaccess", "rightofaccess", "requestmydata", "downloadmydata", "accessrequest" }),
+                new GdprDataSubjectRightCollector(scan, "GDPR-DSR-RECTIFICATION", "rectification", new[] { "gdpr/rectify", "rectification", "rectifymydata", "correctmydata", "updatepersonaldata" }),
+                new GdprDataSubjectRightCollector(scan, "GDPR-DSR-ERASURE", "erasure", new[] { "gdpr/erase", "erasure", "righttobeforgotten", "deletemydata", "deletepersonaldata", "erasepersonaldata" }),
+                new GdprDataSubjectRightCollector(scan, "GDPR-DSR-PORTABILITY", "portability", new[] { "gdpr/export", "portability", "dataportability", "exportmydata", "exportpersonaldata", "machinereadable" }),
+                new GdprDataSubjectRightCollector(scan, "GDPR-DSR-OBJECTION", "objection", new[] { "gdpr/object", "objection", "objectprocessing", "restrictprocessing", "optoutofprocessing" }),
+                new GdprRetentionJobCollector(scan),
+                new GdprLogPiiCollector(scan),
+                new GdprTransferCollector(scan),
+                new GdprBreachNotificationCollector(scan),
+                new GdprPrivacyByDefaultCollector(scan),
+                new GdprPrivacyNoticeCollector(scan),
+                new GdprRopaCollector(scan),
+                new GdprProcessorDpaCollector(scan),
+                new GdprDpiaCollector(scan),
+                new GdprDpoCollector(scan)
+            };
+        }
+    }
+}
