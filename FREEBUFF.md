@@ -61,8 +61,10 @@ If a task cannot be done from public material alone, do not hand it to FreeBuff:
 
 ## 5. Branches
 - Keep each pull request on the base it was opened against. Do not retarget.
-- New pull requests: in a repository with a `develop` branch, base on and target `develop`. In a repository
-  without one, use the same base pattern the open FreeBuff pull requests already use.
+- New pull requests:
+  - `stride`: every pull request targets `finished/<issue number>`, created from `master` for that issue. Never
+    target `master`. No issue yet? Open one first (type and severity labels).
+  - `AnointedAutomation` and `anointed-company`: base on and target `develop`.
 
 ## 6. Issue order and issue standard
 - Order: type first (`security`, then `bug`, then everything else, then `documentation`), then severity, then
