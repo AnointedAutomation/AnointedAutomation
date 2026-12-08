@@ -1015,6 +1015,34 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc/>
+        public async Task<bool> TryInsertAsync<T>(string collectionName, T document, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.TryInsertAsync(await CollectionAsync<T>(collectionName, cancellationToken), document, durability, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<string> EnsureIndexRecreatingOnConflictAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.EnsureIndexRecreatingAsync(await CollectionAsync<T>(collectionName, cancellationToken), model, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<string>> EnsureIndexesRecreatingOnConflictAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.EnsureIndexesRecreatingAsync(await CollectionAsync<T>(collectionName, cancellationToken), models, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<bool> CreateCollectionAsync(string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
+        {
+            if (Durability.NeedsTopology)
+            {
+                await ValidateAsync(cancellationToken);
+            }
+            return await MongoGatewayOps.CreateCollectionIfMissingAsync(Database, collectionName, compressor, cancellationToken);
+        }
+
+        /// <inheritdoc/>
         public async Task<string> EnsureIndexAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(model);
