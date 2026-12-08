@@ -8,8 +8,12 @@
 using MongoDB.Bson;
 using MongoDB.Bson.Serialization.Attributes;
 using MongoDB.Driver;
+using MongoDB.Driver.Core.Clusters;
+using MongoDB.Driver.Core.Connections;
+using MongoDB.Driver.Core.Servers;
 using Moq;
 using System;
+using System.Net;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
@@ -383,6 +387,41 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(2, names.Count);
             Assert.Contains("by_name", names);
             Assert.Contains("by_value_desc", names);
+        }
+
+        [Fact]
+        public async Task EnsureIndexesRecreating_ConflictInOne_DropsAndRecreatesOnlyTheConflictingIndex()
+        {
+            ConnectionId connection = new ConnectionId(new ServerId(new ClusterId(1), new DnsEndPoint("localhost", 27017)));
+            MongoCommandException conflict = new MongoCommandException(connection, "index conflict", new BsonDocument("createIndexes", "c"),
+                new BsonDocument { { "ok", 0 }, { "code", 85 }, { "codeName", "IndexOptionsConflict" } });
+            CreateIndexModel<TestDoc> conflicting = new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "by_name", Unique = true });
+            CreateIndexModel<TestDoc> untouched = new CreateIndexModel<TestDoc>(
+                Builders<TestDoc>.IndexKeys.Descending(d => d.Value), new CreateIndexOptions { Name = "by_value_desc" });
+            List<CreateIndexModel<TestDoc>> models = new List<CreateIndexModel<TestDoc>> { conflicting, untouched };
+
+            Mock<IMongoIndexManager<TestDoc>> indexes = new Mock<IMongoIndexManager<TestDoc>>();
+            indexes.Setup(i => i.CreateManyAsync(It.IsAny<IEnumerable<CreateIndexModel<TestDoc>>>(), It.IsAny<CancellationToken>())).ThrowsAsync(conflict);
+            bool conflictingDropped = false;
+            indexes.Setup(i => i.DropOneAsync("by_name", It.IsAny<CancellationToken>())).Callback(() => conflictingDropped = true).Returns(Task.CompletedTask);
+            indexes.Setup(i => i.CreateOneAsync(conflicting, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>()))
+                .Returns(() => conflictingDropped ? Task.FromResult("by_name") : Task.FromException<string>(conflict));
+            indexes.Setup(i => i.CreateOneAsync(untouched, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>())).ReturnsAsync("by_value_desc");
+            Mock<IMongoCollection<TestDoc>> collection = new Mock<IMongoCollection<TestDoc>>();
+            collection.SetupGet(c => c.Indexes).Returns(indexes.Object);
+            collection.SetupGet(c => c.CollectionNamespace).Returns(new CollectionNamespace("db", "c"));
+            Mock<IMongoDatabase> database = new Mock<IMongoDatabase>();
+            database.Setup(d => d.GetCollection<TestDoc>("c", It.IsAny<MongoCollectionSettings>())).Returns(collection.Object);
+            Mock<IMongoHelper> helperMock = new Mock<IMongoHelper> { CallBase = true };
+            helperMock.SetupGet(h => h.Database).Returns(database.Object);
+
+            List<string> names = await helperMock.Object.EnsureIndexesRecreatingOnConflictAsync("c", models, CancellationToken.None);
+
+            Assert.Equal(new List<string> { "by_name", "by_value_desc" }, names);
+            indexes.Verify(i => i.DropOneAsync("by_name", It.IsAny<CancellationToken>()), Times.Once);
+            indexes.Verify(i => i.DropOneAsync("by_value_desc", It.IsAny<CancellationToken>()), Times.Never);
+            indexes.Verify(i => i.CreateOneAsync(untouched, It.IsAny<CreateOneIndexOptions>(), It.IsAny<CancellationToken>()), Times.Once);
         }
 
         [Fact]

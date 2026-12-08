@@ -82,10 +82,13 @@ namespace AnointedAutomation.Repository.Mongo
             }
             catch (MongoCommandException ex) when (IsIndexSpecConflict(ex))
             {
-                LogMessage.Warning($"EnsureIndexesRecreatingOnConflictAsync: an index on {collection.CollectionNamespace.FullName} conflicts with the stored one ({ex.CodeName}); dropping the named indexes and recreating", ex);
-                await DropByNameAsync(collection, list, cancellationToken).ConfigureAwait(false);
-                IEnumerable<string> names = await collection.Indexes.CreateManyAsync(list, cancellationToken).ConfigureAwait(false);
-                return new List<string>(names);
+                LogMessage.Warning($"EnsureIndexesRecreatingOnConflictAsync: an index on {collection.CollectionNamespace.FullName} conflicts with the stored one ({ex.CodeName}); retrying one model at a time so only the conflicting index is dropped and recreated", ex);
+                List<string> names = new List<string>(list.Count);
+                foreach (CreateIndexModel<T> model in list)
+                {
+                    names.Add(await EnsureIndexRecreatingAsync(collection, model, cancellationToken).ConfigureAwait(false));
+                }
+                return names;
             }
         }
 
