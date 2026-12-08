@@ -1,0 +1,28 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+
+namespace GdprClean.Privacy
+{
+    public class ConsentRecord
+    {
+        public string Email { get; set; }
+        public bool Granted { get; set; }
+        public string PolicyVersion { get; set; }
+        public DateTimeOffset GrantedAt { get; set; }
+    }
+
+    public class ConsentService
+    {
+        public ConsentRecord CaptureConsent(string email, bool granted, string policyVersion)
+        {
+            return new ConsentRecord
+            {
+                Email = email,
+                Granted = granted,
+                PolicyVersion = policyVersion,
+                GrantedAt = DateTimeOffset.UtcNow
+            };
+        }
+    }
+}

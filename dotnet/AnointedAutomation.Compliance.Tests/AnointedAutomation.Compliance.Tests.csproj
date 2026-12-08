@@ -30,6 +30,8 @@
     <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../skills/compliance/app-stores/controls.yaml" Link="skills/compliance/app-stores/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../skills/compliance/app-stores/SKILL.md" Link="skills/compliance/app-stores/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/gdpr/controls.yaml" Link="skills/compliance/gdpr/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/gdpr/SKILL.md" Link="skills/compliance/gdpr/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

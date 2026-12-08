@@ -1,0 +1,204 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Machine-readable catalog of the GDPR readiness skill. Every id and title must match
+# AnointedAutomation.Compliance.GdprControlCatalog; GdprDocumentationTests fails when they drift.
+
+version: 1
+skill: compliance/gdpr
+framework: Gdpr
+disclaimer: >-
+  This is an automated readiness check, not a certification. Passing it does not make an
+  organisation GDPR compliant, and certification needs an accredited auditor. Documents such
+  as the Article 30 record, the processor agreements, the DPIA and the DPO appointment can
+  only be supplied by a person.
+
+sources:
+  - Regulation (EU) 2016/679 (GDPR): Articles 5, 6, 7, 13, 14, 15, 16, 17, 18, 20, 21, 25, 28, 30, 32, 33, 35, 37-39
+  - Chapter V transfers of personal data to third countries
+
+inventory:
+  files:
+    - data-inventory.yaml
+    - data-inventory.yml
+    - personal-data-inventory.yaml
+    - personal-data-inventory.yml
+  entry-fields:
+    - field
+    - purpose
+    - retention
+    - lawfulBasis
+  detected-personal-data:
+    - email
+    - fullName
+    - dateOfBirth
+    - ipAddress
+    - phone
+    - postalAddress
+    - nationalId
+    - passport
+    - iban
+    - biometric
+    - health
+
+data-subject-right-tokens:
+  access: [gdpr/access, datasubjectaccess, rightofaccess, requestmydata, downloadmydata, accessrequest]
+  rectification: [gdpr/rectify, rectification, rectifymydata, correctmydata, updatepersonaldata]
+  erasure: [gdpr/erase, erasure, righttobeforgotten, deletemydata, deletepersonaldata, erasepersonaldata]
+  portability: [gdpr/export, portability, dataportability, exportmydata, exportpersonaldata, machinereadable]
+  objection: [gdpr/object, objection, objectprocessing, restrictprocessing, optoutofprocessing]
+
+fresh-chat-fixtures:
+  gaps: dotnet/AnointedAutomation.Compliance.Tests/Fixtures/gdpr/gaps
+  clean: dotnet/AnointedAutomation.Compliance.Tests/Fixtures/gdpr/clean
+
+human-evidence:
+  - id: GDPR-ROPA
+    document: Article 30 record of processing activities
+  - id: GDPR-PROCESSOR-DPA
+    document: Signed data processing agreements with every processor
+  - id: GDPR-DPIA
+    document: Data protection impact assessment
+  - id: GDPR-DPO
+    document: DPO decision, appointment and contact details
+
+controls:
+  - id: GDPR-DATA-INVENTORY
+    title: Every personal data field the code handles is inventoried with a purpose and a retention period
+    requirement: Article 30 records of processing (the inventory fields) and Article 5(1)(e) storage limitation
+    check: >-
+      Detect the personal data fields in source (email, name, date of birth, IP address, phone, postal address,
+      national id, passport, IBAN, biometrics, health) and read every data-inventory.yaml under the root. Require one
+      inventory entry per detected field, each with a non-empty field, purpose and retention.
+    remediation: Add a data-inventory.yaml under the root that names every personal data field with its purpose and retention period.
+    human-evidence: false
+
+  - id: GDPR-LAWFUL-BASIS
+    title: Every inventoried field declares a lawful basis, and consent-based processing records who consented, when and to which version
+    requirement: Article 6 lawful basis and Article 7 conditions for consent
+    check: >-
+      Require a non-empty lawfulBasis on every inventory entry. When any entry declares consent, require a source file
+      that records the consent with a policy version and a timestamp (for example PolicyVersion and GrantedAt).
+    remediation: Declare a lawful basis for every inventory entry; for consent, store the consent with its policy version and timestamp.
+    human-evidence: false
+
+  - id: GDPR-DSR-ACCESS
+    title: A data-subject access endpoint or handler exists
+    requirement: Article 15 right of access
+    check: Find a route, endpoint or handler whose name carries one of the access tokens (gdpr/access, rightofaccess, requestmydata, downloadmydata, datasubjectaccess).
+    remediation: Add an endpoint or handler that lets a data subject request a copy of their personal data.
+    human-evidence: false
+
+  - id: GDPR-DSR-RECTIFICATION
+    title: A rectification endpoint or handler exists
+    requirement: Article 16 right to rectification
+    check: Find a route, endpoint or handler whose name carries one of the rectification tokens (gdpr/rectify, rectification, correctmydata, updatepersonaldata).
+    remediation: Add an endpoint or handler that lets a data subject correct inaccurate personal data.
+    human-evidence: false
+
+  - id: GDPR-DSR-ERASURE
+    title: An erasure endpoint or handler exists
+    requirement: Article 17 right to erasure
+    check: Find a route, endpoint or handler whose name carries one of the erasure tokens (gdpr/erase, erasure, righttobeforgotten, deletemydata, deletepersonaldata).
+    remediation: Add an endpoint or handler that erases a data subject's personal data when no legal ground to keep it applies.
+    human-evidence: false
+
+  - id: GDPR-DSR-PORTABILITY
+    title: A portability endpoint or handler exists
+    requirement: Article 20 right to data portability
+    check: Find a route, endpoint or handler whose name carries one of the portability tokens (gdpr/export, portability, dataportability, exportmydata, machinereadable).
+    remediation: Add an endpoint or handler that exports a data subject's data in a structured, machine-readable format.
+    human-evidence: false
+
+  - id: GDPR-DSR-OBJECTION
+    title: An objection or restriction of processing endpoint or handler exists
+    requirement: Article 18 restriction and Article 21 objection
+    check: Find a route, endpoint or handler whose name carries one of the objection tokens (gdpr/object, objection, restrictprocessing, optoutofprocessing).
+    remediation: Add an endpoint or handler that lets a data subject object to or restrict processing of their data.
+    human-evidence: false
+
+  - id: GDPR-RETENTION-JOBS
+    title: A scheduled job deletes personal data when its retention period ends
+    requirement: Article 5(1)(e) storage limitation
+    check: >-
+      Find a source file that mentions retention and deletes, purges, erases, anonymises or removes data. Require a
+      scheduled trigger (cron, schedule, BackgroundService, IHostedService, timer, Quartz or Hangfire) in that file;
+      report Partial when the deletion exists without a schedule.
+    remediation: Add a scheduled job that deletes or anonymises personal data once its retention period ends.
+    human-evidence: false
+
+  - id: GDPR-LOG-PII
+    title: Log calls never write raw personal data to logs
+    requirement: Article 5(1)(f) integrity and confidentiality and Article 32 security of processing
+    check: >-
+      Match logging calls (logger, log, console, print and their level methods) that also carry a personal data word,
+      and report each line unless the same line pseudonymises, redacts, masks, hashes, anonymises, tokenises or HMACs
+      the value.
+    remediation: Log a pseudonymous identifier instead of a name, email address or other personal data.
+    human-evidence: false
+
+  - id: GDPR-TRANSFERS
+    title: Every third-party processor endpoint the code calls is covered by a documented transfer mechanism
+    requirement: Chapter V transfers of personal data to third countries
+    check: >-
+      Find known processor endpoints (SendGrid, Stripe, Twilio, OpenAI, Google APIs, AWS, Sentry, Segment, Auth0,
+      Mailchimp, HubSpot, Salesforce, Datadog, Mixpanel, Braze, Iterable, Postmark, Mailgun). Require a transfer
+      document whose name or text records an adequacy decision, the standard contractual clauses, binding corporate
+      rules or the data privacy framework, and that names every detected processor.
+    remediation: Record each processor and its transfer mechanism (an adequacy decision or the standard contractual clauses) in a transfer document.
+    human-evidence: false
+
+  - id: GDPR-BREACH-NOTIFICATION
+    title: A personal data breach hook notifies the supervisory authority within 72 hours
+    requirement: Article 33 notification of a personal data breach
+    check: >-
+      Find a source file that mentions a breach and both reports it (notify, notification, report, supervisory, inform)
+      and enforces the deadline (72, hour, deadline, supervisory). Breach code with no reporting path, or no breach
+      code at all, fails.
+    remediation: Add breach notification code or configuration that reports a personal data breach within 72 hours.
+    human-evidence: false
+
+  - id: GDPR-PRIVACY-BY-DEFAULT
+    title: Privacy settings default to off, so the least data is processed without a choice
+    requirement: Article 25 data protection by design and by default
+    check: >-
+      Find source declarations that default a marketing, tracking, analytics, advertising, profiling, newsletter,
+      sharing, optional or consent setting to true, and report each line.
+    remediation: Default every marketing, tracking, analytics and sharing flag to false and require an explicit opt-in.
+    human-evidence: false
+
+  - id: GDPR-PRIVACY-NOTICE
+    title: A privacy notice exists and its wording is reviewed by a person
+    requirement: Articles 13 and 14 information to be provided to the data subject
+    check: >-
+      Find a file whose path names a privacy notice or privacy policy, or an http(s) URL whose path names a privacy
+      notice. Fail when neither exists; otherwise report NeedsHumanEvidence so a person reviews the wording.
+    remediation: Publish a privacy notice that states identity, purposes, lawful basis, recipients, transfers, retention, rights, complaint route and DPO contact.
+    human-evidence: true
+
+  - id: GDPR-ROPA
+    title: The Article 30 record of processing activities is held and kept current
+    requirement: Article 30 records of processing activities
+    check: Report the record as human evidence, reconciled with the data inventory the code declares.
+    remediation: Maintain the Article 30 record, or the documented exemption, and attach it as evidence.
+    human-evidence: true
+
+  - id: GDPR-PROCESSOR-DPA
+    title: Every processor has a signed data processing agreement
+    requirement: Article 28 processor contracts
+    check: List the processor endpoints the code calls and ask a person for a signed agreement with each.
+    remediation: Sign a data processing agreement with every processor in the inventory and attach the signed copies.
+    human-evidence: true
+
+  - id: GDPR-DPIA
+    title: A data protection impact assessment is held for high-risk processing
+    requirement: Article 35 data protection impact assessment
+    check: Report the assessment as human evidence, noting any special-category or financial field the code handles.
+    remediation: Complete a DPIA for each high-risk processing activity, or record why the activity is not high risk.
+    human-evidence: true
+
+  - id: GDPR-DPO
+    title: The data protection officer appointment and contact details are recorded
+    requirement: Articles 37 to 39 data protection officer
+    check: Report the appointment as human evidence, noting whether any code or document names the DPO.
+    remediation: Record the DPO decision and appointment, publish the DPO contact and report the DPO to the supervisory authority.
+    human-evidence: true
