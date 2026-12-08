@@ -1,6 +1,4 @@
 # AnointedAutomation (open source libraries)
-**FreeBuff:** a Claude session that manages FreeBuff here must read and follow [FREEBUFF.md](FREEBUFF.md) first; it overrides anything else for that work.
-
 
 ## What this is
 MIT licensed libraries from Anointed Automation: .NET 10 NuGet packages (`dotnet/`, plus the net472
@@ -42,6 +40,7 @@ Org: AnointedAutomation on GitHub. Umbrella site: anointed.company.
 ## Read only when needed
 | Doing | Read |
 |---|---|
+| Managing FreeBuff work (binding for that workflow; FreeBuff PRs target `develop`) | `FREEBUFF.md` |
 | Find which structure doc to open | `PROJECT_STRUCTURE_DICTIONARY.md` |
 | Architecture, package list | `PROJECT_STRUCTURE_OVERVIEW.md` |
 | One library's API and deps | `PROJECT_STRUCTURE_LIBRARIES.md` |
