@@ -66,7 +66,8 @@ namespace AnointedAutomation.APIMiddleware.Utility
 
         /// <summary>
         /// The raw client IP text: the named header (normalized, with the socket peer as the logged fallback) when one
-        /// is given, otherwise the resolver's answer, which reads X-Forwarded-For only from a trusted proxy.
+        /// is given, otherwise the resolver's answer, which reads X-Forwarded-For only from a trusted proxy and never
+        /// believes a forwarded loopback, private or link-local claim.
         /// </summary>
         private static string? ReadClientIp(HttpContext context, string? clientIpHeader)
         {
@@ -78,6 +79,13 @@ namespace AnointedAutomation.APIMiddleware.Utility
             IPAddress? resolved = ClientIpResolver.Resolve(context, TrustedProxySetting.Current, false, null, null);
             if (!StringValues.IsNullOrEmpty(context.Request.Headers["X-Forwarded-For"]))
             {
+                // A trusted proxy forwarding a loopback or private claim is spoofed: no real visitor arrives from
+                // such an address, so the claim decides nothing and the peer that delivered the request is the client.
+                IPAddress? peer = ClientIpResolver.Normalize(context.Connection.RemoteIpAddress);
+                if (resolved != null && ClientIpResolver.IsNonPublic(resolved) && !resolved.Equals(peer))
+                {
+                    resolved = peer;
+                }
                 WarnIfSpoofedForwardedFor(context, resolved);
             }
             // Null = no socket peer at all (RemoteIpAddress is null for IP-less requests: DefaultHttpContext /

@@ -378,6 +378,32 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Objects
         }
 
         /// <summary>
+        /// A shared ban list loaded with ReplaceAll cannot reintroduce a ban on loopback, a private address, an IPv6
+        /// loopback address or the unknown placeholder: those entries are dropped, only the public entry is applied,
+        /// and the returned count names what is really blocked. One bad row in a shared list is exactly how the
+        /// 2026-12-06 loopback ban reached every game server, so loading must enforce the same rule as banning.
+        /// </summary>
+        [Fact]
+        public void ReplaceAll_RefusesNonPublicAndUnknownAddresses()
+        {
+            int applied = IPBlacklist.ReplaceAll(new[]
+            {
+                new BannedIP("loopback", "127.0.0.1", null, "loopback from a shared list"),
+                new BannedIP("private", "10.0.0.5", null, "private address from a shared list"),
+                new BannedIP("loopback6", null, "::1", "IPv6 loopback from a shared list"),
+                new BannedIP("unknown", APIUtility.UnknownClientIp, null, "unknown placeholder"),
+                new BannedIP("public", "203.0.113.60", null, "real ban")
+            });
+
+            Assert.Equal(1, applied);
+            Assert.False(IPBlacklist.IsIPBlocked("127.0.0.1"));
+            Assert.False(IPBlacklist.IsIPBlocked("10.0.0.5"));
+            Assert.False(IPBlacklist.IsIPBlocked("::1"));
+            Assert.False(IPBlacklist.IsIPBlocked(APIUtility.UnknownClientIp));
+            Assert.True(IPBlacklist.IsIPBlocked("203.0.113.60"));
+        }
+
+        /// <summary>
         /// A ten-thousand character reason is stored and returned unchanged, and the address is blocked. Reasons
         /// often carry captured request detail such as a long query string or user agent, so a length limit or a
         /// crash here would either lose the evidence or abandon the ban for the very requests that earned it.
