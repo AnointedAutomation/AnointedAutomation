@@ -181,5 +181,25 @@ namespace AnointedAutomation.Repository.Mongo
         public virtual Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().DeleteDocumentAsync(collectionName, filter, cancellationToken);
         /// <inheritdoc/>
         public virtual Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, CancellationToken cancellationToken) => Current().DeleteManyAsync(collectionName, filter, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<bool> TryInsertAsync<T>(string collectionName, T document, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().TryInsertAsync(collectionName, document, durability, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<string> EnsureIndexRecreatingOnConflictAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken) => Current().EnsureIndexRecreatingOnConflictAsync(collectionName, model, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<List<string>> EnsureIndexesRecreatingOnConflictAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken) => Current().EnsureIndexesRecreatingOnConflictAsync(collectionName, models, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<bool> CreateCollectionAsync(string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken) => Current().CreateCollectionAsync(collectionName, compressor, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().UpdateDocumentAsync(collectionName, filter, updateDefinition, durability, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().UpdateManyAsync(collectionName, filter, update, durability, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().UpsertAsync(collectionName, filter, update, durability, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().FindOneAndUpdateAsync(collectionName, filter, update, options, durability, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().DeleteDocumentAsync(collectionName, filter, durability, cancellationToken);
+        /// <inheritdoc/>
+        public virtual Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken) => Current().DeleteManyAsync(collectionName, filter, durability, cancellationToken);
     }
 }

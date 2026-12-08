@@ -1015,6 +1015,71 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <inheritdoc/>
+        public async Task<bool> TryInsertAsync<T>(string collectionName, T document, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.TryInsertAsync(await CollectionAsync<T>(collectionName, cancellationToken), document, durability, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<string> EnsureIndexRecreatingOnConflictAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.EnsureIndexRecreatingAsync(await CollectionAsync<T>(collectionName, cancellationToken), model, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<List<string>> EnsureIndexesRecreatingOnConflictAsync<T>(string collectionName, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.EnsureIndexesRecreatingAsync(await CollectionAsync<T>(collectionName, cancellationToken), models, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<UpdateResult> UpdateDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> updateDefinition, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(await CollectionAsync<T>(collectionName, cancellationToken), durability).UpdateOneAsync(filter, updateDefinition, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<UpdateResult> UpdateManyAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(await CollectionAsync<T>(collectionName, cancellationToken), durability).UpdateManyAsync(filter, update, cancellationToken: cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<UpdateResult> UpsertAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(await CollectionAsync<T>(collectionName, cancellationToken), durability).UpdateOneAsync(filter, update, new UpdateOptions { IsUpsert = true }, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<T?> FindOneAndUpdateAsync<T>(string collectionName, FilterDefinition<T> filter, UpdateDefinition<T> update, FindOneAndUpdateOptions<T, T> options, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(options);
+            return await MongoGatewayOps.WithPolicy(await CollectionAsync<T>(collectionName, cancellationToken), durability).FindOneAndUpdateAsync(filter, update, options, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<DeleteResult> DeleteDocumentAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(await CollectionAsync<T>(collectionName, cancellationToken), durability).DeleteOneAsync(filter, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<DeleteResult> DeleteManyAsync<T>(string collectionName, FilterDefinition<T> filter, MongoDurabilityPolicy durability, CancellationToken cancellationToken)
+        {
+            return await MongoGatewayOps.WithPolicy(await CollectionAsync<T>(collectionName, cancellationToken), durability).DeleteManyAsync(filter, cancellationToken);
+        }
+
+        /// <inheritdoc/>
+        public async Task<bool> CreateCollectionAsync(string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)
+        {
+            if (Durability.NeedsTopology)
+            {
+                await ValidateAsync(cancellationToken);
+            }
+            return await MongoGatewayOps.CreateCollectionIfMissingAsync(Database, collectionName, compressor, cancellationToken);
+        }
+
+        /// <inheritdoc/>
         public async Task<string> EnsureIndexAsync<T>(string collectionName, CreateIndexModel<T> model, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(model);

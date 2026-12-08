@@ -1,5 +1,17 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 5.2.0
+
+Generic operations a database gateway needs, additive. Same shape as 5.1.0: every new `IMongoHelper` member has a default interface body, `MongoHelper` implements it through its durability policy and topology check, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged. An implementer that routes writes elsewhere (a queue, a journal) overrides `TryInsertAsync` and keeps the `MongoDurabilityPolicy` with the queued write.
+
+- `TryInsertAsync(collection, document, MongoDurabilityPolicy, token)`: an insert with a write concern and journal flag for that one operation (for example `w: 1` plus `j: true`), applied on top of the collection's own policy. A duplicate key is logged as a warning and returned as `false`.
+- `EnsureIndexRecreatingOnConflictAsync` and `EnsureIndexesRecreatingOnConflictAsync`: create typed indexes and, when a same-named index has another definition (`IndexOptionsConflict` or `IndexKeySpecsConflict`), drop it by name and create the new one. `EnsureIndexAsync` still throws on a conflict.
+- `CreateCollectionAsync(collection, MongoBlockCompressor, token)`: creates a missing collection with the `zstd`, `snappy` or `zlib` WiredTiger block compressor (`None` is the unset value 0 and is rejected; `ServerDefault` passes none). An existing collection is left alone and losing a creation race is not an error. Returns whether this call created it.
+- `MongoOncePerDatabase`: runs setup work once per (scope, database name) for the life of the process, for helpers whose database is only known at use time. Concurrent first callers share one run (a `Lazy<Task>` per key); a failed run is dropped from the table, logged, and runs again on the next call.
+- `MongoLeasedQueueBase<TJob, TStatus>`: the primitives of a leased work queue over `IMongoHelper` (atomic claim of a queued or lease-expired job, batch claim, lease and attempt updates, reclaim of lapsed jobs).
+- Per-operation write durability on the other writes: `UpdateDocumentAsync`, `UpdateManyAsync`, `UpsertAsync`, `FindOneAndUpdateAsync` (with options) and `DeleteDocumentAsync` / `DeleteManyAsync` each gain an overload taking a `MongoDurabilityPolicy` before the token (for example `w: 1` plus `j: true` for a money write), applied on top of the collection's own policy; `MongoDurabilityPolicy.Default` leaves it unchanged. An implementer that queues writes overrides them and keeps the policy with the queued write.
+- `GatewayOperationsTests` covers each operation against a real in-process MongoDB, through `MongoHelper` and through the default interface bodies.
+
 ## 5.1.0
 
 Generic operations that callers kept reaching past the helper's surface for, additive. Every new `IMongoHelper` member has a default interface body, `MongoHelper` implements it through its durability policy and topology check, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged. An implementer that routes writes elsewhere (a queue, a journal) overrides the write members.
