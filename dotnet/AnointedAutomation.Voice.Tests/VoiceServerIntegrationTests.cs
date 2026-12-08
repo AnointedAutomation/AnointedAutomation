@@ -88,6 +88,22 @@ namespace AnointedAutomation.Voice.Tests
             return new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token;
         }
 
+        // BytesOut is incremented by each connection's own loop after its awaited write returns, so a frame the client has
+        // already read may not be counted yet. Wait for the counter to stop moving instead of sampling it once.
+        private async Task<long> SettledBytesOut()
+        {
+            long last = _server.Metrics.BytesOut;
+            int stable = 0;
+            for (int i = 0; i < 100 && stable < 5; i++)
+            {
+                await Task.Delay(10);
+                long current = _server.Metrics.BytesOut;
+                stable = current == last ? stable + 1 : 0;
+                last = current;
+            }
+            return last;
+        }
+
         private static async Task<VoiceReceivedFrame> NextAudio(VoiceClient client, byte[] buffer, TimeSpan within)
         {
             using (CancellationTokenSource cts = new CancellationTokenSource(within))
@@ -226,8 +242,8 @@ namespace AnointedAutomation.Voice.Tests
             {
                 Assert.Equal(VoiceControlStatus.Ok, await control.SendAsync(VoiceControlCommand.SetAllowed("room-egress", "listener1", new[] { "speaker" }), Timeout()));
                 Assert.Equal(VoiceControlStatus.Ok, await control.SendAsync(VoiceControlCommand.SetAllowed("room-egress", "listener2", new[] { "speaker" }), Timeout()));
-                // Everything the handshakes and the two acks wrote is already counted by the time their responses came back.
-                long before = _server.Metrics.BytesOut;
+                // Let the handshakes and the two acks finish counting before the baseline is taken.
+                long before = await SettledBytesOut();
 
                 for (int i = 0; i < frames; i++)
                 {
@@ -244,8 +260,9 @@ namespace AnointedAutomation.Voice.Tests
                     Assert.Equal((uint)i, onSecond.Sequence);
                 }
 
-                // Both listeners have every frame, so the server wrote exactly frames x listeners x frame length more.
-                long delta = _server.Metrics.BytesOut - before;
+                // Both listeners have every frame; once those writes are counted too, the server wrote exactly
+                // frames x listeners x frame length more.
+                long delta = await SettledBytesOut() - before;
                 Assert.Equal(frames * 2 * frameLength, delta);
             }
         }
@@ -253,11 +270,11 @@ namespace AnointedAutomation.Voice.Tests
         [Fact]
         public async Task BytesOut_CountsTheControlHelloOkFrame()
         {
-            long before = _server.Metrics.BytesOut;
+            long before = await SettledBytesOut();
             using (VoiceControlClient control = await Control())
             {
                 // HelloOk carries no payload, so it is exactly one frame header and nothing else is written.
-                Assert.Equal(VoiceProtocol.HeaderSize, _server.Metrics.BytesOut - before);
+                Assert.Equal(VoiceProtocol.HeaderSize, await SettledBytesOut() - before);
             }
         }
 
@@ -266,11 +283,11 @@ namespace AnointedAutomation.Voice.Tests
         {
             using (VoiceControlClient control = await Control())
             {
-                // Everything the control handshake wrote is counted before the client saw its HelloOk.
-                long before = _server.Metrics.BytesOut;
+                // Let the control handshake finish counting before the baseline is taken.
+                long before = await SettledBytesOut();
                 Assert.Equal(VoiceControlStatus.Ok, await control.SendAsync(VoiceControlCommand.Mute("room-ack", "speaker"), Timeout()));
                 // One command in, one ack out: a frame header plus the status byte, and nothing else.
-                Assert.Equal(VoiceProtocol.HeaderSize + 1, _server.Metrics.BytesOut - before);
+                Assert.Equal(VoiceProtocol.HeaderSize + 1, await SettledBytesOut() - before);
             }
         }
 
@@ -278,11 +295,11 @@ namespace AnointedAutomation.Voice.Tests
         public async Task BytesOut_CountsTheClosingFrameSentOnAuthFailure()
         {
             string expired = _issuer.Issue("expired", "room-closing", DateTimeOffset.UtcNow.AddMinutes(-10), TimeSpan.FromMinutes(5));
-            long before = _server.Metrics.BytesOut;
+            long before = await SettledBytesOut();
             VoiceRejectedException ex = await Assert.ThrowsAsync<VoiceRejectedException>(() => VoiceClient.ConnectAsync("localhost", _server.LocalPort, expired, Tls(), Timeout()));
             Assert.Equal(VoiceCloseReason.AuthFailed, ex.Reason);
             // No HelloOk on this path: the only frame written is Closing, a header plus the reason byte.
-            Assert.Equal(VoiceProtocol.HeaderSize + 1, _server.Metrics.BytesOut - before);
+            Assert.Equal(VoiceProtocol.HeaderSize + 1, await SettledBytesOut() - before);
         }
 
         [Fact]
