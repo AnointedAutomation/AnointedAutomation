@@ -257,14 +257,14 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
-### AnointedAutomation.Voice 0.2.2
+### AnointedAutomation.Voice 0.2.3
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked, e.g. Railway). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.Voice`
 - Key types: `VoiceServer`, `VoiceServerOptions`, `VoiceTokenIssuer`, `VoiceTokenValidator`, `VoiceControlCommand`, `VoiceControlClient`, `VoiceClient`, `VoiceRegistry`, `VoiceRoom`, `BoundedFrameQueue`
-- Notes: Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client: `dotnet/AnointedAutomation.Voice.LoadClient` (not packed). Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md.
+- Notes: `VoiceMetrics` (counters only, no ids or audio) reports BytesOut (bytes written to client and control sockets, framing included), RoomsActive (rooms held now) and PlayersActive (connected members across all rooms now) next to the existing counters. Rooms are opaque host-supplied ids; the user id comes only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client: `dotnet/AnointedAutomation.Voice.LoadClient` (not packed). Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/README.md)
 
 ```bash

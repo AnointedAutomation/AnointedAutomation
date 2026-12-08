@@ -75,12 +75,15 @@ namespace AnointedAutomation.Voice
         private long _authFailures;
         private long _framesIn;
         private long _bytesIn;
+        private long _bytesOut;
         private long _framesForwarded;
         private long _framesDroppedQueue;
         private long _framesDroppedRate;
         private long _controlCommands;
         private long _kicks;
         private long _invalidations;
+        private long _roomsActive;
+        private long _playersActive;
 
         internal void ConnectionOpened() { Interlocked.Increment(ref _connectionsAccepted); Interlocked.Increment(ref _connectionsActive); }
         internal void ConnectionClosed() { Interlocked.Decrement(ref _connectionsActive); }
@@ -91,6 +94,12 @@ namespace AnointedAutomation.Voice
         internal void CountControl() { Interlocked.Increment(ref _controlCommands); }
         internal void CountKick() { Interlocked.Increment(ref _kicks); }
         internal void CountInvalidation() { Interlocked.Increment(ref _invalidations); }
+        internal void CountBytesOut(int bytes) { Interlocked.Add(ref _bytesOut, bytes); }
+        internal void RoomOpened() { Interlocked.Increment(ref _roomsActive); }
+        internal void RoomClosed() { Interlocked.Decrement(ref _roomsActive); }
+        internal void PlayerJoined() { Interlocked.Increment(ref _playersActive); }
+        internal void PlayerLeft() { Interlocked.Decrement(ref _playersActive); }
+        internal void PlayersLeft(int count) { Interlocked.Add(ref _playersActive, -count); }
 
         /// <summary>Connections accepted since start.</summary>
         public long ConnectionsAccepted { get { return Interlocked.Read(ref _connectionsAccepted); } }
@@ -102,6 +111,8 @@ namespace AnointedAutomation.Voice
         public long FramesIn { get { return Interlocked.Read(ref _framesIn); } }
         /// <summary>Audio payload bytes received.</summary>
         public long BytesIn { get { return Interlocked.Read(ref _bytesIn); } }
+        /// <summary>Bytes written to client and control sockets, framing included.</summary>
+        public long BytesOut { get { return Interlocked.Read(ref _bytesOut); } }
         /// <summary>Frames enqueued to listeners.</summary>
         public long FramesForwarded { get { return Interlocked.Read(ref _framesForwarded); } }
         /// <summary>Oldest frames dropped from full listener queues.</summary>
@@ -114,5 +125,9 @@ namespace AnointedAutomation.Voice
         public long Kicks { get { return Interlocked.Read(ref _kicks); } }
         /// <summary>Invalidate commands.</summary>
         public long Invalidations { get { return Interlocked.Read(ref _invalidations); } }
+        /// <summary>Rooms held by the registry now.</summary>
+        public long RoomsActive { get { return Interlocked.Read(ref _roomsActive); } }
+        /// <summary>Connected members across all rooms now.</summary>
+        public long PlayersActive { get { return Interlocked.Read(ref _playersActive); } }
     }
 }

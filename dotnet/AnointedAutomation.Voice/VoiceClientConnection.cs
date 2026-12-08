@@ -208,6 +208,8 @@ namespace AnointedAutomation.Voice
                             writeCts.CancelAfter(_options.WriteTimeout);
                             await _stream.WriteAsync(buffer.AsMemory(0, used), writeCts.Token).ConfigureAwait(false);
                             writeCts.CancelAfter(Timeout.InfiniteTimeSpan);
+                            // Counted after the awaited write returns, at the one place every queued frame leaves through, so a timed-out or failed write is not counted as sent.
+                            _metrics.CountBytesOut(used);
                             continue;
                         }
                         if (_queue.IsCompleted)
@@ -220,6 +222,7 @@ namespace AnointedAutomation.Voice
                     buffer[VoiceProtocol.HeaderSize] = (byte)CloseReason;
                     writeCts.CancelAfter(_options.WriteTimeout);
                     await _stream.WriteAsync(buffer.AsMemory(0, VoiceProtocol.HeaderSize + 1), writeCts.Token).ConfigureAwait(false);
+                    _metrics.CountBytesOut(VoiceProtocol.HeaderSize + 1);
                 }
                 catch (OperationCanceledException ex)
                 {

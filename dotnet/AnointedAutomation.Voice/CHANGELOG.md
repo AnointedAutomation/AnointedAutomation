@@ -1,5 +1,13 @@
 # Changelog: AnointedAutomation.Voice
 
+## 0.2.3
+
+Additive metrics for the host's `/metrics` endpoint. Counters only, still no ids, tokens or audio in any metric.
+
+- `VoiceMetrics.BytesOut`: total bytes written to client and control sockets since start, framing included (the counterpart of `BytesIn`). Counted at the write path: the coalesced listener flush, the closing frame, the `HelloOk` handshake frame and each control `ack`.
+- `VoiceMetrics.RoomsActive`: rooms held by the registry now. Rises when a new room is inserted and falls once per room actually removed (leave, sweep, `CloseRoom`, `CloseAll`).
+- `VoiceMetrics.PlayersActive`: connected members across all rooms now. Follows `Admit` and `Remove`, and the drop paths that do not go through `Remove` (`Kick`, `Invalidate`, `CloseRoom`, `CloseAll`, eviction); a replaced connection is one member out and one in, so the gauge does not move.
+
 ## 0.2.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors. Protocol and relay behaviour are unchanged.

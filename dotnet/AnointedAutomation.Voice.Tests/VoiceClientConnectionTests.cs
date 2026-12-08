@@ -58,6 +58,40 @@ namespace AnointedAutomation.Voice.Tests
         public override void Write(byte[] buffer, int offset, int count) { }
     }
 
+    /// <summary>A stream whose reads stall until cancelled and whose every write throws, to model a failed or timed-out send.</summary>
+    internal sealed class WriteThrowingStream : Stream
+    {
+        public bool Disposed { get; private set; }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken).ConfigureAwait(false);
+            return 0;
+        }
+
+        public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            throw new IOException("write failed");
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            Disposed = true;
+            base.Dispose(disposing);
+        }
+
+        public override bool CanRead { get { return true; } }
+        public override bool CanSeek { get { return false; } }
+        public override bool CanWrite { get { return true; } }
+        public override long Length { get { throw new NotSupportedException(); } }
+        public override long Position { get { throw new NotSupportedException(); } set { throw new NotSupportedException(); } }
+        public override void Flush() { }
+        public override int Read(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+        public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+        public override void SetLength(long value) { throw new NotSupportedException(); }
+        public override void Write(byte[] buffer, int offset, int count) { throw new IOException("write failed"); }
+    }
+
     /// <summary>The read-loop cancellation path: an expected close, never a fault, always cleaned up.</summary>
     public sealed class VoiceClientConnectionTests
     {
@@ -160,6 +194,35 @@ namespace AnointedAutomation.Voice.Tests
 
             Assert.True(stream.Disposed);
             Assert.Equal(0, room.MemberCount);
+        }
+
+        /// <summary>
+        /// A send that throws before it completes must not add to BytesOut: the write loop counts bytes only after the
+        /// awaited WriteAsync returns, so a failed or timed-out write never inflates the egress gauge. Proves the fix for
+        /// the earlier count that ran before the write and overstated egress on a failed send.
+        /// </summary>
+        [Fact]
+        public async Task BytesOut_IsNotCountedWhenTheWriteFails()
+        {
+            // Arrange: a connection whose stream throws on every write, with one frame queued to send.
+            string userId = "user-" + Guid.NewGuid().ToString("N");
+            string roomId = "room-" + Guid.NewGuid().ToString("N");
+            VoiceServerOptions options = new VoiceServerOptions();
+            VoiceMetrics metrics = new VoiceMetrics();
+            VoiceRegistry registry = new VoiceRegistry(options, new VoiceMetrics());
+            WriteThrowingStream stream = new WriteThrowingStream();
+            VoiceClientConnection connection = new VoiceClientConnection(7, new VoiceToken(userId, roomId, 1, 2), stream, options, metrics);
+            VoiceCloseReason reject;
+            VoiceRoom? room = registry.Admit(connection, DateTimeOffset.UtcNow.ToUnixTimeSeconds(), out reject);
+            Assert.NotNull(room);
+            connection.Enqueue(new byte[64]);
+
+            // Act: run the connection until the failing write ends it.
+            await connection.RunAsync(room!, registry).WaitAsync(TimeSpan.FromSeconds(5));
+
+            // Assert: the failed write left the egress gauge at zero and still disposed the stream.
+            Assert.Equal(0, metrics.BytesOut);
+            Assert.True(stream.Disposed);
         }
     }
 }
