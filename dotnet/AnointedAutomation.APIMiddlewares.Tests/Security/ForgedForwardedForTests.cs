@@ -8,7 +8,10 @@ using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
@@ -175,6 +178,105 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         }
 
         /// <summary>
+        /// A trusted proxy that passes on a claim of loopback is treated like any other spoofed claim: the peer that
+        /// delivered the request is the client, not the loopback address and not the unknown-address placeholder. A
+        /// broken edge (or a client writing the header when the edge does not overwrite it) sends such a claim, and
+        /// believing it would hide the real caller from the ban list or pin the identity on the proxy itself.
+        /// </summary>
+        [Fact]
+        public void TrustedProxyForwardingLoopbackFallsBackToThePeer()
+        {
+            TrustedProxySetting.Configure(new string[] { PublicPeer });
+            DefaultHttpContext context = Make(PublicPeer, "127.0.0.1", null);
+
+            Assert.Equal(PublicPeer, APIUtility.GetClientPublicIPAddress(context));
+        }
+
+        /// <summary>
+        /// A proxy registered the ASP.NET way, in ForwardedHeadersOptions.KnownIPNetworks, is honoured as a trusted
+        /// proxy, and the address taken from the chain is the right-most hop that is not itself a trusted proxy. Apps
+        /// that already configure ForwardedHeaders have no second list to maintain, while the left-most entry (which
+        /// any client can write) still decides nothing.
+        /// </summary>
+        [Fact]
+        public void ForwardedHeadersOptionsKnownNetworkIsHonoredAsATrustedProxy()
+        {
+            DefaultHttpContext context = Make("198.51.100.200", "203.0.113.9, 198.51.100.30", null);
+            ServiceCollection services = new ServiceCollection();
+            services.Configure<ForwardedHeadersOptions>(options =>
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("198.51.100.0"), 24)));
+            context.RequestServices = services.BuildServiceProvider();
+
+            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(context));
+        }
+
+        /// <summary>
+        /// Every ASP.NET host already has ForwardedHeadersOptions with loopback in KnownProxies and KnownIPNetworks, so
+        /// the mere presence of those options must not make X-Forwarded-For trusted. A request from 127.0.0.1 that
+        /// names a public address stays attributed to 127.0.0.1, which keeps the default (no proxy configured) from
+        /// turning into a trust of anything a local caller writes.
+        /// </summary>
+        [Fact]
+        public void ForwardedHeadersOptionsFrameworkLoopbackDefaultsAreNotTrusted()
+        {
+            DefaultHttpContext context = Make("127.0.0.1", "203.0.113.9", null);
+            context.RequestServices = new ServiceCollection().BuildServiceProvider();
+
+            Assert.Equal("127.0.0.1", ClientIpResolver.Resolve(context, null, false)?.ToString());
+        }
+
+        /// <summary>
+        /// The filtered proxy list of one ForwardedHeadersOptions instance is parsed once and reused: a proxy added to
+        /// the options after the first request is not trusted, so the resolver does not re-parse and rebuild the list
+        /// for every request (every middleware resolves the client IP, several times per request). The forwarded-for
+        /// header from the newly added proxy is therefore ignored and the peer itself is reported.
+        /// </summary>
+        [Fact]
+        public void ForwardedHeadersOptionsListIsBuiltOnceAndReused()
+        {
+            ServiceCollection services = new ServiceCollection();
+            services.Configure<ForwardedHeadersOptions>(options =>
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("198.51.100.0"), 24)));
+            using ServiceProvider provider = services.BuildServiceProvider();
+            DefaultHttpContext first = Make("198.51.100.200", "203.0.113.9", null);
+            first.RequestServices = provider;
+            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(first));
+
+            ForwardedHeadersOptions options = provider.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value;
+            options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("203.0.113.0"), 24));
+            DefaultHttpContext second = Make("203.0.113.7", "8.8.8.8", null);
+            second.RequestServices = provider;
+
+            Assert.Equal("203.0.113.7", APIUtility.GetClientPublicIPAddress(second));
+        }
+
+        /// <summary>
+        /// The cache belongs to one ForwardedHeadersOptions instance, not to the process: a different host (a new
+        /// service provider, so a new options instance) gets its own filtered list. If the answer were cached globally
+        /// the second app would inherit the first app's proxies and trust forwarded-for traffic from the wrong peers.
+        /// </summary>
+        [Fact]
+        public void ForwardedHeadersOptionsListIsCachedPerOptionsInstance()
+        {
+            ServiceCollection firstServices = new ServiceCollection();
+            firstServices.Configure<ForwardedHeadersOptions>(options =>
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("198.51.100.0"), 24)));
+            using ServiceProvider firstProvider = firstServices.BuildServiceProvider();
+            DefaultHttpContext first = Make("198.51.100.200", "203.0.113.9", null);
+            first.RequestServices = firstProvider;
+            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(first));
+
+            ServiceCollection secondServices = new ServiceCollection();
+            secondServices.Configure<ForwardedHeadersOptions>(options =>
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("203.0.113.0"), 24)));
+            using ServiceProvider secondProvider = secondServices.BuildServiceProvider();
+            DefaultHttpContext second = Make("203.0.113.7", "8.8.8.8", null);
+            second.RequestServices = secondProvider;
+
+            Assert.Equal("8.8.8.8", APIUtility.GetClientPublicIPAddress(second));
+        }
+
+        /// <summary>
         /// An operator who registers a custom client-IP header still gets the visitor named in that header, even when
         /// the immediate peer is an internal proxy address. Without this the hardening would break deployments behind
         /// a load balancer or CDN that report the visitor in their own header, and every request would collapse into
@@ -257,6 +359,37 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             }
 
             Assert.False(IPBlacklist.IsIPBlocked("127.0.0.1"));
+            Assert.True(IPBlacklist.IsIPBlocked(PublicPeer));
+        }
+
+        /// <summary>
+        /// Whichever non-public address a prober claims in the forwarded-for header -- IPv4 or IPv6 loopback, a
+        /// private address, or a home-router address -- a full window of junk-path probes never puts a ban on that
+        /// address or on the unknown placeholder: the ban lands on the public address that actually sent the
+        /// requests. This is the 2026-12-06 incident as a test: a forged header must not be able to lock out
+        /// localhost or an internal machine on every service that shares the ban list.
+        /// </summary>
+        [Theory]
+        [InlineData("127.0.0.1")]
+        [InlineData("::1")]
+        [InlineData("10.0.0.5")]
+        [InlineData("192.168.1.1")]
+        public async Task ForgedNonPublicForwardedForNeverProducesABan(string claimed)
+        {
+            InvalidEndpointTrackerOptions options = TrackerTestOptions.Create();
+            InvalidEndpointTrackerMiddleware tracker = new InvalidEndpointTrackerMiddleware(
+                context => { context.Response.StatusCode = StatusCodes.Status404NotFound; return Task.CompletedTask; },
+                options);
+
+            for (int i = 0; i < options.MaxAttemptsPerWindow; i++)
+            {
+                DefaultHttpContext context = Make(PublicPeer, claimed, null);
+                context.Request.Path = "/.aws/credentials";
+                await tracker.InvokeAsync(context);
+            }
+
+            Assert.False(IPBlacklist.IsIPBlocked(claimed));
+            Assert.False(IPBlacklist.IsIPBlocked(APIUtility.UnknownClientIp));
             Assert.True(IPBlacklist.IsIPBlocked(PublicPeer));
         }
     }

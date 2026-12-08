@@ -39,7 +39,10 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <summary>
         /// Names the trusted proxy networks: X-Forwarded-For is read only when the socket peer is in these networks,
         /// and then the right-most hop that is not a trusted proxy is used. Without this call (and without
-        /// <see cref="AddClientIpHeader"/>), X-Forwarded-For is ignored and the socket peer is the client.
+        /// <see cref="AddClientIpHeader"/>), the proxies registered the ASP.NET way with
+        /// <c>ForwardedHeadersOptions.KnownProxies</c> / <c>KnownIPNetworks</c> (<c>KnownNetworks</c> before .NET 10) are
+        /// used, except the framework's built-in
+        /// loopback defaults; with none of these, X-Forwarded-For is ignored and the socket peer is the client.
         /// </summary>
         /// <param name="services">The services.</param>
         /// <param name="cidrs">The trusted proxy networks, for example "10.0.0.0/8".</param>

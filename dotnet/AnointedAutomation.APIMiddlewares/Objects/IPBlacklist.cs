@@ -101,9 +101,7 @@ namespace AnointedAutomation.APIMiddleware.Objects
                 return;
             }
             // A non-public address is never a real visitor, and the unknown-address placeholder is not an address to ban.
-            IPAddress? parsed;
-            if (string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
-                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed)))
+            if (IsNeverBanned(ip))
             {
                 IPBlacklistMiddleware.AddLog(
                     LogMessage.Warning("IPBlacklist: refused to ban non-public or unknown address " + ip + ". Reason it would have been banned for: " + reason)
@@ -135,6 +133,15 @@ namespace AnointedAutomation.APIMiddleware.Objects
                 }
             }
             IPBanned?.Invoke(null, new BannedIP(null, ip, null, reason) { ExpiresAt = expiresAt });
+        }
+
+        // A non-public address is never a real visitor and the unknown placeholder is not an address: it is refused
+        // whichever way a ban arrives, including a shared list loaded with ReplaceAll.
+        private static bool IsNeverBanned(string? ip)
+        {
+            IPAddress? parsed;
+            return string.Equals(ip, APIUtility.UnknownClientIp, StringComparison.Ordinal)
+                || (IPAddress.TryParse(ip, out parsed) && ClientIpResolver.IsNonPublic(parsed));
         }
 
         // True when the candidate end is later than the existing one (null = permanent = latest).
@@ -240,8 +247,10 @@ namespace AnointedAutomation.APIMiddleware.Objects
         /// <summary>
         /// Replaces the whole in-memory blacklist with the given bans in one atomic swap, so readers see the old list
         /// or the new one, never a mix. Meant for a refresher that reloads the authoritative list from a shared store
-        /// so a ban or unban made by another instance takes effect here. Bans that are already expired are skipped,
-        /// both <see cref="BannedIP.Ipv4"/> and <see cref="BannedIP.Ipv6"/> are blocked when set, a null
+        /// so a ban or unban made by another instance takes effect here. Bans that are already expired are skipped, and
+        /// so are entries for loopback, shared, private, link-local or unspecified addresses and the
+        /// <see cref="APIUtility.UnknownClientIp"/> placeholder, so a bad entry in a shared list cannot lock out
+        /// localhost. Both <see cref="BannedIP.Ipv4"/> and <see cref="BannedIP.Ipv6"/> are blocked when set, a null
         /// <see cref="BannedIP.ExpiresAt"/> is a permanent ban, and no event is raised.
         /// </summary>
         /// <param name="bans">The complete list of bans that should be in force.</param>
@@ -283,6 +292,13 @@ namespace AnointedAutomation.APIMiddleware.Objects
         {
             if (string.IsNullOrWhiteSpace(ip))
             {
+                return;
+            }
+            if (IsNeverBanned(ip))
+            {
+                IPBlacklistMiddleware.AddLog(
+                    LogMessage.Warning("IPBlacklist.ReplaceAll: refused to load a ban on non-public or unknown address " + ip + ". Reason: " + entry.Reason)
+                );
                 return;
             }
             map.AddOrUpdate(ip, entry, (key, existing) => Extends(entry.ExpiresAt, existing.ExpiresAt) ? entry : existing);
