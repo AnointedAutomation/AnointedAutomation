@@ -40,7 +40,7 @@ Org: AnointedAutomation on GitHub. Umbrella site: anointed.company.
 ## Read only when needed
 | Doing | Read |
 |---|---|
-| Managing FreeBuff work (binding for that workflow; FreeBuff PRs target `develop`) | `FREEBUFF.md` |
+| Managing FreeBuff work (binding for that workflow; FreeBuff PRs target `develop`) | `CLAUDE_FREEBUFF.md` |
 | Find which structure doc to open | `PROJECT_STRUCTURE_DICTIONARY.md` |
 | Architecture, package list | `PROJECT_STRUCTURE_OVERVIEW.md` |
 | One library's API and deps | `PROJECT_STRUCTURE_LIBRARIES.md` |
