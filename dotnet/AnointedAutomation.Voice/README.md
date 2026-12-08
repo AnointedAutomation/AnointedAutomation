@@ -24,6 +24,12 @@ dotnet add package AnointedAutomation.Voice
 
 Room ids are opaque strings of 1 to 128 characters from `[A-Za-z0-9:_-.@]`, so one server can serve several products (for example `party:<id>`, `guild:<game>:<id>`, `prox:<server>:<scene>`, or a chat room slug).
 
+## Chat relay
+
+`ChatRelayServer` and `ChatDeviceTokens` (namespace `AnointedAutomation.Voice.Chat`) tie a chat device to an Anointed Automation account. The relay accepts only a short-lived signed token minted by the host for one account (`sub`) and one device id; the first `PublishBundle` of a device id pins its identity key, a newer connection for the same device replaces the older one with `Replaced`, and `DisconnectAccount` closes every device of an account on logout. Identity keys are generated on the device and never leave it.
+
+**Sign in.** The host finishes OpenID Connect sign-in with `AnointedAutomation.SSO`, mints the relay token with `ChatDeviceTokens.IssueRelayToken` (300 seconds, one account and one device) and calls `ChatRelayServer.DisconnectAccount` on back-channel logout or account deletion. The numbered sequence, from sign in to the first relay frame, is in [docs/CHAT_SIGN_IN.md](../../docs/CHAT_SIGN_IN.md).
+
 ## Wire format
 
 Every frame is `[type: 1 byte][length: 2 bytes big endian][payload]`. See `VoiceFrameType` for the types. Audio payload is `[sequence: 4 bytes][Opus packet: 1 to 1275 bytes]`. The first frame must be `Hello` (token) or `ControlHello` (secret) within 5 seconds of connecting, including the TLS handshake.
