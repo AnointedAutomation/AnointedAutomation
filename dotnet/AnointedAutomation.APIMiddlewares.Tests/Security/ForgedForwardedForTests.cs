@@ -11,6 +11,7 @@ using AnointedAutomation.APIMiddleware.Utility;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
@@ -222,6 +223,57 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             context.RequestServices = new ServiceCollection().BuildServiceProvider();
 
             Assert.Equal("127.0.0.1", ClientIpResolver.Resolve(context, null, false)?.ToString());
+        }
+
+        /// <summary>
+        /// The filtered proxy list of one ForwardedHeadersOptions instance is parsed once and reused: a proxy added to
+        /// the options after the first request is not trusted, so the resolver does not re-parse and rebuild the list
+        /// for every request (every middleware resolves the client IP, several times per request). The forwarded-for
+        /// header from the newly added proxy is therefore ignored and the peer itself is reported.
+        /// </summary>
+        [Fact]
+        public void ForwardedHeadersOptionsListIsBuiltOnceAndReused()
+        {
+            ServiceCollection services = new ServiceCollection();
+            services.Configure<ForwardedHeadersOptions>(options =>
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("198.51.100.0"), 24)));
+            using ServiceProvider provider = services.BuildServiceProvider();
+            DefaultHttpContext first = Make("198.51.100.200", "203.0.113.9", null);
+            first.RequestServices = provider;
+            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(first));
+
+            ForwardedHeadersOptions options = provider.GetRequiredService<IOptions<ForwardedHeadersOptions>>().Value;
+            options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("203.0.113.0"), 24));
+            DefaultHttpContext second = Make("203.0.113.7", "8.8.8.8", null);
+            second.RequestServices = provider;
+
+            Assert.Equal("203.0.113.7", APIUtility.GetClientPublicIPAddress(second));
+        }
+
+        /// <summary>
+        /// The cache belongs to one ForwardedHeadersOptions instance, not to the process: a different host (a new
+        /// service provider, so a new options instance) gets its own filtered list. If the answer were cached globally
+        /// the second app would inherit the first app's proxies and trust forwarded-for traffic from the wrong peers.
+        /// </summary>
+        [Fact]
+        public void ForwardedHeadersOptionsListIsCachedPerOptionsInstance()
+        {
+            ServiceCollection firstServices = new ServiceCollection();
+            firstServices.Configure<ForwardedHeadersOptions>(options =>
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("198.51.100.0"), 24)));
+            using ServiceProvider firstProvider = firstServices.BuildServiceProvider();
+            DefaultHttpContext first = Make("198.51.100.200", "203.0.113.9", null);
+            first.RequestServices = firstProvider;
+            Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(first));
+
+            ServiceCollection secondServices = new ServiceCollection();
+            secondServices.Configure<ForwardedHeadersOptions>(options =>
+                options.KnownIPNetworks.Add(new System.Net.IPNetwork(IPAddress.Parse("203.0.113.0"), 24)));
+            using ServiceProvider secondProvider = secondServices.BuildServiceProvider();
+            DefaultHttpContext second = Make("203.0.113.7", "8.8.8.8", null);
+            second.RequestServices = secondProvider;
+
+            Assert.Equal("8.8.8.8", APIUtility.GetClientPublicIPAddress(second));
         }
 
         /// <summary>

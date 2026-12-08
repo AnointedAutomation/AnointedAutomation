@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Net.Sockets;
+using System.Runtime.CompilerServices;
 using AnointedAutomation.APIMiddleware.Utility;
 using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Builder;
@@ -40,6 +41,14 @@ namespace AnointedAutomation.APIMiddleware.Security
 
         /// <summary><see cref="NonPublicRanges"/> parsed for matching.</summary>
         private static readonly IpNetworkList NonPublicNetworks = IpNetworkList.Parse(NonPublicRanges);
+
+        /// <summary>
+        /// The filtered proxy list of each <see cref="ForwardedHeadersOptions"/> instance, parsed once instead of on
+        /// every request. Keyed weakly on the options instance, so an options reload (a new instance) is read fresh
+        /// and an instance can still be collected once the host drops it.
+        /// </summary>
+        private static readonly ConditionalWeakTable<ForwardedHeadersOptions, TrustedProxiesCache> TrustedProxiesByOptions =
+            new ConditionalWeakTable<ForwardedHeadersOptions, TrustedProxiesCache>();
 
         /// <summary>
         /// Resolves the client IP. The direct peer is the answer unless it is a trusted proxy; then
@@ -263,33 +272,54 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// when there is none. The framework's built-in
         /// loopback entries are ignored: every host has them, and a request from this machine must not be able to name
         /// its own identity through a forwarding header. An operator who really fronts the service with a loopback
-        /// proxy lists it with <see cref="ClientIpExtensions.AddTrustedProxies"/> instead, which always wins.
+        /// proxy lists it with <see cref="ClientIpExtensions.AddTrustedProxies"/> instead, which always wins. The
+        /// filtered list is parsed once per <see cref="ForwardedHeadersOptions"/> instance and reused, so proxies added
+        /// to the options after the first request are not picked up.
         /// </summary>
         /// <param name="context">The request.</param>
         /// <returns>The networks, or null when no proxy was added beyond the defaults.</returns>
         private static IpNetworkList? TrustedProxiesFromServices(HttpContext context)
         {
-            IOptions<ForwardedHeadersOptions>? options = context.RequestServices?.GetService<IOptions<ForwardedHeadersOptions>>();
+            ForwardedHeadersOptions? options = context.RequestServices?.GetService<IOptions<ForwardedHeadersOptions>>()?.Value;
             if (options == null)
             {
                 return null;
             }
+            // The options are fixed after startup, so the filtered list is built once per instance and the hot path
+            // is a table lookup: every middleware resolves the client IP, several times per request.
+            return TrustedProxiesByOptions.GetValue(options, BuildTrustedProxies).Networks;
+        }
+
+        // Builds the filtered proxy list for one ForwardedHeadersOptions instance (see <see cref="TrustedProxiesFromServices"/>).
+        private static TrustedProxiesCache BuildTrustedProxies(ForwardedHeadersOptions options)
+        {
             List<IpNetwork> networks = new List<IpNetwork>();
-            foreach (IPAddress proxy in options.Value.KnownProxies)
+            foreach (IPAddress proxy in options.KnownProxies)
             {
                 if (!IsFrameworkLoopbackDefault(proxy))
                 {
                     AddIfValid(networks, proxy.ToString());
                 }
             }
-            foreach (System.Net.IPNetwork network in options.Value.KnownIPNetworks)
+            foreach (System.Net.IPNetwork network in options.KnownIPNetworks)
             {
                 if (!IsFrameworkLoopbackDefault(network.BaseAddress))
                 {
                     AddIfValid(networks, network.BaseAddress.ToString() + "/" + network.PrefixLength);
                 }
             }
-            return networks.Count == 0 ? null : new IpNetworkList(networks);
+            return new TrustedProxiesCache(networks.Count == 0 ? null : new IpNetworkList(networks));
+        }
+
+        // The cached answer for one options instance; null networks means no proxy was added beyond the defaults.
+        private sealed class TrustedProxiesCache
+        {
+            public TrustedProxiesCache(IpNetworkList? networks)
+            {
+                Networks = networks;
+            }
+
+            public IpNetworkList? Networks { get; }
         }
 
         // A value the ASP.NET options system accepted but this parser cannot (a scope id, for example) is skipped:
