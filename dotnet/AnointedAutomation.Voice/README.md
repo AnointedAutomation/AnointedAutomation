@@ -28,7 +28,7 @@ Room ids are opaque strings of 1 to 128 characters from `[A-Za-z0-9:_-.@]`, so o
 
 `ChatRelayServer` and `ChatDeviceTokens` (namespace `AnointedAutomation.Voice.Chat`) tie a chat device to an Anointed Automation account. The relay accepts only a short-lived signed token minted by the host for one account (`sub`) and one device id; the first `PublishBundle` of a device id pins its identity key, a newer connection for the same device replaces the older one with `Replaced`, and `DisconnectAccount` closes every device of an account on logout. Identity keys are generated on the device and never leave it.
 
-**Sign in.** The host finishes OpenID Connect sign-in with `AnointedAutomation.SSO`, mints the relay token with `ChatDeviceTokens.IssueRelayToken` (300 seconds, one account and one device) and calls `ChatRelayServer.DisconnectAccount` on back-channel logout or account deletion. The numbered sequence, from sign in to the first relay frame, is in [docs/CHAT_SIGN_IN.md](../../docs/CHAT_SIGN_IN.md).
+**Sign in.** The host finishes OpenID Connect sign-in with `AnointedAutomation.SSO`, mints the relay token with `ChatDeviceTokens.IssueRelayToken` (300 seconds, one account and one device) and calls `ChatRelayServer.DisconnectAccount` on back-channel logout or account deletion. The numbered sequence, from sign in to the first relay frame, is in [docs/CHAT_SIGN_IN.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/CHAT_SIGN_IN.md).
 
 ## Wire format
 

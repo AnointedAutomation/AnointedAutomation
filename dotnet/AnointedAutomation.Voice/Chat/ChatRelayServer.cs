@@ -28,6 +28,22 @@ namespace AnointedAutomation.Voice.Chat
     /// <see cref="DisconnectAccount"/>. Identity keys are made on the device and never leave it; the relay keeps no token,
     /// no private key and no message content.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The room id of an accepted token must pass <see cref="ChatDeviceTokens.IsValidDeviceId"/>. A voice room token is
+    /// signed with the same secret by the same host, so without the shape check a voice room id such as <c>party:abc</c>
+    /// would authenticate as a chat device. A token that fails the check is closed with
+    /// <see cref="VoiceCloseReason.AuthFailed"/> before any connection is registered.
+    /// </para>
+    /// <para>
+    /// Identity key pins are never evicted, on purpose: a pin must outlive every reconnect, replacement and account
+    /// switch, so forgetting one would let another identity key take over that device. The pin table therefore keeps one
+    /// 32 byte key plus its device id per device id seen since <see cref="Start"/>, for the lifetime of the instance.
+    /// Memory grows only with distinct device ids (about 100 bytes each, never with messages or tokens), and a host that
+    /// wants to drop pins of devices it no longer knows creates a new server. The live connection table, by contrast,
+    /// only ever holds connected devices.
+    /// </para>
+    /// </remarks>
     public sealed class ChatRelayServer : IDisposable
     {
         private readonly ChatRelayOptions _options;
@@ -254,6 +270,13 @@ namespace AnointedAutomation.Voice.Chat
                     {
                         Metrics.CountAuthFailure();
                         LogMessage.Warning("Chat relay token rejected", ("connectionId", connectionId), ("error", error.ToString()));
+                        await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
+                        return;
+                    }
+                    if (!ChatDeviceTokens.IsValidDeviceId(token.RoomId))
+                    {
+                        Metrics.CountAuthFailure();
+                        LogMessage.Warning("Chat relay token rejected: the room id is not a chat device id", ("connectionId", connectionId));
                         await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
                         return;
                     }

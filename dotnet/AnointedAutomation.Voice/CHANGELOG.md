@@ -5,7 +5,7 @@
 Chat device sign-in helpers in the new `AnointedAutomation.Voice.Chat` namespace. Additive: no existing type changes.
 
 - `ChatDeviceTokens`: 22 character random device ids and 300 second relay tokens bound to one account subject and one device id.
-- `ChatRelayServer`: TLS listener that accepts only those tokens, pins a device's identity key on its first `PublishBundle`, replaces an older connection of the same device with `Replaced`, and `DisconnectAccount` closes every device of one account with `Invalidated`.
+- `ChatRelayServer`: TLS listener that accepts only those tokens, and only when the token's room id is a device id (a voice room token signed with the same secret is refused with `AuthFailed`), pins a device's identity key on its first `PublishBundle`, replaces an older connection of the same device with `Replaced`, and `DisconnectAccount` closes every device of one account with `Invalidated`.
 - `ChatRelayOptions`, `ChatMetrics`, `ChatFrameType` and `ChatStatus` for the relay's limits, counters and frames.
 
 ## 0.2.3

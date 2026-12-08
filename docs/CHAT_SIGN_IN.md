@@ -60,7 +60,7 @@ server, the sign-in routes, the token route and the user database.
 |---|---|
 | Device id | 22 characters from `A-Z a-z 0-9 - _` (unpadded base64url) |
 | Account subject | 1 to 128 characters from `A-Z a-z 0-9 : _ - . @`; anything else makes `IssueRelayToken` throw |
-| Relay token | 300 seconds; the relay refuses an expired token |
+| Relay token | 300 seconds; the relay refuses an expired token, or one whose room id is not a device id |
 | Token audience | One account and one device; the relay reads them from the token, never from the client |
 
 The relay sees account ids, device ids, connection times and an identity key. It never sees a private key, a

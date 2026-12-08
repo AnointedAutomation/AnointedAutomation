@@ -75,10 +75,16 @@ namespace AnointedAutomation.Voice.Tests
             return new CancellationTokenSource(TimeSpan.FromSeconds(10)).Token;
         }
 
-        private Task<TestClient> Connect(string accountSubject, string deviceId)
+        private Task<TestClient> Connect(string accountSubject, string deviceName)
         {
-            string token = _issuer.Issue(accountSubject, deviceId, DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            string token = _issuer.Issue(accountSubject, DeviceId(deviceName), DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
             return TestClient.ConnectAsync("localhost", _server.LocalPort, token, Tls(), Timeout());
+        }
+
+        /// <summary>Turns a readable device name into the 22 character base64url shape the relay requires as a device id.</summary>
+        private static string DeviceId(string deviceName)
+        {
+            return deviceName + new string('0', ChatDeviceTokens.DeviceIdLength - deviceName.Length);
         }
 
         private static async Task<ChatStatus> PublishAsync(TestClient client, byte[] identityKey)
@@ -133,6 +139,25 @@ namespace AnointedAutomation.Voice.Tests
                 Assert.Equal(1, first);
                 Assert.Equal(0, second);
             }
+        }
+
+        /// <summary>Proves that a voice room token signed with the relay secret is refused with AuthFailed, so a voice room id can never authenticate as a chat device.</summary>
+        [Fact]
+        public async Task Hello_WithAVoiceRoomIdAsTheTokenRoomId_ClosesWithAuthFailed()
+        {
+            // Arrange
+            string token = _issuer.Issue("account-h", "party:abc", DateTimeOffset.UtcNow, TimeSpan.FromMinutes(5));
+            using (TestClient client = await TestClient.OpenAsync("localhost", _server.LocalPort, Tls(), Timeout()))
+            {
+                // Act
+                await client.SendAsync(ChatFrameType.Hello, Encoding.ASCII.GetBytes(token), Timeout());
+                (ChatFrameType type, byte[] payload) = await client.ReadAsync(Timeout());
+
+                // Assert
+                Assert.Equal(ChatFrameType.Closing, type);
+                Assert.Equal((byte)VoiceCloseReason.AuthFailed, payload[0]);
+            }
+            Assert.Equal(0L, _server.Metrics.ConnectionsAccepted);
         }
 
         /// <summary>Proves that an account that never connected is not an error: nothing is closed and zero is returned.</summary>
@@ -203,11 +228,16 @@ namespace AnointedAutomation.Voice.Tests
                 _ssl = ssl;
             }
 
-            internal static async Task<TestClient> ConnectAsync(string host, int port, string token, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
+            internal static async Task<TestClient> OpenAsync(string host, int port, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
             {
                 TcpClient tcp = new TcpClient();
                 SslStream ssl = await VoiceClient.OpenTlsAsync(tcp, host, port, tls, cancellationToken).ConfigureAwait(false);
-                TestClient client = new TestClient(tcp, ssl);
+                return new TestClient(tcp, ssl);
+            }
+
+            internal static async Task<TestClient> ConnectAsync(string host, int port, string token, SslClientAuthenticationOptions tls, CancellationToken cancellationToken)
+            {
+                TestClient client = await OpenAsync(host, port, tls, cancellationToken).ConfigureAwait(false);
                 try
                 {
                     await client.SendAsync(ChatFrameType.Hello, Encoding.ASCII.GetBytes(token), cancellationToken).ConfigureAwait(false);
