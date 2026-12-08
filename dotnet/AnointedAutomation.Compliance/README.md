@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR): runs, control results, findings and evidence, serialized to JSON. The package can also emit a SARIF 2.1.0 log for upload to code scanning. Readiness only, not a certification.
+Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR) and app-store readiness audits (Apple App Store, Google Play): runs, control results, findings and evidence, serialized to JSON. The package can also emit a SARIF 2.1.0 log for upload to code scanning, and the app-store audit generates paste-ready Apple privacy label and Play Data safety drafts. Readiness only, not a certification.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Compliance.svg)](https://www.nuget.org/packages/AnointedAutomation.Compliance) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Compliance.svg)](https://www.nuget.org/packages/AnointedAutomation.Compliance)
 
@@ -48,8 +48,34 @@ Namespace: `AnointedAutomation.Compliance`
 | `ComplianceRun` | `Id`, `framework`, `startedAt`, `finishedAt`, `RootPath`, `ToolVersion`, `Controls`, `Disclaimer` (get-only, always `DisclaimerText`), `CountWithStatus()`, `Validate()` |
 | `ComplianceJson` | `Serialize(ComplianceRun)`, `Deserialize(string)` |
 | `SarifExport` | `ToSarif(ComplianceRun)`, writes the run as a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log |
+| `AppStoreProfile` | `Unknown`, `Apple`, `Google` |
+| `AppStoreControlDefinition` / `AppStoreControlCatalog` | The control catalog: id, title, store, requirement, remediation and whether the control always needs console evidence |
+| `AppStoreAuditor` | `Audit(CollectorContext, toolVersion)` and `RequiredTargetApiLevel` (36) |
+| `AppStoreReadiness` | `Apple` and `Google` runs, `ApplePrivacyLabel`, `GoogleDataSafety`, `HasFailures`, `Validate()` |
+| `ApplePrivacyLabelDraft` / `GoogleDataSafetyDraft` | `DataCollected`, `DataShared` (Google), `Tracking`, `ThirdPartySdks` and `ToPasteText()` |
+| `DataCategoryDraft` | `Category`, `Detail`, `Purposes`, `linkedToUser`, `usedForTracking`, `sharedWithThirdParties` |
 
 `ControlResult.Validate()` rejects an undefined or unknown status, a control with no id, a null findings, evidence or human evidence checklist (or a null entry in one), a finding or evidence item that does not validate, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `Finding.Validate()` rejects a finding with no rule id, an undefined or unknown severity, or a negative line, and `EvidenceItem.Validate()` rejects evidence with a negative line. `ComplianceRun.Validate()` rejects an undefined or unknown framework, a null control list or control entry, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it. `Disclaimer` has no setter, so it always returns `DisclaimerText` and JSON cannot blank it.
+
+## App-store readiness
+
+`AppStoreAuditor.Audit(context, "1.0.0")` reads the checkout once and returns a validated
+[`AppStoreReadiness`](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/AppStoreReadiness.cs)
+with one `ComplianceRun` per store (`framework = ComplianceFramework.AppStores`): the `apple` profile checks
+`PrivacyInfo.xcprivacy` and the required-reason APIs, App Privacy label generation, App Tracking Transparency, account
+deletion, Sign in with Apple, in-app purchase, `Info.plist` purpose strings, private APIs and App Transport Security; the
+`google` profile checks the Data safety draft, target API level, declared permissions, background location and
+foreground-service types, account and web deletion, Play Billing and Families flags. Both profiles check the privacy
+policy URL, secrets in the bundle and the third-party SDK inventory.
+
+The same call returns an `ApplePrivacyLabelDraft` and a `GoogleDataSafetyDraft` built from the app's API use and the
+detected SDKs; `ToPasteText()` renders each as the answers for the store console. Store-console-only items (the two form
+submissions, age rating, content questionnaire, screenshots and review notes) are reported as `NeedsHumanEvidence` with a
+checklist. A profile whose project file is absent (`Info.plist` for Apple, `AndroidManifest.xml` for Google) reports
+every control `NotApplicable`. The skill that documents both profiles and the full control catalog is
+[skills/compliance/app-stores/SKILL.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/skills/compliance/app-stores/SKILL.md),
+with [controls.yaml](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/skills/compliance/app-stores/controls.yaml).
+Passing this readiness check does not guarantee store approval.
 
 `SarifExport.ToSarif(run)` validates the run first, then writes one SARIF rule per distinct rule id and one result per finding, mapping severities to `error`, `warning` or `note` and stripping the run root from file paths that sit under it. The driver `version` is left out when the run carries no tool version. Neither a finding with no rule id nor one carrying an undefined severity ever reaches the export: `ToSarif` calls [`ComplianceRun.Validate()`](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/ComplianceRun.cs), which walks every finding through [`Finding.Validate()`](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/Finding.cs) and throws `InvalidOperationException` with `"A finding has no rule id."` or `"Finding {id} has an undefined severity {severity}."` respectively. `MapLevel` keeps a default branch that would throw the same undefined-severity message rather than upload the finding as level `none`, but run validation makes it unreachable.
 

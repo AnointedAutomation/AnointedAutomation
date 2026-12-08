@@ -1,0 +1,22 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.example.playclean'
+    compileSdk 36
+
+    defaultConfig {
+        applicationId 'com.example.playclean'
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+dependencies {
+    implementation 'com.android.billingclient:billing:7.1.1'
+}

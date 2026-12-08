@@ -1,0 +1,12 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+platform :ios, '17.0'
+
+target 'AppStoreGaps' do
+  pod 'Firebase/Analytics'
+  pod 'GoogleSignIn'
+  pod 'FBSDKLoginKit'
+  pod 'Google-Mobile-Ads-SDK'
+  pod 'Sentry'
+  pod 'Stripe'
+end

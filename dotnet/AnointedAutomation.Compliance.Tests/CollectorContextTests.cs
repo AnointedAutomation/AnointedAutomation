@@ -16,7 +16,7 @@ namespace AnointedAutomation.Compliance.Tests
         /// <summary>
         /// The warning the shared lookup logs when a directory that exists cannot be read.
         /// </summary>
-        private const string DirectoryReadWarning = "CollectorContext.FileExists: the directory could not be read.";
+        private const string DirectoryReadWarning = "CollectorContext.FileExists: the directory of '";
 
         /// <summary>
         /// The throwaway checkout every test in this class builds.
@@ -251,7 +251,7 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 if (e.Log.messageType == MessageType.Warning
                     && e.Log.Message != null
-                    && e.Log.Message.StartsWith("CollectorContext.FileExists: the path is not valid.", StringComparison.Ordinal))
+                    && e.Log.Message.StartsWith("CollectorContext.FileExists: the path 'LICENSE\u0000x' is not valid.", StringComparison.Ordinal))
                 {
                     warned = true;
                 }
@@ -354,6 +354,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(string.Empty, actual);
             Assert.Single(warnings);
             Assert.StartsWith(DirectoryReadWarning, warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains(Path.Combine(Root, "LICENSE"), warnings[0].Message);
         }
 
         /// <summary>
@@ -396,6 +397,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(string.Empty, actual);
             Assert.Single(warnings);
             Assert.StartsWith(DirectoryReadWarning, warnings[0].Message, StringComparison.Ordinal);
+            Assert.Contains(Path.Combine(Root, "LICENSE"), warnings[0].Message);
         }
 
         /// <summary>

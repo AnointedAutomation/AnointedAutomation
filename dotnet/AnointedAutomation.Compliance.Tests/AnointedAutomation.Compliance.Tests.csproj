@@ -26,4 +26,10 @@
     <ProjectReference Include="..\AnointedAutomation.Compliance\AnointedAutomation.Compliance.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/app-stores/controls.yaml" Link="skills/compliance/app-stores/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/app-stores/SKILL.md" Link="skills/compliance/app-stores/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

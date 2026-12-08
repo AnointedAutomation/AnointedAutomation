@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleIdentifier</key>
+	<string>com.example.appstoreclean</string>
+	<key>CFBundleDisplayName</key>
+	<string>App Store Clean</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Reads a document you choose to capture.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Shows nearby pickup points while you use the app.</string>
+</dict>
+</plist>
