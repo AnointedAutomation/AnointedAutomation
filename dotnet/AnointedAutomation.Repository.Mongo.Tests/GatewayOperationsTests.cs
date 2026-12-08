@@ -322,7 +322,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(99, claimed.Value);
             Assert.Equal(1, deletedOne.DeletedCount);
             Assert.Equal(2, deletedMany.DeletedCount);
-            Assert.Equal(0, await helper.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
+            Assert.Equal(0, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Empty));
         }
 
         // ---- EnsureIndexRecreatingOnConflictAsync ----
