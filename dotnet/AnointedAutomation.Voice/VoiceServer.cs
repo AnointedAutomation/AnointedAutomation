@@ -251,7 +251,9 @@ namespace AnointedAutomation.Voice
                             await SendClosingAsync(ssl, VoiceCloseReason.AuthFailed, preAuth.Token).ConfigureAwait(false);
                             return;
                         }
-                        await ssl.WriteAsync(VoiceProtocol.BuildFrame(VoiceFrameType.HelloOk, ReadOnlySpan<byte>.Empty), preAuth.Token).ConfigureAwait(false);
+                        byte[] controlHelloOk = VoiceProtocol.BuildFrame(VoiceFrameType.HelloOk, ReadOnlySpan<byte>.Empty);
+                        await ssl.WriteAsync(controlHelloOk, preAuth.Token).ConfigureAwait(false);
+                        Metrics.CountBytesOut(controlHelloOk.Length);
                         handedOff = true;
                         LogMessage.Info("Voice control channel opened", ("connectionId", connectionId));
                         await RunControlAsync(connectionId, ssl).ConfigureAwait(false);
@@ -347,6 +349,7 @@ namespace AnointedAutomation.Voice
                     }
                     ack[VoiceProtocol.HeaderSize] = (byte)status;
                     await ssl.WriteAsync(ack, _stopCts.Token).ConfigureAwait(false);
+                    Metrics.CountBytesOut(ack.Length);
                 }
             }
             catch (OperationCanceledException ex)
@@ -364,12 +367,13 @@ namespace AnointedAutomation.Voice
             }
         }
 
-        private static async Task SendClosingAsync(Stream stream, VoiceCloseReason reason, CancellationToken cancellationToken)
+        private async Task SendClosingAsync(Stream stream, VoiceCloseReason reason, CancellationToken cancellationToken)
         {
             byte[] frame = new byte[VoiceProtocol.HeaderSize + 1];
             VoiceProtocol.WriteHeader(frame, VoiceFrameType.Closing, 1);
             frame[VoiceProtocol.HeaderSize] = (byte)reason;
             await stream.WriteAsync(frame, cancellationToken).ConfigureAwait(false);
+            Metrics.CountBytesOut(frame.Length);
         }
     }
 }

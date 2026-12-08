@@ -99,6 +99,7 @@ namespace AnointedAutomation.Voice
                 }
                 room = new VoiceRoom(roomId, _options.MaxAllowedPerListener);
                 _rooms[roomId] = room;
+                _metrics.RoomOpened();
                 return room;
             }
         }
@@ -136,12 +137,20 @@ namespace AnointedAutomation.Voice
                     // Evicted between lookup and attach; the dictionary entry is already gone, so resolve again.
                     continue;
                 }
+                // Attach made this connection the room's member for its user, so one live member joined; the replaced
+                // connection, when there was one, is no longer a member and leaves here (net zero on the gauge).
+                _metrics.PlayerJoined();
+                if (previous != null && !object.ReferenceEquals(previous, connection))
+                {
+                    _metrics.PlayerLeft();
+                }
                 // Invalidate writes its timestamp before it scans rooms. Re-checking after Attach closes the window between
                 // the first check and Attach: either that scan saw this member and removed it, or this check sees the time.
                 if (IsInvalidated(connection.UserId, issuedAtUnixSeconds))
                 {
-                    if (room.Detach(connection, _clock()))
+                    if (room.DetachCurrent(connection, _clock()))
                     {
+                        _metrics.PlayerLeft();
                         EvictIfEmpty(room, HostStateCutoff());
                     }
                     if (previous != null && !object.ReferenceEquals(previous, connection))
@@ -166,8 +175,9 @@ namespace AnointedAutomation.Voice
         public void Remove(IVoiceConnection connection)
         {
             VoiceRoom? room = FindRoom(connection.RoomId);
-            if (room != null && room.Detach(connection, _clock()))
+            if (room != null && room.DetachCurrent(connection, _clock()))
             {
+                _metrics.PlayerLeft();
                 EvictIfEmpty(room, HostStateCutoff());
             }
         }
@@ -206,6 +216,7 @@ namespace AnointedAutomation.Voice
                         IVoiceConnection? connection = room.Revoke(command.UserId, _clock());
                         if (connection != null)
                         {
+                            _metrics.PlayerLeft();
                             _metrics.CountKick();
                             connection.Close(VoiceCloseReason.Kicked);
                         }
@@ -221,11 +232,13 @@ namespace AnointedAutomation.Voice
                     VoiceRoom? room;
                     if (_rooms.TryRemove(command.RoomId, out room))
                     {
+                        _metrics.RoomClosed();
                         List<IVoiceConnection> members = room.RemoveAllMembers();
                         for (int i = 0; i < members.Count; i++)
                         {
                             members[i].Close(VoiceCloseReason.RoomClosed);
                         }
+                        _metrics.PlayersLeft(members.Count);
                     }
                     return VoiceControlStatus.Ok;
                 }
@@ -250,6 +263,7 @@ namespace AnointedAutomation.Voice
                 IVoiceConnection? connection = pair.Value.Revoke(userId, now);
                 if (connection != null)
                 {
+                    _metrics.PlayerLeft();
                     connection.Close(VoiceCloseReason.Invalidated);
                     dropped++;
                 }
@@ -272,13 +286,21 @@ namespace AnointedAutomation.Voice
         {
             foreach (KeyValuePair<string, VoiceRoom> pair in _rooms)
             {
+                // Only the call that actually removes the entry counts the room out, as in EvictIfEmpty and CloseRoom. A
+                // room a concurrent sweep, CloseRoom or Invalidate already removed is not counted twice, and a room added
+                // while this loop runs is left to normal eviction rather than dropped silently.
+                if (!_rooms.TryRemove(new KeyValuePair<string, VoiceRoom>(pair.Key, pair.Value)))
+                {
+                    continue;
+                }
+                _metrics.RoomClosed();
                 List<IVoiceConnection> members = pair.Value.RemoveAllMembers();
                 for (int i = 0; i < members.Count; i++)
                 {
                     members[i].Close(reason);
                 }
+                _metrics.PlayersLeft(members.Count);
             }
-            _rooms.Clear();
         }
 
         private VoiceControlStatus ApplyToRoom(VoiceControlCommand command)
@@ -323,7 +345,13 @@ namespace AnointedAutomation.Voice
             {
                 return false;
             }
-            _rooms.TryRemove(new KeyValuePair<string, VoiceRoom>(room.Id, room));
+            // Only the call that actually removes the entry counts the room out; a room already removed by a concurrent
+            // CloseRoom is not counted twice.
+            if (!_rooms.TryRemove(new KeyValuePair<string, VoiceRoom>(room.Id, room)))
+            {
+                return true;
+            }
+            _metrics.RoomClosed();
             return true;
         }
     }

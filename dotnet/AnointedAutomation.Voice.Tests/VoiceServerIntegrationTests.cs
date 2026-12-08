@@ -213,6 +213,79 @@ namespace AnointedAutomation.Voice.Tests
         }
 
         [Fact]
+        public async Task BytesOut_CountsEveryForwardedFrameByteWrittenToEachListener()
+        {
+            const int frames = 3;
+            byte[] opus = new byte[] { 0x11, 0x22, 0x33, 0x44, 0x55 };
+            // One AudioOut frame on the wire: header, sender id length byte, the sender id, the sequence and the Opus bytes.
+            int frameLength = VoiceProtocol.HeaderSize + 1 + "speaker".Length + VoiceProtocol.SequenceSize + opus.Length;
+            using (VoiceControlClient control = await Control())
+            using (VoiceClient speaker = await Join("speaker", "room-egress"))
+            using (VoiceClient first = await Join("listener1", "room-egress"))
+            using (VoiceClient second = await Join("listener2", "room-egress"))
+            {
+                Assert.Equal(VoiceControlStatus.Ok, await control.SendAsync(VoiceControlCommand.SetAllowed("room-egress", "listener1", new[] { "speaker" }), Timeout()));
+                Assert.Equal(VoiceControlStatus.Ok, await control.SendAsync(VoiceControlCommand.SetAllowed("room-egress", "listener2", new[] { "speaker" }), Timeout()));
+                // Everything the handshakes and the two acks wrote is already counted by the time their responses came back.
+                long before = _server.Metrics.BytesOut;
+
+                for (int i = 0; i < frames; i++)
+                {
+                    await speaker.SendAudioAsync((uint)i, opus, Timeout());
+                }
+                byte[] buffer = new byte[VoiceProtocol.MaxAudioOutPayload];
+                for (int i = 0; i < frames; i++)
+                {
+                    VoiceReceivedFrame onFirst = await NextAudio(first, buffer, TimeSpan.FromSeconds(5));
+                    Assert.Equal(VoiceFrameType.AudioOut, onFirst.Type);
+                    Assert.Equal((uint)i, onFirst.Sequence);
+                    VoiceReceivedFrame onSecond = await NextAudio(second, buffer, TimeSpan.FromSeconds(5));
+                    Assert.Equal(VoiceFrameType.AudioOut, onSecond.Type);
+                    Assert.Equal((uint)i, onSecond.Sequence);
+                }
+
+                // Both listeners have every frame, so the server wrote exactly frames x listeners x frame length more.
+                long delta = _server.Metrics.BytesOut - before;
+                Assert.Equal(frames * 2 * frameLength, delta);
+            }
+        }
+
+        [Fact]
+        public async Task BytesOut_CountsTheControlHelloOkFrame()
+        {
+            long before = _server.Metrics.BytesOut;
+            using (VoiceControlClient control = await Control())
+            {
+                // HelloOk carries no payload, so it is exactly one frame header and nothing else is written.
+                Assert.Equal(VoiceProtocol.HeaderSize, _server.Metrics.BytesOut - before);
+            }
+        }
+
+        [Fact]
+        public async Task BytesOut_CountsEachControlAckFrame()
+        {
+            using (VoiceControlClient control = await Control())
+            {
+                // Everything the control handshake wrote is counted before the client saw its HelloOk.
+                long before = _server.Metrics.BytesOut;
+                Assert.Equal(VoiceControlStatus.Ok, await control.SendAsync(VoiceControlCommand.Mute("room-ack", "speaker"), Timeout()));
+                // One command in, one ack out: a frame header plus the status byte, and nothing else.
+                Assert.Equal(VoiceProtocol.HeaderSize + 1, _server.Metrics.BytesOut - before);
+            }
+        }
+
+        [Fact]
+        public async Task BytesOut_CountsTheClosingFrameSentOnAuthFailure()
+        {
+            string expired = _issuer.Issue("expired", "room-closing", DateTimeOffset.UtcNow.AddMinutes(-10), TimeSpan.FromMinutes(5));
+            long before = _server.Metrics.BytesOut;
+            VoiceRejectedException ex = await Assert.ThrowsAsync<VoiceRejectedException>(() => VoiceClient.ConnectAsync("localhost", _server.LocalPort, expired, Tls(), Timeout()));
+            Assert.Equal(VoiceCloseReason.AuthFailed, ex.Reason);
+            // No HelloOk on this path: the only frame written is Closing, a header plus the reason byte.
+            Assert.Equal(VoiceProtocol.HeaderSize + 1, _server.Metrics.BytesOut - before);
+        }
+
+        [Fact]
         public async Task Ping_IsAnsweredWithPong()
         {
             using (VoiceClient client = await Join("pinger", "room-ping"))
