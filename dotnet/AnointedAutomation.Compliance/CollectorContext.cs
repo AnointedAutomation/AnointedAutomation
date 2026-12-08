@@ -52,22 +52,123 @@ namespace AnointedAutomation.Compliance
         /// </remarks>
         public IReadOnlyList<string> FindFiles(params string[] fileNames)
         {
+            return FindFilesCore(fileNames, null);
+        }
+
+        /// <summary>
+        /// Finds every file at or under the root whose extension matches any of the given extensions, ignoring case.
+        /// </summary>
+        /// <param name="extensions">
+        /// The extensions to look for, with or without a leading dot, for example <c>.swift</c> or <c>kt</c>.
+        /// </param>
+        /// <returns>
+        /// The repository relative paths with forward slashes, sorted, or an empty list when nothing matches, no
+        /// extension was given or the root does not exist.
+        /// </returns>
+        /// <remarks>
+        /// The walk uses the same skipped directories and failure handling as <see cref="FindFiles(string[])"/>.
+        /// </remarks>
+        internal IReadOnlyList<string> FindFilesWithExtensions(params string[] extensions)
+        {
+            return FindFilesCore(null, extensions);
+        }
+
+        /// <summary>
+        /// Reads a text file under the root.
+        /// </summary>
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <param name="text">
+        /// The contents of the file, or an empty string when the file was not found or could not be read.
+        /// </param>
+        /// <returns>
+        /// True when the file was found, sits under the root, is a regular file no larger than
+        /// <see cref="MaxTextFileBytes"/>, and was read; otherwise false.
+        /// </returns>
+        internal bool TryReadTextFile(string relativePath, out string text)
+        {
+            text = string.Empty;
+            string actualPath;
+            if (!TryFindFile(relativePath, out actualPath))
+            {
+                return false;
+            }
+
+            try
+            {
+                FileInfo info = new FileInfo(Path.Combine(Path.GetFullPath(RootPath), actualPath));
+                if (!info.Exists || info.Length > MaxTextFileBytes)
+                {
+                    return false;
+                }
+
+                text = File.ReadAllText(info.FullName);
+                return true;
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file could not be read.", ex);
+                return false;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file could not be read.", ex);
+                return false;
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the path is not valid.", ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// The largest file the text reader will load, in bytes. Larger files are reported as unreadable rather than
+        /// pulled into memory, so an audit of a checkout holding a generated bundle does not exhaust the machine.
+        /// </summary>
+        internal const long MaxTextFileBytes = 4L * 1024L * 1024L;
+
+        /// <summary>
+        /// Finds files at or under the root by exact name, by extension, or both.
+        /// </summary>
+        /// <param name="fileNames">The exact names to match, or null to match none by name.</param>
+        /// <param name="extensions">The extensions to match, or null to match none by extension.</param>
+        /// <returns>The sorted repository relative paths, or an empty list when nothing matches.</returns>
+        private IReadOnlyList<string> FindFilesCore(string[]? fileNames, string[]? extensions)
+        {
             List<string> matches = new List<string>();
-            if (fileNames == null || fileNames.Length == 0 || !Directory.Exists(RootPath))
+            if (!Directory.Exists(RootPath))
             {
                 return matches;
             }
 
             List<string> wanted = new List<string>();
-            foreach (string fileName in fileNames)
+            if (fileNames != null)
             {
-                if (!string.IsNullOrWhiteSpace(fileName))
+                foreach (string fileName in fileNames)
                 {
-                    wanted.Add(fileName);
+                    if (!string.IsNullOrWhiteSpace(fileName))
+                    {
+                        wanted.Add(fileName);
+                    }
                 }
             }
 
-            if (wanted.Count == 0)
+            List<string> wantedExtensions = new List<string>();
+            if (extensions != null)
+            {
+                foreach (string extension in extensions)
+                {
+                    if (string.IsNullOrWhiteSpace(extension))
+                    {
+                        continue;
+                    }
+
+                    string normalized = extension.StartsWith(".", StringComparison.Ordinal) ? extension : "." + extension;
+                    wantedExtensions.Add(normalized);
+                }
+            }
+
+            if (wanted.Count == 0 && wantedExtensions.Count == 0)
             {
                 return matches;
             }
@@ -108,6 +209,18 @@ namespace AnointedAutomation.Compliance
                         if (entry.FileName.Equals(candidate, StringComparison.OrdinalIgnoreCase))
                         {
                             return true;
+                        }
+                    }
+
+                    if (wantedExtensions.Count > 0)
+                    {
+                        ReadOnlySpan<char> extension = Path.GetExtension(entry.FileName);
+                        foreach (string candidate in wantedExtensions)
+                        {
+                            if (extension.Equals(candidate.AsSpan(), StringComparison.OrdinalIgnoreCase))
+                            {
+                                return true;
+                            }
                         }
                     }
 

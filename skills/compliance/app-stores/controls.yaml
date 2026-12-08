@@ -1,0 +1,252 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Machine-readable catalog of the app-store readiness skill. Every id and title must match
+# AnointedAutomation.Compliance.AppStoreControlCatalog; AppStoreDocumentationTests fails when they drift.
+
+version: 1
+skill: compliance/app-stores
+framework: AppStores
+disclaimer: >-
+  This is an automated readiness check, not a certification and not an approval. Passing it does not
+  guarantee App Store or Google Play review. Store-console items such as age rating, content
+  questionnaire, screenshots and review notes can only be supplied by a person.
+
+profiles:
+  apple:
+    store: Apple App Store
+    sources:
+      - App Store Review Guidelines (4.8, 2.5.1, 3.1.1, 5.1.1, 5.1.2)
+      - Apple privacy manifest and required-reason API requirements
+      - App Privacy details on the App Store
+    project-signal: An Info.plist under the audited root
+    drafts:
+      - ApplePrivacyLabelDraft (App Store Connect App Privacy label)
+    console-only:
+      - Age rating
+      - App Review notes and demo account
+      - Screenshots and previews
+      - App Privacy label submission
+      - Export compliance answers
+  google:
+    store: Google Play
+    sources:
+      - Google Play Developer Program Policies
+      - Play Data safety section
+      - Play target API level requirement
+      - Play permissions and sensitive APIs policy
+    project-signal: An AndroidManifest.xml under the audited root
+    drafts:
+      - GoogleDataSafetyDraft (Play Data safety form)
+    console-only:
+      - Content rating questionnaire
+      - Store listing copy, screenshots and feature graphic
+      - Data safety form submission
+      - App access and ads declarations
+
+controls:
+  - id: APPLE-PRIVACY-MANIFEST
+    profile: apple
+    title: PrivacyInfo.xcprivacy is present and matches the required-reason APIs the code uses
+    requirement: App Store Review Guidelines 5.1.1 and Apple's privacy manifest requirement
+    check: >-
+      Parse PrivacyInfo.xcprivacy for NSPrivacyAccessedAPITypes. Detect UserDefaults, file timestamp,
+      system boot time, disk space and active keyboard APIs in Swift and Objective-C source, then require
+      a matching declared category with an Apple-allowed reason code.
+    remediation: Add PrivacyInfo.xcprivacy and declare every required-reason API category the app uses with an allowed reason code.
+    console-only: false
+
+  - id: APPLE-PRIVACY-LABEL
+    profile: apple
+    title: An App Privacy nutrition label draft is generated from the data the code collects
+    requirement: App Store Review Guidelines 5.1.1 and App Privacy details on the App Store
+    check: Build the label draft from first-party API use and the third-party SDK inventory, including tracking and tracking domains.
+    remediation: Review the generated draft against the app's real data collection and submit it in App Store Connect.
+    console-only: true
+
+  - id: APPLE-ATT
+    profile: apple
+    title: The App Tracking Transparency prompt is requested before any tracking or IDFA use
+    requirement: App Store Review Guidelines 5.1.2
+    check: >-
+      Detect advertising identifiers, ATTrackingManager and tracking SDKs. Require a non-blank
+      NSUserTrackingUsageDescription and a call to requestTrackingAuthorization before the identifier is read.
+    remediation: Add NSUserTrackingUsageDescription and call ATTrackingManager.requestTrackingAuthorization before any tracking identifier is read.
+    console-only: false
+
+  - id: APPLE-ACCOUNT-DELETION
+    profile: apple
+    title: The app lets a signed-up user delete their account in the app
+    requirement: App Store Review Guidelines 5.1.1(v)
+    check: When sign-up or sign-in code exists, require an in-app deletion path such as deleteAccount or deleteUser.
+    remediation: Add an in-app account deletion path that deletes the account and its data, not only a sign-out action.
+    console-only: false
+
+  - id: APPLE-SIGN-IN-WITH-APPLE
+    profile: apple
+    title: Sign in with Apple is offered when other third-party logins are
+    requirement: App Store Review Guidelines 4.8
+    check: When Google, Facebook, Auth0 or another third-party login is present, require ASAuthorizationAppleIDProvider or the Sign in with Apple button.
+    remediation: Add Sign in with Apple beside every other third-party login, or remove the other logins.
+    console-only: false
+
+  - id: APPLE-IN-APP-PURCHASE
+    profile: apple
+    title: Digital goods use in-app purchase and no outside payment links are offered
+    requirement: App Store Review Guidelines 3.1.1
+    check: Detect digital-goods signals, StoreKit and outside payment SDKs or checkout links; fail when both digital goods and an outside payment path exist.
+    remediation: Sell digital goods through StoreKit and remove external checkout links or payment SDKs from the app.
+    console-only: false
+
+  - id: APPLE-INFO-PLIST-USAGE
+    profile: apple
+    title: Info.plist carries a usage-description string for every permission the app requests
+    requirement: App Store Review Guidelines 5.1.1 and Apple's protected resource requirements
+    check: Map camera, microphone, location, photos, contacts, calendar, Bluetooth, motion, health, speech, Face ID, NFC and HomeKit APIs to their purpose strings and require each string to be non-blank.
+    remediation: Add a purpose string for every permission-gated API the code calls; Apple rejects a missing or blank purpose string.
+    console-only: false
+
+  - id: APPLE-PRIVATE-APIS
+    profile: apple
+    title: The app does not use private APIs or private frameworks
+    requirement: App Store Review Guidelines 2.5.1
+    check: Search source for private framework paths, NSClassFromString on UI-prefixed private classes, underscore-prefixed selectors and class-dump artefacts.
+    remediation: Replace the private API or private framework with a public API, or remove the feature.
+    console-only: false
+
+  - id: APPLE-ATS
+    profile: apple
+    title: App Transport Security exceptions are explicit and justified
+    requirement: App Store Review Guidelines 5.1.1 and Apple's ATS requirements
+    check: Fail NSAllowsArbitraryLoads; report each NSExceptionDomains entry as human evidence to justify in review notes.
+    remediation: Remove NSAllowsArbitraryLoads, scope any exception to the domains that need it and justify each exception in the review notes.
+    console-only: false
+
+  - id: APPLE-REVIEW-METADATA
+    profile: apple
+    title: Age rating, screenshots and review notes are supplied in App Store Connect
+    requirement: App Store Connect app information and App Review
+    check: Report the console metadata code cannot supply; this control always needs human evidence.
+    remediation: Complete the age rating, screenshots, review notes and demo account in App Store Connect; code cannot supply them.
+    console-only: true
+
+  - id: GOOGLE-DATA-SAFETY
+    profile: google
+    title: A Play Data safety form draft is generated from the data the code collects and the SDKs it ships
+    requirement: Google Play Data safety section
+    check: Build collected and shared data types from first-party API use and the third-party SDK inventory.
+    remediation: Review the generated draft and submit the Data safety form in Play Console.
+    console-only: true
+
+  - id: GOOGLE-TARGET-API
+    profile: google
+    title: The target API level meets the current Google Play requirement
+    requirement: Google Play target API level requirement
+    check: Read targetSdkVersion from AndroidManifest.xml or the Gradle files and compare it with AppStoreAuditor.RequiredTargetApiLevel (36 at the time of writing).
+    remediation: Raise targetSdkVersion to the level Google Play currently requires and retest on that Android version.
+    console-only: false
+
+  - id: GOOGLE-PERMISSIONS
+    profile: google
+    title: Every permission in AndroidManifest.xml is used and justified
+    requirement: Google Play permissions and sensitive APIs policy
+    check: >-
+      Flag SMS and call-log permissions as restricted, MANAGE_EXTERNAL_STORAGE as all-files access, and any
+      sensitive permission with no matching code use.
+    remediation: Remove permissions the app does not use; keep only the minimum set and complete the Play Console declaration.
+    console-only: false
+
+  - id: GOOGLE-BACKGROUND-LOCATION
+    profile: google
+    title: Background location is declared with the foreground service type it needs
+    requirement: Google Play background location policy
+    check: When ACCESS_BACKGROUND_LOCATION is declared, require FOREGROUND_SERVICE_LOCATION and a service with foregroundServiceType location.
+    remediation: Declare ACCESS_BACKGROUND_LOCATION, FOREGROUND_SERVICE_LOCATION and a location foreground service type, and record the Play Console justification.
+    console-only: false
+
+  - id: GOOGLE-FOREGROUND-SERVICE
+    profile: google
+    title: Foreground services declare their types and matching permissions
+    requirement: Google Play foreground service requirements
+    check: Require android:foregroundServiceType on every service, FOREGROUND_SERVICE where a type is used, and a matching service for every FOREGROUND_SERVICE_* permission.
+    remediation: Declare android:foregroundServiceType on every foreground service and request the matching FOREGROUND_SERVICE_* permission.
+    console-only: false
+
+  - id: GOOGLE-ACCOUNT-DELETION
+    profile: google
+    title: The app offers in-app account deletion and a web deletion link when it offers sign-up
+    requirement: Google Play account deletion requirement
+    check: When sign-up exists, require an in-app deletion path and an https URL that names account or data deletion.
+    remediation: Add in-app deletion and a public web page that lets users request deletion of their account and data.
+    console-only: false
+
+  - id: GOOGLE-PLAY-BILLING
+    profile: google
+    title: Digital goods use Google Play Billing and no outside payment path is offered
+    requirement: Google Play Payments policy
+    check: Detect digital-goods signals, Play Billing and outside payment SDKs; fail when digital goods ship without Billing or with an outside payment SDK.
+    remediation: Sell digital goods through Play Billing and remove external payment SDKs or checkout links for those goods.
+    console-only: false
+
+  - id: GOOGLE-FAMILIES
+    profile: google
+    title: Families policy flags are set when the app may target children
+    requirement: Google Play Families policy
+    check: When kids, children or child-directed signals exist, require tagForChildDirectedTreatment and tagForUnderAgeOfConsent, raising severity when ads ship.
+    remediation: Set tagForChildDirectedTreatment and tagForUnderAgeOfConsent where children may use the app, and complete the Families declaration.
+    console-only: false
+
+  - id: GOOGLE-STORE-LISTING
+    profile: google
+    title: Content rating, store listing and app access declarations are supplied in Play Console
+    requirement: Google Play store listing and content rating requirements
+    check: Report the console metadata code cannot supply; this control always needs human evidence.
+    remediation: Complete the content rating questionnaire, store listing, screenshots, app access instructions and ads declaration in Play Console; code cannot supply them.
+    console-only: true
+
+  - id: APPSTORE-PRIVACY-POLICY
+    profile: apple
+    title: A privacy policy URL is present in the app's code or configuration
+    requirement: App Store Review Guidelines 5.1.1 and Google Play privacy policy requirement
+    check: Find an http(s) URL whose path names a privacy policy and report it for a person to confirm it loads and is entered in the console.
+    remediation: Add a privacy policy URL to the app's settings or configuration and enter the same URL in the store console.
+    console-only: false
+
+  - id: APPSTORE-PRIVACY-POLICY
+    profile: google
+    title: A privacy policy URL is present in the app's code or configuration
+    requirement: App Store Review Guidelines 5.1.1 and Google Play privacy policy requirement
+    check: Find an http(s) URL whose path names a privacy policy and report it for a person to confirm it loads and is entered in the console.
+    remediation: Add a privacy policy URL to the app's settings or configuration and enter the same URL in the store console.
+    console-only: false
+
+  - id: APPSTORE-SECRETS
+    profile: apple
+    title: No secrets are shipped in the app bundle
+    requirement: App Store Review Guidelines 5.1.1 and Google Play user data policy
+    check: Search the bundle for Google API keys, AWS access keys, Stripe live secrets, private keys and literal client secrets.
+    remediation: Move the secret to a server, revoke the exposed key and remove it from the app and its history.
+    console-only: false
+
+  - id: APPSTORE-SECRETS
+    profile: google
+    title: No secrets are shipped in the app bundle
+    requirement: App Store Review Guidelines 5.1.1 and Google Play user data policy
+    check: Search the bundle for Google API keys, AWS access keys, Stripe live secrets, private keys and literal client secrets.
+    remediation: Move the secret to a server, revoke the exposed key and remove it from the app and its history.
+    console-only: false
+
+  - id: APPSTORE-SDK-INVENTORY
+    profile: apple
+    title: Every third-party SDK and its data collection is inventoried and disclosed
+    requirement: App Store Review Guidelines 5.1.1 and Google Play Data safety SDK disclosure
+    check: Detect known analytics, crash, advertising, login, payment and attribution SDKs in dependency manifests and source, with the data each collects.
+    remediation: List each SDK and its data collection in the App Privacy label and Data safety form.
+    console-only: true
+
+  - id: APPSTORE-SDK-INVENTORY
+    profile: google
+    title: Every third-party SDK and its data collection is inventoried and disclosed
+    requirement: App Store Review Guidelines 5.1.1 and Google Play Data safety SDK disclosure
+    check: Detect known analytics, crash, advertising, login, payment and attribution SDKs in dependency manifests and source, with the data each collects.
+    remediation: List each SDK and its data collection in the App Privacy label and Data safety form.
+    console-only: true
