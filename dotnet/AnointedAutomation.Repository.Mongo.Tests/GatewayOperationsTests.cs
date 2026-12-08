@@ -37,6 +37,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             _defaults = mock.Object;
         }
 
+        // The default-bodies mock only runs the interface default bodies; its abstract members (CreateDocumentAsync(name, doc), CountAsync, GetSingleAsync) do nothing,
+        // so setup and verification reads always go through _concrete, which uses the same database.
         private IMongoHelper Pick(bool useDefaultBodies) => useDefaultBodies ? _defaults : _concrete;
 
         private static string NewCollection() => "o_" + Guid.NewGuid().ToString("N");
@@ -60,7 +62,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             bool inserted = await helper.TryInsertAsync(coll, doc, new MongoDurabilityPolicy(MongoWriteConcernMode.W1, true), CancellationToken.None);
 
             Assert.True(inserted);
-            Assert.Equal(1, await helper.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, doc.Id)));
+            Assert.Equal(1, await _concrete.CountAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, doc.Id)));
         }
 
         [Theory]
@@ -71,13 +73,13 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             IMongoHelper helper = Pick(useDefaultBodies);
             string coll = NewCollection();
             TestDoc first = Doc("first", 1);
-            await helper.CreateDocumentAsync(coll, first);
+            await _concrete.CreateDocumentAsync(coll, first);
             TestDoc second = new TestDoc { Id = first.Id, Name = "second", Value = 2 };
 
             bool inserted = await helper.TryInsertAsync(coll, second, MongoDurabilityPolicy.Default, CancellationToken.None);
 
             Assert.False(inserted);
-            TestDoc? stored = await helper.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), CancellationToken.None);
+            TestDoc? stored = await _concrete.GetSingleAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Id, first.Id), CancellationToken.None);
             Assert.NotNull(stored);
             Assert.Equal("first", stored.Name);
         }
@@ -340,7 +342,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             string name = await helper.EnsureIndexRecreatingOnConflictAsync(coll, unique, CancellationToken.None);
 
             Assert.Equal("by_name", name);
-            await helper.CreateDocumentAsync(coll, Doc("dup", 1));
+            await _concrete.CreateDocumentAsync(coll, Doc("dup", 1));
             await Assert.ThrowsAsync<MongoWriteException>(() => helper.CreateDocumentAsync(coll, Doc("dup", 2), CancellationToken.None));
         }
 
