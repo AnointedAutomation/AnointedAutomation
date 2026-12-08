@@ -229,7 +229,7 @@ namespace AnointedAutomation.Compliance
         {
             foreach (KeyValuePair<string, string> entry in used)
             {
-                if (entry.Key == category)
+                if (string.Equals(entry.Key, category, StringComparison.Ordinal))
                 {
                     return true;
                 }

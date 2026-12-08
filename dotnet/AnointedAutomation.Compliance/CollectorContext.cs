@@ -106,17 +106,17 @@ namespace AnointedAutomation.Compliance
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file could not be read.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the file could not be read.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the file '" + relativePath + "' could not be read.", ex);
                 return false;
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("CollectorContext.TryReadTextFile: the path is not valid.", ex);
+                LogMessage.Warning("CollectorContext.TryReadTextFile: the path '" + relativePath + "' is not valid.", ex);
                 return false;
             }
         }
@@ -238,12 +238,12 @@ namespace AnointedAutomation.Compliance
             catch (IOException ex)
             {
                 // A directory that disappears mid-walk must not fail the whole audit; keep what was gathered.
-                LogMessage.Warning("CollectorContext.FindFiles: the checkout could not be walked to the end.", ex);
+                LogMessage.Warning("CollectorContext.FindFiles: the checkout under '" + RootPath + "' could not be walked to the end.", ex);
             }
             catch (UnauthorizedAccessException ex)
             {
                 // An unreadable directory must not fail the whole audit; keep what was gathered.
-                LogMessage.Warning("CollectorContext.FindFiles: part of the checkout could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FindFiles: part of the checkout under '" + RootPath + "' could not be read.", ex);
             }
 
             matches.Sort(StringComparer.Ordinal);
@@ -297,17 +297,17 @@ namespace AnointedAutomation.Compliance
             }
             catch (ArgumentException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the path is not valid.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not valid.", ex);
                 return false;
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the path could not be resolved.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' could not be resolved.", ex);
                 return false;
             }
             catch (NotSupportedException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the path is not supported.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the path '" + relativePath + "' is not supported.", ex);
                 return false;
             }
 
@@ -393,12 +393,12 @@ namespace AnointedAutomation.Compliance
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the directory could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + "' could not be read.", ex);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("CollectorContext.FileExists: the directory could not be read.", ex);
+                LogMessage.Warning("CollectorContext.FileExists: the directory of '" + fullPath + "' could not be read.", ex);
                 return false;
             }
 

@@ -313,7 +313,8 @@ namespace AnointedAutomation.Compliance
         {
             foreach (DataCategoryDraft existing in items)
             {
-                if (existing.Category == category && existing.Detail == detail)
+                if (string.Equals(existing.Category, category, StringComparison.Ordinal)
+                    && string.Equals(existing.Detail, detail, StringComparison.Ordinal))
                 {
                     if (!existing.Purposes.Contains(purpose))
                     {

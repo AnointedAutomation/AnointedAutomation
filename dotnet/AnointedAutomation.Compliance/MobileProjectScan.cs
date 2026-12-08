@@ -8,6 +8,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Compliance
 {
@@ -159,22 +160,24 @@ namespace AnointedAutomation.Compliance
                 XDocument document = XDocument.Load(xml);
                 XElement? dictionary = document.Root == null
                     ? null
-                    : document.Root.Name.LocalName == "dict"
+                    : string.Equals(document.Root.Name.LocalName, "dict", StringComparison.Ordinal)
                         ? document.Root
-                        : document.Descendants().FirstOrDefault(element => element.Name.LocalName == "dict");
+                        : document.Descendants().FirstOrDefault(element => string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal));
 
                 if (dictionary != null)
                 {
                     entries = ReadEntries(dictionary);
                 }
             }
-            catch (XmlException)
+            catch (XmlException ex)
             {
                 // A malformed plist is an ordinary finding for the collector; the rest of the scan continues.
+                LogMessage.Warning("PlistDocument.Load: the plist at '" + path + "' is not well formed XML.", ex);
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException ex)
             {
                 // The same: a plist that cannot be read must not end the audit.
+                LogMessage.Warning("PlistDocument.Load: the plist at '" + path + "' could not be read as a property list.", ex);
             }
 
             return new PlistDocument(path, entries);
@@ -197,7 +200,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The value, or null when the key is absent or is not a string.</returns>
         public string? GetString(string key)
         {
-            if (Entries.TryGetValue(key, out XElement? element) && element.Name.LocalName == "string")
+            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "string", StringComparison.Ordinal))
             {
                 return element.Value;
             }
@@ -217,12 +220,12 @@ namespace AnointedAutomation.Compliance
                 return null;
             }
 
-            if (element.Name.LocalName == "true")
+            if (string.Equals(element.Name.LocalName, "true", StringComparison.Ordinal))
             {
                 return true;
             }
 
-            if (element.Name.LocalName == "false")
+            if (string.Equals(element.Name.LocalName, "false", StringComparison.Ordinal))
             {
                 return false;
             }
@@ -237,7 +240,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The nested document, or null when the key is absent or is not a dictionary.</returns>
         public PlistDocument? GetDictionary(string key)
         {
-            if (Entries.TryGetValue(key, out XElement? element) && element.Name.LocalName == "dict")
+            if (Entries.TryGetValue(key, out XElement? element) && string.Equals(element.Name.LocalName, "dict", StringComparison.Ordinal))
             {
                 return new PlistDocument(Path, ReadEntries(element));
             }
@@ -253,14 +256,14 @@ namespace AnointedAutomation.Compliance
         public IReadOnlyList<string> GetStringArray(string key)
         {
             List<string> values = new List<string>();
-            if (!Entries.TryGetValue(key, out XElement? element) || element.Name.LocalName != "array")
+            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
             {
                 return values;
             }
 
             foreach (XElement child in element.Elements())
             {
-                if (child.Name.LocalName == "string")
+                if (string.Equals(child.Name.LocalName, "string", StringComparison.Ordinal))
                 {
                     values.Add(child.Value);
                 }
@@ -277,14 +280,14 @@ namespace AnointedAutomation.Compliance
         public IReadOnlyList<PlistDocument> GetDictionaryArray(string key)
         {
             List<PlistDocument> values = new List<PlistDocument>();
-            if (!Entries.TryGetValue(key, out XElement? element) || element.Name.LocalName != "array")
+            if (!Entries.TryGetValue(key, out XElement? element) || !string.Equals(element.Name.LocalName, "array", StringComparison.Ordinal))
             {
                 return values;
             }
 
             foreach (XElement child in element.Elements())
             {
-                if (child.Name.LocalName == "dict")
+                if (string.Equals(child.Name.LocalName, "dict", StringComparison.Ordinal))
                 {
                     values.Add(new PlistDocument(Path, ReadEntries(child)));
                 }
@@ -304,7 +307,7 @@ namespace AnointedAutomation.Compliance
             string? key = null;
             foreach (XElement child in dictionary.Elements())
             {
-                if (child.Name.LocalName == "key")
+                if (string.Equals(child.Name.LocalName, "key", StringComparison.Ordinal))
                 {
                     key = child.Value;
                 }
@@ -431,7 +434,8 @@ namespace AnointedAutomation.Compliance
                 foreach (XElement element in document.Descendants())
                 {
                     string name = element.Name.LocalName;
-                    if (name == "uses-permission" || name == "uses-permission-sdk-23")
+                    if (string.Equals(name, "uses-permission", StringComparison.Ordinal)
+                        || string.Equals(name, "uses-permission-sdk-23", StringComparison.Ordinal))
                     {
                         string permission = Attribute(element, "name");
                         if (permission.Length > 0)
@@ -439,15 +443,15 @@ namespace AnointedAutomation.Compliance
                             permissions.Add(StripPermissionPrefix(permission));
                         }
                     }
-                    else if (name == "service")
+                    else if (string.Equals(name, "service", StringComparison.Ordinal))
                     {
                         services.Add(new AndroidService(Attribute(element, "name"), Attribute(element, "foregroundServiceType")));
                     }
-                    else if (name == "meta-data")
+                    else if (string.Equals(name, "meta-data", StringComparison.Ordinal))
                     {
                         metaData.Add(new KeyValuePair<string, string>(Attribute(element, "name"), Attribute(element, "value")));
                     }
-                    else if (name == "uses-sdk")
+                    else if (string.Equals(name, "uses-sdk", StringComparison.Ordinal))
                     {
                         string target = Attribute(element, "targetSdkVersion");
                         int parsed;
@@ -458,9 +462,10 @@ namespace AnointedAutomation.Compliance
                     }
                 }
             }
-            catch (XmlException)
+            catch (XmlException ex)
             {
                 // A malformed manifest is reported by the profile controls as a missing declaration, not a crash.
+                LogMessage.Warning("AndroidManifestDocument.Load: the manifest at '" + path + "' is not well formed XML.", ex);
             }
 
             return new AndroidManifestDocument(path, permissions, services, targetSdkVersion, metaData);
@@ -474,7 +479,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>The value, or an empty string when absent.</returns>
         private static string Attribute(XElement element, string localName)
         {
-            XAttribute? attribute = element.Attributes().FirstOrDefault(candidate => candidate.Name.LocalName == localName);
+            XAttribute? attribute = element.Attributes().FirstOrDefault(candidate => string.Equals(candidate.Name.LocalName, localName, StringComparison.Ordinal));
             return attribute == null ? string.Empty : attribute.Value;
         }
 

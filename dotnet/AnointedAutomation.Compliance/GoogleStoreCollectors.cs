@@ -392,11 +392,15 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
+            string backgroundLocationDescription = serviceName == null
+                ? "Background location is served by a location service with the required declaration."
+                : "Background location is served by " + serviceName + " with the required declaration.";
+
             result.status = ControlStatus.NeedsHumanEvidence;
             result.Evidence.Add(new EvidenceItem
             {
                 Kind = "manifest",
-                Description = "Background location is served by " + (serviceName ?? "a location service") + " with the required declaration.",
+                Description = backgroundLocationDescription,
                 FilePath = Scan.AndroidManifests[0].Path,
                 line = 0
             });
@@ -909,14 +913,21 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            result.status = ControlStatus.NeedsHumanEvidence;
-            result.Evidence.Add(new EvidenceItem
+            EvidenceItem adFlagsEvidence = new EvidenceItem
             {
                 Kind = "source",
                 Description = "The Families ad flags are set in code.",
-                FilePath = Scan.FirstCodeFileContainingAny(ChildDirectedTokens)?.Path,
                 line = 0
-            });
+            };
+
+            ScannedFile? adFlagsFile = Scan.FirstCodeFileContainingAny(ChildDirectedTokens);
+            if (adFlagsFile != null)
+            {
+                adFlagsEvidence.FilePath = adFlagsFile.Path;
+            }
+
+            result.status = ControlStatus.NeedsHumanEvidence;
+            result.Evidence.Add(adFlagsEvidence);
             result.HumanEvidenceChecklist.Add("Complete the Play Console content rating questionnaire and the Designed for Families declaration.");
             result.HumanEvidenceChecklist.Add("Confirm the store listing and screenshots suit the declared audience.");
         }
