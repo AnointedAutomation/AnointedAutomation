@@ -114,6 +114,8 @@ namespace AnointedAutomation.Repository.Mongo
             string? name;
             switch (compressor)
             {
+                case MongoBlockCompressor.None:
+                    throw new ArgumentOutOfRangeException(nameof(compressor), compressor, "No block compressor was chosen; use ServerDefault for the server default.");
                 case MongoBlockCompressor.ServerDefault:
                     return null;
                 case MongoBlockCompressor.Snappy:

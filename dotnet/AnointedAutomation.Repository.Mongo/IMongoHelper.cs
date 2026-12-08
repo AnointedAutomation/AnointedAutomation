@@ -943,7 +943,7 @@ namespace AnointedAutomation.Repository.Mongo
         /// collection is left alone (its compressor is not changed); losing a creation race is not an error.
         /// </summary>
         /// <param name="collectionName">The name of the collection.</param>
-        /// <param name="compressor">The block compressor; <see cref="MongoBlockCompressor.ServerDefault"/> passes no storage engine option.</param>
+        /// <param name="compressor">The block compressor; <see cref="MongoBlockCompressor.ServerDefault"/> passes no storage engine option, and <see cref="MongoBlockCompressor.None"/> (no choice made) throws <see cref="ArgumentOutOfRangeException"/>.</param>
         /// <param name="cancellationToken">Cancels the call.</param>
         /// <returns>True when this call created the collection; false when it already existed.</returns>
         async Task<bool> CreateCollectionAsync(string collectionName, MongoBlockCompressor compressor, CancellationToken cancellationToken)

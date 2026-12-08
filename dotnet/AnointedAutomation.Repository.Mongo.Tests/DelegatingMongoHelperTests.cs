@@ -64,6 +64,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             if (type == typeof(int)) return 100 + index;
             if (type == typeof(bool)) return index % 2 == 0;
             if (type == typeof(System.Threading.CancellationToken)) return SampleTokenSource.Token;
+            if (type.IsValueType) return Activator.CreateInstance(type);
             return null;
         }
 

@@ -438,6 +438,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         }
 
         [Fact]
+        public async Task CreateCollection_NoneCompressor_Throws()
+        {
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _concrete.CreateCollectionAsync(NewCollection(), MongoBlockCompressor.None, CancellationToken.None));
+        }
+
+        [Fact]
         public async Task CreateCollection_UnknownCompressor_Throws()
         {
             await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _concrete.CreateCollectionAsync(NewCollection(), (MongoBlockCompressor)99, CancellationToken.None));
@@ -468,6 +474,54 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             await MongoOncePerDatabase.RunAsync(scope, "tenant_b", () => { runs++; return Task.CompletedTask; });
 
             Assert.Equal(2, runs);
+        }
+
+        [Fact]
+        public async Task OncePerDatabase_ConcurrentFirstCallers_RunTheWorkOnce()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<Task> work = async () =>
+            {
+                Interlocked.Increment(ref runs);
+                await release.Task;
+            };
+
+            Task[] callers = Enumerable.Range(0, 16).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", work))).ToArray();
+            await Task.Delay(100);
+            Assert.False(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+            release.SetResult();
+            await Task.WhenAll(callers);
+
+            Assert.Equal(1, runs);
+            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
+        }
+
+        [Fact]
+        public async Task OncePerDatabase_ConcurrentCallersOfAFailedRun_AllFailAndTheNextCallRetries()
+        {
+            string scope = "scope_" + Guid.NewGuid().ToString("N");
+            int runs = 0;
+            TaskCompletionSource release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            Func<Task> failing = async () =>
+            {
+                Interlocked.Increment(ref runs);
+                await release.Task;
+                throw new InvalidOperationException("boom");
+            };
+
+            Task[] callers = Enumerable.Range(0, 8).Select(_ => Task.Run(() => MongoOncePerDatabase.RunAsync(scope, "tenant_a", failing))).ToArray();
+            await Task.Delay(100);
+            release.SetResult();
+            foreach (Task caller in callers)
+            {
+                await Assert.ThrowsAsync<InvalidOperationException>(() => caller);
+            }
+            await MongoOncePerDatabase.RunAsync(scope, "tenant_a", () => { Interlocked.Increment(ref runs); return Task.CompletedTask; });
+
+            Assert.Equal(2, runs);
+            Assert.True(MongoOncePerDatabase.IsDone(scope, "tenant_a"));
         }
 
         [Fact]
