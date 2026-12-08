@@ -564,7 +564,7 @@ const anointed = createAnointedRouteHandlers({
 // .../backchannel-logout/route.js:          export const POST = anointed.backchannelLogout; (needs onLogout)
 ```
 
-### @anointedautomation/sso-vue 0.1.3
+### @anointedautomation/sso-vue 0.1.4
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-vue
 - Runtime: Vue 3 (browser). On npm: `npm install @anointedautomation/sso-vue`.
@@ -578,7 +578,7 @@ Vue 3 sign-in button and useAnointedSignIn composable that send the browser to t
 
 Nuxt server routes (start, callback, logout, back-channel logout) built on @anointedautomation/sso. Server only. Key exports: `createAnointedEventHandlers`, `redirectTo`.
 
-### @anointedautomation/sso-angular 0.1.6
+### @anointedautomation/sso-angular 0.1.7
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-angular
 - Runtime: Angular 17+ (browser). On npm: `npm install @anointedautomation/sso-angular`.
