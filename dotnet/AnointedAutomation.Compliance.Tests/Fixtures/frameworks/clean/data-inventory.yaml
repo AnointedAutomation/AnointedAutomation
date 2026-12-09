@@ -1,0 +1,7 @@
+personalData:
+  - field: patient.email
+    purpose: appointment reminders and account sign-in
+    retention: 24 months after the last visit
+  - field: patient.phoneNumber
+    purpose: appointment reminders
+    retention: 24 months after the last visit

@@ -43,8 +43,8 @@ The solution `dotnet/AnointedAutomation.sln` contains the following project orga
     Web Forms); tests target net10.0 everywhere and net48 on Windows
 13. **AnointedAutomation.Templates** (`dotnet/templates/AnointedAutomation.Templates/`) - `dotnet new`
     `anointed-razor` and `anointed-blazor` templates pinned to SSO and SSO.UI
-14. **AnointedAutomation.Voice** (`dotnet/AnointedAutomation.Voice/`) - open source TLS/TCP voice relay shared by
-    Anointed and Perilous (issue #534): token rooms, server-driven allowed sets, Opus forwarding, no recording.
+14. **AnointedAutomation.Voice** (`dotnet/AnointedAutomation.Voice/`) - open source TLS/TCP voice relay for host
+    apps (issue #534): token rooms, server-driven allowed sets, Opus forwarding, no recording.
     Not packed, beside it: `AnointedAutomation.Voice.LoadClient` (design 8.3 spike measurements)
 
 ### Test Projects

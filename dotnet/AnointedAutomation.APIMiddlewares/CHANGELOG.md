@@ -1,5 +1,14 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 4.1.0
+
+- `X-Forwarded-For` is no longer trusted unless `AddTrustedProxies` lists the socket peer. When it does, the right-most hop that is not a trusted proxy is the client; otherwise the header is ignored and the socket peer is used, so a forged `X-Forwarded-For` can no longer choose the address that gets banned.
+- Loopback, shared, private, link-local and unspecified addresses are never banned by `IPBlacklist` or `BotDefense`, and they resolve to `198.51.100.255`. IPv4 `0.0.0.0/8`, `10.0.0.0/8`, `100.64.0.0/10` (the RFC 6598 shared address space), `127.0.0.0/8`, `169.254.0.0/16`, `172.16.0.0/12` and `192.168.0.0/16`, and IPv6 `::`, `::1`, `fc00::/7` and `fe80::/10`, are covered (`ClientIpResolver.IsNonPublic`), and that one list is the only copy in the package: bot defense and the country block read it too.
+- A forwarded or client IP header that claims such an address is ignored and logged as a possible spoofing probe (throttled, with the request path and the raw header), and the socket peer is used, including when a trusted proxy forwards the claim.
+- Trusted proxies can also be registered the ASP.NET way, with `ForwardedHeadersOptions.KnownProxies` and `KnownIPNetworks` (`KnownNetworks` before .NET 10) in the request services; they are used only when `AddTrustedProxies` was not called, and the framework's built-in loopback defaults do not count, so a request from this machine cannot name its own identity.
+- `IPBlacklist.ReplaceAll` drops entries for loopback, shared, private, link-local and unspecified addresses and for `198.51.100.255`, so loading a shared ban list can no longer spread a ban on localhost (the 2026-12-06 incident).
+- Consumers behind an edge must call `AddClientIpHeader("X-Real-IP")` or `AddTrustedProxies(...)` (or already list the proxy in `ForwardedHeadersOptions.KnownProxies` / `KnownIPNetworks`), otherwise every client resolves to the socket peer.
+
 ## 4.0.0 (breaking)
 
 Requires AnointedAutomation.Logging 3.0.0, whose `LogMessage` members are PascalCase. This package exposes `LogMessage` and `LogMessageEventArgs` in its public API (`IPBlacklistMiddleware.LogAdded` and `GetLogs()`), so handlers move to the new names: `e.log` is `e.Log`, and `.message`, `.messageSource`, `.localOperationName` and the other reference-type members are `Message`, `MessageSource`, `LocalOperationName` and so on. Middleware behaviour is unchanged.

@@ -192,6 +192,33 @@ await helper.RunInTransactionAsync(async session =>
   that collection only.
 - Write concern errors (`MongoWriteConcernException`) reach the caller unchanged.
 
+## Gateway operations (5.2.0)
+
+Additive `IMongoHelper` members with default interface bodies (`MongoHelper` runs them through its durability policy).
+
+```csharp
+// One insert with its own durability; false on a duplicate key.
+bool inserted = await helper.TryInsertAsync("events", doc,
+    new MongoDurabilityPolicy(MongoWriteConcernMode.W1, journal: true), cancellationToken);
+
+// Any write with its own durability: Update/UpdateMany/Upsert/FindOneAndUpdate/Delete/DeleteMany overloads take the policy.
+await helper.UpdateDocumentAsync("payments", filter, update,
+    new MongoDurabilityPolicy(MongoWriteConcernMode.W1, journal: true), cancellationToken);
+
+// Replace a same-named index whose definition changed (IndexOptionsConflict or IndexKeySpecsConflict).
+await helper.EnsureIndexRecreatingOnConflictAsync("events", new CreateIndexModel<Event>(
+    Builders<Event>.IndexKeys.Ascending(e => e.Key), new CreateIndexOptions { Name = "by_key", Unique = true }), cancellationToken);
+
+// Create a collection with the zstd block compressor once; an existing collection is left alone.
+bool created = await helper.CreateCollectionAsync("events", MongoBlockCompressor.Zstd, cancellationToken);
+
+// Setup work that must run once per database, even when the helper routes to a different database per call.
+await MongoOncePerDatabase.RunAsync("events:indexes", databaseName, () => SetUpIndexesAsync());
+```
+
+`MongoLeasedQueueBase<TJob, TStatus>` holds the claim, batch claim, lease and reclaim primitives of a leased work queue
+over an `IMongoHelper` and a collection name; a queue derives from it and supplies its status, lease and attempts fields.
+
 ## Casing conventions
 
 Both conventions are opt in, so installing or upgrading the package changes nothing on its own. Register one once at startup, before `RegisterClassMaps()` and before any Mongo call, and only after your stored data uses the matching key casing:

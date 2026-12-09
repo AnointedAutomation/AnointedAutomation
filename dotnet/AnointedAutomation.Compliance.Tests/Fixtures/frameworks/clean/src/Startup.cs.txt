@@ -1,0 +1,34 @@
+using System;
+
+namespace CleanService
+{
+    public class Startup
+    {
+        public void ConfigureServices(IServiceCollection services)
+        {
+            services.AddAuthentication("Bearer").AddJwtBearer();
+            services.AddAuthorization();
+            services.AddDbContext<AppDbContext>(options => options.UseEncryptionAtRest());
+        }
+
+        public void Configure(IApplicationBuilder app)
+        {
+            app.UseAuthentication();
+            app.UseAuthorization();
+            app.UseHttpsRedirection();
+        }
+    }
+
+    public class RecordsController : ControllerBase
+    {
+        private readonly AuditTrail auditLog;
+
+        [Authorize(Roles = "clinician")]
+        [HttpGet("/records")]
+        public IActionResult Get()
+        {
+            auditLog.LogInformation("records read");
+            return Ok();
+        }
+    }
+}

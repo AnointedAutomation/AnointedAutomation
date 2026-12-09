@@ -115,7 +115,7 @@
     },
     {
       "id": "AnointedAutomation.APIMiddlewares",
-      "version": "4.0.1",
+      "version": "4.1.0",
       "targetFramework": "net10.0",
       "description": "ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares",
@@ -149,6 +149,7 @@
         "ClientIpHeaderSetting",
         "ClientIpExtensions",
         "ClientIpResolver",
+        "TrustedProxySetting",
         "CountryBlockMiddleware",
         "CountryBlockOptions",
         "CountryBlockExtensions",
@@ -171,7 +172,7 @@
         "APIKeyAttribute",
         "IPBlacklist"
       ],
-      "notes": "Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP on Railway): services.AddClientIpHeader(\"X-Real-IP\") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, APIKeyAttribute, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. See the package CHANGELOG.md. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs()."
+      "notes": "Note the namespace is AnointedAutomation.APIMiddleware (singular) while the package id is plural. Next release (hotfix): InvalidEndpointTrackerMiddleware now takes InvalidEndpointTrackerOptions (no defaults; sliding-window ban with expiry and escalation; a 401/403 for a request with credentials is not counted); IPBlacklist bans can expire (AddBannedIP with a duration, BannedIP.ExpiresAt) and gain ReplaceAll, Remove and RemoveExpired; AttemptInfo removed. Opt-in client IP header for hosts whose edge overwrites one (for example X-Real-IP): services.AddClientIpHeader(\"X-Real-IP\") or ClientIpOptions.ClientIpHeader makes the blacklist, tracker, APIKeyAttribute, BotDefense, form guard, allowlist and country block read only that header (never X-Forwarded-For); a missing or malformed header logs a throttled Warning and uses the socket peer; unset keeps the old behavior. Breaking in 3.0.0: compiled with nullable reference types enabled; BanRecord.Ip and Reason and GoodCrawler.Name and UserAgentFragment and RouteRateLimit.PathPrefix are required; IBanStore.GetBanAsync returns Task<BanRecord?> and ICountryLookup.Lookup returns string?; ClientIpResolver.Resolve returns IPAddress?; config-bound options such as InvalidEndpointTrackerOptions.AuthCookieName, FormBotGuardOptions.SigningKey and CaptchaOptions.SecretKey are string? (Validate() still rejects a missing value); null arguments throw ArgumentNullException up front. See the package CHANGELOG.md. 3.1.0: opt-in BotDefenseOptions.TrustedCaller (Func<HttpContext, Task<string?>>, code only) returns the id of a caller that authenticated successfully; a trusted caller is never banned by BotDefense, InvalidEndpointTrackerMiddleware or IPBlacklistMiddleware (existing bans not enforced with a Warning log, honeypot hit answers 404 with no ban or zip bomb, failures not counted); a throwing hook fails closed; runs at most once per request. Breaking in 4.0.0: requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage members, e.Log) through IPBlacklistMiddleware.LogAdded and GetLogs(). 4.1.0: X-Forwarded-For is trusted only from the proxies listed with services.AddTrustedProxies (or, when that is unset, ForwardedHeadersOptions.KnownProxies/KnownIPNetworks from DI, whose built-in loopback defaults do not count), and then the right-most untrusted hop is used; loopback, private, link-local and unspecified addresses are never banned (IPBlacklist.ReplaceAll drops such entries from a shared list too), resolve to 198.51.100.255, and are never what a trusted proxy's forwarded claim names (the socket peer is); a forwarded or client IP header claiming such an address is ignored and logged as a possible spoofing probe."
     },
     {
       "id": "AnointedAutomation.Concepts",
@@ -297,7 +298,7 @@
     },
     {
       "id": "AnointedAutomation.Logging",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "targetFramework": "net10.0;net472",
       "description": "A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Logging",
@@ -323,7 +324,7 @@
         "LogMessageLogger",
         "LogMessageLoggerProvider"
       ],
-      "notes": "Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs (for example Perilous APILogging output) must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md."
+      "notes": "Namespace is AnointedAutomation.Optimization.Logging (historical). Factories: LogMessage.Info, Error, Critical, Celebrate, Informational; Error/Warning/Critical also take (message, Exception). Timestamps are UTC; factories record caller file:line. Embedded PDBs. Breaking in 3.0.0: the reference-type members of LogMessage are PascalCase (LocalOperationName, Message, MessageSource, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug, Properties, StructuredProperties); LogMessageEventArgs.log is Log; the LogMessage.Message(...) factory is LogMessage.General(...) because a property and a method cannot share the name Message; the value members id, messageType, timeStamp and callerLineNumber are unchanged. Serialized names change with the members, to the Anointed hybrid casing: Message, MessageSource, LocalOperationName, ExceptionType, CallerMemberName, CallerFilePath, Category, StoreSlug and Properties are written PascalCase, and id, messageType, timeStamp and callerLineNumber stay camelCase (plain System.Text.Json, Newtonsoft.Json, the hybrid JsonCasingConvention and MongoDB with HybridElementNameConvention all agree). Nothing pins the old lowercase names, so consumers reading raw logs must switch to the new field names, and stored documents written under the old lowercase names no longer match. See the package CHANGELOG.md."
     },
     {
       "id": "AnointedAutomation.Concepts.Anthropic",
@@ -401,8 +402,60 @@
       "notes": "Used by APIMiddlewares EndpointAccessMiddleware for idle time cleanup."
     },
     {
+      "id": "AnointedAutomation.Compliance",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR) and app-store readiness audits (Apple App Store, Google Play): runs, control results, findings and evidence, serialized to JSON, plus paste-ready Apple privacy label and Play Data safety drafts. Readiness only, not a certification.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Compliance",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Compliance",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Compliance/README.md",
+      "dependencies": {
+        "nuget": [
+          "Newtonsoft.Json 13.0.4"
+        ],
+        "anointed": ["AnointedAutomation.Logging"]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Compliance"
+      ],
+      "keyTypes": [
+        "ControlStatus",
+        "FindingSeverity",
+        "ComplianceFramework",
+        "Finding",
+        "EvidenceItem",
+        "ControlResult",
+        "ComplianceRun",
+        "ComplianceJson",
+        "SarifExport",
+        "CollectorContext",
+        "IComplianceCollector",
+        "CollectorRunner",
+        "LicenseFilePresenceCollector",
+        "AppStoreProfile",
+        "AppStoreControlDefinition",
+        "AppStoreControlCatalog",
+        "AppStoreAuditor",
+        "AppStoreReadiness",
+        "ApplePrivacyLabelDraft",
+        "GoogleDataSafetyDraft",
+        "DataCategoryDraft",
+        "GdprControlDefinition",
+        "GdprControlCatalog",
+        "GdprAuditor",
+        "FrameworkControlDefinition",
+        "Soc2ControlCatalog",
+        "Soc2Auditor",
+        "Iso27001ControlCatalog",
+        "Iso27001Auditor",
+        "HipaaControlCatalog",
+        "HipaaAuditor"
+      ],
+      "notes": "ComplianceJson.Serialize and Deserialize validate the run first and write enums as their names. SarifExport.ToSarif validates the run and writes a SARIF 2.1.0 log (one rule per distinct rule id, severities mapped to error/warning/note, file paths repo-relative, the driver version omitted when the run has none) for upload to code scanning; the run validation rejects a finding with no rule id ('A finding has no rule id.') and an undefined severity before the log is written, and SarifExport keeps an unreachable MapLevel guard that would otherwise refuse an undefined severity with InvalidOperationException rather than upload it as none. CollectorContext finds files under a checkout root; IComplianceCollector.Collect(CollectorContext) returns one ControlResult; CollectorRunner.Run(framework, toolVersion, context, collectors) runs the collectors in order into a validated ComplianceRun and records a throwing collector as a Fail control with a COLLECTOR-FAILED finding; LicenseFilePresenceCollector (AA-DOC-LICENSE) passes on a LICENSE, LICENSE.md or LICENSE.txt file at the repository root. FindFiles never walks .git, node_modules, bin or obj; FileExists ignores case and refuses a path that resolves outside the root; CollectorRunner.Run rejects a collector without a ControlId before running anything. ComplianceRun.Disclaimer is get-only and always returns DisclaimerText, so JSON cannot blank it; CountWithStatus tallies the controls; Validate rejects undefined enum values, null collections and null entries, null non-nullable string members, invalid findings and evidence items, a run with no framework or a finish before its start, and a control with no id, no status, a pass carrying findings or a human evidence checklist, or NeedsHumanEvidence with an empty checklist. Finding.Validate rejects a finding with no rule id, an undefined or unknown severity or a negative line; EvidenceItem.Validate rejects evidence with a negative line. AppStoreAuditor.Audit(context, toolVersion) scans the checkout once and returns an AppStoreReadiness with a ComplianceRun for the apple profile and one for the google profile (framework AppStores) plus ApplePrivacyLabelDraft and GoogleDataSafetyDraft; ToPasteText renders the two store forms. AppStoreControlCatalog lists every control id, title, store, requirement and remediation, mirrored by skills/compliance/app-stores/controls.yaml and SKILL.md; AppStoreAuditor.RequiredTargetApiLevel (36) is the Play target API level the Google profile enforces. A profile whose project file is absent reports every control NotApplicable; console-only items report NeedsHumanEvidence with a checklist. GdprAuditor.Audit(context, toolVersion) scans the checkout once and returns one validated ComplianceRun (framework Gdpr, id gdpr) with one ControlResult per control in GdprControlCatalog: the personal-data inventory (field, purpose, retention) and lawful basis, the five data-subject rights, retention and deletion jobs, log calls carrying raw personal data, third-party processor transfers, the 72-hour breach notification hook, privacy by default and the privacy notice, with findings at file and line and the catalog remediation; the Article 30 record (GDPR-ROPA), processor agreements (GDPR-PROCESSOR-DPA), DPIA (GDPR-DPIA), DPO appointment (GDPR-DPO) and notice wording (GDPR-PRIVACY-NOTICE) report NeedsHumanEvidence with a checklist. GdprAuditor.BreachNotificationDeadlineHours is 72. The log check matches logging markers embedded from Resources/logging-markers.json, not a list in C# code, and skills/compliance/gdpr/SKILL.md with controls.yaml document and mirror the catalog. Soc2Auditor.Audit(context, toolVersion), Iso27001Auditor.Audit(context, toolVersion) and HipaaAuditor.Audit(context, toolVersion) reuse the shared evidence collectors (hardcoded credentials, encryption at rest and in transit, access control, audit logging, retention and deletion, backups, dependency vulnerabilities against the embedded Resources/dependency-advisories.json data, incident-response documents and the data inventory) and return one validated ComplianceRun per framework (ids soc2, iso27001, hipaa) with one ControlResult per control in Soc2ControlCatalog, Iso27001ControlCatalog or HipaaControlCatalog; skills/compliance/shared/SKILL.md documents the shared checks and skills/compliance/<framework>/SKILL.md with controls.yaml mirrors each catalog, policies, training, risk analysis, change approval, physical security, supplier and business associate agreements, the Notice of Privacy Practices and accounting of disclosures stay NeedsHumanEvidence with a checklist, and the anointed-compliance CLI (dotnet/AnointedAutomation.Compliance.Cli) with --fail-on new against a baseline powers .github/workflows/compliance-audit.yml, which fails a pull request on a new Fail. Readiness only, not a certification."
+    },
+    {
       "id": "AnointedAutomation.Voice",
-      "version": "0.2.2",
+      "version": "0.2.3",
       "targetFramework": "net10.0",
       "description": "Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Voice",
@@ -427,11 +480,11 @@
         "VoiceRoom",
         "BoundedFrameQueue"
       ],
-      "notes": "Rooms are opaque host-supplied ids; user id only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client in dotnet/AnointedAutomation.Voice.LoadClient. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md."
+      "notes": "VoiceMetrics (counters only, no ids or audio) reports BytesOut (bytes written to client and control sockets, framing included), RoomsActive (rooms held now) and PlayersActive (connected members across all rooms now) next to the existing counters. Rooms are opaque host-supplied ids; user id only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client in dotnet/AnointedAutomation.Voice.LoadClient. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md."
     },
     {
       "id": "AnointedAutomation.Objects",
-      "version": "5.0.1",
+      "version": "5.1.0",
       "targetFramework": "net10.0",
       "description": "Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Objects",
@@ -501,7 +554,7 @@
     },
     {
       "id": "AnointedAutomation.Optimization",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "targetFramework": "net10.0",
       "description": "Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe JsonElement/BsonDocument field accessors.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Optimization",
@@ -529,7 +582,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.Mongo",
-      "version": "5.1.1",
+      "version": "5.2.0",
       "targetFramework": "net10.0",
       "description": "A MongoDB helper and generic repository base for .NET, with CRUD, paging, aggregation, index management, BSON class maps and casing conventions.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo",
@@ -561,6 +614,9 @@
         "BulkWriteSummary",
         "BulkWriteFailedException",
         "MongoDurabilityOptions",
+        "MongoBlockCompressor",
+        "MongoOncePerDatabase",
+        "MongoLeasedQueueBase<TJob, TStatus>",
         "MongoDurabilityPolicy",
         "MongoReadOptions",
         "MongoRepository<TDoc>",
@@ -569,7 +625,7 @@
         "HybridCasing",
         "BsonClassMapRegistrar"
       ],
-      "notes": "Call HybridCasing.Register once at startup, before any Mongo operation. MongoRepository<TDoc> is abstract (protected ctor taking IMongoHelper and a collection name). 2.0.0: MongoHelperConnector throws InvalidOperationException when the connection test fails; IMongoHelper adds GetDocumentIdsPageAsync(collection, skip, limit); GetPagedAsync rejects limit <= 0 and skip < 0. 2.1.0: DelegatingMongoHelper, an abstract IMongoHelper that forwards every member to protected abstract Current() (derive from it for routing helpers so new interface members need no code change). 2.2.0: IMongoHelper.GetAllDocumentsAsync and MongoRepository<TDoc>.GetAllAsync are [Obsolete] (warning, not error); page with GetDocumentIdsPageAsync / GetPagedAsync. 3.0.0 (major: IMongoHelper gained members; DelegatingMongoHelper subclasses need no change): BulkWriteAsync(collection, models, ordered=false) sends 1000 models per round trip and returns BulkWriteSummary; failed models raise BulkWriteFailedException (applied counts + each failure's index; unordered still runs every batch); bounded GetFilteredDocumentsAsync(collection, filter, sort, limit) and GetProjectedAsync(collection, filter, projection, sort, limit). 3.1.0 (additive, IMongoHelper unchanged; no options = 3.0.0 behavior): MongoDurabilityOptions (WriteConcern Default/W1/Majority, Journal bool?, Transactions Off/Auto/Required, ForCollections(names, MongoDurabilityPolicy.MoneyWrites)); separate MongoReadOptions(ReadPreference); MongoHelper and MongoHelperFactory constructor overloads take them; public MongoHelper.GetCollection<T> applies them; ValidateAsync runs hello and throws InvalidOperationException for Required or Majority on a standalone; RunInTransactionAsync honors the mode (Off and Auto-on-standalone: null session; transactions use the strictest configured policy's write concern, majority read concern for majority, primary reads; BuildTransactionOptions exposes them). 3.3.0 (additive; default interface bodies): GetPageAsync(collection, filter, sort, page, pageSize) and ids-only GetDocumentIdPageAsync(collection, page, pageSize) return AnointedAutomation.Objects.PaginatedResponse<T> (1-based page, totalItems, totalPages); GetPageAsync counts the filter exactly (concurrently with the page read), GetDocumentIdPageAsync uses EstimatedDocumentCountAsync so totalItems is a metadata estimate; shared MongoPaging (MaxPageSize 1000) throws ArgumentOutOfRangeException on page < 1, pageSize outside 1..1000, or overflow. 3.4.0 (additive; default interface bodies): CancellationToken overloads GetPageAsync(collection, filter, sort, page, pageSize, cancellationToken) and GetDocumentIdPageAsync(collection, page, pageSize, cancellationToken) (also on MongoPaging); a cancelled token throws OperationCanceledException before any read, and the token reaches the Find, CountDocumentsAsync and EstimatedDocumentCountAsync; an oversized page (skip past int.MaxValue, computed in long) throws ArgumentOutOfRangeException, never overflows. Breaking in 4.0.0: compiled with nullable reference types enabled; MongoHelper.database throws InvalidOperationException when read before it is set and rejects null, dbName is string?; GetByIdAsync, GetSingleAsync, FindOneAndUpdateAsync and FindOneAndDeleteAsync return Task<T?> (repositories Task<TDoc?>); sort arguments are SortDefinition<T>? (null keeps natural order); RunInTransactionAsync callbacks take IClientSessionHandle?; TestConnection returns List<string>?. See the package CHANGELOG.md. Breaking in 5.0.0: IMongoHelper, MongoHelper and DelegatingMongoHelper database and dbName are Database and DbName; requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage). Stored LogMessage names change with the members: Message, MessageSource, LocalOperationName and so on are stored PascalCase (and _id, messageType, timeStamp, callerLineNumber as before), with the driver defaults and with HybridElementNameConvention alike; BsonClassMapRegistrar.RegisterClassMaps() no longer registers a LogMessage class map. Documents stored under the old lowercase names are not read back by the new names: migrate them or read them with your own class map. 5.1.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling; MongoHelper runs them through its durability policy and topology check, DelegatingMongoHelper forwards them): FindOneAndUpdateAsync(collection, filter, update, FindOneAndUpdateOptions<T,T>, cancellationToken) and FindOneAndDeleteAsync(collection, filter, FindOneAndDeleteOptions<T,T>, cancellationToken) (sort, projection, ReturnDocument, upsert); CountUpToAsync(collection, filter, limit, cancellationToken); AggregateAsync with AggregateOptions; GetProjectedPagedAsync(collection, filter, projection, sort, skip, limit, cancellationToken); StreamAsync and StreamProjectedAsync returning IAsyncEnumerable over a server cursor (batchSize at least 1; also the public static MongoStreaming type over an IMongoCollection); typed EnsureIndexAsync(collection, CreateIndexModel<T>, cancellationToken) returning the index name, EnsureIndexesAsync and DropIndexAsync (a spec conflict throws IndexKeySpecsConflict, it is not swallowed); CancellationToken overloads of GetSingleAsync, GetFilteredDocumentsAsync, GetProjectedAsync, CountAsync, ExistsAsync, AggregateAsync, CreateDocumentAsync, UpdateDocumentAsync, UpdateManyAsync, UpsertAsync, ReplaceDocumentAsync, DeleteDocumentAsync and DeleteManyAsync (the token reaches the topology check and the driver call). See the package CHANGELOG.md."
+      "notes": "Call HybridCasing.Register once at startup, before any Mongo operation. MongoRepository<TDoc> is abstract (protected ctor taking IMongoHelper and a collection name). 2.0.0: MongoHelperConnector throws InvalidOperationException when the connection test fails; IMongoHelper adds GetDocumentIdsPageAsync(collection, skip, limit); GetPagedAsync rejects limit <= 0 and skip < 0. 2.1.0: DelegatingMongoHelper, an abstract IMongoHelper that forwards every member to protected abstract Current() (derive from it for routing helpers so new interface members need no code change). 2.2.0: IMongoHelper.GetAllDocumentsAsync and MongoRepository<TDoc>.GetAllAsync are [Obsolete] (warning, not error); page with GetDocumentIdsPageAsync / GetPagedAsync. 3.0.0 (major: IMongoHelper gained members; DelegatingMongoHelper subclasses need no change): BulkWriteAsync(collection, models, ordered=false) sends 1000 models per round trip and returns BulkWriteSummary; failed models raise BulkWriteFailedException (applied counts + each failure's index; unordered still runs every batch); bounded GetFilteredDocumentsAsync(collection, filter, sort, limit) and GetProjectedAsync(collection, filter, projection, sort, limit). 3.1.0 (additive, IMongoHelper unchanged; no options = 3.0.0 behavior): MongoDurabilityOptions (WriteConcern Default/W1/Majority, Journal bool?, Transactions Off/Auto/Required, ForCollections(names, MongoDurabilityPolicy.MoneyWrites)); separate MongoReadOptions(ReadPreference); MongoHelper and MongoHelperFactory constructor overloads take them; public MongoHelper.GetCollection<T> applies them; ValidateAsync runs hello and throws InvalidOperationException for Required or Majority on a standalone; RunInTransactionAsync honors the mode (Off and Auto-on-standalone: null session; transactions use the strictest configured policy's write concern, majority read concern for majority, primary reads; BuildTransactionOptions exposes them). 3.3.0 (additive; default interface bodies): GetPageAsync(collection, filter, sort, page, pageSize) and ids-only GetDocumentIdPageAsync(collection, page, pageSize) return AnointedAutomation.Objects.PaginatedResponse<T> (1-based page, totalItems, totalPages); GetPageAsync counts the filter exactly (concurrently with the page read), GetDocumentIdPageAsync uses EstimatedDocumentCountAsync so totalItems is a metadata estimate; shared MongoPaging (MaxPageSize 1000) throws ArgumentOutOfRangeException on page < 1, pageSize outside 1..1000, or overflow. 3.4.0 (additive; default interface bodies): CancellationToken overloads GetPageAsync(collection, filter, sort, page, pageSize, cancellationToken) and GetDocumentIdPageAsync(collection, page, pageSize, cancellationToken) (also on MongoPaging); a cancelled token throws OperationCanceledException before any read, and the token reaches the Find, CountDocumentsAsync and EstimatedDocumentCountAsync; an oversized page (skip past int.MaxValue, computed in long) throws ArgumentOutOfRangeException, never overflows. Breaking in 4.0.0: compiled with nullable reference types enabled; MongoHelper.database throws InvalidOperationException when read before it is set and rejects null, dbName is string?; GetByIdAsync, GetSingleAsync, FindOneAndUpdateAsync and FindOneAndDeleteAsync return Task<T?> (repositories Task<TDoc?>); sort arguments are SortDefinition<T>? (null keeps natural order); RunInTransactionAsync callbacks take IClientSessionHandle?; TestConnection returns List<string>?. See the package CHANGELOG.md. Breaking in 5.0.0: IMongoHelper, MongoHelper and DelegatingMongoHelper database and dbName are Database and DbName; requires AnointedAutomation.Logging 3.0.0 (PascalCase LogMessage). Stored LogMessage names change with the members: Message, MessageSource, LocalOperationName and so on are stored PascalCase (and _id, messageType, timeStamp, callerLineNumber as before), with the driver defaults and with HybridElementNameConvention alike; BsonClassMapRegistrar.RegisterClassMaps() no longer registers a LogMessage class map. Documents stored under the old lowercase names are not read back by the new names: migrate them or read them with your own class map. 5.1.0 (additive; default interface bodies, so other IMongoHelper implementations keep compiling; MongoHelper runs them through its durability policy and topology check, DelegatingMongoHelper forwards them): FindOneAndUpdateAsync(collection, filter, update, FindOneAndUpdateOptions<T,T>, cancellationToken) and FindOneAndDeleteAsync(collection, filter, FindOneAndDeleteOptions<T,T>, cancellationToken) (sort, projection, ReturnDocument, upsert); CountUpToAsync(collection, filter, limit, cancellationToken); AggregateAsync with AggregateOptions; GetProjectedPagedAsync(collection, filter, projection, sort, skip, limit, cancellationToken); StreamAsync and StreamProjectedAsync returning IAsyncEnumerable over a server cursor (batchSize at least 1; also the public static MongoStreaming type over an IMongoCollection); typed EnsureIndexAsync(collection, CreateIndexModel<T>, cancellationToken) returning the index name, EnsureIndexesAsync and DropIndexAsync (a spec conflict throws IndexKeySpecsConflict, it is not swallowed); CancellationToken overloads of GetSingleAsync, GetFilteredDocumentsAsync, GetProjectedAsync, CountAsync, ExistsAsync, AggregateAsync, CreateDocumentAsync, UpdateDocumentAsync, UpdateManyAsync, UpsertAsync, ReplaceDocumentAsync, DeleteDocumentAsync and DeleteManyAsync (the token reaches the topology check and the driver call). See the package CHANGELOG.md. 5.2.0 (additive; default interface bodies): TryInsertAsync(collection, document, MongoDurabilityPolicy, cancellationToken) inserts with a per-operation write concern and journal flag and returns false on a duplicate key; EnsureIndexRecreatingOnConflictAsync and EnsureIndexesRecreatingOnConflictAsync drop a same-named index with another spec (IndexOptionsConflict or IndexKeySpecsConflict) and recreate it; CreateCollectionAsync(collection, MongoBlockCompressor, cancellationToken) creates a missing collection with a WiredTiger block compressor (zstd, snappy or zlib); MongoOncePerDatabase runs setup work once per scope and database name; MongoLeasedQueueBase<TJob, TStatus> holds the claim, batch claim, lease and reclaim primitives of a leased work queue over IMongoHelper. UpdateDocumentAsync, UpdateManyAsync, UpsertAsync, FindOneAndUpdateAsync (with options), DeleteDocumentAsync and DeleteManyAsync also have overloads taking a MongoDurabilityPolicy before the cancellationToken, applied to that one operation on top of the collection write concern."
     },
     {
       "id": "AnointedAutomation.Repository.MySql",
@@ -602,7 +658,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",
@@ -866,7 +922,7 @@
     },
     {
       "id": "@anointedautomation/sso-vue",
-      "version": "0.1.3",
+      "version": "0.1.4",
       "runtime": "Vue 3 (browser)",
       "published": true,
       "description": "Vue 3 sign-in button and useAnointedSignIn composable that send the browser to the partner server's start route. No secrets client side.",
@@ -901,7 +957,7 @@
     },
     {
       "id": "@anointedautomation/sso-angular",
-      "version": "0.1.6",
+      "version": "0.1.7",
       "runtime": "Angular 17+ (browser)",
       "published": true,
       "description": "Angular standalone sign-in button, AnointedSignInService and provideAnointedSignIn() that send the browser to the partner server's start route. No secrets client side.",

@@ -113,12 +113,26 @@ namespace AnointedAutomation.Voice
         {
             lock (_lock)
             {
-                IVoiceConnection? current;
-                if (_members.TryGetValue(connection.UserId, out current) && object.ReferenceEquals(current, connection))
-                {
-                    RemoveLiveLocked(connection.UserId, now);
-                }
+                DetachCurrent(connection, now);
                 return _members.Count == 0;
+            }
+        }
+
+        /// <summary>
+        /// Removes the member only if it is still this exact connection (a replacement stays). Returns true when this call
+        /// removed it, so callers can count a live member out exactly once. Host state is kept, as in <see cref="Detach"/>.
+        /// </summary>
+        internal bool DetachCurrent(IVoiceConnection connection, long now)
+        {
+            lock (_lock)
+            {
+                IVoiceConnection? current;
+                if (!_members.TryGetValue(connection.UserId, out current) || !object.ReferenceEquals(current, connection))
+                {
+                    return false;
+                }
+                RemoveLiveLocked(connection.UserId, now);
+                return true;
             }
         }
 

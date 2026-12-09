@@ -50,8 +50,7 @@ Keys and sign-in are self-serve for Tech partners: create up to 3 keys on the [*
 for a key on the [**Sign in** tab](https://www.anointedautomation.net/partner?tab=signin). Every change is confirmed with a code we email you, and each new key or client
 secret is shown once.
 
-More: [Partner portal guide](./docs/PARTNER_PORTAL.md) (tracked links, ads library, earnings, statements,
-payouts) and the [Sign in with Anointed Automation guide](./docs/SIGN_IN_WITH_ANOINTED_AUTOMATION.md).
+More: the [Sign in with Anointed Automation guide](./docs/SIGN_IN_WITH_ANOINTED_AUTOMATION.md).
 
 ## Repository layout
 
@@ -94,6 +93,7 @@ Adding "Sign in with Anointed Automation" to your own site? Start with the
 | [AnointedAutomation.Objects.API](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Objects.API) | [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Objects.API.svg)](https://www.nuget.org/packages/AnointedAutomation.Objects.API) | ASP.NET Core helpers: a custom `IFormFile`, a JSON casing convention and GraphQL envelopes |
 | [AnointedAutomation.Logging](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Logging) | [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Logging.svg)](https://www.nuget.org/packages/AnointedAutomation.Logging) | Structured log messages and levels |
 | [AnointedAutomation.Memory](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Memory) | [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Memory.svg)](https://www.nuget.org/packages/AnointedAutomation.Memory) | Memory management helpers |
+| [AnointedAutomation.Compliance](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Compliance) | [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Compliance.svg)](https://www.nuget.org/packages/AnointedAutomation.Compliance) | Typed results for compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR) and app-store readiness audits (Apple App Store, Google Play) |
 | [AnointedAutomation.Voice](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice) | [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Voice.svg)](https://www.nuget.org/packages/AnointedAutomation.Voice) | TLS/TCP voice relay: token rooms, server-driven allowed sets, Opus forwarding |
 | [AnointedAutomation.APIMiddlewares](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.APIMiddlewares) | [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.APIMiddlewares.svg)](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares) | ASP.NET Core middleware: API key auth and an IP blacklist |
 | [AnointedAutomation.SSO](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO) | [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.SSO.svg)](https://www.nuget.org/packages/AnointedAutomation.SSO) | Sign in with Anointed Automation for ASP.NET Core: OIDC preset, back-channel logout, session status |

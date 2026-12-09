@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-An open source voice relay for games and chat apps: TLS over TCP (works where inbound UDP is not available, such as Railway), signed short-lived tokens, opaque rooms, server-driven "who may hear whom" sets, and Opus frame forwarding with bounded drop-oldest queues. The server never records, stores or logs audio; logs carry ids only.
+An open source voice relay for games and chat apps: TLS over TCP (works where inbound UDP is not available), signed short-lived tokens, opaque rooms, server-driven "who may hear whom" sets, and Opus frame forwarding with bounded drop-oldest queues. The server never records, stores or logs audio; logs carry ids only.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Voice.svg)](https://www.nuget.org/packages/AnointedAutomation.Voice)
 

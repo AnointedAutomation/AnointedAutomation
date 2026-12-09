@@ -11,7 +11,7 @@ namespace AnointedAutomation.Voice
 {
     /// <summary>
     /// The claims of a validated voice token. The user id comes ONLY from here (the server never trusts an id the client sends),
-    /// and the room id is the opaque room the host API granted (Perilous party, guild or proximity id, or an Anointed room slug).
+    /// and the room id is the opaque room the host API granted (a party, guild, proximity or room slug id).
     /// </summary>
     public sealed class VoiceToken
     {

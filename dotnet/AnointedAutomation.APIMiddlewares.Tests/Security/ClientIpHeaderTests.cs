@@ -25,7 +25,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     /// <summary>
-    /// The optional client IP header (for example X-Real-IP behind Railway): when set, every client IP read in the
+    /// The optional client IP header (for example X-Real-IP behind a host edge): when set, every client IP read in the
     /// package uses it, never X-Forwarded-For; when not set, nothing changes. Tests that set the process-wide
     /// setting live here and reset it, and every test class that reads the setting shares the Sequential collection.
     /// </summary>
@@ -263,6 +263,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Null(ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header));
         }
 
+        /// <summary>
+        /// One header value written many legal ways, with a port, with surrounding spaces, as an IPv4 address wrapped
+        /// in IPv6 form, inside square brackets, as plain IPv6, and with an interface scope suffix, always resolves
+        /// to the same address, both as text and as a parsed address. Every representation names the same visitor, so
+        /// if any variant produced a different value an attacker could step around an existing ban by reformatting
+        /// their address, and a scope suffix could silently break the match.
+        /// </summary>
         [Theory]
         [InlineData("71.236.11.10:443", "71.236.11.10")]
         [InlineData(" 71.236.11.10 ", "71.236.11.10")]
@@ -271,7 +278,7 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         [InlineData("2001:db8::1", "2001:db8::1")]
         [InlineData("[2001:db8::1]", "2001:db8::1")]
         [InlineData("[2001:db8::1]:443", "2001:db8::1")]
-        [InlineData("fe80::1%5", "fe80::1")]
+        [InlineData("2001:db8::1%5", "2001:db8::1")]
         public void Resolver_NormalizesIpv6MappedIpv4BracketsPortsAndScope(string sent, string expected)
         {
             DefaultHttpContext context = Make(Edge, sent, null);
@@ -356,10 +363,16 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal(expected, APIUtility.GetClientPublicIPAddress(context, Header));
         }
 
+        /// <summary>
+        /// When both the connection and the registered header claim a loopback address, the utility reports the
+        /// unknown-address placeholder rather than loopback. Loopback means "this machine", not a visitor, so treating
+        /// it as a client would let local traffic be counted and banned, cutting off the site's own health checks.
+        /// </summary>
         [Fact]
-        public void ApiUtility_LoopbackHeaderValueStillMapsToTheUnknownAddress()
+        public void ApiUtility_LoopbackAddressStillMapsToTheUnknownAddress()
         {
-            DefaultHttpContext context = Make(Edge, "::1", null);
+            // Both the header and the peer claim loopback; a non-public address is never the client.
+            DefaultHttpContext context = Make("127.0.0.1", "::1", null);
             Assert.Equal("198.51.100.255", APIUtility.GetClientPublicIPAddress(context, Header));
         }
 
@@ -370,18 +383,26 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             Assert.Equal("198.51.100.255", APIUtility.GetClientPublicIPAddress(context, Header));
         }
 
+        /// <summary>
+        /// With no header registered and a trusted proxy range configured, the visitor is taken from the forwarded-for
+        /// chain only past that trusted hop, all three public entry points agree on the same answer, an address that
+        /// arrives only as the peer is reported as itself, and an IPv4 address wrapped in IPv6 form is reduced to the
+        /// plain form of the same address. If the wrapping were not normalized the same visitor would appear under two
+        /// different keys, so bans and rate limits could be evaded simply by connecting over a different stack.
+        /// </summary>
         [Fact]
-        public void ApiUtility_DefaultBehaviorIsUnchangedWhenNothingIsSet()
+        public void ApiUtility_WithoutAHeader_UsesThePeerAndOnlyTrustedForwarding()
         {
             Assert.Null(ClientIpHeaderSetting.Current);
+            TrustedProxySetting.Configure(new string[] { "89.222.0.0/16" });
             DefaultHttpContext withForwarded = Make(Edge, Client, "198.51.100.77, " + Edge);
-            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(withForwarded));
-            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(withForwarded, null));
-            Assert.Equal("198.51.100.77, " + Edge, APIUtility.GetClientPublicIPAddress(NewActionContext(withForwarded)));
+            Assert.Equal("198.51.100.77", APIUtility.GetClientPublicIPAddress(withForwarded));
+            Assert.Equal("198.51.100.77", APIUtility.GetClientPublicIPAddress(withForwarded, null));
+            Assert.Equal("198.51.100.77", APIUtility.GetClientPublicIPAddress(NewActionContext(withForwarded)));
             DefaultHttpContext peerOnly = Make(Edge, Client, null);
             Assert.Equal(Edge, APIUtility.GetClientPublicIPAddress(peerOnly));
             DefaultHttpContext mapped = Make("::ffff:89.222.1.7", null, null);
-            Assert.Equal("::ffff:89.222.1.7", APIUtility.GetClientPublicIPAddress(mapped));
+            Assert.Equal(Edge, APIUtility.GetClientPublicIPAddress(mapped));
         }
 
         [Fact]

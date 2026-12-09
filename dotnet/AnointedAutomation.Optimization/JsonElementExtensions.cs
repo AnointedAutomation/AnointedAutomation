@@ -56,9 +56,9 @@ namespace AnointedAutomation.Optimization
         /// <summary>
         /// Like <see cref="GetStringOrNull"/> but ALSO coerces a JSON number to its invariant
         /// string form. Needed where an upstream API may send a field as either a quoted string
-        /// or a bare number and the value is used as an identifier/key (e.g. a Zendrop
-        /// order_number that feeds COGS externalId matching), so dropping the number would break
-        /// the match. Booleans and other kinds still yield null.
+        /// or a bare number and the value is used as an identifier/key (for example an order
+        /// number that feeds external id matching), so dropping the number would break the
+        /// match. Booleans and other kinds still yield null.
         /// </summary>
         public static string? GetStringOrNumberStringOrNull(this JsonElement element, string prop)
         {

@@ -81,14 +81,14 @@ Note the namespace: the code lives in `AnointedAutomation.APIMiddleware` (singul
 
 | Type | What it does |
 |---|---|
-| `IPBlacklist` | Static in memory blacklist: `AddBannedIP(string ip, string reason)` (permanent), `AddBannedIP(string ip, string reason, TimeSpan duration)` (expires; a repeat call only lengthens), `RemoveBannedIP(string ip)` (raises `IPUnbanned`), `Remove(string ip)` (immediate, no event), `ReplaceAll(IEnumerable<BannedIP>)` (atomic swap for a refresher that reloads the shared list; skips expired bans, raises no event), `RemoveExpired()`, `IsIPBlocked(string ipAddress)`, `GetBlockReason(string ipAddress)`, `ClearBlacklist()`, and the events `IPBanned` (`EventHandler<BannedIP>`) and `IPUnbanned` (`EventHandler<string>`). |
+| `IPBlacklist` | Static in memory blacklist: `AddBannedIP(string ip, string reason)` (permanent), `AddBannedIP(string ip, string reason, TimeSpan duration)` (expires; a repeat call only lengthens), `RemoveBannedIP(string ip)` (raises `IPUnbanned`), `Remove(string ip)` (immediate, no event), `ReplaceAll(IEnumerable<BannedIP>)` (atomic swap for a refresher that reloads the shared list; skips expired bans and entries for loopback, private, link-local or unknown addresses, raises no event), `RemoveExpired()`, `IsIPBlocked(string ipAddress)`, `GetBlockReason(string ipAddress)`, `ClearBlacklist()`, and the events `IPBanned` (`EventHandler<BannedIP>`) and `IPUnbanned` (`EventHandler<string>`). |
 | `BannedIP` | `_id`, `Ipv4`, `Ipv6`, `Reason`. Handy as a persistence shape for bans. |
 
 ### Utility (`AnointedAutomation.APIMiddleware.Utility`)
 
 | Type | What it does |
 |---|---|
-| `APIUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`, each also with a `clientIpHeader` argument. Uses the first `X-Forwarded-For` value, then `RemoteIpAddress`; when a client IP header is set (see [Client IP header](#client-ip-header-behind-a-host-edge)) it reads only that header. Returns `198.51.100.255` for `::1` or when no IP is available, and logs why. |
+| `APIUtility` | `GetClientPublicIPAddress(HttpContext)` and `GetClientPublicIPAddress(ActionExecutingContext)`, each also with a `clientIpHeader` argument. `X-Forwarded-For` is read only when the socket peer is a trusted proxy (see [Client IP header](#client-ip-header-behind-a-host-edge)), and then the right-most hop that is not a trusted proxy wins; a forwarded claim of a loopback, private or link-local address is ignored and the peer is used. When a client IP header is set it reads only that header. Loopback, private, link-local and unspecified addresses are never the client: they return `198.51.100.255`, are never banned, and are logged with the request path and the header values. |
 
 ## Using the `[APIKey]` filter
 
@@ -364,7 +364,7 @@ app.UseIpAllowlist(); // first in the pipeline
 | `Fastly` | https://api.fastly.com/public-ip-list |
 | `CloudFront` | https://ip-ranges.amazonaws.com/ip-ranges.json (service `CLOUDFRONT`) |
 
-  Evaluated and not shipped: Google Cloud (`cloud.json` lists every Google Cloud customer address, not just the CDN, so it is far too broad for an allowlist), Akamai, Vercel and Railway (no official public range list found). Add those through `Allowlist` yourself.
+  Evaluated and not shipped: Google Cloud (`cloud.json` lists every Google Cloud customer address, not just the CDN, so it is far too broad for an allowlist), Akamai and Vercel (no official public range list found). Add those through `Allowlist` yourself.
 - Scheduled refresh (`RefreshEnabled`, `RefreshInterval`, `RefreshTimeout`): the shipped list is the starting set; each interval the provider's published list is downloaded and swapped in only if the whole download parses. Any failure (network, HTTP status, malformed or empty list) is logged at Error with the exception and the last good list stays in use. It never empties the list and never allows everyone. The refresh covers both `Providers` and `ClientIp.TrustedProxyProviders`, so trusted proxy ranges do not go stale.
 - Client IP: `X-Forwarded-For` and `CF-Connecting-IP` are honored only when the direct peer is in `ClientIp.TrustedProxies` or one of the `ClientIp.TrustedProxyProviders` ranges. `X-Forwarded-For` is read from the right, skipping trusted hops, so a client cannot forge an earlier entry. With no trusted proxies configured the headers are never used. A request with no resolvable client address is blocked. `CF-Connecting-IP` (with `HonorCfConnectingIp`) is believed only when the direct peer is a Cloudflare edge address (the Cloudflare ranges, refreshed when the `Cloudflare` preset is in use), never from another trusted proxy, which would pass a client's forged header straight through.
 - Shared CDN ranges are shared: trusting a CDN preset such as `Fastly` or `CloudFront` as a proxy (or allowing it in `Providers`) means any customer of that CDN can put a service in front of your origin and supply whatever `X-Forwarded-For` it likes. Only trust a shared CDN's ranges when the origin also verifies the CDN is yours (an origin secret header, mutual TLS, or a private origin).
@@ -372,18 +372,22 @@ app.UseIpAllowlist(); // first in the pipeline
 
 ## Client IP header behind a host edge
 
-Some hosts (Railway, for example) put their own edge in front of your service, so the first `X-Forwarded-For` hop is the edge, not the visitor, and bans and records land on the wrong address. Those edges overwrite one header on every request with the real client address (`X-Real-IP` on Railway). Name it once and every client IP read in the package uses it:
+Some hosts put their own edge in front of your service, so the first `X-Forwarded-For` hop is the edge, not the visitor, and bans and records land on the wrong address. Those edges overwrite one header on every request with the real client address (`X-Real-IP`, for example). Name it once and every client IP read in the package uses it:
 
 ```csharp
 builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tracker, [APIKey], BotDefense, form guard, allowlist, country block
+builder.Services.AddTrustedProxies("10.0.0.0/8"); // read X-Forwarded-For only from these proxies
 ```
 
 - It is opt-in. Without it nothing changes.
+- Without either call, `X-Forwarded-For` is ignored: the socket peer is the client.
 - When set, `X-Forwarded-For` and `CF-Connecting-IP` are never used for identity, and `ClientIp.TrustedProxies` is not consulted.
 - The value is normalized: `::ffff:1.2.3.4` becomes `1.2.3.4`, brackets, ports and IPv6 scope ids are stripped.
 - A missing or malformed header (or a list of addresses) logs a Warning, at most once per 5 minutes with the count held back, and the socket peer is used.
 - Only set it when every request reaches the service through that edge: the header is believed as sent, so a client that reaches the service directly could forge it.
 - `ClientIp.ClientIpHeader` (`ClientIpOptions`, available on `BotDefense`, `FormBotGuard`, `IpAllowlist` and `CountryBlock`) sets it for one section and overrides the process-wide value there. For the blacklist, the tracker and bot defense to agree, set it once with `AddClientIpHeader` (or `ClientIpHeaderSetting.Configure`) and leave the sections alone.
+- Trusted proxies may also be registered the ASP.NET way, with `ForwardedHeadersOptions.KnownProxies` / `KnownIPNetworks` (`KnownNetworks` before .NET 10). Those count only when `AddTrustedProxies` was not called, and the framework's built-in loopback defaults never count, so an app that names no proxy still ignores `X-Forwarded-For`.
+- A forwarding header that names a loopback, private, link-local or unspecified address is spoofed: it is never the client (the socket peer is), never banned, and is logged at Warning with the request path and the raw header value, at most once per 5 minutes. `IPBlacklist.ReplaceAll` drops such entries too, so a shared ban list cannot lock out localhost.
 
 ```json
 "BotDefense": { "ClientIp": { "ClientIpHeader": "X-Real-IP" } }
@@ -391,7 +395,7 @@ builder.Services.AddClientIpHeader("X-Real-IP"); // process-wide: blacklist, tra
 
 ## Notes
 
-- The client IP comes from `X-Forwarded-For` when present (unless a client IP header is set, see above). Only trust it behind a reverse proxy that sets it.
+- The client IP comes from `X-Forwarded-For` only when the socket peer is a trusted proxy (`AddTrustedProxies`, or `ForwardedHeadersOptions.KnownProxies` / `KnownIPNetworks`); otherwise the socket peer is the client. A client IP header set with `AddClientIpHeader` replaces both.
 - All state (blacklist, attempt counts, logs) is static and per process.
 
 ## Country blocking (`CountryBlockMiddleware`)

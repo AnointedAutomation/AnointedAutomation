@@ -69,6 +69,7 @@ jobs:
             ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="AnointedAutomation.Enums"
             ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="AnointedAutomation.Logging"
             ["AnointedAutomation.Memory/AnointedAutomation.Memory.csproj"]="AnointedAutomation.Memory"
+            ["AnointedAutomation.Compliance/AnointedAutomation.Compliance.csproj"]="AnointedAutomation.Compliance"
             ["AnointedAutomation.Voice/AnointedAutomation.Voice.csproj"]="AnointedAutomation.Voice"
             ["AnointedAutomation.APIMiddlewares/AnointedAutomation.APIMiddlewares.csproj"]="AnointedAutomation.APIMiddlewares"
             ["AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"]="AnointedAutomation.Repository.Mongo"

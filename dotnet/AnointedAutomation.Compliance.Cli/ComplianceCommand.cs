@@ -1,0 +1,232 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.Compliance;
+
+namespace AnointedAutomation.Compliance.Cli
+{
+    /// <summary>
+    /// When the command exits non-zero.
+    /// </summary>
+    internal enum FailOn
+    {
+        /// <summary>
+        /// Never fail; write the report only.
+        /// </summary>
+        None = 0,
+
+        /// <summary>
+        /// Fail when any control fails.
+        /// </summary>
+        Any = 1,
+
+        /// <summary>
+        /// Fail when a control fails that did not fail in the baseline.
+        /// </summary>
+        New = 2
+    }
+
+    /// <summary>
+    /// One parsed <c>anointed-compliance run</c> invocation.
+    /// </summary>
+    internal sealed class ComplianceCommand
+    {
+        /// <summary>
+        /// The framework to audit.
+        /// </summary>
+        public ComplianceFramework Framework { get; private set; }
+
+        /// <summary>
+        /// The checkout to audit.
+        /// </summary>
+        public string Path { get; private set; } = ".";
+
+        /// <summary>
+        /// Where to write the run JSON, or null.
+        /// </summary>
+        public string? JsonPath { get; private set; }
+
+        /// <summary>
+        /// Where to write the SARIF log, or null.
+        /// </summary>
+        public string? SarifPath { get; private set; }
+
+        /// <summary>
+        /// The baseline to compare against, or null.
+        /// </summary>
+        public string? BaselinePath { get; private set; }
+
+        /// <summary>
+        /// Whether to rewrite the baseline with the current run.
+        /// </summary>
+        public bool UpdateBaseline { get; private set; }
+
+        /// <summary>
+        /// When to exit non-zero.
+        /// </summary>
+        public FailOn FailOn { get; private set; } = FailOn.New;
+
+        /// <summary>
+        /// Parses the arguments after the program name.
+        /// </summary>
+        /// <param name="args">The command-line arguments.</param>
+        /// <param name="command">The parsed command, or null on a usage error.</param>
+        /// <param name="error">The usage error, or null on success.</param>
+        /// <returns>True when the arguments are a valid run command.</returns>
+        public static bool TryParse(string[] args, out ComplianceCommand? command, out string? error)
+        {
+            command = null;
+            error = null;
+            if (args == null || args.Length == 0)
+            {
+                error = "No command was given.";
+                return false;
+            }
+
+            if (!string.Equals(args[0], "run", StringComparison.OrdinalIgnoreCase))
+            {
+                error = "Unknown command '" + args[0] + "'. The only command is 'run'.";
+                return false;
+            }
+
+            ComplianceCommand parsed = new ComplianceCommand();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 1; i < args.Length; i++)
+            {
+                string argument = args[i];
+                if (string.Equals(argument, "--update-baseline", StringComparison.Ordinal))
+                {
+                    parsed.UpdateBaseline = true;
+                    continue;
+                }
+
+                if (i + 1 >= args.Length)
+                {
+                    error = "The option '" + argument + "' needs a value.";
+                    return false;
+                }
+
+                string value = args[++i];
+                if (!seen.Add(argument))
+                {
+                    error = "The option '" + argument + "' was given twice.";
+                    return false;
+                }
+
+                switch (argument)
+                {
+                    case "--framework":
+                        if (!TryParseFramework(value, out ComplianceFramework framework))
+                        {
+                            error = "The framework '" + value + "' is not soc2, iso27001, hipaa or gdpr.";
+                            return false;
+                        }
+
+                        parsed.Framework = framework;
+                        break;
+                    case "--path":
+                        parsed.Path = value;
+                        break;
+                    case "--json":
+                        parsed.JsonPath = value;
+                        break;
+                    case "--sarif":
+                        parsed.SarifPath = value;
+                        break;
+                    case "--baseline":
+                        parsed.BaselinePath = value;
+                        break;
+                    case "--fail-on":
+                        if (!TryParseFailOn(value, out FailOn failOn))
+                        {
+                            error = "The value '" + value + "' for --fail-on is not new, any or none.";
+                            return false;
+                        }
+
+                        parsed.FailOn = failOn;
+                        break;
+                    default:
+                        error = "Unknown option '" + argument + "'.";
+                        return false;
+                }
+            }
+
+            if (parsed.Framework == ComplianceFramework.Unknown)
+            {
+                error = "The --framework option is required (soc2, iso27001, hipaa or gdpr).";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(parsed.Path))
+            {
+                error = "The --path option needs a directory.";
+                return false;
+            }
+
+            if (parsed.UpdateBaseline && parsed.BaselinePath == null)
+            {
+                error = "--update-baseline needs --baseline, so the file to write is known.";
+                return false;
+            }
+
+            command = parsed;
+            return true;
+        }
+
+        /// <summary>
+        /// Parses a framework name.
+        /// </summary>
+        /// <param name="value">The name.</param>
+        /// <param name="framework">The framework.</param>
+        /// <returns>True when the name is known.</returns>
+        private static bool TryParseFramework(string value, out ComplianceFramework framework)
+        {
+            switch (value.ToLowerInvariant())
+            {
+                case "soc2":
+                case "soc-2":
+                    framework = ComplianceFramework.Soc2;
+                    return true;
+                case "iso27001":
+                case "iso-27001":
+                    framework = ComplianceFramework.Iso27001;
+                    return true;
+                case "hipaa":
+                    framework = ComplianceFramework.Hipaa;
+                    return true;
+                case "gdpr":
+                    framework = ComplianceFramework.Gdpr;
+                    return true;
+                default:
+                    framework = ComplianceFramework.Unknown;
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Parses a fail-on value.
+        /// </summary>
+        /// <param name="value">The value.</param>
+        /// <param name="failOn">The mode.</param>
+        /// <returns>True when the value is known.</returns>
+        private static bool TryParseFailOn(string value, out FailOn failOn)
+        {
+            switch (value.ToLowerInvariant())
+            {
+                case "none":
+                    failOn = FailOn.None;
+                    return true;
+                case "any":
+                    failOn = FailOn.Any;
+                    return true;
+                case "new":
+                    failOn = FailOn.New;
+                    return true;
+                default:
+                    failOn = FailOn.New;
+                    return false;
+            }
+        }
+    }
+}

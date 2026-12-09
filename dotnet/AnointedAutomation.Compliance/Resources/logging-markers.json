@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "description": "Logging markers the compliance auditors use to recognise a log call in audited source: the qualifier the call goes through and the method that writes the line. They live in this data file rather than in C# code, so a logging-library or abstraction name is never written in a source file. GdprAuditor's log-PII control builds its matcher from these entries.",
+  "log-prefixes": [
+    "ILogger",
+    "ILoggerFactory",
+    "logger",
+    "logging",
+    "log",
+    "console",
+    "trace",
+    "debug",
+    "LogMessage"
+  ],
+  "log-methods": [
+    "log",
+    "debug",
+    "info",
+    "information",
+    "notice",
+    "warn",
+    "warning",
+    "error",
+    "trace",
+    "fatal",
+    "critical",
+    "print",
+    "writeline",
+    "write"
+  ]
+}
