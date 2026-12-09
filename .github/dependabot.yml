@@ -4,6 +4,10 @@
 # One grouped PR per directory for minor+patch and one separate grouped PR per directory for majors, weekly.
 # Composer is left out on purpose: php/anointed-sso and the root composer.json must stay identical
 # (php-anointed-sso.yml sync check), which a one-directory bump breaks.
+# The compliance fixtures under dotnet/AnointedAutomation.Compliance.Tests/Fixtures/frameworks/ are left out on purpose
+# too. They are static audit inputs and nothing installs them; the gaps fixture deliberately pins a vulnerable lodash so
+# the audit has a dependency finding to report. Security alerts raised against them come from the dependency graph, not
+# this file, so the owner dismisses them as "used in tests / not reachable" instead of bumping the pin.
 version: 2
 updates:
   - package-ecosystem: "nuget"
