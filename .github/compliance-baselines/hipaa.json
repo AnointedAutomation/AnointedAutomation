@@ -1,0 +1,10 @@
+{
+  "framework": "hipaa",
+  "toolVersion": "1.0.0",
+  "generatedAt": "2026-12-09T00:06:07.0727476+00:00",
+  "failingControls": [
+    "HIPAA-164.312(e)(1)-ENCRYPTION-IN-TRANSIT",
+    "HIPAA-PHI-DATA-INVENTORY",
+    "HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION"
+  ]
+}

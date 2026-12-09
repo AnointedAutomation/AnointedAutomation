@@ -1,0 +1,125 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Machine-readable catalog of the ISO/IEC 27001 readiness skill. Every id and title must match
+# AnointedAutomation.Compliance.Iso27001ControlCatalog; FrameworkDocumentationTests fails when they drift.
+
+version: 1
+skill: compliance/iso27001
+framework: Iso27001
+disclaimer: >-
+  This is an automated readiness check, not a certification. Passing it does not make an
+  organisation ISO/IEC 27001 certified, and certification needs an accredited certification body.
+  Policies, training, physical security, supplier agreements and management review can only be
+  supplied by a person.
+
+sources:
+  - ISO/IEC 27001:2022 Annex A controls 5.1, 5.15, 5.17, 5.19, 5.24 to 5.27, 5.34, 6.3, 7.4, 8.8, 8.10, 8.13, 8.15, 8.16 and 8.24
+  - ISO/IEC 27002:2022 implementation guidance for the same controls
+
+shared-evidence: skills/compliance/shared/SKILL.md
+
+controls:
+  - id: ISO27001-A.5.15-ACCESS-CONTROL
+    title: Access to information and systems follows the access control policy
+    requirement: Annex A 5.15 access control
+    check: Find an endpoint or route and require an authentication or authorization marker in the checkout.
+    remediation: Authenticate every endpoint and authorize each action against a role or policy.
+    human-evidence: false
+
+  - id: ISO27001-A.5.17-AUTHENTICATION
+    title: Authentication information is protected from disclosure
+    requirement: Annex A 5.17 authentication information
+    check: Match credential-shaped assignments in source and configuration and ignore placeholders and environment references.
+    remediation: Move every credential to a secret store or an environment variable and rotate the exposed value.
+    human-evidence: false
+
+  - id: ISO27001-A.8.24-ENCRYPTION-AT-REST
+    title: Cryptography protects data at rest
+    requirement: Annex A 8.24 use of cryptography
+    check: Find an encryption-at-rest marker, or fail when a data store is configured without one; not applicable without a data store.
+    remediation: Encrypt every data store and bucket at rest and keep the key material outside the repository.
+    human-evidence: false
+
+  - id: ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT
+    title: Cryptography protects data in transit
+    requirement: Annex A 8.24 use of cryptography
+    check: Report plaintext http endpoints and require TLS evidence; not applicable without a network call.
+    remediation: Require HTTPS for every endpoint and redirect or refuse plaintext connections.
+    human-evidence: false
+
+  - id: ISO27001-A.8.15-LOGGING
+    title: Event logs record activities, exceptions and security events
+    requirement: Annex A 8.15 logging
+    check: Find a source file that mentions audit and writes it through a log, record or insert call.
+    remediation: Write authentication, authorization and change events to an audit log with the actor and the time.
+    human-evidence: false
+
+  - id: ISO27001-A.8.16-MONITORING
+    title: Systems are monitored and monitored activity is reviewed
+    requirement: Annex A 8.16 monitoring activities
+    check: Record any monitoring configuration in the checkout and ask a person for the alert route and the review record.
+    remediation: Attach the monitoring and alerting configuration, the alert route and the review record.
+    human-evidence: true
+
+  - id: ISO27001-A.8.13-BACKUP
+    title: Backups are maintained and tested
+    requirement: Annex A 8.13 information backup
+    check: Pass on a backup mechanism, and otherwise ask a person for the policy, the retention and the restore test.
+    remediation: Configure scheduled backups and record a successful restore test.
+    human-evidence: false
+
+  - id: ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES
+    title: Technical vulnerabilities in dependencies are identified and managed
+    requirement: Annex A 8.8 management of technical vulnerabilities
+    check: Compare package manifests with the embedded local advisory data and require a dependency scanner configuration.
+    remediation: Add a dependency scanner to CI and upgrade every package the local advisory data flags.
+    human-evidence: false
+
+  - id: ISO27001-A.8.10-INFORMATION-DELETION
+    title: Information is deleted when it is no longer required
+    requirement: Annex A 8.10 information deletion
+    check: Find a retention deletion and require a scheduled trigger; report Partial without a schedule.
+    remediation: Add a scheduled job that deletes or anonymises data once its retention period ends.
+    human-evidence: false
+
+  - id: ISO27001-A.5.34-PRIVACY
+    title: Personal data is identified and its protection is planned
+    requirement: Annex A 5.34 privacy and protection of personal identifiable information
+    check: Read data-inventory.yaml and require field, purpose and retention on every entry, or fail when personal data is handled with no inventory.
+    remediation: Add a data-inventory.yaml that names every personal data field with its purpose and retention period.
+    human-evidence: false
+
+  - id: ISO27001-A.5.24-INCIDENT-MANAGEMENT
+    title: Information security incidents are managed through documented procedures
+    requirement: Annex A 5.24 to 5.27 incident management
+    check: Report the incident procedure, the register and the post-incident review as human evidence.
+    remediation: Attach the incident management procedure, the escalation path and the post-incident review.
+    human-evidence: true
+
+  - id: ISO27001-A.5.1-POLICIES
+    title: The information security policy is defined, approved and communicated
+    requirement: Annex A 5.1 policies for information security
+    check: Record any policy document in the checkout and ask a person for the approval and acknowledgement records.
+    remediation: Attach the approved information security policy and the record that staff acknowledged it.
+    human-evidence: true
+
+  - id: ISO27001-A.6.3-TRAINING
+    title: Personnel receive security awareness and training
+    requirement: Annex A 6.3 information security awareness, education and training
+    check: Record any training material in the checkout and ask a person for the completion record.
+    remediation: Attach the security awareness training record for the current period.
+    human-evidence: true
+
+  - id: ISO27001-A.7.4-PHYSICAL-SECURITY
+    title: Physical security perimeters protect facilities and equipment
+    requirement: Annex A 7.4 physical security monitoring
+    check: Record any physical security document in the checkout and ask a person for the access and monitoring records.
+    remediation: Attach the physical security controls, the access records and the monitoring evidence.
+    human-evidence: true
+
+  - id: ISO27001-A.5.19-SUPPLIER-SECURITY
+    title: Supplier security is governed by agreements and monitoring
+    requirement: Annex A 5.19 to 5.22 supplier relationships
+    check: Record any supplier document in the checkout and ask a person for the agreements and review records.
+    remediation: Attach the supplier security agreements and the record that each supplier is reviewed.
+    human-evidence: true

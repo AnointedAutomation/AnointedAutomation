@@ -1,0 +1,56 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Machine-readable list of the shared evidence collectors every framework reuses.
+# The framework skills/compliance/<framework>/controls.yaml map these checks to their own control ids.
+
+version: 1
+skill: compliance/shared
+disclaimer: >-
+  This is an automated readiness check, not a certification. Passing it does not make an
+  organisation compliant, and certification needs an accredited auditor.
+
+checks:
+  - id: shared/secrets
+    title: No credential-shaped literal is hardcoded in source or configuration
+    code: SharedCredentialCollector
+    status: Pass or Fail
+  - id: shared/encryption-at-rest
+    title: A data store is encrypted at rest, or the checkout stores no data locally
+    code: SharedEncryptionAtRestCollector
+    status: Pass, Fail or NotApplicable
+  - id: shared/encryption-in-transit
+    title: No plaintext endpoint is used and TLS is enforced
+    code: SharedEncryptionInTransitCollector
+    status: Pass, Fail or NotApplicable
+  - id: shared/access-control
+    title: Endpoints are authenticated and authorized, or there are no endpoints
+    code: SharedAccessControlCollector
+    status: Pass, Fail or NotApplicable
+  - id: shared/audit-logging
+    title: Security-relevant events reach an audit trail
+    code: SharedAuditLoggingCollector
+    status: Pass or Fail
+  - id: shared/retention-and-deletion
+    title: A scheduled job deletes data when its retention period ends
+    code: SharedRetentionDeletionCollector
+    status: Pass, Partial or Fail
+  - id: shared/backups
+    title: A backup mechanism exists, or a person supplies the policy and restore test
+    code: SharedBackupCollector
+    status: Pass or NeedsHumanEvidence
+  - id: shared/dependency-cves
+    title: No dependency is below a locally known fixed version and a scanner is configured
+    code: SharedDependencyVulnerabilityCollector
+    status: Pass, Fail or NotApplicable
+  - id: shared/incident-response
+    title: A person supplies the incident plan, the incident log and the review
+    code: HumanEvidenceCollector
+    status: NeedsHumanEvidence
+  - id: shared/data-inventory
+    title: Every personal or confidential field is inventoried with a purpose and retention
+    code: SharedDataInventoryCollector
+    status: Pass, Fail or NotApplicable
+
+fresh-chat-fixtures:
+  gaps: dotnet/AnointedAutomation.Compliance.Tests/Fixtures/frameworks/gaps
+  clean: dotnet/AnointedAutomation.Compliance.Tests/Fixtures/frameworks/clean

@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "description": "Locally known vulnerable dependency ranges the shared dependency-CVE collector compares manifests against. The list is data, not a C# list, so it can be refreshed without a code change; the audit never calls a network service. Each entry applies to every version below 'below'.",
+  "advisories": [
+    {
+      "id": "CVE-2021-23337",
+      "package": "lodash",
+      "below": "4.17.21",
+      "severity": "High",
+      "summary": "Command injection through template, ensuring every version below 4.17.21 is upgraded."
+    },
+    {
+      "id": "CVE-2024-21907",
+      "package": "Newtonsoft.Json",
+      "below": "13.0.1",
+      "severity": "High",
+      "summary": "A crafted payload can cause a stack overflow through a deeply nested document in versions below 13.0.1."
+    },
+    {
+      "id": "CVE-2021-44228",
+      "package": "log4j-core",
+      "below": "2.17.1",
+      "severity": "Critical",
+      "summary": "Remote code execution through JNDI lookup in versions below 2.17.1."
+    },
+    {
+      "id": "CVE-2020-15257",
+      "package": "github.com/containerd/containerd",
+      "below": "1.4.3",
+      "severity": "High",
+      "summary": "A container can reach the host API through an abstract Unix socket in versions below 1.4.3."
+    }
+  ]
+}

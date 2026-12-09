@@ -1,0 +1,272 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+
+namespace AnointedAutomation.Compliance
+{
+    /// <summary>
+    /// One control in a SOC 2, ISO/IEC 27001 or HIPAA readiness catalog: what it checks, the criterion it maps to and
+    /// how to fix it.
+    /// </summary>
+    public sealed class FrameworkControlDefinition
+    {
+        /// <summary>
+        /// The stable id of the control, which is also the rule id of its findings.
+        /// </summary>
+        public string Id { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The human readable title of the control.
+        /// </summary>
+        public string Title { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The framework criterion or clause the control maps to.
+        /// </summary>
+        public string Requirement { get; set; } = string.Empty;
+
+        /// <summary>
+        /// What the owner must change when the control fails.
+        /// </summary>
+        public string Remediation { get; set; } = string.Empty;
+
+        /// <summary>
+        /// True when the control always reports <see cref="ControlStatus.NeedsHumanEvidence"/>, because no code can
+        /// prove a policy, a training record, a contract or physical security.
+        /// </summary>
+        public bool NeedsHumanEvidence { get; set; }
+    }
+
+    /// <summary>
+    /// The SOC 2 Trust Services Criteria controls the auditor can report, shared by the code, <c>controls.yaml</c> and
+    /// <c>SKILL.md</c>.
+    /// </summary>
+    public static class Soc2ControlCatalog
+    {
+        /// <summary>
+        /// Every SOC 2 control in catalog order: the automated checks first, then the human evidence documents.
+        /// </summary>
+        public static IReadOnlyList<FrameworkControlDefinition> All { get; } = Build();
+
+        /// <summary>
+        /// Finds a control by its id.
+        /// </summary>
+        /// <param name="controlId">The id to look for.</param>
+        /// <returns>The definition, or null when no control carries that id.</returns>
+        public static FrameworkControlDefinition? Find(string controlId)
+        {
+            return ControlCatalogLookup.Find(All, controlId);
+        }
+
+        /// <summary>
+        /// Builds the catalog.
+        /// </summary>
+        /// <returns>Every control definition.</returns>
+        private static List<FrameworkControlDefinition> Build()
+        {
+            return new List<FrameworkControlDefinition>
+            {
+                Control("SOC2-CC6-ACCESS-CONTROL", "Logical access to systems and data is authenticated and authorized", "TSC CC6.1 and CC6.2 logical and physical access controls", "Authenticate every endpoint and authorize each action against a role or policy."),
+                Control("SOC2-CC6-SECRETS", "Credentials are not hardcoded in source or configuration", "TSC CC6.1 protection of credentials", "Move every credential to a secret store or an environment variable and rotate the exposed value."),
+                Control("SOC2-CC6-ENCRYPTION-AT-REST", "Data at rest is encrypted", "TSC CC6.7 transmission, movement and removal of information", "Encrypt every data store and bucket at rest and keep the key material outside the repository."),
+                Control("SOC2-CC6-ENCRYPTION-IN-TRANSIT", "Data in transit is protected with TLS", "TSC CC6.7 transmission, movement and removal of information", "Require HTTPS for every endpoint and redirect or refuse plaintext connections."),
+                Control("SOC2-CC7-AUDIT-LOGGING", "Security-relevant events are recorded in an audit log", "TSC CC7.2 and CC7.3 monitoring and evaluation of security events", "Write authentication, authorization and change events to an audit log with the actor and the time."),
+                Control("SOC2-CC7-INCIDENT-RESPONSE", "Security incidents are detected, triaged and responded to under a documented program", "TSC CC7.3 to CC7.5 incident response", "Document the incident response plan, the escalation path and the post-incident review, and attach them as evidence.", true),
+                Control("SOC2-A1-BACKUPS", "Data is backed up and restores are tested", "TSC A1.2 and A1.3 availability", "Configure scheduled backups and record a successful restore test."),
+                Control("SOC2-C1-DATA-INVENTORY", "Confidential data is inventoried with a purpose and a retention period", "TSC C1.1 and P4.1 confidentiality and privacy", "Add a data-inventory.yaml that names every personal or confidential field with its purpose and retention period."),
+                Control("SOC2-P4-RETENTION", "Confidential data is deleted when its retention period ends", "TSC P4.2 and P4.3 retention and disposal", "Add a scheduled job that deletes or anonymises data once its retention period ends."),
+                Control("SOC2-CC7-DEPENDENCY-VULNERABILITIES", "Third-party dependencies are scanned for known vulnerabilities", "TSC CC7.1 detection of configuration and vulnerability issues", "Add a dependency scanner to CI and upgrade every package the local advisory data flags."),
+                Control("SOC2-CC8-CHANGE-MANAGEMENT", "Changes are authorized, tested and reviewed before release", "TSC CC8.1 change management", "Record the change approval, the automated test evidence and the reviewer for each release.", true),
+                Control("SOC2-CC3-RISK-ASSESSMENT", "Risks are identified and assessed on a schedule", "TSC CC3.1 and CC3.2 risk assessment", "Attach the current risk assessment and the schedule on which it is reviewed.", true),
+                Control("SOC2-CC1-POLICIES", "Security policies are documented, approved and communicated", "TSC CC1.1 to CC1.5 control environment", "Attach the approved security policies and the record that staff acknowledged them.", true),
+                Control("SOC2-CC2-TRAINING", "Personnel are trained on their security responsibilities", "TSC CC1.4 and CC2.2 competence and training", "Attach the security awareness training record for the current period.", true)
+            };
+        }
+
+        /// <summary>
+        /// Builds one control definition.
+        /// </summary>
+        /// <param name="id">The control id.</param>
+        /// <param name="title">The title.</param>
+        /// <param name="requirement">The criterion.</param>
+        /// <param name="remediation">How to fix a failure.</param>
+        /// <param name="needsHumanEvidence">Whether the control always needs a document or attestation.</param>
+        /// <returns>The definition.</returns>
+        private static FrameworkControlDefinition Control(string id, string title, string requirement, string remediation, bool needsHumanEvidence = false)
+        {
+            return new FrameworkControlDefinition
+            {
+                Id = id,
+                Title = title,
+                Requirement = requirement,
+                Remediation = remediation,
+                NeedsHumanEvidence = needsHumanEvidence
+            };
+        }
+    }
+
+    /// <summary>
+    /// The ISO/IEC 27001:2022 Annex A controls the auditor can report, shared by the code, <c>controls.yaml</c> and
+    /// <c>SKILL.md</c>.
+    /// </summary>
+    public static class Iso27001ControlCatalog
+    {
+        /// <summary>
+        /// Every ISO 27001 control in catalog order: the automated checks first, then the human evidence documents.
+        /// </summary>
+        public static IReadOnlyList<FrameworkControlDefinition> All { get; } = Build();
+
+        /// <summary>
+        /// Finds a control by its id.
+        /// </summary>
+        /// <param name="controlId">The id to look for.</param>
+        /// <returns>The definition, or null when no control carries that id.</returns>
+        public static FrameworkControlDefinition? Find(string controlId)
+        {
+            return ControlCatalogLookup.Find(All, controlId);
+        }
+
+        /// <summary>
+        /// Builds the catalog.
+        /// </summary>
+        /// <returns>Every control definition.</returns>
+        private static List<FrameworkControlDefinition> Build()
+        {
+            return new List<FrameworkControlDefinition>
+            {
+                Control("ISO27001-A.5.15-ACCESS-CONTROL", "Access to information and systems follows the access control policy", "Annex A 5.15 access control", "Authenticate every endpoint and authorize each action against a role or policy."),
+                Control("ISO27001-A.5.17-AUTHENTICATION", "Authentication information is protected from disclosure", "Annex A 5.17 authentication information", "Move every credential to a secret store or an environment variable and rotate the exposed value."),
+                Control("ISO27001-A.8.24-ENCRYPTION-AT-REST", "Cryptography protects data at rest", "Annex A 8.24 use of cryptography", "Encrypt every data store and bucket at rest and keep the key material outside the repository."),
+                Control("ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT", "Cryptography protects data in transit", "Annex A 8.24 use of cryptography", "Require HTTPS for every endpoint and redirect or refuse plaintext connections."),
+                Control("ISO27001-A.8.15-LOGGING", "Event logs record activities, exceptions and security events", "Annex A 8.15 logging", "Write authentication, authorization and change events to an audit log with the actor and the time."),
+                Control("ISO27001-A.8.16-MONITORING", "Systems are monitored and monitored activity is reviewed", "Annex A 8.16 monitoring activities", "Attach the monitoring and alerting configuration, the alert route and the review record.", true),
+                Control("ISO27001-A.8.13-BACKUP", "Backups are maintained and tested", "Annex A 8.13 information backup", "Configure scheduled backups and record a successful restore test."),
+                Control("ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES", "Technical vulnerabilities in dependencies are identified and managed", "Annex A 8.8 management of technical vulnerabilities", "Add a dependency scanner to CI and upgrade every package the local advisory data flags."),
+                Control("ISO27001-A.8.10-INFORMATION-DELETION", "Information is deleted when it is no longer required", "Annex A 8.10 information deletion", "Add a scheduled job that deletes or anonymises data once its retention period ends."),
+                Control("ISO27001-A.5.34-PRIVACY", "Personal data is identified and its protection is planned", "Annex A 5.34 privacy and protection of personal identifiable information", "Add a data-inventory.yaml that names every personal data field with its purpose and retention period."),
+                Control("ISO27001-A.5.24-INCIDENT-MANAGEMENT", "Information security incidents are managed through documented procedures", "Annex A 5.24 to 5.27 incident management", "Attach the incident management procedure, the escalation path and the post-incident review.", true),
+                Control("ISO27001-A.5.1-POLICIES", "The information security policy is defined, approved and communicated", "Annex A 5.1 policies for information security", "Attach the approved information security policy and the record that staff acknowledged it.", true),
+                Control("ISO27001-A.6.3-TRAINING", "Personnel receive security awareness and training", "Annex A 6.3 information security awareness, education and training", "Attach the security awareness training record for the current period.", true),
+                Control("ISO27001-A.7.4-PHYSICAL-SECURITY", "Physical security perimeters protect facilities and equipment", "Annex A 7.4 physical security monitoring", "Attach the physical security controls, the access records and the monitoring evidence.", true),
+                Control("ISO27001-A.5.19-SUPPLIER-SECURITY", "Supplier security is governed by agreements and monitoring", "Annex A 5.19 to 5.22 supplier relationships", "Attach the supplier security agreements and the record that each supplier is reviewed.", true)
+            };
+        }
+
+        /// <summary>
+        /// Builds one control definition.
+        /// </summary>
+        /// <param name="id">The control id.</param>
+        /// <param name="title">The title.</param>
+        /// <param name="requirement">The clause.</param>
+        /// <param name="remediation">How to fix a failure.</param>
+        /// <param name="needsHumanEvidence">Whether the control always needs a document or attestation.</param>
+        /// <returns>The definition.</returns>
+        private static FrameworkControlDefinition Control(string id, string title, string requirement, string remediation, bool needsHumanEvidence = false)
+        {
+            return new FrameworkControlDefinition
+            {
+                Id = id,
+                Title = title,
+                Requirement = requirement,
+                Remediation = remediation,
+                NeedsHumanEvidence = needsHumanEvidence
+            };
+        }
+    }
+
+    /// <summary>
+    /// The HIPAA Security and Privacy Rule controls the auditor can report, shared by the code, <c>controls.yaml</c>
+    /// and <c>SKILL.md</c>.
+    /// </summary>
+    public static class HipaaControlCatalog
+    {
+        /// <summary>
+        /// Every HIPAA control in catalog order: the automated checks first, then the human evidence documents.
+        /// </summary>
+        public static IReadOnlyList<FrameworkControlDefinition> All { get; } = Build();
+
+        /// <summary>
+        /// Finds a control by its id.
+        /// </summary>
+        /// <param name="controlId">The id to look for.</param>
+        /// <returns>The definition, or null when no control carries that id.</returns>
+        public static FrameworkControlDefinition? Find(string controlId)
+        {
+            return ControlCatalogLookup.Find(All, controlId);
+        }
+
+        /// <summary>
+        /// Builds the catalog.
+        /// </summary>
+        /// <returns>Every control definition.</returns>
+        private static List<FrameworkControlDefinition> Build()
+        {
+            return new List<FrameworkControlDefinition>
+            {
+                Control("HIPAA-164.312(a)(1)-ACCESS-CONTROL", "Electronic PHI access is limited to authorized users", "45 CFR 164.312(a)(1) access control", "Authenticate every endpoint that reaches PHI and authorize each action against a role or policy."),
+                Control("HIPAA-164.312(a)(2)(iv)-ENCRYPTION-AT-REST", "Electronic PHI at rest is encrypted", "45 CFR 164.312(a)(2)(iv) encryption and decryption (addressable)", "Encrypt every data store and bucket that holds PHI at rest and keep the key material outside the repository."),
+                Control("HIPAA-164.312(e)(1)-ENCRYPTION-IN-TRANSIT", "Electronic PHI in transit is protected with encryption", "45 CFR 164.312(e)(1) and (e)(2)(ii) transmission security", "Require HTTPS for every endpoint and redirect or refuse plaintext connections."),
+                Control("HIPAA-164.312(b)-AUDIT-CONTROLS", "Audit controls record access to electronic PHI", "45 CFR 164.312(b) audit controls", "Write PHI access and change events to an audit log with the actor and the time."),
+                Control("HIPAA-164.308(a)(7)-BACKUP", "Data backup, disaster recovery and emergency mode plans exist", "45 CFR 164.308(a)(7) contingency plan", "Configure scheduled backups and record a successful restore test."),
+                Control("HIPAA-164.308(a)(1)(ii)(A)-RISK-ANALYSIS", "A risk analysis of PHI risks is performed and maintained", "45 CFR 164.308(a)(1)(ii)(A) risk analysis", "Attach the current risk analysis and the schedule on which it is reviewed.", true),
+                Control("HIPAA-164.308(a)(6)-INCIDENT-PROCEDURES", "Security incident procedures are documented and followed", "45 CFR 164.308(a)(6) security incident procedures", "Attach the incident response procedure, the breach notification path and the post-incident review.", true),
+                Control("HIPAA-164.308(a)(5)-TRAINING", "Workforce security awareness and training is provided", "45 CFR 164.308(a)(5) security awareness and training", "Attach the security awareness training record for the current period.", true),
+                Control("HIPAA-164.310-PHYSICAL-SAFEGUARDS", "Physical safeguards protect PHI systems and media", "45 CFR 164.310 physical safeguards", "Attach the facility access controls, the workstation policy and the device and media records.", true),
+                Control("HIPAA-164.316-POLICIES", "Security policies and procedures are documented and retained", "45 CFR 164.316 policies and documentation", "Attach the security policies, their approval record and the retention period.", true),
+                Control("HIPAA-164.530(b)-PRIVACY-NOTICE", "A Notice of Privacy Practices is published and provided", "45 CFR 164.520 notice of privacy practices", "Attach the current Notice of Privacy Practices and the record that it is provided to patients.", true),
+                Control("HIPAA-164.528-ACCOUNTING-OF-DISCLOSURES", "Disclosures of PHI are tracked for accounting", "45 CFR 164.528 accounting of disclosures", "Attach the disclosure log, or the record that no disclosures requiring an accounting occurred.", true),
+                Control("HIPAA-164.308(b)-BUSINESS-ASSOCIATE-AGREEMENTS", "Business associate agreements cover every PHI processor", "45 CFR 164.308(b) and 164.314(a) business associate contracts", "Attach a signed business associate agreement for every processor that touches PHI.", true),
+                Control("HIPAA-PHI-DATA-INVENTORY", "PHI is inventoried with a purpose and a retention period", "45 CFR 164.308(a)(1)(ii)(A) and 164.316 risk analysis and documentation", "Add a data-inventory.yaml that names every PHI field with its purpose and retention period."),
+                Control("HIPAA-164.530(j)-RETENTION", "PHI and compliance documentation are retained and deleted on schedule", "45 CFR 164.530(j) and 164.316(b)(2) retention", "Add a scheduled job that deletes or anonymises PHI once its retention period ends."),
+                Control("HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION", "Protection from malicious software includes dependency vulnerability scanning", "45 CFR 164.308(a)(5)(ii)(B) protection from malicious software", "Add a dependency scanner to CI and upgrade every package the local advisory data flags.")
+            };
+        }
+
+        /// <summary>
+        /// Builds one control definition.
+        /// </summary>
+        /// <param name="id">The control id.</param>
+        /// <param name="title">The title.</param>
+        /// <param name="requirement">The rule.</param>
+        /// <param name="remediation">How to fix a failure.</param>
+        /// <param name="needsHumanEvidence">Whether the control always needs a document or attestation.</param>
+        /// <returns>The definition.</returns>
+        private static FrameworkControlDefinition Control(string id, string title, string requirement, string remediation, bool needsHumanEvidence = false)
+        {
+            return new FrameworkControlDefinition
+            {
+                Id = id,
+                Title = title,
+                Requirement = requirement,
+                Remediation = remediation,
+                NeedsHumanEvidence = needsHumanEvidence
+            };
+        }
+    }
+
+    /// <summary>
+    /// Looks a control up in a catalog by id.
+    /// </summary>
+    internal static class ControlCatalogLookup
+    {
+        /// <summary>
+        /// Finds a control by its id.
+        /// </summary>
+        /// <param name="catalog">The catalog to search.</param>
+        /// <param name="controlId">The id to look for.</param>
+        /// <returns>The definition, or null when no control carries that id.</returns>
+        public static FrameworkControlDefinition? Find(IReadOnlyList<FrameworkControlDefinition> catalog, string controlId)
+        {
+            foreach (FrameworkControlDefinition definition in catalog)
+            {
+                if (string.Equals(definition.Id, controlId, StringComparison.Ordinal))
+                {
+                    return definition;
+                }
+            }
+
+            return null;
+        }
+    }
+}

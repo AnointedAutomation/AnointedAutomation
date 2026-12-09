@@ -1,0 +1,11 @@
+{
+  "framework": "iso27001",
+  "toolVersion": "1.0.0",
+  "generatedAt": "2026-12-09T00:06:05.2154054+00:00",
+  "failingControls": [
+    "ISO27001-A.5.17-AUTHENTICATION",
+    "ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT",
+    "ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES",
+    "ISO27001-A.5.34-PRIVACY"
+  ]
+}

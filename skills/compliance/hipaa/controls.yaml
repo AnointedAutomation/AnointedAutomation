@@ -1,0 +1,133 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Machine-readable catalog of the HIPAA readiness skill. Every id and title must match
+# AnointedAutomation.Compliance.HipaaControlCatalog; FrameworkDocumentationTests fails when they drift.
+
+version: 1
+skill: compliance/hipaa
+framework: Hipaa
+disclaimer: >-
+  This is an automated readiness check, not a certification. Passing it does not make an
+  organisation HIPAA compliant, and compliance is judged by HHS and the covered entity's risk
+  analysis; no tool can make an organisation accredited. Policies, training, physical safeguards, risk analysis, business associate
+  agreements, the Notice of Privacy Practices and accounting of disclosures can only be supplied
+  by a person.
+
+sources:
+  - HIPAA Security Rule, 45 CFR Part 164 Subpart C (164.308, 164.310, 164.312, 164.314, 164.316)
+  - HIPAA Privacy Rule, 45 CFR Part 164 Subpart E (164.520, 164.528, 164.530)
+
+shared-evidence: skills/compliance/shared/SKILL.md
+
+controls:
+  - id: HIPAA-164.312(a)(1)-ACCESS-CONTROL
+    title: Electronic PHI access is limited to authorized users
+    requirement: 45 CFR 164.312(a)(1) access control
+    check: Find an endpoint or route and require an authentication or authorization marker in the checkout.
+    remediation: Authenticate every endpoint that reaches PHI and authorize each action against a role or policy.
+    human-evidence: false
+
+  - id: HIPAA-164.312(a)(2)(iv)-ENCRYPTION-AT-REST
+    title: Electronic PHI at rest is encrypted
+    requirement: 45 CFR 164.312(a)(2)(iv) encryption and decryption (addressable)
+    check: Find an encryption-at-rest marker, or fail when a data store is configured without one; not applicable without a data store.
+    remediation: Encrypt every data store and bucket that holds PHI at rest and keep the key material outside the repository.
+    human-evidence: false
+
+  - id: HIPAA-164.312(e)(1)-ENCRYPTION-IN-TRANSIT
+    title: Electronic PHI in transit is protected with encryption
+    requirement: 45 CFR 164.312(e)(1) and (e)(2)(ii) transmission security
+    check: Report plaintext http endpoints and require TLS evidence; not applicable without a network call.
+    remediation: Require HTTPS for every endpoint and redirect or refuse plaintext connections.
+    human-evidence: false
+
+  - id: HIPAA-164.312(b)-AUDIT-CONTROLS
+    title: Audit controls record access to electronic PHI
+    requirement: 45 CFR 164.312(b) audit controls
+    check: Find a source file that mentions audit and writes it through a log, record or insert call.
+    remediation: Write PHI access and change events to an audit log with the actor and the time.
+    human-evidence: false
+
+  - id: HIPAA-164.308(a)(7)-BACKUP
+    title: Data backup, disaster recovery and emergency mode plans exist
+    requirement: 45 CFR 164.308(a)(7) contingency plan
+    check: Pass on a backup mechanism, and otherwise ask a person for the policy, the retention and the restore test.
+    remediation: Configure scheduled backups and record a successful restore test.
+    human-evidence: false
+
+  - id: HIPAA-164.308(a)(1)(ii)(A)-RISK-ANALYSIS
+    title: A risk analysis of PHI risks is performed and maintained
+    requirement: 45 CFR 164.308(a)(1)(ii)(A) risk analysis
+    check: Record any risk document in the checkout and ask a person for the signed analysis and review schedule.
+    remediation: Attach the current risk analysis and the schedule on which it is reviewed.
+    human-evidence: true
+
+  - id: HIPAA-164.308(a)(6)-INCIDENT-PROCEDURES
+    title: Security incident procedures are documented and followed
+    requirement: 45 CFR 164.308(a)(6) security incident procedures
+    check: Report the incident procedure, the breach notification path and the review as human evidence.
+    remediation: Attach the incident response procedure, the breach notification path and the post-incident review.
+    human-evidence: true
+
+  - id: HIPAA-164.308(a)(5)-TRAINING
+    title: Workforce security awareness and training is provided
+    requirement: 45 CFR 164.308(a)(5) security awareness and training
+    check: Record any training material in the checkout and ask a person for the completion record.
+    remediation: Attach the security awareness training record for the current period.
+    human-evidence: true
+
+  - id: HIPAA-164.310-PHYSICAL-SAFEGUARDS
+    title: Physical safeguards protect PHI systems and media
+    requirement: 45 CFR 164.310 physical safeguards
+    check: Record any physical security document in the checkout and ask a person for the access and disposal records.
+    remediation: Attach the facility access controls, the workstation policy and the device and media records.
+    human-evidence: true
+
+  - id: HIPAA-164.316-POLICIES
+    title: Security policies and procedures are documented and retained
+    requirement: 45 CFR 164.316 policies and documentation
+    check: Record any policy document in the checkout and ask a person for the approval and retention records.
+    remediation: Attach the security policies, their approval record and the retention period.
+    human-evidence: true
+
+  - id: HIPAA-164.530(b)-PRIVACY-NOTICE
+    title: A Notice of Privacy Practices is published and provided
+    requirement: 45 CFR 164.520 notice of privacy practices
+    check: Record any privacy notice in the checkout and ask a person for the published and provided copy.
+    remediation: Attach the current Notice of Privacy Practices and the record that it is provided to patients.
+    human-evidence: true
+
+  - id: HIPAA-164.528-ACCOUNTING-OF-DISCLOSURES
+    title: Disclosures of PHI are tracked for accounting
+    requirement: 45 CFR 164.528 accounting of disclosures
+    check: Record any disclosure log in the checkout and ask a person for the current log.
+    remediation: Attach the disclosure log, or the record that no disclosure requiring an accounting occurred.
+    human-evidence: true
+
+  - id: HIPAA-164.308(b)-BUSINESS-ASSOCIATE-AGREEMENTS
+    title: Business associate agreements cover every PHI processor
+    requirement: 45 CFR 164.308(b) and 164.314(a) business associate contracts
+    check: Record any supplier document in the checkout and ask a person for the signed business associate agreements.
+    remediation: Attach a signed business associate agreement for every processor that touches PHI.
+    human-evidence: true
+
+  - id: HIPAA-PHI-DATA-INVENTORY
+    title: PHI is inventoried with a purpose and a retention period
+    requirement: 45 CFR 164.308(a)(1)(ii)(A) and 164.316 risk analysis and documentation
+    check: Read data-inventory.yaml and require field, purpose and retention on every entry, or fail when PHI is handled with no inventory.
+    remediation: Add a data-inventory.yaml that names every PHI field with its purpose and retention period.
+    human-evidence: false
+
+  - id: HIPAA-164.530(j)-RETENTION
+    title: PHI and compliance documentation are retained and deleted on schedule
+    requirement: 45 CFR 164.530(j) and 164.316(b)(2) retention
+    check: Find a retention deletion and require a scheduled trigger; report Partial without a schedule.
+    remediation: Add a scheduled job that deletes or anonymises PHI once its retention period ends.
+    human-evidence: false
+
+  - id: HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION
+    title: Protection from malicious software includes dependency vulnerability scanning
+    requirement: 45 CFR 164.308(a)(5)(ii)(B) protection from malicious software
+    check: Compare package manifests with the embedded local advisory data and require a dependency scanner configuration.
+    remediation: Add a dependency scanner to CI and upgrade every package the local advisory data flags.
+    human-evidence: false

@@ -1,0 +1,11 @@
+{
+  "framework": "soc2",
+  "toolVersion": "1.0.0",
+  "generatedAt": "2026-12-09T00:06:03.1441642+00:00",
+  "failingControls": [
+    "SOC2-CC6-SECRETS",
+    "SOC2-CC6-ENCRYPTION-IN-TRANSIT",
+    "SOC2-C1-DATA-INVENTORY",
+    "SOC2-CC7-DEPENDENCY-VULNERABILITIES"
+  ]
+}

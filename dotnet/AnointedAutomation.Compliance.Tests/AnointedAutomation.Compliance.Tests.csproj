@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Compliance\AnointedAutomation.Compliance.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Compliance.Cli\AnointedAutomation.Compliance.Cli.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,6 +33,14 @@
     <None Include="../../skills/compliance/app-stores/SKILL.md" Link="skills/compliance/app-stores/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../skills/compliance/gdpr/controls.yaml" Link="skills/compliance/gdpr/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../skills/compliance/gdpr/SKILL.md" Link="skills/compliance/gdpr/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/shared/controls.yaml" Link="skills/compliance/shared/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/shared/SKILL.md" Link="skills/compliance/shared/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/soc2/controls.yaml" Link="skills/compliance/soc2/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/soc2/SKILL.md" Link="skills/compliance/soc2/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/iso27001/controls.yaml" Link="skills/compliance/iso27001/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/iso27001/SKILL.md" Link="skills/compliance/iso27001/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/hipaa/controls.yaml" Link="skills/compliance/hipaa/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../skills/compliance/hipaa/SKILL.md" Link="skills/compliance/hipaa/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

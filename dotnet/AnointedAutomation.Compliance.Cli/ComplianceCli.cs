@@ -1,0 +1,213 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.IO;
+using AnointedAutomation.Compliance;
+
+namespace AnointedAutomation.Compliance.Cli
+{
+    /// <summary>
+    /// Runs the auditor from the command line, writes the reports and decides the exit code. Nothing leaves the machine:
+    /// every check reads the checkout and the embedded data files only.
+    /// </summary>
+    internal static class ComplianceCli
+    {
+        /// <summary>
+        /// The exit code of a run that met its failure rule.
+        /// </summary>
+        public const int FindingsExitCode = 1;
+
+        /// <summary>
+        /// The exit code of a usage error.
+        /// </summary>
+        public const int UsageExitCode = 2;
+
+        /// <summary>
+        /// The version the tool reports in every run.
+        /// </summary>
+        public const string ToolVersion = "1.0.0";
+
+        /// <summary>
+        /// Runs the command.
+        /// </summary>
+        /// <param name="args">The command-line arguments, including the command.</param>
+        /// <param name="output">Where the summary goes.</param>
+        /// <param name="error">Where usage and runtime errors go.</param>
+        /// <returns>The process exit code: 0 when the failure rule is met, 1 when it is not, 2 on a usage error.</returns>
+        public static int Run(string[] args, TextWriter output, TextWriter error)
+        {
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
+            if (output == null)
+            {
+                throw new ArgumentNullException(nameof(output));
+            }
+
+            if (error == null)
+            {
+                throw new ArgumentNullException(nameof(error));
+            }
+
+            if (args.Length == 1 && (args[0] == "--help" || args[0] == "-h" || args[0] == "help"))
+            {
+                output.WriteLine(Usage());
+                return 0;
+            }
+
+            if (!ComplianceCommand.TryParse(args, out ComplianceCommand? command, out string? usageError) || command == null)
+            {
+                error.WriteLine(usageError);
+                error.WriteLine(Usage());
+                return UsageExitCode;
+            }
+
+            if (!Directory.Exists(command.Path))
+            {
+                error.WriteLine("The audit path does not exist: " + command.Path);
+                return UsageExitCode;
+            }
+
+            ComplianceBaseline baseline = new ComplianceBaseline();
+            if (command.BaselinePath != null && File.Exists(command.BaselinePath))
+            {
+                try
+                {
+                    baseline = ComplianceBaseline.Load(command.BaselinePath);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Text.Json.JsonException || ex is InvalidOperationException)
+                {
+                    error.WriteLine("The baseline could not be read: " + ex.Message);
+                    return UsageExitCode;
+                }
+            }
+
+            ComplianceRun run;
+            try
+            {
+                run = Audit(command);
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
+            {
+                error.WriteLine("The audit did not complete: " + ex.Message);
+                return UsageExitCode;
+            }
+
+            if (command.JsonPath != null)
+            {
+                WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
+            }
+
+            if (command.SarifPath != null)
+            {
+                WriteReport(command.SarifPath, SarifExport.ToSarif(run));
+            }
+
+            if (command.UpdateBaseline && command.BaselinePath != null)
+            {
+                baseline = ComplianceBaseline.Write(command.BaselinePath, run);
+            }
+
+            List<ControlResult> failures = command.FailOn == FailOn.New
+                ? baseline.NewFailures(run)
+                : new List<ControlResult>(run.Controls.FindAll(control => control.status == ControlStatus.Fail));
+
+            WriteSummary(output, run, failures, command.FailOn);
+            return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : FindingsExitCode;
+        }
+
+        /// <summary>
+        /// Runs the framework's auditor.
+        /// </summary>
+        /// <param name="command">The parsed command.</param>
+        /// <returns>The run.</returns>
+        /// <exception cref="InvalidOperationException">The framework is not supported.</exception>
+        private static ComplianceRun Audit(ComplianceCommand command)
+        {
+            CollectorContext context = new CollectorContext(command.Path);
+            switch (command.Framework)
+            {
+                case ComplianceFramework.Soc2:
+                    return Soc2Auditor.Audit(context, ToolVersion);
+                case ComplianceFramework.Iso27001:
+                    return Iso27001Auditor.Audit(context, ToolVersion);
+                case ComplianceFramework.Hipaa:
+                    return HipaaAuditor.Audit(context, ToolVersion);
+                case ComplianceFramework.Gdpr:
+                    return GdprAuditor.Audit(context, ToolVersion);
+                default:
+                    throw new InvalidOperationException("The framework " + command.Framework + " is not supported.");
+            }
+        }
+
+        /// <summary>
+        /// Writes a report file, creating its directory.
+        /// </summary>
+        /// <param name="path">The file to write.</param>
+        /// <param name="text">The contents.</param>
+        private static void WriteReport(string path, string text)
+        {
+            string? directory = Path.GetDirectoryName(Path.GetFullPath(path));
+            if (!string.IsNullOrEmpty(directory))
+            {
+                Directory.CreateDirectory(directory);
+            }
+
+            File.WriteAllText(path, text);
+        }
+
+        /// <summary>
+        /// Writes the human summary.
+        /// </summary>
+        /// <param name="output">Where the summary goes.</param>
+        /// <param name="run">The run.</param>
+        /// <param name="failures">The failures that decide the exit code.</param>
+        /// <param name="failOn">The failure rule.</param>
+        private static void WriteSummary(TextWriter output, ComplianceRun run, List<ControlResult> failures, FailOn failOn)
+        {
+            output.WriteLine("Anointed compliance readiness audit: " + run.framework + " (" + run.Id + ")");
+            output.WriteLine("Root: " + run.RootPath);
+            output.WriteLine(
+                "Controls: " + run.Controls.Count
+                    + " total, " + run.CountWithStatus(ControlStatus.Pass) + " pass, "
+                    + run.CountWithStatus(ControlStatus.Partial) + " partial, "
+                    + run.CountWithStatus(ControlStatus.Fail) + " fail, "
+                    + run.CountWithStatus(ControlStatus.NeedsHumanEvidence) + " need human evidence, "
+                    + run.CountWithStatus(ControlStatus.NotApplicable) + " not applicable.");
+
+            string scope = failOn == FailOn.New ? "New failing controls" : "Failing controls";
+            output.WriteLine(scope + ": " + failures.Count);
+            foreach (ControlResult failure in failures)
+            {
+                Finding? first = failure.Findings.Count > 0 ? failure.Findings[0] : null;
+                string location = first == null
+                    ? string.Empty
+                    : " [" + (first.FilePath.Length == 0 ? "repository" : first.FilePath + ":" + first.line) + "]";
+                output.WriteLine("- " + failure.ControlId + ": " + failure.Title + location);
+                if (first != null)
+                {
+                    output.WriteLine("  " + first.Message);
+                    output.WriteLine("  Fix: " + first.Remediation);
+                }
+            }
+
+            output.WriteLine(ComplianceRun.DisclaimerText);
+        }
+
+        /// <summary>
+        /// The usage text.
+        /// </summary>
+        /// <returns>The help text.</returns>
+        private static string Usage()
+        {
+            return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
+                + "[--json <file>] [--sarif <file>] [--baseline <file>] [--update-baseline] "
+                + "[--fail-on <new|any|none>]"
+                + Environment.NewLine
+                + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
+        }
+    }
+}
