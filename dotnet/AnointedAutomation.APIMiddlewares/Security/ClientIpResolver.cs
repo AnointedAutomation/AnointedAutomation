@@ -334,7 +334,7 @@ namespace AnointedAutomation.APIMiddleware.Security
         // a bad proxy entry must not fail every request that reads a client IP. It is logged as a Warning naming the
         // entry, so an operator whose proxy stopped being trusted can see why. The caller runs once per options
         // instance (see TrustedProxiesByOptions), so the warning is not repeated per request.
-        private static void AddIfValid(List<IpNetwork> networks, string text)
+        internal static void AddIfValid(List<IpNetwork> networks, string text)
         {
             IpNetwork? parsed;
             if (IpNetwork.TryParse(text, out parsed))
