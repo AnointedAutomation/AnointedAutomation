@@ -122,7 +122,9 @@ namespace AnointedAutomation.Compliance.Tests
                     failingControls = new[]
                     {
                         "SOC2-CC6-ACCESS-CONTROL", "SOC2-CC6-SECRETS", "SOC2-CC6-ENCRYPTION-AT-REST",
-                        "SOC2-CC6-ENCRYPTION-IN-TRANSIT", "SOC2-CC7-AUDIT-LOGGING", "SOC2-C1-DATA-INVENTORY",
+                        "SOC2-CC6-ENCRYPTION-IN-TRANSIT", "SOC2-CC6-LEAST-PRIVILEGE", "SOC2-CC7-AUDIT-LOGGING",
+                        "SOC2-CC7-ERROR-LOGGING", "SOC2-CC7-ALERTING", "SOC2-CC8-CI", "SOC2-CC8-CODE-REVIEW",
+                        "SOC2-A1-HEALTH-CHECKS", "SOC2-C1-DATA-INVENTORY", "SOC2-C1-KEY-ROTATION",
                         "SOC2-P4-RETENTION", "SOC2-CC7-DEPENDENCY-VULNERABILITIES"
                     }
                 }));

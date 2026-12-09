@@ -14,10 +14,11 @@ namespace AnointedAutomation.Compliance.Tests
     public class FrameworkAuditorTests
     {
         /// <summary>
-        /// The gap fixture has a hardcoded credential, an unguarded endpoint, an unencrypted data store, a plaintext
-        /// endpoint, no audit trail, no inventory, no retention deletion and a vulnerable dependency. Each framework's
-        /// corresponding control must come back as Fail with at least one finding, so a service with those gaps cannot
-        /// look ready in any framework.
+        /// The gap fixture has a hardcoded credential, an unguarded endpoint with no role check, an unencrypted data
+        /// store, a plaintext endpoint, a catch that swallows its exception, no audit trail, no alert route, no CI, no
+        /// code review, no health endpoint, no key rotation, no inventory, no retention deletion and a vulnerable
+        /// dependency. Each framework's corresponding control must come back as Fail with at least one finding, so a
+        /// service with those gaps cannot look ready in any framework.
         /// </summary>
         /// <param name="framework">The framework to audit.</param>
         /// <param name="controlId">The control that must fail.</param>
@@ -26,8 +27,15 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("soc2", "SOC2-CC6-SECRETS")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-AT-REST")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-IN-TRANSIT")]
+        [InlineData("soc2", "SOC2-CC6-LEAST-PRIVILEGE")]
         [InlineData("soc2", "SOC2-CC7-AUDIT-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ERROR-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ALERTING")]
+        [InlineData("soc2", "SOC2-CC8-CI")]
+        [InlineData("soc2", "SOC2-CC8-CODE-REVIEW")]
+        [InlineData("soc2", "SOC2-A1-HEALTH-CHECKS")]
         [InlineData("soc2", "SOC2-C1-DATA-INVENTORY")]
+        [InlineData("soc2", "SOC2-C1-KEY-ROTATION")]
         [InlineData("soc2", "SOC2-P4-RETENTION")]
         [InlineData("soc2", "SOC2-CC7-DEPENDENCY-VULNERABILITIES")]
         [InlineData("iso27001", "ISO27001-A.5.15-ACCESS-CONTROL")]
@@ -136,12 +144,21 @@ namespace AnointedAutomation.Compliance.Tests
         /// <param name="controlId">The automated control that must pass.</param>
         [Theory]
         [InlineData("soc2", "SOC2-CC6-ACCESS-CONTROL")]
+        [InlineData("soc2", "SOC2-CC6-MFA")]
+        [InlineData("soc2", "SOC2-CC6-LEAST-PRIVILEGE")]
         [InlineData("soc2", "SOC2-CC6-SECRETS")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-AT-REST")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-IN-TRANSIT")]
         [InlineData("soc2", "SOC2-CC7-AUDIT-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ERROR-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ALERTING")]
+        [InlineData("soc2", "SOC2-CC8-CI")]
+        [InlineData("soc2", "SOC2-CC8-CODE-REVIEW")]
         [InlineData("soc2", "SOC2-A1-BACKUPS")]
+        [InlineData("soc2", "SOC2-A1-HEALTH-CHECKS")]
         [InlineData("soc2", "SOC2-C1-DATA-INVENTORY")]
+        [InlineData("soc2", "SOC2-C1-KEY-ROTATION")]
+        [InlineData("soc2", "SOC2-CC9-VENDOR-INVENTORY")]
         [InlineData("soc2", "SOC2-P4-RETENTION")]
         [InlineData("soc2", "SOC2-CC7-DEPENDENCY-VULNERABILITIES")]
         [InlineData("iso27001", "ISO27001-A.5.15-ACCESS-CONTROL")]
@@ -206,7 +223,14 @@ namespace AnointedAutomation.Compliance.Tests
         [Theory]
         [InlineData("soc2", "SOC2-CC6-SECRETS")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-IN-TRANSIT")]
+        [InlineData("soc2", "SOC2-CC6-LEAST-PRIVILEGE")]
         [InlineData("soc2", "SOC2-CC7-AUDIT-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ERROR-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ALERTING")]
+        [InlineData("soc2", "SOC2-CC8-CI")]
+        [InlineData("soc2", "SOC2-CC8-CODE-REVIEW")]
+        [InlineData("soc2", "SOC2-A1-HEALTH-CHECKS")]
+        [InlineData("soc2", "SOC2-C1-KEY-ROTATION")]
         [InlineData("iso27001", "ISO27001-A.5.15-ACCESS-CONTROL")]
         [InlineData("iso27001", "ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT")]
         [InlineData("hipaa", "HIPAA-164.312(a)(1)-ACCESS-CONTROL")]

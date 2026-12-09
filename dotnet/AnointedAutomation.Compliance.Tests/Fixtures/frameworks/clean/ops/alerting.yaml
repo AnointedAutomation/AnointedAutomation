@@ -1,0 +1,4 @@
+alerting:
+  route: pagerduty
+  escalation: on-call
+  notification channel: security-alerts

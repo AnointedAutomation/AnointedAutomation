@@ -640,7 +640,7 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Matches a logging call, built from the markers in the embedded <c>Resources/logging-markers.json</c> data file.
         /// </summary>
-        private static readonly Regex LogCallPattern = BuildLogCallPattern();
+        private static readonly Regex LogCallPattern = LoggingMarkers.LogCallPattern;
 
         /// <summary>
         /// Matches a personal data word.
@@ -715,45 +715,6 @@ namespace AnointedAutomation.Compliance
             }
 
             Pass(result, "No log call in the " + CountCodeFiles() + " source file(s) writes raw personal data.");
-        }
-
-        /// <summary>
-        /// Builds the logging call matcher from the data markers, so no logging-library name is written in this file.
-        /// </summary>
-        /// <returns>The matcher.</returns>
-        /// <exception cref="InvalidOperationException">The marker data holds no usable marker.</exception>
-        private static Regex BuildLogCallPattern()
-        {
-            List<string> prefixes = Escaped(LoggingMarkers.LogPrefixes);
-            List<string> methods = Escaped(LoggingMarkers.LogMethods);
-            if (prefixes.Count == 0 || methods.Count == 0)
-            {
-                throw new InvalidOperationException("The logging marker data must name at least one log prefix and one log method.");
-            }
-
-            // A method may carry the "log" prefix, as LogInformation and LogError do, so the prefix is optional and the
-            // matcher never needs a second hard-coded spelling of every logging method.
-            string pattern = "(?:" + string.Join("|", prefixes) + ")\\s*\\.\\s*(?:log)?(?:" + string.Join("|", methods) + ")\\s*\\(|\\bprint\\s*\\(";
-            return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        }
-
-        /// <summary>
-        /// Escapes the markers so a marker that contains regular expression syntax matches literally.
-        /// </summary>
-        /// <param name="markers">The markers to escape.</param>
-        /// <returns>The escaped markers, with blank entries dropped.</returns>
-        private static List<string> Escaped(IReadOnlyList<string> markers)
-        {
-            List<string> escaped = new List<string>();
-            foreach (string marker in markers)
-            {
-                if (!string.IsNullOrWhiteSpace(marker))
-                {
-                    escaped.Add(Regex.Escape(marker.Trim()));
-                }
-            }
-
-            return escaped;
         }
 
         /// <summary>

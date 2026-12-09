@@ -10,13 +10,13 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="coverlet.collector" Version="10.1.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="xunit" Version="2.9.3" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
@@ -29,6 +29,8 @@
 
   <ItemGroup>
     <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The default None glob skips dot-directories, so the clean fixture's checked-in .github files are copied explicitly. -->
+    <None Include="Fixtures/frameworks/clean/.github/**/*" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../skills/compliance/app-stores/controls.yaml" Link="skills/compliance/app-stores/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../skills/compliance/app-stores/SKILL.md" Link="skills/compliance/app-stores/SKILL.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../skills/compliance/gdpr/controls.yaml" Link="skills/compliance/gdpr/controls.yaml" CopyToOutputDirectory="PreserveNewest" />
