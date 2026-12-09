@@ -271,11 +271,48 @@ test("parseCliArgs reads the flags", () => {
     quiet: true,
     checkMarkdown: false,
     allowPrivateHosts: true,
+    userAgent: null,
     failUnder: 80,
     timeoutMs: 1500,
     help: false,
     version: false,
   });
+});
+
+/**
+ * Proves that --user-agent reaches every request the audit makes, so a caller can name an agent string a WAF
+ * allowlists instead of relying on the kit's default.
+ */
+test("--user-agent is sent with every audit request", async () => {
+  const agents = [];
+  const base = stubFetch(completeSite);
+  const fetchImpl = (url, init = {}) => {
+    agents.push(new Headers(init.headers || {}).get("user-agent"));
+    return base(url, init);
+  };
+
+  const result = await run(["https://example.com/", "--user-agent", "anointed-seo-trial/1.0"], fetchImpl);
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.ok(agents.length > 0);
+  assert.ok(agents.every((agent) => agent === "anointed-seo-trial/1.0"));
+});
+
+/**
+ * Proves that --user-agent without a value is a usage error, so the audit never sends an empty User-Agent header.
+ */
+test("--user-agent without a value is a usage error", async () => {
+  const result = await run(["https://example.com/", "--user-agent"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /--user-agent needs a value\./);
+});
+
+/**
+ * Proves that the help text documents --user-agent, so the option is discoverable from the command itself.
+ */
+test("the usage text documents --user-agent", () => {
+  assert.match(CLI_USAGE, /--user-agent <value>/);
 });
 
 test("without an injected fetch the CLI connects through the guarded resolver", async () => {

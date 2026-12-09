@@ -156,6 +156,15 @@ code to carry the answer and `--timeout <seconds>` bounds each request (default 
 apply to URL audits only. `--allow-private-hosts` opts a loopback or private target back in for URL audits, since it is
 refused by default.
 
+Every URL request identifies the tool with an honest User-Agent,
+`anointed-seo/<version> (+https://github.com/AnointedAutomation/AnointedAutomation)`, because a WAF in front of a site
+(Cloudflare, Shopify) answers a request with no User-Agent with 403 and the audit would fail on every resource.
+`--user-agent <value>` replaces it for one run, for a site whose allowlist names a different agent:
+
+```bash
+npx @anointedautomation/anointed-seo https://example.com --user-agent "anointed-seo-trial/1.0"
+```
+
 ## License
 
 MIT. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-seo

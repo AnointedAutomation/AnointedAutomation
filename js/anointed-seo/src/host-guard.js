@@ -161,6 +161,47 @@ export function addressFamily(address) {
   return address.includes(":") ? 6 : 4;
 }
 
+/** The project address the default User-Agent points at. */
+const PROJECT_URL = "https://github.com/AnointedAutomation/AnointedAutomation";
+
+async function readPackageVersion() {
+  try {
+    const { readFileSync } = await import("node:fs");
+    return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * The User-Agent every request sends unless the caller chooses one: this kit's own name and version, never a
+ * browser string. Some WAFs answer a request that carries no User-Agent with 403, which would fail the whole audit.
+ */
+export const DEFAULT_USER_AGENT = `anointed-seo/${await readPackageVersion()} (+${PROJECT_URL})`;
+
+/**
+ * Returns the request headers with a User-Agent: the caller's own when it sent one (matched case-insensitively),
+ * otherwise userAgent. A header the caller set is never rewritten.
+ */
+export function withUserAgent(headers, userAgent = DEFAULT_USER_AGENT) {
+  const merged = {};
+  if (headers instanceof Headers) {
+    for (const [name, value] of headers) {
+      merged[name] = value;
+    }
+  } else if (Array.isArray(headers)) {
+    for (const [name, value] of headers) {
+      merged[name] = value;
+    }
+  } else if (headers) {
+    Object.assign(merged, headers);
+  }
+  if (!Object.keys(merged).some((name) => name.toLowerCase() === "user-agent")) {
+    merged["user-agent"] = userAgent;
+  }
+  return merged;
+}
+
 /**
  * Builds a fetch that resolves through the guarded resolver in the socket's own lookup, so the address that was
  * validated is the address that is connected to. A second resolution after a pre-check cannot rebind it: the
@@ -193,7 +234,7 @@ export function createPinnedFetch({ https, http, Readable }, resolveHost) {
     const incoming = await new Promise((resolve, reject) => {
       const request = transport.request(
         url,
-        { method: "GET", headers: init.headers || {}, lookup, signal },
+        { method: "GET", headers: withUserAgent(init.headers), lookup, signal },
         resolve,
       );
       request.on("error", reject);
