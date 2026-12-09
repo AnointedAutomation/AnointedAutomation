@@ -9,16 +9,69 @@ framework: Iso27001
 disclaimer: >-
   This is an automated readiness check, not a certification. Passing it does not make an
   organisation ISO/IEC 27001 certified, and certification needs an accredited certification body.
-  Policies, training, physical security, supplier agreements and management review can only be
-  supplied by a person.
+  The ISMS scope, the risk assessment, the Statement of Applicability, management review, people,
+  physical security, supplier agreements and monitoring review can only be supplied by a person.
 
 sources:
-  - ISO/IEC 27001:2022 Annex A controls 5.1, 5.15, 5.17, 5.19, 5.24 to 5.27, 5.34, 6.3, 7.4, 8.8, 8.10, 8.13, 8.15, 8.16 and 8.24
+  - ISO/IEC 27001:2022 clauses 4.3, 6.1.2, 6.1.3, 9.3
+  - ISO/IEC 27001:2022 Annex A controls 5.1, 5.9, 5.12, 5.15, 5.17, 5.19, 5.24 to 5.27, 5.34
+  - ISO/IEC 27001:2022 Annex A controls 6.1, 6.3, 6.6
+  - ISO/IEC 27001:2022 Annex A controls 7.1, 7.4, 7.10 to 7.14
+  - ISO/IEC 27001:2022 Annex A controls 8.2, 8.5, 8.8, 8.9, 8.10, 8.12, 8.13, 8.15, 8.16, 8.24, 8.25 to 8.29 and 8.32
   - ISO/IEC 27002:2022 implementation guidance for the same controls
 
 shared-evidence: skills/compliance/shared/SKILL.md
 
 controls:
+  - id: ISO27001-ISMS-SCOPE
+    title: The ISMS scope is defined and documented
+    requirement: Clause 4.3 determining the scope of the ISMS
+    check: Report the ISMS scope statement, its boundaries and its interfaces as human evidence; never as a pass.
+    remediation: Attach the ISMS scope statement, its boundaries and the interfaces on which it depends.
+    human-evidence: true
+
+  - id: ISO27001-RISK-ASSESSMENT
+    title: Information security risks are assessed and treated on a schedule
+    requirement: Clause 6.1.2 and 6.1.3 risk assessment and risk treatment
+    check: Report the risk assessment method, register and treatment plan as human evidence.
+    remediation: Attach the risk assessment method, the risk register with owners, and the risk treatment plan.
+    human-evidence: true
+
+  - id: ISO27001-STATEMENT-OF-APPLICABILITY
+    title: The Statement of Applicability is approved and current
+    requirement: Clause 6.1.3 d) statement of applicability
+    check: Generate the Statement of Applicability draft from the run, then report the approved statement as human evidence.
+    remediation: Review the generated Statement of Applicability draft, justify every exclusion, approve it and record who approved it.
+    human-evidence: true
+
+  - id: ISO27001-MANAGEMENT-REVIEW
+    title: Top management reviews the ISMS at planned intervals
+    requirement: Clause 9.3 management review
+    check: Report the management review minutes, inputs and outputs as human evidence.
+    remediation: Attach the management review minutes, their inputs and outputs, and the review cadence.
+    human-evidence: true
+
+  - id: ISO27001-A.5.1-POLICIES
+    title: The information security policy is defined, approved and communicated
+    requirement: Annex A 5.1 policies for information security
+    check: Record any policy document in the checkout and ask a person for the approval and acknowledgement records.
+    remediation: Attach the approved information security policy and the record that staff acknowledged it.
+    human-evidence: true
+
+  - id: ISO27001-A.5.9-ASSET-INVENTORY
+    title: Assets and data are inventoried and owned
+    requirement: Annex A 5.9 inventory of information and other associated assets
+    check: Find a data or asset inventory or a dependency manifest; fail when the code handles data and the checkout lists nothing.
+    remediation: Add a data-inventory.yaml or an asset inventory, or keep a dependency manifest that lists what the service relies on.
+    human-evidence: false
+
+  - id: ISO27001-A.5.12-CLASSIFICATION
+    title: Information is classified according to its sensitivity
+    requirement: Annex A 5.12 classification of information
+    check: Require a classification on every data inventory; fail when the inventory declares fields with none, and skip when there is no inventory.
+    remediation: "Declare a classification on every data inventory entry, for example classification: confidential."
+    human-evidence: false
+
   - id: ISO27001-A.5.15-ACCESS-CONTROL
     title: Access to information and systems follows the access control policy
     requirement: Annex A 5.15 access control
@@ -33,18 +86,116 @@ controls:
     remediation: Move every credential to a secret store or an environment variable and rotate the exposed value.
     human-evidence: false
 
-  - id: ISO27001-A.8.24-ENCRYPTION-AT-REST
-    title: Cryptography protects data at rest
-    requirement: Annex A 8.24 use of cryptography
-    check: Find an encryption-at-rest marker, or fail when a data store is configured without one; not applicable without a data store.
-    remediation: Encrypt every data store and bucket at rest and keep the key material outside the repository.
+  - id: ISO27001-A.5.19-SUPPLIER-SECURITY
+    title: Supplier security is governed by agreements and monitoring
+    requirement: Annex A 5.19 to 5.22 supplier relationships
+    check: Record any supplier document in the checkout and ask a person for the agreements and review records.
+    remediation: Attach the supplier security agreements and the record that each supplier is reviewed.
+    human-evidence: true
+
+  - id: ISO27001-A.5.24-INCIDENT-MANAGEMENT
+    title: Information security incidents are managed through documented procedures
+    requirement: Annex A 5.24 to 5.27 incident management
+    check: Report the incident procedure, the register and the post-incident review as human evidence.
+    remediation: Attach the incident management procedure, the escalation path and the post-incident review.
+    human-evidence: true
+
+  - id: ISO27001-A.5.34-PRIVACY
+    title: Personal data is identified and its protection is planned
+    requirement: Annex A 5.34 privacy and protection of personal identifiable information
+    check: Read data-inventory.yaml and require field, purpose and retention on every entry, or fail when personal data is handled with no inventory.
+    remediation: Add a data-inventory.yaml that names every personal data field with its purpose and retention period.
     human-evidence: false
 
-  - id: ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT
-    title: Cryptography protects data in transit
-    requirement: Annex A 8.24 use of cryptography
-    check: Report plaintext http endpoints and require TLS evidence; not applicable without a network call.
-    remediation: Require HTTPS for every endpoint and redirect or refuse plaintext connections.
+  - id: ISO27001-A.6.1-SCREENING
+    title: Personnel are screened before access is granted
+    requirement: Annex A 6.1 screening
+    check: Report the screening policy and the verification records as human evidence.
+    remediation: Attach the background verification record for each person with access, and the screening policy.
+    human-evidence: true
+
+  - id: ISO27001-A.6.3-TRAINING
+    title: Personnel receive security awareness and training
+    requirement: Annex A 6.3 information security awareness, education and training
+    check: Record any training material in the checkout and ask a person for the completion record.
+    remediation: Attach the security awareness training record for the current period.
+    human-evidence: true
+
+  - id: ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS
+    title: Personnel sign confidentiality agreements
+    requirement: Annex A 6.6 confidentiality or non-disclosure agreements
+    check: Report the signed agreements and their review as human evidence.
+    remediation: Attach the signed confidentiality agreement for every person with access, and the review of it.
+    human-evidence: true
+
+  - id: ISO27001-A.7.1-PHYSICAL-PERIMETERS
+    title: Physical security perimeters protect information processing facilities
+    requirement: Annex A 7.1 physical security perimeters
+    check: Record any physical security document in the checkout and ask a person for the perimeter and entry records.
+    remediation: Attach the perimeter controls, the entry records and the review of who may enter.
+    human-evidence: true
+
+  - id: ISO27001-A.7.4-PHYSICAL-SECURITY
+    title: Physical security perimeters protect facilities and equipment
+    requirement: Annex A 7.4 physical security monitoring
+    check: Record any physical security document in the checkout and ask a person for the access and monitoring records.
+    remediation: Attach the physical security controls, the access records and the monitoring evidence.
+    human-evidence: true
+
+  - id: ISO27001-A.7.10-STORAGE-MEDIA
+    title: Storage media are managed and securely disposed of
+    requirement: Annex A 7.10 to 7.14 storage media and equipment
+    check: Record any media handling document in the checkout and ask a person for the disposal records.
+    remediation: Attach the media handling and disposal procedure, and the record that retired media and equipment were wiped.
+    human-evidence: true
+
+  - id: ISO27001-A.8.2-PRIVILEGED-ACCESS
+    title: Privileged access rights are restricted and reviewed
+    requirement: Annex A 8.2 privileged access rights
+    check: Find an administrative route and require a role or policy guard; not applicable without a privileged route.
+    remediation: Guard every administrative route with a role or policy check and review who holds the privileged role.
+    human-evidence: false
+
+  - id: ISO27001-A.8.5-SECURE-AUTHENTICATION
+    title: Secure authentication protects access to systems
+    requirement: Annex A 8.5 secure authentication
+    check: Fail on a credential compared as plain text, pass on a key derivation function, PKCE or a second factor, and report Partial when authentication exists without one.
+    remediation: Use a key derivation function for stored credentials and a strong factor (PKCE, MFA, TOTP or WebAuthn) at sign-in.
+    human-evidence: false
+
+  - id: ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES
+    title: Technical vulnerabilities in dependencies are identified and managed
+    requirement: Annex A 8.8 management of technical vulnerabilities
+    check: Compare package manifests with the embedded local advisory data and require a dependency scanner configuration.
+    remediation: Add a dependency scanner to CI and upgrade every package the local advisory data flags.
+    human-evidence: false
+
+  - id: ISO27001-A.8.9-CONFIGURATION-MANAGEMENT
+    title: Configurations are baselined and hardened
+    requirement: Annex A 8.9 configuration management
+    check: Fail on an insecure default (debug mode, detailed errors, any-origin CORS, a disabled certificate check) and pass on a committed configuration baseline.
+    remediation: Keep a configuration baseline in the checkout and remove insecure defaults such as debug mode and any-origin CORS.
+    human-evidence: false
+
+  - id: ISO27001-A.8.10-INFORMATION-DELETION
+    title: Information is deleted when it is no longer required
+    requirement: Annex A 8.10 information deletion
+    check: Find a retention deletion and require a scheduled trigger; report Partial without a schedule.
+    remediation: Add a scheduled job that deletes or anonymises data once its retention period ends.
+    human-evidence: false
+
+  - id: ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION
+    title: Data leakage is prevented and personal data stays out of logs
+    requirement: Annex A 8.12 data leakage prevention
+    check: Fail when a log or print call passes a credential, a secret or a personal identifier.
+    remediation: Stop passing credentials, secrets or personal identifiers to a log or print call, and redact them at the boundary.
+    human-evidence: false
+
+  - id: ISO27001-A.8.13-BACKUP
+    title: Backups are maintained and tested
+    requirement: Annex A 8.13 information backup
+    check: Pass on a backup mechanism, and otherwise ask a person for the policy, the retention and the restore test.
+    remediation: Configure scheduled backups and record a successful restore test.
     human-evidence: false
 
   - id: ISO27001-A.8.15-LOGGING
@@ -61,65 +212,58 @@ controls:
     remediation: Attach the monitoring and alerting configuration, the alert route and the review record.
     human-evidence: true
 
-  - id: ISO27001-A.8.13-BACKUP
-    title: Backups are maintained and tested
-    requirement: Annex A 8.13 information backup
-    check: Pass on a backup mechanism, and otherwise ask a person for the policy, the retention and the restore test.
-    remediation: Configure scheduled backups and record a successful restore test.
+  - id: ISO27001-A.8.24-ENCRYPTION-AT-REST
+    title: Cryptography protects data at rest
+    requirement: Annex A 8.24 use of cryptography
+    check: Find an encryption-at-rest marker, or fail when a data store is configured without one; not applicable without a data store.
+    remediation: Encrypt every data store and bucket at rest and keep the key material outside the repository.
     human-evidence: false
 
-  - id: ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES
-    title: Technical vulnerabilities in dependencies are identified and managed
-    requirement: Annex A 8.8 management of technical vulnerabilities
-    check: Compare package manifests with the embedded local advisory data and require a dependency scanner configuration.
-    remediation: Add a dependency scanner to CI and upgrade every package the local advisory data flags.
+  - id: ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT
+    title: Cryptography protects data in transit
+    requirement: Annex A 8.24 use of cryptography
+    check: Report plaintext http endpoints and require TLS evidence; not applicable without a network call.
+    remediation: Require HTTPS for every endpoint and redirect or refuse plaintext connections.
     human-evidence: false
 
-  - id: ISO27001-A.8.10-INFORMATION-DELETION
-    title: Information is deleted when it is no longer required
-    requirement: Annex A 8.10 information deletion
-    check: Find a retention deletion and require a scheduled trigger; report Partial without a schedule.
-    remediation: Add a scheduled job that deletes or anonymises data once its retention period ends.
+  - id: ISO27001-A.8.25-SECURE-DEVELOPMENT
+    title: Secure development is governed by a documented, automated process
+    requirement: Annex A 8.25 secure development life cycle
+    check: Require the life cycle to run security testing, state its security requirements and enforce secure coding.
+    remediation: Run a CI pipeline on every change and require a second person's review before it lands.
     human-evidence: false
 
-  - id: ISO27001-A.5.34-PRIVACY
-    title: Personal data is identified and its protection is planned
-    requirement: Annex A 5.34 privacy and protection of personal identifiable information
-    check: Read data-inventory.yaml and require field, purpose and retention on every entry, or fail when personal data is handled with no inventory.
-    remediation: Add a data-inventory.yaml that names every personal data field with its purpose and retention period.
+  - id: ISO27001-A.8.26-SECURITY-REQUIREMENTS
+    title: Security requirements and input validation are applied to applications
+    requirement: Annex A 8.26 application security requirements
+    check: Find an endpoint and require input validation; not applicable without an endpoint.
+    remediation: Validate and sanitise every input the application accepts, against an explicit requirement.
     human-evidence: false
 
-  - id: ISO27001-A.5.24-INCIDENT-MANAGEMENT
-    title: Information security incidents are managed through documented procedures
-    requirement: Annex A 5.24 to 5.27 incident management
-    check: Report the incident procedure, the register and the post-incident review as human evidence.
-    remediation: Attach the incident management procedure, the escalation path and the post-incident review.
+  - id: ISO27001-A.8.27-SECURE-ARCHITECTURE
+    title: Secure architecture principles are defined and applied
+    requirement: Annex A 8.27 secure system architecture and engineering principles
+    check: Report the architecture principles, the threat model and the design review as human evidence.
+    remediation: Attach the architecture principles, the threat model and the record that changes are reviewed against them.
     human-evidence: true
 
-  - id: ISO27001-A.5.1-POLICIES
-    title: The information security policy is defined, approved and communicated
-    requirement: Annex A 5.1 policies for information security
-    check: Record any policy document in the checkout and ask a person for the approval and acknowledgement records.
-    remediation: Attach the approved information security policy and the record that staff acknowledged it.
-    human-evidence: true
+  - id: ISO27001-A.8.28-SECURE-CODING
+    title: Secure coding practices prevent injection and unsafe evaluation
+    requirement: Annex A 8.28 secure coding
+    check: Fail on dynamic evaluation, an unsafe HTML sink or a query built by concatenation.
+    remediation: Replace dynamic evaluation and string-built queries with reviewed, parameterised calls.
+    human-evidence: false
 
-  - id: ISO27001-A.6.3-TRAINING
-    title: Personnel receive security awareness and training
-    requirement: Annex A 6.3 information security awareness, education and training
-    check: Record any training material in the checkout and ask a person for the completion record.
-    remediation: Attach the security awareness training record for the current period.
-    human-evidence: true
+  - id: ISO27001-A.8.29-SECURITY-TESTING
+    title: Security testing runs in the development and release process
+    requirement: Annex A 8.29 security testing in development and acceptance
+    check: Find a configured security scanner (CodeQL, Semgrep, Snyk, Dependabot or an equivalent) and fail when there is none.
+    remediation: Add a security scanner (CodeQL, Semgrep, Snyk, Dependabot or an equivalent) to the pipeline.
+    human-evidence: false
 
-  - id: ISO27001-A.7.4-PHYSICAL-SECURITY
-    title: Physical security perimeters protect facilities and equipment
-    requirement: Annex A 7.4 physical security monitoring
-    check: Record any physical security document in the checkout and ask a person for the access and monitoring records.
-    remediation: Attach the physical security controls, the access records and the monitoring evidence.
-    human-evidence: true
-
-  - id: ISO27001-A.5.19-SUPPLIER-SECURITY
-    title: Supplier security is governed by agreements and monitoring
-    requirement: Annex A 5.19 to 5.22 supplier relationships
-    check: Record any supplier document in the checkout and ask a person for the agreements and review records.
-    remediation: Attach the supplier security agreements and the record that each supplier is reviewed.
-    human-evidence: true
+  - id: ISO27001-A.8.32-CHANGE-MANAGEMENT
+    title: Changes are tested and reviewed before they are released
+    requirement: Annex A 8.32 change management
+    check: Require a pipeline that tests or builds every change and a review requirement (CODEOWNERS or a required review setting).
+    remediation: Test every change in CI and require a review through CODEOWNERS or the repository host's review setting.
+    human-evidence: false

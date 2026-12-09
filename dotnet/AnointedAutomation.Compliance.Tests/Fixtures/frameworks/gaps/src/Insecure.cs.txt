@@ -41,4 +41,38 @@ namespace GapService
             }
         }
     }
+
+    public class AdminApi
+    {
+        [HttpGet("/admin/users")]
+        public string All()
+        {
+            return "all users";
+        }
+    }
+
+    public class PasswordCheck
+    {
+        public bool Check(string password, string storedPassword)
+        {
+            return password == storedPassword;
+        }
+    }
+
+    public class SearchApi
+    {
+        [HttpGet("/search")]
+        public string Search(string term)
+        {
+            return database.ExecuteQuery("select * from patients where name = '" + term + "'");
+        }
+    }
+
+    public class Diagnostics
+    {
+        public void Record(string secret)
+        {
+            trace.Write(secret);
+        }
+    }
 }

@@ -283,6 +283,49 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// The Statement of Applicability option parses for an ISO/IEC 27001 run and is refused for another framework,
+        /// because a Statement of Applicability is an ISO/IEC 27001 document and the CLI must not write one for SOC 2.
+        /// </summary>
+        [Fact]
+        public void TryParse_AcceptsSoaForIsoAndRejectsItForAnotherFramework()
+        {
+            Assert.True(ComplianceCommand.TryParse(
+                new[] { "run", "--framework", "iso27001", "--path", ".", "--soa", "soa.md" },
+                out ComplianceCommand? command,
+                out string? error), error);
+            Assert.Equal("soa.md", Assert.IsType<ComplianceCommand>(command).SoaPath);
+
+            Assert.False(ComplianceCommand.TryParse(
+                new[] { "run", "--framework", "soc2", "--path", ".", "--soa", "soa.md" },
+                out _,
+                out string? usageError));
+            Assert.Contains("--framework iso27001", usageError);
+        }
+
+        /// <summary>
+        /// An ISO/IEC 27001 run writes the Statement of Applicability draft to the requested file, with the draft warning
+        /// and every control, so the person who owns the ISMS receives the statement they must review.
+        /// </summary>
+        [Fact]
+        public void Run_Iso27001WithSoa_WritesTheStatementOfApplicabilityDraft()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string soa = Path.Combine(temp.Path, "soa.md");
+
+            int exitCode = ComplianceCli.Run(
+                new[] { "run", "--framework", "iso27001", "--path", Fixture("clean"), "--soa", soa, "--fail-on", "any" },
+                new StringWriter(),
+                new StringWriter());
+
+            Assert.Equal(0, exitCode);
+            Assert.True(File.Exists(soa));
+            string text = File.ReadAllText(soa);
+            Assert.Contains("# Statement of Applicability (draft)", text);
+            Assert.Contains("ISO27001-A.8.32-CHANGE-MANAGEMENT", text);
+            Assert.Contains("not a certification", text);
+        }
+
+        /// <summary>
         /// A report path that cannot be written exits 2 and logs the full exception with the paths, instead of throwing
         /// an unlogged stack trace.
         /// </summary>

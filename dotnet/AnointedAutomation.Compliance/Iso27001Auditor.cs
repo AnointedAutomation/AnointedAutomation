@@ -60,34 +60,45 @@ namespace AnointedAutomation.Compliance
         {
             return new List<IComplianceCollector>
             {
-                new SharedAccessControlCollector(scan, Definition("ISO27001-A.5.15-ACCESS-CONTROL")),
-                new SharedCredentialCollector(scan, Definition("ISO27001-A.5.17-AUTHENTICATION")),
-                new SharedEncryptionAtRestCollector(scan, Definition("ISO27001-A.8.24-ENCRYPTION-AT-REST")),
-                new SharedEncryptionInTransitCollector(scan, Definition("ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT")),
-                new SharedAuditLoggingCollector(scan, Definition("ISO27001-A.8.15-LOGGING")),
                 new HumanEvidenceCollector(
                     scan,
-                    Definition("ISO27001-A.8.16-MONITORING"),
-                    new[] { "monitor", "alert", "prometheus", "grafana", "datadog", "sentry", "pagerduty" },
+                    Definition("ISO27001-ISMS-SCOPE"),
+                    new[] { "isms scope", "isms-scope", "scope statement", "scope of the isms" },
                     new[]
                     {
-                        "Attach the monitoring and alerting configuration and the route an alert takes.",
-                        "Attach the record that monitored activity is reviewed, with the reviewer and the cadence.",
-                        "Attach the last review of false positives and missed alerts."
+                        "Attach the approved ISMS scope statement, with its boundaries and the interfaces it depends on.",
+                        "Attach the list of products, services, locations and technologies inside the scope.",
+                        "Attach the record that the scope was reviewed after the last significant change."
                     }),
-                new SharedBackupCollector(scan, Definition("ISO27001-A.8.13-BACKUP")),
-                new SharedDependencyVulnerabilityCollector(scan, Definition("ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES")),
-                new SharedRetentionDeletionCollector(scan, Definition("ISO27001-A.8.10-INFORMATION-DELETION")),
-                new SharedDataInventoryCollector(scan, Definition("ISO27001-A.5.34-PRIVACY")),
                 new HumanEvidenceCollector(
                     scan,
-                    Definition("ISO27001-A.5.24-INCIDENT-MANAGEMENT"),
-                    new[] { "incident response", "incident-response", "runbook", "postmortem", "security incident" },
+                    Definition("ISO27001-RISK-ASSESSMENT"),
+                    new[] { "risk assessment", "risk-assessment", "risk register", "risk treatment", "risk-treatment" },
                     new[]
                     {
-                        "Attach the incident management procedure and the escalation path.",
-                        "Attach the incident register for the period, or the record that no incident occurred.",
-                        "Attach the post-incident review and the corrective actions it produced."
+                        "Attach the risk assessment method and the acceptance criteria.",
+                        "Attach the current risk register, with an owner and a treatment for every risk.",
+                        "Attach the record that the risks were reassessed on the planned schedule."
+                    }),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-STATEMENT-OF-APPLICABILITY"),
+                    new[] { "statement of applicability", "statement-of-applicability", "soa" },
+                    new[]
+                    {
+                        "Review the generated Statement of Applicability draft and justify every control marked not applicable.",
+                        "Attach the approved statement, with the name and date of the person who approved it.",
+                        "Attach the record that the statement is reviewed when the risk assessment changes."
+                    }),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-MANAGEMENT-REVIEW"),
+                    new[] { "management review", "management-review", "isms review", "steering committee" },
+                    new[]
+                    {
+                        "Attach the management review minutes and who attended.",
+                        "Attach the inputs reviewed (audit results, incidents, risk status, objectives) and the decisions taken.",
+                        "Attach the cadence of the review and the date of the next one."
                     }),
                 new HumanEvidenceCollector(
                     scan,
@@ -98,6 +109,41 @@ namespace AnointedAutomation.Compliance
                         "Attach the approved information security policy and the approval record.",
                         "Attach the record that staff acknowledged the policy.",
                         "Attach the schedule and the record of the last policy review."
+                    }),
+                new IsoAssetInventoryCollector(scan, Definition("ISO27001-A.5.9-ASSET-INVENTORY")),
+                new IsoClassificationCollector(scan, Definition("ISO27001-A.5.12-CLASSIFICATION")),
+                new SharedAccessControlCollector(scan, Definition("ISO27001-A.5.15-ACCESS-CONTROL")),
+                new SharedCredentialCollector(scan, Definition("ISO27001-A.5.17-AUTHENTICATION")),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-A.5.19-SUPPLIER-SECURITY"),
+                    new[] { "supplier", "vendor", "third party", "third-party", "subprocessor" },
+                    new[]
+                    {
+                        "Attach the supplier register and the security classification of each supplier.",
+                        "Attach the security clauses or agreements with every supplier that touches the service.",
+                        "Attach the record that each supplier is reviewed, with the date and the outcome."
+                    }),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-A.5.24-INCIDENT-MANAGEMENT"),
+                    new[] { "incident response", "incident-response", "runbook", "postmortem", "security incident" },
+                    new[]
+                    {
+                        "Attach the incident management procedure and the escalation path.",
+                        "Attach the incident register for the period, or the record that no incident occurred.",
+                        "Attach the post-incident review and the corrective actions it produced."
+                    }),
+                new SharedDataInventoryCollector(scan, Definition("ISO27001-A.5.34-PRIVACY")),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-A.6.1-SCREENING"),
+                    new[] { "screening", "background check", "background-check", "pre-employment" },
+                    new[]
+                    {
+                        "Attach the screening policy and the legal or contractual basis for it.",
+                        "Attach the background verification record for each person with access.",
+                        "Attach the record that screening is repeated where the role requires it."
                     }),
                 new HumanEvidenceCollector(
                     scan,
@@ -111,6 +157,26 @@ namespace AnointedAutomation.Compliance
                     }),
                 new HumanEvidenceCollector(
                     scan,
+                    Definition("ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS"),
+                    new[] { "non-disclosure", "confidentiality agreement", "nda" },
+                    new[]
+                    {
+                        "Attach the signed confidentiality or non-disclosure agreement for every person with access.",
+                        "Attach the record that the agreement is reviewed when a role changes.",
+                        "Attach the record that the obligation continues after the person leaves."
+                    }),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-A.7.1-PHYSICAL-PERIMETERS"),
+                    new[] { "physical security", "physical-security", "perimeter", "badge", "facility" },
+                    new[]
+                    {
+                        "Attach the perimeter controls and the entry records for the period.",
+                        "Attach the list of who may enter each area and the review of it.",
+                        "Attach the record of the last physical security inspection."
+                    }),
+                new HumanEvidenceCollector(
+                    scan,
                     Definition("ISO27001-A.7.4-PHYSICAL-SECURITY"),
                     new[] { "physical security", "physical-security", "facility", "badge", "cctv" },
                     new[]
@@ -121,14 +187,49 @@ namespace AnointedAutomation.Compliance
                     }),
                 new HumanEvidenceCollector(
                     scan,
-                    Definition("ISO27001-A.5.19-SUPPLIER-SECURITY"),
-                    new[] { "supplier", "vendor", "third party", "third-party", "subprocessor" },
+                    Definition("ISO27001-A.7.10-STORAGE-MEDIA"),
+                    new[] { "storage media", "storage-media", "media disposal", "wipe", "shred" },
                     new[]
                     {
-                        "Attach the supplier register and the security classification of each supplier.",
-                        "Attach the security clauses or agreements with every supplier that touches the service.",
-                        "Attach the record that each supplier is reviewed, with the date and the outcome."
-                    })
+                        "Attach the media handling procedure and where media is stored.",
+                        "Attach the disposal record that shows retired media and equipment were wiped or destroyed.",
+                        "Attach the encryption and custody record for removable media."
+                    }),
+                new IsoPrivilegedAccessCollector(scan, Definition("ISO27001-A.8.2-PRIVILEGED-ACCESS")),
+                new IsoSecureAuthenticationCollector(scan, Definition("ISO27001-A.8.5-SECURE-AUTHENTICATION")),
+                new SharedDependencyVulnerabilityCollector(scan, Definition("ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES")),
+                new IsoConfigurationManagementCollector(scan, Definition("ISO27001-A.8.9-CONFIGURATION-MANAGEMENT")),
+                new SharedRetentionDeletionCollector(scan, Definition("ISO27001-A.8.10-INFORMATION-DELETION")),
+                new IsoDataLeakagePreventionCollector(scan, Definition("ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION")),
+                new SharedBackupCollector(scan, Definition("ISO27001-A.8.13-BACKUP")),
+                new SharedAuditLoggingCollector(scan, Definition("ISO27001-A.8.15-LOGGING")),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-A.8.16-MONITORING"),
+                    new[] { "monitor", "alert", "prometheus", "grafana", "datadog", "sentry", "pagerduty" },
+                    new[]
+                    {
+                        "Attach the monitoring and alerting configuration and the route an alert takes.",
+                        "Attach the record that monitored activity is reviewed, with the reviewer and the cadence.",
+                        "Attach the last review of false positives and missed alerts."
+                    }),
+                new SharedEncryptionAtRestCollector(scan, Definition("ISO27001-A.8.24-ENCRYPTION-AT-REST")),
+                new SharedEncryptionInTransitCollector(scan, Definition("ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT")),
+                new IsoSecureDevelopmentCollector(scan, Definition("ISO27001-A.8.25-SECURE-DEVELOPMENT")),
+                new IsoSecurityRequirementsCollector(scan, Definition("ISO27001-A.8.26-SECURITY-REQUIREMENTS")),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("ISO27001-A.8.27-SECURE-ARCHITECTURE"),
+                    new[] { "architecture", "threat model", "threat-model", "design review", "security architecture" },
+                    new[]
+                    {
+                        "Attach the secure architecture principles and the threat model for the service.",
+                        "Attach the record that a design change is reviewed against them before it is built.",
+                        "Attach the list of the trust boundaries and the data flows across them."
+                    }),
+                new IsoSecureCodingCollector(scan, Definition("ISO27001-A.8.28-SECURE-CODING")),
+                new IsoSecurityTestingCollector(scan, Definition("ISO27001-A.8.29-SECURITY-TESTING")),
+                new IsoPipelineAndReviewCollector(scan, Definition("ISO27001-A.8.32-CHANGE-MANAGEMENT"), "change")
             };
         }
 

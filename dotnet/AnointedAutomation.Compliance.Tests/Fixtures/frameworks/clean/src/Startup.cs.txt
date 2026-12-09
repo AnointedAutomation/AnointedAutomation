@@ -48,5 +48,23 @@ namespace CleanService
         {
             return Ok("healthy");
         }
+
+        [Authorize(Roles = "admin")]
+        [HttpGet("/admin/audit")]
+        public IActionResult AuditTrail()
+        {
+            return Ok();
+        }
+
+        [HttpGet("/records/search")]
+        public IActionResult Search(string query)
+        {
+            if (!RequestValidator.IsValidQuery(query))
+            {
+                return BadRequest();
+            }
+
+            return Ok();
+        }
     }
 }

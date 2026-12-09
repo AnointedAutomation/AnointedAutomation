@@ -140,6 +140,11 @@ namespace AnointedAutomation.Compliance.Cli
                     WriteReport(command.SarifPath, SarifExport.ToSarif(run));
                 }
 
+                if (command.SoaPath != null)
+                {
+                    WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
+                }
+
                 if (command.UpdateBaseline && command.BaselinePath != null)
                 {
                     baseline = ComplianceBaseline.Write(command.BaselinePath, run);
@@ -199,7 +204,8 @@ namespace AnointedAutomation.Compliance.Cli
         {
             LogMessage.Error(
                 "ComplianceCli.Run: a report or baseline file of the " + command.Framework + " audit could not be written (json '"
-                    + command.JsonPath + "', sarif '" + command.SarifPath + "', baseline '" + command.BaselinePath + "').",
+                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', baseline '"
+                    + command.BaselinePath + "').",
                 ex);
             error.WriteLine("A report or baseline file could not be written: " + ex.Message);
             return UsageExitCode;
@@ -290,8 +296,10 @@ namespace AnointedAutomation.Compliance.Cli
         private static string Usage()
         {
             return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
-                + "[--json <file>] [--sarif <file>] [--baseline <file>] [--update-baseline] "
+                + "[--json <file>] [--sarif <file>] [--soa <file>] [--baseline <file>] [--update-baseline] "
                 + "[--fail-on <new|any|none>]"
+                + Environment.NewLine
+                + "--soa writes the ISO/IEC 27001 Statement of Applicability draft and needs --framework iso27001."
                 + Environment.NewLine
                 + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
         }

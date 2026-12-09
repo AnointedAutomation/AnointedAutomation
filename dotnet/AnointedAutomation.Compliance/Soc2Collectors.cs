@@ -32,97 +32,6 @@ namespace AnointedAutomation.Compliance
         {
         }
 
-        /// <summary>
-        /// Finds the first source or configuration file that contains one of the tokens.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <param name="token">The token found in the file, or null.</param>
-        /// <returns>The file, or null when no source or configuration file contains a token.</returns>
-        protected ScannedFile? FirstCodeOrConfigWith(string[] tokens, out string? token)
-        {
-            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
-            {
-                token = FirstTokenIn(file, tokens);
-                if (token != null)
-                {
-                    return file;
-                }
-            }
-
-            token = null;
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first file of any kind that contains one of the tokens.
-        /// </summary>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <param name="token">The token found in the file, or null.</param>
-        /// <returns>The file, or null when no file contains a token.</returns>
-        protected ScannedFile? FirstFileWith(string[] tokens, out string? token)
-        {
-            foreach (ScannedFile file in Scan.Files)
-            {
-                token = FirstTokenIn(file, tokens);
-                if (token != null)
-                {
-                    return file;
-                }
-            }
-
-            token = null;
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first token a file contains, ignoring case.
-        /// </summary>
-        /// <param name="file">The file to search.</param>
-        /// <param name="tokens">The tokens to look for.</param>
-        /// <returns>The token, or null when none occurs.</returns>
-        protected static string? FirstTokenIn(ScannedFile file, string[] tokens)
-        {
-            foreach (string token in tokens)
-            {
-                if (file.Contains(token))
-                {
-                    return token;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Finds the first source file, so a missing control still points at the code that should provide it.
-        /// </summary>
-        /// <returns>The file, or null when the checkout holds no source file.</returns>
-        protected ScannedFile? FirstSourceFile()
-        {
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                return file;
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Builds a finding at the first source file, or with no location when the checkout holds no source file.
-        /// </summary>
-        /// <param name="severity">The severity.</param>
-        /// <param name="message">What is wrong.</param>
-        /// <returns>The finding.</returns>
-        protected Finding AtFirstSource(FindingSeverity severity, string message)
-        {
-            ScannedFile? file = FirstSourceFile();
-            if (file == null)
-            {
-                return At(severity, message);
-            }
-
-            return InFile(file.Path, 1, severity, message);
-        }
     }
 
     /// <summary>
@@ -299,11 +208,6 @@ namespace AnointedAutomation.Compliance
         {
             "OperationCanceledException", "TaskCanceledException", "CancellationException"
         };
-
-        /// <summary>
-        /// The directory names that hold test harnesses rather than product source.
-        /// </summary>
-        private static readonly string[] TestDirectoryNames = { "test", "tests", "testdata", "__tests__", "spec", "specs" };
 
         /// <summary>
         /// Matches a typed catch clause: a C# or Java type with an optional variable (<c>Type name</c>) or a Kotlin name
@@ -499,36 +403,6 @@ namespace AnointedAutomation.Compliance
             foreach (string type in QuietCatchTypes)
             {
                 if (Regex.IsMatch(clause, "\\b" + type + "\\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
-        /// throw should never have to write the product log. A directory named for tests, or a project whose name ends in
-        /// <c>.Tests</c>, is one.
-        /// </summary>
-        /// <param name="path">The repository relative path.</param>
-        /// <returns>True when the path is test code.</returns>
-        private static bool IsTestSource(string path)
-        {
-            string[] segments = path.Split('/');
-            for (int i = 0; i < segments.Length - 1; i++)
-            {
-                string name = segments[i].ToLowerInvariant();
-                foreach (string test in TestDirectoryNames)
-                {
-                    if (name == test)
-                    {
-                        return true;
-                    }
-                }
-
-                if (name.EndsWith(".tests", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal))
                 {
                     return true;
                 }

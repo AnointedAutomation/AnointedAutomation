@@ -102,6 +102,133 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// The directory names that hold test harnesses rather than product source.
+        /// </summary>
+        private static readonly string[] TestDirectoryNames = { "test", "tests", "testdata", "__tests__", "spec", "specs" };
+
+        /// <summary>
+        /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
+        /// throw should never have to write the product log, and a test fixture may write the very pattern the check
+        /// prohibits. A directory named for tests, or a project whose name ends in <c>.Tests</c>, is one.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the path is test code.</returns>
+        protected static bool IsTestSource(string path)
+        {
+            string[] segments = path.Split('/');
+            for (int i = 0; i < segments.Length - 1; i++)
+            {
+                string name = segments[i].ToLowerInvariant();
+                foreach (string test in TestDirectoryNames)
+                {
+                    if (name == test)
+                    {
+                        return true;
+                    }
+                }
+
+                if (name.EndsWith(".tests", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Finds the first source or configuration file that contains one of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <param name="token">The token found in the file, or null.</param>
+        /// <returns>The file, or null when no source or configuration file contains a token.</returns>
+        protected ScannedFile? FirstCodeOrConfigWith(string[] tokens, out string? token)
+        {
+            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
+            {
+                token = FirstTokenIn(file, tokens);
+                if (token != null)
+                {
+                    return file;
+                }
+            }
+
+            token = null;
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first file of any kind that contains one of the tokens.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <param name="token">The token found in the file, or null.</param>
+        /// <returns>The file, or null when no file contains a token.</returns>
+        protected ScannedFile? FirstFileWith(string[] tokens, out string? token)
+        {
+            foreach (ScannedFile file in Scan.Files)
+            {
+                token = FirstTokenIn(file, tokens);
+                if (token != null)
+                {
+                    return file;
+                }
+            }
+
+            token = null;
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first token a file contains, ignoring case.
+        /// </summary>
+        /// <param name="file">The file to search.</param>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <returns>The token, or null when none occurs.</returns>
+        protected static string? FirstTokenIn(ScannedFile file, string[] tokens)
+        {
+            foreach (string token in tokens)
+            {
+                if (file.Contains(token))
+                {
+                    return token;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Finds the first source file, so a missing control still points at the code that should provide it.
+        /// </summary>
+        /// <returns>The file, or null when the checkout holds no source file.</returns>
+        protected ScannedFile? FirstSourceFile()
+        {
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                return file;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Builds a finding at the first source file, or with no location when the checkout holds no source file.
+        /// </summary>
+        /// <param name="severity">The severity.</param>
+        /// <param name="message">What is wrong.</param>
+        /// <returns>The finding.</returns>
+        protected Finding AtFirstSource(FindingSeverity severity, string message)
+        {
+            ScannedFile? file = FirstSourceFile();
+            if (file == null)
+            {
+                return At(severity, message);
+            }
+
+            return InFile(file.Path, 1, severity, message);
+        }
+
+        /// <summary>
         /// Marks a control as passing and records what proves it.
         /// </summary>
         /// <param name="result">The result to fill.</param>
@@ -649,20 +776,6 @@ namespace AnointedAutomation.Compliance
 
             int line = context.LineOfAny("email", "patient", "record", "account", "user");
             Fail(result, InFile(context.Path, line == 0 ? 1 : line, FindingSeverity.High, Message));
-        }
-
-        /// <summary>
-        /// Finds the first source file, so a missing audit trail still points at the code that should write it.
-        /// </summary>
-        /// <returns>The file, or null when the checkout holds no source file.</returns>
-        private ScannedFile? FirstSourceFile()
-        {
-            foreach (ScannedFile file in Scan.CodeFiles())
-            {
-                return file;
-            }
-
-            return null;
         }
 
         /// <summary>
@@ -1292,7 +1405,24 @@ namespace AnointedAutomation.Compliance
             string reason = "A person must supply the document or attestation for this control.";
             foreach (string token in evidenceTokens)
             {
-                ScannedFile? file = Scan.FirstFileContaining(token);
+                // Match on word boundaries: the abbreviations SoA, NDA and BAA are short enough that a plain substring
+                // search would point a reviewer at a file that only contains "reasonable", "standard" or "bandwidth".
+                Regex pattern = new Regex("(?<!\\w)" + Regex.Escape(token) + "(?!\\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+                ScannedFile? file = null;
+                int line = 0;
+                foreach (ScannedFile candidate in Scan.Files)
+                {
+                    Match match = pattern.Match(candidate.Text);
+                    if (!match.Success)
+                    {
+                        continue;
+                    }
+
+                    file = candidate;
+                    line = LineOfMatch(candidate, match.Index);
+                    break;
+                }
+
                 if (file == null)
                 {
                     continue;
@@ -1304,12 +1434,32 @@ namespace AnointedAutomation.Compliance
                     Kind = "document",
                     Description = "The checkout mentions '" + token + "'.",
                     FilePath = file.Path,
-                    line = file.LineOf(token)
+                    line = line
                 });
                 break;
             }
 
             NeedsHuman(result, reason, checklist);
+        }
+
+        /// <summary>
+        /// Finds the one based line of a match in a scanned file.
+        /// </summary>
+        /// <param name="file">The scanned file.</param>
+        /// <param name="index">The character index of the match.</param>
+        /// <returns>The one based line.</returns>
+        private static int LineOfMatch(ScannedFile file, int index)
+        {
+            int line = 1;
+            for (int i = 0; i < index; i++)
+            {
+                if (file.Text[i] == '\n')
+                {
+                    line++;
+                }
+            }
+
+            return line;
         }
     }
 }
