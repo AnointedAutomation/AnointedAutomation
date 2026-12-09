@@ -22,7 +22,7 @@ dotnet add package AnointedAutomation.Voice
 - **Control channel**: the host API connects with `VoiceControlClient` (shared secret) and sends `SetAllowed`, `ChangeAllowed`, `Mute`, `Unmute`, `Kick`, `Invalidate` and `CloseRoom`. Each command is applied before its ack returns.
 - **Authority by construction**: a frame goes only to listeners whose allowed set contains the speaker. No set means hear nothing. The client never chooses its user id, its room, mutes or who it hears.
 
-Room ids are opaque strings of 1 to 128 characters from `[A-Za-z0-9:_-.@]`, so one server can serve several products (for example `party:<id>`, `guild:<game>:<id>`, `prox:<server>:<scene>`, or a chat room slug).
+Room ids are opaque strings of 1 to 128 characters from `[A-Za-z0-9:_-.@]`, so one server can serve several applications (for example `party:<id>`, `guild:<game>:<id>`, `prox:<server>:<scene>`, or a chat room slug).
 
 ## Wire format
 
@@ -80,7 +80,7 @@ using VoiceServer server = new VoiceServer(options, certificate, new VoiceTokenV
 server.Start();
 ```
 
-Each product runs its own host using this package (the host and its deployment live outside this repository). A load and latency spike client is in [AnointedAutomation.Voice.LoadClient](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.LoadClient).
+Each application runs its own host using this package (the host and its deployment live outside this repository). A load and latency spike client is in [AnointedAutomation.Voice.LoadClient](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.LoadClient).
 
 ## Chat relay
 
