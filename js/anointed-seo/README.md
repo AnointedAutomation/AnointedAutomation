@@ -17,6 +17,7 @@ MIT licensed. On npm: `npm install @anointedautomation/anointed-seo`.
 | IndexNow submissions and key files | `IndexNowClient`, `IndexNowResult`, `IndexNowStatus`, `INDEXNOW_ENGINES`, `createIndexNowKeyHandler`, `createIndexNowKeyWebHandler` | #693 |
 | schema.org JSON-LD | `JsonLdProduct`, `JsonLdOrganization`, `JsonLdWebSite`, `JsonLdBreadcrumbList`, `JsonLdFaqPage`, `JsonLdArticle`, `JsonLdLocalBusiness` | #694 |
 | Meta and head tag checking | `checkMeta`, `checkMetaPages`, `MetaHead` | #695 |
+| Duplicate meta tags on one page (title, description, `og:*`, `twitter:card`) reported as `meta.*.multiple` | `MetaHead`, `checkMeta` | #806 |
 | Redirect maps and canonical rules | `RedirectTable`, `RedirectEngine`, `canonicalizeUrl` | #696 |
 | llms.txt, llms-full.txt and llms.json | `LlmsTxtBuilder`, `SiteModel`, `SiteLink` | #697 |
 | robots.txt policy (default: search engines only, every AI crawler blocked) with opt-in AI presets and Content Signals | `RobotsPolicyBuilder`, `CrawlerBots` | #698 |

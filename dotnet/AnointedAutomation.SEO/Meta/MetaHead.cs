@@ -74,12 +74,14 @@ namespace AnointedAutomation.SEO.Meta
         private static readonly Regex TitlePattern = new Regex("<title\\b[^>]*>(?<text>.*?)</title\\s*>", RegexOptions.IgnoreCase | RegexOptions.Singleline | RegexOptions.CultureInvariant);
         private static readonly Regex HtmlLangPattern = new Regex("<html\\b[^>]*\\blang\\s*=\\s*(?:\"(?<lang>[^\"]*)\"|'(?<lang>[^']*)')", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
+        private readonly List<string> _titles;
         private readonly List<string> _canonicals;
         private readonly List<MetaTag> _tags;
         private readonly List<HreflangLink> _alternates;
 
         private MetaHead(
             string? title,
+            List<string> titles,
             string? description,
             string? robots,
             string? lang,
@@ -88,6 +90,7 @@ namespace AnointedAutomation.SEO.Meta
             List<HreflangLink> alternates)
         {
             Title = title;
+            _titles = titles;
             Description = description;
             Robots = robots;
             Lang = lang;
@@ -98,6 +101,9 @@ namespace AnointedAutomation.SEO.Meta
 
         /// <summary>The document title, trimmed, or null when there is none.</summary>
         public string? Title { get; }
+
+        /// <summary>Every non-empty document title, trimmed, in document order. More than one means the head declares the title twice.</summary>
+        public IReadOnlyList<string> Titles { get { return _titles; } }
 
         /// <summary>The <c>meta name="description"</c> content, trimmed, or null when there is none.</summary>
         public string? Description { get; }
@@ -138,6 +144,7 @@ namespace AnointedAutomation.SEO.Meta
         public static MetaHead Parse(string? html)
         {
             List<string> canonicals = new List<string>();
+            List<string> titles = new List<string>();
             List<MetaTag> tags = new List<MetaTag>();
             List<HreflangLink> alternates = new List<HreflangLink>();
             string? title = null;
@@ -147,15 +154,18 @@ namespace AnointedAutomation.SEO.Meta
 
             if (string.IsNullOrEmpty(html))
             {
-                return new MetaHead(null, null, null, null, canonicals, tags, alternates);
+                return new MetaHead(null, titles, null, null, null, canonicals, tags, alternates);
             }
 
-            Match titleMatch = TitlePattern.Match(html);
-            if (titleMatch.Success)
+            foreach (Match titleMatch in TitlePattern.Matches(html))
             {
                 string text = CollapseWhitespace(Decode(titleMatch.Groups["text"].Value));
-                title = text.Length == 0 ? null : text;
+                if (text.Length > 0)
+                {
+                    titles.Add(text);
+                }
             }
+            title = titles.Count == 0 ? null : titles[0];
 
             Match langMatch = HtmlLangPattern.Match(html);
             if (langMatch.Success)
@@ -215,7 +225,7 @@ namespace AnointedAutomation.SEO.Meta
                 description = null;
             }
 
-            return new MetaHead(title, description, robots, lang, canonicals, tags, alternates);
+            return new MetaHead(title, titles, description, robots, lang, canonicals, tags, alternates);
         }
 
         /// <summary>
