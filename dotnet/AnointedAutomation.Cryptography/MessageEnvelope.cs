@@ -846,26 +846,39 @@ namespace AnointedAutomation.Cryptography
                     throw new EnvelopeException(EnvelopeError.Malformed);
                 }
 
-                byte[] content = wrapper.AsSpan(wrapperOffset, contentLength).ToArray();
-                int signatureMessageLength = SignatureLabel.Length + 1 + header.Length + 4 + ciphertext.Length;
-                byte[] signatureMessage = SecretBuffer.Allocate(signatureMessageLength);
+                byte[] content = SecretBuffer.Allocate(contentLength);
+                bool handedOff = false;
                 try
                 {
-                    Span<byte> signatureMessageSpan = signatureMessage.AsSpan(0, signatureMessageLength);
-                    SignatureLabel.CopyTo(signatureMessageSpan);
-                    signatureMessageSpan[SignatureLabel.Length] = 0;
-                    envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
-                    if (Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature) == false)
+                    wrapper.AsSpan(wrapperOffset, contentLength).CopyTo(content);
+                    int signatureMessageLength = SignatureLabel.Length + 1 + header.Length + 4 + ciphertext.Length;
+                    byte[] signatureMessage = SecretBuffer.Allocate(signatureMessageLength);
+                    try
                     {
-                        throw new EnvelopeException(EnvelopeError.SignatureInvalid);
+                        Span<byte> signatureMessageSpan = signatureMessage.AsSpan(0, signatureMessageLength);
+                        SignatureLabel.CopyTo(signatureMessageSpan);
+                        signatureMessageSpan[SignatureLabel.Length] = 0;
+                        envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
+                        if (Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature) == false)
+                        {
+                            throw new EnvelopeException(EnvelopeError.SignatureInvalid);
+                        }
                     }
+                    finally
+                    {
+                        CryptographicOperations.ZeroMemory(signatureMessage);
+                    }
+
+                    handedOff = true;
+                    return new DecryptedEnvelope(senderIdentityKey, senderUserId, senderDeviceId, conversationId, content);
                 }
                 finally
                 {
-                    CryptographicOperations.ZeroMemory(signatureMessage);
+                    if (handedOff == false)
+                    {
+                        CryptographicOperations.ZeroMemory(content);
+                    }
                 }
-
-                return new DecryptedEnvelope(senderIdentityKey, senderUserId, senderDeviceId, conversationId, content);
             }
             finally
             {

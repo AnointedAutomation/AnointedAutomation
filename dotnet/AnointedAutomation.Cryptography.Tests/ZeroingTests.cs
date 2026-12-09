@@ -185,6 +185,64 @@ namespace AnointedAutomation.Cryptography.Tests
             AssertNewBuffersAreZero(before, after);
         }
 
+        /// <summary>
+        /// Proves that when the sender signature fails to verify, the decrypted content copy is zeroed rather than left
+        /// on the heap, even though the copy is made before <c>Ed25519.VerifyStrict</c> runs.
+        /// </summary>
+        [Fact]
+        public void Decrypt_WithForgedSignature_ZeroesTheDecryptedContentCopy()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            byte[] signedPrekeyPrivate = Fill(0x41, 32);
+            byte[] oneTimePrivate = Fill(0x70, 32);
+            byte[] signedPrekeyPublic = OwnVectors.PublicKeyFromPrivate(signedPrekeyPrivate);
+            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, signedPrekeyPublic);
+            RecipientDevice device = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, signedPrekeyPublic, signature, 7, OwnVectors.PublicKeyFromPrivate(oneTimePrivate));
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(Fill(0x5A, 16), senderIdentity, new[] { device }, null);
+            byte[] forged = (byte[])envelope.Bytes.Clone();
+            forged[forged.Length - 1] ^= 0x01;
+            byte[][] before = SecretTrace.Snapshot();
+
+            // Act
+            EnvelopeException error = Assert.Throws<EnvelopeException>(() => MessageEnvelope.Decrypt(forged, "device-a", signedPrekeyPrivate, id => id == 7 ? oneTimePrivate : null));
+            byte[][] after = SecretTrace.Snapshot();
+
+            // Assert
+            Assert.Equal(EnvelopeError.SignatureInvalid, error.Error);
+            AssertNewBuffersAreZero(before, after);
+        }
+
+        /// <summary>
+        /// Proves that the content returned on the success path is the pinned secret buffer the trace records, which is
+        /// what lets the caller zero it.
+        /// </summary>
+        [Fact]
+        public void Decrypt_AfterReturn_ReturnsAPinnedContentCopy()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            byte[] signedPrekeyPrivate = Fill(0x41, 32);
+            byte[] oneTimePrivate = Fill(0x70, 32);
+            byte[] signedPrekeyPublic = OwnVectors.PublicKeyFromPrivate(signedPrekeyPrivate);
+            byte[] signature = OwnVectors.SignSignedPrekey(recipient, 1, signedPrekeyPublic);
+            RecipientDevice device = new RecipientDevice("device-a", recipient.PublicKey.ToArray(), 1, signedPrekeyPublic, signature, 7, OwnVectors.PublicKeyFromPrivate(oneTimePrivate));
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
+            byte[] content = Fill(0x5A, 16);
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(content, senderIdentity, new[] { device }, null);
+
+            // Act
+            DecryptedEnvelope decrypted = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", signedPrekeyPrivate, id => id == 7 ? oneTimePrivate : null);
+            byte[][] traced = SecretTrace.Snapshot();
+
+            // Assert
+            Assert.Equal(content, decrypted.Content);
+            Assert.True(Array.Exists(traced, buffer => ReferenceEquals(buffer, decrypted.Content)), "The returned content is not a traced pinned buffer.");
+        }
+
         private static uint OrBytes(byte[] buffer)
         {
             uint value = 0;
