@@ -79,7 +79,9 @@ ComplianceRun hipaa = HipaaAuditor.Audit(context, "1.0.0");
 The shared checks every framework reuses are: hardcoded credentials, encryption at rest, encryption in transit, access
 control, audit logging, retention and deletion, backups, dependency vulnerabilities against the embedded
 `Resources/dependency-advisories.json` data, incident-response documents and the data inventory. Dependency advisories
-and logging markers are data files, not lists in C# code, and no check calls a network service.
+and logging markers are data files, not lists in C# code, and no check calls a network service. A walk never reads the
+compliance package's own sources, command-line front end or tests, so the tool's detector pattern strings and its test
+fixtures cannot become findings or evidence in its own run.
 
 Controls that code cannot prove (policies, training, risk assessment, change approval, physical security, supplier
 agreements, incident procedures, business associate agreements, the Notice of Privacy Practices and accounting of

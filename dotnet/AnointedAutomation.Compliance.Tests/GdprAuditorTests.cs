@@ -301,6 +301,80 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A checkout that publishes a package and ships no deployment artifact is a library, so it runs no service of its
+        /// own and the Article 33 notification duty belongs to the organisation that operates one. The control is not
+        /// applicable with the reason in evidence, instead of failing a duty a library can never discharge.
+        /// </summary>
+        [Fact]
+        public void Audit_LibraryCheckout_MarksBreachNotificationNotApplicable()
+        {
+            string root = NewTempRoot();
+            Write(root, "package.json", "{ \"name\": \"example-sdk\" }\n");
+            Write(root, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ControlResult breach = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-BREACH-NOTIFICATION");
+
+            Assert.Equal(ControlStatus.NotApplicable, breach.status);
+            Assert.NotEmpty(breach.Evidence);
+            Assert.Empty(breach.Findings);
+        }
+
+        /// <summary>
+        /// The same package manifest does not excuse a checkout that ships a deployment artifact: a service with no breach
+        /// hook still fails, so the library scope can never hide a missing notification path in code that is deployed.
+        /// </summary>
+        [Fact]
+        public void Audit_HostedServiceWithoutBreachHook_Fails()
+        {
+            string root = NewTempRoot();
+            Write(root, "package.json", "{ \"name\": \"example-service\" }\n");
+            Write(root, "Dockerfile", "FROM mcr.microsoft.com/dotnet/aspnet:10.0\n");
+            Write(root, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ControlResult breach = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-BREACH-NOTIFICATION");
+
+            Assert.Equal(ControlStatus.Fail, breach.status);
+            Assert.NotEmpty(breach.Findings);
+        }
+
+        /// <summary>
+        /// A .NET API deployed by a Platform-as-a-Service build file carries no Dockerfile, so the library scope must read
+        /// the platform configuration: a project plus a railway.json is a deployed service and still fails without a
+        /// breach hook.
+        /// </summary>
+        [Fact]
+        public void Audit_RailwayServiceWithoutBreachHook_Fails()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"></Project>\n");
+            Write(root, "railway.json", "{ \"build\": { \"builder\": \"NIXPACKS\" } }\n");
+            Write(root, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ControlResult breach = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-BREACH-NOTIFICATION");
+
+            Assert.Equal(ControlStatus.Fail, breach.status);
+            Assert.NotEmpty(breach.Findings);
+        }
+
+        /// <summary>
+        /// A Kubernetes workload manifest deploys a service even when the checkout carries no Dockerfile and no platform
+        /// file, so the library scope reads the manifest content: the control still fails without a breach hook.
+        /// </summary>
+        [Fact]
+        public void Audit_KubernetesWorkloadWithoutBreachHook_Fails()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"></Project>\n");
+            Write(root, "deploy/api.yaml", "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n");
+            Write(root, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ControlResult breach = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-BREACH-NOTIFICATION");
+
+            Assert.Equal(ControlStatus.Fail, breach.status);
+            Assert.NotEmpty(breach.Findings);
+        }
+
+        /// <summary>
         /// Finds one control in a run by id.
         /// </summary>
         /// <param name="run">The run to search.</param>
