@@ -148,7 +148,12 @@ export async function runSeoCli(argv, io = {}) {
       return CLI_EXIT.Usage;
     }
   } else if (!/^https?:\/\//i.test(options.target)) {
-    stderr.write(`The directory does not exist: ${options.target}.\n\n${CLI_USAGE}`);
+    const suggestion = httpsSuggestion(options.target);
+    stderr.write(
+      suggestion
+        ? `Did you mean ${suggestion}?\n\n${CLI_USAGE}`
+        : `The directory does not exist: ${options.target}.\n\n${CLI_USAGE}`,
+    );
     return CLI_EXIT.Usage;
   } else {
     const resolveHost = io.resolveHost ?? resolveWithDns;
@@ -183,6 +188,18 @@ export async function runSeoCli(argv, io = {}) {
     stdout.write(options.json ? `${result.toJson()}\n` : result.toText());
   }
   return passed ? CLI_EXIT.Passed : CLI_EXIT.Failed;
+}
+
+/** A bare host name with an optional port: what a mistyped URL looks like when it carries no scheme. */
+const HOST_NAME_TARGET = /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\.)+[A-Za-z]{2,24}(?::\d{1,5})?$/;
+
+/**
+ * The https URL a bare host name most likely means, or null when the target is a path or a file name. A missing
+ * directory should say so, but a target like "www.example.com" is a URL without its scheme, not a directory.
+ */
+function httpsSuggestion(target) {
+  const value = String(target).trim();
+  return HOST_NAME_TARGET.test(value) ? `https://${value}` : null;
 }
 
 function nextValue(args, index, option) {

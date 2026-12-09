@@ -11,7 +11,14 @@ import {
 } from "./agent-files.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
 import { checkMeta, checkXRibots } from "./meta.js";
-import { createGuardedFetch, resolveWithDns, ipBytes, isBlockedAddress, isBlockedHostName } from "./host-guard.js";
+import {
+  createGuardedFetch,
+  resolveWithDns,
+  ipBytes,
+  isBlockedAddress,
+  isBlockedHostName,
+  resolutionFailure,
+} from "./host-guard.js";
 
 const DEFAULT_MAX_PAGE_BYTES = 400_000;
 const DEFAULT_MAX_FILE_BYTES = 4_000_000;
@@ -112,9 +119,10 @@ function combine(origin, path) {
 }
 
 /**
- * Returns `{ url, reason }` when a target is not public, or null when it may be requested. A literal address is
- * checked directly; a name is resolved and every answer must be public, so one private answer blocks it. The reason
- * carries the resolver's error message when the lookup failed.
+ * Returns `{ url, reason, resolutionFailed }` when a target is not public, or null when it may be requested. A literal
+ * address is checked directly; a name is resolved and every answer must be public, so one private answer blocks it. A
+ * name that cannot be resolved is marked `resolutionFailed`, so the caller reports a DNS failure instead of claiming
+ * the target is not a public address.
  */
 async function blockedTarget(url, settings) {
   if (settings.allowPrivateHosts) {
@@ -143,12 +151,14 @@ async function blockedTarget(url, settings) {
   try {
     addresses = await settings.resolveHost(host);
   } catch (error) {
-    return { url, reason: `The host ${host} could not be resolved: ${error.message}` };
+    return { url, reason: resolutionFailure(host, error), resolutionFailed: true };
   }
   if (!Array.isArray(addresses) || addresses.length === 0) {
-    return { url, reason: `The host ${host} did not resolve to an address.` };
+    return { url, reason: `The host ${host} did not resolve to an address.`, resolutionFailed: true };
   }
-  return addresses.some((address) => isBlockedAddress(address)) ? { url, reason: null } : null;
+  return addresses.some((address) => isBlockedAddress(address))
+    ? { url, reason: null, resolutionFailed: false }
+    : null;
 }
 
 /** Reads at most maxBytes from the response stream, so an oversized answer is never buffered whole. */
@@ -191,8 +201,17 @@ async function readCapped(response, maxBytes) {
   }
 }
 
-function emptyAnswer(blocked = null, error = null) {
-  return { statusCode: 0, body: "", contentType: null, vary: null, xRobotsTag: null, blocked, error };
+function emptyAnswer(blocked = null, error = null, resolutionFailed = false) {
+  return {
+    statusCode: 0,
+    body: "",
+    contentType: null,
+    vary: null,
+    xRobotsTag: null,
+    blocked,
+    error,
+    resolutionFailed,
+  };
 }
 
 /**
@@ -204,7 +223,7 @@ async function get(fetchImpl, url, accept, settings, maxBytes) {
   for (let hop = 0; hop <= settings.maxRedirects; hop += 1) {
     const blocked = await blockedTarget(current, settings);
     if (blocked) {
-      return emptyAnswer(blocked.url, blocked.reason);
+      return emptyAnswer(blocked.url, blocked.reason, blocked.resolutionFailed === true);
     }
     let response;
     try {
@@ -298,7 +317,9 @@ async function checkAgentFile(
 ) {
   const answer = await getAgentFile(fetchImpl, origin, path, resources, settings);
   if (answer.blocked) {
-    report.add(blockedFinding(answer.blocked, answer.error));
+    report.add(
+      answer.resolutionFailed ? failedFinding(path, answer.error) : blockedFinding(answer.blocked, answer.error),
+    );
     return;
   }
   if (answer.error) {
@@ -325,7 +346,8 @@ async function checkAgentFile(
  *
  * Every target is checked before it is requested: literal loopback, private, link-local and multicast addresses are
  * refused, host names are resolved and refused when any answer is private, and each redirect is checked the same way.
- * Bodies are read only up to the byte limits, so an oversized answer is never buffered whole.
+ * Bodies are read only up to the byte limits, so an oversized answer is never buffered whole. A page whose host cannot
+ * be resolved ends the audit with one `audit.page.unreachable` finding, because every path on that host fails alike.
  *
  * @param {string} url Absolute http or https URL of the page to audit.
  * @param {{
@@ -366,6 +388,10 @@ export async function auditSite(url, options = {}) {
 
   const page = await get(fetchImpl, url, null, settings, settings.maxPageBytes);
   resources.push(new AuditResource(url, page.statusCode, page.contentType));
+  if (page.blocked && page.resolutionFailed) {
+    report.add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, page.error, url));
+    return new SeoAuditResult(url, report, resources);
+  }
   if (page.blocked) {
     report.add(blockedFinding(page.blocked, page.error));
   } else if (page.statusCode !== 200) {
@@ -403,7 +429,9 @@ export async function auditSite(url, options = {}) {
     const answer = await get(fetchImpl, combine(origin, path), null, settings, settings.maxFileBytes);
     resources.push(new AuditResource(path, answer.statusCode, answer.contentType));
     if (answer.blocked) {
-      report.add(blockedFinding(answer.blocked, answer.error));
+      report.add(
+        answer.resolutionFailed ? failedFinding(path, answer.error) : blockedFinding(answer.blocked, answer.error),
+      );
       continue;
     }
     if (answer.error) {
@@ -423,7 +451,9 @@ export async function auditSite(url, options = {}) {
     const markdown = await get(fetchImpl, url, "text/markdown", settings, settings.maxPageBytes);
     const served = (markdown.contentType || "").toLowerCase().includes("text/markdown");
     if (markdown.blocked) {
-      report.add(blockedFinding(markdown.blocked, markdown.error));
+      report.add(
+        markdown.resolutionFailed ? failedFinding(url, markdown.error) : blockedFinding(markdown.blocked, markdown.error),
+      );
     } else if (markdown.error) {
       report.add(failedFinding(url, markdown.error));
     } else if (!served) {

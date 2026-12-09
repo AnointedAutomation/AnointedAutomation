@@ -299,20 +299,29 @@ for (const target of PRIVATE_TARGETS) {
   });
 }
 
-test("a resolver failure is blocked", async () => {
+/**
+ * Proves a page whose host does not resolve ends the audit with one audit.page.unreachable finding naming the DNS
+ * failure, and that no file is requested or reported as a refused private address.
+ */
+test("an unresolvable host is one DNS finding and stops the audit", async () => {
   const requested = [];
-  const result = await audit("https://example.com/", {
+  const result = await audit("https://nonexistent.invalid/", {
     fetch: async (url) => {
       requested.push(url);
       return new Response("ok");
     },
     resolveHost: async () => {
-      throw new Error("resolver down");
+      const error = new Error("getaddrinfo ENOTFOUND nonexistent.invalid");
+      error.code = "ENOTFOUND";
+      throw error;
     },
   });
 
   assert.deepEqual(requested, []);
-  assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
+  assert.equal(result.report.findings.length, 1);
+  assert.equal(result.report.findings[0].code, "audit.page.unreachable");
+  assert.equal(result.report.findings[0].message, "DNS lookup failed for nonexistent.invalid (ENOTFOUND)");
+  assert.equal(result.resources.length, 1);
 });
 
 test("a host name that resolves to a private address is blocked", async () => {
@@ -327,6 +336,20 @@ test("a host name that resolves to a private address is blocked", async () => {
 
   assert.deepEqual(requested, []);
   assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
+});
+
+/**
+ * Proves a name that resolves to a private address is still an audit.fetch.blocked refusal, so the DNS fix does not
+ * relabel a refused private address as a resolution failure.
+ */
+test("a private answer is a blocked refusal, not a DNS failure", async () => {
+  const result = await audit("https://internal.example/", {
+    fetch: async () => new Response("ok"),
+    resolveHost: async () => ["10.0.0.7"],
+  });
+
+  assert.ok(result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
+  assert.ok(!result.report.findings.some((finding) => finding.code === "audit.page.unreachable"));
 });
 
 test("a redirect to a loopback host is blocked before that host is requested", async () => {
@@ -397,17 +420,23 @@ test("allowPrivateHosts lets a local target through", async () => {
   assert.ok(!result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
 });
 
-test("a resolver failure is blocked and the finding carries the error message", async () => {
+/**
+ * Proves the DNS finding names the resolver's own code, so a temporary failure (EAI_AGAIN) reads differently from a
+ * name that does not exist (ENOTFOUND).
+ */
+test("a DNS failure names the resolver's code", async () => {
   const result = await auditSite("https://example.com/", {
     resolveHost: async () => {
-      throw new Error("getaddrinfo ENOTFOUND example.com");
+      const error = new Error("getaddrinfo EAI_AGAIN example.com");
+      error.code = "EAI_AGAIN";
+      throw error;
     },
     fetch: async () => new Response("ok"),
   });
 
-  const finding = result.report.findings.find((entry) => entry.code === "audit.fetch.blocked");
+  const finding = result.report.findings.find((entry) => entry.code === "audit.page.unreachable");
   assert.ok(finding);
-  assert.match(finding.message, /ENOTFOUND example\.com/);
+  assert.match(finding.message, /EAI_AGAIN/);
 });
 
 test("a failed request is reported with the error message instead of an empty answer", async () => {
