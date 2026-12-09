@@ -1,5 +1,17 @@
 # Changelog: AnointedAutomation.Voice
 
+## Unreleased
+
+End-to-end encrypted direct-message relay in `AnointedAutomation.Voice.Chat`. Envelopes stay opaque: the relay verifies device identities, fans out ciphertext, queues it for offline devices and stamps it for abuse reports. No version bump; the release that publishes this also publishes AnointedAutomation.Cryptography, which Voice now references.
+
+- `ChatRelayServer`: TLS over TCP listener with token authentication (the token room id is the device id), `Hello`/`HelloOk`, `PublishBundle`, `FetchBundle`, `Send`, `Ack`, `Ping` and `Report`.
+- `ChatCodec` wire layouts for bundles, sends, deliveries, acknowledgements and reports.
+- `ChatRelayOptions`, `ChatRelayOptions.Validate()` and `ChatMetrics`.
+- `IChatStore` and `InMemoryChatStore` for bundles, per-device offline queues and the abuse report queue.
+- `ChatBundle`, `ChatDeviceBundle`, `ChatQueuedMessage`, `ChatReport`, `ChatReportSummary`, `ChatReportState`, `ChatFrameType` and `ChatStatus`.
+- Franking through `MessageFranking.Seal`, `MessageFranking.ServerStamp` and `MessageFranking.VerifyReport`; the relay calls no decryption API.
+- Tests: integration, codec, store, options, a decryption-reference guard and a tagged load test (200 devices, 10,000 envelopes).
+
 ## 0.2.3
 
 Additive metrics for the host's `/metrics` endpoint. Counters only, still no ids, tokens or audio in any metric.

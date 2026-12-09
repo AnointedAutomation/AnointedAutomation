@@ -19,6 +19,7 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             ["Own/blob.json"] = "AnointedAutomation.Cryptography.Tests.BlobCryptoTests",
             ["Own/envelope.json"] = "AnointedAutomation.Cryptography.Tests.MessageEnvelopeTests",
+            ["Own/franking.json"] = "AnointedAutomation.Cryptography.Tests.MessageFrankingTests",
             ["Own/identity.json"] = "AnointedAutomation.Cryptography.Tests.IdentityTests",
             ["Own/recovery-backup.json"] = "AnointedAutomation.Cryptography.Tests.RecoveryBackupTests",
             ["Wycheproof/aes_gcm_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",
