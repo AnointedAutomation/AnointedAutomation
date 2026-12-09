@@ -230,6 +230,18 @@ test("a missing directory is a usage error", async () => {
   assert.match(result.stderr, /The directory does not exist: \/pricing/);
 });
 
+/**
+ * Proves a bare host name that is not a directory is answered with the https URL it most likely means, instead of
+ * claiming that a host name is a missing directory.
+ */
+test("a bare host name is answered with an https suggestion", async () => {
+  const result = await run(["www.example.com"], stubFetch(completeSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /Did you mean https:\/\/www\.example\.com\?/);
+  assert.doesNotMatch(result.stderr, /directory does not exist/i);
+});
+
 test("--allow-private-hosts is required for a loopback target", async () => {
   const localSite = {
     "http://127.0.0.1:3000/": { body: "<html><head><title>Local</title></head></html>", contentType: "text/html" },

@@ -148,9 +148,10 @@ checked. A URL checks the page's meta and JSON-LD, then `/robots.txt`, `/sitemap
 conventional agent feeds and Markdown negotiation. An agent file that answers 200 with the site's HTML page (the usual
 catch-all route) is reported as `audit.<file>.soft-404` and is not parsed. Every target is checked before it is
 requested, including each redirect: loopback, private, link-local, multicast and internal addresses are refused and
-reported as `audit.fetch.blocked`, and bodies are read only up to the limits (`maxPageBytes`, 400 KB; `maxFileBytes`,
-4 MB), so an oversized answer is never buffered whole. `auditSite` takes `allowPrivateHosts` to audit a local site and
-`maxRedirects` (5) to bound a redirect chain. Both print the scored report as readable
+reported as `audit.fetch.blocked`, while a host that does not resolve ends the audit with one
+`audit.page.unreachable` finding naming the DNS failure instead of repeating it for every file. Bodies are read only
+up to the limits (`maxPageBytes`, 400 KB; `maxFileBytes`, 4 MB), so an oversized answer is never buffered whole.
+`auditSite` takes `allowPrivateHosts` to audit a local site and `maxRedirects` (5) to bound a redirect chain. Both print the scored report as readable
 text or JSON. Exit codes:
 `0` passed, `1` failed, `2` invalid arguments. `--no-markdown` skips the negotiation request, `--quiet` leaves the exit
 code to carry the answer and `--timeout <seconds>` bounds each request (default 30); `--no-markdown` and `--timeout`

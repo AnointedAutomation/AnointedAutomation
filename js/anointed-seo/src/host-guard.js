@@ -272,6 +272,17 @@ export async function createGuardedFetch(resolveHost, allowPrivateHosts) {
 }
 
 /**
+ * The message for a host name that could not be resolved: "DNS lookup failed for example.invalid (ENOTFOUND)".
+ * The resolver's error code is named when it has one, so a temporary failure (EAI_AGAIN) reads differently from a
+ * name that does not exist.
+ */
+export function resolutionFailure(host, error) {
+  const code = error && typeof error.code === "string" && error.code !== "" ? error.code : null;
+  const detail = code ?? (error && error.message ? error.message : String(error));
+  return `DNS lookup failed for ${host} (${detail})`;
+}
+
+/**
  * Resolves a host through the system resolver. A runtime without `node:dns` (a browser) or a failed lookup throws,
  * and the caller records the message and refuses the target.
  */
