@@ -127,7 +127,7 @@ namespace AnointedAutomation.SEO.Redirects
                 return NormalizePath(working, rules);
             }
 
-            string path = NormalizePath(string.IsNullOrEmpty(uri.AbsolutePath) ? "/" : uri.AbsolutePath, rules);
+            string path = NormalizePath(uri.AbsolutePath, rules);
             string? query = NormalizeQuery(uri.Query, rules);
             string host = rules.lowercaseHost ? uri.Host.ToLowerInvariant() : uri.Host;
             string authority = uri.IsDefaultPort ? host : host + ":" + uri.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
