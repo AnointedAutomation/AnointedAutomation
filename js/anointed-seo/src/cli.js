@@ -1,9 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { auditSite } from "./audit.js";
-import { createGuardedFetch, resolveWithDns } from "./host-guard.js";
+import { createGuardedFetch, resolveWithDns, withUserAgent } from "./host-guard.js";
 import { auditRepository } from "./repository.js";
+import { PACKAGE_VERSION } from "./version.js";
 
 /** Exit codes of the anointed-seo command. */
 export const CLI_EXIT = Object.freeze({
@@ -29,6 +30,8 @@ Options:
   --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
   --no-markdown        Skip the Markdown content negotiation check. URL audits only.
   --allow-private-hosts  Allow loopback and private network targets. URL audits only.
+  --user-agent <value> User-Agent to send with each request. URL audits only. Default
+                       anointed-seo/<version> (+https://github.com/AnointedAutomation/AnointedAutomation).
   --quiet              Print nothing; the exit code carries the answer.
   -h, --help           Show this help.
   --version            Show the tool version.
@@ -44,7 +47,7 @@ Exit codes:
  * Parses the command line.
  *
  * @param {string[]} argv Arguments after the executable name.
- * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, allowPrivateHosts: boolean, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
+ * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, allowPrivateHosts: boolean, userAgent: string|null, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
  */
 export function parseCliArgs(argv) {
   const options = {
@@ -53,6 +56,7 @@ export function parseCliArgs(argv) {
     quiet: false,
     checkMarkdown: true,
     allowPrivateHosts: false,
+    userAgent: null,
     failUnder: null,
     timeoutMs: 30000,
     help: false,
@@ -76,6 +80,9 @@ export function parseCliArgs(argv) {
       options.checkMarkdown = false;
     } else if (argument === "--allow-private-hosts") {
       options.allowPrivateHosts = true;
+    } else if (argument === "--user-agent") {
+      options.userAgent = parseUserAgent(nextValue(args, i, argument));
+      i += 1;
     } else if (argument === "--fail-under") {
       options.failUnder = parseScore(nextValue(args, i, argument));
       i += 1;
@@ -117,7 +124,7 @@ export async function runSeoCli(argv, io = {}) {
     return CLI_EXIT.Passed;
   }
   if (options.version) {
-    stdout.write(`${readVersion()}\n`);
+    stdout.write(`${PACKAGE_VERSION}\n`);
     return CLI_EXIT.Passed;
   }
   if (options.target === null) {
@@ -148,7 +155,12 @@ export async function runSeoCli(argv, io = {}) {
     // Without an injected fetch the audit connects through the guarded resolver, so a host cannot rebind to a
     // private address between the check and the connection.
     const fetchImpl = io.fetch ?? (await createGuardedFetch(resolveHost, options.allowPrivateHosts));
-    const timedFetch = (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
+    // A chosen User-Agent must survive every hop, including through the platform fetch an --allow-private-hosts
+    // audit falls back to, so it is set here rather than left to the transport.
+    const agentFetch = options.userAgent
+      ? (url, init = {}) => fetchImpl(url, { ...init, headers: withUserAgent(init.headers, options.userAgent) })
+      : fetchImpl;
+    const timedFetch = (url, init = {}) => agentFetch(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
     try {
       result = await auditSite(options.target, {
         fetch: timedFetch,
@@ -191,6 +203,14 @@ function parseScore(value) {
   return score;
 }
 
+function parseUserAgent(value) {
+  const agent = String(value).trim();
+  if (agent === "") {
+    throw new TypeError("--user-agent needs a value.");
+  }
+  return agent;
+}
+
 function parseTimeout(value) {
   const seconds = Number(value);
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) {
@@ -199,7 +219,3 @@ function parseTimeout(value) {
   return Math.round(seconds * 1000);
 }
 
-function readVersion() {
-  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  return manifest.version;
-}
