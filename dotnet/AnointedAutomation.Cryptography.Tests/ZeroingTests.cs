@@ -84,6 +84,118 @@ namespace AnointedAutomation.Cryptography.Tests
             AssertNewBuffersAreZero(before, after);
         }
 
+        /// <summary>
+        /// Proves that disposing a channel keyring zeroes every key it held.
+        /// </summary>
+        [Fact]
+        public void ChannelKeyringDispose_AfterReturn_ZeroesEveryKey()
+        {
+            // Arrange
+            ChannelKeyring keyring = new ChannelKeyring();
+            byte[][] before = SecretTrace.Snapshot();
+            keyring.Set(1, Fill(0x01, 32), 0);
+            keyring.Set(2, Fill(0x02, 32), 0);
+            byte[] bytes = keyring.ToBytes();
+            byte[][] after = SecretTrace.Snapshot();
+
+            // Act
+            keyring.Dispose();
+
+            // Assert
+            Assert.True(bytes.Length > 0);
+            AssertNewBuffersAreZero(before, after);
+        }
+
+        /// <summary>
+        /// Proves that pruning a channel keyring zeroes every removed key and keeps the newest key readable.
+        /// </summary>
+        [Fact]
+        public void ChannelKeyringPrune_AfterReturn_ZeroesRemovedKeys()
+        {
+            // Arrange
+            using ChannelKeyring keyring = new ChannelKeyring();
+            byte[][] before = SecretTrace.Snapshot();
+            for (uint epoch = 1; epoch <= 7; epoch++)
+            {
+                keyring.Set(epoch, Fill((byte)epoch, 32), 0);
+            }
+            byte[][] after = SecretTrace.Snapshot();
+
+            // Act
+            keyring.Prune(31 * 86400);
+
+            // Assert
+            HashSet<byte[]> known = new HashSet<byte[]>(before, ReferenceEqualityComparer.Instance);
+            List<byte[]> keys = new List<byte[]>();
+            foreach (byte[] buffer in after)
+            {
+                if (known.Contains(buffer) == false)
+                {
+                    keys.Add(buffer);
+                }
+            }
+
+            Assert.Equal(7, keys.Count);
+            for (int index = 0; index < 6; index++)
+            {
+                Assert.Equal(0U, OrBytes(keys[index]));
+            }
+            Assert.NotEqual(0U, OrBytes(keys[6]));
+        }
+
+        /// <summary>
+        /// Proves that encrypting a channel message leaves no secret buffer behind.
+        /// </summary>
+        [Fact]
+        public void ChannelEncrypt_AfterReturn_ZeroesEverySecretBuffer()
+        {
+            // Arrange
+            using ChannelKeyring keyring = new ChannelKeyring();
+            keyring.Set(1, Fill(0x21, 32), 0);
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(0x01, 32));
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "device-a");
+            byte[][] before = SecretTrace.Snapshot();
+
+            // Act
+            byte[] wire = ChannelCrypto.Encrypt(new byte[8], "channel", keyring, senderIdentity);
+            byte[][] after = SecretTrace.Snapshot();
+
+            // Assert
+            Assert.True(wire.Length > 0);
+            AssertNewBuffersAreZero(before, after);
+        }
+
+        /// <summary>
+        /// Proves that sealing a stream backup leaves no secret buffer behind.
+        /// </summary>
+        [Fact]
+        public void BackupContainerSeal_AfterReturn_ZeroesEverySecretBuffer()
+        {
+            // Arrange
+            using System.IO.MemoryStream source = new System.IO.MemoryStream(new byte[8], false);
+            using System.IO.MemoryStream destination = new System.IO.MemoryStream();
+            byte[][] before = SecretTrace.Snapshot();
+
+            // Act
+            BackupContainer.Seal(source, destination, "password");
+            byte[][] after = SecretTrace.Snapshot();
+
+            // Assert
+            Assert.True(destination.Length > 0);
+            AssertNewBuffersAreZero(before, after);
+        }
+
+        private static uint OrBytes(byte[] buffer)
+        {
+            uint value = 0;
+            for (int index = 0; index < buffer.Length; index++)
+            {
+                value |= buffer[index];
+            }
+
+            return value;
+        }
+
         private static void AssertNewBuffersAreZero(byte[][] before, byte[][] after)
         {
             HashSet<byte[]> known = new HashSet<byte[]>(before, ReferenceEqualityComparer.Instance);

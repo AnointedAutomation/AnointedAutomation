@@ -17,11 +17,17 @@ namespace AnointedAutomation.Cryptography.Tests
         /// </summary>
         internal static IReadOnlyDictionary<string, string> Covered { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
         {
+            ["Own/backup-container.json"] = "AnointedAutomation.Cryptography.Tests.BackupContainerTests",
             ["Own/blob.json"] = "AnointedAutomation.Cryptography.Tests.BlobCryptoTests",
+            ["Own/channel-message.json"] = "AnointedAutomation.Cryptography.Tests.ChannelCryptoTests",
+            ["Own/contact-code.json"] = "AnointedAutomation.Cryptography.Tests.IdentityVerificationTests",
+            ["Own/device-link.json"] = "AnointedAutomation.Cryptography.Tests.DeviceLinkTests",
             ["Own/envelope.json"] = "AnointedAutomation.Cryptography.Tests.MessageEnvelopeTests",
             ["Own/franking.json"] = "AnointedAutomation.Cryptography.Tests.MessageFrankingTests",
             ["Own/identity.json"] = "AnointedAutomation.Cryptography.Tests.IdentityTests",
             ["Own/recovery-backup.json"] = "AnointedAutomation.Cryptography.Tests.RecoveryBackupTests",
+            ["Own/safety-number.json"] = "AnointedAutomation.Cryptography.Tests.IdentityVerificationTests",
+            ["Own/voice-key.json"] = "AnointedAutomation.Cryptography.Tests.VoiceKeysTests",
             ["Wycheproof/aes_gcm_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",
             ["Wycheproof/ed25519_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",
             ["Wycheproof/hkdf_sha256_test.json"] = "AnointedAutomation.Cryptography.Tests.WycheproofTests",
