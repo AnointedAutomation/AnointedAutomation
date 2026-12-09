@@ -170,9 +170,9 @@ jobs:
       - name: Run SSO.Owin Tests (net48)
         run: dotnet test AnointedAutomation.SSO.Owin.Tests/AnointedAutomation.SSO.Owin.Tests.csproj --configuration Release
 
-  # guards the workflow files themselves: least-privilege token scopes (issue #790) and the checkout credential on
-  # workflows that never push (issue #791). This is the workflow that runs on pull requests, so the checks cannot be
-  # skipped by a PR that only edits .github/workflows.
+  # guards the workflow files themselves: least-privilege token scopes (issue #790), the checkout credential on
+  # workflows that never push (issue #791) and the third-party action pins (issue #792). This is the workflow that runs
+  # on pull requests, so the checks cannot be skipped by a PR that only edits .github/workflows.
   workflow-permissions:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -196,3 +196,6 @@ jobs:
 
       - name: Run checkout credential tests
         run: python -m unittest discover -s .github/workflows -p 'test_checkout_persist_credentials.py'
+
+      - name: Run action pin tests
+        run: python -m unittest discover -s .github/workflows -p 'test_action_pins.py'
