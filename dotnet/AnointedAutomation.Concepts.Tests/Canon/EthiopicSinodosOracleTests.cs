@@ -18,43 +18,43 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void SirateTsion_RightOrderAndHolyWorship_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("the order of Zion", new Worship(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("the order of Zion", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void Tizaz_TheCommandToLoveGodAndNeighbor_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("love God and neighbor", new Compassion(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("love God and neighbor", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void Gitsew_RestoringTheErringInMercy_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("restoring the erring", new Forgiveness(), new Repentance()));
+            OracleHarness.Righteous(OracleHarness.Witness("restoring the erring", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Repentance)));
         }
 
         [Fact]
         public void Abtilis_CharityToTheNeedy_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("charity to the needy", new Generosity(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("charity to the needy", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
         public void FirstDominos_TheLordsTeachingAndMercy_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("the Book of the Covenant", new Worship(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("the Book of the Covenant", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
         public void SecondDominos_FaithfulnessAndHopeOfHisComing_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("faithfulness and hope", new CovenantFaithfulness(), new Trust()));
+            OracleHarness.Righteous(OracleHarness.Witness("faithfulness and hope", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
         public void Clement_OrderRepentanceAndCharity_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("apostolic order via Clement", new Repentance(), new Generosity()));
+            OracleHarness.Righteous(OracleHarness.Witness("apostolic order via Clement", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Generosity)));
         }
 
         [Fact]
@@ -62,7 +62,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The Didascalia urges receiving the penitent with mercy and caring for the orphan.
             OracleHarness.Righteous(OracleHarness.Witness("mercy to the penitent, care for orphans",
-                new Compassion(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]

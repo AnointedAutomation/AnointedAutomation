@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // the midpoint, yet the murder unleashes total disorder. "Whoever keeps the whole law and
             // yet stumbles at just one point is guilty of breaking all of it." (James 2:10)
             Resolution r = OracleHarness.Witness("a benefactor who is also a murderer",
-                new Compassion(), new Generosity(), new Worship(), new Murder());
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Worship), new Murder());
 
             OracleHarness.Exact(r, 0.625, 1.0);
             Assert.True(r.Coherence > 0.5);   // it does not look like simple sin ...
@@ -36,9 +36,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Adding more good raises coherence but does not lower disorder: the gravest wrong still
             // governs the destruction unleashed.
-            Resolution oneVirtue = OracleHarness.Witness("a kindness beside a theft", new Kindness(), new Theft());
+            Resolution oneVirtue = OracleHarness.Witness("a kindness beside a theft", VirtueCatalog.Concept(VirtueId.Kindness), new Theft());
             Resolution manyVirtues = OracleHarness.Witness("many kindnesses beside the same theft",
-                new Kindness(), new Compassion(), new Generosity(), new Theft());
+                VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Generosity), new Theft());
 
             Assert.True(manyVirtues.Coherence > oneVirtue.Coherence);
             Assert.Equal(oneVirtue.Disorder, manyVirtues.Disorder);

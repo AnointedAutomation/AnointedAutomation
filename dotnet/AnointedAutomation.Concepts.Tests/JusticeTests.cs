@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "Render to all what is due them." (Romans 13:7)
             Justice justice = new Justice();
-            Act act = new Act("a debt rendered", new JustRecompense());
+            Act act = new Act("a debt rendered", VirtueCatalog.Concept(VirtueId.JustRecompense));
 
             Assert.Equal(1.0, justice.Read(act));
         }

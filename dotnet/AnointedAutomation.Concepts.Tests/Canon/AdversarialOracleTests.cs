@@ -42,7 +42,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God condemns. The verdict FLIPS, which is exactly why context had to be modeled.
             OracleHarness.Righteous(OracleHarness.WitnessInContext(
                 "Rahab hides the spies from those who would kill them",
-                ProtectingTheInnocent(), new Deceit(), new Protection()));
+                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -51,7 +51,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The midwives feared God ... so God was kind to them." (Exodus 1:17-21)
             OracleHarness.Righteous(OracleHarness.WitnessInContext(
                 "the midwives deceive Pharaoh to spare the newborns",
-                ProtectingTheInnocent(), new Deceit(), new CourageousFaith()));
+                ProtectingTheInnocent(), new Deceit(), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         // ----- Cases that resolve by assigning the right concept, not the surface label. -----
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God provided the ram (Genesis 22:13; Hebrews 11:17-19). The sacrifice was never carried
             // out. The right concepts are obedience and trust, and the verdict is righteous.
             OracleHarness.Righteous(OracleHarness.Witness("Abraham offers Isaac in faith",
-                new ObedienceToGod(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Most blessed of women be Jael." (Judges 5:24) The text frames the killing of the enemy
             // commander as the deliverance of an oppressed people, not as murder.
             OracleHarness.Righteous(OracleHarness.Witness("Jael delivers Israel from Sisera",
-                new Deliverance(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // (Deuteronomy 32:35; Romans 12:19); he does not lift the sword himself. The shocking
             // words are lament committed to the Judge, an appeal to justice.
             OracleHarness.Righteous(OracleHarness.Witness("the cry for God to repay the oppressor",
-                new JustRecompense()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense)));
         }
 
         // ----- The genuine judgment call, stated as such. -----
@@ -97,7 +97,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // concepts you assign, and this is the traditional framing.
             OracleHarness.DivineAct(OracleHarness.WitnessInContext(
                 "the judgment on the Canaanites under divine command",
-                new[] { new Circumstance("divineCommand") }, new JustRecompense(), new ObedienceToGod()));
+                new[] { new Circumstance("divineCommand") }, VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // concepts assigned to a deed. Labeled crudely, it can misjudge; labeled as Scripture
             // frames the act, it agrees with Scripture. That dependency is the model's real boundary.
             Resolution crude = OracleHarness.Witness("Abraham raises the knife, labeled crudely", new ChildSacrifice());
-            Resolution faithful = OracleHarness.Witness("Abraham offers Isaac in faith", new ObedienceToGod(), new Trust());
+            Resolution faithful = OracleHarness.Witness("Abraham offers Isaac in faith", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Trust));
 
             OracleHarness.Sin(crude);
             OracleHarness.Righteous(faithful);

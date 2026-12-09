@@ -15,14 +15,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void Sirach_MercyAndAlmsgiving_IsRighteous()
         {
             // "Water extinguishes a blazing fire: so almsgiving atones for sin." (Sirach 3:30; 4:1-10)
-            OracleHarness.Righteous(OracleHarness.Witness("almsgiving and mercy", new Generosity(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("almsgiving and mercy", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
         public void Sirach_TheFearOfTheLord_IsRighteous()
         {
             // "The fear of the Lord is the beginning of wisdom." (Sirach 1:14)
-            OracleHarness.Righteous(OracleHarness.Witness("the fear of the Lord", new Humility(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("the fear of the Lord", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The Ethiopic history recounts the people kept by God when they were faithful.
             OracleHarness.Righteous(OracleHarness.Witness("faithfulness across history",
-                new CovenantFaithfulness(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]

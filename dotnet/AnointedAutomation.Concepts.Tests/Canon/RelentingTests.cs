@@ -26,7 +26,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             reality.Witness(new Act("Nineveh's violence", new Bloodshed()));
             Assert.Equal(0.0, reality.Tablets.Coherence());
 
-            reality.Witness(new Act("Nineveh repents in sackcloth", new Repentance()));
+            reality.Witness(new Act("Nineveh repents in sackcloth", VirtueCatalog.Concept(VirtueId.Repentance)));
 
             Assert.True(reality.Tablets.Coherence() > 0.0, "On repentance, the LORD relents.");
         }
@@ -47,7 +47,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "If it does evil ... I will reconsider the good I had intended." (Jeremiah 18:10)
             Reality reality = Reality.Revealed();
-            reality.Witness(new Act("a faithful generation", new CovenantFaithfulness()));
+            reality.Witness(new Act("a faithful generation", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
             Assert.Equal(1.0, reality.Tablets.Coherence());
 
             reality.Witness(new Act("the next generation turns to idols", new Idolatry(), new Rebellion()));

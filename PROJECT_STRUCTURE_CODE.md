@@ -119,8 +119,10 @@ Namespace `AnointedAutomation.Concepts`. Two areas live here: the original conce
   Exhortation). The Reality/ subfolder is the divine grounding and reality engine: Reality.cs (the one
   thing agents address, `Witness(Act[, Grounding])`), HeavenlyTablets.cs (the one record where state
   and truth are the same), Concept.cs (root of the concept model), MoralConcept.cs plus
-  Reality/Morals/Virtues.cs and Reality/Morals/Vices.cs (the concrete moral concepts and their
-  gravity), Gravity.cs, Act.cs, DivineAttribute.cs, Justice.cs/Mercy.cs/Order.cs, LoveFacet.cs,
+  Reality/Morals/Virtues/ (VirtueId, VirtueCategory, VirtueCatalog, VirtueEntry and CataloguedVirtue:
+  the virtue catalog is the only definition of a virtue), Reality/Morals/CanonConcepts.cs,
+  AuditConcepts.cs and Vices.cs (the remaining vices and mysteries and their gravity),
+  Gravity.cs, Act.cs, DivineAttribute.cs, Justice.cs/Mercy.cs/Order.cs, LoveFacet.cs,
   DivineCharacter.cs, Resolution.cs, Grounding.cs, and Word.cs. Design spec for this subtree:
   `docs/design/specs/2026-06-11-divine-grounding-reality-engine-design.md`.
 

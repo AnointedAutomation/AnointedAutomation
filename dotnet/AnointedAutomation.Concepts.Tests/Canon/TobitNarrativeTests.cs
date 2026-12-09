@@ -17,8 +17,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I gave many alms to my kindred ... I would give my bread to the hungry and my garments to the naked." (Tobit 1:3,16-17)
             // Tobit's lifelong charity to the poor and exiled.
             OracleHarness.Righteous(OracleHarness.Witness("Tobit gives alms, feeds the hungry, clothes the naked",
-                new Generosity(), new FeedingTheHungry(), new ClothingTheNaked(),
-                new Compassion(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -27,8 +27,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // While the tribes sacrificed to Baal, Tobit alone went to Jerusalem to worship the LORD. (Tobit 1:4-8)
             // Steadfast obedience to the Law and worship of the one true God in a faithless generation.
             OracleHarness.Righteous(OracleHarness.Witness("Tobit alone keeps the Law and worships at Jerusalem",
-                new ObedienceToGod(), new Worship(), new CovenantFaithfulness(),
-                new Fidelity(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -37,8 +37,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "If the king ... slew any of the Jews, I buried them privily." (Tobit 1:17-19; 2:3-8)
             // At peril of death Tobit honors the abandoned slain by burying them.
             OracleHarness.Righteous(OracleHarness.Witness("Tobit secretly buries the murdered dead despite the king's wrath",
-                new CourageousFaith(), new HonoringTheVulnerable(), new Compassion(),
-                new SelfSacrifice(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion),
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Blinded and grieved, Tobit prays: "Deal with me according to thy pleasure ... command my spirit to be taken." (Tobit 3:1-6)
             // Humble, repentant trust that justifies God even in suffering.
             OracleHarness.Righteous(OracleHarness.Witness("Tobit prays in his blindness, trusting God's justice",
-                new Repentance(), new Trust(), new Humility(), new Worship(), new Endurance()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -68,7 +68,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Reproached and grieved to death, Sarah will not take her life but prays toward heaven. (Tobit 3:11-15)
             // She blesses God and pleads her innocence with patient trust.
             OracleHarness.Righteous(OracleHarness.Witness("Sarah prays toward heaven in her grief and blesses God",
-                new Worship(), new Trust(), new Purity(), new Humility(), new Endurance()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -77,8 +77,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The prayers of them both were heard ... Raphael was sent to heal them both." (Tobit 3:16-17)
             // God hears the afflicted and dispatches His angel to deliver and heal.
             OracleHarness.DivineAct(OracleHarness.Witness("God sends the angel Raphael to heal Tobit and Sarah",
-                new Healing(), new Deliverance(), new Compassion(),
-                new CovenantFaithfulness(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Compassion),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -87,8 +87,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Give alms of thy substance ... for alms deliver from death." (Tobit 4:5-11,16)
             // The father instructs his son in righteousness, charity, and the fear of the Lord.
             OracleHarness.Righteous(OracleHarness.Witness("Tobit instructs Tobias to fear God and give alms",
-                new TeachingTruth(), new Generosity(), new ObedienceToGod(),
-                new Righteousness(), new FeedingTheHungry()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.ObedienceToGod),
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
         }
 
         [Fact]
@@ -97,8 +97,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The angel goes with Tobias as a faithful guide and guardian on the road to Media. (Tobit 5:4-6:1)
             // God's messenger protects and leads the son safely.
             OracleHarness.DivineAct(OracleHarness.Witness("Raphael guides and guards Tobias on the journey",
-                new Protection(), new Trustworthiness(), new Fidelity(),
-                new Deliverance(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -107,8 +107,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Tobias burns the fish heart so the demon flees, then prays with Sarah: "not for lust but in truth." (Tobit 8:1-9)
             // Pure, prayerful marriage that drives out evil and honors God.
             OracleHarness.Righteous(OracleHarness.Witness("Tobias drives off the demon and weds Sarah in pure prayer",
-                new Purity(), new Worship(), new SelfControl(),
-                new CourageousFaith(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.SelfControl),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -117,7 +117,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Tobias anoints Tobit's eyes with the fish gall and his sight is restored. (Tobit 11:10-14)
             // The son, by God's appointed remedy, heals his blind father and restores him.
             OracleHarness.Righteous(OracleHarness.Witness("Tobias anoints and heals his father's blind eyes",
-                new Healing(), new CaringForTheSick(), new Compassion(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -126,8 +126,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I am Raphael, one of the seven holy angels, which ... go in before the glory of the Holy One." (Tobit 12:6-15)
             // The angel reveals he bore their prayers and almsdeeds to God, who heard and delivered them.
             OracleHarness.DivineAct(OracleHarness.Witness("Raphael reveals he carried their prayers before God's glory",
-                new Deliverance(), new Healing(), new Fidelity(),
-                new RejoicingInTruth(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -136,8 +136,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Blessed be God that liveth for ever ... let all men praise him." (Tobit 13:1-18)
             // Restored Tobit pours out a hymn of joyful, faithful praise to the Lord.
             OracleHarness.Righteous(OracleHarness.Witness("Tobit sings his hymn of praise to the everlasting God",
-                new Worship(), new Joy(), new RejoicingInTruth(),
-                new Fidelity(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.RejoicingInTruth),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
     }
 }

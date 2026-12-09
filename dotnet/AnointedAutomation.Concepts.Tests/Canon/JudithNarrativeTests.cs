@@ -28,7 +28,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and the Lord heard their prayers." (Judith 4:9-13)
             // A humbled, mourning, repentant people seeking the Lord.
             OracleHarness.Righteous(OracleHarness.Witness("Israel cries out to God in fasting, sackcloth, and humility",
-                new Humility(), new Mourning(), new Repentance(), new Trust(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // sin against their God, for their God protects them. (Judith 5:5-21)
             // Honest testimony to the truth at great personal risk.
             OracleHarness.Righteous(OracleHarness.Witness("Achior testifies the truth about the God of Israel",
-                new TeachingTruth(), new RejoicingInTruth(), new CourageousFaith(), new Trustworthiness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Who are you to put God to the test ... You cannot plumb the depths of the human heart." (Judith 8:11-27)
             // Judith corrects Uzziah's ultimatum, calling Israel to trust and endure under God.
             OracleHarness.Righteous(OracleHarness.Witness("Judith rebukes the elders' five-day ultimatum and calls them to trust God",
-                new TeachingTruth(), new Trust(), new Endurance(), new Humility(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Humble, worshipful petition resting wholly on God's covenant power.
             OracleHarness.Righteous(OracleHarness.Grounded("Judith prays in sackcloth for God to deliver His people",
                 Grounding.InGod(),
-                new Worship(), new Humility(), new Trust(), new Repentance(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // praying, "May the Lord ... grant you success." (Judith 10:6-10)
             // Self-offering courage, going alone into mortal danger to defend her people.
             OracleHarness.Righteous(OracleHarness.Witness("Judith ventures into the camp of Holofernes to save Israel",
-                new CourageousFaith(), new SelfSacrifice(), new Trust(), new DefendingTheWeak()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
@@ -98,8 +98,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's saving deliverance of the weak, worked through His handmaid.
             OracleHarness.DivineAct(OracleHarness.Grounded("God delivers Israel from Holofernes by Judith's hand",
                 Grounding.InGod(),
-                new Deliverance(), new DefendingTheWeak(), new Protection(),
-                new HonoringTheVulnerable(), new JustRecompense(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Blessed are you, daughter, by the Most High God above all women on earth." (Judith 13:18-20; 15:9-10)
             // Israel rejoices in the truth of God's salvation and honors His faithful servant.
             OracleHarness.Righteous(OracleHarness.Witness("Uzziah and the people bless God and praise Judith for the deliverance",
-                new Worship(), new RejoicingInTruth(), new Joy(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -118,7 +118,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and joined the house of Israel." (Judith 14:5-10)
             // A Gentile turns in faith and worship to the true God.
             OracleHarness.Righteous(OracleHarness.Witness("Achior believes in God and is joined to Israel",
-                new CourageousFaith(), new Trust(), new Worship(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -127,7 +127,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Begin a song to my God ... the Lord is a God who crushes wars." (Judith 16:1-17)
             // A hymn of worship, joy, and grateful praise to the God who saves the lowly.
             OracleHarness.Righteous(OracleHarness.Witness("Judith leads Israel in a hymn of thanksgiving to God",
-                new Worship(), new Joy(), new RejoicingInTruth(), new Humility(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

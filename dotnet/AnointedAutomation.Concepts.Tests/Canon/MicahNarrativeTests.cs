@@ -17,8 +17,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "the Lord GOD be witness against you ... behold, the LORD cometh forth out of his place." (Micah 1:2-3)
             // God descends as righteous Witness and Judge against the high places of His people's sin.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD comes down from His holy temple to witness against Samaria and Jerusalem",
-                new Righteousness(), new JustRecompense(), new TeachingTruth(),
-                new RejoicingInTruth(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.TeachingTruth),
+                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -83,8 +83,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "many nations shall come, and say, Come, and let us go up to the mountain of the LORD ... he will teach us of his ways." (Micah 4:1-2)
             // In the last days God draws the peoples to Zion, teaching His ways so they walk in His paths.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD draws many nations to His mountain to teach them His ways and judge among them",
-                new TeachingTruth(), new Peacemaking(), new Righteousness(),
-                new Peace(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Righteousness),
+                VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -93,8 +93,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "they shall beat their swords into plowshares ... neither shall they learn war any more." (Micah 4:3)
             // God's reign turns weapons into farm tools and gives every man rest under his own vine and fig tree.
             OracleHarness.DivineAct(OracleHarness.Witness("Under God's reign the nations beat swords into plowshares and learn war no more",
-                new Peacemaking(), new Peace(), new Protection(),
-                new Goodness(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -103,8 +103,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "out of thee shall he come forth ... that is to be ruler in Israel; whose goings forth have been ... from everlasting." (Micah 5:2)
             // The promised Shepherd-King comes from little Bethlehem, the eternal Ruler who fulfills God's word.
             OracleHarness.DivineAct(OracleHarness.Witness("Out of Bethlehem comes forth the eternal Ruler of Israel, the promised Messiah",
-                new PromiseFulfilled(), new CovenantFaithfulness(), new Fidelity(),
-                new Deliverance(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -113,8 +113,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "he shall stand and feed in the strength of the LORD ... and this man shall be the peace." (Micah 5:4-5)
             // The coming Ruler shepherds His flock in God's might, securing them, and He Himself is their peace.
             OracleHarness.DivineAct(OracleHarness.Witness("The Ruler stands and feeds His flock in the strength of the LORD and is their peace",
-                new Protection(), new Peace(), new CovenantFaithfulness(),
-                new Fidelity(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -123,8 +123,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I brought thee up out of the land of Egypt, and redeemed thee ... I sent before thee Moses, Aaron, and Miriam." (Micah 6:4)
             // God pleads His case by recalling the redemption from Egypt and the leaders He gave in covenant love.
             OracleHarness.DivineAct(OracleHarness.Witness("God recalls how He redeemed Israel out of Egypt and sent Moses, Aaron, and Miriam before them",
-                new Deliverance(), new CovenantFaithfulness(), new PromiseFulfilled(),
-                new Protection(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -133,8 +133,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "what doth the LORD require of thee, but to do justly, and to love mercy, and to walk humbly with thy God?" (Micah 6:8)
             // Above sacrifices God teaches the heart of His will: justice, steadfast mercy, and humble walking.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD requires of His people to do justly, to love mercy, and to walk humbly with their God",
-                new Righteousness(), new Compassion(), new Humility(),
-                new TeachingTruth(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -166,8 +166,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will look unto the LORD; I will wait for the God of my salvation: my God will hear me." (Micah 7:7)
             // Amid the darkness the prophet trusts and waits for God, confident his Savior will bring him to light.
             OracleHarness.Righteous(OracleHarness.Witness("Micah waits in trust for the LORD, the God of his salvation, who will hear him and bring him to the light",
-                new Trust(), new Endurance(), new Worship(),
-                new CourageousFaith(), new Patience()));
+                VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Patience)));
         }
 
         [Fact]
@@ -176,8 +176,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Who is a God like unto thee, that pardoneth iniquity ... he will subdue our iniquities; ... cast all their sins into the depths of the sea." (Micah 7:18-19)
             // Delighting in mercy, God forgives His people's sin and drowns their iniquities in the sea forever.
             OracleHarness.DivineAct(OracleHarness.Witness("God pardons iniquity, delights in mercy, and casts all the sins of His people into the depths of the sea",
-                new Pardon(), new Forgiveness(), new Compassion(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

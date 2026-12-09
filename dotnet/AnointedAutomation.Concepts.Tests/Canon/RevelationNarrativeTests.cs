@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Jesus Christ, the faithful witness, loved us and freed us from our sins by His blood (Revelation 1:5).
             OracleHarness.DivineAct(OracleHarness.Grounded("Christ the faithful witness loves us and frees us from sin by His blood",
-                Grounding.InGod(), new Fidelity(), new SelfSacrifice(), new Atonement(), new Deliverance()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // To Ephesus: you have endurance and have borne up for My name's sake and have not grown weary (Revelation 2:2-3).
             OracleHarness.Righteous(OracleHarness.Witness("the church at Ephesus labors and endures patiently for Christ's name",
-                new Endurance(), new Patience(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Christ rebukes and disciplines those He loves; be earnest therefore and repent (Revelation 3:19).
             OracleHarness.Righteous(OracleHarness.Witness("Laodicea is called to be earnest and repent of lukewarmness",
-                new Repentance(), new Humility(), new HungerForRighteousness()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.HungerForRighteousness)));
         }
 
         [Fact]
@@ -48,7 +48,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The elders fall down before the throne and cast their crowns, worshiping Him who lives forever (Revelation 4:10-11).
             OracleHarness.Righteous(OracleHarness.Witness("the twenty-four elders cast down their crowns and worship the Creator",
-                new Worship(), new Humility(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Worthy is the Lamb who was slain, for by His blood He ransomed people for God (Revelation 5:9-12).
             OracleHarness.DivineAct(OracleHarness.Grounded("the Lamb who was slain ransoms people for God by His blood",
-                Grounding.InGod(), new SelfSacrifice(), new Atonement(), new Deliverance(), new Worship()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The Lamb guides them to springs of living water, and God wipes away every tear from their eyes (Revelation 7:16-17).
             OracleHarness.DivineAct(OracleHarness.Grounded("the Lamb shepherds the redeemed and God wipes away every tear",
-                Grounding.InGod(), new Compassion(), new Protection(), new Healing(), new GivingDrink()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.GivingDrink)));
         }
 
         [Fact]
@@ -84,7 +84,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The two witnesses prophesy in sackcloth and bear faithful testimony before they are killed (Revelation 11:3-7).
             OracleHarness.Righteous(OracleHarness.Witness("the two witnesses bear faithful testimony and lay down their lives",
-                new TeachingTruth(), new CourageousFaith(), new Fidelity(), new SelfSacrifice()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
@@ -122,7 +122,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // True and just are His judgments, for He has judged the great harlot and avenged the blood of His servants (Revelation 19:1-2).
             OracleHarness.DivineAct(OracleHarness.Grounded("God judges the great harlot with true and just judgment and avenges His servants",
-                Grounding.InGod(), new Righteousness(), new JustRecompense(), new Fidelity()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The Bride has made herself ready, clothed in fine linen, the righteous deeds of the saints (Revelation 19:7-8).
             OracleHarness.Righteous(OracleHarness.Witness("the Bride of the Lamb is made ready, clothed in the righteous deeds of the saints",
-                new Purity(), new Righteousness(), new Fidelity(), new Joy()));
+                VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -138,7 +138,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The rider on the white horse is called Faithful and True, and in righteousness He judges and makes war (Revelation 19:11).
             OracleHarness.DivineAct(OracleHarness.Grounded("the rider called Faithful and True judges and wars in righteousness",
-                Grounding.InGod(), new Fidelity(), new Trustworthiness(), new Righteousness(), new JustRecompense()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense)));
         }
 
         [Fact]
@@ -146,7 +146,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Behold, the dwelling of God is with man; He wipes away every tear and makes all things new (Revelation 21:3-5).
             OracleHarness.DivineAct(OracleHarness.Grounded("God dwells with His people, wipes away every tear, and makes all things new",
-                Grounding.InGod(), new Compassion(), new Healing(), new RestoringLife(), new CovenantFaithfulness(), new Peace()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Peace)));
         }
 
         [Fact]
@@ -154,7 +154,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The river of the water of life and the tree of life, whose leaves are for the healing of the nations (Revelation 22:1-2).
             OracleHarness.DivineAct(OracleHarness.Grounded("God gives the water of life and the tree whose leaves heal the nations",
-                Grounding.InGod(), new Healing(), new RestoringLife(), new Generosity(), new GivingDrink()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.GivingDrink)));
         }
     }
 }

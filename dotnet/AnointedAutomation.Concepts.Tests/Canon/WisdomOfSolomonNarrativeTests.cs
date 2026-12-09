@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Love righteousness, you rulers of the earth ... seek him in singleness of heart." (Wisdom 1:1-2)
             // The book opens calling the powerful to honest, trusting pursuit of God.
             OracleHarness.Righteous(OracleHarness.Witness("The rulers of the earth are called to love righteousness and seek the Lord in singleness of heart",
-                new Righteousness(), new Trust(), new RejoicingInTruth(), new Purity(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -47,7 +47,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God Himself guards, tests as gold, and grants peace and immortality to the faithful.
             OracleHarness.DivineAct(OracleHarness.Grounded("God holds the souls of the righteous in His hand, beyond the reach of torment",
                 Grounding.InGod(),
-                new Protection(), new Peace(), new Fidelity(), new RestoringLife(), new JustRecompense()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.JustRecompense)));
         }
 
         [Fact]
@@ -57,7 +57,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Solomon counts wisdom above thrones and wealth and humbly asks God for her.
             OracleHarness.Righteous(OracleHarness.Grounded("Solomon prays to God and receives the spirit of wisdom, prizing her above power and riches",
                 Grounding.InGod(),
-                new Humility(), new Worship(), new Trust(), new HungerForRighteousness(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.HungerForRighteousness), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -68,7 +68,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             //  Lot, Jacob, and Joseph, and brings Israel through the sea.
             OracleHarness.DivineAct(OracleHarness.Grounded("God's wisdom protects and delivers the righteous from Adam down to the Exodus",
                 Grounding.InGod(),
-                new Protection(), new Deliverance(), new Righteousness(), new Fidelity(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -79,7 +79,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's sovereign power is shown in mercy, patience, and the call to repentance.
             OracleHarness.DivineAct(OracleHarness.Grounded("God in His mercy spares all and overlooks sins so that men may repent",
                 Grounding.InGod(),
-                new Compassion(), new Patience(), new Forgiveness(), new Goodness(), new Pardon()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Pardon)));
         }
 
         [Fact]
@@ -123,7 +123,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // While Egypt is plagued, God nourishes Israel with manna from heaven by His sustaining word.
             OracleHarness.DivineAct(OracleHarness.Grounded("God feeds Israel in the wilderness with bread from heaven suited to every taste",
                 Grounding.InGod(),
-                new FeedingTheHungry(), new Goodness(), new Kindness(), new Fidelity(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -133,7 +133,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // When the serpents bit Israel, the one who looked was healed, for God Himself is their deliverance.
             OracleHarness.DivineAct(OracleHarness.Grounded("God heals the serpent-bitten who look to the bronze sign, saving them as the Deliverer of all",
                 Grounding.InGod(),
-                new Healing(), new Deliverance(), new RestoringLife(), new Compassion(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -143,7 +143,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             //  (Wisdom 19:1-9) God opens the sea as a saving path for His covenant people at the Exodus.
             OracleHarness.DivineAct(OracleHarness.Grounded("God brings Israel safely through the Red Sea as on dry land and delivers them from Egypt",
                 Grounding.InGod(),
-                new Deliverance(), new Protection(), new CovenantFaithfulness(), new CreationOrder(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

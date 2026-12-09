@@ -22,7 +22,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DavidSparesSaul_IsRighteousMercy()
         {
             // David will not raise his hand against the LORD's anointed (1 Samuel 24; 26).
-            OracleHarness.Righteous(OracleHarness.Witness("David spares Saul", new Pardon()));
+            OracleHarness.Righteous(OracleHarness.Witness("David spares Saul", VirtueCatalog.Concept(VirtueId.Pardon)));
         }
 
         [Fact]
@@ -39,7 +39,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DavidsRepentance_IsRighteous()
         {
             // "Against you, you only, have I sinned ... a broken and contrite heart." (Psalm 51)
-            OracleHarness.Righteous(OracleHarness.Witness("David repents", new Repentance(), new Humility()));
+            OracleHarness.Righteous(OracleHarness.Witness("David repents", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -47,7 +47,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Your house and your kingdom will endure forever." (2 Samuel 7:16)
             OracleHarness.DivineAct(OracleHarness.Witness("the covenant with David",
-                new CovenantFaithfulness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

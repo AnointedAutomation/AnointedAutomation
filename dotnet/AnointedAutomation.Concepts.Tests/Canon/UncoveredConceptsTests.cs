@@ -14,18 +14,18 @@ namespace AnointedAutomation.Concepts.Tests.Canon
     /// </summary>
     public class UncoveredConceptsTests
     {
-        [Fact] public void Wisdom_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("the fear of the LORD is wisdom", new Wisdom()));
-        [Fact] public void Integrity_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("uprightness of heart", new Integrity()));
-        [Fact] public void Reverence_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("the fear of the LORD", new Reverence()));
-        [Fact] public void Thankfulness_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("give thanks in all things", new Thankfulness()));
-        [Fact] public void Contentment_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("godliness with contentment", new Contentment()));
-        [Fact] public void Diligence_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("diligent hands", new Diligence()));
-        [Fact] public void Discernment_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("discerning good from evil", new Discernment()));
-        [Fact] public void Friendship_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("a friend loves at all times", new Friendship()));
+        [Fact] public void Wisdom_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("the fear of the LORD is wisdom", VirtueCatalog.Concept(VirtueId.Wisdom)));
+        [Fact] public void Integrity_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("uprightness of heart", VirtueCatalog.Concept(VirtueId.Integrity)));
+        [Fact] public void Reverence_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("the fear of the LORD", VirtueCatalog.Concept(VirtueId.Reverence)));
+        [Fact] public void Thankfulness_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("give thanks in all things", VirtueCatalog.Concept(VirtueId.Thankfulness)));
+        [Fact] public void Contentment_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("godliness with contentment", VirtueCatalog.Concept(VirtueId.Contentment)));
+        [Fact] public void Diligence_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("diligent hands", VirtueCatalog.Concept(VirtueId.Diligence)));
+        [Fact] public void Discernment_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("discerning good from evil", VirtueCatalog.Concept(VirtueId.Discernment)));
+        [Fact] public void Friendship_IsRighteous() => OracleHarness.Righteous(OracleHarness.Witness("a friend loves at all times", VirtueCatalog.Concept(VirtueId.Friendship)));
 
-        [Fact] public void Grace_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("by grace you are saved", new Grace()));
-        [Fact] public void Provision_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("your Father feeds the birds", new Provision()));
-        [Fact] public void Comfort_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("the God of all comfort", new Comfort()));
+        [Fact] public void Grace_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("by grace you are saved", VirtueCatalog.Concept(VirtueId.Grace)));
+        [Fact] public void Provision_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("your Father feeds the birds", VirtueCatalog.Concept(VirtueId.Provision)));
+        [Fact] public void Comfort_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("the God of all comfort", VirtueCatalog.Concept(VirtueId.Comfort)));
         [Fact] public void TheAscension_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("taken up before their eyes", new Ascension()));
         [Fact] public void DivineRevelation_IsADivineAct() => OracleHarness.DivineAct(OracleHarness.Witness("God has spoken by his Son", new DivineRevelation()));
 

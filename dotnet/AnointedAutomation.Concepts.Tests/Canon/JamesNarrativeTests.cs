@@ -15,42 +15,42 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TestingOfFaithProducesSteadfastEndurance_IsRighteous()
         {
             // "the testing of your faith produces steadfastness ... that you may be perfect and complete." (James 1:3-4)
-            OracleHarness.Righteous(OracleHarness.Witness("the believer counts trials all joy because tested faith produces steadfast endurance", new Endurance(), new Fidelity(), new Joy()));
+            OracleHarness.Righteous(OracleHarness.Witness("the believer counts trials all joy because tested faith produces steadfast endurance", VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
         public void GodGivesWisdomGenerouslyToAllWhoAsk_IsADivineAct()
         {
             // "let him ask God, who gives generously to all without reproach." (James 1:5)
-            OracleHarness.DivineAct(OracleHarness.Witness("God gives wisdom generously and graciously to all who ask Him", new Generosity(), new Kindness(), new Goodness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God gives wisdom generously and graciously to all who ask Him", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
         public void EveryGoodAndPerfectGiftComesDownFromTheFatherOfLights_IsADivineAct()
         {
             // "Every good gift and every perfect gift is from above, coming down from the Father of lights." (James 1:17)
-            OracleHarness.DivineAct(OracleHarness.Witness("the unchanging Father of lights sends down every good and perfect gift", new Generosity(), new Goodness(), new Fidelity()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the unchanging Father of lights sends down every good and perfect gift", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void GodBroughtUsForthByTheWordOfTruth_IsADivineAct()
         {
             // "Of his own will he brought us forth by the word of truth." (James 1:18)
-            OracleHarness.DivineAct(OracleHarness.Witness("of His own will God brought us forth by the word of truth as firstfruits", new RestoringLife(), new TeachingTruth(), new Goodness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("of His own will God brought us forth by the word of truth as firstfruits", VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
         public void TheBelieverMustBeQuickToHearSlowToAngerAndPure_IsRighteous()
         {
             // "let every person be quick to hear, slow to speak, slow to anger ... receive the implanted word." (James 1:19-21)
-            OracleHarness.Righteous(OracleHarness.Witness("the believer is quick to hear, slow to anger, putting away filth in meekness", new SelfControl(), new Meekness(), new Purity()));
+            OracleHarness.Righteous(OracleHarness.Witness("the believer is quick to hear, slow to anger, putting away filth in meekness", VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Meekness), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
         public void PureReligionVisitsOrphansAndWidowsAndKeepsUnstained_IsRighteous()
         {
             // "Religion that is pure ... is this: to visit orphans and widows in their affliction, and to keep oneself unstained." (James 1:27)
-            OracleHarness.Righteous(OracleHarness.Witness("pure religion visits orphans and widows in affliction and keeps oneself unstained", new HonoringTheVulnerable(), new Compassion(), new Purity()));
+            OracleHarness.Righteous(OracleHarness.Witness("pure religion visits orphans and widows in affliction and keeps oneself unstained", VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void LovingYourNeighborAsYourselfFulfillsTheRoyalLaw_IsRighteous()
         {
             // "If you really fulfill the royal law ... 'You shall love your neighbor as yourself,' you are doing well." (James 2:8)
-            OracleHarness.Righteous(OracleHarness.Witness("the believer fulfills the royal law, loving his neighbor as himself", new Kindness(), new Compassion(), new Goodness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the believer fulfills the royal law, loving his neighbor as himself", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -78,14 +78,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void AbrahamOfferedIsaacAndFaithWasCompletedByWorks_IsRighteous()
         {
             // "Was not Abraham our father justified by works when he offered up his son Isaac on the altar?" (James 2:21-23)
-            OracleHarness.Righteous(OracleHarness.Witness("Abraham obeys God and offers up Isaac, his faith completed by works of obedience", new ObedienceToGod(), new CourageousFaith(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("Abraham obeys God and offers up Isaac, his faith completed by works of obedience", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void RahabReceivedTheMessengersAndSentThemSafely_IsRighteous()
         {
             // "And in the same way was not also Rahab the prostitute justified by works when she received the messengers and sent them out by another way?" (James 2:25)
-            OracleHarness.Righteous(OracleHarness.Witness("Rahab welcomes the messengers and sends them safely out another way", new Hospitality(), new Protection(), new CourageousFaith()));
+            OracleHarness.Righteous(OracleHarness.Witness("Rahab welcomes the messengers and sends them safely out another way", VirtueCatalog.Concept(VirtueId.Hospitality), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void WisdomFromAboveIsPurePeaceableAndGentle_IsRighteous()
         {
             // "the wisdom from above is first pure, then peaceable, gentle, open to reason, full of mercy and good fruits." (James 3:17)
-            OracleHarness.Righteous(OracleHarness.Witness("the wisdom from above is pure, peaceable, and gentle, full of mercy and good fruits", new Purity(), new Peace(), new Gentleness(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("the wisdom from above is pure, peaceable, and gentle, full of mercy and good fruits", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -128,7 +128,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void HumbleYourselvesBeforeTheLordAndHeWillExaltYou_IsRighteous()
         {
             // "Humble yourselves before the Lord, and he will exalt you." (James 4:7-10)
-            OracleHarness.Righteous(OracleHarness.Witness("the believer submits to God, draws near, and humbles himself before the Lord", new Humility(), new ObedienceToGod(), new Repentance()));
+            OracleHarness.Righteous(OracleHarness.Witness("the believer submits to God, draws near, and humbles himself before the Lord", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Repentance)));
         }
 
         [Fact]
@@ -142,14 +142,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ThePrayerOfFaithWillSaveTheSickAndRaiseThemUp_IsADivineAct()
         {
             // "the prayer of faith will save the one who is sick, and the Lord will raise him up." (James 5:14-15)
-            OracleHarness.DivineAct(OracleHarness.Witness("the Lord answers the prayer of faith, healing the sick and forgiving sins", new Healing(), new Forgiveness(), new RestoringLife()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the Lord answers the prayer of faith, healing the sick and forgiving sins", VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.RestoringLife)));
         }
 
         [Fact]
         public void TurningASinnerFromHisWanderingSavesHisSoul_IsRighteous()
         {
             // "whoever brings back a sinner from his wandering will save his soul from death." (James 5:19-20)
-            OracleHarness.Righteous(OracleHarness.Witness("the brother turns a wanderer back from error, saving his soul and covering sins", new Deliverance(), new Compassion(), new Forgiveness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the brother turns a wanderer back from error, saving his soul and covering sins", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Forgiveness)));
         }
     }
 }

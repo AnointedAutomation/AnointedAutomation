@@ -26,14 +26,14 @@ namespace AnointedAutomation.Concepts.Tests
         public void GodCreatesAndOrdersTheWorld_IsVeryGood()
         {
             // "God saw all that he had made, and it was very good." (Genesis 1:31)
-            AssertDivineAct(Witness(new Act("creation", new CreationOrder(), new CovenantFaithfulness())));
+            AssertDivineAct(Witness(new Act("creation", VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness))));
         }
 
         [Fact]
         public void AdamAndEveWalkWithGod_IsCoherent()
         {
             // Before the fall, they dwell with God in the garden, aligned with Him (Genesis 2).
-            AssertRighteous(Witness(new Act("walking with God in the garden", new ObedienceToGod())));
+            AssertRighteous(Witness(new Act("walking with God in the garden", VirtueCatalog.Concept(VirtueId.ObedienceToGod))));
         }
 
         [Fact]
@@ -51,7 +51,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // The covenants with Noah and Abraham (Genesis 9; 15; 17). God keeps His word.
             AssertDivineAct(Witness(new Act("the covenant",
-                new CovenantFaithfulness(), new Trustworthiness())));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Trustworthiness))));
         }
 
         [Fact]
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "Abram believed the LORD, and he credited it to him as righteousness." (Genesis 15:6)
             AssertRighteous(Witness(new Act("Abraham believes God",
-                new ObedienceToGod(), new CovenantFaithfulness())));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness))));
         }
 
         // ===== Exodus: deliverance, and judgment on the oppressor =====
@@ -68,7 +68,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void GodDeliversIsraelFromEgypt_IsMercyAndFaithfulness()
         {
             // "I have come down to rescue them from the hand of the Egyptians." (Exodus 3:8)
-            AssertDivineAct(Witness(new Act("the exodus", new Deliverance(), new CovenantFaithfulness())));
+            AssertDivineAct(Witness(new Act("the exodus", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness))));
         }
 
         [Fact]
@@ -84,7 +84,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void IsraelAlignedWithGod_IsKeptSafe()
         {
             // "If you fully obey the LORD your God ... you will be blessed." (Deuteronomy 28:1-2)
-            AssertRighteous(Witness(new Act("Israel keeps the covenant", new ObedienceToGod())));
+            AssertRighteous(Witness(new Act("Israel keeps the covenant", VirtueCatalog.Concept(VirtueId.ObedienceToGod))));
         }
 
         [Fact]
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // The law that forbids it protects the vulnerable.
             AssertRighteous(Witness(new Act("the child is protected",
-                new HonoringTheVulnerable(), new Protection())));
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Protection))));
         }
 
         [Fact]
@@ -118,7 +118,7 @@ namespace AnointedAutomation.Concepts.Tests
             // "Love the foreigner ... for you were foreigners in Egypt." (Deuteronomy 10:18-19);
             // care for the widow and the orphan (Exodus 22:21-22).
             AssertRighteous(Witness(new Act("the stranger welcomed",
-                new Hospitality(), new HonoringTheVulnerable())));
+                VirtueCatalog.Concept(VirtueId.Hospitality), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable))));
         }
 
         // ===== Israel brings forth the Messiah =====
@@ -129,7 +129,7 @@ namespace AnointedAutomation.Concepts.Tests
             // From the promise in Eden (Genesis 3:15) through the line of David to Christ
             // (Matthew 1:1-17). God is faithful to bring it about.
             AssertDivineAct(Witness(new Act("the messianic line preserved",
-                new CovenantFaithfulness(), new PromiseFulfilled())));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled))));
         }
 
         // ===== Jesus saves the entire world: every recorded act is verifiable =====
@@ -138,28 +138,28 @@ namespace AnointedAutomation.Concepts.Tests
         public void TheIncarnation_TheWordMadeFlesh_IsCoherent()
         {
             // "The Word became flesh and made his dwelling among us." (John 1:14)
-            AssertDivineAct(Witness(new Act("the incarnation", new Compassion(), new PromiseFulfilled())));
+            AssertDivineAct(Witness(new Act("the incarnation", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.PromiseFulfilled))));
         }
 
         [Fact]
         public void JesusHealsTheSick_IsCoherent_AndDestabilizesNothing()
         {
             // He healed every disease and sickness (Matthew 9:35).
-            AssertDivineAct(Witness(new Act("Jesus heals the sick", new Healing(), new Compassion())));
+            AssertDivineAct(Witness(new Act("Jesus heals the sick", VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion))));
         }
 
         [Fact]
         public void JesusForgivesSins_IsMercy()
         {
             // "Son, your sins are forgiven." (Mark 2:5)
-            AssertDivineAct(Witness(new Act("Jesus forgives sins", new Forgiveness(), new Pardon())));
+            AssertDivineAct(Witness(new Act("Jesus forgives sins", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon))));
         }
 
         [Fact]
         public void JesusTeachesTheTruth_IsCoherent()
         {
             // "You will know the truth, and the truth will set you free." (John 8:32)
-            AssertDivineAct(Witness(new Act("Jesus teaches the truth", new TeachingTruth())));
+            AssertDivineAct(Witness(new Act("Jesus teaches the truth", VirtueCatalog.Concept(VirtueId.TeachingTruth))));
         }
 
         [Fact]
@@ -168,7 +168,7 @@ namespace AnointedAutomation.Concepts.Tests
             // Driving out those who made His Father's house a market (John 2:13-17). Righteous zeal,
             // not sin: it renders what is due and defends the wronged.
             AssertDivineAct(Witness(new Act("Jesus cleanses the temple",
-                new JustRecompense(), new DefendingTheWeak())));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.DefendingTheWeak))));
         }
 
         [Fact]
@@ -177,7 +177,7 @@ namespace AnointedAutomation.Concepts.Tests
             // "Lazarus, come out!" (John 11:43); the resurrection (Matthew 28). Death is reversed:
             // the very opposite of disorder.
             AssertDivineAct(Witness(new Act("Jesus raises the dead",
-                new RestoringLife(), new CreationOrder())));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CreationOrder))));
         }
 
         [Fact]
@@ -185,7 +185,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "For God so loved the world." (John 3:16); the fullness of God's character in one act.
             Resolution r = Witness(new Act("the cross saves the world",
-                new SelfSacrifice(), new Atonement(), new Pardon(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
 
             Assert.Equal(1.0, r.Coherence);
             Assert.Equal(0.0, r.Disorder);

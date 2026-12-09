@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The faithful will not abandon the covenant under the tyrant's decree (1 Maccabees 1-2).
             OracleHarness.Righteous(OracleHarness.Witness("refusing the idol under persecution",
-                new CourageousFaith(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -36,15 +36,15 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Meqabyan martyrs choose death over the dead idols, trusting the God who raises
             // (resurrection hope).
             OracleHarness.Righteous(OracleHarness.Witness("martyrdom rather than idolatry",
-                new CourageousFaith(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
         public void TheIdolsCannotGiveLife_WorshipOfThemDriftsToNonBeing()
         {
             // "They do not truly live, they cannot give life." (1 Meqabyan 1)
-            Resolution onGod = OracleHarness.Grounded("worship", Grounding.InGod(), new Worship());
-            Resolution onIdol = OracleHarness.Grounded("worship", Grounding.InIdol("the idol"), new Worship());
+            Resolution onGod = OracleHarness.Grounded("worship", Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Worship));
+            Resolution onIdol = OracleHarness.Grounded("worship", Grounding.InIdol("the idol"), VirtueCatalog.Concept(VirtueId.Worship));
 
             Assert.True(onIdol.Coherence < onGod.Coherence);
             Assert.True(onIdol.Disorder > 0.0);

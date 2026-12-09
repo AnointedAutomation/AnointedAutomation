@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will utterly sweep away everything from the face of the earth, declares the LORD (Zephaniah 1:2-3).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD announces His just judgment to sweep away the corruption of the whole land",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will cut off the remnant of Baal, and those who bow down on the roofs to the host of the heavens (Zephaniah 1:4-5).
             OracleHarness.Sin(OracleHarness.Grounded("Judah burns incense to Baal and bows to the starry host upon their rooftops",
-                Grounding.InIdol("Baal"), new Idolatry(), new Worship()));
+                Grounding.InIdol("Baal"), new Idolatry(), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The great day of the LORD is near; a day of wrath, a day of distress and anguish (Zephaniah 1:14-18).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD brings near the great Day of the LORD, a day of wrath and just reckoning against sin",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Seek the LORD, all you humble of the land; seek righteousness, seek humility (Zephaniah 2:1-3).
             OracleHarness.Righteous(OracleHarness.Witness("Zephaniah calls the humble of the land to gather, seek the LORD, and pursue righteousness and humility",
-                new Repentance(), new Humility(), new Righteousness(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -74,7 +74,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I have heard the taunts of Moab and the revilings of the Ammonites, how they have taunted My people (Zephaniah 2:4-11).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD justly judges Philistia, Moab, and Ammon and defends the remnant of His people whom they reviled",
-                new JustRecompense(), new DefendingTheWeak(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD within her is righteous; He does no injustice; every morning He shows forth His justice (Zephaniah 3:5).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD in the midst of the city is righteous and does no injustice, bringing His justice to light every morning",
-                new Righteousness(), new JustRecompense(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // For at that time I will change the speech of the peoples to a pure speech, that all of them may call upon the LORD (Zephaniah 3:9).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD purifies the lips of the peoples that all may call upon His name and serve Him with one accord",
-                new Purity(), new RestoringLife(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -124,7 +124,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will leave in your midst a people humble and lowly; they shall seek refuge in the name of the LORD (Zephaniah 3:12-13).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD leaves a humble and lowly remnant who take refuge in His name and speak no lies",
-                new Protection(), new Deliverance(), new CovenantFaithfulness(), new Humility()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD your God is in your midst, a mighty one who will save; He will rejoice over you with gladness and quiet you by His love (Zephaniah 3:17).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD rejoices over His people with gladness, quiets them by His love, and exults over them with loud singing",
-                new Joy(), new Compassion(), new Deliverance(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -140,7 +140,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will save the lame and gather the outcast; I will restore your fortunes before your eyes, says the LORD (Zephaniah 3:19-20).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD saves the lame, gathers the outcast, and restores the fortunes of His people, gathering them home",
-                new HonoringTheVulnerable(), new RestoringLife(), new Deliverance(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

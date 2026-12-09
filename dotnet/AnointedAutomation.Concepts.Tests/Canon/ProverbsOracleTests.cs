@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheFearOfTheLordIsTheBeginningOfWisdom_IsRighteous()
         {
             // "The fear of the LORD is the beginning of knowledge." (Proverbs 1:7; 9:10)
-            OracleHarness.Righteous(OracleHarness.Witness("the fear of the LORD", new Humility(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("the fear of the LORD", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void KindnessToThePoor_IsRighteous()
         {
             // "Whoever is kind to the poor lends to the LORD." (Proverbs 19:17)
-            OracleHarness.Righteous(OracleHarness.Witness("kindness to the poor", new Generosity()));
+            OracleHarness.Righteous(OracleHarness.Witness("kindness to the poor", VirtueCatalog.Concept(VirtueId.Generosity)));
         }
     }
 }

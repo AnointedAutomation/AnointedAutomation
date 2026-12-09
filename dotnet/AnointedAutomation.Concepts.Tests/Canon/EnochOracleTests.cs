@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheCoursesOfTheLuminariesKeepTheirLaw_IsADivineAct()
         {
             // The sun, moon, and stars keep the law of their courses (1 Enoch 72-82).
-            OracleHarness.DivineAct(OracleHarness.Witness("the courses of the heavens", new CreationOrder()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the courses of the heavens", VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -43,7 +43,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The Holy One comes to judge the wicked and vindicate the righteous (1 Enoch 1; 91-105).
             OracleHarness.DivineAct(OracleHarness.Witness("the judgment of the wicked",
-                new Righteousness(), new JustRecompense()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense)));
         }
     }
 }

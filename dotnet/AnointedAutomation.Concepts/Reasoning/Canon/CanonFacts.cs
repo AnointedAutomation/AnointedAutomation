@@ -307,8 +307,9 @@ namespace AnointedAutomation.Concepts.Reasoning
 
         /// <summary>
         /// Creates one instance of every public, concrete moral concept type with a parameterless
-        /// constructor (the catalogued sins are indexed from the catalog instead), ordered by type name
-        /// so the index is the same on every run.
+        /// constructor, then adds every catalogued virtue except Love (the catalogued sins are indexed
+        /// from the catalog instead). Ordered by type name and then catalog order, so the index is the
+        /// same on every run.
         /// </summary>
         /// <returns>The concepts.</returns>
         private static List<MoralConcept> MoralConceptTypes()
@@ -337,6 +338,14 @@ namespace AnointedAutomation.Concepts.Reasoning
                 }
 
                 concepts.Add(created);
+            }
+
+            foreach (VirtueEntry entry in VirtueCatalog.All)
+            {
+                if (entry.Id != VirtueId.Love)
+                {
+                    concepts.Add(VirtueCatalog.Concept(entry.Id));
+                }
             }
 
             return concepts;

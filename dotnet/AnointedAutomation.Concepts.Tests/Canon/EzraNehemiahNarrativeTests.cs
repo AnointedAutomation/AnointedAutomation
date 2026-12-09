@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD stirs the spirit of Cyrus to fulfill His word through Jeremiah and free His people (Ezra 1:1-4).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD stirs Cyrus to release the exiles",
-                new CovenantFaithfulness(), new PromiseFulfilled(), new Deliverance()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Returned under Zerubbabel and Jeshua, they set up the altar and offer sacrifice to God (Ezra 3:1-6).
             OracleHarness.Righteous(OracleHarness.Witness("the altar rebuilt and worship restored",
-                new Worship(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // When the foundation of the LORD's house is laid the people praise Him with a great shout (Ezra 3:10-11).
             OracleHarness.Righteous(OracleHarness.Witness("joy at the laying of the temple foundation",
-                new Joy(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The work prospers and the temple is completed because the eye of God watches over the elders (Ezra 5-6).
             OracleHarness.DivineAct(OracleHarness.Witness("God protects and completes the rebuilding of His house",
-                new Protection(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -48,7 +48,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Ezra reads the Book of the Law and gives the sense so the people understand (Nehemiah 8:1-8).
             OracleHarness.Righteous(OracleHarness.Witness("Ezra teaches the Law to the assembly",
-                new TeachingTruth(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Hearing the Law the people weep in repentance, then keep the feast with great joy (Nehemiah 8:9-12).
             OracleHarness.Righteous(OracleHarness.Witness("the people repent and then rejoice at the Law",
-                new Repentance(), new Joy()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Against scorn and threat Nehemiah leads the people to rebuild Jerusalem's wall, trusting God (Nehemiah 4).
             OracleHarness.Righteous(OracleHarness.Witness("Nehemiah rebuilds the wall in courageous faith",
-                new CourageousFaith(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // He rebukes the nobles for exacting usury and restores fields, vineyards, and money (Nehemiah 5:6-13).
             OracleHarness.Righteous(OracleHarness.Witness("Nehemiah relieves the poor and restores what was taken",
-                new JustRecompense(), new Generosity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Generosity)));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The Levites lead a great confession and the people bind themselves anew to the LORD (Nehemiah 9-10).
             OracleHarness.Righteous(OracleHarness.Witness("the covenant renewed in confession",
-                new Repentance(), new Worship(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]

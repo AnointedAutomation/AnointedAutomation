@@ -29,8 +29,8 @@ namespace AnointedAutomation.Concepts.Tests
             string json = Creed.ToJson();
             List<System.Type> types = ConcreteTypes(typeof(MoralConcept));
 
-            Assert.True(types.Count > 100);
-            Assert.Equal(types.Count, Creed.MoralConcepts().Count);
+            Assert.True(Creed.MoralConcepts().Count > 100);
+            Assert.Equal(types.Count + VirtueCatalog.All.Count - 1, Creed.MoralConcepts().Count);
             foreach (System.Type type in types)
             {
                 MoralConcept concept = ConceptInstances.Create<MoralConcept>(type);
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void KindOf_ClassifiesConcepts()
         {
-            Assert.Equal("virtue", Creed.KindOf(new Compassion()));
+            Assert.Equal("virtue", Creed.KindOf(VirtueCatalog.Concept(VirtueId.Compassion)));
             Assert.Equal("sin", Creed.KindOf(new Idolatry()));
             Assert.Equal("mystery", Creed.KindOf(new Incarnation()));
             Assert.Throws<System.ArgumentNullException>(() => { Creed.KindOf(NullArgument.Of<MoralConcept>()); });

@@ -18,56 +18,56 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void BrideLongingForTheKissesOfHerBeloved_IsRighteous()
         {
             // "Let him kiss me with the kisses of his mouth! For your love is better than wine." (Song 1:2)
-            OracleHarness.Righteous(OracleHarness.Witness("the bride yearns purely for her beloved's love", new Purity(), new Joy(), new CovenantFaithfulness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the bride yearns purely for her beloved's love", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void BelovedDrawsHisBrideAndSheRejoices_IsRighteous()
         {
             // "Draw me after you; let us run... we will exult and rejoice in you." (Song 1:4)
-            OracleHarness.Righteous(OracleHarness.Witness("the beloved draws his bride and they rejoice together", new Joy(), new Kindness(), new CovenantFaithfulness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the beloved draws his bride and they rejoice together", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void TheBelovedPraisesHisBrideAsAltogetherFair_IsRighteous()
         {
             // "Behold, you are beautiful, my love... there is no flaw in you." (Song 1:15; 4:7)
-            OracleHarness.Righteous(OracleHarness.Witness("the beloved honors his bride as wholly fair and flawless", new Kindness(), new HonoringTheVulnerable(), new RejoicingInTruth()));
+            OracleHarness.Righteous(OracleHarness.Witness("the beloved honors his bride as wholly fair and flawless", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
         public void HisBannerOverHerWasLove_IsRighteous()
         {
             // "He brought me to the banqueting house, and his banner over me was love." (Song 2:4)
-            OracleHarness.Righteous(OracleHarness.Witness("the beloved shelters his bride under the banner of love", new Protection(), new Kindness(), new Gentleness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the beloved shelters his bride under the banner of love", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Gentleness)));
         }
 
         [Fact]
         public void TheChargeNotToStirUpLoveUntilItPleases_IsRighteous()
         {
             // "I adjure you... that you not stir up or awaken love until it pleases." (Song 2:7; 3:5; 8:4)
-            OracleHarness.Righteous(OracleHarness.Witness("the daughters of Jerusalem are charged to keep love in its appointed order", new SelfControl(), new Purity(), new CreationOrder()));
+            OracleHarness.Righteous(OracleHarness.Witness("the daughters of Jerusalem are charged to keep love in its appointed order", VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
         public void TheCatchingOfTheLittleFoxesThatSpoilTheVineyard_IsRighteous()
         {
             // "Catch the foxes for us, the little foxes that spoil the vineyards." (Song 2:15)
-            OracleHarness.Righteous(OracleHarness.Witness("guarding the vineyard of love from the little foxes that would spoil it", new Protection(), new SelfControl(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("guarding the vineyard of love from the little foxes that would spoil it", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void MyBelovedIsMineAndIAmHis_IsRighteous()
         {
             // "My beloved is mine, and I am his; he grazes among the lilies." (Song 2:16; 6:3)
-            OracleHarness.Righteous(OracleHarness.Witness("the bride and beloved belong wholly to one another", new CovenantFaithfulness(), new Fidelity(), new Joy()));
+            OracleHarness.Righteous(OracleHarness.Witness("the bride and beloved belong wholly to one another", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
         public void TheBrideSeeksHerBelovedThroughTheCityUntilSheFindsHim_IsRighteous()
         {
             // "I will seek him whom my soul loves... I found him whom my soul loves." (Song 3:1-4)
-            OracleHarness.Righteous(OracleHarness.Witness("the bride seeks her beloved through the night until she finds him", new Endurance(), new CovenantFaithfulness(), new Patience()));
+            OracleHarness.Righteous(OracleHarness.Witness("the bride seeks her beloved through the night until she finds him", VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Patience)));
         }
 
         [Fact]
@@ -81,14 +81,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ABridePerfectAndAGardenLockedFountainSealed_IsRighteous()
         {
             // "A garden locked is my sister, my bride, a spring locked, a fountain sealed." (Song 4:12)
-            OracleHarness.Righteous(OracleHarness.Witness("the bride kept as a garden locked and a fountain sealed", new Purity(), new SelfControl(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("the bride kept as a garden locked and a fountain sealed", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void LoveIsStrongAsDeathAndManyWatersCannotQuenchIt_IsRighteous()
         {
             // "Set me as a seal upon your heart... for love is strong as death... Many waters cannot quench love." (Song 8:6-7)
-            OracleHarness.Righteous(OracleHarness.Witness("covenant love proves strong as death and unquenchable", new CovenantFaithfulness(), new Endurance(), new SelfSacrifice()));
+            OracleHarness.Righteous(OracleHarness.Witness("covenant love proves strong as death and unquenchable", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]

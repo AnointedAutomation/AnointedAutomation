@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void PaulChargesTimothyToSilenceFalseTeachers_IsRighteous()
         {
             // "Command certain people not to teach false doctrines any longer." (1 Timothy 1:3-4)
-            OracleHarness.Righteous(OracleHarness.Witness("Timothy is charged to guard sound teaching", new TeachingTruth(), new Protection()));
+            OracleHarness.Righteous(OracleHarness.Witness("Timothy is charged to guard sound teaching", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -29,49 +29,49 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ChristCameIntoTheWorldToSaveSinners_IsADivineAct()
         {
             // "Christ Jesus came into the world to save sinners, of whom I am the worst." (1 Timothy 1:15)
-            OracleHarness.DivineAct(OracleHarness.Witness("Christ comes to save sinners", new Deliverance(), new SelfSacrifice()));
+            OracleHarness.DivineAct(OracleHarness.Witness("Christ comes to save sinners", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
         public void ChristShowsMercyToPaulTheFormerBlasphemer_IsADivineAct()
         {
             // "I was shown mercy ... the grace of our Lord was poured out on me abundantly." (1 Timothy 1:13-16)
-            OracleHarness.DivineAct(OracleHarness.Witness("Christ pours out mercy on the chief of sinners", new Pardon(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("Christ pours out mercy on the chief of sinners", VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
         public void PrayingForAllPeopleAndForKings_IsRighteous()
         {
             // "I urge ... petitions, prayers ... be made for all people, for kings and all those in authority." (1 Timothy 2:1-2)
-            OracleHarness.Righteous(OracleHarness.Witness("the church intercedes for all people and rulers", new Worship(), new Peacemaking()));
+            OracleHarness.Righteous(OracleHarness.Witness("the church intercedes for all people and rulers", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
         public void GodWantsAllPeopleToBeSavedThroughTheOneMediator_IsADivineAct()
         {
             // "God our Savior, who wants all people to be saved ... one mediator ... Christ Jesus." (1 Timothy 2:3-6)
-            OracleHarness.DivineAct(OracleHarness.Witness("God wills the salvation of all through the one mediator", new Deliverance(), new SelfSacrifice(), new Atonement()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God wills the salvation of all through the one mediator", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement)));
         }
 
         [Fact]
         public void TheOverseerMustBeAboveReproachAndSelfControlled_IsRighteous()
         {
             // "Now the overseer is to be above reproach ... temperate, self-controlled ... hospitable." (1 Timothy 3:2-3)
-            OracleHarness.Righteous(OracleHarness.Witness("the overseer lives a blameless life", new SelfControl(), new Hospitality(), new Gentleness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the overseer lives a blameless life", VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Hospitality), VirtueCatalog.Concept(VirtueId.Gentleness)));
         }
 
         [Fact]
         public void DeaconsMustBeWorthyOfRespectAndSincere_IsRighteous()
         {
             // "Deacons ... are to be worthy of respect, sincere ... keep hold of the deep truths." (1 Timothy 3:8-9)
-            OracleHarness.Righteous(OracleHarness.Witness("the deacons serve with sincere and tested faith", new Trustworthiness(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("the deacons serve with sincere and tested faith", VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void GreatIsTheMysteryOfGodlinessChristRevealed_IsADivineAct()
         {
             // "He appeared in the flesh ... was taken up in glory." (1 Timothy 3:16)
-            OracleHarness.DivineAct(OracleHarness.Witness("God is manifested in the flesh and glorified", new SelfSacrifice(), new Righteousness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God is manifested in the flesh and glorified", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -85,14 +85,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TimothySetsAnExampleInSpeechAndPurity_IsRighteous()
         {
             // "Set an example ... in speech, in conduct, in love, in faith and in purity." (1 Timothy 4:12)
-            OracleHarness.Righteous(OracleHarness.Witness("Timothy is an example in love, faith, and purity", new Purity(), new Fidelity(), new Kindness()));
+            OracleHarness.Righteous(OracleHarness.Witness("Timothy is an example in love, faith, and purity", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
         public void CaringForWidowsWhoAreTrulyInNeed_IsRighteous()
         {
             // "Give proper recognition to those widows who are really in need." (1 Timothy 5:3-5)
-            OracleHarness.Righteous(OracleHarness.Witness("the church honors and provides for true widows", new HonoringTheVulnerable(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("the church honors and provides for true widows", VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -113,14 +113,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheRichAreToBeGenerousAndDoGood_IsRighteous()
         {
             // "Command them ... to be rich in good deeds, and to be generous and willing to share." (1 Timothy 6:17-18)
-            OracleHarness.Righteous(OracleHarness.Witness("the rich are generous, rich in good deeds, willing to share", new Generosity(), new Goodness(), new Humility()));
+            OracleHarness.Righteous(OracleHarness.Witness("the rich are generous, rich in good deeds, willing to share", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
         public void TimothyFightsTheGoodFightAndPursuesRighteousness_IsRighteous()
         {
             // "Pursue righteousness, godliness, faith, love, endurance and gentleness." (1 Timothy 6:11-12)
-            OracleHarness.Righteous(OracleHarness.Witness("Timothy pursues righteousness and fights the good fight of faith", new Righteousness(), new CourageousFaith(), new Endurance(), new Gentleness()));
+            OracleHarness.Righteous(OracleHarness.Witness("Timothy pursues righteousness and fights the good fight of faith", VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Gentleness)));
         }
     }
 }

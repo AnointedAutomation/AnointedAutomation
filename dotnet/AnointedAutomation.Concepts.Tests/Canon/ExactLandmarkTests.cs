@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void APureDeedOfLove_ReadsLoveFull_CoherenceExactlyPoint625()
         {
-            Resolution r = OracleHarness.Witness("a pure kindness", new Kindness());
+            Resolution r = OracleHarness.Witness("a pure kindness", VirtueCatalog.Concept(VirtueId.Kindness));
             OracleHarness.Facet(r, "Love", 1.0);
             OracleHarness.Exact(r, 0.625, 0.0);
         }
@@ -26,7 +26,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void APureDeedOfJustice_ReadsJusticeFull_CoherenceExactlyPoint625()
         {
-            Resolution r = OracleHarness.Witness("a pure recompense", new JustRecompense());
+            Resolution r = OracleHarness.Witness("a pure recompense", VirtueCatalog.Concept(VirtueId.JustRecompense));
             OracleHarness.Facet(r, "Justice", 1.0);
             OracleHarness.Exact(r, 0.625, 0.0);
         }
@@ -34,7 +34,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void APureDeedOfMercy_ReadsMercyFull_CoherenceExactlyPoint625()
         {
-            Resolution r = OracleHarness.Witness("a pure pardon", new Pardon());
+            Resolution r = OracleHarness.Witness("a pure pardon", VirtueCatalog.Concept(VirtueId.Pardon));
             OracleHarness.Facet(r, "Mercy", 1.0);
             OracleHarness.Exact(r, 0.625, 0.0);
         }
@@ -42,7 +42,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void APureDeedOfFaithfulness_ReadsFaithfulnessFull_CoherenceExactlyPoint625()
         {
-            Resolution r = OracleHarness.Witness("a kept covenant", new CovenantFaithfulness());
+            Resolution r = OracleHarness.Witness("a kept covenant", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
             OracleHarness.Facet(r, "Faithfulness", 1.0);
             OracleHarness.Exact(r, 0.625, 0.0);
         }

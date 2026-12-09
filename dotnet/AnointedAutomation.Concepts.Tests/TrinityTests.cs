@@ -73,7 +73,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void WorksAdExtra_AreUndivided()
         {
             Trinity trinity = Trinity.Revealed();
-            Act act = new Act("a mercy", new Compassion());
+            Act act = new Act("a mercy", VirtueCatalog.Concept(VirtueId.Compassion));
 
             Resolution father = trinity.WorkThrough(DivinePersonKind.Father, act);
             Resolution son = trinity.WorkThrough(DivinePersonKind.Son, act);
@@ -91,7 +91,7 @@ namespace AnointedAutomation.Concepts.Tests
             Trinity trinity = Trinity.Revealed();
 
             Assert.Throws<System.ArgumentException>(() => trinity.PersonOf(DivinePersonKind.Unknown));
-            Assert.Throws<System.ArgumentException>(() => trinity.WorkThrough(DivinePersonKind.Unknown, new Act("x", new Kindness())));
+            Assert.Throws<System.ArgumentException>(() => trinity.WorkThrough(DivinePersonKind.Unknown, new Act("x", VirtueCatalog.Concept(VirtueId.Kindness))));
         }
 
         [Fact]

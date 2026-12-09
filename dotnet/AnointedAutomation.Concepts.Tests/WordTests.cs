@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests
             Reality reality = Reality.Revealed();
             Word word = new Word(reality);
 
-            Resolution resolution = word.Speak(new Act("a mercy", new Compassion()), Grounding.InGod());
+            Resolution resolution = word.Speak(new Act("a mercy", VirtueCatalog.Concept(VirtueId.Compassion)), Grounding.InGod());
 
             Assert.Equal(1.0, resolution.Reading("Mercy"));
         }
@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts.Tests
             Reality reality = Reality.Revealed();
             Word word = new Word(reality);
 
-            word.Speak(new Act("a kindness", new JustRecompense()), Grounding.InGod());
+            word.Speak(new Act("a kindness", VirtueCatalog.Concept(VirtueId.JustRecompense)), Grounding.InGod());
 
             Assert.Single(reality.Tablets.History());
         }

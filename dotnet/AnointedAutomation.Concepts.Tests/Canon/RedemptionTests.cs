@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             reality.Witness(new Act("a murder", new Murder()));
             Assert.Equal(0.0, reality.Tablets.Coherence());
 
-            reality.Witness(new Act("the people repent", new Repentance()));
+            reality.Witness(new Act("the people repent", VirtueCatalog.Concept(VirtueId.Repentance)));
 
             Assert.Equal(0.5, reality.Tablets.Coherence());   // healed halfway back
         }
@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             reality.Witness(new Act("a murder", new Murder()));
             Assert.Equal(0.0, reality.Tablets.Coherence());
 
-            reality.Witness(new Act("the atonement", new Atonement()));
+            reality.Witness(new Act("the atonement", VirtueCatalog.Concept(VirtueId.Atonement)));
 
             Assert.Equal(1.0, reality.Tablets.Coherence());
         }
@@ -49,7 +49,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             Reality reality = Reality.Revealed();
             reality.Witness(new Act("a murder", new Murder()));
 
-            reality.Witness(new Act("a just recompense", new JustRecompense()));
+            reality.Witness(new Act("a just recompense", VirtueCatalog.Concept(VirtueId.JustRecompense)));
 
             Assert.Equal(0.0, reality.Tablets.Coherence());
         }

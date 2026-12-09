@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheCrossIsTheWisdomAndPowerOfGod_IsADivineAct()
         {
             // "Christ crucified ... the power of God and the wisdom of God." (1 Corinthians 1:23-24)
-            OracleHarness.DivineAct(OracleHarness.Witness("the message of the cross", new SelfSacrifice(), new Deliverance()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the message of the cross", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void PaulRefusesPayToRemoveEveryHindrance_IsRighteous()
         {
             // "I have not used any of these rights ... so as not to hinder the gospel." (1 Corinthians 9:12-19)
-            OracleHarness.Righteous(OracleHarness.Witness("Paul lays down his rights for the gospel", new SelfSacrifice(), new SelfControl()));
+            OracleHarness.Righteous(OracleHarness.Witness("Paul lays down his rights for the gospel", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
 
         [Fact]
@@ -87,28 +87,28 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheOneSpiritGivesGiftsToEachForTheCommonGood_IsADivineAct()
         {
             // "To each one the manifestation of the Spirit is given for the common good." (1 Corinthians 12:7, 11)
-            OracleHarness.DivineAct(OracleHarness.Witness("the Spirit distributes gifts to the body", new Generosity(), new CreationOrder()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the Spirit distributes gifts to the body", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
         public void LoveIsPatientKindAndRejoicesInTruth_IsRighteous()
         {
             // "Love is patient, love is kind ... it rejoices with the truth." (1 Corinthians 13:4-6)
-            OracleHarness.Righteous(OracleHarness.Witness("the more excellent way of love", new Patience(), new Kindness(), new RejoicingInTruth()));
+            OracleHarness.Righteous(OracleHarness.Witness("the more excellent way of love", VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
         public void ChristRaisedFromTheDeadDefeatsDeath_IsADivineAct()
         {
             // "Christ has indeed been raised ... Death has been swallowed up in victory." (1 Corinthians 15:20, 54)
-            OracleHarness.DivineAct(OracleHarness.Witness("Christ is raised and death is undone", new RestoringLife(), new Deliverance()));
+            OracleHarness.DivineAct(OracleHarness.Witness("Christ is raised and death is undone", VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
         public void TheCollectionForTheLordsPeople_IsRighteous()
         {
             // "On the first day of every week ... set aside a sum of money for the saints." (1 Corinthians 16:1-3)
-            OracleHarness.Righteous(OracleHarness.Witness("the church gathers a gift for the poor saints", new Generosity(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("the church gathers a gift for the poor saints", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
     }
 }

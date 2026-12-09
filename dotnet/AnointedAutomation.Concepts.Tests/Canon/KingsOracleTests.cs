@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SolomonAsksForWisdom_IsRighteous()
         {
             // He asks for a discerning heart to govern justly, not for riches (1 Kings 3:9).
-            OracleHarness.Righteous(OracleHarness.Witness("Solomon asks for wisdom", new Humility(), new Trust()));
+            OracleHarness.Righteous(OracleHarness.Witness("Solomon asks for wisdom", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ElijahCallsIsraelBackToTrueWorship_IsRighteous()
         {
             // "If the LORD is God, follow him." (1 Kings 18:21) on Mount Carmel.
-            OracleHarness.Righteous(OracleHarness.Witness("Elijah on Carmel", new Worship(), new CourageousFaith()));
+            OracleHarness.Righteous(OracleHarness.Witness("Elijah on Carmel", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]

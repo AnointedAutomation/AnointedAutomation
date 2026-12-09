@@ -41,12 +41,24 @@ namespace AnointedAutomation.Concepts
         };
 
         /// <summary>
-        /// Every concrete <see cref="MoralConcept"/> in this library, ordered by name.
+        /// Every <see cref="MoralConcept"/> in this library, ordered by name: the concrete classes
+        /// found in the assembly plus every catalogued virtue except Love (which is the love triad,
+        /// not a moral concept).
         /// </summary>
         /// <returns>One instance of each moral concept.</returns>
         public static IReadOnlyList<MoralConcept> MoralConcepts()
         {
-            return Instances<MoralConcept>();
+            List<MoralConcept> concepts = Instances<MoralConcept>();
+            foreach (VirtueEntry entry in VirtueCatalog.All)
+            {
+                if (entry.Id != VirtueId.Love)
+                {
+                    concepts.Add(VirtueCatalog.Concept(entry.Id));
+                }
+            }
+
+            concepts.Sort((MoralConcept a, MoralConcept b) => string.CompareOrdinal(a.Name, b.Name));
+            return concepts;
         }
 
         /// <summary>

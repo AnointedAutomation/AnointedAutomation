@@ -31,21 +31,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheMidwivesFearGodAndSpareTheChildren_IsRighteous()
         {
             // The midwives feared God and saved the male children alive (Exodus 1:17-21).
-            OracleHarness.Righteous(OracleHarness.Witness("the midwives spare the Hebrew sons", new ObedienceToGod(), new Protection(), new CourageousFaith()));
+            OracleHarness.Righteous(OracleHarness.Witness("the midwives spare the Hebrew sons", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
         public void GodHearsAndRemembersHisCovenant_IsDivineAct()
         {
             // "God remembered his covenant with Abraham, with Isaac, and with Jacob." (Exodus 2:24)
-            OracleHarness.DivineAct(OracleHarness.Witness("God remembers his covenant with the patriarchs", new CovenantFaithfulness(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God remembers his covenant with the patriarchs", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
         public void GodCallsMosesFromTheBurningBush_IsDivineAct()
         {
             // "I have surely seen the affliction of my people... and am come down to deliver them." (Exodus 3:7-8)
-            OracleHarness.DivineAct(OracleHarness.Witness("God calls Moses to deliver Israel", new Deliverance(), new Compassion(), new PromiseFulfilled()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God calls Moses to deliver Israel", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -59,42 +59,42 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodSendsThePlaguesAsJustJudgment_IsDivineAct()
         {
             // "Against all the gods of Egypt I will execute judgment." (Exodus 12:12)
-            OracleHarness.DivineAct(OracleHarness.Witness("God judges Egypt through the plagues", new JustRecompense(), new DefendingTheWeak()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God judges Egypt through the plagues", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
         public void IsraelKeepsThePassoverInObedience_IsRighteous()
         {
             // Israel keeps the Passover as the LORD commanded (Exodus 12:28).
-            OracleHarness.Righteous(OracleHarness.Witness("Israel keeps the first Passover", new ObedienceToGod(), new Fidelity(), new Trust()));
+            OracleHarness.Righteous(OracleHarness.Witness("Israel keeps the first Passover", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
         public void GodPassesOverAndDeliversIsraelFromEgypt_IsDivineAct()
         {
             // The LORD brings Israel out of Egypt by the blood of the lamb (Exodus 12:13, 51).
-            OracleHarness.DivineAct(OracleHarness.Witness("God delivers Israel out of Egypt", new Deliverance(), new Protection(), new PromiseFulfilled()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God delivers Israel out of Egypt", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
         public void GodPartsTheRedSeaAndSavesIsrael_IsDivineAct()
         {
             // "The LORD saved Israel that day out of the hand of the Egyptians." (Exodus 14:21-30)
-            OracleHarness.DivineAct(OracleHarness.Witness("God divides the Red Sea and saves Israel", new Deliverance(), new Protection(), new Fidelity()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God divides the Red Sea and saves Israel", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void GodFeedsIsraelWithMannaInTheWilderness_IsDivineAct()
         {
             // "Behold, I will rain bread from heaven for you." (Exodus 16:4)
-            OracleHarness.DivineAct(OracleHarness.Witness("God feeds Israel with manna", new FeedingTheHungry(), new Compassion(), new Fidelity()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God feeds Israel with manna", VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void GodGivesTheLawAtSinai_IsDivineAct()
         {
             // God speaks the Ten Commandments and establishes his covenant (Exodus 20:1-17; 24:7-8).
-            OracleHarness.DivineAct(OracleHarness.Witness("God gives the Law and covenant at Sinai", new CovenantFaithfulness(), new TeachingTruth(), new Righteousness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God gives the Law and covenant at Sinai", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -108,7 +108,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheGloryOfTheLordFillsTheTabernacle_IsDivineAct()
         {
             // "The glory of the LORD filled the tabernacle." (Exodus 40:34-38)
-            OracleHarness.DivineAct(OracleHarness.Witness("God's glory fills the finished tabernacle", new CovenantFaithfulness(), new PromiseFulfilled(), new Worship()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God's glory fills the finished tabernacle", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Worship)));
         }
     }
 }
