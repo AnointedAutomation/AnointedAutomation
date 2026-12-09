@@ -3,6 +3,8 @@
 
 Run: python3 -m pip install pyyaml
      python3 -m unittest discover -s .github/workflows -p 'test_workflow_permissions.py'
+
+The ``workflow-permissions`` job in build-and-test.yml runs this file on every pull request.
 """
 import unittest
 from pathlib import Path
