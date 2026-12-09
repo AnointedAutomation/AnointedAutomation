@@ -438,6 +438,10 @@ export function auditRepository(
     maxFiles?: number;
     feedPaths?: string[];
     baseUrl?: string | null;
+    reader?: {
+      readdirSync(path: string, options: { withFileTypes: true }): unknown[];
+      readFileSync(path: string, encoding: "utf8"): string;
+    };
   },
 ): RepositoryAuditResult;
 

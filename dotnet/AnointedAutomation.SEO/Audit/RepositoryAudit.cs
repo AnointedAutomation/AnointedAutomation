@@ -2,12 +2,15 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
 using System.Xml.Linq;
 using AnointedAutomation.SEO.Meta;
+using AnointedAutomation.SEO.Sitemaps;
 
 namespace AnointedAutomation.SEO.Audit
 {
@@ -187,6 +190,9 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     public static class RepositoryAudit
     {
+        /// <summary>The largest robots, llms or HTML file the offline audit reads.</summary>
+        internal const long MaxFileBytes = 4000000;
+
         private static readonly string[] StaticRoots = { "", "public", "static", "www", "dist", "build", "out" };
 
         private static readonly Regex CanonicalOriginPattern = new Regex(
@@ -241,7 +247,10 @@ namespace AnointedAutomation.SEO.Audit
 
             if (robots.Found)
             {
-                AgentFileChecks.CheckRobots(ReadCapped(Path.Combine(fullRoot, robots.File)), robots.Path, report);
+                if (TryReadFile(Path.Combine(fullRoot, robots.File), robots.Path, MaxFileBytes, report, out string? robotsText))
+                {
+                    AgentFileChecks.CheckRobots(robotsText, robots.Path, report);
+                }
             }
             else
             {
@@ -265,7 +274,10 @@ namespace AnointedAutomation.SEO.Audit
 
             if (llms.Found)
             {
-                AgentFileChecks.CheckLlms(ReadCapped(Path.Combine(fullRoot, llms.File)), llms.Path, report);
+                if (TryReadFile(Path.Combine(fullRoot, llms.File), llms.Path, MaxFileBytes, report, out string? llmsText))
+                {
+                    AgentFileChecks.CheckLlms(llmsText, llms.Path, report);
+                }
             }
             else
             {
@@ -274,7 +286,10 @@ namespace AnointedAutomation.SEO.Audit
 
             if (llmsJson.Found)
             {
-                AgentFileChecks.CheckLlmsJson(ReadCapped(Path.Combine(fullRoot, llmsJson.File)), llmsJson.Path, report);
+                if (TryReadFile(Path.Combine(fullRoot, llmsJson.File), llmsJson.Path, MaxFileBytes, report, out string? llmsJsonText))
+                {
+                    AgentFileChecks.CheckLlmsJson(llmsJsonText, llmsJson.Path, report);
+                }
             }
             else
             {
@@ -322,7 +337,10 @@ namespace AnointedAutomation.SEO.Audit
                 {
                     continue;
                 }
-                string html = ReadCapped(Path.Combine(fullRoot, endpoint.File.Replace('/', Path.DirectorySeparatorChar)));
+                if (!TryReadFile(Path.Combine(fullRoot, endpoint.File.Replace('/', Path.DirectorySeparatorChar)), endpoint.File, MaxFileBytes, report, out string? html))
+                {
+                    continue;
+                }
                 string page = PageUrl(html, endpoint.Path, options.BaseUrl);
                 report.AddRange(new MetaChecker().Check(html, page));
                 AgentFileChecks.CheckJsonLd(html, page, report);
@@ -399,22 +417,27 @@ namespace AnointedAutomation.SEO.Audit
             {
                 return true;
             }
+            if (!TryReadFile(fullPath, reportPath, SitemapBuilder.ProtocolMaxBytes, report, out string? sitemapText))
+            {
+                return false;
+            }
             XDocument document;
             try
             {
-                document = XDocument.Parse(ReadCapped(fullPath));
+                document = XDocument.Parse(sitemapText);
             }
-            catch (Exception exception) when (exception is System.Xml.XmlException || exception is IOException || exception is UnauthorizedAccessException)
+            catch (XmlException exception)
             {
-                report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML.", reportPath));
+                report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML: " + exception.Message, reportPath));
                 return false;
             }
 
-            string rootName = document.Root == null ? string.Empty : document.Root.Name.LocalName;
-            if (string.Equals(rootName, "sitemapindex", StringComparison.OrdinalIgnoreCase))
+            XElement? rootElement = document.Root;
+            string rootName = rootElement == null ? string.Empty : rootElement.Name.LocalName;
+            if (rootElement != null && string.Equals(rootName, "sitemapindex", StringComparison.OrdinalIgnoreCase))
             {
                 bool any = false;
-                foreach (XElement child in document.Root!.Elements())
+                foreach (XElement child in rootElement.Elements())
                 {
                     if (!string.Equals(child.Name.LocalName, "sitemap", StringComparison.OrdinalIgnoreCase))
                     {
@@ -438,13 +461,13 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 return any || locations.Count > 0;
             }
-            if (!string.Equals(rootName, "urlset", StringComparison.OrdinalIgnoreCase))
+            if (rootElement == null || !string.Equals(rootName, "urlset", StringComparison.OrdinalIgnoreCase))
             {
                 report.Add(new SeoFinding("sitemap.root.invalid", SeoSeverity.Error, "The sitemap is neither a urlset nor a sitemapindex.", reportPath));
                 return false;
             }
 
-            foreach (XElement url in document.Root!.Elements())
+            foreach (XElement url in rootElement.Elements())
             {
                 if (!string.Equals(url.Name.LocalName, "url", StringComparison.OrdinalIgnoreCase))
                 {
@@ -547,33 +570,51 @@ namespace AnointedAutomation.SEO.Audit
             return path.Length > 1 ? path.TrimEnd('/') : path;
         }
 
-        private static string ReadCapped(string path, int maxChars = 4000000)
+        /// <summary>
+        /// Reads a whole file when it is within the cap. A file over the cap gets an over-cap Warning and is not read,
+        /// so it is never misreported as invalid; an unreadable file gets a Warning carrying the error, matching how
+        /// the route scanner reports unreadable paths.
+        /// </summary>
+        /// <param name="fullPath">The file on disk.</param>
+        /// <param name="reportPath">The path the findings name.</param>
+        /// <param name="maxBytes">The largest file that is read.</param>
+        /// <param name="report">The report the findings go to.</param>
+        /// <param name="text">The file text, when it was read.</param>
+        /// <returns>True when the text was read in full.</returns>
+        internal static bool TryReadFile(string fullPath, string reportPath, long maxBytes, SeoReport report, [NotNullWhen(true)] out string? text)
         {
+            text = null;
             try
             {
-                using FileStream stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-                using StreamReader reader = new StreamReader(stream, Encoding.UTF8, true, 8192);
-                char[] buffer = new char[(int)Math.Min(Math.Max(stream.Length, 1L), maxChars)];
-                int read = 0;
-                while (read < buffer.Length)
+                using (FileStream stream = new FileStream(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
-                    int count = reader.Read(buffer, read, buffer.Length - read);
-                    if (count == 0)
+                    if (stream.Length > maxBytes)
                     {
-                        break;
+                        report.Add(AgentFileChecks.OverCap(reportPath, maxBytes));
+                        return false;
                     }
-                    read += count;
+                    using (StreamReader reader = new StreamReader(stream, Encoding.UTF8, true, 8192))
+                    {
+                        text = reader.ReadToEnd();
+                        return true;
+                    }
                 }
-                return new string(buffer, 0, read);
             }
-            catch (IOException)
+            catch (IOException exception)
             {
-                return string.Empty;
+                report.Add(UnreadableFinding(reportPath, exception));
+                return false;
             }
-            catch (UnauthorizedAccessException)
+            catch (UnauthorizedAccessException exception)
             {
-                return string.Empty;
+                report.Add(UnreadableFinding(reportPath, exception));
+                return false;
             }
+        }
+
+        private static SeoFinding UnreadableFinding(string reportPath, Exception exception)
+        {
+            return new SeoFinding("repository.file.unreadable", SeoSeverity.Warning, "The audit could not read " + reportPath + ": " + exception.Message, reportPath);
         }
     }
 }

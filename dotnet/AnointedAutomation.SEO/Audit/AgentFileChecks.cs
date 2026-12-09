@@ -100,6 +100,22 @@ namespace AnointedAutomation.SEO.Audit
             report.Add(new SeoFinding(code, severity, "The server answered with an HTML page instead of " + file + ", so the file is missing behind a catch-all route.", path));
         }
 
+        /// <summary>
+        /// The finding both audits report when a file is larger than its read cap. The file is not validated, because a
+        /// body cut at the cap would fail to parse and be misreported as invalid.
+        /// </summary>
+        /// <param name="path">The report path.</param>
+        /// <param name="maxBytes">The cap the file went over.</param>
+        /// <returns>A Warning finding.</returns>
+        internal static SeoFinding OverCap(string path, long maxBytes)
+        {
+            return new SeoFinding(
+                "audit.file.over_cap",
+                SeoSeverity.Warning,
+                path + " is larger than the " + maxBytes.ToString(System.Globalization.CultureInfo.InvariantCulture) + " byte read cap, so it was not validated.",
+                path);
+        }
+
         /// <summary>Checks the robots.txt findings both audits report.</summary>
         /// <param name="text">The robots.txt body.</param>
         /// <param name="path">The report path, for example <c>/robots.txt</c>.</param>
@@ -148,9 +164,9 @@ namespace AnointedAutomation.SEO.Audit
                     }
                 }
             }
-            catch (XmlException)
+            catch (XmlException exception)
             {
-                report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML.", path));
+                report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML: " + exception.Message, path));
             }
         }
 
@@ -180,9 +196,9 @@ namespace AnointedAutomation.SEO.Audit
                     report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", path));
                 }
             }
-            catch (JsonException)
+            catch (JsonException exception)
             {
-                report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON.", path));
+                report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON: " + exception.Message, path));
             }
         }
 
@@ -209,9 +225,9 @@ namespace AnointedAutomation.SEO.Audit
                         report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", page));
                     }
                 }
-                catch (JsonException)
+                catch (JsonException exception)
                 {
-                    report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON.", page));
+                    report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON: " + exception.Message, page));
                 }
             }
         }

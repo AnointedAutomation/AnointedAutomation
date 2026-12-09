@@ -317,10 +317,10 @@ services.AddWebBotAuth(options =>
     options.MaxSignatureAge = TimeSpan.FromMinutes(5);
     options.ReplayGuardEnabled = true;
 });
-services.AddWebBotAuthCrawlerVerifier(); // replaces ICrawlerVerifier, so BotDefense uses it
+services.AddWebBotAuthCrawlerVerifier(); // wraps ICrawlerVerifier; unsigned crawlers still use reverse DNS
 
 // Or verify one request yourself:
-var verifier = app.Services.GetRequiredService<WebBotAuthVerifier>();
+WebBotAuthVerifier verifier = app.Services.GetRequiredService<WebBotAuthVerifier>();
 WebBotAuthResult result = await verifier.VerifyAsync(WebBotAuthRequest.FromHttpRequest(context.Request));
 if (result.verified) { /* the agent proved its identity */ }
 ```
@@ -328,6 +328,13 @@ if (result.verified) { /* the agent proved its identity */ }
 ECDSA P-256/P-384/P-521 and RSA verify in the box. Ed25519/EdDSA is reported as unsupported because .NET has no public
 Ed25519 implementation; register an `IWebBotAuthSignatureVerifier` for it. Outcomes are typed (`Verified`,
 `InvalidSignature`, `Malformed`, `Unsigned`, `DirectoryUnavailable`, `UnsupportedAlgorithm`).
+
+`AddWebBotAuthCrawlerVerifier` keeps the crawler verifier registered before it (reverse DNS by default): a request is
+proved by its signature only when it carries `Signature-Input` and claims a crawler with mapped
+`GoodCrawler.SignatureAgentOrigins`; every other claimed crawler (Googlebot, Bingbot and the rest do not sign) is still
+checked by reverse DNS. The key directory client builds its own guarded `HttpClient`, so a host's `HttpClient`
+registration is left alone. Nonces are kept per signer (agent origin plus key id), `ReplayCapacity` per signer, and for
+no longer than the signature could be accepted (`created + MaxSignatureAge + ClockSkew`), whatever `expires` says.
 
 ## Persisting and observing bans
 

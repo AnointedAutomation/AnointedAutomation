@@ -112,7 +112,13 @@
         "IndexNowEngineResult",
         "IndexNowKey"
       ],
-      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Product feeds use FeedTarget: AcpFeedBuilder renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and MerchantFeedBuilder renders Google Merchant RSS 2.0; AcpFeedBuilder is not the nested ACP Product resource. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box)."
+      "keyMembers": [
+        "AuditResource.Failure",
+        "SeoAuditOptions.MaxSitemapBytes",
+        "SitemapBuilder.ProtocolMaxUrls",
+        "SitemapBuilder.ProtocolMaxBytes"
+      ],
+      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Product feeds use FeedTarget: AcpFeedBuilder renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and MerchantFeedBuilder renders Google Merchant RSS 2.0; AcpFeedBuilder is not the nested ACP Product resource. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box). SeoAuditOptions.MaxSitemapBytes defaults to the 50 MB protocol limit (SitemapBuilder.ProtocolMaxBytes); a file over its cap is reported as audit.file.over_cap and not validated, and AuditResource.Failure carries why a request failed."
     },
     {
       "id": "AnointedAutomation.SEO.AspNetCore",
@@ -141,7 +147,11 @@
         "SeoApplicationBuilderExtensions",
         "IndexNowKeyMiddleware"
       ],
-      "notes": "UseSeoRedirects, UseMarkdownNegotiation and UseIndexNowKey register the middleware; the zero-dependency engines stay in AnointedAutomation.SEO."
+      "keyMembers": [
+        "MarkdownNegotiationOptions.MaxBufferBytes",
+        "MarkdownNegotiationOptions.DefaultMaxBufferBytes"
+      ],
+      "notes": "UseSeoRedirects, UseMarkdownNegotiation and UseIndexNowKey register the middleware; the zero-dependency engines stay in AnointedAutomation.SEO. MarkdownNegotiationOptions.MaxBufferBytes (default DefaultMaxBufferBytes, 4 MB, validated at startup) caps the buffered body; a larger, encoded or non-HTML body streams through unchanged."
     },
     {
       "id": "AnointedAutomation.SEO.Cli",

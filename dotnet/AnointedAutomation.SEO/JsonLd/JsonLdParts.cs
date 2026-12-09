@@ -134,7 +134,7 @@ namespace AnointedAutomation.SEO.JsonLd
             {
                 report.Add(new SeoFinding("jsonld.offer.price.invalid", SeoSeverity.Error, "The price must be a non-negative decimal written with a dot.", Price));
             }
-            if (PriceCurrency.Length != 3 || PriceCurrency != PriceCurrency.ToUpperInvariant())
+            if (PriceCurrency.Length != 3 || !string.Equals(PriceCurrency, PriceCurrency.ToUpperInvariant(), StringComparison.Ordinal))
             {
                 report.Add(new SeoFinding("jsonld.offer.currency.invalid", SeoSeverity.Warning, "The price currency should be a three-letter uppercase ISO 4217 code, for example USD.", PriceCurrency));
             }

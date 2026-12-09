@@ -41,9 +41,11 @@ app.UseMarkdownNegotiation();
 * `/pricing.md` is rewritten to `/pricing` and served as Markdown, so agents can use either form.
 * The downstream HTML response is buffered and converted with `HtmlMarkdownConverter`: headings, links, lists, tables
   and JSON-LD facts stay; nav, header, footer, aside, forms and scripts go.
-* Every HTML and Markdown answer carries `Vary: Accept`, so caches keep the two representations apart.
+* Every HTML and Markdown answer carries `Vary: Accept`, so caches keep the two representations apart. It is added as
+  the response starts, so a page streamed by the handler still has it on the wire.
 * Non-HTML responses (JSON, XML, files) pass through untouched, and the response body is only rewritten for a 200
-  `text/html` answer.
+  `text/html` answer with no `Content-Encoding`. A body larger than `MaxBufferBytes` (validated at startup; 4 MB by
+  default, `MarkdownNegotiationOptions.DefaultMaxBufferBytes`) streams through unchanged as HTML.
 
 Register it before the endpoints that render pages; it needs to see their HTML response.
 

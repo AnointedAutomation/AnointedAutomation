@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net.Http;
 using System.Text;
@@ -18,6 +19,7 @@ namespace AnointedAutomation.SEO.IndexNow
     public sealed class IndexNowClient
     {
         private readonly IndexNowOptions _options;
+        private readonly string _key;
         private readonly HttpClient _client;
         private readonly bool _ownsClient;
 
@@ -48,24 +50,30 @@ namespace AnointedAutomation.SEO.IndexNow
                 throw new ArgumentNullException(nameof(client));
             }
             options.Validate();
+            string? key = options.Key;
+            if (!IsValidKey(key))
+            {
+                throw new ArgumentException("An IndexNow key is 8 to 128 letters, digits or dashes.", nameof(options));
+            }
+            _key = key;
             _options = options;
             _client = client;
             _ownsClient = ownsClient;
         }
 
         /// <summary>The key, for the key file this client expects at the host root.</summary>
-        public string Key { get { return _options.Key!; } }
+        public string Key { get { return _key; } }
 
         /// <summary>True when a string is a usable IndexNow key: 8 to 128 letters, digits or dashes.</summary>
         /// <param name="key">The candidate key.</param>
         /// <returns>True when the key can be published and submitted.</returns>
-        public static bool IsValidKey(string? key)
+        public static bool IsValidKey([NotNullWhen(true)] string? key)
         {
             if (string.IsNullOrWhiteSpace(key))
             {
                 return false;
             }
-            if (key!.Length < 8 || key.Length > 128)
+            if (key.Length < 8 || key.Length > 128)
             {
                 return false;
             }
@@ -101,21 +109,21 @@ namespace AnointedAutomation.SEO.IndexNow
                 throw new ArgumentException("An IndexNow submission needs at least one URL.", nameof(urls));
             }
 
-            string host = string.IsNullOrWhiteSpace(_options.Host) ? ResolveHost(urls[0]) : _options.Host!;
+            string host = string.IsNullOrWhiteSpace(_options.Host) ? ResolveHost(urls[0]) : _options.Host;
             StringBuilder builder = new StringBuilder();
             builder.Append('{');
             builder.Append("\"host\":\"").Append(JsonEscape(host)).Append("\",");
-            builder.Append("\"key\":\"").Append(JsonEscape(_options.Key!)).Append('"');
+            builder.Append("\"key\":\"").Append(JsonEscape(_key)).Append('"');
             if (!string.IsNullOrWhiteSpace(_options.KeyLocation))
             {
-                builder.Append(",\"keyLocation\":\"").Append(JsonEscape(_options.KeyLocation!)).Append('"');
+                builder.Append(",\"keyLocation\":\"").Append(JsonEscape(_options.KeyLocation)).Append('"');
             }
             builder.Append(",\"urlList\":[");
             for (int i = 0; i < urls.Count; i++)
             {
                 string url = urls[i];
                 if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-                    || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                    || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
                 {
                     throw new ArgumentException("Every submitted URL must be an absolute http or https URL.", nameof(urls));
                 }
@@ -193,7 +201,7 @@ namespace AnointedAutomation.SEO.IndexNow
                 KeyValuePair<string, string> engine = list[i];
                 if (string.IsNullOrWhiteSpace(engine.Key)
                     || !Uri.TryCreate(engine.Value, UriKind.Absolute, out Uri? endpoint)
-                    || (endpoint.Scheme != Uri.UriSchemeHttp && endpoint.Scheme != Uri.UriSchemeHttps))
+                    || (!string.Equals(endpoint.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(endpoint.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
                 {
                     throw new ArgumentException("An engine needs a name and an absolute http or https endpoint.", nameof(engines));
                 }
@@ -228,21 +236,32 @@ namespace AnointedAutomation.SEO.IndexNow
 
                 try
                 {
-                    using (HttpResponseMessage response = await _client.SendAsync(request, cancellationToken).ConfigureAwait(false))
+                    using (HttpResponseMessage response = await _client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
                     {
                         int code = (int)response.StatusCode;
                         string body = string.Empty;
+                        string? readFailure = null;
                         try
                         {
                             body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
                         }
-                        catch (Exception)
+                        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                         {
-                            body = string.Empty;
+                            throw;
+                        }
+                        catch (Exception exception)
+                        {
+                            Exception? inner = exception.InnerException;
+                            readFailure = "The response body could not be read: " + exception.Message
+                                + (inner == null ? string.Empty : " (" + inner.Message + ")");
                         }
 
                         string message;
-                        if (string.IsNullOrWhiteSpace(body))
+                        if (readFailure != null)
+                        {
+                            message = readFailure;
+                        }
+                        else if (string.IsNullOrWhiteSpace(body))
                         {
                             message = response.ReasonPhrase == null ? string.Empty : response.ReasonPhrase;
                         }
@@ -296,7 +315,7 @@ namespace AnointedAutomation.SEO.IndexNow
         {
             if (string.IsNullOrWhiteSpace(url)
                 || !Uri.TryCreate(url, UriKind.Absolute, out Uri? uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
             {
                 throw new ArgumentException("A submitted URL must be an absolute http or https URL.", nameof(url));
             }

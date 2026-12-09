@@ -37,8 +37,8 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public async Task SubmitSendsTheDocumentedPayload()
         {
-            RequestRecord? record = null;
-            using (HttpClient client = new HttpClient(Handler.For(200, ref record)))
+            RequestRecord record = new RequestRecord();
+            using (HttpClient client = new HttpClient(Handler.For(200, record)))
             {
                 IndexNowClient indexNow = new IndexNowClient(Options(), client);
                 IndexNowResult result = await indexNow.SubmitAsync(new string[] { "https://shop.example/one", "https://shop.example/two" });
@@ -47,12 +47,12 @@ namespace AnointedAutomation.SEO.Tests
                 Assert.True(result.Accepted);
                 Assert.Equal(2, result.UrlCount);
                 Assert.Single(result.Batches);
-                Assert.Equal("POST", record!.Method);
+                Assert.Equal("POST", record.Method);
                 Assert.Equal("https://api.indexnow.org/indexnow", record.RequestUri);
                 Assert.Equal("application/json; charset=utf-8", record.ContentType);
             }
 
-            using (JsonDocument payload = JsonDocument.Parse(record!.Body!))
+            using (JsonDocument payload = JsonDocument.Parse(BodyOf(record)))
             {
                 Assert.Equal("shop.example", payload.RootElement.GetProperty("host").GetString());
                 Assert.Equal(Key, payload.RootElement.GetProperty("key").GetString());
@@ -65,15 +65,15 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public async Task SubmitToEnginesNotifiesEveryBuiltInEngine()
         {
-            RequestRecord? record = null;
-            using (HttpClient client = new HttpClient(Handler.For(202, ref record)))
+            RequestRecord record = new RequestRecord();
+            using (HttpClient client = new HttpClient(Handler.For(202, record)))
             {
                 IndexNowClient indexNow = new IndexNowClient(Options(), client);
                 IReadOnlyList<IndexNowEngineResult> answers = await indexNow.SubmitToEnginesAsync(new string[] { "https://shop.example/one" });
 
                 Assert.Equal(3, answers.Count);
                 Assert.Equal(new string[] { "indexnow", "bing", "yandex" }, new string[] { answers[0].engine, answers[1].engine, answers[2].engine });
-                Assert.Equal(new string[] { IndexNowOptions.DefaultEndpoint, IndexNowOptions.BingEndpoint, IndexNowOptions.YandexEndpoint }, record!.Uris.ToArray());
+                Assert.Equal(new string[] { IndexNowOptions.DefaultEndpoint, IndexNowOptions.BingEndpoint, IndexNowOptions.YandexEndpoint }, record.Uris.ToArray());
                 Assert.All(answers, answer => Assert.True(answer.Accepted));
             }
         }
@@ -82,9 +82,9 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public async Task SubmitMapsA429AndSendsTheKeyLocation()
         {
-            RequestRecord? record = null;
+            RequestRecord record = new RequestRecord();
             IndexNowOptions options = new IndexNowOptions { Key = Key, KeyLocation = "https://shop.example/" + Key + ".txt", Host = "shop.example" };
-            using (HttpClient client = new HttpClient(Handler.For(429, ref record)))
+            using (HttpClient client = new HttpClient(Handler.For(429, record)))
             {
                 IndexNowClient indexNow = new IndexNowClient(Options(), client);
                 IndexNowResult result = await indexNow.SubmitAsync(new string[] { "https://shop.example/one" });
@@ -94,14 +94,14 @@ namespace AnointedAutomation.SEO.Tests
                 Assert.Equal(429, result.Batches[0].httpStatusCode);
             }
 
-            RequestRecord? overrideRecord = null;
-            using (HttpClient client = new HttpClient(Handler.For(200, ref overrideRecord)))
+            RequestRecord overrideRecord = new RequestRecord();
+            using (HttpClient client = new HttpClient(Handler.For(200, overrideRecord)))
             {
                 IndexNowClient indexNow = new IndexNowClient(options, client);
                 await indexNow.SubmitAsync(new string[] { "https://shop.example/one" });
             }
 
-            using (JsonDocument payload = JsonDocument.Parse(overrideRecord!.Body!))
+            using (JsonDocument payload = JsonDocument.Parse(BodyOf(overrideRecord)))
             {
                 Assert.Equal("shop.example", payload.RootElement.GetProperty("host").GetString());
                 Assert.Equal("https://shop.example/" + Key + ".txt", payload.RootElement.GetProperty("keyLocation").GetString());
@@ -112,14 +112,14 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public async Task SubmitSplitsAtTheProtocolLimit()
         {
-            RequestRecord? record = null;
+            RequestRecord record = new RequestRecord();
             List<string> urls = new List<string>(10001);
             for (int i = 0; i < 10001; i++)
             {
                 urls.Add("https://shop.example/page-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
             }
 
-            using (HttpClient client = new HttpClient(Handler.For(200, ref record)))
+            using (HttpClient client = new HttpClient(Handler.For(200, record)))
             {
                 IndexNowClient indexNow = new IndexNowClient(Options(), client);
                 IndexNowResult result = await indexNow.SubmitAsync(urls);
@@ -131,7 +131,7 @@ namespace AnointedAutomation.SEO.Tests
                 Assert.True(result.Accepted);
             }
 
-            Assert.Equal(2, record!.Requests);
+            Assert.Equal(2, record.Requests);
         }
 
         /// <summary>An unreachable endpoint becomes a NetworkError instead of an exception.</summary>
@@ -151,12 +151,44 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
+        /// <summary>A body that cannot be read keeps the HTTP status and carries the read error in the message.</summary>
+        [Fact]
+        public async Task SubmitReportsAnUnreadableResponseBody()
+        {
+            using (HttpClient client = new HttpClient(new BrokenBodyHandler(new IOException("the body stream broke"))))
+            {
+                IndexNowClient indexNow = new IndexNowClient(Options(), client);
+                IndexNowResult result = await indexNow.SubmitAsync(new string[] { "https://shop.example/one" });
+
+                Assert.Equal(IndexNowStatus.Forbidden, result.statusCode);
+                Assert.Equal(403, result.Batches[0].httpStatusCode);
+                Assert.Contains("could not be read", result.Batches[0].Message, StringComparison.Ordinal);
+                Assert.Contains("the body stream broke", result.Batches[0].Message, StringComparison.Ordinal);
+            }
+        }
+
+        /// <summary>The caller's cancellation while the body is read is rethrown, not reported as a read failure.</summary>
+        [Fact]
+        public async Task CancellationWhileReadingTheBodyIsRethrown()
+        {
+            using (CancellationTokenSource cancellation = new CancellationTokenSource())
+            {
+                BrokenBodyHandler handler = new BrokenBodyHandler(new OperationCanceledException("cancelled"), cancellation);
+                using (HttpClient client = new HttpClient(handler))
+                {
+                    IndexNowClient indexNow = new IndexNowClient(Options(), client);
+
+                    await Assert.ThrowsAnyAsync<OperationCanceledException>(() => indexNow.SubmitAsync(new string[] { "https://shop.example/one" }, cancellation.Token));
+                }
+            }
+        }
+
         /// <summary>A relative URL is reported without sending a request, and an empty list sends nothing.</summary>
         [Fact]
         public async Task SubmitRejectsRelativeUrlsAndSkipsAnEmptyList()
         {
-            RequestRecord? record = null;
-            using (HttpClient client = new HttpClient(Handler.For(200, ref record)))
+            RequestRecord record = new RequestRecord();
+            using (HttpClient client = new HttpClient(Handler.For(200, record)))
             {
                 IndexNowClient indexNow = new IndexNowClient(Options(), client);
 
@@ -164,7 +196,7 @@ namespace AnointedAutomation.SEO.Tests
                 IndexNowResult empty = await indexNow.SubmitAsync(Array.Empty<string>());
 
                 Assert.Equal(IndexNowStatus.BadRequest, relative.statusCode);
-                Assert.Equal(0, record!.Requests);
+                Assert.Equal(0, record.Requests);
                 Assert.False(empty.Accepted);
                 Assert.Empty(empty.Batches);
             }
@@ -209,6 +241,12 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Throws<ArgumentException>(() => new IndexNowOptions { Key = Key, Host = "https://shop.example/" }.Validate());
             Assert.Throws<ArgumentException>(() => new IndexNowClient(new IndexNowOptions { Key = "short" }));
             new IndexNowOptions { Key = Key }.Validate();
+        }
+
+        private static string BodyOf(RequestRecord record)
+        {
+            Assert.NotNull(record.Body);
+            return record.Body;
         }
 
         private static IndexNowOptions Options()
@@ -269,11 +307,54 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
+        private sealed class BrokenBodyHandler : HttpMessageHandler
+        {
+            private readonly Exception _failure;
+            private readonly CancellationTokenSource? _cancelOnRead;
+
+            public BrokenBodyHandler(Exception failure, CancellationTokenSource? cancelOnRead = null)
+            {
+                _failure = failure;
+                _cancelOnRead = cancelOnRead;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.Forbidden) { Content = new BrokenContent(_failure, _cancelOnRead) });
+            }
+        }
+
+        private sealed class BrokenContent : HttpContent
+        {
+            private readonly Exception _failure;
+            private readonly CancellationTokenSource? _cancelOnRead;
+
+            public BrokenContent(Exception failure, CancellationTokenSource? cancelOnRead)
+            {
+                _failure = failure;
+                _cancelOnRead = cancelOnRead;
+            }
+
+            protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            {
+                if (_cancelOnRead != null)
+                {
+                    _cancelOnRead.Cancel();
+                }
+                return Task.FromException(_failure);
+            }
+
+            protected override bool TryComputeLength(out long length)
+            {
+                length = 0;
+                return false;
+            }
+        }
+
         private static class Handler
         {
-            public static HttpMessageHandler For(int statusCode, ref RequestRecord? record)
+            public static HttpMessageHandler For(int statusCode, RequestRecord record)
             {
-                record = new RequestRecord();
                 return new StubHandler(statusCode, record);
             }
         }

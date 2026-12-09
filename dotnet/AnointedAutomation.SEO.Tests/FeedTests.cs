@@ -127,8 +127,8 @@ namespace AnointedAutomation.SEO.Tests
             SeoReport report = FeedValidator.Validate(new FeedProduct[] { noCurrency, noPrice });
 
             Assert.False(report.Passed);
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.currency.missing" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.price.missing" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.currency.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.price.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
         }
 
         /// <summary>An unset availability is an error; the default is InStock.</summary>
@@ -145,7 +145,7 @@ namespace AnointedAutomation.SEO.Tests
             SeoReport report = FeedValidator.Validate(new FeedProduct[] { product });
 
             Assert.False(report.Passed);
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.availability.missing" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.availability.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
         }
 
         /// <summary>Gzipped TSV round-trips to the plain document.</summary>
@@ -166,8 +166,8 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = FeedValidator.Validate(new FeedProduct[] { first, second });
 
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.id.duplicate");
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.link");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.id.duplicate", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.link", StringComparison.Ordinal));
         }
 
         /// <summary>A catalog with errors cannot be rendered.</summary>
@@ -196,10 +196,10 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = FeedValidator.Validate(new FeedProduct[] { product });
 
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.brand.missing" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.seller_name.missing" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.target_countries.missing" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => finding.Code == "feed.store_country.missing" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.brand.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.seller_name.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.target_countries.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "feed.store_country.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
         }
 
         /// <summary>Merchant validation does not demand the OpenAI-only brand, seller and country fields.</summary>
@@ -219,8 +219,8 @@ namespace AnointedAutomation.SEO.Tests
             Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.seller_name", StringComparison.Ordinal));
             Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.target_countries", StringComparison.Ordinal));
             Assert.DoesNotContain(merchant.Findings, finding => finding.Code.StartsWith("feed.store_country", StringComparison.Ordinal));
-            Assert.Contains(openai.Findings, finding => finding.Code == "feed.brand.missing");
-            Assert.Contains(openai.Findings, finding => finding.Code == "feed.seller_name.missing");
+            Assert.Contains(openai.Findings, finding => string.Equals(finding.Code, "feed.brand.missing", StringComparison.Ordinal));
+            Assert.Contains(openai.Findings, finding => string.Equals(finding.Code, "feed.seller_name.missing", StringComparison.Ordinal));
             Assert.Contains("<title>Lamp</title>", MerchantFeedBuilder.ToXml(new FeedProduct[] { product }, "https://shop.example"), StringComparison.Ordinal);
         }
 

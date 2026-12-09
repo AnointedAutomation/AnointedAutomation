@@ -27,6 +27,12 @@ namespace AnointedAutomation.SEO.Sitemaps
 
         private const string UrlSetClose = "</urlset>\n";
 
+        /// <summary>The sitemaps.org protocol limit of URLs in one sitemap document: 50,000.</summary>
+        public const int ProtocolMaxUrls = 50000;
+
+        /// <summary>The sitemaps.org protocol limit of uncompressed bytes in one sitemap document: 50 MB (52,428,800).</summary>
+        public const int ProtocolMaxBytes = 52428800;
+
         /// <summary>The news sitemap extension allows at most 1,000 URLs in one sitemap.</summary>
         public const int NewsMaxUrls = 1000;
 
@@ -39,7 +45,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         /// <param name="maxUrlsPerSitemap">Maximum entries in one document. Defaults to 50,000 (the protocol limit).</param>
         /// <param name="maxBytesPerSitemap">Maximum uncompressed bytes in one document. Defaults to 50 MB (the protocol limit).</param>
         /// <exception cref="ArgumentOutOfRangeException">A budget is not positive.</exception>
-        public SitemapBuilder(int maxUrlsPerSitemap = 50000, long maxBytesPerSitemap = 52428800)
+        public SitemapBuilder(int maxUrlsPerSitemap = ProtocolMaxUrls, long maxBytesPerSitemap = ProtocolMaxBytes)
         {
             if (maxUrlsPerSitemap < 1)
             {
@@ -156,7 +162,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                     {
                         report.Add(new SeoFinding("sitemap.image.not_absolute", SeoSeverity.Error, "An image loc must be an absolute http or https URL.", page));
                     }
-                    if (!string.IsNullOrWhiteSpace(image.License) && !IsHttpUrl(image.License!))
+                    if (!string.IsNullOrWhiteSpace(image.License) && !IsHttpUrl(image.License))
                     {
                         report.Add(new SeoFinding("sitemap.image.license", SeoSeverity.Warning, "An image license should be an absolute URL.", page));
                     }
@@ -177,11 +183,11 @@ namespace AnointedAutomation.SEO.Sitemaps
                     {
                         report.Add(new SeoFinding("sitemap.video.source", SeoSeverity.Error, "A video needs a content loc or a player loc.", page));
                     }
-                    else if (!string.IsNullOrWhiteSpace(video.ContentLoc) && !IsHttpUrl(video.ContentLoc!))
+                    else if (!string.IsNullOrWhiteSpace(video.ContentLoc) && !IsHttpUrl(video.ContentLoc))
                     {
                         report.Add(new SeoFinding("sitemap.video.content", SeoSeverity.Error, "A video content loc must be an absolute URL.", page));
                     }
-                    else if (!string.IsNullOrWhiteSpace(video.PlayerLoc) && !IsHttpUrl(video.PlayerLoc!))
+                    else if (!string.IsNullOrWhiteSpace(video.PlayerLoc) && !IsHttpUrl(video.PlayerLoc))
                     {
                         report.Add(new SeoFinding("sitemap.video.player", SeoSeverity.Error, "A video player loc must be an absolute URL.", page));
                     }
@@ -269,7 +275,7 @@ namespace AnointedAutomation.SEO.Sitemaps
             {
                 string location = documentUrl(i);
                 if (!Uri.TryCreate(location, UriKind.Absolute, out Uri? uri)
-                    || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                    || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
                 {
                     throw new ArgumentException("A sitemap document location must be an absolute http or https URL.", nameof(documentUrl));
                 }
@@ -321,10 +327,10 @@ namespace AnointedAutomation.SEO.Sitemaps
             {
                 return string.Empty;
             }
-            StringBuilder builder = new StringBuilder(value!.Length);
-            for (int i = 0; i < value!.Length; i++)
+            StringBuilder builder = new StringBuilder(value.Length);
+            for (int i = 0; i < value.Length; i++)
             {
-                char character = value![i];
+                char character = value[i];
                 switch (character)
                 {
                     case '&':
@@ -389,9 +395,10 @@ namespace AnointedAutomation.SEO.Sitemaps
                 SitemapImage image = url.Images[i];
                 builder.Append("    <image:image>\n");
                 builder.Append("      <image:loc>").Append(Escape(image.Loc)).Append("</image:loc>\n");
-                AppendOptional(builder, "image:title", image.Title);
+                // The order the sitemap-image 1.1 XSD sequence requires: loc, caption, geo_location, title, license.
                 AppendOptional(builder, "image:caption", image.Caption);
                 AppendOptional(builder, "image:geo_location", image.GeoLocation);
+                AppendOptional(builder, "image:title", image.Title);
                 AppendOptional(builder, "image:license", image.License);
                 builder.Append("    </image:image>\n");
             }
@@ -471,7 +478,7 @@ namespace AnointedAutomation.SEO.Sitemaps
                 return false;
             }
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
     }
 
@@ -525,7 +532,7 @@ namespace AnointedAutomation.SEO.Sitemaps
             {
                 string location = locations[i];
                 if (!Uri.TryCreate(location, UriKind.Absolute, out Uri? uri)
-                    || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                    || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
                 {
                     throw new ArgumentException("A sitemap index location must be an absolute http or https URL.", nameof(sitemapLocations));
                 }

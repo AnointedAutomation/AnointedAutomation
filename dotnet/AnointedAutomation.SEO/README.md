@@ -152,8 +152,12 @@ parsed as robots, sitemap or llms content.
 
 Every request is checked before it is sent: loopback, private, link-local, multicast and internal targets are refused
 on the first URL and again on every redirect, and reported as `audit.fetch.blocked`. Host names are resolved and each
-answer must be public, so one private answer blocks the request. The page is read up to `MaxPageBytes` (400 KB) and
-each agent file or feed up to `MaxFileBytes` (4 MB), streaming stops at the limit instead of buffering the whole body.
+answer must be public, so one private answer blocks the request; the guard's reason is in the finding. The page is
+read up to `MaxPageBytes` (400 KB), the sitemap up to `MaxSitemapBytes` (the 50 MB protocol limit) and each other agent
+file or feed up to `MaxFileBytes` (4 MB); streaming stops at the limit instead of buffering the whole body, and a file
+over its cap is reported as `audit.file.over_cap` (Warning, not validated) instead of invalid. A transport failure
+(connection, timeout, I/O) is reported with its message: `audit.page.unreachable` for the page, `audit.fetch.failed`
+for an agent file or feed, and in each resource's `Failure`.
 Set `AllowPrivateHosts` to audit your own machine. A custom `Handler` must not follow redirects itself, because the
 audit follows and re-checks each hop; the default handler does not.
 

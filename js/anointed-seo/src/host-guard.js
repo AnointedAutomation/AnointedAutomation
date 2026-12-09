@@ -160,3 +160,90 @@ export function isBlockedHostName(host) {
 export function addressFamily(address) {
   return address.includes(":") ? 6 : 4;
 }
+
+/**
+ * Builds a fetch that resolves through the guarded resolver in the socket's own lookup, so the address that was
+ * validated is the address that is connected to. A second resolution after a pre-check cannot rebind it: the
+ * lookup refuses any answer that holds a non-public address, whatever an earlier lookup returned.
+ */
+export function createPinnedFetch({ https, http, Readable }, resolveHost) {
+  return async function pinnedFetch(url, init = {}) {
+    const parsed = new URL(url);
+    const transport = parsed.protocol === "http:" ? http : https;
+    const lookup = (hostname, options, callback) => {
+      resolveHost(hostname)
+        .then((addresses) => {
+          if (!Array.isArray(addresses) || addresses.length === 0) {
+            callback(new Error(`No public address was found for ${hostname}.`));
+            return;
+          }
+          if (addresses.some((address) => isBlockedAddress(address))) {
+            callback(new Error(`Refusing to connect to a non-public address for ${hostname}.`));
+            return;
+          }
+          if (options && options.all) {
+            callback(null, addresses.map((address) => ({ address, family: addressFamily(address) })));
+            return;
+          }
+          callback(null, addresses[0], addressFamily(addresses[0]));
+        })
+        .catch((error) => callback(error));
+    };
+    const signal = init.signal ? init.signal : AbortSignal.timeout(30000);
+    const incoming = await new Promise((resolve, reject) => {
+      const request = transport.request(
+        url,
+        { method: "GET", headers: init.headers || {}, lookup, signal },
+        resolve,
+      );
+      request.on("error", reject);
+      request.end();
+    });
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(incoming.headers)) {
+      if (value !== undefined) {
+        headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+      }
+    }
+    const nullBody = incoming.statusCode === 204 || incoming.statusCode === 205 || incoming.statusCode === 304;
+    return new Response(nullBody ? null : Readable.toWeb(incoming), {
+      status: incoming.statusCode,
+      statusText: incoming.statusMessage,
+      headers,
+    });
+  };
+}
+
+/**
+ * The default transport. Node gets a fetch whose connect lookup is the guarded resolver; a runtime without the
+ * Node modules uses the platform fetch (a browser or edge runtime already refuses private network requests), and
+ * allowPrivateHosts opts out for a local target.
+ */
+export async function createGuardedFetch(resolveHost, allowPrivateHosts) {
+  if (allowPrivateHosts || typeof globalThis.fetch !== "function") {
+    return globalThis.fetch;
+  }
+  let modules;
+  try {
+    const [https, http, stream] = await Promise.all([
+      import("node:https"),
+      import("node:http"),
+      import("node:stream"),
+    ]);
+    modules = { https, http, Readable: stream.Readable };
+  } catch {
+    return globalThis.fetch;
+  }
+  return createPinnedFetch(modules, resolveHost);
+}
+
+/**
+ * Resolves a host through the system resolver. A runtime without `node:dns` (a browser) or a failed lookup throws,
+ * and the caller records the message and refuses the target.
+ */
+export async function resolveWithDns(host) {
+  const specifier = `node:${"dns/promises"}`;
+  const { lookup } = await import(specifier);
+  const answers = await lookup(host, { all: true });
+  return answers.map((answer) => answer.address);
+}

@@ -23,7 +23,10 @@ namespace AnointedAutomation.SEO.AspNetCore
                 throw new ArgumentNullException(nameof(app));
             }
             SeoRedirectOptions options = new SeoRedirectOptions();
-            configure?.Invoke(options);
+            if (configure != null)
+            {
+                configure(options);
+            }
             return app.UseMiddleware<SeoRedirectMiddleware>(options);
         }
 
@@ -60,7 +63,10 @@ namespace AnointedAutomation.SEO.AspNetCore
                 throw new ArgumentNullException(nameof(app));
             }
             MarkdownNegotiationOptions options = new MarkdownNegotiationOptions();
-            configure?.Invoke(options);
+            if (configure != null)
+            {
+                configure(options);
+            }
             return app.UseMiddleware<MarkdownNegotiationMiddleware>(options);
         }
     }

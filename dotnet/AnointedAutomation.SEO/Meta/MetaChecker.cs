@@ -454,7 +454,7 @@ namespace AnointedAutomation.SEO.Meta
         private static bool IsAbsoluteHttpUrl(string value)
         {
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         private static bool IsValidHreflang(string value)
@@ -514,14 +514,12 @@ namespace AnointedAutomation.SEO.Meta
 
         private static string NormalizePage(string url)
         {
-            try
-            {
-                return CanonicalUrl.Normalize(url);
-            }
-            catch (ArgumentException)
+            // Normalize refuses only a blank value, so a blank page key is kept as is instead of relying on a catch.
+            if (string.IsNullOrWhiteSpace(url))
             {
                 return url.Trim();
             }
+            return CanonicalUrl.Normalize(url);
         }
 
         private static string GroupKey(string value)

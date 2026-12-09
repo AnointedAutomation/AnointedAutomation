@@ -153,9 +153,9 @@ namespace AnointedAutomation.SEO.Tests
             SeoReport report = builder.Validate();
 
             Assert.False(report.Passed);
-            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.url.not_absolute");
-            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.priority.range");
-            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.video.source");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.url.not_absolute", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.priority.range", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.video.source", StringComparison.Ordinal));
             Assert.Throws<InvalidOperationException>(() => builder.Build());
         }
 
@@ -168,7 +168,7 @@ namespace AnointedAutomation.SEO.Tests
             SeoReport report = builder.Validate();
             string xml = Assert.Single(builder.Build());
 
-            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.empty" && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.empty", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Warning);
             Assert.Contains("<urlset", xml, StringComparison.Ordinal);
         }
 
@@ -240,8 +240,8 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = builder.Validate(now);
 
-            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.news.tooMany" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => finding.Code == "sitemap.news.stale" && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.news.tooMany", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "sitemap.news.stale", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Warning);
         }
 
         /// <summary>The default 50,000 URL budget is the protocol limit and is tested at the real boundary.</summary>
@@ -261,6 +261,60 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(1, CountOccurrences(documents[1], "<url>"));
         }
 
+        /// <summary>Exactly 50,000 URLs, the protocol limit, still fit in one document.</summary>
+        [Fact]
+        public void ExactlyTheReal50000UrlLimitIsOneDocument()
+        {
+            SitemapBuilder builder = new SitemapBuilder();
+            for (int i = 0; i < SitemapBuilder.ProtocolMaxUrls; i++)
+            {
+                builder.Add(new SitemapUrl("https://shop.example/page-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+            }
+
+            string document = Assert.Single(builder.Build());
+
+            Assert.Equal(50000, SitemapBuilder.ProtocolMaxUrls);
+            Assert.Equal(50000, CountOccurrences(document, "<url>"));
+        }
+
+        /// <summary>
+        /// The default byte budget is the real 50 MB (52,428,800 bytes) protocol limit: a document that lands exactly on
+        /// it is kept whole, and the next URL, even a short one, starts a second document. Long URLs reach the limit
+        /// with far fewer than 50,000 entries, so this is the byte rule and not the count rule.
+        /// </summary>
+        [Fact]
+        public void SplitsAtTheReal50MegabyteByteLimit()
+        {
+            const int prefixLength = 29;
+            const int entryOverhead = 33;
+            Assert.Equal(52428800, SitemapBuilder.ProtocolMaxBytes);
+
+            SitemapBuilder probe = new SitemapBuilder();
+            probe.Add(new SitemapUrl("https://shop.example/x"));
+            long envelope = Encoding.UTF8.GetByteCount(Assert.Single(probe.Build())) - (entryOverhead + "https://shop.example/x".Length);
+
+            const int entries = 26000;
+            long target = SitemapBuilder.ProtocolMaxBytes - envelope;
+            long baseEntry = target / entries;
+            long remainder = target % entries;
+            SitemapBuilder builder = new SitemapBuilder();
+            for (int i = 0; i < entries; i++)
+            {
+                long entryBytes = baseEntry + (i < remainder ? 1 : 0);
+                string filler = new string('a', (int)(entryBytes - entryOverhead - prefixLength));
+                builder.Add(new SitemapUrl("https://shop.example/p" + i.ToString("D6", System.Globalization.CultureInfo.InvariantCulture) + "/" + filler));
+            }
+            builder.Add(new SitemapUrl("https://shop.example/last"));
+
+            IReadOnlyList<string> documents = builder.Build();
+
+            Assert.Equal(2, documents.Count);
+            Assert.Equal(SitemapBuilder.ProtocolMaxBytes, Encoding.UTF8.GetByteCount(documents[0]));
+            Assert.Equal(entries, CountOccurrences(documents[0], "<url>"));
+            Assert.Equal(1, CountOccurrences(documents[1], "<url>"));
+            Assert.Contains("<loc>https://shop.example/last</loc>", documents[1], StringComparison.Ordinal);
+        }
+
         /// <summary>A core sitemap validates against the sitemaps.org 0.9 XSD.</summary>
         [Fact]
         public void CoreSitemapValidatesAgainstTheSitemapsOrgXsd()
@@ -270,13 +324,120 @@ namespace AnointedAutomation.SEO.Tests
             builder.Add(new SitemapUrl("https://shop.example/about") { changeFrequency = ChangeFrequency.Monthly });
             string xml = Assert.Single(builder.Build());
 
+            Assert.Empty(Validate(xml, UrlSetSchemas));
+        }
+
+        /// <summary>
+        /// Every extension the builder writes validates against its schema: the image, video and news XSDs Google
+        /// publishes and the xhtml:link shape for hreflang, alone and all on one URL.
+        /// </summary>
+        [Theory]
+        [InlineData("image")]
+        [InlineData("video")]
+        [InlineData("news")]
+        [InlineData("hreflang")]
+        [InlineData("all")]
+        public void ExtensionsValidateAgainstTheirXsds(string kind)
+        {
+            bool all = string.Equals(kind, "all", StringComparison.Ordinal);
+            SitemapUrl url = new SitemapUrl("https://news.example/story", new DateTimeOffset(2026, 12, 5, 9, 30, 0, TimeSpan.Zero)) { priority = 0.5 };
+            if (all || string.Equals(kind, "image", StringComparison.Ordinal))
+            {
+                url.Images.Add(new SitemapImage("https://news.example/story.jpg")
+                {
+                    Title = "Story photo",
+                    Caption = "The shop & its sign",
+                    GeoLocation = "Austin, Texas",
+                    License = "https://news.example/license"
+                });
+                url.Images.Add(new SitemapImage("https://news.example/plain.jpg"));
+            }
+            if (all || string.Equals(kind, "video", StringComparison.Ordinal))
+            {
+                url.Videos.Add(new SitemapVideo("https://news.example/story-thumb.jpg", "Story", "A story about the shop.")
+                {
+                    ContentLoc = "https://cdn.example/story.mp4",
+                    PlayerLoc = "https://news.example/player?id=1",
+                    durationSeconds = 120,
+                    publicationDate = new DateTimeOffset(2026, 12, 5, 8, 0, 0, TimeSpan.Zero)
+                });
+            }
+            if (all || string.Equals(kind, "news", StringComparison.Ordinal))
+            {
+                url.News = new SitemapNews("Anointed News", "en", new DateTimeOffset(2026, 12, 5, 8, 0, 0, TimeSpan.Zero), "The shop opens");
+            }
+            if (all || string.Equals(kind, "hreflang", StringComparison.Ordinal))
+            {
+                url.Alternates.Add(new SitemapAlternate("es-MX", "https://news.example/es/story"));
+                url.Alternates.Add(new SitemapAlternate("x-default", "https://news.example/story"));
+            }
+            SitemapBuilder builder = new SitemapBuilder();
+            builder.Add(url);
+
+            string xml = Assert.Single(builder.Build());
+
+            Assert.Empty(Validate(xml, UrlSetSchemas));
+        }
+
+        /// <summary>The checker is not blind: misordered image children and an undeclared element are both refused.</summary>
+        [Fact]
+        public void TheSchemaCheckRejectsInvalidExtensions()
+        {
+            const string open = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\" xmlns:image=\"http://www.google.com/schemas/sitemap-image/1.1\"><url><loc>https://shop.example/</loc>";
+            string misordered = open + "<image:image><image:loc>https://shop.example/a.jpg</image:loc><image:title>A</image:title><image:caption>B</image:caption></image:image></url></urlset>";
+            string undeclared = open + "<image:image><image:loc>https://shop.example/a.jpg</image:loc><image:bogus>x</image:bogus></image:image></url></urlset>";
+            string noSchema = "<?xml version=\"1.0\"?><urlset xmlns=\"urn:unknown\"><url/></urlset>";
+
+            Assert.NotEmpty(Validate(misordered, UrlSetSchemas));
+            Assert.NotEmpty(Validate(undeclared, UrlSetSchemas));
+            Assert.NotEmpty(Validate(noSchema, UrlSetSchemas));
+        }
+
+        /// <summary>A split set validates end to end: every urlset document and the sitemap index against siteindex.xsd.</summary>
+        [Fact]
+        public void SplitSetAndIndexValidateAgainstTheirXsds()
+        {
+            SitemapBuilder builder = new SitemapBuilder(maxUrlsPerSitemap: 2);
+            for (int i = 0; i < 5; i++)
+            {
+                SitemapUrl url = new SitemapUrl("https://shop.example/page-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                url.Images.Add(new SitemapImage("https://shop.example/page-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".jpg") { Title = "Page" });
+                builder.Add(url);
+            }
+
+            SitemapSet set = builder.BuildSite(index => "https://shop.example/sitemap-" + (index + 1).ToString(System.Globalization.CultureInfo.InvariantCulture) + ".xml", new DateTimeOffset(2026, 12, 5, 9, 30, 0, TimeSpan.Zero));
+
+            Assert.Equal(3, set.Documents.Count);
+            for (int i = 0; i < set.Documents.Count; i++)
+            {
+                Assert.Empty(Validate(set.Documents[i], UrlSetSchemas));
+            }
+            Assert.NotNull(set.Index);
+            Assert.Empty(Validate(set.Index, IndexSchemas));
+            Assert.Empty(Validate(SitemapIndex.Build(new string[] { "https://shop.example/sitemap-1.xml" }), IndexSchemas));
+            Assert.NotEmpty(Validate(set.Documents[0], IndexSchemas));
+        }
+
+        private static readonly string[] UrlSetSchemas = { "sitemap-0.9.xsd", "sitemap-image-1.1.xsd", "sitemap-video-1.1.xsd", "sitemap-news-0.9.xsd", "xhtml-link.xsd" };
+
+        private static readonly string[] IndexSchemas = { "siteindex-0.9.xsd" };
+
+        /// <summary>Validates a document and returns every error and warning, so an unvalidated element also fails.</summary>
+        private static List<string> Validate(string xml, string[] schemaFiles)
+        {
             XmlSchemaSet schemas = new XmlSchemaSet();
-            schemas.Add("http://www.sitemaps.org/schemas/sitemap/0.9", Path.Combine(System.AppContext.BaseDirectory, "TestData", "sitemap-0.9.xsd"));
+            for (int i = 0; i < schemaFiles.Length; i++)
+            {
+                schemas.Add(null, Path.Combine(AppContext.BaseDirectory, "TestData", schemaFiles[i]));
+            }
+            List<string> problems = new List<string>();
             XmlReaderSettings settings = new XmlReaderSettings
             {
                 ValidationType = ValidationType.Schema,
-                Schemas = schemas
+                Schemas = schemas,
+                ValidationFlags = XmlSchemaValidationFlags.ReportValidationWarnings | XmlSchemaValidationFlags.ProcessIdentityConstraints
             };
+            settings.ValidationEventHandler += (sender, args) => problems.Add(args.Severity + ": " + args.Message);
             using (StringReader text = new StringReader(xml))
             using (XmlReader reader = XmlReader.Create(text, settings))
             {
@@ -284,6 +445,7 @@ namespace AnointedAutomation.SEO.Tests
                 {
                 }
             }
+            return problems;
         }
 
         /// <summary>The sitemap index points at the documents, and a relative location is rejected.</summary>

@@ -223,8 +223,8 @@ namespace AnointedAutomation.SEO.Tests
             SeoReport report = table.Validate();
 
             Assert.False(report.Passed);
-            Assert.Contains(report.Findings, finding => finding.Code == "redirect.chain" && finding.Severity == SeoSeverity.Warning);
-            Assert.Contains(report.Findings, finding => finding.Code == "redirect.loop" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "redirect.chain", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "redirect.loop", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
         }
 
         [Fact]

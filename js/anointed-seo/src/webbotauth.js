@@ -9,7 +9,7 @@
  * ES256/ES384 and RS256/PS256/PS512.
  */
 
-import { isBlockedAddress, isBlockedHostName } from "./host-guard.js";
+import { createGuardedFetch, isBlockedAddress, isBlockedHostName } from "./host-guard.js";
 
 const encoder = new TextEncoder();
 
@@ -671,14 +671,13 @@ async function readBoundedBody(response, limit) {
 export class HttpWebBotAuthKeyDirectoryClient {
   #cache = new Map();
 
-  constructor({ fetchImpl = globalThis.fetch, options = {}, clock = () => Date.now(), resolveHost = resolveHostWithDns } = {}) {
-    if (typeof fetchImpl !== "function") {
-      throw new TypeError("A fetch implementation is required.");
+  constructor({ fetchImpl, options = {}, clock = () => Date.now(), resolveHost = resolveHostWithDns } = {}) {
+    if (fetchImpl !== undefined && typeof fetchImpl !== "function") {
+      throw new TypeError("fetchImpl must be a function.");
     }
     if (typeof resolveHost !== "function") {
       throw new TypeError("resolveHost must be a function.");
     }
-    this.fetchImpl = fetchImpl;
     this.resolveHost = resolveHost;
     this.options = {
       keyDirectoryCacheFor: 3600000,
@@ -690,6 +689,21 @@ export class HttpWebBotAuthKeyDirectoryClient {
       timeoutMs: 10000,
       ...options,
     };
+    if (fetchImpl === undefined) {
+      // The default transport connects through the guarded resolver, so the address that was validated is the
+      // address that is connected to and a second DNS answer cannot rebind it to a private address.
+      const resolve = (host) => this.resolveHost(host);
+      const allowPrivateHosts = this.options.allowPrivateHosts === true;
+      let pinned = null;
+      this.fetchImpl = async (url, init) => {
+        if (pinned === null) {
+          pinned = await createGuardedFetch(resolve, allowPrivateHosts);
+        }
+        return pinned(url, init);
+      };
+    } else {
+      this.fetchImpl = fetchImpl;
+    }
     this.clock = clock;
     this.lastFailure = null;
   }
@@ -1019,21 +1033,25 @@ export class WebBotAuthVerifier {
       return WebBotAuthResult.malformed(error.message, agent);
     }
     let sawInvalid = false;
+    let verifierError = null;
     for (const verifier of this.signatureVerifiers) {
       let check;
       try {
         check = await verifier.verify(algorithm, key, signatureBase, signature);
-      } catch {
+      } catch (error) {
+        verifierError = error.message;
         check = WebBotAuthSignatureCheck.Invalid;
       }
       if (check === WebBotAuthSignatureCheck.Valid) {
         if (this.options.replayGuardEnabled && this.nonces) {
           const nonce = input.parameter("nonce");
           if (nonce) {
-            const until = expiresValue && expiresValue !== ""
-              ? Number(expiresValue) * 1000
-              : now + (this.options.maxSignatureAgeMs > 0 ? this.options.maxSignatureAgeMs : this.options.clockSkewMs);
-            if (!this.nonces.tryAccept(nonce, until)) {
+            // Retention is capped by what this verifier accepts, never by the signer's own `expires`: a far-future
+            // expiry would otherwise pin the nonce in memory and let one agent fill the guard.
+            const cap = now + (this.options.maxSignatureAgeMs > 0 ? this.options.maxSignatureAgeMs : 0) + this.options.clockSkewMs;
+            const until = expiresValue && expiresValue !== "" ? Math.min(Number(expiresValue) * 1000, cap) : cap;
+            const nonceKey = JSON.stringify([agent, key.kid, nonce]);
+            if (!this.nonces.tryAccept(nonceKey, until)) {
               return WebBotAuthResult.invalid("The nonce was already used; this is a replayed request.", key.kid, agent);
             }
           }
@@ -1045,7 +1063,8 @@ export class WebBotAuthVerifier {
       }
     }
     if (sawInvalid) {
-      return WebBotAuthResult.invalid("The signature does not match the request and the published key.", key.kid, agent);
+      const detail = verifierError === null ? "" : ` A signature verifier failed: ${verifierError}`;
+      return WebBotAuthResult.invalid(`The signature does not match the request and the published key.${detail}`, key.kid, agent);
     }
     return WebBotAuthResult.unsupported(`Algorithm '${algorithm}' is not supported by the registered verifiers.`, key.kid, agent);
   }

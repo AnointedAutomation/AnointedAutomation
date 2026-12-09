@@ -78,18 +78,19 @@ namespace AnointedAutomation.SEO.Feeds
                 }
                 if (!string.IsNullOrWhiteSpace(product.SellerUrl))
                 {
-                    ValidateUrl(report, product.SellerUrl!, "feed.seller_url", page, "Seller URL");
+                    ValidateUrl(report, product.SellerUrl, "feed.seller_url", page, "Seller URL");
                 }
 
-                if (requireOpenAiFields && (product.TargetCountries == null || product.TargetCountries.Count == 0))
+                IReadOnlyList<string>? targetCountries = product.TargetCountries;
+                if (requireOpenAiFields && (targetCountries == null || targetCountries.Count == 0))
                 {
                     report.Add(new SeoFinding("feed.target_countries.missing", SeoSeverity.Error, "At least one target country is required for the OpenAI product feed.", page));
                 }
-                else if (requireOpenAiFields)
+                else if (requireOpenAiFields && targetCountries != null)
                 {
-                    for (int countryIndex = 0; countryIndex < product.TargetCountries!.Count; countryIndex++)
+                    for (int countryIndex = 0; countryIndex < targetCountries.Count; countryIndex++)
                     {
-                        if (!IsCountryCode(product.TargetCountries[countryIndex]))
+                        if (!IsCountryCode(targetCountries[countryIndex]))
                         {
                             report.Add(new SeoFinding("feed.target_countries.invalid", SeoSeverity.Error, "Target countries must be uppercase ISO 3166-1 alpha-2 codes.", page));
                             break;
@@ -129,12 +130,12 @@ namespace AnointedAutomation.SEO.Feeds
                     }
                 }
 
-                if (!string.IsNullOrWhiteSpace(product.Currency) && !IsCurrencyCode(product.Currency!))
+                if (!string.IsNullOrWhiteSpace(product.Currency) && !IsCurrencyCode(product.Currency))
                 {
                     report.Add(new SeoFinding("feed.currency.invalid", SeoSeverity.Error, "Currency must be three uppercase ISO 4217 letters.", page));
                 }
 
-                if (!string.IsNullOrWhiteSpace(product.Gtin) && !IsGtin(product.Gtin!))
+                if (!string.IsNullOrWhiteSpace(product.Gtin) && !IsGtin(product.Gtin))
                 {
                     report.Add(new SeoFinding("feed.gtin.invalid", SeoSeverity.Error, "GTIN must be 8, 12, 13 or 14 digits.", page));
                 }
@@ -185,7 +186,7 @@ namespace AnointedAutomation.SEO.Feeds
         private static void ValidateUrl(SeoReport report, string value, string code, string page, string label)
         {
             if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)))
             {
                 report.Add(new SeoFinding(code, SeoSeverity.Error, label + " must be an absolute http or https URL.", page));
             }

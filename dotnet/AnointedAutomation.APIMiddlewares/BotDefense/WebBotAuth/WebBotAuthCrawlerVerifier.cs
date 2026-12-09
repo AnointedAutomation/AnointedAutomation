@@ -15,25 +15,29 @@ using Microsoft.Extensions.Options;
 namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 {
     /// <summary>
-    /// Adapts <see cref="WebBotAuthVerifier"/> to <see cref="ICrawlerVerifier"/>, so BotDefense's claimed-crawler
-    /// branch can prove an agent by its signature instead of reverse DNS. A verified signature identifies the
-    /// agent origin named by Signature-Agent; it does not identify the User-Agent the request typed. The adapter
-    /// therefore returns true only when the claimed crawler lists that origin in
-    /// <see cref="GoodCrawler.SignatureAgentOrigins"/>, and returns false when the list is empty. Without that
-    /// mapping any operator could sign its own requests while claiming Googlebot.
+    /// Adds Web Bot Auth to BotDefense's claimed-crawler branch without dropping reverse DNS. A request that carries
+    /// Signature-Input and claims a crawler with mapped <see cref="GoodCrawler.SignatureAgentOrigins"/> is proved by
+    /// its signature; every other request (no signature, or a crawler such as Googlebot or Bingbot that has no
+    /// mapped origin because it does not sign) is handed to the address verifier it wraps, normally
+    /// <see cref="ReverseDnsCrawlerVerifier"/>, with the crawler's host suffixes. A verified signature identifies
+    /// the agent origin named by Signature-Agent, not the User-Agent the request typed, so the signature path
+    /// returns true only when the claimed crawler lists that origin. Without that mapping any operator could sign
+    /// its own requests while claiming Googlebot.
     /// </summary>
     public sealed class WebBotAuthCrawlerVerifier : ICrawlerVerifier
     {
         private readonly WebBotAuthVerifier _verifier;
         private readonly IHttpContextAccessor _accessor;
         private readonly IOptions<BotDefenseOptions> _options;
+        private readonly ICrawlerVerifier _addressVerifier;
 
         /// <summary>Creates the adapter.</summary>
         /// <param name="verifier">The Web Bot Auth verifier.</param>
         /// <param name="accessor">Supplies the current request.</param>
         /// <param name="options">Supplies the good crawlers and the origins each may use.</param>
+        /// <param name="addressVerifier">The verifier for requests the signature path does not cover, normally reverse DNS.</param>
         /// <exception cref="ArgumentNullException">A parameter is null.</exception>
-        public WebBotAuthCrawlerVerifier(WebBotAuthVerifier verifier, IHttpContextAccessor accessor, IOptions<BotDefenseOptions> options)
+        public WebBotAuthCrawlerVerifier(WebBotAuthVerifier verifier, IHttpContextAccessor accessor, IOptions<BotDefenseOptions> options, ICrawlerVerifier addressVerifier)
         {
             if (verifier == null)
             {
@@ -47,35 +51,37 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw new ArgumentNullException(nameof(options));
             }
+            if (addressVerifier == null)
+            {
+                throw new ArgumentNullException(nameof(addressVerifier));
+            }
             _verifier = verifier;
             _accessor = accessor;
             _options = options;
+            _addressVerifier = addressVerifier;
         }
 
         /// <summary>
-        /// Verifies the current request's Web Bot Auth signature and confirms that the verified agent origin is the
-        /// one mapped to the crawler its User-Agent claims. Returns false when there is no current request, no
-        /// claimed crawler, no mapped origin, or the signature does not verify; a failure never throws.
+        /// Proves the claimed crawler. When the current request carries Signature-Input and its User-Agent claims a
+        /// crawler with mapped Signature-Agent origins, the signature must verify for one of those origins. Otherwise
+        /// the address verifier decides from the address and host suffixes. A signature failure never throws.
         /// </summary>
-        /// <param name="address">Ignored; the signature, not the address, proves the agent.</param>
-        /// <param name="hostSuffixes">Ignored; the origin allowlist replaces reverse DNS.</param>
+        /// <param name="address">The client address, used by the address verifier.</param>
+        /// <param name="hostSuffixes">The claimed crawler's host suffixes, used by the address verifier.</param>
         /// <param name="cancellationToken">Cancellation.</param>
-        /// <returns>True only when the signature verifies for an origin mapped to the claimed crawler.</returns>
+        /// <returns>True when the signature or the address proves the claimed crawler.</returns>
         public async Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
         {
             HttpContext? context = _accessor.HttpContext;
             if (context == null)
             {
-                return false;
+                return await _addressVerifier.VerifyAsync(address, hostSuffixes, cancellationToken).ConfigureAwait(false);
             }
             GoodCrawler? claimed = FindClaimedCrawler(context.Request.Headers["User-Agent"].ToString());
-            if (claimed == null)
+            bool signed = !string.IsNullOrWhiteSpace(context.Request.Headers["Signature-Input"].ToString());
+            if (claimed == null || !signed || claimed.SignatureAgentOrigins == null || claimed.SignatureAgentOrigins.Count == 0)
             {
-                return false;
-            }
-            if (claimed.SignatureAgentOrigins == null || claimed.SignatureAgentOrigins.Count == 0)
-            {
-                return false;
+                return await _addressVerifier.VerifyAsync(address, hostSuffixes, cancellationToken).ConfigureAwait(false);
             }
 
             WebBotAuthResult result;
@@ -89,7 +95,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (Exception ex)
             {
-                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + ".", ex));
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth verification failed for a request claiming " + claimed.Name + " from " + address + ".", ex));
                 return false;
             }
             if (!result.verified)
@@ -150,7 +156,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 return null;
             }
-            if (parsed.Scheme != Uri.UriSchemeHttps && parsed.Scheme != Uri.UriSchemeHttp)
+            if (!string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && !string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal))
             {
                 return null;
             }
@@ -165,8 +171,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
     public static class WebBotAuthServiceCollectionExtensions
     {
         /// <summary>
-        /// Registers the verifier, the key directory client, a nonce guard and the options. Reuses an
-        /// <see cref="HttpClient"/> the host already registered.
+        /// Registers the verifier, the key directory client, a nonce guard and the options. The key directory client
+        /// builds its own guarded <see cref="HttpClient"/> (<see cref="HttpWebBotAuthKeyDirectoryClient.CreateHttpClient"/>),
+        /// so the host's own <see cref="HttpClient"/> registration, if any, is neither replaced nor used, and the
+        /// private-address guard always applies to key directory fetches.
         /// </summary>
         /// <param name="services">The services.</param>
         /// <param name="configure">Sets the options.</param>
@@ -184,12 +192,6 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             services.Configure(configure);
             services.AddHttpContextAccessor();
-            services.TryAddSingleton(provider =>
-            {
-                WebBotAuthOptions options = provider.GetRequiredService<IOptions<WebBotAuthOptions>>().Value;
-                options.Validate();
-                return HttpWebBotAuthKeyDirectoryClient.CreateHttpClient(options);
-            });
             // Enumerable so a host's own verifier (for example Ed25519) runs beside the base class library one,
             // instead of replacing it and losing ECDSA/RSA support.
             services.TryAddEnumerable(ServiceDescriptor.Singleton<IWebBotAuthSignatureVerifier, BclWebBotAuthSignatureVerifier>());
@@ -197,7 +199,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 WebBotAuthOptions options = provider.GetRequiredService<IOptions<WebBotAuthOptions>>().Value;
                 options.Validate();
-                return new HttpWebBotAuthKeyDirectoryClient(provider.GetRequiredService<HttpClient>(), options);
+                return new HttpWebBotAuthKeyDirectoryClient(HttpWebBotAuthKeyDirectoryClient.CreateHttpClient(options), options);
             });
             services.TryAddSingleton(provider =>
             {
@@ -214,10 +216,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         }
 
         /// <summary>
-        /// Replaces the registered <see cref="ICrawlerVerifier"/> with <see cref="WebBotAuthCrawlerVerifier"/>. Call
-        /// it after <see cref="AddWebBotAuth"/> and after any other crawler registration, so it wins. Map every
-        /// crawler that may use Web Bot Auth to its allowed Signature-Agent origins with
-        /// <see cref="GoodCrawler.SignatureAgentOrigins"/>; a crawler without a mapping is never verified this way.
+        /// Wraps the registered <see cref="ICrawlerVerifier"/> in <see cref="WebBotAuthCrawlerVerifier"/>: signed
+        /// requests from crawlers with mapped <see cref="GoodCrawler.SignatureAgentOrigins"/> are proved by
+        /// signature, and every other request still goes to the verifier registered before (reverse DNS when none
+        /// was). Call it after <see cref="AddWebBotAuth"/> and after any other crawler registration.
         /// </summary>
         /// <param name="services">The services.</param>
         /// <returns>The services.</returns>
@@ -229,8 +231,51 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 throw new ArgumentNullException(nameof(services));
             }
             services.AddHttpContextAccessor();
-            services.Replace(ServiceDescriptor.Singleton<ICrawlerVerifier, WebBotAuthCrawlerVerifier>());
+            ServiceDescriptor? existing = null;
+            for (int i = services.Count - 1; i >= 0; i--)
+            {
+                if (services[i].ServiceType == typeof(ICrawlerVerifier) && !services[i].IsKeyedService)
+                {
+                    existing = services[i];
+                    break;
+                }
+            }
+            Func<IServiceProvider, ICrawlerVerifier> addressVerifier = AddressVerifierFactory(existing);
+            services.Replace(ServiceDescriptor.Singleton<ICrawlerVerifier>(provider => new WebBotAuthCrawlerVerifier(
+                provider.GetRequiredService<WebBotAuthVerifier>(),
+                provider.GetRequiredService<IHttpContextAccessor>(),
+                provider.GetRequiredService<IOptions<BotDefenseOptions>>(),
+                addressVerifier(provider))));
             return services;
+        }
+
+        private static Func<IServiceProvider, ICrawlerVerifier> AddressVerifierFactory(ServiceDescriptor? existing)
+        {
+            if (existing == null)
+            {
+                return provider => new ReverseDnsCrawlerVerifier();
+            }
+            object? instance = existing.ImplementationInstance;
+            if (instance != null)
+            {
+                ICrawlerVerifier verifier = (ICrawlerVerifier)instance;
+                return provider => verifier;
+            }
+            Func<IServiceProvider, object>? factory = existing.ImplementationFactory;
+            if (factory != null)
+            {
+                return provider => (ICrawlerVerifier)factory(provider);
+            }
+            Type? type = existing.ImplementationType;
+            if (type == null)
+            {
+                throw new InvalidOperationException("The registered ICrawlerVerifier has no instance, factory or type to wrap.");
+            }
+            if (type == typeof(ReverseDnsCrawlerVerifier))
+            {
+                return provider => new ReverseDnsCrawlerVerifier();
+            }
+            return provider => (ICrawlerVerifier)ActivatorUtilities.CreateInstance(provider, type);
         }
     }
 }

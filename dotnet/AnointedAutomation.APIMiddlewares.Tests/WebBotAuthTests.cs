@@ -262,10 +262,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             HttpContextAccessor accessor = new HttpContextAccessor { HttpContext = context };
             WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
 
-            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions("https://agent.example"));
+            StubAddressVerifier addresses = new StubAddressVerifier(false);
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions("https://agent.example"), addresses);
             bool verified = await adapter.VerifyAsync(IPAddress.Loopback, new string[] { ".googlebot.com" }, CancellationToken.None);
 
             Assert.True(verified);
+            Assert.Equal(0, addresses.Calls);
         }
 
         [Fact]
@@ -287,14 +289,16 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             HttpContextAccessor accessor = new HttpContextAccessor { HttpContext = context };
             WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
 
-            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions("https://someone-else.example"));
+            StubAddressVerifier addresses = new StubAddressVerifier(true);
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions("https://someone-else.example"), addresses);
             bool verified = await adapter.VerifyAsync(IPAddress.Loopback, new string[] { ".googlebot.com" }, CancellationToken.None);
 
             Assert.False(verified);
+            Assert.Equal(0, addresses.Calls);
         }
 
         [Fact]
-        public async Task CrawlerVerifierAdapterReturnsFalseWithoutAMappedOrigin()
+        public async Task CrawlerVerifierAdapterUsesTheAddressVerifierWithoutAMappedOrigin()
         {
             using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             WebBotAuthRequest signed = Sign(key, KeyId, Target, Now(), null);
@@ -312,22 +316,26 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             HttpContextAccessor accessor = new HttpContextAccessor { HttpContext = context };
             WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
 
-            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions(null));
+            StubAddressVerifier addresses = new StubAddressVerifier(false);
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, accessor, CrawlerOptions(null), addresses);
             bool verified = await adapter.VerifyAsync(IPAddress.Loopback, new string[] { ".googlebot.com" }, CancellationToken.None);
 
             Assert.False(verified);
+            Assert.Equal(1, addresses.Calls);
         }
 
         [Fact]
-        public async Task CrawlerVerifierAdapterReturnsFalseWithoutARequest()
+        public async Task CrawlerVerifierAdapterUsesTheAddressVerifierWithoutARequest()
         {
             using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             WebBotAuthVerifier verifier = new WebBotAuthVerifier(new StubDirectory(Directory(key, KeyId)), new WebBotAuthOptions());
-            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, new HttpContextAccessor(), CrawlerOptions("https://agent.example"));
+            StubAddressVerifier addresses = new StubAddressVerifier(false);
+            WebBotAuthCrawlerVerifier adapter = new WebBotAuthCrawlerVerifier(verifier, new HttpContextAccessor(), CrawlerOptions("https://agent.example"), addresses);
 
             bool verified = await adapter.VerifyAsync(IPAddress.Loopback, Array.Empty<string>(), CancellationToken.None);
 
             Assert.False(verified);
+            Assert.Equal(1, addresses.Calls);
         }
 
         [Fact]
@@ -451,6 +459,24 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             public Task<WebBotAuthKeySet?> GetAsync(string agent, CancellationToken cancellationToken)
             {
                 return Task.FromResult(_keys);
+            }
+        }
+
+        private sealed class StubAddressVerifier : ICrawlerVerifier
+        {
+            private readonly bool _answer;
+
+            public StubAddressVerifier(bool answer)
+            {
+                _answer = answer;
+            }
+
+            public int Calls { get; private set; }
+
+            public Task<bool> VerifyAsync(IPAddress address, IReadOnlyList<string> hostSuffixes, CancellationToken cancellationToken)
+            {
+                Calls++;
+                return Task.FromResult(_answer);
             }
         }
 

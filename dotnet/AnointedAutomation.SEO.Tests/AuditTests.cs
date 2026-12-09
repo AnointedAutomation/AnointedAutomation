@@ -35,8 +35,8 @@ namespace AnointedAutomation.SEO.Tests
 
             Assert.True(result.Report.Passed);
             Assert.Equal(100, result.Report.Score);
-            Assert.Contains(result.Resources, resource => resource.Path == "/sitemap.xml" && resource.Found);
-            Assert.Contains(result.Resources, resource => resource.Path == "/openai.json" && resource.Found);
+            Assert.Contains(result.Resources, resource => string.Equals(resource.Path, "/sitemap.xml", StringComparison.Ordinal) && resource.Found);
+            Assert.Contains(result.Resources, resource => string.Equals(resource.Path, "/openai.json", StringComparison.Ordinal) && resource.Found);
         }
 
         /// <summary>Missing files are reported, and a broken page is an error.</summary>
@@ -49,11 +49,11 @@ namespace AnointedAutomation.SEO.Tests
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.False(result.Report.Passed);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "jsonld.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.robots.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.sitemap.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "feed.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "markdown.negotiation.missing");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.robots.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.sitemap.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "feed.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "markdown.negotiation.missing", StringComparison.Ordinal));
         }
 
         /// <summary>A sitemap that is neither a urlset nor an index is an error, and bad JSON-LD is reported.</summary>
@@ -66,8 +66,8 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "sitemap.root.invalid" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "jsonld.block.invalid" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.root.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.block.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
         }
 
         /// <summary>A document that starts with the expected marker but is malformed still fails, and any catalogued bot counts.</summary>
@@ -83,9 +83,9 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "sitemap.invalid" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "llms.json.invalid" && finding.Severity == SeoSeverity.Warning);
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "robots.ai-policy.missing");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "llms.json.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Warning);
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "robots.ai-policy.missing", StringComparison.Ordinal));
         }
 
         /// <summary>The scored audit reads X-Robots-Tag from the page response.</summary>
@@ -97,8 +97,8 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "meta.xrobots.noindex" && finding.Severity == SeoSeverity.Info);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "meta.xrobots.nofollow" && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "meta.xrobots.noindex", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Info);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "meta.xrobots.nofollow", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Warning);
         }
 
         /// <summary>The result renders readable text and JSON with the score and the findings.</summary>
@@ -131,15 +131,15 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.robots.soft-404" && finding.Severity == SeoSeverity.Warning);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.sitemap.soft-404" && finding.Severity == SeoSeverity.Warning);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.llms.soft-404" && finding.Severity == SeoSeverity.Info);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.llms-json.soft-404" && finding.Severity == SeoSeverity.Info);
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "audit.robots.missing");
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "robots.ai-policy.missing");
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "sitemap.root.invalid");
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "llms.title.missing");
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "llms.json.invalid");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.robots.soft-404", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.sitemap.soft-404", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Warning);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.llms.soft-404", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Info);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.llms-json.soft-404", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Info);
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "audit.robots.missing", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "robots.ai-policy.missing", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.root.invalid", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "llms.title.missing", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "llms.json.invalid", StringComparison.Ordinal));
         }
 
         /// <summary>A relative URL is rejected before any request is made.</summary>
@@ -171,7 +171,7 @@ namespace AnointedAutomation.SEO.Tests
             SeoAuditResult result = await SeoAudit.CheckAsync(target, Options(handler));
 
             Assert.Empty(handler.Requests);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.fetch.blocked", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
         }
 
         /// <summary>A resolver failure is a refusal, not a pass.</summary>
@@ -185,7 +185,9 @@ namespace AnointedAutomation.SEO.Tests
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", options);
 
             Assert.Empty(handler.Requests);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.fetch.blocked", StringComparison.Ordinal)
+                && finding.Message.Contains("could not be resolved", StringComparison.Ordinal));
+            Assert.Contains("could not be resolved", result.Resources[0].Failure, StringComparison.Ordinal);
         }
 
         /// <summary>A name that resolves to a NAT64 or 6to4 address hiding a loopback IPv4 address is refused.</summary>
@@ -201,7 +203,7 @@ namespace AnointedAutomation.SEO.Tests
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", options);
 
             Assert.Empty(handler.Requests);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.fetch.blocked", StringComparison.Ordinal));
         }
 
         /// <summary>A redirect to a loopback host is refused before that host is requested.</summary>
@@ -214,8 +216,8 @@ namespace AnointedAutomation.SEO.Tests
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
 
             Assert.DoesNotContain(handler.Requests, request => request.Contains("127.0.0.1", StringComparison.Ordinal));
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.fetch.blocked");
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "audit.page.unreachable");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.fetch.blocked", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal));
         }
 
         /// <summary>A redirect loop ends at the configured limit instead of running forever.</summary>
@@ -228,7 +230,7 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler, options => options.MaxRedirects = 2));
 
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "audit.page.unreachable");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal));
             Assert.True(handler.Requests.Count <= 12);
         }
 
@@ -245,9 +247,181 @@ namespace AnointedAutomation.SEO.Tests
 
             await SeoAudit.CheckAsync("https://example.com/", options);
 
-            Assert.Equal(64, handler.Read["https://example.com/"]);
-            Assert.Equal(32, handler.Read["https://example.com/robots.txt"]);
-            Assert.Equal(32, handler.Read["https://example.com/openai.json"]);
+            // Each read stops at the cap plus one probe byte, which tells a cut body from a complete one.
+            Assert.Equal(65, handler.Read["https://example.com/"]);
+            Assert.Equal(33, handler.Read["https://example.com/robots.txt"]);
+            Assert.Equal(33, handler.Read["https://example.com/openai.json"]);
+        }
+
+        /// <summary>An agent file cut at its cap is reported as over the cap and not validated, never as invalid.</summary>
+        [Fact]
+        public async Task AFileOverItsCapIsWarnedAndNotValidated()
+        {
+            StubHandler handler = new StubHandler()
+                .Add("https://example.com/", "<html><head><title>Example</title></head></html>", "text/html")
+                .Add("https://example.com/llms.json", "{\"title\":\"" + new string('x', 200) + "\"}", "application/json");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler, options => options.MaxFileBytes = 64));
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
+                && finding.Severity == SeoSeverity.Warning
+                && string.Equals(finding.Page, "/llms.json", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "llms.json.invalid", StringComparison.Ordinal));
+        }
+
+        /// <summary>A body exactly at the cap is complete, so it is validated as usual.</summary>
+        [Fact]
+        public async Task AFileExactlyAtItsCapIsValidated()
+        {
+            string json = "{\"title\":";
+            StubHandler handler = new StubHandler()
+                .Add("https://example.com/", "<html><head><title>Example</title></head></html>", "text/html")
+                .Add("https://example.com/llms.json", json, "application/json");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler, options => options.MaxFileBytes = Encoding.UTF8.GetByteCount(json)));
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "llms.json.invalid", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal));
+        }
+
+        /// <summary>The sitemap has its own 50 MB protocol cap, so a sitemap over the agent-file cap is still validated.</summary>
+        [Fact]
+        public async Task SitemapUsesItsOwnProtocolCap()
+        {
+            StringBuilder sitemap = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+            for (int i = 0; i < 100; i++)
+            {
+                sitemap.Append("<url><loc>https://example.com/page-").Append(i).Append("</loc></url>");
+            }
+            sitemap.Append("</urlset>");
+            StubHandler handler = new StubHandler()
+                .Add("https://example.com/", "<html><head><title>Example</title></head></html>", "text/html")
+                .Add("https://example.com/sitemap.xml", sitemap.ToString(), "application/xml");
+
+            SeoAuditOptions options = Options(handler, policy => policy.MaxFileBytes = 256);
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", options);
+
+            Assert.Equal(52428800, options.MaxSitemapBytes);
+            Assert.Equal(AnointedAutomation.SEO.Sitemaps.SitemapBuilder.ProtocolMaxBytes, options.MaxSitemapBytes);
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Page, "/sitemap.xml", StringComparison.Ordinal));
+        }
+
+        /// <summary>A sitemap over its cap is a Warning that it was not validated, not a sitemap.invalid Error.</summary>
+        [Fact]
+        public async Task SitemapOverItsCapIsNotValidatedAndNotInvalid()
+        {
+            StringBuilder sitemap = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+            for (int i = 0; i < 100; i++)
+            {
+                sitemap.Append("<url><loc>https://example.com/page-").Append(i).Append("</loc></url>");
+            }
+            sitemap.Append("</urlset>");
+            StubHandler handler = new StubHandler()
+                .Add("https://example.com/", "<html><head><title>Example</title></head></html>", "text/html")
+                .Add("https://example.com/sitemap.xml", sitemap.ToString(), "application/xml");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler, policy => policy.MaxSitemapBytes = 512));
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
+                && finding.Severity == SeoSeverity.Warning
+                && string.Equals(finding.Page, "/sitemap.xml", StringComparison.Ordinal)
+                && finding.Message.Contains("not validated", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal));
+        }
+
+        /// <summary>A byte cap that is not positive is refused before any request.</summary>
+        [Theory]
+        [InlineData(0, 1, 1)]
+        [InlineData(1, 0, 1)]
+        [InlineData(1, 1, 0)]
+        [InlineData(1, 1, -1)]
+        public async Task NonPositiveCapsAreRefused(int page, int file, int sitemap)
+        {
+            StubHandler handler = new StubHandler();
+            SeoAuditOptions options = Options(handler, policy =>
+            {
+                policy.MaxPageBytes = page;
+                policy.MaxFileBytes = file;
+                policy.MaxSitemapBytes = sitemap;
+            });
+
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => SeoAudit.CheckAsync("https://example.com/", options));
+            Assert.Empty(handler.Requests);
+        }
+
+        /// <summary>A transport failure carries its message into the findings, the resources and the JSON.</summary>
+        [Fact]
+        public async Task TransportFailureMessageIsReported()
+        {
+            ThrowingHandler handler = new ThrowingHandler(new HttpRequestException("connection reset by peer"));
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal)
+                && finding.Severity == SeoSeverity.Error
+                && finding.Message.Contains("connection reset by peer", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.fetch.failed", StringComparison.Ordinal)
+                && finding.Severity == SeoSeverity.Warning
+                && string.Equals(finding.Page, "/robots.txt", StringComparison.Ordinal)
+                && finding.Message.Contains("connection reset by peer", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.fetch.failed", StringComparison.Ordinal)
+                && string.Equals(finding.Page, "/openai.json", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "audit.robots.missing", StringComparison.Ordinal));
+            Assert.Equal("connection reset by peer", result.Resources[0].Failure);
+            Assert.Contains("connection reset by peer", result.ToText(), StringComparison.Ordinal);
+            Assert.Contains("\"failure\": \"connection reset by peer\"", result.ToJson(), StringComparison.Ordinal);
+        }
+
+        /// <summary>A timeout that is not the caller's cancellation is reported as a timeout with its message.</summary>
+        [Fact]
+        public async Task TimeoutIsReportedWithItsMessage()
+        {
+            ThrowingHandler handler = new ThrowingHandler(new TaskCanceledException("the request took too long"));
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal)
+                && finding.Message.Contains("timed out", StringComparison.Ordinal)
+                && finding.Message.Contains("the request took too long", StringComparison.Ordinal));
+        }
+
+        /// <summary>An I/O failure while reading is reported with its message.</summary>
+        [Fact]
+        public async Task IoFailureIsReportedWithItsMessage()
+        {
+            ThrowingHandler handler = new ThrowingHandler(new IOException("stream closed early"));
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler));
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal)
+                && finding.Message.Contains("stream closed early", StringComparison.Ordinal));
+        }
+
+        /// <summary>The caller's own cancellation is not turned into a finding.</summary>
+        [Fact]
+        public async Task CallerCancellationPropagates()
+        {
+            using (CancellationTokenSource cancellation = new CancellationTokenSource())
+            {
+                cancellation.Cancel();
+                ThrowingHandler handler = new ThrowingHandler(new TaskCanceledException("cancelled"));
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SeoAudit.CheckAsync("https://example.com/", Options(handler), cancellation.Token));
+            }
+        }
+
+        /// <summary>A redirect loop reports how it ended.</summary>
+        [Fact]
+        public async Task RedirectLimitIsNamedInTheFinding()
+        {
+            StubHandler handler = new StubHandler()
+                .AddRedirect("https://example.com/", "https://example.com/again")
+                .AddRedirect("https://example.com/again", "https://example.com/again");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com/", Options(handler, options => options.MaxRedirects = 2));
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.page.unreachable", StringComparison.Ordinal)
+                && finding.Message.Contains("redirected more than 2 times", StringComparison.Ordinal));
         }
 
         private static SeoAuditOptions Options(HttpMessageHandler handler, Action<SeoAuditOptions>? configure = null)
@@ -257,7 +431,10 @@ namespace AnointedAutomation.SEO.Tests
                 Handler = handler,
                 ResolveHost = (_, _) => Task.FromResult<IReadOnlyList<IPAddress>>(new[] { IPAddress.Parse("93.184.216.34") }),
             };
-            configure?.Invoke(options);
+            if (configure != null)
+            {
+                configure(options);
+            }
             return options;
         }
 
@@ -270,7 +447,7 @@ namespace AnointedAutomation.SEO.Tests
 
             internal StubHandler Add(string url, string body, string contentType, string? vary = null, string? accept = null, string? xRobotsTag = null)
             {
-                _answers[accept is null ? url : url + " " + accept] = new StubAnswer(body, contentType, vary, xRobotsTag);
+                _answers[accept == null ? url : url + " " + accept] = new StubAnswer(body, contentType, vary, xRobotsTag);
                 return this;
             }
 
@@ -282,7 +459,7 @@ namespace AnointedAutomation.SEO.Tests
 
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
-                string key = request.RequestUri is null ? string.Empty : request.RequestUri.ToString();
+                string key = request.RequestUri == null ? string.Empty : request.RequestUri.ToString();
                 Requests.Add(key);
                 if (_redirects.TryGetValue(key, out StubRedirect? redirect))
                 {
@@ -292,7 +469,7 @@ namespace AnointedAutomation.SEO.Tests
                 }
                 string? accept = request.Headers.Accept.Count > 0 ? request.Headers.Accept.ToString() : null;
                 StubAnswer? answer;
-                if (accept is not null && _answers.TryGetValue(key + " " + accept, out StubAnswer? negotiated))
+                if (accept != null && _answers.TryGetValue(key + " " + accept, out StubAnswer? negotiated))
                 {
                     answer = negotiated;
                 }
@@ -300,7 +477,7 @@ namespace AnointedAutomation.SEO.Tests
                 {
                     _answers.TryGetValue(key, out answer);
                 }
-                if (answer is null)
+                if (answer == null)
                 {
                     return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
                 }
@@ -308,11 +485,11 @@ namespace AnointedAutomation.SEO.Tests
                 {
                     Content = new StringContent(answer.Body, Encoding.UTF8, answer.ContentType),
                 };
-                if (answer.Vary is not null)
+                if (answer.Vary != null)
                 {
                     response.Headers.TryAddWithoutValidation("Vary", answer.Vary);
                 }
-                if (answer.XRobotsTag is not null)
+                if (answer.XRobotsTag != null)
                 {
                     response.Headers.TryAddWithoutValidation("X-Robots-Tag", answer.XRobotsTag);
                 }
@@ -349,6 +526,22 @@ namespace AnointedAutomation.SEO.Tests
             internal int StatusCode { get; }
         }
 
+        private sealed class ThrowingHandler : HttpMessageHandler
+        {
+            private readonly Exception _failure;
+
+            internal ThrowingHandler(Exception failure)
+            {
+                _failure = failure;
+            }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return Task.FromException<HttpResponseMessage>(_failure);
+            }
+        }
+
         private sealed class CountingHandler : HttpMessageHandler
         {
             private readonly int _size;
@@ -362,7 +555,7 @@ namespace AnointedAutomation.SEO.Tests
 
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
-                string url = request.RequestUri is null ? string.Empty : request.RequestUri.ToString();
+                string url = request.RequestUri == null ? string.Empty : request.RequestUri.ToString();
                 CountingContent content = new CountingContent(new string('x', _size), url, Read);
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = content, RequestMessage = request });
             }

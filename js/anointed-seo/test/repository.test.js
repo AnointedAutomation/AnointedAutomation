@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { auditRepository } from "../src/repository.js";
@@ -180,38 +180,42 @@ test("an invalid sitemap and JSON-LD are errors", () => {
   }
 });
 
-const restrictsReads = process.platform !== "win32" && (typeof process.getuid !== "function" || process.getuid() !== 0);
+function denied(path) {
+  const error = new Error(`EACCES: permission denied, open '${path}'`);
+  error.code = "EACCES";
+  return error;
+}
 
-test("a directory the scan cannot read is reported instead of skipped", (t) => {
-  if (!restrictsReads) {
-    t.skip("file permissions do not make a directory unreadable for this user");
-    return;
-  }
+test("a directory the scan cannot read is reported instead of skipped", () => {
   const repo = tempRepo();
   const locked = join(repo.root, "locked");
   try {
     repo.write("pages/index.tsx", "export default function Page() { return null; }");
     mkdirSync(locked);
-    chmodSync(locked, 0o000);
+    const reader = {
+      readFileSync,
+      readdirSync(path, options) {
+        if (path === locked) {
+          throw denied(path);
+        }
+        return readdirSync(path, options);
+      },
+    };
 
-    const result = auditRepository(repo.root);
+    const result = auditRepository(repo.root, { reader });
 
     const finding = result.report.findings.find((entry) => entry.code === "repository.scan.unreadable");
     assert.ok(finding, "the unreadable directory is reported");
     assert.equal(finding.severity, SeoSeverity.Warning);
     assert.ok(finding.message.includes(locked));
+    assert.ok(finding.message.includes("EACCES"));
     assert.equal(result.report.passed, true);
   } finally {
-    chmodSync(locked, 0o700);
     repo.cleanup();
   }
 });
 
-test("files the route scanner cannot read are reported instead of skipped", (t) => {
-  if (!restrictsReads) {
-    t.skip("file permissions do not make a file unreadable for this user");
-    return;
-  }
+test("files the route scanner cannot read are reported instead of skipped", () => {
   const repo = tempRepo();
   const router = join(repo.root, "src/routes.ts");
   const manifest = join(repo.root, "apps/web/package.json");
@@ -219,21 +223,36 @@ test("files the route scanner cannot read are reported instead of skipped", (t) 
     repo.write("pages/index.tsx", "export default function Page() { return null; }");
     repo.write("src/routes.ts", "export const routes = [{ path: '/faq' }];");
     repo.write("apps/web/package.json", '{"devDependencies":{"vite":"^7.0.0"}}');
-    chmodSync(router, 0o000);
-    chmodSync(manifest, 0o000);
+    const reader = {
+      readdirSync,
+      readFileSync(path, encoding) {
+        if (path === router || path === manifest) {
+          throw denied(path);
+        }
+        return readFileSync(path, encoding);
+      },
+    };
 
-    const result = auditRepository(repo.root);
+    const result = auditRepository(repo.root, { reader });
 
     const findings = result.report.findings.filter((entry) => entry.code === "repository.routes.unreadable");
     assert.equal(findings.length, 2);
     assert.ok(findings.every((entry) => entry.severity === SeoSeverity.Warning));
+    assert.ok(findings.every((entry) => entry.message.includes("EACCES")));
     assert.ok(findings.some((entry) => entry.message.includes("src/routes.ts")));
     assert.ok(findings.some((entry) => entry.message.includes("apps/web/package.json")));
     assert.ok(!result.endpoints.some((endpoint) => endpoint.path === "/faq"));
     assert.equal(result.report.passed, true);
   } finally {
-    chmodSync(router, 0o600);
-    chmodSync(manifest, 0o600);
+    repo.cleanup();
+  }
+});
+
+test("a reader without the file system functions is rejected", () => {
+  const repo = tempRepo();
+  try {
+    assert.throws(() => auditRepository(repo.root, { reader: {} }), TypeError);
+  } finally {
     repo.cleanup();
   }
 });

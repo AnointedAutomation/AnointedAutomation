@@ -32,7 +32,8 @@ const REPOSITORY_DEFAULTS = Object.freeze({
  * product feeds and any static HTML. It makes no network requests.
  *
  * @param {string} root The repository directory.
- * @param {Partial<typeof REPOSITORY_DEFAULTS>} [options]
+ * @param {Partial<typeof REPOSITORY_DEFAULTS> & {reader?: {readdirSync: Function, readFileSync: Function}}} [options] `reader` replaces the
+ *   directory and file reads (for a virtual file system or a test).
  * @returns {{root: string, endpoints: Array<{path: string, kind: string, file: string, framework: string}>, report: SeoReport, resources: Array<{path: string, file: string, found: boolean}>, toText: () => string, toJson: () => string}}
  */
 export function auditRepository(root, options = {}) {
@@ -55,14 +56,18 @@ export function auditRepository(root, options = {}) {
     maxFiles: options.maxFiles ?? REPOSITORY_DEFAULTS.maxFiles,
     feedPaths: options.feedPaths ?? REPOSITORY_DEFAULTS.feedPaths,
     baseUrl: options.baseUrl ?? null,
+    reader: options.reader ?? { readdirSync, readFileSync },
   };
+  if (typeof settings.reader.readdirSync !== "function" || typeof settings.reader.readFileSync !== "function") {
+    throw new TypeError("auditRepository() reader needs readdirSync and readFileSync functions.");
+  }
   if (!Number.isInteger(settings.maxFiles) || settings.maxFiles <= 0) {
     throw new TypeError("auditRepository() needs a positive maxFiles.");
   }
 
   const report = new SeoReport();
   const files = walk(fullRoot, settings, report);
-  const endpoints = scanRoutes(files, fullRoot, report);
+  const endpoints = scanRoutes(files, fullRoot, report, settings.reader);
   if (endpoints.length === 0) {
     report.add(new SeoFinding("repository.endpoints.missing", SeoSeverity.Warning, "No page or API routes matched a known convention.", null));
   }
@@ -187,7 +192,7 @@ function walk(root, settings, report) {
     const directory = pending.pop();
     let entries;
     try {
-      entries = readdirSync(directory, { withFileTypes: true });
+      entries = settings.reader.readdirSync(directory, { withFileTypes: true });
     } catch (error) {
       report.add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, `The audit could not read ${directory}: ${error.message}`, null));
       continue;
@@ -212,8 +217,8 @@ function walk(root, settings, report) {
   return files;
 }
 
-function scanRoutes(files, root, report) {
-  const siteRoots = findSiteRoots(files, root, report);
+function scanRoutes(files, root, report, reader) {
+  const siteRoots = findSiteRoots(files, root, report, reader);
   const best = new Map();
   for (const file of files) {
     const relativePath = relative(root, file).split("\\").join("/");
@@ -227,7 +232,7 @@ function scanRoutes(files, root, report) {
       candidates.push(vite);
     }
     if (isRouterConfig(relativePath)) {
-      candidates.push(...readRouterConfig(file, relativePath, report));
+      candidates.push(...readRouterConfig(file, relativePath, report, reader));
     }
     for (const candidate of candidates) {
       const priority = candidate.framework === "html" ? 1 : 0;
@@ -436,13 +441,13 @@ function isRouterConfig(relativePath) {
   ].includes(name);
 }
 
-function readRouterConfig(file, relativePath, report) {
+function readRouterConfig(file, relativePath, report, reader) {
   let text;
   try {
     if (statSync(file).size > 2000000) {
       return [];
     }
-    text = readFileSync(file, "utf8");
+    text = reader.readFileSync(file, "utf8");
   } catch (error) {
     report.add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, `The route scanner could not read ${relativePath}: ${error.message}`, null));
     return [];
@@ -483,7 +488,7 @@ function normalizeDynamicSegments(value) {
     .join("/");
 }
 
-function findSiteRoots(files, root, report) {
+function findSiteRoots(files, root, report, reader) {
   const roots = new Set();
   for (const file of files) {
     const relativePath = relative(root, file).split("\\").join("/");
@@ -493,7 +498,7 @@ function findSiteRoots(files, root, report) {
     } else if (name === "package.json") {
       try {
         if (statSync(file).size <= 1000000) {
-          const text = readFileSync(file, "utf8");
+          const text = reader.readFileSync(file, "utf8");
           if (text.includes('"vite"') || text.includes("@vitejs/plugin-")) {
             roots.add(dirname(relativePath) === "." ? "" : dirname(relativePath));
           }

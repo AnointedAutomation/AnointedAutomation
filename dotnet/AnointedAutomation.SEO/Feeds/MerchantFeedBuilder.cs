@@ -51,8 +51,8 @@ namespace AnointedAutomation.SEO.Feeds
                 throw new InvalidOperationException("The catalog has " + report.ErrorCount.ToString(CultureInfo.InvariantCulture) + " validation error(s): " + report.Findings[0]);
             }
 
-            string channelTitle = string.IsNullOrWhiteSpace(title) ? DefaultTitle : title!;
-            string channelDescription = string.IsNullOrWhiteSpace(description) ? DefaultDescription : description!;
+            string channelTitle = string.IsNullOrWhiteSpace(title) ? DefaultTitle : title;
+            string channelDescription = string.IsNullOrWhiteSpace(description) ? DefaultDescription : description;
 
             StringBuilder xml = new StringBuilder();
             xml.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -176,7 +176,7 @@ namespace AnointedAutomation.SEO.Feeds
             {
                 return;
             }
-            AppendElement(xml, name, value!, 6);
+            AppendElement(xml, name, value, 6);
         }
 
         private static void AppendElement(StringBuilder xml, string name, string value, int indent)

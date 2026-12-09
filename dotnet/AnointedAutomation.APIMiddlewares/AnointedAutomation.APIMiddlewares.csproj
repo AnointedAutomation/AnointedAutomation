@@ -34,6 +34,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="..\Shared\HostGuard.cs" Link="Shared\HostGuard.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.APIMiddlewares.Tests" />
   </ItemGroup>
 

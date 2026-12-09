@@ -234,7 +234,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
         /// <summary>Whether a nonce is remembered and replayed nonces are rejected. Off by default.</summary>
         public bool ReplayGuardEnabled { get; set; }
 
-        /// <summary>The most nonces remembered by the replay guard.</summary>
+        /// <summary>The most nonces the replay guard remembers per signer (agent origin plus key id).</summary>
         public int ReplayCapacity { get; set; } = 10000;
 
         /// <summary>The most bytes read from one key directory.</summary>

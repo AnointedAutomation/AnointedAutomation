@@ -213,8 +213,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 value = Unquote(value);
             }
-            Uri uri;
-            if (!Uri.TryCreate(value, UriKind.Absolute, out uri!) || (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp))
+            Uri? uri;
+            if (!Uri.TryCreate(value, UriKind.Absolute, out uri) || !IsHttpScheme(uri))
             {
                 throw new FormatException("Signature-Agent is not an absolute http(s) URI.");
             }
@@ -239,8 +239,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw new ArgumentNullException(nameof(input));
             }
-            Uri target;
-            if (!Uri.TryCreate(request.TargetUri, UriKind.Absolute, out target!))
+            Uri? target;
+            if (!Uri.TryCreate(request.TargetUri, UriKind.Absolute, out target))
             {
                 throw new FormatException("The target URI is not absolute.");
             }
@@ -291,11 +291,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
         }
 
+        private static bool IsHttpScheme(Uri uri)
+        {
+            return string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
+                || string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal);
+        }
+
         private static string Authority(Uri target)
         {
             string host = target.Host.ToLowerInvariant();
-            bool defaultPort = (target.Scheme == Uri.UriSchemeHttps && target.Port == 443)
-                || (target.Scheme == Uri.UriSchemeHttp && target.Port == 80);
+            bool defaultPort = (string.Equals(target.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal) && target.Port == 443)
+                || (string.Equals(target.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && target.Port == 80);
             return defaultPort ? host : host + ":" + target.Port.ToString(CultureInfo.InvariantCulture);
         }
 

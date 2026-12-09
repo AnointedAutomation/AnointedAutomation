@@ -206,19 +206,22 @@ namespace AnointedAutomation.SEO.Feeds
                 return string.Empty;
             }
             string text;
-            if (value is bool flag)
+            string? scalar = value as string;
+            IEnumerable<string>? list = value as IEnumerable<string>;
+            IReadOnlyDictionary<string, string>? attributes = value as IReadOnlyDictionary<string, string>;
+            if (value.GetType() == typeof(bool))
             {
-                text = flag ? "true" : "false";
+                text = (bool)value ? "true" : "false";
             }
-            else if (value is string scalar)
+            else if (scalar != null)
             {
                 text = scalar;
             }
-            else if (value is IEnumerable<string> list)
+            else if (list != null)
             {
                 text = JsonSerializer.Serialize(list);
             }
-            else if (value is IReadOnlyDictionary<string, string> attributes)
+            else if (attributes != null)
             {
                 text = JsonSerializer.Serialize(attributes);
             }

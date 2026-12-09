@@ -11,7 +11,7 @@ import {
 } from "./agent-files.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
 import { checkMeta, checkXRibots } from "./meta.js";
-import { addressFamily, ipBytes, isBlockedAddress, isBlockedHostName } from "./host-guard.js";
+import { createGuardedFetch, resolveWithDns, ipBytes, isBlockedAddress, isBlockedHostName } from "./host-guard.js";
 
 const DEFAULT_MAX_PAGE_BYTES = 400_000;
 const DEFAULT_MAX_FILE_BYTES = 4_000_000;
@@ -109,23 +109,9 @@ function combine(origin, path) {
 }
 
 /**
- * Resolves a host through the system resolver. Browsers have no resolver to reach and already refuse private
- * network requests, so a runtime without `node:dns` falls back to the browser's own policy.
- */
-async function resolveWithDns(host) {
-  try {
-    const specifier = `node:${"dns/promises"}`;
-    const { lookup } = await import(specifier);
-    const answers = await lookup(host, { all: true });
-    return answers.map((answer) => answer.address);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Returns the URL to report when a target is not public, or null when it may be requested. A literal address is
- * checked directly; a name is resolved and every answer must be public, so one private answer blocks it.
+ * Returns `{ url, reason }` when a target is not public, or null when it may be requested. A literal address is
+ * checked directly; a name is resolved and every answer must be public, so one private answer blocks it. The reason
+ * carries the resolver's error message when the lookup failed.
  */
 async function blockedTarget(url, settings) {
   if (settings.allowPrivateHosts) {
@@ -134,100 +120,32 @@ async function blockedTarget(url, settings) {
   let parsed;
   try {
     parsed = new URL(url);
-  } catch {
-    return url;
+  } catch (error) {
+    return { url, reason: `The address could not be parsed: ${error.message}` };
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return url;
+    return { url, reason: null };
   }
   const host = parsed.hostname.replace(/^\[|\]$/g, "");
   if (!host) {
-    return url;
+    return { url, reason: null };
   }
   if (ipBytes(host)) {
-    return isBlockedAddress(host) ? url : null;
+    return isBlockedAddress(host) ? { url, reason: null } : null;
   }
   if (isBlockedHostName(host)) {
-    return url;
+    return { url, reason: null };
   }
   let addresses;
   try {
     addresses = await settings.resolveHost(host);
-  } catch {
-    return url;
+  } catch (error) {
+    return { url, reason: `The host ${host} could not be resolved: ${error.message}` };
   }
   if (!Array.isArray(addresses) || addresses.length === 0) {
-    return url;
+    return { url, reason: `The host ${host} did not resolve to an address.` };
   }
-  return addresses.some((address) => isBlockedAddress(address)) ? url : null;
-}
-
-/**
- * Builds a fetch that resolves through the guarded resolver in the socket's own lookup, so the address that was
- * validated is the address that is connected to. A second resolution after the pre-check cannot rebind it.
- */
-function createPinnedFetch({ https, http, Readable }, settings) {
-  return async function pinnedFetch(url, init = {}) {
-    const parsed = new URL(url);
-    const transport = parsed.protocol === "http:" ? http : https;
-    const lookup = (hostname, options, callback) => {
-      settings
-        .resolveHost(hostname)
-        .then((addresses) => {
-          if (!Array.isArray(addresses) || addresses.length === 0) {
-            callback(new Error(`No public address was found for ${hostname}.`));
-            return;
-          }
-          if (addresses.some((address) => isBlockedAddress(address))) {
-            callback(new Error(`Refusing to connect to a non-public address for ${hostname}.`));
-            return;
-          }
-          if (options && options.all) {
-            callback(null, addresses.map((address) => ({ address, family: addressFamily(address) })));
-            return;
-          }
-          callback(null, addresses[0], addressFamily(addresses[0]));
-        })
-        .catch((error) => callback(error));
-    };
-    const incoming = await new Promise((resolve, reject) => {
-      const request = transport.request(
-        url,
-        { method: "GET", headers: init.headers || {}, lookup, signal: AbortSignal.timeout(30000) },
-        resolve,
-      );
-      request.on("error", reject);
-      request.end();
-    });
-    const headers = new Headers();
-    for (const [name, value] of Object.entries(incoming.headers)) {
-      if (value !== undefined) {
-        headers.set(name, Array.isArray(value) ? value.join(", ") : value);
-      }
-    }
-    const nullBody = incoming.statusCode === 204 || incoming.statusCode === 205 || incoming.statusCode === 304;
-    return new Response(nullBody ? null : Readable.toWeb(incoming), {
-      status: incoming.statusCode,
-      statusText: incoming.statusMessage,
-      headers,
-    });
-  };
-}
-
-/**
- * The default transport. Node gets a fetch whose connect lookup is the guarded resolver; a runtime without the
- * Node modules falls back to the platform fetch, and allowPrivateHosts opts out for a local target.
- */
-async function defaultFetch(settings) {
-  if (settings.allowPrivateHosts || typeof globalThis.fetch !== "function") {
-    return globalThis.fetch;
-  }
-  try {
-    const [https, http, stream] = await Promise.all([import("node:https"), import("node:http"), import("node:stream")]);
-    return createPinnedFetch({ https, http, Readable: stream.Readable }, settings);
-  } catch {
-    return globalThis.fetch;
-  }
+  return addresses.some((address) => isBlockedAddress(address)) ? { url, reason: null } : null;
 }
 
 /** Reads at most maxBytes from the response stream, so an oversized answer is never buffered whole. */
@@ -270,8 +188,8 @@ async function readCapped(response, maxBytes) {
   }
 }
 
-function emptyAnswer(blocked = null) {
-  return { statusCode: 0, body: "", contentType: null, vary: null, xRobotsTag: null, blocked };
+function emptyAnswer(blocked = null, error = null) {
+  return { statusCode: 0, body: "", contentType: null, vary: null, xRobotsTag: null, blocked, error };
 }
 
 /**
@@ -283,7 +201,7 @@ async function get(fetchImpl, url, accept, settings, maxBytes) {
   for (let hop = 0; hop <= settings.maxRedirects; hop += 1) {
     const blocked = await blockedTarget(current, settings);
     if (blocked) {
-      return emptyAnswer(blocked);
+      return emptyAnswer(blocked.url, blocked.reason);
     }
     let response;
     try {
@@ -291,16 +209,16 @@ async function get(fetchImpl, url, accept, settings, maxBytes) {
         headers: accept ? { accept } : {},
         redirect: "manual",
       });
-    } catch {
-      return emptyAnswer();
+    } catch (error) {
+      return emptyAnswer(null, `The request to ${current} failed: ${error.message}`);
     }
     if (REDIRECT_STATUSES.has(response.status)) {
       const location = response.headers.get("location");
       if (location) {
         try {
           current = new URL(location, current).href;
-        } catch {
-          return emptyAnswer();
+        } catch (error) {
+          return emptyAnswer(null, `The redirect from ${current} to ${location} is not a valid address: ${error.message}`);
         }
         try {
           await response.body?.cancel();
@@ -319,12 +237,13 @@ async function get(fetchImpl, url, accept, settings, maxBytes) {
         vary: response.headers.get("vary"),
         xRobotsTag: response.headers.get("x-robots-tag"),
         blocked: null,
+        error: null,
       };
-    } catch {
-      return emptyAnswer();
+    } catch (error) {
+      return emptyAnswer(null, `The answer from ${current} could not be read: ${error.message}`);
     }
   }
-  return emptyAnswer();
+  return emptyAnswer(null, `More than ${settings.maxRedirects} redirects were followed from ${url}.`);
 }
 
 async function getAgentFile(fetchImpl, origin, path, resources, settings) {
@@ -333,13 +252,17 @@ async function getAgentFile(fetchImpl, origin, path, resources, settings) {
   return answer;
 }
 
-function blockedFinding(url) {
+function blockedFinding(url, reason) {
   return new SeoFinding(
     "audit.fetch.blocked",
     SeoSeverity.Error,
-    `The audit refused to fetch ${url} because it is not a public http or https address.`,
+    `The audit refused to fetch ${url} because it is not a public http or https address.${reason ? ` ${reason}` : ""}`,
     url,
   );
+}
+
+function failedFinding(path, error) {
+  return new SeoFinding("audit.fetch.failed", SeoSeverity.Error, `The audit could not fetch ${path}: ${error}`, path);
 }
 
 async function checkAgentFile(
@@ -357,7 +280,11 @@ async function checkAgentFile(
 ) {
   const answer = await getAgentFile(fetchImpl, origin, path, resources, settings);
   if (answer.blocked) {
-    report.add(blockedFinding(answer.blocked));
+    report.add(blockedFinding(answer.blocked, answer.error));
+    return;
+  }
+  if (answer.error) {
+    report.add(failedFinding(path, answer.error));
     return;
   }
   if (answer.statusCode !== 200) {
@@ -408,7 +335,7 @@ export async function auditSite(url, options = {}) {
       ? Math.max(0, options.maxRedirects)
       : DEFAULT_MAX_REDIRECTS,
   };
-  const fetchImpl = options.fetch ?? (await defaultFetch(settings));
+  const fetchImpl = options.fetch ?? (await createGuardedFetch(settings.resolveHost, settings.allowPrivateHosts));
   if (typeof fetchImpl !== "function") {
     throw new TypeError("auditSite() needs a fetch function.");
   }
@@ -418,11 +345,10 @@ export async function auditSite(url, options = {}) {
   const page = await get(fetchImpl, url, null, settings, settings.maxPageBytes);
   resources.push(new AuditResource(url, page.statusCode, page.contentType));
   if (page.blocked) {
-    report.add(blockedFinding(page.blocked));
+    report.add(blockedFinding(page.blocked, page.error));
   } else if (page.statusCode !== 200) {
-    report.add(
-      new SeoFinding("audit.page.unreachable", SeoSeverity.Error, `The audited page answered ${page.statusCode}.`, url),
-    );
+    const detail = page.error ? `The audited page could not be fetched: ${page.error}` : `The audited page answered ${page.statusCode}.`;
+    report.add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, detail, url));
   } else {
     report.addRange(checkMeta(page.body, url));
     if (page.xRobotsTag) {
@@ -455,7 +381,11 @@ export async function auditSite(url, options = {}) {
     const answer = await get(fetchImpl, combine(origin, path), null, settings, settings.maxFileBytes);
     resources.push(new AuditResource(path, answer.statusCode, answer.contentType));
     if (answer.blocked) {
-      report.add(blockedFinding(answer.blocked));
+      report.add(blockedFinding(answer.blocked, answer.error));
+      continue;
+    }
+    if (answer.error) {
+      report.add(failedFinding(path, answer.error));
       continue;
     }
     if (answer.statusCode === 200) {
@@ -471,7 +401,9 @@ export async function auditSite(url, options = {}) {
     const markdown = await get(fetchImpl, url, "text/markdown", settings, settings.maxPageBytes);
     const served = (markdown.contentType || "").toLowerCase().includes("text/markdown");
     if (markdown.blocked) {
-      report.add(blockedFinding(markdown.blocked));
+      report.add(blockedFinding(markdown.blocked, markdown.error));
+    } else if (markdown.error) {
+      report.add(failedFinding(url, markdown.error));
     } else if (!served) {
       report.add(
         new SeoFinding(

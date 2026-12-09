@@ -202,7 +202,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         public SitemapAgentResources(string origin)
         {
             if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? uri)
-                || (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
+                || (!string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) && !string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
             {
                 throw new ArgumentException("Agent resources need an absolute http or https origin.", nameof(origin));
             }
@@ -264,11 +264,11 @@ namespace AnointedAutomation.SEO.Sitemaps
             }
             if (!string.IsNullOrWhiteSpace(McpUrl))
             {
-                urls.Add(McpUrl!);
+                urls.Add(McpUrl);
             }
             if (!string.IsNullOrWhiteSpace(ApiDocsUrl))
             {
-                urls.Add(ApiDocsUrl!);
+                urls.Add(ApiDocsUrl);
             }
 
             List<string> unique = new List<string>();
@@ -286,7 +286,7 @@ namespace AnointedAutomation.SEO.Sitemaps
         private string AbsoluteFrom(string value)
         {
             if (Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps))
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
             {
                 return value;
             }

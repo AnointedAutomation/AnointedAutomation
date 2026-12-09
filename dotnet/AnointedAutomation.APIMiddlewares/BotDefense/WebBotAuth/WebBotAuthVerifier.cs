@@ -124,6 +124,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (FormatException ex)
             {
+                LogMalformed("Signature-Agent", null, null, ex);
                 return WebBotAuthResult.Malformed(ex.Message);
             }
             if (agent == null)
@@ -143,6 +144,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (FormatException ex)
             {
+                LogMalformed("Signature-Input or Signature", agent, null, ex);
                 return WebBotAuthResult.Malformed(ex.Message, agent);
             }
 
@@ -168,8 +170,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             WebBotAuthResult? failure = null;
             foreach (WebBotAuthSignatureInput input in inputs)
             {
-                byte[] signature;
-                if (!signatures.TryGetValue(input.Label, out signature!))
+                byte[]? signature;
+                if (!signatures.TryGetValue(input.Label, out signature))
                 {
                     if (failure == null)
                     {
@@ -263,6 +265,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (FormatException ex)
             {
+                LogMalformed("the signature base", agent, key.Kid, ex);
                 return WebBotAuthResult.Malformed(ex.Message, agent);
             }
 
@@ -275,12 +278,10 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                     if (Options.ReplayGuardEnabled && _nonces != null)
                     {
                         string? nonce = input.Parameter("nonce");
-                        if (!string.IsNullOrEmpty(nonce))
+                        if (nonce != null && nonce.Length > 0)
                         {
-                            DateTimeOffset until = string.IsNullOrEmpty(expiresValue)
-                                ? now + (Options.MaxSignatureAge > TimeSpan.Zero ? Options.MaxSignatureAge : Options.ClockSkew)
-                                : DateTimeOffset.FromUnixTimeSeconds(long.Parse(expiresValue, CultureInfo.InvariantCulture));
-                            if (!_nonces.TryAccept(nonce, until))
+                            DateTimeOffset until = NonceRetention(now, createdAt, expiresValue);
+                            if (!_nonces.TryAccept(agent, key.Kid, nonce, until))
                             {
                                 return WebBotAuthResult.Invalid("The nonce was already used; this is a replayed request.", key.Kid, agent);
                             }
@@ -303,6 +304,44 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 agent);
         }
 
+        /// <summary>
+        /// How long a nonce is remembered: until the signature could no longer be accepted, which is the signer's
+        /// expires (plus clock skew) when it sent one, and never past created + MaxSignatureAge + ClockSkew, the
+        /// moment the age check starts refusing it (at most now + MaxSignatureAge + twice the skew, because created
+        /// may sit one skew in the future). The cap matters because expires is chosen by the signer: a signature
+        /// expiring in 2100 must not pin a guard slot for decades. When MaxSignatureAge is zero (the age check is
+        /// off) the signer's expires is the only bound.
+        /// </summary>
+        private DateTimeOffset NonceRetention(DateTimeOffset now, DateTimeOffset createdAt, string? expiresValue)
+        {
+            DateTimeOffset until;
+            long expires;
+            if (expiresValue != null && long.TryParse(expiresValue, NumberStyles.Integer, CultureInfo.InvariantCulture, out expires) && expires >= 0)
+            {
+                until = DateTimeOffset.FromUnixTimeSeconds(expires) + Options.ClockSkew;
+            }
+            else
+            {
+                until = now + Options.MaxSignatureAge + Options.ClockSkew;
+            }
+            if (Options.MaxSignatureAge > TimeSpan.Zero)
+            {
+                DateTimeOffset cap = createdAt + Options.MaxSignatureAge + Options.ClockSkew;
+                if (until > cap)
+                {
+                    until = cap;
+                }
+            }
+            return until;
+        }
+
+        private static void LogMalformed(string part, string? agent, string? keyId, Exception ex)
+        {
+            IPBlacklistMiddleware.AddLog(LogMessage.Warning(
+                "Web Bot Auth could not parse " + part + " (agent " + (agent == null ? "none" : agent) + ", keyid " + (keyId == null ? "none" : keyId) + "); the request is malformed.",
+                ex));
+        }
+
         private static WebBotAuthKey? SelectKey(WebBotAuthKeySet keySet, string? keyId)
         {
             if (!string.IsNullOrEmpty(keyId))
@@ -321,15 +360,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
 
         private static string ResolveAlgorithm(string? declared, WebBotAuthKey key)
         {
-            string algorithm = BclWebBotAuthSignatureVerifier.Normalize(declared);
-            if (algorithm.Length > 0)
+            if (declared != null && BclWebBotAuthSignatureVerifier.Normalize(declared).Length > 0)
             {
-                return declared!.Trim();
+                return declared.Trim();
             }
-            algorithm = BclWebBotAuthSignatureVerifier.Normalize(key.Alg);
-            if (algorithm.Length > 0)
+            if (key.Alg != null && BclWebBotAuthSignatureVerifier.Normalize(key.Alg).Length > 0)
             {
-                return key.Alg!.Trim();
+                return key.Alg.Trim();
             }
             if (string.Equals(key.Kty, "EC", StringComparison.OrdinalIgnoreCase))
             {

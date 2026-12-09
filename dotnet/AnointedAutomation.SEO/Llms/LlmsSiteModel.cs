@@ -29,8 +29,8 @@ namespace AnointedAutomation.SEO.Llms
             }
             Name = name.Trim();
             Url = url.Trim();
-            Description = string.IsNullOrWhiteSpace(description) ? null : description!.Trim();
-            Content = string.IsNullOrWhiteSpace(content) ? null : content!.Trim();
+            Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+            Content = string.IsNullOrWhiteSpace(content) ? null : content.Trim();
         }
 
         /// <summary>The link text.</summary>
@@ -120,7 +120,7 @@ namespace AnointedAutomation.SEO.Llms
                 throw new ArgumentException("An llms.txt model needs a title.", nameof(title));
             }
             Title = title.Trim();
-            Summary = string.IsNullOrWhiteSpace(summary) ? null : summary!.Trim();
+            Summary = string.IsNullOrWhiteSpace(summary) ? null : summary.Trim();
             Details = string.IsNullOrWhiteSpace(details) ? null : details;
         }
 

@@ -37,8 +37,8 @@ namespace AnointedAutomation.SEO.Markdown
                 return string.Empty;
             }
 
-            List<string> jsonLd = ExtractJsonLd(html!);
-            string body = RemoveComments(html!);
+            List<string> jsonLd = ExtractJsonLd(html);
+            string body = RemoveComments(html);
             for (int i = 0; i < ChromeTags.Length; i++)
             {
                 body = RemoveElement(body, ChromeTags[i]);

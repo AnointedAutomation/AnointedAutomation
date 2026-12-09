@@ -317,3 +317,60 @@ test("allowPrivateHosts lets a local target through", async () => {
   assert.ok(requested.includes("http://127.0.0.1:3000/"));
   assert.ok(!result.report.findings.some((finding) => finding.code === "audit.fetch.blocked"));
 });
+
+test("a resolver failure is blocked and the finding carries the error message", async () => {
+  const result = await auditSite("https://example.com/", {
+    resolveHost: async () => {
+      throw new Error("getaddrinfo ENOTFOUND example.com");
+    },
+    fetch: async () => new Response("ok"),
+  });
+
+  const finding = result.report.findings.find((entry) => entry.code === "audit.fetch.blocked");
+  assert.ok(finding);
+  assert.match(finding.message, /ENOTFOUND example\.com/);
+});
+
+test("a failed request is reported with the error message instead of an empty answer", async () => {
+  const fetch = async (url) => {
+    if (url === "https://example.com/") {
+      return new Response("<html><head><title>x</title></head></html>", { status: 200, headers: { "content-type": "text/html" } });
+    }
+    throw new Error("socket hang up");
+  };
+
+  const result = await audit("https://example.com/", { fetch });
+
+  const failed = result.report.findings.filter((entry) => entry.code === "audit.fetch.failed");
+  assert.ok(failed.length > 0);
+  assert.ok(failed.every((entry) => entry.message.includes("socket hang up")));
+});
+
+test("an unreachable page names the transport error", async () => {
+  const result = await audit("https://example.com/", {
+    fetch: async () => {
+      throw new Error("connect ECONNREFUSED");
+    },
+  });
+
+  const finding = result.report.findings.find((entry) => entry.code === "audit.page.unreachable");
+  assert.ok(finding);
+  assert.match(finding.message, /ECONNREFUSED/);
+});
+
+test("a body that cannot be read is reported with the error message", async () => {
+  const fetch = async () => {
+    const stream = new ReadableStream({
+      pull() {
+        throw new Error("stream reset");
+      },
+    });
+    return new Response(stream, { status: 200, headers: { "content-type": "text/html" } });
+  };
+
+  const result = await audit("https://example.com/", { fetch });
+
+  const finding = result.report.findings.find((entry) => entry.code === "audit.page.unreachable");
+  assert.ok(finding);
+  assert.match(finding.message, /stream reset/);
+});

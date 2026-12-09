@@ -41,7 +41,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <param name="root">The repository root.</param>
         /// <param name="report">The report that records files the scanner could not read, or null to stay silent.</param>
         /// <returns>The public endpoints.</returns>
-        internal static List<PublicEndpoint> Scan(IReadOnlyList<string> files, string root, SeoReport? report = null)
+        internal static List<PublicEndpoint> Scan(IReadOnlyList<string> files, string root, SeoReport report)
         {
             HashSet<string> siteRoots = FindSiteRoots(files, root, report);
             Dictionary<string, KeyValuePair<PublicEndpoint, int>> best = new Dictionary<string, KeyValuePair<PublicEndpoint, int>>(StringComparer.Ordinal);
@@ -414,7 +414,7 @@ namespace AnointedAutomation.SEO.Audit
                 || string.Equals(name, "app.jsx", StringComparison.Ordinal) || string.Equals(name, "app.tsx", StringComparison.Ordinal) || string.Equals(name, "main.jsx", StringComparison.Ordinal) || string.Equals(name, "main.tsx", StringComparison.Ordinal);
         }
 
-        private static List<PublicEndpoint> ReadRouterConfig(string path, string relative, SeoReport? report)
+        private static List<PublicEndpoint> ReadRouterConfig(string path, string relative, SeoReport report)
         {
             List<PublicEndpoint> endpoints = new List<PublicEndpoint>();
             string text;
@@ -429,12 +429,12 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (IOException ex)
             {
-                report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                 return endpoints;
             }
             catch (UnauthorizedAccessException ex)
             {
-                report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                 return endpoints;
             }
 
@@ -487,7 +487,7 @@ namespace AnointedAutomation.SEO.Audit
             return string.Join("/", parts);
         }
 
-        private static HashSet<string> FindSiteRoots(IReadOnlyList<string> files, string root, SeoReport? report)
+        private static HashSet<string> FindSiteRoots(IReadOnlyList<string> files, string root, SeoReport report)
         {
             HashSet<string> roots = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < files.Count; i++)
@@ -527,11 +527,11 @@ namespace AnointedAutomation.SEO.Audit
                     }
                     catch (IOException ex)
                     {
-                        report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                        report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                     }
                     catch (UnauthorizedAccessException ex)
                     {
-                        report?.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
+                        report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                     }
                 }
             }

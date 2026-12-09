@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createServer } from "node:net";
 import { CLI_EXIT, CLI_USAGE, parseCliArgs, runSeoCli } from "../src/cli.js";
 
 const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
@@ -74,10 +75,12 @@ function capture() {
   };
 }
 
-function run(argv, fetchImpl) {
+const publicResolver = async () => ["93.184.216.34"];
+
+function run(argv, fetchImpl, resolveHost = publicResolver) {
   const stdout = capture();
   const stderr = capture();
-  return runSeoCli(argv, { stdout: stdout.stream, stderr: stderr.stream, fetch: fetchImpl }).then((exitCode) => ({
+  return runSeoCli(argv, { stdout: stdout.stream, stderr: stderr.stream, fetch: fetchImpl, resolveHost }).then((exitCode) => ({
     exitCode,
     stdout: stdout.text(),
     stderr: stderr.text(),
@@ -273,4 +276,28 @@ test("parseCliArgs reads the flags", () => {
     help: false,
     version: false,
   });
+});
+
+test("without an injected fetch the CLI connects through the guarded resolver", async () => {
+  let connections = 0;
+  const server = createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  let lookups = 0;
+  const resolveHost = async () => {
+    lookups += 1;
+    return lookups === 1 ? ["93.184.216.34"] : ["127.0.0.1"];
+  };
+  try {
+    const result = await run([`https://rebind.example:${port}/`, "--json"], undefined, resolveHost);
+
+    assert.equal(result.exitCode, CLI_EXIT.Failed);
+    assert.equal(connections, 0, "the private address was never connected to");
+    assert.match(result.stdout, /non-public address/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

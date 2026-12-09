@@ -88,7 +88,7 @@ namespace AnointedAutomation.SEO.JsonLd
                 return false;
             }
             return Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
-                && (parsed.Scheme == Uri.UriSchemeHttp || parsed.Scheme == Uri.UriSchemeHttps);
+                && (string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
 
         internal static void CheckUrl(SeoReport report, string code, string? value, string property, SeoSeverity severity)

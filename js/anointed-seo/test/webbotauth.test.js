@@ -3,6 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
+import { createServer } from "node:net";
 import {
   WebBotAuthNonceGuard,
   WebBotAuthRequest,
@@ -44,6 +45,7 @@ function signRequest({
   targetUri = TARGET,
   created = nowSeconds(),
   nonce = null,
+  expires = null,
   components = ["@authority", "@target-uri", "signature-agent"],
   agent = AGENT,
   algorithm = "ecdsa-p256-sha256",
@@ -59,6 +61,9 @@ function signRequest({
   }
   if (nonce) {
     params += `;nonce="${nonce}"`;
+  }
+  if (expires !== null) {
+    params += `;expires=${expires}`;
   }
   const signatureInput = `sig1=${inner}${params}`;
   const headers = { "Signature-Agent": `"${agent}"`, "Signature-Input": signatureInput };
@@ -277,4 +282,97 @@ test("the directory client reads a body only up to its limit", async () => {
 
   assert.equal(keys, null);
   assert.match(client.lastFailure, /larger than 10 bytes/);
+});
+
+test("a far-future expires does not pin a nonce past what the verifier accepts", async () => {
+  const { privateKey, jwk } = ecKey();
+  let now = Date.now();
+  const clock = () => now;
+  const nonces = new WebBotAuthNonceGuard({ capacity: 2, clock });
+  const verifier = new WebBotAuthVerifier({
+    directoryClient: directory(jwk),
+    options: { replayGuardEnabled: true },
+    nonces,
+    clock,
+  });
+  const farFuture = 4102444800;
+
+  const first = await verifier.verify(signRequest({ privateKey, nonce: "n1", expires: farFuture, created: Math.floor(now / 1000) }));
+  const second = await verifier.verify(signRequest({ privateKey, nonce: "n2", expires: farFuture, created: Math.floor(now / 1000) }));
+  assert.equal(first.verified, true, first.reason);
+  assert.equal(second.verified, true, second.reason);
+  assert.equal(nonces.count, 2);
+
+  now += 11 * 60 * 1000;
+  const later = await verifier.verify(signRequest({ privateKey, nonce: "n3", expires: farFuture, created: Math.floor(now / 1000) }));
+
+  assert.equal(later.verified, true, later.reason);
+  assert.ok(nonces.count <= 2);
+});
+
+test("the same nonce from two agents or two keys is not a replay", async () => {
+  const one = ecKey();
+  const other = ecKey();
+  other.jwk.kid = "key-2";
+  const nonces = new WebBotAuthNonceGuard({ capacity: 100 });
+  const keyed = {
+    get: async (agent) => ({ agent, keys: [one.jwk, other.jwk] }),
+  };
+  const verifier = new WebBotAuthVerifier({
+    directoryClient: keyed,
+    options: { replayGuardEnabled: true },
+    nonces,
+  });
+
+  const a = await verifier.verify(signRequest({ privateKey: one.privateKey, nonce: "shared" }));
+  const b = await verifier.verify(signRequest({ privateKey: one.privateKey, nonce: "shared", agent: "https://other.example" }));
+  const c = await verifier.verify(signRequest({ privateKey: other.privateKey, kid: "key-2", nonce: "shared" }));
+  const replay = await verifier.verify(signRequest({ privateKey: one.privateKey, nonce: "shared" }));
+
+  assert.equal(a.verified, true, a.reason);
+  assert.equal(b.verified, true, b.reason);
+  assert.equal(c.verified, true, c.reason);
+  assert.equal(replay.verified, false);
+  assert.equal(nonces.count, 3);
+});
+
+test("the default transport refuses a host that rebinds to a private address after the check", async () => {
+  let connections = 0;
+  const server = createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  let lookups = 0;
+  const client = new HttpWebBotAuthKeyDirectoryClient({
+    resolveHost: async () => {
+      lookups += 1;
+      return lookups === 1 ? ["93.184.216.34"] : ["127.0.0.1"];
+    },
+  });
+  try {
+    const keys = await client.get(`https://rebind.example:${port}`);
+
+    assert.equal(keys, null);
+    assert.ok(lookups >= 2, "the connect lookup resolved again through the guarded resolver");
+    assert.equal(connections, 0, "the private address was never connected to");
+    assert.match(client.lastFailure, /non-public address/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("a signature verifier that throws is reported with its error message", async () => {
+  const { privateKey, jwk } = ecKey();
+  const verifier = new WebBotAuthVerifier({
+    directoryClient: directory(jwk),
+    signatureVerifiers: [{ verify: async () => { throw new Error("crypto backend offline"); } }],
+  });
+
+  const result = await verifier.verify(signRequest({ privateKey }));
+
+  assert.equal(result.verified, false);
+  assert.equal(result.status, WebBotAuthStatus.InvalidSignature);
+  assert.match(result.reason, /crypto backend offline/);
 });

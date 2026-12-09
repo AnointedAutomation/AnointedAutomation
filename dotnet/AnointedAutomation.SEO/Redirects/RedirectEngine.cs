@@ -45,7 +45,7 @@ namespace AnointedAutomation.SEO.Redirects
                 return result;
             }
             if (Uri.TryCreate(result.Location, UriKind.Absolute, out Uri? absolute)
-                && (absolute.Scheme == Uri.UriSchemeHttp || absolute.Scheme == Uri.UriSchemeHttps))
+                && (string.Equals(absolute.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(absolute.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
             {
                 return result;
             }

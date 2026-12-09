@@ -116,7 +116,7 @@ namespace AnointedAutomation.SEO.Markdown
 
             double markdown = 0;
             double html = 0;
-            string[] ranges = acceptHeader!.Split(',');
+            string[] ranges = acceptHeader.Split(',');
             for (int i = 0; i < ranges.Length; i++)
             {
                 string range = ranges[i].Trim();

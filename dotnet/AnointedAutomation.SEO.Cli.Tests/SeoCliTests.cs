@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -25,6 +26,17 @@ namespace AnointedAutomation.SEO.Cli.Tests
             + "<script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebSite\",\"name\":\"Example\"}</script>"
             + "</body></html>";
 
+        /// <summary>Runs the CLI with a stub resolver that answers a public address, so no test needs real DNS.</summary>
+        private static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, HttpMessageHandler? handler = null)
+        {
+            return SeoCli.RunAsync(args, output, error, handler, PublicResolver);
+        }
+
+        private static Task<IReadOnlyList<IPAddress>> PublicResolver(string host, CancellationToken cancellationToken)
+        {
+            return Task.FromResult<IReadOnlyList<IPAddress>>(new IPAddress[] { IPAddress.Parse("93.184.216.34") });
+        }
+
         private static HttpMessageHandler Client(Func<HttpRequestMessage, HttpResponseMessage> respond)
         {
             return new StubHandler(respond);
@@ -39,10 +51,12 @@ namespace AnointedAutomation.SEO.Cli.Tests
 
         private static HttpResponseMessage CompleteSite(HttpRequestMessage request)
         {
-            string path = request.RequestUri!.AbsolutePath;
+            Uri? requestUri = request.RequestUri;
+            Assert.NotNull(requestUri);
+            string path = requestUri.AbsolutePath;
             bool markdown = request.Headers.TryGetValues("Accept", out System.Collections.Generic.IEnumerable<string>? accept)
                 && string.Join(",", accept).Contains("text/markdown", StringComparison.OrdinalIgnoreCase);
-            if (path == "/" || path.Length == 0)
+            if (string.Equals(path, "/", StringComparison.Ordinal) || path.Length == 0)
             {
                 HttpResponseMessage answer = markdown ? Answer("# Example\n", "text/markdown; charset=utf-8") : Answer(Page, "text/html; charset=utf-8");
                 if (markdown)
@@ -77,7 +91,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task A_readable_audit_prints_the_score_and_passes()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/" }, output, error, Client(CompleteSite));
+            int exit = await RunAsync(new[] { "https://example.com/" }, output, error, Client(CompleteSite));
 
             Assert.Equal(SeoCli.Passed, exit);
             Assert.Contains("SEO audit https://example.com/", output.ToString());
@@ -90,7 +104,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task Json_output_is_a_document_with_the_score_and_findings()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--json" }, output, error, Client(CompleteSite));
+            int exit = await RunAsync(new[] { "https://example.com/", "--json" }, output, error, Client(CompleteSite));
 
             Assert.Equal(SeoCli.Passed, exit);
             using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(output.ToString());
@@ -104,7 +118,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task An_unreachable_page_fails_with_an_error_finding()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(
+            int exit = await RunAsync(
                 new[] { "https://example.com/" },
                 output,
                 error,
@@ -119,12 +133,12 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task Fail_under_turns_a_passing_audit_into_a_failure()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--fail-under", "100" }, output, error, Client(CompleteSite));
+            int exit = await RunAsync(new[] { "https://example.com/", "--fail-under", "100" }, output, error, Client(CompleteSite));
 
             Assert.Equal(SeoCli.Passed, exit);
 
             (StringWriter secondOutput, StringWriter secondError) = Writers();
-            int stricter = await SeoCli.RunAsync(
+            int stricter = await RunAsync(
                 new[] { "https://example.com/", "--fail-under", "100" },
                 secondOutput,
                 secondError,
@@ -138,7 +152,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task Quiet_prints_nothing_and_the_exit_code_carries_the_answer()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--quiet" }, output, error, Client(CompleteSite));
+            int exit = await RunAsync(new[] { "https://example.com/", "--quiet" }, output, error, Client(CompleteSite));
 
             Assert.Equal(SeoCli.Passed, exit);
             Assert.Equal(string.Empty, output.ToString());
@@ -159,10 +173,31 @@ namespace AnointedAutomation.SEO.Cli.Tests
             });
 
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--no-markdown" }, output, error, handler);
+            int exit = await RunAsync(new[] { "https://example.com/", "--no-markdown" }, output, error, handler);
 
             Assert.Equal(SeoCli.Passed, exit);
             Assert.Equal(0, markdownRequests);
+        }
+
+        [Fact]
+        public async Task The_injected_resolver_feeds_the_host_guard()
+        {
+            int requests = 0;
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await SeoCli.RunAsync(
+                new[] { "https://example.com/", "--json" },
+                output,
+                error,
+                Client(_ =>
+                {
+                    requests += 1;
+                    return CompleteSite(new HttpRequestMessage(HttpMethod.Get, "https://example.com/"));
+                }),
+                (host, token) => Task.FromResult<IReadOnlyList<IPAddress>>(new IPAddress[] { IPAddress.Parse("10.0.0.5") }));
+
+            Assert.Equal(SeoCli.Failed, exit);
+            Assert.Equal(0, requests);
+            Assert.Contains("audit.fetch.blocked", output.ToString(), StringComparison.Ordinal);
         }
 
         [Fact]
@@ -170,7 +205,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         {
             int blockedRequests = 0;
             (StringWriter blockedOutput, StringWriter blockedError) = Writers();
-            int blockedExit = await SeoCli.RunAsync(
+            int blockedExit = await RunAsync(
                 new[] { "http://127.0.0.1:3000/", "--quiet" },
                 blockedOutput,
                 blockedError,
@@ -186,7 +221,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
 
             int allowedRequests = 0;
             (StringWriter allowedOutput, StringWriter allowedError) = Writers();
-            int allowedExit = await SeoCli.RunAsync(
+            int allowedExit = await RunAsync(
                 new[] { "http://127.0.0.1:3000/", "--quiet", "--allow-private-hosts" },
                 allowedOutput,
                 allowedError,
@@ -205,7 +240,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task The_audit_subcommand_and_json_flag_are_accepted()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "audit", "https://example.com/", "--json" }, output, error, Client(CompleteSite));
+            int exit = await RunAsync(new[] { "audit", "https://example.com/", "--json" }, output, error, Client(CompleteSite));
 
             Assert.Equal(SeoCli.Passed, exit);
             Assert.StartsWith("{", output.ToString());
@@ -215,7 +250,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task Help_prints_the_usage_and_exits_zero()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "--help" }, output, error);
+            int exit = await RunAsync(new[] { "--help" }, output, error);
 
             Assert.Equal(SeoCli.Passed, exit);
             Assert.Contains("Usage:", output.ToString());
@@ -226,7 +261,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task Version_prints_a_version_and_exits_zero()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "--version" }, output, error);
+            int exit = await RunAsync(new[] { "--version" }, output, error);
 
             Assert.Equal(SeoCli.Passed, exit);
             Assert.Matches(@"^\d+\.\d+\.\d+", output.ToString().Trim());
@@ -236,7 +271,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task A_missing_target_is_a_usage_error()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(Array.Empty<string>(), output, error);
+            int exit = await RunAsync(Array.Empty<string>(), output, error);
 
             Assert.Equal(SeoCli.UsageError, exit);
             Assert.Contains("A directory or URL is required.", error.ToString());
@@ -259,7 +294,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
                 File.WriteAllText(Path.Combine(root, "public", "openai.json"), "{\"products\":[]}");
 
                 (StringWriter output, StringWriter error) = Writers();
-                int exit = await SeoCli.RunAsync(new[] { root }, output, error);
+                int exit = await RunAsync(new[] { root }, output, error);
 
                 Assert.Equal(SeoCli.Passed, exit);
                 Assert.Contains("SEO code audit " + root, output.ToString());
@@ -283,7 +318,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task An_unknown_option_is_a_usage_error()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--wat" }, output, error);
+            int exit = await RunAsync(new[] { "https://example.com/", "--wat" }, output, error);
 
             Assert.Equal(SeoCli.UsageError, exit);
             Assert.Contains("Unknown option: --wat", error.ToString());
@@ -293,7 +328,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task An_invalid_fail_under_is_a_usage_error()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--fail-under", "101" }, output, error);
+            int exit = await RunAsync(new[] { "https://example.com/", "--fail-under", "101" }, output, error);
 
             Assert.Equal(SeoCli.UsageError, exit);
             Assert.Contains("--fail-under needs a score from 0 to 100.", error.ToString());
@@ -303,7 +338,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task An_invalid_timeout_is_a_usage_error()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "https://example.com/", "--timeout", "zero" }, output, error);
+            int exit = await RunAsync(new[] { "https://example.com/", "--timeout", "zero" }, output, error);
 
             Assert.Equal(SeoCli.UsageError, exit);
             Assert.Contains("--timeout needs a number of seconds", error.ToString());
@@ -313,7 +348,7 @@ namespace AnointedAutomation.SEO.Cli.Tests
         public async Task A_missing_directory_is_a_usage_error()
         {
             (StringWriter output, StringWriter error) = Writers();
-            int exit = await SeoCli.RunAsync(new[] { "/pricing" }, output, error, Client(CompleteSite));
+            int exit = await RunAsync(new[] { "/pricing" }, output, error, Client(CompleteSite));
 
             Assert.Equal(SeoCli.UsageError, exit);
             Assert.Contains("The directory does not exist: /pricing", error.ToString());

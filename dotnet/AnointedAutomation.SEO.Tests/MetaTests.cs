@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
@@ -24,7 +25,7 @@ namespace AnointedAutomation.SEO.Tests
         {
             SeoReport report = new MetaChecker().Check(Document("<meta name=\"description\" content=\"A description long enough to pass the minimum length check in this test case.\" />"));
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.title.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.title.missing", StringComparison.Ordinal));
             Assert.False(report.Passed);
             Assert.Equal(1, report.ErrorCount);
         }
@@ -35,7 +36,7 @@ namespace AnointedAutomation.SEO.Tests
             string title = new string('a', 80);
             SeoReport report = new MetaChecker().Check(Document("<title>" + title + "</title>"));
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.title.long");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.title.long", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -43,7 +44,7 @@ namespace AnointedAutomation.SEO.Tests
         {
             SeoReport report = new MetaChecker().Check(Document("<title>Hi</title>"));
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.title.short");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.title.short", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -54,7 +55,7 @@ namespace AnointedAutomation.SEO.Tests
                 + "<link rel=\"canonical\" href=\"https://example.com/b\" />";
             SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/a");
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.canonical.conflict");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.canonical.conflict", StringComparison.Ordinal));
             Assert.False(report.Passed);
         }
 
@@ -65,7 +66,7 @@ namespace AnointedAutomation.SEO.Tests
                 + "<link rel=\"canonical\" href=\"/a\" />";
             SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/a");
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.canonical.relative");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.canonical.relative", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -73,7 +74,7 @@ namespace AnointedAutomation.SEO.Tests
         {
             SeoReport report = new MetaChecker().Check(Document("<title>A page title that is long enough</title>"));
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.canonical.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.canonical.missing", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -83,7 +84,7 @@ namespace AnointedAutomation.SEO.Tests
                 + "<meta property=\"og:title\" content=\"Only the title\" />";
             SeoReport report = new MetaChecker().Check(Document(head));
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.og.incomplete");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.og.incomplete", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -93,8 +94,8 @@ namespace AnointedAutomation.SEO.Tests
                 + "<meta name=\"robots\" content=\"noindex, nofollow\" />";
             SeoReport report = new MetaChecker().Check(Document(head));
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.robots.noindex");
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.robots.nofollow");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.robots.noindex", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.robots.nofollow", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -129,7 +130,7 @@ namespace AnointedAutomation.SEO.Tests
             int duplicates = 0;
             for (int i = 0; i < report.Findings.Count; i++)
             {
-                if (report.Findings[i].Code == "meta.title.duplicate")
+                if (string.Equals(report.Findings[i].Code, "meta.title.duplicate", StringComparison.Ordinal))
                 {
                     duplicates++;
                 }
@@ -155,7 +156,7 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = new MetaChecker().CheckPages(pages);
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.hreflang.not-reciprocal" && finding.Page == "https://example.com/en");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.hreflang.not-reciprocal", StringComparison.Ordinal) && string.Equals(finding.Page, "https://example.com/en", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -196,9 +197,9 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = await MetaChecker.CheckUrlAsync("https://example.com/missing", client);
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.http.status" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.xrobots.noindex");
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.xrobots.nofollow");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.http.status", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.xrobots.noindex", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.xrobots.nofollow", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -214,9 +215,9 @@ namespace AnointedAutomation.SEO.Tests
             SeoReport report = new MetaChecker().CheckPages(pages);
             SeoReport shortReport = new MetaChecker().Check(Document("<title>A page title that is long enough</title><meta name=\"description\" content=\"Too short.\" />"), "https://example.com/one");
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.description.duplicate");
-            Assert.Contains(shortReport.Findings, finding => finding.Code == "meta.description.short");
-            Assert.Contains(shortReport.Findings, finding => finding.Code == "meta.twitter.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.description.duplicate", StringComparison.Ordinal));
+            Assert.Contains(shortReport.Findings, finding => string.Equals(finding.Code, "meta.description.short", StringComparison.Ordinal));
+            Assert.Contains(shortReport.Findings, finding => string.Equals(finding.Code, "meta.twitter.missing", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -226,7 +227,7 @@ namespace AnointedAutomation.SEO.Tests
                 + "<link rel=\"alternate\" hreflang=\"english\" href=\"https://example.com/en\" />";
             SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/en");
 
-            Assert.Contains(report.Findings, finding => finding.Code == "meta.hreflang.invalid");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.hreflang.invalid", StringComparison.Ordinal));
         }
 
         private sealed class UrlHandler : HttpMessageHandler

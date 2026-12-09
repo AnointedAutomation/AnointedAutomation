@@ -75,7 +75,7 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public void ServesMarkdownForAccept()
         {
-            MarkdownRequest request = new MarkdownRequest("GET", "/pricing", "text/markdown", path => path == "/pricing" ? Page : null);
+            MarkdownRequest request = new MarkdownRequest("GET", "/pricing", "text/markdown", path => string.Equals(path, "/pricing", StringComparison.Ordinal) ? Page : null);
 
             MarkdownResponse response = MarkdownNegotiation.Handle(request);
 

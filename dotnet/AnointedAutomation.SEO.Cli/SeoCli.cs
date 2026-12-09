@@ -1,8 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Threading;
@@ -78,6 +80,10 @@ namespace AnointedAutomation.SEO.Cli
         /// <param name="output">Standard output.</param>
         /// <param name="error">Standard error.</param>
         /// <param name="handler">The handler for the URL audit; it must not follow redirects itself. Null uses the audit's default.</param>
+        /// <param name="resolveHost">
+        /// Resolves host names for the audit's host guard (see <see cref="SeoAuditOptions.ResolveHost"/>). Null uses the
+        /// system resolver; tests pass a stub so they need no DNS.
+        /// </param>
         /// <param name="cancellationToken">Cancels the run.</param>
         /// <returns>The process exit code: 0 passed, 1 failed, 2 invalid arguments.</returns>
         internal static async Task<int> RunAsync(
@@ -85,6 +91,7 @@ namespace AnointedAutomation.SEO.Cli
             TextWriter output,
             TextWriter error,
             HttpMessageHandler? handler = null,
+            Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost = null,
             CancellationToken cancellationToken = default)
         {
             if (args == null)
@@ -151,7 +158,17 @@ namespace AnointedAutomation.SEO.Cli
                     }
                     return repositoryPassed ? Passed : Failed;
                 }
-                catch (Exception exception) when (exception is ArgumentException || exception is IOException || exception is UnauthorizedAccessException)
+                catch (ArgumentException exception)
+                {
+                    error.WriteLine(exception.Message);
+                    return UsageError;
+                }
+                catch (IOException exception)
+                {
+                    error.WriteLine(exception.Message);
+                    return UsageError;
+                }
+                catch (UnauthorizedAccessException exception)
                 {
                     error.WriteLine(exception.Message);
                     return UsageError;
@@ -178,6 +195,7 @@ namespace AnointedAutomation.SEO.Cli
                             CheckMarkdown = options.CheckMarkdown,
                             AllowPrivateHosts = options.AllowPrivateHosts,
                             Handler = handler,
+                            ResolveHost = resolveHost,
                         },
                         timeout.Token).ConfigureAwait(false);
 

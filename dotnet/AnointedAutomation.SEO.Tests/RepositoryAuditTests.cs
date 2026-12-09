@@ -45,17 +45,17 @@ namespace AnointedAutomation.SEO.Tests
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
 
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/" && endpoint.Kind == "page" && endpoint.Framework == "html");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/pricing" && endpoint.Framework == "next-app");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/blog/:slug" && endpoint.Kind == "page");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/api/health" && endpoint.Kind == "api");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/about" && endpoint.Framework == "next-pages");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/api/contact" && endpoint.Kind == "api");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/team" && endpoint.Framework == "nuxt");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/docs" && endpoint.Framework == "sveltekit");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/guides/:slug" && endpoint.Framework == "astro");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/checkout" && endpoint.Framework == "router-config");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/faq" && endpoint.Framework == "router-config");
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "html", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/pricing", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-app", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/blog/:slug", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "page", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/health", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/about", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "next-pages", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/api/contact", StringComparison.Ordinal) && string.Equals(endpoint.Kind, "api", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/team", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "nuxt", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/docs", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "sveltekit", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/guides/:slug", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "astro", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/checkout", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/faq", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
 
             SeoFinding missing = Assert.Single(result.Report.Findings);
             Assert.Equal("sitemap.route.missing", missing.Code);
@@ -83,16 +83,16 @@ namespace AnointedAutomation.SEO.Tests
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
 
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/" && endpoint.Framework == "vite");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/about" && endpoint.Framework == "vite");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/contact.html" && endpoint.Framework == "vite");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/docs" && endpoint.Framework == "vite");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/dashboard" && endpoint.Framework == "router-config");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/settings" && endpoint.Framework == "router-config");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/posts/:postId" && endpoint.Framework == "router-config");
-            Assert.DoesNotContain(result.Endpoints, endpoint => endpoint.Path == "/not-a-route");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/account" && endpoint.Framework == "remix");
-            Assert.Contains(result.Endpoints, endpoint => endpoint.Path == "/help/:topic" && endpoint.Framework == "remix");
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/about", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/contact.html", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/docs", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "vite", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/dashboard", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/settings", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/posts/:postId", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "router-config", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/not-a-route", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/account", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "remix", StringComparison.Ordinal));
+            Assert.Contains(result.Endpoints, endpoint => string.Equals(endpoint.Path, "/help/:topic", StringComparison.Ordinal) && string.Equals(endpoint.Framework, "remix", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -108,8 +108,8 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(repo.Root, document.RootElement.GetProperty("root").GetString());
             Assert.Equal(1, document.RootElement.GetProperty("endpoints").GetArrayLength());
             Assert.Equal("/", document.RootElement.GetProperty("endpoints")[0].GetProperty("path").GetString());
-            Assert.Contains(document.RootElement.GetProperty("resources").EnumerateArray(), resource => resource.GetProperty("path").GetString() == "/robots.txt" && resource.GetProperty("found").GetBoolean());
-            Assert.Contains(document.RootElement.GetProperty("findings").EnumerateArray(), finding => finding.GetProperty("code").GetString() == "repository.sitemap.missing");
+            Assert.Contains(document.RootElement.GetProperty("resources").EnumerateArray(), resource => string.Equals(resource.GetProperty("path").GetString(), "/robots.txt", StringComparison.Ordinal) && resource.GetProperty("found").GetBoolean());
+            Assert.Contains(document.RootElement.GetProperty("findings").EnumerateArray(), finding => string.Equals(finding.GetProperty("code").GetString(), "repository.sitemap.missing", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -120,11 +120,11 @@ namespace AnointedAutomation.SEO.Tests
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
 
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "repository.robots.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "repository.sitemap.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "repository.llms.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "repository.llms-json.missing");
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "repository.feed.missing");
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "repository.robots.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "repository.sitemap.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "repository.llms.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "repository.llms-json.missing", StringComparison.Ordinal));
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "repository.feed.missing", StringComparison.Ordinal));
             Assert.True(result.Report.Passed);
         }
 
@@ -136,7 +136,7 @@ namespace AnointedAutomation.SEO.Tests
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
 
-            Assert.DoesNotContain(result.Report.Findings, finding => finding.Code == "jsonld.block.invalid");
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.block.invalid", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -148,8 +148,8 @@ namespace AnointedAutomation.SEO.Tests
 
             RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
 
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "sitemap.invalid" && finding.Severity == SeoSeverity.Error);
-            Assert.Contains(result.Report.Findings, finding => finding.Code == "jsonld.block.invalid" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "jsonld.block.invalid", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
             Assert.False(result.Report.Passed);
         }
 
@@ -160,9 +160,93 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Throws<ArgumentException>(() => RepositoryAudit.Check(" "));
         }
 
+        [Fact]
+        public void A_missing_file_is_reported_as_unreadable_with_the_error()
+        {
+            using TempRepo repo = new TempRepo();
+            SeoReport report = new SeoReport();
+
+            bool read = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "gone.txt"), "/gone.txt", 100, report, out string? text);
+
+            Assert.False(read);
+            Assert.Null(text);
+            SeoFinding finding = Assert.Single(report.Findings);
+            Assert.Equal("repository.file.unreadable", finding.Code);
+            Assert.Equal(SeoSeverity.Warning, finding.Severity);
+            Assert.Equal("/gone.txt", finding.Page);
+            Assert.Contains("gone.txt", finding.Message, StringComparison.Ordinal);
+            Assert.True(finding.Message.Length > "The audit could not read /gone.txt: ".Length);
+        }
+
+        [Fact]
+        public void A_directory_in_place_of_a_file_is_reported_as_unreadable()
+        {
+            using TempRepo repo = new TempRepo();
+            Directory.CreateDirectory(Path.Combine(repo.Root, "robots.txt"));
+            SeoReport report = new SeoReport();
+
+            bool read = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "robots.txt"), "/robots.txt", 100, report, out string? text);
+
+            Assert.False(read);
+            Assert.Null(text);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "repository.file.unreadable", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void A_file_exactly_at_the_cap_is_read_and_one_byte_over_is_not()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("llms.txt", "0123456789");
+            SeoReport report = new SeoReport();
+
+            bool atCap = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "llms.txt"), "/llms.txt", 10, report, out string? whole);
+            bool overCap = RepositoryAudit.TryReadFile(Path.Combine(repo.Root, "llms.txt"), "/llms.txt", 9, report, out string? cut);
+
+            Assert.True(atCap);
+            Assert.Equal("0123456789", whole);
+            Assert.False(overCap);
+            Assert.Null(cut);
+            SeoFinding finding = Assert.Single(report.Findings);
+            Assert.Equal("audit.file.over_cap", finding.Code);
+            Assert.Equal(SeoSeverity.Warning, finding.Severity);
+        }
+
+        [Fact]
+        public void A_sitemap_over_the_protocol_cap_is_warned_not_invalid()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("public/index.html", PageFor("/"));
+            string sitemap = Path.Combine(repo.Root, "public", "sitemap.xml");
+            using (FileStream stream = new FileStream(sitemap, FileMode.Create, FileAccess.Write))
+            {
+                stream.SetLength(AnointedAutomation.SEO.Sitemaps.SitemapBuilder.ProtocolMaxBytes + 1L);
+            }
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
+                && finding.Severity == SeoSeverity.Warning
+                && string.Equals(finding.Page, "/sitemap.xml", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.invalid", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "sitemap.route.missing", StringComparison.Ordinal));
+        }
+
+        [Fact]
+        public void An_html_page_over_the_file_cap_is_warned_and_skipped()
+        {
+            using TempRepo repo = new TempRepo();
+            repo.Write("public/index.html", "<html><head></head><body>" + new string('x', 4000001) + "</body></html>");
+
+            RepositoryAuditResult result = RepositoryAudit.Check(repo.Root);
+
+            Assert.Contains(result.Report.Findings, finding => string.Equals(finding.Code, "audit.file.over_cap", StringComparison.Ordinal)
+                && string.Equals(finding.Page, "public/index.html", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Report.Findings, finding => string.Equals(finding.Code, "meta.title.missing", StringComparison.Ordinal));
+        }
+
         private static string PageFor(string path)
         {
-            return Page.Replace("https://example.com/", "https://example.com" + (path == "/" ? "/" : path), StringComparison.Ordinal);
+            return Page.Replace("https://example.com/", "https://example.com" + (string.Equals(path, "/", StringComparison.Ordinal) ? "/" : path), StringComparison.Ordinal);
         }
 
         private sealed class TempRepo : IDisposable
@@ -178,22 +262,15 @@ namespace AnointedAutomation.SEO.Tests
             internal void Write(string relative, string content)
             {
                 string path = Path.Combine(Root, relative.Replace('/', Path.DirectorySeparatorChar));
-                Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                string? directory = Path.GetDirectoryName(path);
+                Assert.NotNull(directory);
+                Directory.CreateDirectory(directory);
                 File.WriteAllText(path, content);
             }
 
             public void Dispose()
             {
-                try
-                {
-                    Directory.Delete(Root, true);
-                }
-                catch (IOException)
-                {
-                }
-                catch (UnauthorizedAccessException)
-                {
-                }
+                Directory.Delete(Root, true);
             }
         }
     }

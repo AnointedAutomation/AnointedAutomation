@@ -53,7 +53,7 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = LlmsValidator.Validate(model);
 
-            Assert.Contains(report.Findings, finding => finding.Code == "llms.link.url");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "llms.link.url", StringComparison.Ordinal));
             Assert.False(report.Passed);
         }
 
@@ -62,8 +62,8 @@ namespace AnointedAutomation.SEO.Tests
         {
             SeoReport report = LlmsValidator.Validate(new LlmsSiteModel("Site"));
 
-            Assert.Contains(report.Findings, finding => finding.Code == "llms.summary.missing" && finding.Severity == SeoSeverity.Info);
-            Assert.Contains(report.Findings, finding => finding.Code == "llms.sections.empty");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "llms.summary.missing", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Info);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "llms.sections.empty", StringComparison.Ordinal));
         }
 
         [Fact]

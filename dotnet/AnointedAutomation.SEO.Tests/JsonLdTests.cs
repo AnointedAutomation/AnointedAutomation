@@ -85,10 +85,10 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport bare = new JsonLdProduct("Widget", new[] { new JsonLdOffer("9.99", "USD") }).Validate();
             Assert.True(bare.Passed);
-            Assert.Contains(bare.Findings, finding => finding.Code == "jsonld.product.image.missing");
-            Assert.Contains(bare.Findings, finding => finding.Code == "jsonld.product.description.missing");
-            Assert.Contains(bare.Findings, finding => finding.Code == "jsonld.product.brand.missing");
-            Assert.Contains(bare.Findings, finding => finding.Code == "jsonld.product.identifier.missing");
+            Assert.Contains(bare.Findings, finding => string.Equals(finding.Code, "jsonld.product.image.missing", StringComparison.Ordinal));
+            Assert.Contains(bare.Findings, finding => string.Equals(finding.Code, "jsonld.product.description.missing", StringComparison.Ordinal));
+            Assert.Contains(bare.Findings, finding => string.Equals(finding.Code, "jsonld.product.brand.missing", StringComparison.Ordinal));
+            Assert.Contains(bare.Findings, finding => string.Equals(finding.Code, "jsonld.product.identifier.missing", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -98,8 +98,8 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Throws<ArgumentException>(() => new JsonLdOffer("9.99", " "));
 
             SeoReport report = new JsonLdOffer("-1", "usd").Validate();
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.offer.price.invalid");
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.offer.currency.invalid");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.offer.price.invalid", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.offer.currency.invalid", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -125,7 +125,7 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Throws<ArgumentOutOfRangeException>(() => new JsonLdAggregateRating(4.5, 2, 1, 5));
 
             SeoReport report = new JsonLdAggregateRating(9, 3, 5, 1).Validate();
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.rating.value.outOfRange");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.rating.value.outOfRange", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -143,33 +143,33 @@ namespace AnointedAutomation.SEO.Tests
             Assert.True(action.Validate().Passed);
 
             SeoReport broken = new JsonLdSearchAction("https://example.com/search").Validate();
-            Assert.Contains(broken.Findings, finding => finding.Code == "jsonld.searchAction.template.invalid");
+            Assert.Contains(broken.Findings, finding => string.Equals(finding.Code, "jsonld.searchAction.template.invalid", StringComparison.Ordinal));
         }
 
         [Fact]
         public void OrganizationWarnsWithoutALogo()
         {
             SeoReport report = new JsonLdOrganization("Anointed", "https://example.com").Validate();
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.organization.logo.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.organization.logo.missing", StringComparison.Ordinal));
 
             SeoReport withLogo = new JsonLdOrganization("Anointed", "https://example.com")
             {
                 Logo = "https://example.com/logo.png"
             }.Validate();
-            Assert.DoesNotContain(withLogo.Findings, finding => finding.Code == "jsonld.organization.logo.missing");
+            Assert.DoesNotContain(withLogo.Findings, finding => string.Equals(finding.Code, "jsonld.organization.logo.missing", StringComparison.Ordinal));
         }
 
         [Fact]
         public void WebSiteWarnsWithoutASearchAction()
         {
             SeoReport report = new JsonLdWebSite("Anointed", "https://example.com").Validate();
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.webSite.searchAction.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.webSite.searchAction.missing", StringComparison.Ordinal));
 
             SeoReport withAction = new JsonLdWebSite("Anointed", "https://example.com")
             {
                 SearchAction = new JsonLdSearchAction("https://example.com/search?q={search_term_string}")
             }.Validate();
-            Assert.DoesNotContain(withAction.Findings, finding => finding.Code == "jsonld.webSite.searchAction.missing");
+            Assert.DoesNotContain(withAction.Findings, finding => string.Equals(finding.Code, "jsonld.webSite.searchAction.missing", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -201,7 +201,7 @@ namespace AnointedAutomation.SEO.Tests
                 new JsonLdBreadcrumbItem("Page")
             }).Validate();
 
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.breadcrumb.item.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.breadcrumb.item.missing", StringComparison.Ordinal));
             Assert.False(report.Passed);
         }
 
@@ -214,7 +214,7 @@ namespace AnointedAutomation.SEO.Tests
                 new JsonLdQuestion("is it FREE?", "Yes.")
             }).Validate();
 
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.faq.duplicate");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.faq.duplicate", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -230,8 +230,8 @@ namespace AnointedAutomation.SEO.Tests
                 "https://example.com/article.png");
 
             SeoReport report = article.Validate();
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.article.headline.tooLong");
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.article.publisher.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.article.headline.tooLong", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.article.publisher.missing", StringComparison.Ordinal));
             Assert.Contains("2026-01-02T00:00:00", article.ToJson());
         }
 
@@ -264,7 +264,7 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Throws<ArgumentNullException>(() => new JsonLdLocalBusiness("Shop", null!));
 
             SeoReport report = new JsonLdLocalBusiness("Shop", new JsonLdPostalAddress("1 Main St", "Town", "12345", "US")).Validate();
-            Assert.Contains(report.Findings, finding => finding.Code == "jsonld.localBusiness.telephone.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "jsonld.localBusiness.telephone.missing", StringComparison.Ordinal));
             Assert.True(report.Passed);
         }
 

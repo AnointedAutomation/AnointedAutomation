@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Google image sitemap extension schema (sitemap-image 1.1), from
+  https://www.google.com/schemas/sitemap-image/1.1/sitemap-image.xsd. The test sandbox had no internet access, so this
+  copy was written from the published schema; the element names, order and types follow it.
+-->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://www.google.com/schemas/sitemap-image/1.1"
+            xmlns="http://www.google.com/schemas/sitemap-image/1.1"
+            elementFormDefault="qualified">
+  <xsd:annotation>
+    <xsd:documentation>
+      XML Schema for the Image Sitemap extension. This schema defines the Image Sitemap-specific elements only;
+      the core Sitemap elements are defined separately.
+    </xsd:documentation>
+  </xsd:annotation>
+
+  <xsd:element name="image">
+    <xsd:annotation>
+      <xsd:documentation>Encloses all information about a single image. Each URL can include up to 1,000 image tags.</xsd:documentation>
+    </xsd:annotation>
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="loc" type="xsd:anyURI"/>
+        <xsd:element name="caption" type="xsd:string" minOccurs="0"/>
+        <xsd:element name="geo_location" type="xsd:string" minOccurs="0"/>
+        <xsd:element name="title" type="xsd:string" minOccurs="0"/>
+        <xsd:element name="license" type="xsd:anyURI" minOccurs="0"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

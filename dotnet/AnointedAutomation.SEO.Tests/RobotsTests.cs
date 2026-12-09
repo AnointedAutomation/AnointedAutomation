@@ -37,7 +37,7 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = policy.Validate();
 
-            Assert.Contains(report.Findings, finding => finding.Code == "robots.group.no-rules");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "robots.group.no-rules", StringComparison.Ordinal));
             Assert.False(report.Passed);
         }
 
@@ -55,7 +55,7 @@ namespace AnointedAutomation.SEO.Tests
 
             SeoReport report = policy.Validate();
 
-            Assert.Contains(report.Findings, finding => finding.Code == "robots.sitemap.relative" && finding.Severity == SeoSeverity.Error);
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "robots.sitemap.relative", StringComparison.Ordinal) && finding.Severity == SeoSeverity.Error);
         }
 
         [Fact]
@@ -117,9 +117,9 @@ namespace AnointedAutomation.SEO.Tests
         {
             SeoReport report = new RobotsPolicy().Validate();
 
-            Assert.Contains(report.Findings, finding => finding.Code == "robots.policy.empty");
-            Assert.Contains(report.Findings, finding => finding.Code == "robots.sitemap.missing");
-            Assert.Contains(report.Findings, finding => finding.Code == "robots.content-signal.missing");
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "robots.policy.empty", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "robots.sitemap.missing", StringComparison.Ordinal));
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "robots.content-signal.missing", StringComparison.Ordinal));
             Assert.True(report.Passed);
         }
 
@@ -140,7 +140,7 @@ namespace AnointedAutomation.SEO.Tests
                 .StartGroup("*").Allow("/").CrawlDelay(500)
                 .Build();
 
-            Assert.Contains(policy.Validate().Findings, finding => finding.Code == "robots.crawl-delay.long");
+            Assert.Contains(policy.Validate().Findings, finding => string.Equals(finding.Code, "robots.crawl-delay.long", StringComparison.Ordinal));
         }
 
         [Fact]
@@ -155,8 +155,12 @@ namespace AnointedAutomation.SEO.Tests
         [Fact]
         public void CatalogFindsAUserAgentFragments()
         {
-            Assert.Equal("GPTBot", CrawlerBots.Find("Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com)")!.Name);
-            Assert.Equal(CrawlerCategory.UserFetcher, CrawlerBots.Find("ChatGPT-User/1.0")!.Category);
+            CrawlerBot? gptBot = CrawlerBots.Find("Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com)");
+            CrawlerBot? userFetcher = CrawlerBots.Find("ChatGPT-User/1.0");
+            Assert.NotNull(gptBot);
+            Assert.NotNull(userFetcher);
+            Assert.Equal("GPTBot", gptBot.Name);
+            Assert.Equal(CrawlerCategory.UserFetcher, userFetcher.Category);
             Assert.Null(CrawlerBots.Find("Mozilla/5.0 (compatible; Googlebot/2.1)"));
             Assert.Null(CrawlerBots.Find(null));
         }

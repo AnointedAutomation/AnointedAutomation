@@ -2,6 +2,7 @@
 
 import { readFileSync, statSync } from "node:fs";
 import { auditSite } from "./audit.js";
+import { createGuardedFetch, resolveWithDns } from "./host-guard.js";
 import { auditRepository } from "./repository.js";
 
 /** Exit codes of the anointed-seo command. */
@@ -96,13 +97,12 @@ export function parseCliArgs(argv) {
  * Runs the command, writing the report to stdout and problems to stderr.
  *
  * @param {string[]} argv Arguments after the executable name.
- * @param {{stdout?: {write: Function}, stderr?: {write: Function}, fetch?: typeof fetch}} [io]
+ * @param {{stdout?: {write: Function}, stderr?: {write: Function}, fetch?: typeof fetch, resolveHost?: (host: string) => Promise<string[]|null>}} [io]
  * @returns {Promise<number>} The process exit code.
  */
 export async function runSeoCli(argv, io = {}) {
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
-  const fetchImpl = io.fetch ?? globalThis.fetch;
 
   let options;
   try {
@@ -144,12 +144,17 @@ export async function runSeoCli(argv, io = {}) {
     stderr.write(`The directory does not exist: ${options.target}.\n\n${CLI_USAGE}`);
     return CLI_EXIT.Usage;
   } else {
+    const resolveHost = io.resolveHost ?? resolveWithDns;
+    // Without an injected fetch the audit connects through the guarded resolver, so a host cannot rebind to a
+    // private address between the check and the connection.
+    const fetchImpl = io.fetch ?? (await createGuardedFetch(resolveHost, options.allowPrivateHosts));
     const timedFetch = (url, init = {}) => fetchImpl(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
     try {
       result = await auditSite(options.target, {
         fetch: timedFetch,
         checkMarkdown: options.checkMarkdown,
         allowPrivateHosts: options.allowPrivateHosts,
+        resolveHost,
       });
     } catch (error) {
       if (error instanceof TypeError) {
@@ -195,10 +200,6 @@ function parseTimeout(value) {
 }
 
 function readVersion() {
-  try {
-    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-    return manifest.version ?? "1.0.0";
-  } catch {
-    return "1.0.0";
-  }
+  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  return manifest.version;
 }

@@ -94,7 +94,7 @@ namespace AnointedAutomation.SEO.IndexNow
             {
                 throw new ArgumentException("The key location must be an absolute http or https URL.", nameof(KeyLocation));
             }
-            if (!string.IsNullOrWhiteSpace(Host) && Host!.IndexOf('/') >= 0)
+            if (!string.IsNullOrWhiteSpace(Host) && Host.IndexOf('/') >= 0)
             {
                 throw new ArgumentException("The host is a bare host name, without a scheme or path.", nameof(Host));
             }
@@ -107,14 +107,14 @@ namespace AnointedAutomation.SEO.IndexNow
         /// <summary>The endpoint to submit to (the default when unset).</summary>
         public string ResolveEndpoint()
         {
-            return string.IsNullOrWhiteSpace(Endpoint) ? DefaultEndpoint : Endpoint!;
+            return string.IsNullOrWhiteSpace(Endpoint) ? DefaultEndpoint : Endpoint;
         }
 
         private static bool IsHttpUrl(string? value)
         {
             return !string.IsNullOrWhiteSpace(value)
                 && Uri.TryCreate(value, UriKind.Absolute, out Uri? uri)
-                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
+                && (string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal) || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal));
         }
     }
 
