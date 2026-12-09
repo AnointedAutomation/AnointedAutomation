@@ -1,0 +1,179 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Text;
+using System.Text.Json.Nodes;
+
+namespace AnointedAutomation.Cryptography.Tests
+{
+    /// <summary>
+    /// Generates the four own vector files from fixed inputs when the generator is enabled, so the committed files can
+    /// be reproduced byte for byte.
+    /// </summary>
+    internal static class OwnVectors
+    {
+        private static readonly byte[] SenderSeed = Fill(0x01, 32);
+        private static readonly byte[] RecipientASeed = Fill(0x11, 32);
+        private static readonly byte[] RecipientBSeed = Fill(0x12, 32);
+        private static readonly byte[] RecipientASignedPrekey = Fill(0x21, 32);
+        private static readonly byte[] RecipientAOneTimePrekey = Fill(0x22, 32);
+        private static readonly byte[] RecipientBSignedPrekey = Fill(0x31, 32);
+        private static readonly byte[] EphemeralPrivateKey = Fill(0x41, 32);
+        private static readonly byte[] ContentKey = Fill(0x51, 32);
+        private static readonly byte[] ContentNonce = Fill(0x61, 12);
+        private static readonly byte[] WrapNonceA = Fill(0x71, 12);
+        private static readonly byte[] WrapNonceB = Fill(0x72, 12);
+
+        internal static void WriteAll()
+        {
+            if (VectorGenerator.Enabled == false)
+            {
+                return;
+            }
+
+            WriteIdentity();
+            WriteBlob();
+            WriteRecovery();
+            WriteEnvelope();
+        }
+
+        internal static JsonObject EnvelopeDocument()
+        {
+            using IdentityKeys sender = IdentityKeys.FromSeed(SenderSeed);
+            using IdentityKeys recipientA = IdentityKeys.FromSeed(RecipientASeed);
+            using IdentityKeys recipientB = IdentityKeys.FromSeed(RecipientBSeed);
+            byte[] signedPrekeyAPublic = PublicKeyFromPrivate(RecipientASignedPrekey);
+            byte[] signedPrekeyBPublic = PublicKeyFromPrivate(RecipientBSignedPrekey);
+            byte[] oneTimeAPublic = PublicKeyFromPrivate(RecipientAOneTimePrekey);
+            byte[] signatureA = SignSignedPrekey(recipientA, 1, signedPrekeyAPublic);
+            byte[] signatureB = SignSignedPrekey(recipientB, 1, signedPrekeyBPublic);
+            RecipientDevice deviceA = new RecipientDevice("device-a", recipientA.PublicKey.ToArray(), 1, signedPrekeyAPublic, signatureA, 7, oneTimeAPublic);
+            RecipientDevice deviceB = new RecipientDevice("device-b", recipientB.PublicKey.ToArray(), 1, signedPrekeyBPublic, signatureB, null, null);
+            RecipientDevice[] devices = { deviceA, deviceB };
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", "sender-device");
+            EncryptRandomness randomness = new EncryptRandomness(EphemeralPrivateKey, ContentKey, ContentNonce, new byte[][] { WrapNonceA, WrapNonceB });
+            byte[] content = Encoding.UTF8.GetBytes("the quick brown fox");
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(content, senderIdentity, devices, "conversation-1", randomness);
+
+            JsonObject document = new JsonObject();
+            document["content"] = WireEncoding.ToHex(content);
+            document["senderSeed"] = WireEncoding.ToHex(SenderSeed);
+            document["senderUserId"] = "user-1";
+            document["senderDeviceId"] = "sender-device";
+            document["conversationId"] = "conversation-1";
+            document["ephemeralPrivateKey"] = WireEncoding.ToHex(EphemeralPrivateKey);
+            document["contentKey"] = WireEncoding.ToHex(ContentKey);
+            document["contentNonce"] = WireEncoding.ToHex(ContentNonce);
+            JsonArray wrapNonces = new JsonArray();
+            wrapNonces.Add(WireEncoding.ToHex(WrapNonceA));
+            wrapNonces.Add(WireEncoding.ToHex(WrapNonceB));
+            document["wrapNonces"] = wrapNonces;
+            JsonArray deviceArray = new JsonArray();
+            deviceArray.Add(DeviceJson("device-a", RecipientASeed, RecipientASignedPrekey, 1, RecipientAOneTimePrekey, 7));
+            deviceArray.Add(DeviceJson("device-b", RecipientBSeed, RecipientBSignedPrekey, 1, null, null));
+            document["devices"] = deviceArray;
+            document["envelope"] = WireEncoding.ToHex(envelope.Bytes);
+            return document;
+        }
+
+        internal static byte[] PublicKeyFromPrivate(byte[] privateKey)
+        {
+            byte[] publicKey = new byte[X25519.KeyLength];
+            X25519.PublicKeyFromPrivate(privateKey, publicKey);
+            return publicKey;
+        }
+
+        internal static byte[] SignSignedPrekey(IdentityKeys identity, uint id, byte[] prekeyPublic)
+        {
+            byte[] message = new byte[SignedPrekeyMessage.Length];
+            SignedPrekey.BuildSignedPrekeyMessage(id, prekeyPublic, message);
+            byte[] signature = new byte[Ed25519.SignatureLength];
+            identity.Sign(message, signature);
+            return signature;
+        }
+
+        private static void WriteIdentity()
+        {
+            byte[] seed = TestVectors.FromHex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60");
+            byte[] message = Encoding.UTF8.GetBytes("AnointedAutomation identity vector");
+            using IdentityKeys identity = IdentityKeys.FromSeed(seed);
+            byte[] signature = new byte[Ed25519.SignatureLength];
+            identity.Sign(message, signature);
+            JsonObject document = new JsonObject();
+            document["seed"] = WireEncoding.ToHex(seed);
+            document["message"] = WireEncoding.ToHex(message);
+            document["publicKey"] = WireEncoding.ToHex(identity.PublicKey.ToArray());
+            document["signature"] = WireEncoding.ToHex(signature);
+            VectorGenerator.Write("identity.json", document.ToJsonString());
+        }
+
+        private static void WriteBlob()
+        {
+            byte[] key = Fill(0x00, 32);
+            byte[] plaintext = TestVectors.FromHex("000102030405060708090a0b0c0d0e0f");
+            byte[] aad = Encoding.UTF8.GetBytes("blob-aad");
+            byte[] nonce = TestVectors.FromHex("000102030405060708090a0b");
+            byte[] sealedBlob = BlobCrypto.SealWithNonce(key, nonce, plaintext, aad);
+            JsonObject document = new JsonObject();
+            document["key"] = WireEncoding.ToHex(key);
+            document["plaintext"] = WireEncoding.ToHex(plaintext);
+            document["aad"] = WireEncoding.ToHex(aad);
+            document["nonce"] = WireEncoding.ToHex(nonce);
+            document["sealed"] = WireEncoding.ToHex(sealedBlob);
+            VectorGenerator.Write("blob.json", document.ToJsonString());
+        }
+
+        private static void WriteRecovery()
+        {
+            string password = "correct horse battery staple";
+            byte[] plaintext = TestVectors.FromHex("0102030405060708090a0b0c0d0e0f");
+            byte[] salt = TestVectors.FromHex("000102030405060708090a0b0c0d0e0f");
+            byte[] nonce = TestVectors.FromHex("101112131415161718191a1b");
+            byte[] sealedBackup = RecoveryBackup.SealWithSalt(password, salt, nonce, plaintext);
+            JsonObject document = new JsonObject();
+            document["password"] = password;
+            document["plaintext"] = WireEncoding.ToHex(plaintext);
+            document["salt"] = WireEncoding.ToHex(salt);
+            document["nonce"] = WireEncoding.ToHex(nonce);
+            document["sealed"] = WireEncoding.ToHex(sealedBackup);
+            VectorGenerator.Write("recovery-backup.json", document.ToJsonString());
+        }
+
+        private static void WriteEnvelope()
+        {
+            VectorGenerator.Write("envelope.json", EnvelopeDocument().ToJsonString());
+        }
+
+        private static JsonObject DeviceJson(string deviceId, byte[] identitySeed, byte[] signedPrekeyPrivateKey, uint signedPrekeyId, byte[]? oneTimePrekeyPrivateKey, uint? oneTimePrekeyId)
+        {
+            JsonObject device = new JsonObject();
+            device["deviceId"] = deviceId;
+            device["identitySeed"] = WireEncoding.ToHex(identitySeed);
+            device["signedPrekeyPrivateKey"] = WireEncoding.ToHex(signedPrekeyPrivateKey);
+            device["signedPrekeyId"] = (long)signedPrekeyId;
+            if (oneTimePrekeyPrivateKey != null)
+            {
+                device["oneTimePrekeyPrivateKey"] = WireEncoding.ToHex(oneTimePrekeyPrivateKey);
+            }
+
+            if (oneTimePrekeyId.HasValue)
+            {
+                device["oneTimePrekeyId"] = (long)oneTimePrekeyId.Value;
+            }
+
+            return device;
+        }
+
+        private static byte[] Fill(byte value, int length)
+        {
+            byte[] bytes = new byte[length];
+            for (int index = 0; index < length; index++)
+            {
+                bytes[index] = value;
+            }
+
+            return bytes;
+        }
+    }
+
+}
