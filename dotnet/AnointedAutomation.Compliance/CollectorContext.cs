@@ -259,7 +259,7 @@ namespace AnointedAutomation.Compliance
         /// True when the file exists under the root; false for a null or blank path, a missing file, or a path that
         /// resolves outside the root.
         /// </returns>
-        public bool FileExists(string relativePath)
+        public bool FileExists(string? relativePath)
         {
             return TryFindFile(relativePath, out _);
         }
@@ -277,7 +277,7 @@ namespace AnointedAutomation.Compliance
         /// True when the file exists under the root; false for a null or blank path, a missing file, or a path that
         /// resolves outside the root.
         /// </returns>
-        public bool TryFindFile(string relativePath, out string actualPath)
+        public bool TryFindFile(string? relativePath, out string actualPath)
         {
             actualPath = string.Empty;
             if (string.IsNullOrWhiteSpace(relativePath))

@@ -247,7 +247,7 @@ namespace AnointedAutomation.Compliance.Tests
         public void CollectorRunner_NullCollectorEntry_Throws()
         {
             CollectorContext context = new CollectorContext(Root);
-            List<IComplianceCollector> collectors = new List<IComplianceCollector> { new LicenseFilePresenceCollector(), null! };
+            List<IComplianceCollector> collectors = new List<IComplianceCollector> { new LicenseFilePresenceCollector(), NullArgument.Of<IComplianceCollector>() };
 
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
                 () => CollectorRunner.Run(ComplianceFramework.Soc2, "1.0.0", context, collectors));

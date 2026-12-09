@@ -208,7 +208,7 @@ namespace AnointedAutomation.Compliance.Tests
         {
             CollectorContext context = new CollectorContext(Root);
 
-            Assert.False(context.FileExists(NullArgument.Of<string>()));
+            Assert.False(context.FileExists(null));
             Assert.False(context.FileExists(""));
             Assert.False(context.FileExists("   "));
         }
@@ -475,7 +475,7 @@ namespace AnointedAutomation.Compliance.Tests
                 CollectorContext context = new CollectorContext(Root);
                 string actual;
 
-                Assert.False(context.TryFindFile(NullArgument.Of<string>(), out actual));
+                Assert.False(context.TryFindFile(null, out actual));
                 Assert.Equal(string.Empty, actual);
                 Assert.False(context.TryFindFile("   ", out actual));
                 Assert.Equal(string.Empty, actual);
