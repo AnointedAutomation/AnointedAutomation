@@ -413,7 +413,7 @@
         "nuget": [
           "Newtonsoft.Json 13.0.4"
         ],
-        "anointed": ["AnointedAutomation.Logging", "AnointedAutomation.Objects"]
+        "anointed": ["AnointedAutomation.Logging"]
       },
       "keyNamespaces": [
         "AnointedAutomation.Compliance"

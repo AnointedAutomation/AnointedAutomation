@@ -35,8 +35,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
-    <ProjectReference Include="..\AnointedAutomation.Objects\AnointedAutomation.Objects.csproj" />
   </ItemGroup>
 
 </Project>

@@ -13,7 +13,7 @@ dotnet add package AnointedAutomation.Compliance
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `Newtonsoft.Json` (through `AnointedAutomation.Objects`)
+- Dependencies: `Newtonsoft.Json` 13.0.4 (direct dependency)
 
 ## Quick start
 

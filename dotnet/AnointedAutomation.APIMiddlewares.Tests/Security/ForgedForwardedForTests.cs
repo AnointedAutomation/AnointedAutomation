@@ -8,6 +8,7 @@ using AnointedAutomation.APIMiddleware;
 using AnointedAutomation.APIMiddleware.Objects;
 using AnointedAutomation.APIMiddleware.Security;
 using AnointedAutomation.APIMiddleware.Utility;
+using AnointedAutomation.Optimization.Logging;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
@@ -208,6 +209,28 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             context.RequestServices = services.BuildServiceProvider();
 
             Assert.Equal("203.0.113.9", APIUtility.GetClientPublicIPAddress(context));
+        }
+
+        /// <summary>
+        /// A proxy entry this parser cannot read (a short IPv4 form, a typo) is skipped, so it is not trusted, and a
+        /// Warning names it so an operator can see why; a valid entry next to it is kept and logs nothing.
+        /// </summary>
+        [Fact]
+        public void UnparsableProxyEntryIsSkippedAndLogged()
+        {
+            System.Collections.Generic.List<IpNetwork> networks = new System.Collections.Generic.List<IpNetwork>();
+
+            using (LogStoreCapture capture = LogStoreCapture.Start())
+            {
+                ClientIpResolver.AddIfValid(networks, "10.1");
+                Assert.Empty(networks);
+                Assert.True(capture.Contains(MessageType.Warning, "'10.1'"));
+                Assert.Single(capture.OfLevel(MessageType.Warning));
+
+                ClientIpResolver.AddIfValid(networks, "198.51.100.0/24");
+                Assert.Single(networks);
+                Assert.Single(capture.OfLevel(MessageType.Warning));
+            }
         }
 
         /// <summary>

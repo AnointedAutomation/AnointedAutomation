@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Reflection;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
@@ -197,10 +198,11 @@ namespace AnointedAutomation.Compliance.Tests
         {
             CollectorContext context = new CollectorContext(NewTempRoot());
 
-            Assert.Equal("context", Assert.Throws<ArgumentNullException>(
-                () => GdprAuditor.Audit(null!, "1.0.0")).ParamName);
-            Assert.Equal("toolVersion", Assert.Throws<ArgumentNullException>(
-                () => GdprAuditor.Audit(context, null!)).ParamName);
+            // The nulls are deliberate: the test proves the non-nullable parameters reject them. The call goes through
+            // DynamicInvoke so no null literal reaches a non-nullable parameter.
+            Func<CollectorContext, string, ComplianceRun> audit = GdprAuditor.Audit;
+            Assert.Equal("context", AssertRejectsNull(audit, new object?[] { null, "1.0.0" }));
+            Assert.Equal("toolVersion", AssertRejectsNull(audit, new object?[] { context, null }));
             Assert.Equal("toolVersion", Assert.Throws<ArgumentOutOfRangeException>(
                 () => GdprAuditor.Audit(context, "  ")).ParamName);
         }
@@ -341,6 +343,13 @@ namespace AnointedAutomation.Compliance.Tests
             return root;
         }
 
+        private static string? AssertRejectsNull(Delegate method, object?[] arguments)
+        {
+            TargetInvocationException thrown = Assert.Throws<TargetInvocationException>(() => method.DynamicInvoke(arguments));
+            ArgumentNullException inner = Assert.IsType<ArgumentNullException>(thrown.InnerException);
+            return inner.ParamName;
+        }
+
         /// <summary>
         /// Writes a file under a throwaway root, creating its directory.
         /// </summary>
@@ -350,7 +359,9 @@ namespace AnointedAutomation.Compliance.Tests
         private static void Write(string root, string relativePath, string text)
         {
             string path = Path.Combine(root, relativePath);
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string? directory = Path.GetDirectoryName(path);
+            Assert.NotNull(directory);
+            Directory.CreateDirectory(directory);
             File.WriteAllText(path, text);
         }
     }
