@@ -5,9 +5,10 @@
 
 namespace AnointedAutomation.Concepts
 {
-    // Moral concepts that embody facets of God's character. Each is first-class code, not a string:
-    // it declares its own Scripture and which facets of God it upholds. Grouped here by kind for
-    // navigation; each remains its own concept with its own logic.
+    // Moral concepts that embody facets of God's character. Per the owner decision recorded in
+    // docs/decisions/2026-12-09-virtue-catalog.md, each stays a thin catalog-backed facade: VirtueCatalog owns its
+    // name and Scripture (and the Greek, Hebrew and category data), and the class keeps only which facets it upholds.
+    // Grouped here for navigation; callers can move to VirtueId through VirtueCatalog.Concept without losing behavior.
 
     /// <summary>Compassion: mercy and love to the afflicted. "Be merciful, even as your Father is merciful." (Luke 6:36)</summary>
     public sealed class Compassion : MoralConcept
