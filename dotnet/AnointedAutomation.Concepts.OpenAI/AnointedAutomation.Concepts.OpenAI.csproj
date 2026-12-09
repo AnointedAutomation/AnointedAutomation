@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+		<PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+		<Title>AnointedAutomation.Concepts.OpenAI</Title>
+		<Company>Anointed Automation Corporation - Alexander Fields</Company>
+		<Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+		<Description>Optional adapter for AnointedAutomation.Concepts: implements the ILanguageModel port with OpenAI through the official OpenAI .NET SDK, with structured JSON replies, typed errors and bounded retries.</Description>
+		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+		<Version>1.0.0</Version>
+		<PackageTags>concepts;reasoning;openai;gpt;llm;theology;christian</PackageTags>
+		<PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Concepts.OpenAI</PackageReleaseNotes>
+		<Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="/" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="AnointedAutomation.Concepts.OpenAI.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
+		<ProjectReference Include="..\AnointedAutomation.Concepts\AnointedAutomation.Concepts.csproj" />
+		<PackageReference Include="OpenAI" Version="2.15.0" />
+		<PackageReference Include="Microsoft.Extensions.Configuration.Binder" Version="11.0.1" />
+		<PackageReference Include="Microsoft.Extensions.Http" Version="11.0.1" />
+	</ItemGroup>
+
+</Project>
