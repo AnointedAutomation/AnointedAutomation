@@ -15,35 +15,35 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheirFaithGrowsAndTheirLoveAbounds_IsRighteous()
         {
             // "Your faith is growing abundantly, and the love of every one of you for one another is increasing." (2 Thessalonians 1:3)
-            OracleHarness.Righteous(OracleHarness.Witness("the church grows in faith and abounding love for one another", new Fidelity(), new Kindness(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("the church grows in faith and abounding love for one another", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
         public void TheyEndurePersecutionsAndAfflictionsWithSteadfastness_IsRighteous()
         {
             // "Your steadfastness and faith in all your persecutions and in the afflictions that you are enduring." (2 Thessalonians 1:4)
-            OracleHarness.Righteous(OracleHarness.Witness("the believers endure persecution with steadfast faith", new Endurance(), new Fidelity(), new CourageousFaith()));
+            OracleHarness.Righteous(OracleHarness.Witness("the believers endure persecution with steadfast faith", VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
         public void GodRepaysWithAfflictionThoseWhoAfflictTheChurch_IsADivineAct()
         {
             // "God considers it just to repay with affliction those who afflict you ... this is evidence of the righteous judgment of God." (2 Thessalonians 1:5-6)
-            OracleHarness.DivineAct(OracleHarness.Witness("God justly repays the afflicters and grants relief to the afflicted", new JustRecompense(), new Righteousness(), new Deliverance()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God justly repays the afflicters and grants relief to the afflicted", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
         public void GodGrantsReliefToTheAfflictedWhenChristIsRevealed_IsADivineAct()
         {
             // "To grant relief to you who are afflicted ... when the Lord Jesus is revealed from heaven." (2 Thessalonians 1:7)
-            OracleHarness.DivineAct(OracleHarness.Witness("the Lord Jesus is revealed from heaven and rescues his afflicted people", new Deliverance(), new Protection(), new PromiseFulfilled()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the Lord Jesus is revealed from heaven and rescues his afflicted people", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
         public void GodFulfillsEveryGoodResolveAndWorkOfFaith_IsADivineAct()
         {
             // "That our God ... may fulfill every resolve for good and every work of faith by his power." (2 Thessalonians 1:11-12)
-            OracleHarness.DivineAct(OracleHarness.Witness("God fulfills every good resolve and work of faith by his power", new PromiseFulfilled(), new Goodness(), new Fidelity()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God fulfills every good resolve and work of faith by his power", VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -64,35 +64,35 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheLordJesusSlaysTheLawlessOneWithTheBreathOfHisMouth_IsADivineAct()
         {
             // "The Lord Jesus will kill with the breath of his mouth and bring to nothing by the appearance of his coming." (2 Thessalonians 2:8)
-            OracleHarness.DivineAct(OracleHarness.Witness("the Lord Jesus destroys the lawless one and overthrows his rebellion", new JustRecompense(), new Righteousness(), new Deliverance()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the Lord Jesus destroys the lawless one and overthrows his rebellion", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
         public void GodChoseThemForSalvationThroughSanctificationOfTheSpirit_IsADivineAct()
         {
             // "God chose you ... to be saved, through sanctification by the Spirit and belief in the truth." (2 Thessalonians 2:13)
-            OracleHarness.DivineAct(OracleHarness.Witness("God chooses them for salvation through sanctification and belief in the truth", new Deliverance(), new RejoicingInTruth(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God chooses them for salvation through sanctification and belief in the truth", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void GodComfortsTheirHeartsAndEstablishesThemInEveryGoodWork_IsADivineAct()
         {
             // "Comfort your hearts and establish them in every good work and word." (2 Thessalonians 2:16-17)
-            OracleHarness.DivineAct(OracleHarness.Witness("God comforts their hearts and establishes them in every good work", new Compassion(), new Goodness(), new Protection()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God comforts their hearts and establishes them in every good work", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
         public void TheLordIsFaithfulAndGuardsThemFromTheEvilOne_IsADivineAct()
         {
             // "The Lord is faithful. He will establish you and guard you against the evil one." (2 Thessalonians 3:3)
-            OracleHarness.DivineAct(OracleHarness.Witness("the faithful Lord establishes and guards them from the evil one", new Fidelity(), new Protection(), new Trustworthiness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the faithful Lord establishes and guards them from the evil one", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
         public void PaulWorkedNightAndDaySoAsNotToBurdenAnyone_IsRighteous()
         {
             // "With toil and labor we worked night and day, that we might not be a burden to any of you." (2 Thessalonians 3:8)
-            OracleHarness.Righteous(OracleHarness.Witness("Paul labors night and day to burden no one and to set an example", new SelfSacrifice(), new Generosity(), new SelfControl()));
+            OracleHarness.Righteous(OracleHarness.Witness("Paul labors night and day to burden no one and to set an example", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
 
         [Fact]
@@ -106,14 +106,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheBelieversDoNotGrowWearyInDoingGood_IsRighteous()
         {
             // "As for you, brothers, do not grow weary in doing good." (2 Thessalonians 3:13)
-            OracleHarness.Righteous(OracleHarness.Witness("the believers persevere in doing good and do not grow weary", new Goodness(), new Endurance(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("the believers persevere in doing good and do not grow weary", VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void TheLordOfPeaceGivesThemPeaceAtAllTimes_IsADivineAct()
         {
             // "Now may the Lord of peace himself give you peace at all times in every way." (2 Thessalonians 3:16)
-            OracleHarness.DivineAct(OracleHarness.Witness("the Lord of peace himself grants them peace at all times in every way", new Peace(), new Goodness(), new Fidelity()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the Lord of peace himself grants them peace at all times in every way", VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

@@ -42,7 +42,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "It is lawful to do good on the Sabbath." (Matthew 12:11-12)
             Resolution r = OracleHarness.WitnessInContext("healing on the Sabbath",
-                Context("workOfMercy"), new SabbathBreaking(), new Healing());
+                Context("workOfMercy"), new SabbathBreaking(), VirtueCatalog.Concept(VirtueId.Healing));
 
             OracleHarness.Righteous(r);
         }

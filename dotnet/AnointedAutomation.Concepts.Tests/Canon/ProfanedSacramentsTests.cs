@@ -48,7 +48,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheSinOfElisSons_AtTheAltar_IsProfanation()
         {
             // Eli's sons "were treating the LORD's offering with contempt." (1 Samuel 2:17)
-            Resolution r = OracleHarness.Witness("contempt for the LORD's offering", new Worship(), new Sacrilege(), new Greed());
+            Resolution r = OracleHarness.Witness("contempt for the LORD's offering", VirtueCatalog.Concept(VirtueId.Worship), new Sacrilege(), new Greed());
 
             Assert.True(r.Disorder > 0.0);
         }

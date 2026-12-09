@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void DavidOrdersWholeheartedWorship_IsRighteous()
         {
             // David sets the worship of the LORD in order and gives wholeheartedly (1 Chronicles 16; 29).
-            OracleHarness.Righteous(OracleHarness.Witness("David orders the worship", new Worship(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("David orders the worship", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IfMyPeopleHumbleThemselves_IsRighteous()
         {
             // "If my people ... will humble themselves and pray ... I will forgive." (2 Chronicles 7:14)
-            OracleHarness.Righteous(OracleHarness.Witness("the people humble themselves", new Repentance(), new Humility()));
+            OracleHarness.Righteous(OracleHarness.Witness("the people humble themselves", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]

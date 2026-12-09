@@ -50,7 +50,7 @@ namespace AnointedAutomation.Concepts.Tests.Reasoning
         [Fact]
         public void ConceptRef_OfMoralConcept_UsesItsName()
         {
-            Compassion compassion = new Compassion();
+            MoralConcept compassion = VirtueCatalog.Concept(VirtueId.Compassion);
             ConceptRef reference = ConceptRef.Of(compassion);
 
             Assert.Equal(ConceptRef.MoralConceptKind, reference.Kind);

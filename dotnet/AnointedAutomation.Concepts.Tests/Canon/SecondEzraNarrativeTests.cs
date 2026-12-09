@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A grieving, humble servant turning his lament toward God.
             OracleHarness.Righteous(OracleHarness.Grounded("Ezra mourns over the ruin of Zion and pours out his trouble before the Most High",
                 Grounding.InGod(),
-                new Mourning(), new Humility(), new Trust(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -34,7 +34,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's creative ordering of the world and His just commandment to man.
             OracleHarness.DivineAct(OracleHarness.Grounded("God forms Adam, sets His commandment, and orders all creation",
                 Grounding.InGod(),
-                new CreationOrder(), new Righteousness(), new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -55,7 +55,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A messenger of God teaching truth and calling Ezra to humility before God's wisdom.
             OracleHarness.Righteous(OracleHarness.Grounded("the angel Uriel teaches Ezra that the ways of the Most High are unsearchable",
                 Grounding.InGod(),
-                new TeachingTruth(), new RejoicingInTruth(), new Humility(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's faithful promise of just judgment and the ordered consummation of the age.
             OracleHarness.DivineAct(OracleHarness.Grounded("God reveals the signs of the end and His coming righteous judgment of the world",
                 Grounding.InGod(),
-                new JustRecompense(), new Righteousness(), new PromiseFulfilled(), new CreationOrder(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The good ordering of creation declared by its Maker.
             OracleHarness.DivineAct(OracleHarness.Grounded("God recounts His ordering of the six days of creation",
                 Grounding.InGod(),
-                new CreationOrder(), new Goodness(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Compassionate intercession for a guilty people, resting on God's mercy.
             OracleHarness.Righteous(OracleHarness.Grounded("Ezra pleads for God's mercy upon sinful humanity",
                 Grounding.InGod(),
-                new Compassion(), new Humility(), new Trust(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's gracious deliverance and reward kept for those who keep His ways.
             OracleHarness.DivineAct(OracleHarness.Grounded("God promises paradise, rest, and joy prepared for the righteous",
                 Grounding.InGod(),
-                new Deliverance(), new JustRecompense(), new Goodness(), new PromiseFulfilled(), new Joy()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's healing, restoring vision: mourning Zion raised up and built anew.
             OracleHarness.DivineAct(OracleHarness.Grounded("the mourning woman is transfigured into the rebuilt city of Zion",
                 Grounding.InGod(),
-                new RestoringLife(), new Healing(), new Compassion(), new PromiseFulfilled(), new Joy()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -132,7 +132,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Anointed One delivers the righteous remnant and renders just recompense to the tyrant.
             OracleHarness.DivineAct(OracleHarness.Grounded("the Messiah-lion rebukes the eagle, ends its oppression, and delivers the righteous",
                 Grounding.InGod(),
-                new Deliverance(), new JustRecompense(), new Righteousness(), new DefendingTheWeak(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -144,7 +144,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's appointed Deliverer destroys the wicked who war against Him and protects His own.
             OracleHarness.DivineAct(OracleHarness.Grounded("the man from the sea destroys the hostile multitude and gathers a peaceable people",
                 Grounding.InGod(),
-                new Deliverance(), new JustRecompense(), new Protection(), new Righteousness(), new DefendingTheWeak()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
@@ -155,7 +155,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God restores His revealed truth to His people through His enabled servant.
             OracleHarness.DivineAct(OracleHarness.Grounded("God inspires Ezra to restore the lost scriptures, the Law and the secret books",
                 Grounding.InGod(),
-                new TeachingTruth(), new RestoringLife(), new CovenantFaithfulness(), new PromiseFulfilled(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
     }
 }

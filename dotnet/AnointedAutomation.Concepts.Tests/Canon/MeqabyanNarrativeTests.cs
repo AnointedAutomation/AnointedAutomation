@@ -56,8 +56,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Courageous covenant faithfulness and steadfast confession of the true God.
             OracleHarness.Righteous(OracleHarness.Grounded("The five sons of Meqabyan refuse idolatry and confess the living God",
                 Grounding.InGod(),
-                new CourageousFaith(), new CovenantFaithfulness(), new ObedienceToGod(),
-                new Fidelity(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -68,8 +68,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Faithful endurance unto death; self-sacrifice that keeps the covenant whole.
             OracleHarness.Righteous(OracleHarness.Grounded("The sons of Meqabyan endure martyrdom rather than deny God",
                 Grounding.InGod(),
-                new Endurance(), new SelfSacrifice(), new CourageousFaith(), new Fidelity(),
-                new ObedienceToGod(), new Purity()));
+                VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -80,8 +80,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Scripture's verdict is the just deliverance Heaven works for the oppressed righteous.
             OracleHarness.DivineAct(OracleHarness.Grounded("God avenges the martyrs and destroys the tyrant Meqabis",
                 Grounding.InGod(),
-                new JustRecompense(), new Deliverance(), new Protection(), new DefendingTheWeak(),
-                new Righteousness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak),
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -92,7 +92,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The ordered work of the Creator who upholds reality.
             OracleHarness.DivineAct(OracleHarness.Grounded("God the Creator establishes the heavens and the earth in order",
                 Grounding.InGod(),
-                new CreationOrder(), new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -103,8 +103,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Scripture's verdict is the life-restoring faithfulness of God to His own.
             OracleHarness.DivineAct(OracleHarness.Grounded("God promises to raise the righteous dead and restore them to life",
                 Grounding.InGod(),
-                new RestoringLife(), new PromiseFulfilled(), new Fidelity(), new Deliverance(),
-                new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Deliverance),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -115,7 +115,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A righteous call to repentance, humility, and trust in God's mercy.
             OracleHarness.Righteous(OracleHarness.Grounded("Meqabyan calls sinners to repent and humble themselves before the judgment",
                 Grounding.InGod(),
-                new Repentance(), new Humility(), new Trust(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -126,8 +126,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Scripture's verdict is the just, faithful recompense of the righteous Judge.
             OracleHarness.DivineAct(OracleHarness.Grounded("God rewards the righteous and judges the wicked at the last day",
                 Grounding.InGod(),
-                new JustRecompense(), new Righteousness(), new Deliverance(), new Fidelity(),
-                new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

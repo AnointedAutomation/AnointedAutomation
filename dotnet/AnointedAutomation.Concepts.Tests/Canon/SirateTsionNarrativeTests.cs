@@ -26,8 +26,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Christ ordering His Church: teaching, covenant, and the right ordering of creation.
             OracleHarness.DivineAct(OracleHarness.Grounded("Christ delivers to the apostles the Holy Order of Zion for His Church",
                 Grounding.InGod(),
-                new TeachingTruth(), new CreationOrder(), new CovenantFaithfulness(),
-                new ObedienceToGod(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -37,8 +37,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // feed the flock. (Sirate Tsion, on the ordination of the bishop)
             // Faithful obedience that shepherds and protects the people of God.
             OracleHarness.Righteous(OracleHarness.Witness("the apostles ordain bishops to shepherd and guard the flock",
-                new ObedienceToGod(), new Protection(), new CovenantFaithfulness(),
-                new TeachingTruth(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -48,8 +48,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and apt to teach. (Sirate Tsion, on the qualities of the bishop; cf. 1 Tim 3)
             // The ordering of a holy life: self-mastery, gentleness, welcome, and sound teaching.
             OracleHarness.Righteous(OracleHarness.Witness("the bishop is to be blameless, self-controlled, gentle, hospitable, and apt to teach",
-                new SelfControl(), new Gentleness(), new Hospitality(),
-                new TeachingTruth(), new Humility(), new Purity()));
+                VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.Hospitality),
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -59,8 +59,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // poor, and the sick. (Sirate Tsion, on the order of deacons)
             // Service to the vulnerable: feeding, caring for the sick, and honoring the lowly.
             OracleHarness.Righteous(OracleHarness.Witness("deacons are set apart to serve the widows, the poor, and the sick",
-                new CaringForTheSick(), new FeedingTheHungry(), new HonoringTheVulnerable(),
-                new Kindness(), new SelfSacrifice()));
+                VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable),
+                VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
@@ -72,8 +72,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Church's right worship: thanksgiving, reverence, and obedient remembrance.
             OracleHarness.Righteous(OracleHarness.Grounded("the Church gathers to offer the Eucharist with thanksgiving and worship",
                 Grounding.InGod(),
-                new Worship(), new ObedienceToGod(), new Joy(),
-                new Peace(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Joy),
+                VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -83,8 +83,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // is sealed unto the Lord. (Sirate Tsion, on the order of baptism)
             // A turning from evil to God: repentance, cleansing, and faithful worship.
             OracleHarness.Righteous(OracleHarness.Witness("the convert renounces the devil and is baptized unto the Lord",
-                new Repentance(), new Purity(), new Worship(),
-                new ObedienceToGod(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -95,8 +95,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // care of the poor and the offerings of the faithful)
             // Mercy embodied: feeding, clothing, generosity, and honor toward the defenseless.
             OracleHarness.Righteous(OracleHarness.Witness("the Church feeds, clothes, and sustains the widows and orphans",
-                new FeedingTheHungry(), new ClothingTheNaked(), new Generosity(),
-                new HonoringTheVulnerable(), new DefendingTheWeak(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.Generosity),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Grateful, generous worship that obeys God and provides for the needy.
             OracleHarness.Righteous(OracleHarness.Grounded("the faithful bring their firstfruits and offerings to God and the poor",
                 Grounding.InGod(),
-                new Generosity(), new Worship(), new ObedienceToGod(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -148,7 +148,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and to restore the fallen. (Sirate Tsion, on reconciliation and discipline)
             // The shepherd's mercy: peacemaking, patience, forgiveness, and restored fellowship.
             OracleHarness.Righteous(OracleHarness.Witness("the bishop makes peace among the brethren and forgives the penitent",
-                new Peacemaking(), new Forgiveness(), new Patience(), new Pardon(), new Gentleness()));
+                VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Gentleness)));
         }
     }
 }

@@ -28,7 +28,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ASingleFacetCharacter_ReadsThatFacetAlone()
         {
             DivineCharacter justice = new DivineCharacter(new Justice());
-            Resolution r = justice.Harmonize(new Act("a just recompense", new JustRecompense()));
+            Resolution r = justice.Harmonize(new Act("a just recompense", VirtueCatalog.Concept(VirtueId.JustRecompense)));
 
             Assert.Equal(1.0, r.Coherence);
             Assert.Equal(0.0, r.Disorder);

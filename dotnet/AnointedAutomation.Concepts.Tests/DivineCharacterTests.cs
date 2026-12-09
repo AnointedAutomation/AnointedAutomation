@@ -18,7 +18,7 @@ namespace AnointedAutomation.Concepts.Tests
             // could never express this. Because every facet is always live and they harmonize, both
             // read fully high and reality is not destabilized.
             DivineCharacter character = new DivineCharacter(new Justice(), new Mercy());
-            Act theCross = new Act("the cross", new Atonement(), new Pardon());
+            Act theCross = new Act("the cross", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon));
 
             Resolution resolution = character.Harmonize(theCross);
 

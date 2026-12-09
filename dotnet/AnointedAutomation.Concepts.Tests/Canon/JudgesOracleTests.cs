@@ -22,7 +22,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodRaisesADelivererInMercy_IsADivineAct()
         {
             // When they cried out, the LORD raised up deliverers (Judges 2:16, 18).
-            OracleHarness.DivineAct(OracleHarness.Witness("God raises a deliverer", new Deliverance(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God raises a deliverer", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
     }
 }

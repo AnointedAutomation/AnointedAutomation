@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Daniel purposes in his heart not to defile himself with the king's meat and wine (Daniel 1:8-16).
             OracleHarness.Righteous(OracleHarness.Witness("Daniel refuses the king's defiling food to keep faithful",
-                new SelfControl(), new Fidelity(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -25,7 +25,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The mystery is revealed to Daniel in a night vision; God alone reveals deep and secret things (Daniel 2:19-23, 27-28).
             OracleHarness.DivineAct(OracleHarness.Grounded("God reveals the king's dream and its meaning to Daniel",
-                Grounding.InGod(), new TeachingTruth(), new RejoicingInTruth(), new Goodness()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Daniel blesses the God of heaven, ascribing the wisdom and the revelation to Him, not himself (Daniel 2:20-23).
             OracleHarness.Righteous(OracleHarness.Witness("Daniel blesses God and gives Him the glory for the revelation",
-                new Worship(), new Humility(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -41,7 +41,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Shadrach, Meshach, and Abednego will not bow to the golden image, choosing the furnace over idolatry (Daniel 3:13-18).
             OracleHarness.Righteous(OracleHarness.Witness("the three refuse to worship the golden image, ready to die",
-                new CourageousFaith(), new ObedienceToGod(), new SelfSacrifice(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -57,7 +57,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // A fourth like a son of the gods walks in the fire with them, and they come out unharmed (Daniel 3:24-27).
             OracleHarness.DivineAct(OracleHarness.Grounded("God walks in the furnace and delivers the three unharmed",
-                Grounding.InGod(), new Deliverance(), new Protection(), new Fidelity()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Daniel urges the king to break off his sins by righteousness and his iniquities by mercy to the poor (Daniel 4:27).
             OracleHarness.Righteous(OracleHarness.Witness("Daniel counsels the king to turn from sin by righteousness and mercy to the poor",
-                new TeachingTruth(), new Righteousness(), new Generosity(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Knowing the decree is signed, Daniel still kneels and prays toward Jerusalem as he always had (Daniel 6:10-11).
             OracleHarness.Righteous(OracleHarness.Witness("Daniel prays to God three times daily despite the death decree",
-                new Worship(), new CourageousFaith(), new Fidelity(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // God sends His angel to shut the lions' mouths, and Daniel is taken up unhurt because he trusted God (Daniel 6:19-23).
             OracleHarness.DivineAct(OracleHarness.Grounded("God shuts the lions' mouths and delivers Daniel from the den",
-                Grounding.InGod(), new Deliverance(), new Protection(), new Fidelity()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Daniel reveals by the ashes on the floor that the priests of Bel, not the idol, ate the offerings (Daniel 14:10-22, Bel and the Dragon).
             OracleHarness.Righteous(OracleHarness.Witness("Daniel exposes the deceit of Bel's priests by the secret footprints",
-                new TeachingTruth(), new RejoicingInTruth(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Susanna refuses the two elders' demand, choosing to fall into their hands rather than sin against God (Daniel 13:22-23, Susanna).
             OracleHarness.Righteous(OracleHarness.Witness("Susanna refuses the elders and keeps her purity though it may cost her life",
-                new Purity(), new CourageousFaith(), new SelfControl(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The young Daniel separates the elders and convicts them by their contradiction, saving innocent blood (Daniel 13:45-62, Susanna).
             OracleHarness.Righteous(OracleHarness.Witness("Daniel cross-examines the elders and vindicates the innocent Susanna",
-                new DefendingTheWeak(), new Righteousness(), new JustRecompense(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Protection)));
         }
     }
 }

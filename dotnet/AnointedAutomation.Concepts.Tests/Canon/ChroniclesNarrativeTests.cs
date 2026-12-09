@@ -27,7 +27,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // David brings the ark to Jerusalem with sacrifices, singing, and praise before God. (1 Chronicles 15-16)
             // "Oh give thanks to the LORD ... sing to him, sing praises to him." (1 Chronicles 16:8-9)
             OracleHarness.Righteous(OracleHarness.Witness("David brings up the ark with worship and rejoicing",
-                new Worship(), new Joy(), new ObedienceToGod(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will raise up your offspring after you ... and I will establish his kingdom ... forever."
             // (1 Chronicles 17:11-14) God's covenant promise to build David a house.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD covenants to establish David's throne forever",
-                new CovenantFaithfulness(), new PromiseFulfilled(), new Fidelity(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I have sinned greatly ... please take away the iniquity of your servant." (1 Chronicles 21:8)
             // David buys the threshing floor, refuses to offer what costs nothing, and the plague is stayed. (21:24-27)
             OracleHarness.Righteous(OracleHarness.Witness("David repents, builds the altar, and offers sacrifice",
-                new Repentance(), new Worship(), new Humility(), new SelfSacrifice()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Give me now wisdom and knowledge to go out and come in before this people." (2 Chronicles 1:10)
             // Solomon seeks not riches but discernment to serve; God commends the request. (1:11-12)
             OracleHarness.Righteous(OracleHarness.Witness("Solomon asks God for wisdom to lead the people",
-                new Humility(), new Trust(), new ObedienceToGod(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The glory of the LORD filled the house of God." (2 Chronicles 5:14; 7:1-3)
             // God answers with fire and glory at the temple dedication.
             OracleHarness.DivineAct(OracleHarness.Witness("The glory of the LORD fills Solomon's temple",
-                new CreationOrder(), new Goodness(), new PromiseFulfilled(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "If my people ... humble themselves, and pray ... then I will hear ... and heal their land."
             // (2 Chronicles 7:14) God's gracious promise of pardon and healing for the repentant.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD promises to forgive and heal a repentant people",
-                new Pardon(), new Healing(), new CovenantFaithfulness(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Asa "took away the foreign altars ... and commanded Judah to seek the LORD." (2 Chronicles 14:2-4)
             // Reform that tears down idolatry and turns the nation back to God.
             OracleHarness.Righteous(OracleHarness.Witness("Asa removes the idols and leads Judah to seek God",
-                new Worship(), new ObedienceToGod(), new CourageousFaith(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "We do not know what to do, but our eyes are on you." (2 Chronicles 20:12) Judah fasts, worships,
             // and stands still; the LORD sets ambushes and delivers them without a sword. (20:17-22)
             OracleHarness.Righteous(OracleHarness.Witness("Jehoshaphat trusts the LORD and worships before battle",
-                new Trust(), new Worship(), new CourageousFaith(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Hezekiah reopens and cleanses the house of the LORD and restores the Passover for all Israel.
             // (2 Chronicles 29-30) "He did what was good and right and faithful before the LORD his God." (31:20)
             OracleHarness.Righteous(OracleHarness.Witness("Hezekiah cleanses the temple and restores the Passover",
-                new Worship(), new ObedienceToGod(), new Righteousness(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -139,7 +139,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The captive Manasseh "humbled himself greatly ... and prayed to him ... and God ... brought him again."
             // (2 Chronicles 33:12-13) Even the worst king's repentance is received.
             OracleHarness.Righteous(OracleHarness.Witness("Manasseh humbles himself, repents, and turns back to God",
-                new Repentance(), new Humility(), new Worship(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -148,7 +148,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Josiah hears the rediscovered Law, tears his clothes, and leads the people to keep the covenant.
             // (2 Chronicles 34:29-33) He turned to the LORD with all his heart.
             OracleHarness.Righteous(OracleHarness.Witness("Josiah renews the covenant and keeps the Law",
-                new Repentance(), new CovenantFaithfulness(), new ObedienceToGod(), new Humility()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -157,7 +157,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The LORD stirred up the spirit of Cyrus ... 'let him go up.'" (2 Chronicles 36:22-23)
             // God keeps his word through Jeremiah and delivers the exiles home.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD stirs Cyrus to free the exiles to rebuild Jerusalem",
-                new Deliverance(), new PromiseFulfilled(), new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

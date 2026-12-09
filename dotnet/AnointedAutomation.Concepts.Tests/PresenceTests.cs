@@ -10,7 +10,7 @@ namespace AnointedAutomation.Concepts.Tests
     {
         private static Act Mercy()
         {
-            return new Act("a mercy", new Compassion());
+            return new Act("a mercy", VirtueCatalog.Concept(VirtueId.Compassion));
         }
 
         [Fact]

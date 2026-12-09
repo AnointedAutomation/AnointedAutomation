@@ -22,49 +22,49 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodRaisesUpJudgesToDeliverIsrael_IsADivineAct()
         {
             // "Then the LORD raised up judges, who saved them out of the hands of these raiders." (Judges 2:16-18)
-            OracleHarness.DivineAct(OracleHarness.Witness("God raises up judges to deliver Israel when they cry out to Him", new Deliverance(), new Compassion(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God raises up judges to deliver Israel when they cry out to Him", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void OthnielDeliversIsraelFromCushanRishathaim_IsRighteous()
         {
             // "The Spirit of the LORD came on him, so that he became Israel's judge and went to war." (Judges 3:9-11)
-            OracleHarness.Righteous(OracleHarness.Witness("Othniel is raised as the first judge and delivers Israel from Cushan-Rishathaim", new Deliverance(), new CourageousFaith(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("Othniel is raised as the first judge and delivers Israel from Cushan-Rishathaim", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void DeborahJudgesIsraelAndSummonsBarakAtGodsWord_IsRighteous()
         {
             // "Deborah... was leading Israel at that time... 'The LORD, the God of Israel, commands you.'" (Judges 4:4-7)
-            OracleHarness.Righteous(OracleHarness.Witness("Deborah judges Israel and delivers God's word to Barak to muster the deliverance", new TeachingTruth(), new CourageousFaith(), new ObedienceToGod(), new Righteousness()));
+            OracleHarness.Righteous(OracleHarness.Witness("Deborah judges Israel and delivers God's word to Barak to muster the deliverance", VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
         public void GodRoutsSiseraAndDeliversIsrael_IsADivineAct()
         {
             // "At Barak's advance, the LORD routed Sisera and all his army." (Judges 4:14-15)
-            OracleHarness.DivineAct(OracleHarness.Witness("God routs Sisera's army before Barak and delivers Israel", new Deliverance(), new JustRecompense(), new PromiseFulfilled()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God routs Sisera's army before Barak and delivers Israel", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
         public void DeborahAndBarakSingPraiseToTheLordForVictory_IsRighteous()
         {
             // "On that day Deborah and Barak son of Abinoam sang this song: 'When the princes... willingly offer themselves, praise the LORD!'" (Judges 5:1-3)
-            OracleHarness.Righteous(OracleHarness.Witness("Deborah and Barak sing praise to the LORD for the victory He gave", new Worship(), new Joy(), new RejoicingInTruth()));
+            OracleHarness.Righteous(OracleHarness.Witness("Deborah and Barak sing praise to the LORD for the victory He gave", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
         public void GideonTearsDownTheAltarOfBaal_IsRighteous()
         {
             // "Tear down your father's altar to Baal and cut down the Asherah pole beside it." (Judges 6:25-27)
-            OracleHarness.Righteous(OracleHarness.Witness("Gideon tears down his father's altar to Baal and the Asherah pole in obedience to God", new ObedienceToGod(), new CourageousFaith(), new Worship()));
+            OracleHarness.Righteous(OracleHarness.Witness("Gideon tears down his father's altar to Baal and the Asherah pole in obedience to God", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
         public void GodSavesIsraelByGideonsThreeHundred_IsADivineAct()
         {
             // "With the three hundred men... I will save you and give the Midianites into your hands." (Judges 7:7, 22)
-            OracleHarness.DivineAct(OracleHarness.Witness("God delivers Midian into Israel's hand through Gideon's three hundred so the glory is His alone", new Deliverance(), new PromiseFulfilled(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God delivers Midian into Israel's hand through Gideon's three hundred so the glory is His alone", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -103,14 +103,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void SamsonCriesToGodAndIsAnsweredInHisFinalAct_IsRighteous()
         {
             // "Sovereign LORD, remember me. Please, God, strengthen me just once more." (Judges 16:28-30)
-            OracleHarness.Righteous(OracleHarness.Witness("Samson repents and cries to God for strength one last time, dying to deliver Israel from the Philistines", new Repentance(), new Deliverance(), new SelfSacrifice(), new Trust()));
+            OracleHarness.Righteous(OracleHarness.Witness("Samson repents and cries to God for strength one last time, dying to deliver Israel from the Philistines", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
         public void TheTribesAvengeTheOutrageAtGibeah_IsRighteous()
         {
             // The Levite's concubine is abused to death and Israel rises to purge the evil from among them. (Judges 19-20)
-            OracleHarness.Righteous(OracleHarness.Witness("the tribes of Israel rise to bring just recompense for the outrage at Gibeah", new JustRecompense(), new Righteousness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the tribes of Israel rise to bring just recompense for the outrage at Gibeah", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]

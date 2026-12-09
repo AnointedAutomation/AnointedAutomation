@@ -167,15 +167,130 @@ namespace AnointedAutomation.Concepts.Tests.Virtues
         public void VirtueEntry_RejectsMissingScriptureCategoryOrId()
         {
             ScriptureReference genesis = new ScriptureReference(BibleBook.Genesis, 1, 1, 0);
+            Type[] love = new[] { typeof(LoveFacet) };
 
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", (VirtueCategory)0u, string.Empty, string.Empty, string.Empty, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(default, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, " ", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, genesis));
-            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, null!, string.Empty, string.Empty, genesis));
-            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, null!, string.Empty, genesis));
-            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, null!, genesis));
-            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, NullArgument.Of<ScriptureReference[]>()));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", (VirtueCategory)0u, string.Empty, string.Empty, string.Empty, 0.0, love, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(default, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, " ", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love, genesis));
+            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, null!, string.Empty, string.Empty, 0.0, love, genesis));
+            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, null!, string.Empty, 0.0, love, genesis));
+            Assert.Throws<ArgumentNullException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, null!, 0.0, love, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, love, NullArgument.Of<ScriptureReference[]>()));
+        }
+
+        /// <summary>
+        /// Proves an entry cannot be built without the facets it upholds: the array is required,
+        /// non-empty, free of nulls and duplicates, and made only of DivineAttribute types.
+        /// </summary>
+        [Fact]
+        public void VirtueEntry_RejectsMissingOrMalformedFacets()
+        {
+            ScriptureReference genesis = new ScriptureReference(BibleBook.Genesis, 1, 1, 0);
+
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, null!, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new Type[0], genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new[] { typeof(string) }, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new[] { typeof(LoveFacet), typeof(LoveFacet) }, genesis));
+            Assert.Throws<ArgumentException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 0.0, new Type[] { null! }, genesis));
+        }
+
+        /// <summary>
+        /// Proves restoration is confined to 0.0 through 1.0, so a bad edit cannot invent a virtue
+        /// that restores more than broken order allows.
+        /// </summary>
+        [Fact]
+        public void VirtueEntry_RejectsRestorationOutsideZeroToOne()
+        {
+            ScriptureReference genesis = new ScriptureReference(BibleBook.Genesis, 1, 1, 0);
+            Type[] love = new[] { typeof(LoveFacet) };
+
+            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, -0.1, love, genesis));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, 1.1, love, genesis));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new VirtueEntry(VirtueId.Love, "x", VirtueCategory.FruitOfTheSpirit, string.Empty, string.Empty, string.Empty, double.NaN, love, genesis));
+        }
+
+        /// <summary>
+        /// Proves every catalogued virtue declares at least one DivineAttribute facet, and that its
+        /// concept upholds exactly those facet types and no others.
+        /// </summary>
+        [Fact]
+        public void EveryEntry_DeclaresFacetsItsConceptUpholdsAndNoOthers()
+        {
+            DivineAttribute[] facets = { new LoveFacet(), new Mercy(), new Justice(), new Faithfulness() };
+
+            foreach (VirtueEntry entry in VirtueCatalog.All)
+            {
+                Assert.NotEmpty(entry.UpholdsFacets);
+                Assert.All(entry.UpholdsFacets, type => Assert.True(typeof(DivineAttribute).IsAssignableFrom(type)));
+                if (entry.Id == VirtueId.Love)
+                {
+                    continue;
+                }
+
+                CataloguedVirtue concept = VirtueCatalog.Concept(entry.Id);
+                Assert.Contains(facets, facet => concept.Upholds(facet));
+                foreach (DivineAttribute facet in facets)
+                {
+                    Assert.Equal(entry.UpholdsFacets.Any(type => type.IsInstanceOfType(facet)), concept.Upholds(facet));
+                }
+            }
+        }
+
+        /// <summary>
+        /// Proves the catalog carries what the removed virtue classes held: the exact facet stance
+        /// and restoration of representative virtues, including the three that restore order.
+        /// </summary>
+        [Fact]
+        public void CataloguedVirtue_CarriesTheFormerClassFacetsAndRestoration()
+        {
+            CataloguedVirtue compassion = VirtueCatalog.Concept(VirtueId.Compassion);
+            Assert.True(compassion.Upholds(new LoveFacet()));
+            Assert.True(compassion.Upholds(new Mercy()));
+            Assert.False(compassion.Upholds(new Justice()));
+            Assert.False(compassion.Upholds(new Faithfulness()));
+            Assert.Equal(0.0, compassion.Restoration);
+
+            CataloguedVirtue atonement = VirtueCatalog.Concept(VirtueId.Atonement);
+            Assert.True(atonement.Upholds(new Justice()));
+            Assert.False(atonement.Upholds(new Mercy()));
+            Assert.Equal(1.0, atonement.Restoration);
+
+            Assert.Equal(0.5, VirtueCatalog.Concept(VirtueId.Forgiveness).Restoration);
+            Assert.Equal(0.5, VirtueCatalog.Concept(VirtueId.Pardon).Restoration);
+            Assert.Equal(0.5, VirtueCatalog.Concept(VirtueId.Repentance).Restoration);
+            Assert.Equal(0.75, VirtueCatalog.Concept(VirtueId.Grace).Restoration);
+
+            CataloguedVirtue selfControl = VirtueCatalog.Concept(VirtueId.SelfControl);
+            Assert.True(selfControl.Upholds(new Faithfulness()));
+            Assert.False(selfControl.Upholds(new LoveFacet()));
+        }
+
+        /// <summary>
+        /// Proves a catalogued virtue cannot exist without an entry, so no virtue can be witnessed
+        /// that the catalog does not define.
+        /// </summary>
+        [Fact]
+        public void CataloguedVirtue_RejectsNullEntry()
+        {
+            Assert.Throws<ArgumentNullException>(() => new CataloguedVirtue(NullArgument.Of<VirtueEntry>()));
+        }
+
+        /// <summary>
+        /// Proves the Creed's moral-concept export includes every catalogued virtue except Love, which
+        /// is the love triad rather than a MoralConcept.
+        /// </summary>
+        [Fact]
+        public void CreedMoralConcepts_IncludeEveryCataloguedVirtueExceptLove()
+        {
+            MoralConcept[] concepts = Creed.MoralConcepts().ToArray();
+
+            foreach (VirtueEntry entry in VirtueCatalog.All.Where(e => e.Id != VirtueId.Love))
+            {
+                Assert.Contains(concepts, concept => ReferenceEquals(concept, VirtueCatalog.Concept(entry.Id)));
+            }
+
+            Assert.DoesNotContain(concepts, concept => concept is CataloguedVirtue virtue && virtue.Entry.Id == VirtueId.Love);
         }
 
         [Fact]

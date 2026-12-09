@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "judgment without mercy" (James 2:13). The engine does not pretend this resolves; it
             // shows the split and the disorder mercy's offence injects.
             Resolution r = OracleHarness.Witness("the debt paid but the contrite condemned",
-                new Atonement(), new Condemnation());
+                VirtueCatalog.Concept(VirtueId.Atonement), new Condemnation());
 
             OracleHarness.Facet(r, "Justice", 1.0);
             OracleHarness.Facet(r, "Mercy", 0.0);
@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The guilty are spared (Mercy) at the cost of wronging the innocent party (Justice
             // offended). Mercy reads full, Justice empty, and the injustice injects disorder.
             Resolution r = OracleHarness.Witness("the guilty spared by wronging the victim",
-                new Pardon(), new Wrongdoing());
+                VirtueCatalog.Concept(VirtueId.Pardon), new Wrongdoing());
 
             OracleHarness.Facet(r, "Mercy", 1.0);
             OracleHarness.Facet(r, "Justice", 0.0);
@@ -48,7 +48,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // What no merely-just or merely-merciful act can do, the cross does: full Justice AND
             // full Mercy together, with nothing left offended (Romans 3:25-26; Psalm 85:10).
-            Resolution r = OracleHarness.Witness("the cross", new Atonement(), new Pardon());
+            Resolution r = OracleHarness.Witness("the cross", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon));
 
             OracleHarness.Facet(r, "Justice", 1.0);
             OracleHarness.Facet(r, "Mercy", 1.0);
@@ -63,7 +63,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "slow to anger ... will not leave the guilty unpunished"). This documents a modeling
             // stance: wrath-vs-patience is not a facet conflict here.
             Resolution r = OracleHarness.Witness("just judgment, patiently borne",
-                new JustRecompense(), new Patience());
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Patience));
 
             OracleHarness.Facet(r, "Justice", 1.0);
             OracleHarness.Facet(r, "Love", 1.0);

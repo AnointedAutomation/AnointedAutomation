@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Tell your children of it, and let your children tell their children, and their children another generation (Joel 1:2-3).
             OracleHarness.Righteous(OracleHarness.Witness("Joel teaches the elders to recount the LORD's dealings to every coming generation",
-                new TeachingTruth(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Sanctify a fast, call a solemn assembly; gather the elders and cry out to the LORD (Joel 1:13-14).
             OracleHarness.Righteous(OracleHarness.Witness("Joel summons the priests and the people to a solemn fast and lament before the LORD",
-                new Mourning(), new Worship(), new Repentance()));
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Repentance)));
         }
 
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The day of the LORD is great and very terrible; a day of darkness and gloom, of clouds and thick darkness (Joel 2:1-2,11).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD musters His army and brings the great and terrible Day of the LORD in just judgment",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Return to Me with all your heart, with fasting, weeping, and mourning; rend your hearts and not your garments (Joel 2:12-13).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD calls His people to return to Him with all their heart, for He is gracious and merciful",
-                new Compassion(), new CovenantFaithfulness(), new Forgiveness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Forgiveness)));
         }
 
         [Fact]
@@ -48,7 +48,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // For He is gracious and merciful, slow to anger, abounding in steadfast love, and relents over disaster (Joel 2:13).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD shows Himself gracious, slow to anger, abounding in steadfast love, relenting from the threatened disaster",
-                new Compassion(), new Patience(), new Pardon(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Blow the trumpet in Zion, consecrate a fast, gather the people, even nursing infants; let the priests weep (Joel 2:15-17).
             OracleHarness.Righteous(OracleHarness.Witness("Israel consecrates a fast, gathers as one assembly, and weeps before the LORD in repentance",
-                new Repentance(), new Mourning(), new Humility(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Then the LORD became jealous for His land and had pity on His people; behold, I am sending you grain, wine, and oil (Joel 2:18-19).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD has pity on His people and sends grain, wine, and oil to satisfy them",
-                new Compassion(), new Generosity(), new FeedingTheHungry(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will restore to you the years that the swarming locust has eaten; you shall eat in plenty and be satisfied (Joel 2:25-26).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD restores the years the locust devoured and satisfies His people with plenty",
-                new RestoringLife(), new Generosity(), new PromiseFulfilled(), new Healing()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Healing)));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will pour out My Spirit on all flesh; your sons and daughters shall prophesy (Joel 2:28-29).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD pours out His Spirit on all flesh, that sons and daughters and servants might prophesy",
-                new Generosity(), new PromiseFulfilled(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // And everyone who calls on the name of the LORD shall be saved (Joel 2:32).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD promises deliverance to everyone who calls upon His name",
-                new Deliverance(), new PromiseFulfilled(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will gather all the nations into the Valley of Jehoshaphat and enter into judgment with them there (Joel 3:12-14).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD gathers the nations into the valley of decision and judges them justly for their deeds",
-                new JustRecompense(), new Righteousness(), new DefendingTheWeak()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD is a refuge to His people and a stronghold to the people of Israel (Joel 3:16).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD becomes a refuge and stronghold for His people in the day of judgment",
-                new Protection(), new Deliverance(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -122,7 +122,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will avenge their blood, which I have not yet avenged, for the LORD dwells in Zion (Joel 3:20-21).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD pardons His people, restores Judah forever, and dwells with them in Zion",
-                new Pardon(), new RestoringLife(), new CovenantFaithfulness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

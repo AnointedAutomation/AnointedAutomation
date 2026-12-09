@@ -1,5 +1,14 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 5.0.0 (breaking)
+
+The virtue catalog is now the single definition of every virtue, the way the sin catalog already is. Bumped major because public types were removed.
+
+- Removed the 58 public virtue classes: `Compassion`, `Protection`, `Kindness`, `RejoicingInTruth`, `Patience`, `SelfSacrifice`, `Forgiveness`, `Healing`, `Hospitality`, `HonoringTheVulnerable`, `TeachingTruth`, `RestoringLife`, `Atonement`, `JustRecompense`, `Deliverance`, `DefendingTheWeak`, `Righteousness`, `Pardon`, `CovenantFaithfulness`, `CreationOrder`, `ObedienceToGod`, `PromiseFulfilled`, `Trustworthiness`, `Humility`, `Generosity`, `Repentance`, `Trust`, `Worship`, `Peacemaking`, `CourageousFaith`, `Wisdom`, `Integrity`, `Reverence`, `Thankfulness`, `Contentment`, `Diligence`, `Discernment`, `Friendship`, `Grace`, `Provision`, `Comfort`, `Joy`, `Peace`, `Goodness`, `Fidelity`, `Gentleness`, `SelfControl`, `FeedingTheHungry`, `GivingDrink`, `ClothingTheNaked`, `CaringForTheSick`, `VisitingThePrisoner`, `PovertyOfSpirit`, `Mourning`, `Meekness`, `HungerForRighteousness`, `Purity` and `Endurance` (from `Virtues.cs`, `MoreVirtues.cs`, `AuditConcepts.cs` and `CanonConcepts.cs`). Replace `new Compassion()` with `VirtueCatalog.Concept(VirtueId.Compassion)`.
+- New `CataloguedVirtue`: a `MoralConcept` over a `VirtueEntry`, with `Entry`, `Name`, `Scripture`, `Restoration` and `Upholds(DivineAttribute)`. `VirtueCatalog.Concept(VirtueId)` now returns it (one shared instance per id, except `VirtueId.Love`, which is the `Love` triad and still throws).
+- `VirtueEntry` now carries `Restoration` and `UpholdsFacets`, and its constructor takes `double restoration, Type[] upholdsFacets` before the references. Every removed class's facet stance and restoration moved into the catalog unchanged: `Atonement` restores 1.0, `Grace` 0.75, `Forgiveness`, `Pardon` and `Repentance` 0.5, and every other virtue 0.0.
+- `Creed.MoralConcepts()` now includes every catalogued virtue except Love, and `CanonFacts.Canon` indexes them, so `CanonReasoner` still answers about virtues.
+
 ## 4.1.0 (additive)
 
 Adds the virtue catalog, the mirror of the sin catalog. Nothing existing was removed or changed in behavior.

@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ReceivingReproofInHumility_IsRighteous()
         {
             // The book of Reproof: "whoever heeds correction gains understanding." (Proverbs 15:32)
-            OracleHarness.Righteous(OracleHarness.Witness("heeding reproof", new Repentance(), new Humility()));
+            OracleHarness.Righteous(OracleHarness.Witness("heeding reproof", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheSoulsOfTheRighteousAreInGodsHand_IsADivineAct()
         {
             // "The souls of the righteous are in the hand of God." (Wisdom of Solomon 3:1)
-            OracleHarness.DivineAct(OracleHarness.Witness("the righteous in God's hand", new Righteousness(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the righteous in God's hand", VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Fear God and keep his commandments ... God will bring every deed into judgment." (Ecc 12:13-14)
             OracleHarness.Righteous(OracleHarness.Witness("fear God and keep His commandments",
-                new ObedienceToGod(), new Humility()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -46,7 +46,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Love is as strong as death." (Song of Songs 8:6) Faithful covenant love.
             OracleHarness.Righteous(OracleHarness.Witness("the love of the bride and bridegroom",
-                new CovenantFaithfulness(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
     }
 }

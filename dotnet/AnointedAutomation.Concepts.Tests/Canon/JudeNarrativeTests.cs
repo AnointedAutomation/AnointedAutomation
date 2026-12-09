@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ContendingEarnestlyForTheFaithOnceDelivered_IsRighteous()
         {
             // "contend for the faith that was once for all delivered to the saints." (Jude 3)
-            OracleHarness.Righteous(OracleHarness.Witness("the beloved contend earnestly for the faith once for all delivered to the saints", new CourageousFaith(), new Fidelity(), new RejoicingInTruth()));
+            OracleHarness.Righteous(OracleHarness.Witness("the beloved contend earnestly for the faith once for all delivered to the saints", VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheLordSavedHisPeopleOutOfTheLandOfEgypt_IsADivineAct()
         {
             // "the Lord, having saved a people out of the land of Egypt." (Jude 5)
-            OracleHarness.DivineAct(OracleHarness.Witness("the Lord saves and brings His people out of the land of Egypt", new Deliverance(), new Fidelity(), new Goodness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the Lord saves and brings His people out of the land of Egypt", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void MichaelTheArchangelDidNotPronounceBlasphemingJudgment_IsRighteous()
         {
             // "Michael ... did not presume to pronounce a blasphemous judgment, but said, 'The Lord rebuke you.'" (Jude 9)
-            OracleHarness.Righteous(OracleHarness.Witness("Michael disputes with the devil yet refuses a reviling judgment, humbly leaving the rebuke to the Lord", new Humility(), new SelfControl(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("Michael disputes with the devil yet refuses a reviling judgment, humbly leaving the rebuke to the Lord", VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -87,21 +87,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void BuildingUpInFaithPrayingAndKeepingInTheLoveOfGod_IsRighteous()
         {
             // "building yourselves up in your most holy faith ... keep yourselves in the love of God." (Jude 20-21)
-            OracleHarness.Righteous(OracleHarness.Witness("the beloved build themselves up in the holy faith, pray in the Spirit, and keep themselves in the love of God", new Fidelity(), new Worship(), new CovenantFaithfulness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the beloved build themselves up in the holy faith, pray in the Spirit, and keep themselves in the love of God", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void HavingMercyOnDoubtersAndSnatchingThemFromTheFire_IsRighteous()
         {
             // "have mercy on those who doubt; save others by snatching them out of the fire." (Jude 22-23)
-            OracleHarness.Righteous(OracleHarness.Witness("the beloved have mercy on those who doubt and snatch others out of the fire to save them", new Compassion(), new Deliverance(), new Protection()));
+            OracleHarness.Righteous(OracleHarness.Witness("the beloved have mercy on those who doubt and snatch others out of the fire to save them", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
         public void GodIsAbleToKeepYouFromStumblingAndPresentYouBlameless_IsADivineAct()
         {
             // "to him who is able to keep you from stumbling and to present you blameless ... with great joy." (Jude 24-25)
-            OracleHarness.DivineAct(OracleHarness.Witness("God is able to keep them from stumbling and present them blameless before His glory with great joy", new Protection(), new Deliverance(), new Joy()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God is able to keep them from stumbling and present them blameless before His glory with great joy", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Joy)));
         }
     }
 }

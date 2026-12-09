@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void CreationIsVeryGood()
         {
             // "God saw all that he had made, and it was very good." (Genesis 1:31)
-            OracleHarness.DivineAct(OracleHarness.Witness("creation", new CreationOrder()));
+            OracleHarness.DivineAct(OracleHarness.Witness("creation", VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -43,14 +43,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodSavesNoah_IsFaithfulDeliverance()
         {
             // God preserves Noah and keeps covenant with creation (Genesis 6-9).
-            OracleHarness.DivineAct(OracleHarness.Witness("God saves Noah", new Deliverance(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God saves Noah", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void AbrahamBelievesGod_IsRighteousness()
         {
             // "Abram believed the LORD, and he credited it to him as righteousness." (Genesis 15:6)
-            OracleHarness.Righteous(OracleHarness.Witness("Abraham believes God", new Trust(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("Abraham believes God", VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void JosephForgivesHisBrothers_IsRighteous()
         {
             // "You intended to harm me, but God intended it for good." (Genesis 50:20)
-            OracleHarness.Righteous(OracleHarness.Witness("Joseph forgives his brothers", new Forgiveness(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("Joseph forgives his brothers", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]

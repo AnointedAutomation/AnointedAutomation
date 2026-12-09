@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's ordering of reality is the very pattern of coherence.
             OracleHarness.DivineAct(OracleHarness.Grounded("God creates the heavens and the earth and orders all things",
                 Grounding.InGod(),
-                new CreationOrder(), new Goodness(), new Fidelity(), new TeachingTruth()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
 
         [Fact]
@@ -35,7 +35,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Christ teaching truth and entrusting His covenant word is a divine act.
             OracleHarness.DivineAct(OracleHarness.Grounded("Christ entrusts His secret teaching to Peter to deliver to Clement",
                 Grounding.InGod(),
-                new TeachingTruth(), new CovenantFaithfulness(), new Trustworthiness(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Peter, obedient to the charge, writes and delivers the teaching to Clement
             // (Qalementos, Book 1). A faithful steward passing on the deposit of truth.
             OracleHarness.Righteous(OracleHarness.Witness("Peter faithfully writes and delivers the Lord's teaching to Clement",
-                new ObedienceToGod(), new Fidelity(), new TeachingTruth(), new Trustworthiness()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Amid the corruption, Noah alone is found upright and obedient, walking with God
             // (Qalementos, the Noah narrative). A righteous remnant clinging to obedience and trust.
             OracleHarness.Righteous(OracleHarness.Witness("Noah walks with God and is found righteous in his generation",
-                new Righteousness(), new ObedienceToGod(), new Fidelity(), new Trust(), new Purity()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Deliverance and a kept promise are a divine act.
             OracleHarness.DivineAct(OracleHarness.Grounded("God delivers Noah through the flood and renews His covenant",
                 Grounding.InGod(),
-                new Deliverance(), new Protection(), new CovenantFaithfulness(), new PromiseFulfilled(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -99,7 +99,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God establishing right worship and ordered teaching is a divine act.
             OracleHarness.DivineAct(OracleHarness.Grounded("God appoints the priestly line to guard worship and teach His commandments",
                 Grounding.InGod(),
-                new Worship(), new CreationOrder(), new TeachingTruth(), new CovenantFaithfulness(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -120,7 +120,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // endure in obedience until the Lord's appearing (Qalementos, the closing exhortation).
             // A pastoral summons to repentance, purity, and steadfastness.
             OracleHarness.Righteous(OracleHarness.Witness("Peter exhorts the church to repentance, purity, and patient endurance",
-                new Repentance(), new Purity(), new Endurance(), new ObedienceToGod(), new TeachingTruth()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
 
         [Fact]
@@ -131,7 +131,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Just judgment and the deliverance of His own is a divine act.
             OracleHarness.DivineAct(OracleHarness.Grounded("the Lord promises just judgment of the wicked and deliverance of the righteous",
                 Grounding.InGod(),
-                new JustRecompense(), new Righteousness(), new Deliverance(), new PromiseFulfilled(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

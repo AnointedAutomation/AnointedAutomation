@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "Love ... always protects." (1 Corinthians 13:7)
             LoveFacet love = new LoveFacet();
-            Act act = new Act("binding the wounds of a stranger", new Compassion());
+            Act act = new Act("binding the wounds of a stranger", VirtueCatalog.Concept(VirtueId.Compassion));
 
             Assert.Equal(1.0, love.Read(act));
         }
@@ -42,7 +42,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "Greater love has no one than this: to lay down one's life for one's friends." (John 15:13)
             LoveFacet love = new LoveFacet();
-            Act act = new Act("the cross", new SelfSacrifice());
+            Act act = new Act("the cross", VirtueCatalog.Concept(VirtueId.SelfSacrifice));
 
             Assert.Equal(1.0, love.Read(act));
         }

@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "While we were still sinners, Christ died for us." (Romans 5:8); the guilty spared.
             Mercy mercy = new Mercy();
-            Act act = new Act("the guilty pardoned", new Pardon());
+            Act act = new Act("the guilty pardoned", VirtueCatalog.Concept(VirtueId.Pardon));
 
             Assert.Equal(1.0, mercy.Read(act));
         }
@@ -33,7 +33,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "Be merciful, even as your Father is merciful." (Luke 6:36)
             Mercy mercy = new Mercy();
-            Act act = new Act("tending the wounded", new Compassion());
+            Act act = new Act("tending the wounded", VirtueCatalog.Concept(VirtueId.Compassion));
 
             Assert.Equal(1.0, mercy.Read(act));
         }

@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Your prayer has been heard, and your wife Elizabeth will bear you a son." (Luke 1:13-17)
             // God answers the barren couple and prepares a forerunner for the Lord.
             OracleHarness.DivineAct(OracleHarness.Witness("Gabriel announces the birth of John to Zechariah",
-                new PromiseFulfilled(), new RestoringLife(), new Fidelity(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -26,7 +26,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Behold, I am the servant of the Lord; let it be to me according to your word." (Luke 1:38)
             // Mary's humble, trusting, obedient submission to God's call.
             OracleHarness.Righteous(OracleHarness.Witness("Mary submits to the angel's word at the Annunciation",
-                new Humility(), new ObedienceToGod(), new Trust(), new CourageousFaith(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -35,8 +35,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The Holy Spirit will come upon you ... the child to be born will be called holy." (Luke 1:35; 2:7)
             // God takes flesh to dwell with and save His people.
             OracleHarness.DivineAct(OracleHarness.Witness("The Son of God is conceived and born of Mary",
-                new SelfSacrifice(), new CovenantFaithfulness(), new PromiseFulfilled(),
-                new Deliverance(), new Goodness(), new Purity()));
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -45,7 +45,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "My soul magnifies the Lord ... he has regarded the low estate of his servant." (Luke 1:46-55)
             // Mary worships God who lifts the lowly and fills the hungry.
             OracleHarness.Righteous(OracleHarness.Witness("Mary sings the Magnificat in praise of God",
-                new Worship(), new Joy(), new Humility(), new RejoicingInTruth(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -54,8 +54,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "He had compassion ... bound up his wounds ... took care of him." (Luke 10:33-35)
             // The neighbor who shows mercy across enmity, at his own cost.
             OracleHarness.Righteous(OracleHarness.Witness("The Good Samaritan binds the wounds of the beaten man",
-                new Compassion(), new Kindness(), new CaringForTheSick(),
-                new Generosity(), new SelfSacrifice(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.CaringForTheSick),
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -73,7 +73,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "While he was still a long way off, his father ... ran and embraced him." (Luke 15:20-24)
             // The father pardons the wayward son and rejoices over his return.
             OracleHarness.Righteous(OracleHarness.Witness("The father welcomes home the prodigal son",
-                new Forgiveness(), new Compassion(), new Pardon(), new Joy(), new Generosity()));
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Generosity)));
         }
 
         [Fact]
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will arise and go to my father, and I will say ... I have sinned." (Luke 15:18-21)
             // Coming to himself, the son turns back in humble repentance.
             OracleHarness.Righteous(OracleHarness.Witness("The prodigal son returns in repentance",
-                new Repentance(), new Humility(), new PovertyOfSpirit()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.PovertyOfSpirit)));
         }
 
         [Fact]
@@ -91,7 +91,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Half of my goods I give to the poor ... I restore it fourfold." (Luke 19:8-9)
             // The chief tax collector repents, gives generously, and makes just restitution.
             OracleHarness.Righteous(OracleHarness.Witness("Zacchaeus repents and restores what he took",
-                new Repentance(), new Generosity(), new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -100,7 +100,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "As they went they were cleansed ... one of them ... turned back, praising God." (Luke 17:12-19)
             // Christ cleanses the ten lepers by His healing word.
             OracleHarness.DivineAct(OracleHarness.Witness("Christ heals the ten lepers",
-                new Healing(), new Compassion(), new HonoringTheVulnerable(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Father, forgive them, for they know not what they do." (Luke 23:34)
             // The crucified Christ pardons His executioners and offers Himself for sinners.
             OracleHarness.DivineAct(OracleHarness.Witness("Christ forgives His crucifiers from the cross",
-                new Forgiveness(), new Pardon(), new SelfSacrifice(), new Atonement(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -118,7 +118,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Truly, I say to you, today you will be with me in Paradise." (Luke 23:43)
             // Christ pardons the dying thief who confesses Him.
             OracleHarness.DivineAct(OracleHarness.Witness("Christ promises Paradise to the penitent thief",
-                new Pardon(), new Forgiveness(), new Deliverance(), new PromiseFulfilled(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -145,8 +145,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "He is not here, but has risen." (Luke 24:5-6)
             // God raises the crucified Christ, conquering death for His people.
             OracleHarness.DivineAct(OracleHarness.Witness("Christ is raised from the dead",
-                new RestoringLife(), new Deliverance(), new PromiseFulfilled(),
-                new CovenantFaithfulness(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
     }
 }

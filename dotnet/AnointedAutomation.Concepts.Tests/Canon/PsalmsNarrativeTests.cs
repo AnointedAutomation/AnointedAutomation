@@ -15,35 +15,35 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheBlessedManDelightsInTheLaw_IsRighteous()
         {
             // "Blessed is the man... his delight is in the law of the LORD." (Psalm 1:1-2)
-            OracleHarness.Righteous(OracleHarness.Witness("the righteous one meditates on God's law day and night", new ObedienceToGod(), new Righteousness()));
+            OracleHarness.Righteous(OracleHarness.Witness("the righteous one meditates on God's law day and night", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
         public void TheLordReignsAndSetsHisKing_IsADivineAct()
         {
             // "I have set my king on Zion, my holy hill." (Psalm 2:6) God establishes His ordained order.
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD enthrones His Anointed One", new CreationOrder(), new Righteousness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD enthrones His Anointed One", VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
         public void TheLordIsTheShepherdWhoLeadsAndProvides_IsADivineAct()
         {
             // "The LORD is my shepherd; I shall not want." (Psalm 23) God guides, feeds, and protects.
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD shepherds His people", new Protection(), new Compassion(), new Goodness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD shepherds His people", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
         public void TheKingOfGloryAndCreatorOfTheEarth_IsADivineAct()
         {
             // "The earth is the LORD's, and the fulness thereof." (Psalm 24:1) God's ownership of creation's order.
-            OracleHarness.DivineAct(OracleHarness.Witness("the King of Glory who founded the earth on the seas", new CreationOrder()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the King of Glory who founded the earth on the seas", VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
         public void DavidsConfessionAfterBathsheba_IsRighteous()
         {
             // "Have mercy upon me, O God... wash me throughly from mine iniquity." (Psalm 51) The penitent turns back.
-            OracleHarness.Righteous(OracleHarness.Witness("David confesses his sin and pleads for a clean heart", new Repentance(), new Humility(), new Purity()));
+            OracleHarness.Righteous(OracleHarness.Witness("David confesses his sin and pleads for a clean heart", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -59,7 +59,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodForgivesTransgressionAndCoversSin_IsADivineAct()
         {
             // "Blessed is he whose transgression is forgiven, whose sin is covered." (Psalm 32:1)
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD forgives and does not impute iniquity", new Forgiveness(), new Pardon(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD forgives and does not impute iniquity", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -73,21 +73,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheLordExecutesJusticeForTheOppressed_IsADivineAct()
         {
             // "The LORD executeth righteousness and judgment for all that are oppressed." (Psalm 103:6)
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD vindicates the oppressed and defends the weak", new Righteousness(), new JustRecompense(), new DefendingTheWeak()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD vindicates the oppressed and defends the weak", VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
         public void TheLordKeepsCovenantSteadfastLove_IsADivineAct()
         {
             // "For his mercy endureth for ever." (Psalm 136) God's enduring covenant faithfulness.
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD's steadfast love endures forever", new CovenantFaithfulness(), new Fidelity(), new Goodness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD's steadfast love endures forever", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
         public void TheLordLiftsTheNeedyFromTheDust_IsADivineAct()
         {
             // "He raiseth up the poor out of the dust... he giveth the barren woman a house." (Psalm 113:7-9)
-            OracleHarness.DivineAct(OracleHarness.Witness("the LORD lifts the needy and seats them with princes", new Compassion(), new HonoringTheVulnerable(), new Deliverance()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the LORD lifts the needy and seats them with princes", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -103,7 +103,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ThePsalmistVowsWholeheartedPraise_IsRighteous()
         {
             // "I will praise thee, O LORD, with my whole heart." (Psalm 9:1; 150) The proper response of the creature.
-            OracleHarness.Righteous(OracleHarness.Witness("the psalmist worships God with thanksgiving and joy", new Worship(), new Joy(), new Trust()));
+            OracleHarness.Righteous(OracleHarness.Witness("the psalmist worships God with thanksgiving and joy", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]

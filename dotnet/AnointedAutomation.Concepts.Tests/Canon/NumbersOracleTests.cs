@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheBronzeSerpentHealing_IsADivineAct()
         {
             // God provides healing for those who look in faith (Numbers 21:8-9; cf. John 3:14).
-            OracleHarness.DivineAct(OracleHarness.Witness("the bronze serpent", new Healing(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the bronze serpent", VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // No sons remained, so the inheritance passes to the daughters: a startling justice for
             // women in antiquity (Numbers 27:1-11).
             OracleHarness.Righteous(OracleHarness.Witness("the daughters of Zelophehad inherit",
-                new JustRecompense(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
     }
 }

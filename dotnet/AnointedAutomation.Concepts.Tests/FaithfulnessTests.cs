@@ -23,7 +23,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "Great is your faithfulness." (Lamentations 3:23)
             Faithfulness faith = new Faithfulness();
-            Act act = new Act("a covenant kept", new CovenantFaithfulness());
+            Act act = new Act("a covenant kept", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
 
             Assert.Equal(1.0, faith.Read(act));
         }

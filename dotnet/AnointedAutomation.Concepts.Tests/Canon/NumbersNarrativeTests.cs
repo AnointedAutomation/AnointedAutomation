@@ -15,14 +15,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodOrdersTheCampAndTheCensus_IsADivineAct()
         {
             // "The LORD spoke to Moses... 'Take a census of the whole Israelite community.'" (Numbers 1:1-2)
-            OracleHarness.DivineAct(OracleHarness.Witness("God numbers and orders Israel's camp for the journey", new CreationOrder(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God numbers and orders Israel's camp for the journey", VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void TheAaronicBlessing_IsADivineAct()
         {
             // "The LORD bless you and keep you... and give you peace." (Numbers 6:24-26)
-            OracleHarness.DivineAct(OracleHarness.Witness("God gives the priestly blessing of peace over Israel", new Peace(), new Goodness(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God gives the priestly blessing of peace over Israel", VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -50,7 +50,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void MosesIntercedesForMiriamsHealing_IsRighteous()
         {
             // "So Moses cried out to the LORD, 'Please, God, heal her!'" (Numbers 12:13)
-            OracleHarness.Righteous(OracleHarness.Witness("Moses pleads for the healing of leprous Miriam", new Forgiveness(), new Compassion(), new Peacemaking()));
+            OracleHarness.Righteous(OracleHarness.Witness("Moses pleads for the healing of leprous Miriam", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
@@ -64,14 +64,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void CalebAndJoshuaTrustGodAgainstTheGiants_IsRighteous()
         {
             // "We should go up and take possession of the land, for we can certainly do it." (Numbers 13:30; 14:6-9)
-            OracleHarness.Righteous(OracleHarness.Witness("Caleb and Joshua trust God and urge Israel forward", new CourageousFaith(), new Trust(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("Caleb and Joshua trust God and urge Israel forward", VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void MosesIntercedesAndGodPardonsIsrael_IsADivineAct()
         {
             // "'I have forgiven them, as you asked.'" (Numbers 14:19-20)
-            OracleHarness.DivineAct(OracleHarness.Witness("God pardons rebellious Israel at Moses' intercession", new Pardon(), new Forgiveness(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God pardons rebellious Israel at Moses' intercession", VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -85,7 +85,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void AaronStandsBetweenTheLivingAndTheDeadToStopThePlague_IsRighteous()
         {
             // "He stood between the living and the dead, and the plague stopped." (Numbers 16:47-48)
-            OracleHarness.Righteous(OracleHarness.Witness("Aaron makes atonement with incense and halts the plague", new Atonement(), new SelfSacrifice(), new Protection()));
+            OracleHarness.Righteous(OracleHarness.Witness("Aaron makes atonement with incense and halts the plague", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -99,14 +99,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodGivesTheBronzeSerpentForHealing_IsADivineAct()
         {
             // "Anyone who is bitten can look at it and live." (Numbers 21:8-9)
-            OracleHarness.DivineAct(OracleHarness.Witness("God gives the bronze serpent so the snakebitten may be healed and live", new Healing(), new RestoringLife(), new Deliverance()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God gives the bronze serpent so the snakebitten may be healed and live", VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
         public void BalaamBlessesIsraelInsteadOfCursing_IsRighteous()
         {
             // "How can I curse those whom God has not cursed?... I must do only what the LORD says." (Numbers 23:8, 26)
-            OracleHarness.Righteous(OracleHarness.Witness("Balaam speaks only God's word and blesses Israel", new ObedienceToGod(), new TeachingTruth(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("Balaam speaks only God's word and blesses Israel", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -120,7 +120,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheDaughtersOfZelophehadReceiveAJustInheritance_IsADivineAct()
         {
             // "What Zelophehad's daughters are saying is right. You must certainly give them property as an inheritance." (Numbers 27:5-7)
-            OracleHarness.DivineAct(OracleHarness.Witness("God grants Zelophehad's daughters their just inheritance", new JustRecompense(), new Righteousness(), new DefendingTheWeak()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God grants Zelophehad's daughters their just inheritance", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
     }
 }

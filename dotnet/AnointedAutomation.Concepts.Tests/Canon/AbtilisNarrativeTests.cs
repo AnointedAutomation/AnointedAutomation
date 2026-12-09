@@ -22,7 +22,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Apostolic Canons charge the bishop to distribute the offerings of the faithful to the
             // widows, the orphans, and the poor, and not to convert them to his own use. (Abtilis / Ap. Can. 4, 41)
             OracleHarness.Righteous(OracleHarness.Witness("the church cares for the widows, orphans, and the needy from its offerings",
-                new HonoringTheVulnerable(), new Generosity(), new Compassion(), new Trustworthiness()));
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -31,7 +31,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A bishop is to be ordained by two or three bishops with prayer and the laying on of hands,
             // ordering the worship of the Church. (Abtilis / Ap. Can. 1)
             OracleHarness.Righteous(OracleHarness.Witness("a bishop is ordained by the laying on of hands in right worship",
-                new Worship(), new ObedienceToGod(), new CreationOrder()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The bishop is bound to teach the words of godliness rightly and to feed the people with
             // sound doctrine. (Abtilis / Ap. Can. 58)
             OracleHarness.Righteous(OracleHarness.Witness("the bishop teaches sound doctrine and feeds the flock",
-                new TeachingTruth(), new Fidelity(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -49,7 +49,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The canons command the faithful keeping of the Lord's Day, of Pentecost, and of the
             // appointed fasts of Wednesday and Friday. (Abtilis / Ap. Can. 66, 69)
             OracleHarness.Righteous(OracleHarness.Witness("the church keeps the Lord's Day and the appointed fasts faithfully",
-                new Worship(), new Fidelity(), new SelfControl(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -58,7 +58,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // One cut off for sin who repents is to be received again, lest he be swallowed up by
             // overmuch sorrow; the canons forbid crushing the contrite. (Abtilis / Ap. Can. 52)
             OracleHarness.Righteous(OracleHarness.Witness("the penitent brother who turns from sin is received back in mercy",
-                new Forgiveness(), new Repentance(), new Compassion(), new Pardon()));
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Pardon)));
         }
 
         [Fact]
@@ -67,7 +67,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Clergy and faithful traveling abroad are to be received with letters of peace and shown
             // hospitality, not turned away. (Abtilis / Ap. Can. 12-13)
             OracleHarness.Righteous(OracleHarness.Witness("traveling brethren are received with letters of peace and hospitality",
-                new Hospitality(), new Kindness(), new Peacemaking()));
+                VirtueCatalog.Concept(VirtueId.Hospitality), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
