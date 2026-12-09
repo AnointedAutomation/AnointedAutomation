@@ -59,7 +59,9 @@ The AnointedAutomation solution uses GitHub Actions for automated build, test, a
 - Integration with GitHub Security tab
 
 ### 5. coding-agent.yml (Coding agent on labeled issues)
-**Trigger:** roku674 or EmpressCatbug adds a label `agent:<model>` (a model on the Anointed Automation allowlist, e.g. `agent:deepseek-v4-pro`) to an issue one of them wrote.
+**Trigger:** roku674 or EmpressCatbug adds a label to an issue one of them wrote: a plain `agent` (the Anointed Automation API picks the model at run time, see below) or `agent:<model>` (a manual override with a model on the allowlist, e.g. `agent:deepseek-v4-pro`).
+
+**Model choice:** a plain `agent` label asks `GET /api/agent-office/models/recommend?task=coding&size=small|large` (the size comes from the issue's `pts:N` label, 5 points and up is large) and takes the first model of the answer: the cheapest expected cost per accepted PR from live prices, blocked routes, admin pins and our own record of how each model's PRs fared (API issue #3583). No model id lives in this repo. Every run reports its outcome back (`POST /api/agent-office/models/outcome`): a run that opens no PR is reported by `publish`, a PR by `coding-agent-outcome.yml` when it closes (merged = approved with green checks).
 
 **Models** are called through the Anointed Automation API (Agent Office hosted inference, OpenAI-compatible route `/api/agent-office/inference/v1`), never with a provider key. The API enforces the allowlist and spend cap of the bot's Agent Office key and meters every call (API issue #3584).
 

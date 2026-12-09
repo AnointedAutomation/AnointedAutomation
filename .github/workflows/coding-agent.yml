@@ -1,7 +1,11 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 #
-# Coding agent: a maintainer adds the label "agent:<model>" to an issue that a maintainer wrote (a model on the
-# Anointed Automation allowlist, e.g. agent:deepseek-v4-pro, agent:kimi-k2.7-code). opencode runs that model over a
+# Coding agent: a maintainer adds the label "agent" to an issue that a maintainer wrote and the Anointed Automation API
+# picks the model for the job at run time (GET api/agent-office/models/recommend: cheapest expected cost per accepted PR,
+# from live prices, blocked routes, admin pins and our own record of how each model's PRs fared; no model id lives in this
+# file). The label "agent:<model>" stays as a manual override (a model on the Anointed Automation allowlist, e.g.
+# agent:deepseek-v4-pro). Either way every run reports its outcome back (POST api/agent-office/models/outcome): a run that
+# opens no PR is reported here, a PR when it closes (coding-agent-outcome.yml). opencode runs that model over a
 # fresh checkout of this public repo, and the result comes back as a PR into develop from the Anointed Automation
 # GitHub app. Models are called through the Anointed Automation API (Agent Office hosted inference), never a
 # provider key: the API holds the provider key, enforces the model allowlist and spend cap, and meters every call.
@@ -35,7 +39,7 @@ env:
 jobs:
   token:
     if: >-
-      startsWith(github.event.label.name, 'agent:') &&
+      (github.event.label.name == 'agent' || startsWith(github.event.label.name, 'agent:')) &&
       (github.event.sender.login == 'roku674' || github.event.sender.login == 'EmpressCatbug') &&
       (github.event.issue.user.login == 'roku674' || github.event.issue.user.login == 'EmpressCatbug')
     runs-on: ubuntu-latest
@@ -60,6 +64,8 @@ jobs:
     needs: token
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      model: ${{ steps.model.outputs.id }}
     steps:
       - name: Open agent token
         env:
@@ -70,18 +76,35 @@ jobs:
           echo "::add-mask::${token}"
           echo "AGENT_TOKEN=${token}" >> "$GITHUB_ENV"
 
-      - name: Pick model from label
+      - name: Pick model (API recommendation, or the agent:<model> label)
         id: model
         env:
           LABEL: ${{ github.event.label.name }}
+          LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
         run: |
-          model="${LABEL#agent:}"
-          if ! printf '%s' "$model" | grep -Eq '^[A-Za-z0-9._-]+$'; then echo "::error::Bad model id '$model'"; exit 1; fi
-          if ! models=$(curl -fsS "${ANOINTED_API}/api/agent-office/inference/v1/models" -H "Authorization: Bearer ${AGENT_TOKEN}"); then
-            echo "::error::The Anointed Automation API did not return the model list"; exit 1
-          fi
-          if ! printf '%s' "$models" | jq -e --arg m "$model" '.data[] | select(.id == $m)' > /dev/null; then
-            echo "::error::Model '$model' is not on the Anointed Automation allowlist"; exit 1
+          if [ "$LABEL" == "agent" ]; then
+            # The size of the job comes from the issue's pts:N label (5 points and up is large); the API answers with the
+            # models this key may call, best first, and the first is used. No answer, no model: the run stops here.
+            pts=$(printf '%s' "$LABELS" | tr ',' '\n' | sed -n 's/^pts:\([0-9][0-9]*\)$/\1/p' | head -n 1)
+            if [ -z "$pts" ]; then echo "::error::The plain agent label needs a pts:N label on the issue to size the job (or use agent:<model>)"; exit 1; fi
+            if [ "$pts" -ge 5 ]; then size=large; else size=small; fi
+            if ! recommended=$(curl -sS --fail-with-body -G "${ANOINTED_API}/api/agent-office/models/recommend" \
+                --data-urlencode "task=coding" --data-urlencode "size=${size}" -H "Authorization: Bearer ${AGENT_TOKEN}"); then
+              echo "::error::The Anointed Automation API did not recommend a model: ${recommended}"; exit 1
+            fi
+            model=$(printf '%s' "$recommended" | jq -er '.Data.Models[0].Id')
+            if ! printf '%s' "$model" | grep -Eq '^[A-Za-z0-9._/-]+$'; then echo "::error::Bad model id '$model'"; exit 1; fi
+            echo "Recommended model for a ${size} job: ${model}"
+          else
+            requested="${LABEL#agent:}"
+            if ! printf '%s' "$requested" | grep -Eq '^[A-Za-z0-9._-]+$'; then echo "::error::Bad model id '$requested'"; exit 1; fi
+            if ! models=$(curl -fsS "${ANOINTED_API}/api/agent-office/inference/v1/models" -H "Authorization: Bearer ${AGENT_TOKEN}"); then
+              echo "::error::The Anointed Automation API did not return the model list"; exit 1
+            fi
+            # The list names models as provider/model; the label may give the bare model id when exactly one entry matches.
+            if ! model=$(printf '%s' "$models" | jq -er --arg m "$requested" '[.data[] | select(.id == $m or (.id | endswith("/" + $m)))] | if length == 1 then .[0].id else empty end'); then
+              echo "::error::Model '$requested' is not on the Anointed Automation allowlist, or the name is ambiguous"; exit 1
+            fi
           fi
           echo "id=$model" >> "$GITHUB_OUTPUT"
 
@@ -105,13 +128,13 @@ jobs:
               "anointed": {
                 "npm": "@ai-sdk/openai-compatible@3.0.99",
                 "name": "Anointed Automation",
-                "options": { "baseURL": "ANOINTED_API_URL/api/agent-office/inference/v1", "apiKey": "{env:AGENT_TOKEN}" },
+                "options": { "baseURL": "ANOINTED_API_URL/api/agent-office/inference/v1", "apiKey": "{env:AGENT_TOKEN}", "headers": { "X-Agent-Run-Id": "RUN_ID" } },
                 "models": { "MODEL_ID": { "name": "MODEL_ID" } }
               }
             }
           }
           JSON
-          sed -i -e "s/MODEL_ID/${MODEL}/g" -e "s#ANOINTED_API_URL#${ANOINTED_API}#g" "$box/home/.config/opencode/opencode.json"
+          sed -i -e "s#MODEL_ID#${MODEL}#g" -e "s#ANOINTED_API_URL#${ANOINTED_API}#g" -e "s#RUN_ID#gh-${GITHUB_RUN_ID}#g" "$box/home/.config/opencode/opencode.json"
           chmod -R a+rwX "$box"
 
       - name: Build agent image
@@ -215,6 +238,7 @@ jobs:
           ISSUE: ${{ github.event.issue.number }}
           TOKEN_RESULT: ${{ needs.token.result }}
           AGENT_RESULT: ${{ needs.agent.result }}
+          MODEL: ${{ needs.agent.outputs.model }}
           LABELS: ${{ join(github.event.issue.labels.*.name, ',') }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           GIT_AUTHOR_NAME: anointed-automation-github[bot]
@@ -265,7 +289,27 @@ jobs:
           {
             echo "Closes #${ISSUE}"; echo
             tail -n +2 "$out/pr.md" | sed '/^Estimate: /d'; echo
+            echo "Agent model: ${MODEL}"; echo
             echo "$estimate"
           } > "$RUNNER_TEMP/pr-body.md"
           if ! git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/heads/${branch}"; then report "pushing ${branch} failed."; exit 1; fi
           if ! gh pr create --base develop --head "$branch" --title "$title" --body-file "$RUNNER_TEMP/pr-body.md"; then report "opening the PR for ${branch} failed."; exit 1; fi
+          # The model's outcome is reported when this PR closes (coding-agent-outcome.yml).
+          touch "$RUNNER_TEMP/pr-created"
+
+      # A run whose agent job finished but opened no PR (it reported a blocker or made no commits) is a failed job for that
+      # model: report it now. A run that opened a PR is reported when the PR closes.
+      - name: Report outcome (no PR opened)
+        if: always() && needs.agent.result == 'success' && needs.agent.outputs.model != ''
+        env:
+          ENC: ${{ needs.token.outputs.agent-token-enc }}
+          PASSPHRASE: ${{ secrets.AGENT_HANDOFF_PASSPHRASE }}
+          MODEL: ${{ needs.agent.outputs.model }}
+        run: |
+          if [ -e "$RUNNER_TEMP/pr-created" ]; then exit 0; fi
+          agent_token=$(printf '%s' "$ENC" | openssl enc -d -aes-256-cbc -pbkdf2 -pass env:PASSPHRASE -a -A)
+          echo "::add-mask::${agent_token}"
+          if ! jq -n --arg model "$MODEL" --arg run "gh-${GITHUB_RUN_ID}" '{task: "coding", model: $model, runId: $run, prApproved: false, testsGreen: false}' \
+              | curl -sS --fail-with-body -X POST "${ANOINTED_API}/api/agent-office/models/outcome" -H "Authorization: Bearer ${agent_token}" -H 'Content-Type: application/json' --data-binary @- > /dev/null; then
+            echo "::warning::Could not report the outcome of ${MODEL} to the Anointed Automation API"
+          fi

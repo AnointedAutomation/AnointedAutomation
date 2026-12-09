@@ -1,0 +1,47 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Coding agent outcome: when a PR opened by the coding agent (coding-agent.yml) closes, tell the Anointed Automation API how
+# the model that wrote it fared, so the next "which model should I use" answer learns from it (POST api/agent-office/models/outcome).
+# A merged PR was approved by review and passed the required checks (that is what merging into develop demands): approved and
+# tests green. A PR closed without merging is neither. The model and the run come from the PR itself (the "Agent model:" line
+# the agent workflow wrote, and the branch name bot/issue-<issue>-<run id>); a PR that is not the agent's own is ignored.
+# The same run reported twice counts once on the API side.
+name: Coding agent outcome
+
+on:
+  pull_request:
+    types: [closed]
+
+permissions: {}
+
+env:
+  ANOINTED_API: https://api.anointedautomation.net
+
+jobs:
+  report:
+    if: >-
+      startsWith(github.event.pull_request.head.ref, 'bot/issue-') &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == 'anointed-automation-github[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Report the PR outcome
+        env:
+          ANOINTED_AGENT_KEY: ${{ secrets.ANOINTED_AGENT_KEY }}
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          BODY: ${{ github.event.pull_request.body }}
+          MERGED: ${{ github.event.pull_request.merged }}
+        run: |
+          run_id="${HEAD_REF##*-}"
+          if ! printf '%s' "$run_id" | grep -Eq '^[0-9]+$'; then echo "::error::No run id in branch '${HEAD_REF}'"; exit 1; fi
+          model=$(printf '%s' "$BODY" | tr -d '\r' | sed -n 's#^Agent model: \([A-Za-z0-9._/-][A-Za-z0-9._/-]*\)$#\1#p' | head -n 1)
+          if [ -z "$model" ]; then echo "::notice::The PR names no agent model; nothing to report"; exit 0; fi
+          if [ "$MERGED" == "true" ]; then verdict=true; else verdict=false; fi
+          token=$(jq -n --arg k "$ANOINTED_AGENT_KEY" '{apiKey: $k}' \
+            | curl -fsS -X POST "${ANOINTED_API}/api/auth/agent-token" -H 'Content-Type: application/json' --data-binary @- \
+            | jq -er '.Data.Token')
+          echo "::add-mask::${token}"
+          jq -n --arg model "$model" --arg run "gh-${run_id}" --argjson ok "$verdict" \
+              '{task: "coding", model: $model, runId: $run, prApproved: $ok, testsGreen: $ok}' \
+            | curl -sS --fail-with-body -X POST "${ANOINTED_API}/api/agent-office/models/outcome" -H "Authorization: Bearer ${token}" -H 'Content-Type: application/json' --data-binary @-
