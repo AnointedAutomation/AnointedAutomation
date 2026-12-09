@@ -170,6 +170,10 @@ namespace AnointedAutomation.Cryptography
         /// <param name="password">The password.</param>
         /// <param name="plaintext">The backup contents.</param>
         /// <returns>The sealed backup.</returns>
+        /// <remarks>
+        /// A caller handling a real password should use the <see cref="Seal(ReadOnlySpan{byte}, ReadOnlySpan{byte})"/>
+        /// overload with a pinned buffer it zeroes itself, because a string cannot be zeroed.
+        /// </remarks>
         /// <exception cref="ArgumentNullException">The password is null.</exception>
         /// <exception cref="ArgumentException">The password is empty.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The contents are too large.</exception>
@@ -181,6 +185,33 @@ namespace AnointedAutomation.Cryptography
             }
 
             if (password.Length == 0)
+            {
+                throw new ArgumentException("A recovery password cannot be empty.", nameof(password));
+            }
+
+            byte[] encoded = Pbkdf2.EncodeUtf8Password(password);
+            try
+            {
+                return Seal(encoded, plaintext);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(encoded);
+            }
+        }
+
+        /// <summary>
+        /// Seals a recovery backup from a password the caller holds as bytes, so the library never allocates a copy of
+        /// it.
+        /// </summary>
+        /// <param name="password">The password bytes, normally its UTF-8 encoding, at least one byte long.</param>
+        /// <param name="plaintext">The backup contents.</param>
+        /// <returns>The sealed backup.</returns>
+        /// <exception cref="ArgumentException">The password is empty.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The contents are too large.</exception>
+        public static byte[] Seal(ReadOnlySpan<byte> password, ReadOnlySpan<byte> plaintext)
+        {
+            if (password.IsEmpty)
             {
                 throw new ArgumentException("A recovery password cannot be empty.", nameof(password));
             }
@@ -207,6 +238,27 @@ namespace AnointedAutomation.Cryptography
         /// <param name="plaintext">The backup contents.</param>
         /// <returns>The sealed backup.</returns>
         internal static byte[] SealWithSalt(string password, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext)
+        {
+            byte[] encoded = Pbkdf2.EncodeUtf8Password(password);
+            try
+            {
+                return SealWithSalt(encoded, salt, nonce, plaintext);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(encoded);
+            }
+        }
+
+        /// <summary>
+        /// Seals a backup from password bytes with a caller chosen salt and nonce.
+        /// </summary>
+        /// <param name="password">The password bytes.</param>
+        /// <param name="salt">The 16 byte salt.</param>
+        /// <param name="nonce">The 12 byte nonce.</param>
+        /// <param name="plaintext">The backup contents.</param>
+        /// <returns>The sealed backup.</returns>
+        internal static byte[] SealWithSalt(ReadOnlySpan<byte> password, ReadOnlySpan<byte> salt, ReadOnlySpan<byte> nonce, ReadOnlySpan<byte> plaintext)
         {
             if (salt.Length != SaltLength || nonce.Length != NonceLength)
             {
@@ -249,10 +301,42 @@ namespace AnointedAutomation.Cryptography
         /// <param name="sealedBackup">The sealed backup.</param>
         /// <param name="plaintext">The contents, or an empty array when the backup cannot be opened.</param>
         /// <returns>True only when the backup authenticated.</returns>
+        /// <remarks>
+        /// A caller handling a real password should use the
+        /// <see cref="TryOpen(ReadOnlySpan{byte}, ReadOnlySpan{byte}, out byte[])"/> overload with a pinned buffer it
+        /// zeroes itself, because a string cannot be zeroed.
+        /// </remarks>
         public static bool TryOpen(string password, ReadOnlySpan<byte> sealedBackup, out byte[] plaintext)
         {
             plaintext = Array.Empty<byte>();
             if (password == null || password.Length == 0 || sealedBackup.Length < HeaderLength + TagLength)
+            {
+                return false;
+            }
+
+            byte[] encoded = Pbkdf2.EncodeUtf8Password(password);
+            try
+            {
+                return TryOpen(encoded, sealedBackup, out plaintext);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(encoded);
+            }
+        }
+
+        /// <summary>
+        /// Opens a recovery backup with a password the caller holds as bytes. A wrong password, a changed byte, a
+        /// truncated input and an unknown format byte all return false; the method never throws on a malformed input.
+        /// </summary>
+        /// <param name="password">The password bytes, normally its UTF-8 encoding.</param>
+        /// <param name="sealedBackup">The sealed backup.</param>
+        /// <param name="plaintext">The contents, or an empty array when the backup cannot be opened.</param>
+        /// <returns>True only when the backup authenticated.</returns>
+        public static bool TryOpen(ReadOnlySpan<byte> password, ReadOnlySpan<byte> sealedBackup, out byte[] plaintext)
+        {
+            plaintext = Array.Empty<byte>();
+            if (password.IsEmpty || sealedBackup.Length < HeaderLength + TagLength)
             {
                 return false;
             }

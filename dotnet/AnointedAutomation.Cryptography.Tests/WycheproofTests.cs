@@ -206,11 +206,11 @@ namespace AnointedAutomation.Cryptography.Tests
                         Assert.True(iterations <= 1000000);
                         if (file.Contains("512", StringComparison.Ordinal))
                         {
-                            Pbkdf2.DeriveSha512(password, salt, iterations, actual);
+                            Pbkdf2.DeriveSha512Raw(password, salt, iterations, actual);
                         }
                         else
                         {
-                            Pbkdf2.DeriveSha256(password, salt, iterations, actual);
+                            Pbkdf2.DeriveSha256Raw(password, salt, iterations, actual);
                         }
 
                         Assert.Equal(expected, actual);

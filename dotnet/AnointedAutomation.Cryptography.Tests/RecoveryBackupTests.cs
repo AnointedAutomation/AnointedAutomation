@@ -89,7 +89,7 @@ namespace AnointedAutomation.Cryptography.Tests
             // Act
             bool tooShort = RecoveryBackup.TryOpen("password", sealedBackup.AsSpan(0, sealedBackup.Length - 1), out _);
             bool emptyPassword = RecoveryBackup.TryOpen(string.Empty, sealedBackup, out _);
-            bool nullPassword = RecoveryBackup.TryOpen(null!, sealedBackup, out _);
+            bool nullPassword = RecoveryBackup.TryOpen((string)null!, sealedBackup, out _);
             bool emptyInput = RecoveryBackup.TryOpen("password", ReadOnlySpan<byte>.Empty, out _);
 
             // Assert

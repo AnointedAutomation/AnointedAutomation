@@ -254,7 +254,7 @@ namespace AnointedAutomation.Cryptography.Tests
             return value;
         }
 
-        private static void AssertNewBuffersAreZero(byte[][] before, byte[][] after)
+        internal static void AssertNewBuffersAreZero(byte[][] before, byte[][] after)
         {
             HashSet<byte[]> known = new HashSet<byte[]>(before, ReferenceEqualityComparer.Instance);
             int checkedBuffers = 0;
