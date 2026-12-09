@@ -153,7 +153,9 @@ controls:
     check: >-
       Find a source file that mentions a breach and both reports it (notify, notification, report, supervisory, inform)
       and enforces the deadline (72, hour, deadline, supervisory). Breach code with no reporting path, or no breach
-      code at all, fails.
+      code at all, fails. A checkout that publishes packages and ships no deployment artifact (no Dockerfile, compose
+      file, Kubernetes, serverless or similar hosting configuration) is a library, so the control is not applicable:
+      the Article 33 duty belongs to the organisation that operates the service.
     remediation: Add breach notification code or configuration that reports a personal data breach within 72 hours.
     human-evidence: false
 

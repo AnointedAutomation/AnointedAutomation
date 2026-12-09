@@ -999,6 +999,25 @@ namespace AnointedAutomation.Compliance
         private static readonly string[] DeadlineTokens = { "72", "hour", "deadline", "supervisory" };
 
         /// <summary>
+        /// The names that show a checkout is deployed as a service rather than consumed as a package.
+        /// </summary>
+        private static readonly string[] HostingArtifacts =
+        {
+            "Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml", "Procfile",
+            "Chart.yaml", "kustomization.yaml", "serverless.yml", "serverless.yaml", "vercel.json", "netlify.toml",
+            "fly.toml", "app.yaml", "render.yaml"
+        };
+
+        /// <summary>
+        /// The package manifest names that show a checkout ships libraries other organisations run.
+        /// </summary>
+        private static readonly string[] PackageManifests =
+        {
+            "package.json", "composer.json", "pyproject.toml", "setup.py", "pom.xml", "build.gradle", "pubspec.yaml",
+            "Package.swift", "Cargo.toml", "go.mod"
+        };
+
+        /// <summary>
         /// Creates the collector.
         /// </summary>
         /// <param name="scan">The checkout scan.</param>
@@ -1042,6 +1061,19 @@ namespace AnointedAutomation.Compliance
                 }
             }
 
+            // A library cannot notify a supervisory authority: it ships code that other organisations run, so the Article 33
+            // duty belongs to whoever operates the service. Reporting it as not applicable keeps a package repository from
+            // failing a duty it can never discharge, while a checkout that ships a deployment artifact is still held to it.
+            if (IsLibraryCheckout())
+            {
+                NotApplicable(
+                    result,
+                    "This checkout ships packages and declares no hosted service, so it is a library: the Article 33 notification "
+                    + "duty belongs to the organisation that operates the service. Audit that service's checkout, or add its "
+                    + "deployment artifact here, to have the breach hook checked.");
+                return;
+            }
+
             result.status = ControlStatus.Fail;
             if (mention != null)
             {
@@ -1056,6 +1088,26 @@ namespace AnointedAutomation.Compliance
             result.Findings.Add(AtFirstPersonalData(
                 FindingSeverity.High,
                 "No personal data breach notification hook was found in the source."));
+        }
+
+        /// <summary>
+        /// Tells whether the checkout is a library: it publishes packages and ships no deployment artifact, so it runs no
+        /// service of its own and the breach-notification duty belongs to the organisation that operates one.
+        /// </summary>
+        /// <returns>True when the checkout publishes packages and declares no hosted service.</returns>
+        private bool IsLibraryCheckout()
+        {
+            if (Scan.Context.FindFiles(HostingArtifacts).Count > 0)
+            {
+                return false;
+            }
+
+            if (Scan.Context.FindFiles(PackageManifests).Count > 0)
+            {
+                return true;
+            }
+
+            return Scan.Context.FindFilesWithExtensions(".csproj", ".fsproj", ".vbproj").Count > 0;
         }
 
         /// <summary>

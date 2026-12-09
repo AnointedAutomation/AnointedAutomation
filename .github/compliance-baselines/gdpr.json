@@ -1,11 +1,11 @@
 {
   "framework": "gdpr",
   "toolVersion": "1.0.0",
-  "generatedAt": "2026-12-09T01:06:46.6604546+00:00",
+  "generatedAt": "2026-12-09T00:06:11.8945707+00:00",
   "failingControls": [
     "GDPR-DATA-INVENTORY",
     "GDPR-LAWFUL-BASIS",
     "GDPR-LOG-PII",
-    "GDPR-BREACH-NOTIFICATION"
+    "GDPR-PRIVACY-BY-DEFAULT"
   ]
 }
