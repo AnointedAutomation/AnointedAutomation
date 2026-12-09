@@ -77,6 +77,34 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.canonical.missing", StringComparison.Ordinal));
         }
 
+        /// <summary>
+        /// Proves a root canonical written without the trailing slash names the same URL as the page with it,
+        /// so no <c>meta.canonical.other</c> finding is raised.
+        /// </summary>
+        [Fact]
+        public void RootCanonicalWithoutTrailingSlashMatchesThePage()
+        {
+            string head = "<title>A decent page title that is long enough ok</title>"
+                + "<link rel=\"canonical\" href=\"https://example.com\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/");
+
+            Assert.DoesNotContain(report.Findings, finding => string.Equals(finding.Code, "meta.canonical.other", StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Proves the root-slash tolerance does not hide a real mismatch: a canonical naming another page is
+        /// still reported as <c>meta.canonical.other</c>.
+        /// </summary>
+        [Fact]
+        public void CanonicalOnAnotherPageIsStillReported()
+        {
+            string head = "<title>A decent page title that is long enough ok</title>"
+                + "<link rel=\"canonical\" href=\"https://example.com/elsewhere\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/");
+
+            Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.canonical.other", StringComparison.Ordinal));
+        }
+
         [Fact]
         public void IncompleteOpenGraphWarns()
         {

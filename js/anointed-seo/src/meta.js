@@ -203,13 +203,13 @@ export class MetaChecker {
   }
 
   /**
-   * Checks one document.
+   * Checks one document. The page may be a URL string or a `{url}` descriptor.
    * @param {string|null} html
-   * @param {string} [page]
+   * @param {string|{url: string}} [page]
    * @returns {SeoReport}
    */
   check(html, page) {
-    return this.checkHead(MetaHead.parse(html), page);
+    return this.checkHead(MetaHead.parse(html), pageAddress(page));
   }
 
   /**
@@ -390,7 +390,7 @@ export class MetaChecker {
 /**
  * Checks one page with default options.
  * @param {string} html
- * @param {string} [page]
+ * @param {string|{url: string}} [page]
  * @param {Partial<typeof META_DEFAULTS>} [options]
  * @returns {SeoReport}
  */
@@ -541,6 +541,14 @@ function normalizePage(url) {
   } catch {
     return String(url).trim();
   }
+}
+
+/** The page URL from a URL string or a `{url}` descriptor, so both compare the same way. */
+function pageAddress(page) {
+  if (page && typeof page === "object" && typeof page.url === "string") {
+    return page.url;
+  }
+  return page;
 }
 
 function groupKey(value) {
