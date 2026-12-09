@@ -1,9 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { auditSite } from "./audit.js";
 import { createGuardedFetch, resolveWithDns, withUserAgent } from "./host-guard.js";
 import { auditRepository } from "./repository.js";
+import { PACKAGE_VERSION } from "./version.js";
 
 /** Exit codes of the anointed-seo command. */
 export const CLI_EXIT = Object.freeze({
@@ -123,7 +124,7 @@ export async function runSeoCli(argv, io = {}) {
     return CLI_EXIT.Passed;
   }
   if (options.version) {
-    stdout.write(`${readVersion()}\n`);
+    stdout.write(`${PACKAGE_VERSION}\n`);
     return CLI_EXIT.Passed;
   }
   if (options.target === null) {
@@ -218,7 +219,3 @@ function parseTimeout(value) {
   return Math.round(seconds * 1000);
 }
 
-function readVersion() {
-  const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
-  return manifest.version;
-}

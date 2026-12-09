@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { PACKAGE_VERSION } from "./version.js";
+
 const BLOCKED_HOST_NAMES = new Set(["localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback", "metadata"]);
 const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".localdomain", ".internal", ".home.arpa", ".lan"];
 
@@ -164,20 +166,11 @@ export function addressFamily(address) {
 /** The project address the default User-Agent points at. */
 const PROJECT_URL = "https://github.com/AnointedAutomation/AnointedAutomation";
 
-async function readPackageVersion() {
-  try {
-    const { readFileSync } = await import("node:fs");
-    return JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version;
-  } catch {
-    return "unknown";
-  }
-}
-
 /**
  * The User-Agent every request sends unless the caller chooses one: this kit's own name and version, never a
  * browser string. Some WAFs answer a request that carries no User-Agent with 403, which would fail the whole audit.
  */
-export const DEFAULT_USER_AGENT = `anointed-seo/${await readPackageVersion()} (+${PROJECT_URL})`;
+export const DEFAULT_USER_AGENT = `anointed-seo/${PACKAGE_VERSION} (+${PROJECT_URL})`;
 
 /**
  * Returns the request headers with a User-Agent: the caller's own when it sent one (matched case-insensitively),
