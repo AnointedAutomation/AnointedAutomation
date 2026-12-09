@@ -26,6 +26,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -55,6 +57,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -155,6 +159,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
@@ -164,8 +170,9 @@ jobs:
       - name: Run SSO.Owin Tests (net48)
         run: dotnet test AnointedAutomation.SSO.Owin.Tests/AnointedAutomation.SSO.Owin.Tests.csproj --configuration Release
 
-  # guards the least-privilege token scopes of nuget-publish.yml and pypi-publish.yml (issue #790); this is the
-  # workflow that runs on pull requests, so the check cannot be skipped by a PR that only edits .github/workflows
+  # guards the workflow files themselves: least-privilege token scopes (issue #790) and the checkout credential on
+  # workflows that never push (issue #791). This is the workflow that runs on pull requests, so the checks cannot be
+  # skipped by a PR that only edits .github/workflows.
   workflow-permissions:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -173,6 +180,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -184,3 +193,6 @@ jobs:
 
       - name: Run workflow permission tests
         run: python -m unittest discover -s .github/workflows -p 'test_workflow_permissions.py'
+
+      - name: Run checkout credential tests
+        run: python -m unittest discover -s .github/workflows -p 'test_checkout_persist_credentials.py'
