@@ -391,6 +391,21 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Contains("by_value_desc", names);
         }
 
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public async Task EnsureIndexRecreating_UnnamedModel_IsRejectedBeforeAnyIndexIsTouched(bool useDefaultBodies)
+        {
+            IMongoHelper helper = Pick(useDefaultBodies);
+            string coll = NewCollection();
+            CreateIndexModel<TestDoc> noOptions = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name));
+            CreateIndexModel<TestDoc> emptyName = new CreateIndexModel<TestDoc>(Builders<TestDoc>.IndexKeys.Ascending(d => d.Name), new CreateIndexOptions { Name = "" });
+
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexRecreatingOnConflictAsync(coll, noOptions, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexRecreatingOnConflictAsync(coll, emptyName, CancellationToken.None));
+            await Assert.ThrowsAsync<ArgumentException>(() => helper.EnsureIndexesRecreatingOnConflictAsync(coll, new[] { emptyName }, CancellationToken.None));
+        }
+
         [Fact]
         public async Task EnsureIndexesRecreating_ConflictInOne_DropsAndRecreatesOnlyTheConflictingIndex()
         {
