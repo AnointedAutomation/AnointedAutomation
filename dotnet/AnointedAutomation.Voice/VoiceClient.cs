@@ -26,6 +26,10 @@ namespace AnointedAutomation.Voice
         public int OpusOffset;
         /// <summary>Opus bytes (AudioOut only).</summary>
         public int OpusLength;
+        /// <summary>Offset of the encrypted media payload in the buffer (MediaOut only, 0 otherwise).</summary>
+        public int MediaOffset;
+        /// <summary>Encrypted media payload bytes (MediaOut only, 0 otherwise).</summary>
+        public int MediaLength;
         /// <summary>Why the server closed (Closing only).</summary>
         public VoiceCloseReason CloseReason;
         /// <summary>False when the stream ended or the frame was malformed.</summary>
@@ -33,8 +37,8 @@ namespace AnointedAutomation.Voice
     }
 
     /// <summary>
-    /// Minimal voice protocol client (TLS, framing, send audio, receive frames). The launcher builds Opus, jitter buffering
-    /// and mixing on top of it; the load client uses it for the spike measurements.
+    /// Minimal voice protocol client (TLS, framing, send audio and media, receive frames). The launcher builds Opus, video
+    /// capture, jitter buffering and mixing on top of it; the load client uses it for the spike measurements.
     /// </summary>
     public sealed class VoiceClient : IDisposable
     {
@@ -43,6 +47,7 @@ namespace AnointedAutomation.Voice
         private readonly SemaphoreSlim _sendLock = new SemaphoreSlim(1, 1);
         private readonly byte[] _sendBuffer = new byte[VoiceProtocol.HeaderSize + VoiceProtocol.MaxAudioPayload];
         private readonly byte[] _header = new byte[VoiceProtocol.HeaderSize];
+        private byte[]? _mediaSendBuffer;
 
         private VoiceClient(TcpClient tcp, SslStream ssl)
         {
@@ -146,6 +151,35 @@ namespace AnointedAutomation.Voice
             }
         }
 
+        /// <summary>
+        /// Sends one encrypted media fragment (see <see cref="Media.MediaCipher"/>) in a single Media frame.
+        /// </summary>
+        /// <param name="mediaPayload">A payload that satisfies <see cref="VoiceProtocol.IsValidMediaPayload"/>.</param>
+        /// <param name="cancellationToken">Cancels the send.</param>
+        /// <exception cref="ArgumentException">The payload is not a valid media payload.</exception>
+        public async Task SendMediaAsync(ReadOnlyMemory<byte> mediaPayload, CancellationToken cancellationToken)
+        {
+            if (!VoiceProtocol.IsValidMediaPayload(mediaPayload.Span))
+            {
+                throw new ArgumentException("The media payload is not a valid media fragment.", nameof(mediaPayload));
+            }
+            await _sendLock.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                if (_mediaSendBuffer == null)
+                {
+                    _mediaSendBuffer = new byte[VoiceProtocol.HeaderSize + VoiceProtocol.MaxMediaPayload];
+                }
+                VoiceProtocol.WriteHeader(_mediaSendBuffer, VoiceFrameType.Media, mediaPayload.Length);
+                mediaPayload.Span.CopyTo(_mediaSendBuffer.AsSpan(VoiceProtocol.HeaderSize));
+                await _ssl.WriteAsync(_mediaSendBuffer.AsMemory(0, VoiceProtocol.HeaderSize + mediaPayload.Length), cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                _sendLock.Release();
+            }
+        }
+
         /// <summary>Sends a keepalive ping (payload up to 16 bytes).</summary>
         public async Task SendPingAsync(ReadOnlyMemory<byte> payload, CancellationToken cancellationToken)
         {
@@ -162,7 +196,7 @@ namespace AnointedAutomation.Voice
         }
 
         /// <summary>
-        /// Reads the next frame into buffer (at least <see cref="VoiceProtocol.MaxAudioOutPayload"/> bytes).
+        /// Reads the next frame into buffer (at least <see cref="VoiceProtocol.MaxMediaOutPayload"/> bytes for media).
         /// Returns Ok = false on end of stream or a malformed frame; never trusts the server's lengths blindly.
         /// </summary>
         public async Task<VoiceReceivedFrame> ReceiveAsync(byte[] buffer, CancellationToken cancellationToken)
@@ -174,7 +208,7 @@ namespace AnointedAutomation.Voice
             }
             frame.Type = (VoiceFrameType)_header[0];
             int length = (_header[1] << 8) | _header[2];
-            if (length > buffer.Length || length > VoiceProtocol.MaxAudioOutPayload)
+            if (length > buffer.Length || length > VoiceProtocol.MaxMediaOutPayload)
             {
                 return frame;
             }
@@ -197,6 +231,20 @@ namespace AnointedAutomation.Voice
                     frame.Sequence = sequence;
                     frame.OpusOffset = opusOffset;
                     frame.OpusLength = length - opusOffset;
+                    frame.Ok = true;
+                    return frame;
+                }
+                case VoiceFrameType.MediaOut:
+                {
+                    int idLength;
+                    int clientOffset;
+                    if (!VoiceProtocol.TryParseMediaOut(buffer.AsSpan(0, length), out idLength, out clientOffset))
+                    {
+                        return frame;
+                    }
+                    frame.SenderId = Encoding.ASCII.GetString(buffer, 1, idLength);
+                    frame.MediaOffset = clientOffset;
+                    frame.MediaLength = length - clientOffset;
                     frame.Ok = true;
                     return frame;
                 }

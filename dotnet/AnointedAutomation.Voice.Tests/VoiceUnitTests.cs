@@ -49,11 +49,18 @@ namespace AnointedAutomation.Voice.Tests
             }
         }
         public List<byte[]> Frames { get; } = new List<byte[]>();
+        public List<byte[]> MediaFrames { get; } = new List<byte[]>();
         public VoiceCloseReason ClosedWith { get; private set; }
 
         public int Enqueue(byte[] frame)
         {
             Frames.Add(frame);
+            return 0;
+        }
+
+        public int EnqueueMedia(byte[] frame)
+        {
+            MediaFrames.Add(frame);
             return 0;
         }
 

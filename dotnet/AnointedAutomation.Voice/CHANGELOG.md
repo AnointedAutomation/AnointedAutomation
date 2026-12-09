@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+End-to-end encrypted call media: audio, video and screen share now travel as ciphertext, and the relay forwards video and screen share as opaque, fragmented media frames. Media keys are derived from the voice channel key, so the relay cannot hear or see a call. No version bump; the release that publishes this also publishes the dependent packages.
+
+- `VoiceFrameType.Media` (0x05, client to server) and `VoiceFrameType.MediaOut` (0x85, server to listeners), with the payload `[track][flags][frameId u32][fragmentIndex u16][fragmentCount u16][sealed fragment]` and the server-stamped sender id, as for audio.
+- `VoiceProtocol.MediaHeaderSize`, `MaxMediaFragmentBytes`, `MaxMediaFragments`, `MaxMediaPayload`, `MaxMediaOutPayload`, `MediaTrackCamera`, `MediaTrackScreen`, `MediaFlagKeyFrame`, `IsValidMediaPayload`, `BuildMediaOut` and `TryParseMediaOut`.
+- `VoiceServerOptions.MediaBytesPerSecond` (262144), `MediaBurstBytes` (524288) and `MaxQueuedMediaFrames` (256), validated by `Validate()`; media has its own token bucket per sender and its own bounded queue per listener, so video never evicts audio.
+- `VoiceMetrics.MediaFramesIn`, `MediaFramesOut`, `MediaFramesDropped` and `MediaFramesRateLimited`; over the media limit the frame is dropped and the connection stays open, and a muted sender's media reaches nobody.
+- `VoiceClient.SendMediaAsync`, and `VoiceReceivedFrame.MediaOffset`/`MediaLength` for `MediaOut` frames (0 for every other type).
+- `IVoiceConnection.EnqueueMedia` and `VoiceRoom.ForwardMedia`: the interface gained a member, so other implementations must add it.
+- `AnointedAutomation.Voice.Media.MediaCipher`: AES-256-GCM audio and fragment sealing with a sender key derived from the voice channel key, unique nonces per stream, and `NewStreamId()`; `AnointedAutomation.Voice.Media.MediaFrameAssembler` reassembles and decrypts fragments, keeping at most four incomplete frames per sender and track.
+- Tests: media protocol validation, cipher round trips and nonce uniqueness, out-of-order and dropped fragments, the epoch separation, relay authority, mute, rate limiting, queue isolation, and an IL guard proving the server-side types reference no media crypto. The chat relay's decryption guard now scans the chat relay types' IL, because the client-side `MediaCipher` in the same assembly legitimately calls `AesGcm256`.
+
 End-to-end encrypted direct-message relay in `AnointedAutomation.Voice.Chat`. Envelopes stay opaque: the relay verifies device identities, fans out ciphertext, queues it for offline devices and stamps it for abuse reports. No version bump; the release that publishes this also publishes AnointedAutomation.Cryptography, which Voice now references.
 
 - `ChatRelayServer`: TLS over TCP listener with token authentication (the token room id is the device id), `Hello`/`HelloOk`, `PublishBundle`, `FetchBundle`, `Send`, `Ack`, `Ping` and `Report`.

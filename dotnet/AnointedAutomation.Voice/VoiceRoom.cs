@@ -20,6 +20,9 @@ namespace AnointedAutomation.Voice
         /// <summary>Queues a whole outbound frame. Must not block; returns frames dropped to make room.</summary>
         int Enqueue(byte[] frame);
 
+        /// <summary>Queues a whole outbound media frame in the separate media queue. Must not block; returns frames dropped to make room.</summary>
+        int EnqueueMedia(byte[] frame);
+
         /// <summary>Closes the connection with a reason. Safe to call more than once and from any thread.</summary>
         void Close(VoiceCloseReason reason);
     }
@@ -360,6 +363,21 @@ namespace AnointedAutomation.Voice
         /// </summary>
         public int Forward(string speakerId, byte[] frame, out int droppedFromQueues)
         {
+            return ForwardToAllowed(speakerId, frame, false, out droppedFromQueues);
+        }
+
+        /// <summary>
+        /// Enqueues the media frame to every connected listener allowed to hear the speaker, in the separate media queue.
+        /// Returns how many listeners got it; droppedFromQueues counts oldest frames dropped from full media queues.
+        /// A muted speaker reaches nobody, so mute covers audio, video and screen share.
+        /// </summary>
+        public int ForwardMedia(string speakerId, byte[] frame, out int droppedFromQueues)
+        {
+            return ForwardToAllowed(speakerId, frame, true, out droppedFromQueues);
+        }
+
+        private int ForwardToAllowed(string speakerId, byte[] frame, bool media, out int droppedFromQueues)
+        {
             droppedFromQueues = 0;
             int delivered = 0;
             lock (_lock)
@@ -378,7 +396,7 @@ namespace AnointedAutomation.Voice
                     IVoiceConnection? connection;
                     if (_members.TryGetValue(listenerId, out connection))
                     {
-                        droppedFromQueues += connection.Enqueue(frame);
+                        droppedFromQueues += media ? connection.EnqueueMedia(frame) : connection.Enqueue(frame);
                         delivered++;
                     }
                 }

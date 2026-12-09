@@ -3,6 +3,7 @@
 // Coded by Takeria Thompson
 using System;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text;
 using System.Threading;
@@ -23,6 +24,8 @@ namespace AnointedAutomation.Voice
         private readonly VoiceServerOptions _options;
         private readonly VoiceMetrics _metrics;
         private readonly BoundedFrameQueue _queue;
+        private readonly BoundedFrameQueue _mediaQueue;
+        private readonly SemaphoreSlim _wake = new SemaphoreSlim(0, 1);
         private readonly CancellationTokenSource _closeCts = new CancellationTokenSource();
         private readonly byte[] _userIdAscii;
         private int _closeReason;
@@ -37,6 +40,7 @@ namespace AnointedAutomation.Voice
             _options = options;
             _metrics = metrics;
             _queue = new BoundedFrameQueue(options.ListenerQueueCapacity);
+            _mediaQueue = new BoundedFrameQueue(options.MaxQueuedMediaFrames);
         }
 
         public long ConnectionId { get; }
@@ -53,7 +57,16 @@ namespace AnointedAutomation.Voice
 
         public int Enqueue(byte[] frame)
         {
-            return _queue.Enqueue(frame);
+            int dropped = _queue.Enqueue(frame);
+            SignalWriter();
+            return dropped;
+        }
+
+        public int EnqueueMedia(byte[] frame)
+        {
+            int dropped = _mediaQueue.Enqueue(frame);
+            SignalWriter();
+            return dropped;
         }
 
         public void Close(VoiceCloseReason reason)
@@ -63,7 +76,21 @@ namespace AnointedAutomation.Voice
                 return;
             }
             _queue.Complete();
+            _mediaQueue.Complete();
+            SignalWriter();
             _closeCts.Cancel();
+        }
+
+        private void SignalWriter()
+        {
+            try
+            {
+                _wake.Release();
+            }
+            catch (SemaphoreFullException)
+            {
+                // The write loop is already awake; one pending wakeup is enough.
+            }
         }
 
         /// <summary>Runs both loops until the connection closes, then leaves the room.</summary>
@@ -99,9 +126,10 @@ namespace AnointedAutomation.Voice
         private async Task ReadLoopAsync(VoiceRoom room)
         {
             byte[] header = new byte[VoiceProtocol.HeaderSize];
-            byte[] payload = new byte[VoiceProtocol.MaxAudioPayload];
+            byte[] payload = new byte[VoiceProtocol.MaxMediaPayload];
             TokenBucket frameBucket = new TokenBucket(_options.MaxFramesPerSecond, _options.MaxFramesPerSecond, Stopwatch.GetTimestamp());
             TokenBucket byteBucket = new TokenBucket(_options.MaxBytesPerSecond, _options.MaxBytesPerSecond, Stopwatch.GetTimestamp());
+            TokenBucket mediaBucket = new TokenBucket(_options.MediaBytesPerSecond, _options.MediaBurstBytes, Stopwatch.GetTimestamp());
             int violations = 0;
             using (CancellationTokenSource idle = CancellationTokenSource.CreateLinkedTokenSource(_closeCts.Token))
             {
@@ -119,6 +147,14 @@ namespace AnointedAutomation.Voice
                         if (type == VoiceFrameType.Audio)
                         {
                             if (!VoiceProtocol.IsValidAudioPayloadLength(length))
+                            {
+                                Close(VoiceCloseReason.ProtocolViolation);
+                                return;
+                            }
+                        }
+                        else if (type == VoiceFrameType.Media)
+                        {
+                            if (length > VoiceProtocol.MaxMediaPayload)
                             {
                                 Close(VoiceCloseReason.ProtocolViolation);
                                 return;
@@ -144,6 +180,28 @@ namespace AnointedAutomation.Voice
                         if (type == VoiceFrameType.Ping)
                         {
                             _queue.Enqueue(VoiceProtocol.BuildFrame(VoiceFrameType.Pong, payload.AsSpan(0, length)));
+                            SignalWriter();
+                            continue;
+                        }
+                        if (type == VoiceFrameType.Media)
+                        {
+                            if (!VoiceProtocol.IsValidMediaPayload(payload.AsSpan(0, length)))
+                            {
+                                Close(VoiceCloseReason.ProtocolViolation);
+                                return;
+                            }
+                            _metrics.CountMediaFrameIn();
+                            if (!mediaBucket.TryTake(length, Stopwatch.GetTimestamp()))
+                            {
+                                // Media over its own limit is dropped, never fatal: audio keeps flowing and the connection stays open.
+                                _metrics.CountMediaRateDrop();
+                                continue;
+                            }
+                            byte[] mediaFrame = VoiceProtocol.BuildMediaOut(_userIdAscii, payload.AsSpan(0, length));
+                            int mediaDropped;
+                            int mediaDelivered = room.ForwardMedia(UserId, mediaFrame, out mediaDropped);
+                            _metrics.CountMediaForwarded(mediaDelivered);
+                            _metrics.CountMediaQueueDrop(mediaDropped);
                             continue;
                         }
                         _metrics.CountFrameIn(length);
@@ -198,31 +256,43 @@ namespace AnointedAutomation.Voice
                     {
                         int used = 0;
                         byte[]? frame;
-                        while (used < CoalesceBufferSize - (VoiceProtocol.HeaderSize + VoiceProtocol.MaxAudioOutPayload) && _queue.TryDequeue(out frame))
+                        while (TryDequeue(out frame))
                         {
+                            if (frame.Length > CoalesceBufferSize - used)
+                            {
+                                if (used > 0)
+                                {
+                                    await WriteFrameAsync(buffer, used, writeCts).ConfigureAwait(false);
+                                    used = 0;
+                                }
+                                if (frame.Length > CoalesceBufferSize)
+                                {
+                                    // A media frame is larger than the coalesce buffer: write it on its own.
+                                    await WriteFrameAsync(frame, frame.Length, writeCts).ConfigureAwait(false);
+                                    continue;
+                                }
+                            }
                             Buffer.BlockCopy(frame, 0, buffer, used, frame.Length);
                             used += frame.Length;
+                            if (used == CoalesceBufferSize)
+                            {
+                                break;
+                            }
                         }
                         if (used > 0)
                         {
-                            writeCts.CancelAfter(_options.WriteTimeout);
-                            await _stream.WriteAsync(buffer.AsMemory(0, used), writeCts.Token).ConfigureAwait(false);
-                            writeCts.CancelAfter(Timeout.InfiniteTimeSpan);
-                            // Counted after the awaited write returns, at the one place every queued frame leaves through, so a timed-out or failed write is not counted as sent.
-                            _metrics.CountBytesOut(used);
+                            await WriteFrameAsync(buffer, used, writeCts).ConfigureAwait(false);
                             continue;
                         }
-                        if (_queue.IsCompleted)
+                        if (_queue.IsCompleted && _mediaQueue.IsCompleted)
                         {
                             break;
                         }
-                        await _queue.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                        await _wake.WaitAsync(CancellationToken.None).ConfigureAwait(false);
                     }
                     VoiceProtocol.WriteHeader(buffer, VoiceFrameType.Closing, 1);
                     buffer[VoiceProtocol.HeaderSize] = (byte)CloseReason;
-                    writeCts.CancelAfter(_options.WriteTimeout);
-                    await _stream.WriteAsync(buffer.AsMemory(0, VoiceProtocol.HeaderSize + 1), writeCts.Token).ConfigureAwait(false);
-                    _metrics.CountBytesOut(VoiceProtocol.HeaderSize + 1);
+                    await WriteFrameAsync(buffer, VoiceProtocol.HeaderSize + 1, writeCts).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException ex)
                 {
@@ -245,6 +315,25 @@ namespace AnointedAutomation.Voice
                     _stream.Dispose();
                 }
             }
+        }
+
+        private bool TryDequeue([NotNullWhen(true)] out byte[]? frame)
+        {
+            if (_queue.TryDequeue(out frame))
+            {
+                return true;
+            }
+
+            return _mediaQueue.TryDequeue(out frame);
+        }
+
+        private async Task WriteFrameAsync(byte[] buffer, int count, CancellationTokenSource writeCts)
+        {
+            writeCts.CancelAfter(_options.WriteTimeout);
+            await _stream.WriteAsync(buffer.AsMemory(0, count), writeCts.Token).ConfigureAwait(false);
+            writeCts.CancelAfter(Timeout.InfiniteTimeSpan);
+            // Counted after the awaited write returns, at the one place every queued frame leaves through, so a timed-out or failed write is not counted as sent.
+            _metrics.CountBytesOut(count);
         }
     }
 }

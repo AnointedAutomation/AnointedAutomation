@@ -28,9 +28,48 @@ Room ids are opaque strings of 1 to 128 characters from `[A-Za-z0-9:_-.@]`, so o
 
 Every frame is `[type: 1 byte][length: 2 bytes big endian][payload]`. See `VoiceFrameType` for the types. Audio payload is `[sequence: 4 bytes][Opus packet: 1 to 1275 bytes]`. The first frame must be `Hello` (token) or `ControlHello` (secret) within 5 seconds of connecting, including the TLS handshake.
 
+## Encrypted media (video and screen share)
+
+Media frames carry only ciphertext. The relay forwards them opaquely under the same authority rules as audio (allowed sets and mute), so it can never see or hear a call. Audio keeps its own wire format and rate limits; video never pushes audio out of a listener's queue.
+
+### Wire layout
+
+A client `Media` frame (`0x05`) payload is:
+
+`[track 1][flags 1][frameId u32][fragmentIndex u16][fragmentCount u16][sealed fragment]`
+
+- `track`: `1` camera video, `2` screen share.
+- `flags`: bit 0 is a key frame; every other bit must be 0.
+- `fragmentCount` is 1 to 64, `fragmentIndex` below it, the fragment 1 to 60000 bytes; all integers are big endian.
+- The server stamps `MediaOut` (`0x85`) as `[senderIdLength 1][senderId ASCII][the client payload unchanged]`, exactly like `AudioOut`.
+
+### Encryption
+
+`AnointedAutomation.Voice.Media.MediaCipher` seals audio and media with AES-256-GCM under a sender key derived as
+`HKDF-SHA256(ikm = voiceChannelKey, salt = empty, info = "AnointedAutomation.Voice.Media.Sender" || 0x00 || senderUserId, 32)`.
+
+- Audio: output `[streamId u32][ciphertext][tag 16]`; nonce `[streamId][sequence][0x00000000]`; associated data is the 4 byte sequence plus `0x00`. The caller puts the sequence in front, so the relay sees `[sequence][streamId][ciphertext][tag]`.
+- Media fragment: output `[streamId u32][ciphertext][tag 16]`; nonce `[streamId][frameId][fragmentIndex u16][track][0x00]`; associated data is the 10 byte media header.
+
+Sequence and frame id start at 0 for every new `streamId`, must never repeat or go backwards, and reaching `uint.MaxValue` throws `InvalidOperationException`; the caller then starts a new epoch. `MediaCipher.NewStreamId()` gives the random 4 byte stream id; a sender uses one per connection and per epoch change.
+
+A receiver opens audio with the voice channel key and the sender id the server stamped (`TryOpenAudio`), and assembles media with `MediaFrameAssembler`: it collects fragments per sender, track and frame id, decrypts each one as it arrives, and returns a whole frame when every fragment arrived. It keeps at most four incomplete frames per sender and track (oldest dropped) and drops an incomplete frame once a newer one completes; `KeyFrame` reports the last completed frame's key-frame bit.
+
+### Epoch rule
+
+When channel membership changes the host rotates the channel key. Clients derive the voice channel key for the new epoch with `VoiceKeys.DeriveVoiceChannelKey`, create a new `MediaCipher` with a new `streamId`, and stop using the old cipher at once. Ciphertext made under one epoch's key never opens under another's.
+
+A random 32 bit `streamId` can collide between two streams of one sender on one key (about 1 in 4 billion per pair of streams). The key changes every epoch and a stream lives for one connection, so the risk is accepted.
+
+### Media limits and metrics
+
+Media has its own token bucket per sender, counted in payload bytes: `MediaBytesPerSecond` (default 262144, about 2 Mbit/s) with a burst of `MediaBurstBytes` (default 524288). Over the limit the frame is dropped, `VoiceMetrics.MediaFramesRateLimited` rises and the connection stays open. Each listener has a separate media queue of `MaxQueuedMediaFrames` (default 256, drop oldest). `VoiceMetrics` also exposes `MediaFramesIn`, `MediaFramesOut` and `MediaFramesDropped`.
+
+The relay never references `MediaCipher`, `MediaFrameAssembler` or `AesGcm256`; a test scans the IL of every server-side type to prove it.
+
 ## Limits (VoiceServerOptions)
 
-Pre-auth 5 s, idle 30 s, write timeout 5 s, 64 frames per listener queue (drop oldest), 60 frames/s and 16 kB/s per sender, 16 connections per address, 5000 connections, 20000 rooms. Allowed sets and mutes the host API pushes belong to the room, not to a connection: a disconnect keeps them, and only Kick, Invalidate, CloseRoom or room eviction drops them. Each user's state expires 330 s after the later of their last push and last disconnect while they are not connected, and a room with no members and no state left is evicted (sweep, leave, or room cap). Audio only visits live listeners.
+Pre-auth 5 s, idle 30 s, write timeout 5 s, 64 audio frames per listener queue (drop oldest), 60 audio frames/s and 16 kB/s per sender, 256 kB/s of media per sender with a 512 kB burst and 256 media frames per listener queue, 16 connections per address, 5000 connections, 20000 rooms. Allowed sets and mutes the host API pushes belong to the room, not to a connection: a disconnect keeps them, and only Kick, Invalidate, CloseRoom or room eviction drops them. Each user's state expires 330 s after the later of their last push and last disconnect while they are not connected, and a room with no members and no state left is evicted (sweep, leave, or room cap). Audio only visits live listeners.
 
 ## Running a server
 
