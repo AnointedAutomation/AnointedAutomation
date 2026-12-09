@@ -7,6 +7,10 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+# Read-only by default: neither job writes to the repository, so the token needs nothing a repo-level
+# default might grant. publish-release overrides this with the id-token it needs for Trusted Publishing.
+permissions:
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false

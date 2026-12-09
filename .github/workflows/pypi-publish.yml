@@ -13,6 +13,10 @@ on:
       - "python/**"
       - ".github/workflows/pypi-publish.yml"
   workflow_dispatch:
+# Read-only by default: detect only reads the checkout. publish overrides this with the id-token it needs
+# for Trusted Publishing.
+permissions:
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
