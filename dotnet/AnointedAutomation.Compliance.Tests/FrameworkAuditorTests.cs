@@ -62,6 +62,13 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("hipaa", "HIPAA-PHI-DATA-INVENTORY")]
         [InlineData("hipaa", "HIPAA-164.530(j)-RETENTION")]
         [InlineData("hipaa", "HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS")]
+        [InlineData("hipaa", "HIPAA-164.312(d)-PERSON-AUTHENTICATION")]
+        [InlineData("hipaa", "HIPAA-164.312(c)(1)-INTEGRITY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF")]
+        [InlineData("hipaa", "HIPAA-164.312(b)-PHI-IN-LOGS")]
+        [InlineData("hipaa", "HIPAA-PHI-SCHEMAS")]
+        [InlineData("hipaa", "HIPAA-164.502(b)-MINIMUM-NECESSARY")]
         public void Audit_Gaps_FlagsEachAutomatedGap(string framework, string controlId)
         {
             ComplianceRun run = Audit(framework, "gaps");
@@ -198,6 +205,13 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("hipaa", "HIPAA-PHI-DATA-INVENTORY")]
         [InlineData("hipaa", "HIPAA-164.530(j)-RETENTION")]
         [InlineData("hipaa", "HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS")]
+        [InlineData("hipaa", "HIPAA-164.312(d)-PERSON-AUTHENTICATION")]
+        [InlineData("hipaa", "HIPAA-164.312(c)(1)-INTEGRITY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF")]
+        [InlineData("hipaa", "HIPAA-164.312(b)-PHI-IN-LOGS")]
+        [InlineData("hipaa", "HIPAA-PHI-SCHEMAS")]
+        [InlineData("hipaa", "HIPAA-164.502(b)-MINIMUM-NECESSARY")]
         public void Audit_Clean_PassesAutomatedControls(string framework, string controlId)
         {
             Assert.Equal(ControlStatus.Pass, FindControl(Audit(framework, "clean"), controlId).status);
@@ -261,6 +275,13 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("iso27001", "ISO27001-A.8.28-SECURE-CODING")]
         [InlineData("hipaa", "HIPAA-164.312(a)(1)-ACCESS-CONTROL")]
         [InlineData("hipaa", "HIPAA-PHI-DATA-INVENTORY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS")]
+        [InlineData("hipaa", "HIPAA-164.312(d)-PERSON-AUTHENTICATION")]
+        [InlineData("hipaa", "HIPAA-164.312(c)(1)-INTEGRITY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF")]
+        [InlineData("hipaa", "HIPAA-164.312(b)-PHI-IN-LOGS")]
+        [InlineData("hipaa", "HIPAA-PHI-SCHEMAS")]
+        [InlineData("hipaa", "HIPAA-164.502(b)-MINIMUM-NECESSARY")]
         public void Audit_Gaps_FindingsCarryLocationAndRemediation(string framework, string controlId)
         {
             ControlResult control = FindControl(Audit(framework, "gaps"), controlId);

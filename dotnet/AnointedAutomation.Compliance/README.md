@@ -57,7 +57,7 @@ Namespace: `AnointedAutomation.Compliance`
 | `GdprControlDefinition` / `GdprControlCatalog` | The GDPR control catalog: id, title, GDPR requirement, remediation and whether the control always needs human evidence |
 | `GdprAuditor` | `Audit(CollectorContext, toolVersion)` and `BreachNotificationDeadlineHours` (72) |
 | `FrameworkControlDefinition` / `Soc2ControlCatalog` / `Iso27001ControlCatalog` / `HipaaControlCatalog` | The SOC 2, ISO/IEC 27001 and HIPAA control catalogs: id, title, requirement, remediation and whether the control always needs human evidence |
-| `Soc2Auditor` / `Iso27001Auditor` / `HipaaAuditor` | `Audit(CollectorContext, toolVersion)`, reusing the shared evidence collectors |
+| `Soc2Auditor` / `Iso27001Auditor` / `HipaaAuditor` | `Audit(CollectorContext, toolVersion)`, reusing the shared evidence collectors and the framework-specific checks |
 | `StatementOfApplicabilityEntry` / `StatementOfApplicabilityDraft` | One Annex A entry per control, and `FromRun(ComplianceRun)`, `ToMarkdown()` and `Validate()` for the ISO/IEC 27001 Statement of Applicability draft |
 
 `ControlResult.Validate()` rejects an undefined or unknown status, a control with no id, a null findings, evidence or human evidence checklist (or a null entry in one), a finding or evidence item that does not validate, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `Finding.Validate()` rejects a finding with no rule id, an undefined or unknown severity, or a negative line, and `EvidenceItem.Validate()` rejects evidence with a negative line. `ComplianceRun.Validate()` rejects an undefined or unknown framework, a null control list or control entry, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it. `Disclaimer` has no setter, so it always returns `DisclaimerText` and JSON cannot blank it.
@@ -76,6 +76,13 @@ ComplianceRun soc2 = Soc2Auditor.Audit(context, "1.0.0");
 ComplianceRun iso27001 = Iso27001Auditor.Audit(context, "1.0.0");
 ComplianceRun hipaa = HipaaAuditor.Audit(context, "1.0.0");
 ```
+
+`HipaaControlCatalog` maps the Security Rule and the Privacy Rule provisions that leave code evidence: PHI in logs and
+in schemas, access control with unique user IDs, audit controls, integrity, person or entity authentication,
+transmission security, encryption at rest, automatic logoff and session expiry, minimum-necessary queries, backups,
+retention and dependency malware protection. Business associate agreements, the risk analysis, workforce training, the
+contingency plan and its restore test, physical safeguards, policies, the Notice of Privacy Practices and accounting of
+disclosures stay `NeedsHumanEvidence` with a checklist, so a run never claims a document it cannot read.
 
 The shared checks every framework reuses are: hardcoded credentials, encryption at rest, encryption in transit, access
 control, audit logging, retention and deletion, backups, dependency vulnerabilities against the embedded
