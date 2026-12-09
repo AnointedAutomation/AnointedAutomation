@@ -1,0 +1,249 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+const BLOCKED_HOST_NAMES = new Set(["localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback", "metadata"]);
+const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".localdomain", ".internal", ".home.arpa", ".lan"];
+
+function ipv4Bytes(value) {
+  const parts = value.split(".");
+  if (parts.length !== 4) {
+    return null;
+  }
+  const bytes = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) {
+      return null;
+    }
+    const octet = Number(part);
+    if (octet > 255) {
+      return null;
+    }
+    bytes.push(octet);
+  }
+  return bytes;
+}
+
+function ipv6Groups(value) {
+  const halves = value.split("::");
+  if (halves.length > 2) {
+    return null;
+  }
+  const parseSide = (side) => {
+    if (!side) {
+      return [];
+    }
+    const groups = [];
+    for (const part of side.split(":")) {
+      if (part.includes(".")) {
+        const v4 = ipv4Bytes(part);
+        if (!v4) {
+          return null;
+        }
+        groups.push(((v4[0] << 8) | v4[1]).toString(16), ((v4[2] << 8) | v4[3]).toString(16));
+      } else {
+        groups.push(part);
+      }
+    }
+    return groups;
+  };
+  const head = parseSide(halves[0]);
+  const tail = halves.length === 2 ? parseSide(halves[1]) : [];
+  if (!head || !tail) {
+    return null;
+  }
+  const groups = [...head, ...tail];
+  if (groups.some((group) => !/^[0-9a-f]{1,4}$/.test(group))) {
+    return null;
+  }
+  if (halves.length === 2) {
+    const missing = 8 - groups.length;
+    if (missing < 1) {
+      return null;
+    }
+    return [...head, ...Array(missing).fill("0"), ...tail];
+  }
+  return groups.length === 8 ? groups : null;
+}
+
+/** The address as bytes, or null when the value is not an IPv4 or IPv6 literal. */
+export function ipBytes(value) {
+  const host = String(value).trim().toLowerCase().replace(/^\[|\]$/g, "").split("%")[0];
+  if (!host) {
+    return null;
+  }
+  const v4 = ipv4Bytes(host);
+  if (v4) {
+    return v4;
+  }
+  if (!host.includes(":")) {
+    return null;
+  }
+  const groups = ipv6Groups(host);
+  if (!groups) {
+    return null;
+  }
+  const bytes = [];
+  for (const group of groups) {
+    const half = parseInt(group, 16);
+    bytes.push((half >> 8) & 0xff, half & 0xff);
+  }
+  return bytes;
+}
+
+/** True for loopback, private, link-local, multicast and other addresses a scan must not reach. */
+export function isBlockedAddress(value) {
+  const bytes = ipBytes(value);
+  if (!bytes) {
+    return false;
+  }
+  if (bytes.length === 4) {
+    const [a, b, c] = bytes;
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && (b & 0xc0) === 64) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && (b & 0xf0) === 16) ||
+      (a === 192 && b === 168) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+      (a === 198 && (b & 0xfe) === 18) ||
+      (a === 198 && b === 51 && c === 100) ||
+      (a === 203 && b === 0 && c === 113) ||
+      a >= 224
+    );
+  }
+  if (bytes.every((byte) => byte === 0)) {
+    return true;
+  }
+  if (bytes.slice(0, 15).every((byte) => byte === 0) && bytes[15] === 1) {
+    return true;
+  }
+  if ((bytes[0] & 0xfe) === 0xfc) {
+    return true;
+  }
+  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0x80) {
+    return true;
+  }
+  if (bytes[0] === 0xfe && (bytes[1] & 0xc0) === 0xc0) {
+    return true;
+  }
+  if (bytes[0] === 0xff) {
+    return true;
+  }
+  if (bytes.slice(0, 10).every((byte) => byte === 0) && bytes[10] === 0xff && bytes[11] === 0xff) {
+    return isBlockedAddress(bytes.slice(12).join("."));
+  }
+  if (bytes[0] === 0 && bytes[1] === 0x64 && bytes[2] === 0xff && bytes[3] === 0x9b && bytes.slice(4, 12).every((byte) => byte === 0)) {
+    return isBlockedAddress(bytes.slice(12).join("."));
+  }
+  if (bytes[0] === 0x20 && bytes[1] === 0x02) {
+    return isBlockedAddress(bytes.slice(2, 6).join("."));
+  }
+  if (bytes.slice(0, 12).every((byte) => byte === 0)) {
+    return true;
+  }
+  return false;
+}
+
+/** True for names that never identify a public site. */
+export function isBlockedHostName(host) {
+  const name = host.toLowerCase().replace(/\.$/, "");
+  if (!name) {
+    return true;
+  }
+  return (
+    BLOCKED_HOST_NAMES.has(name) || BLOCKED_HOST_SUFFIXES.some((suffix) => name.endsWith(suffix))
+  );
+}
+
+/** The IP family of an address string. */
+export function addressFamily(address) {
+  return address.includes(":") ? 6 : 4;
+}
+
+/**
+ * Builds a fetch that resolves through the guarded resolver in the socket's own lookup, so the address that was
+ * validated is the address that is connected to. A second resolution after a pre-check cannot rebind it: the
+ * lookup refuses any answer that holds a non-public address, whatever an earlier lookup returned.
+ */
+export function createPinnedFetch({ https, http, Readable }, resolveHost) {
+  return async function pinnedFetch(url, init = {}) {
+    const parsed = new URL(url);
+    const transport = parsed.protocol === "http:" ? http : https;
+    const lookup = (hostname, options, callback) => {
+      resolveHost(hostname)
+        .then((addresses) => {
+          if (!Array.isArray(addresses) || addresses.length === 0) {
+            callback(new Error(`No public address was found for ${hostname}.`));
+            return;
+          }
+          if (addresses.some((address) => isBlockedAddress(address))) {
+            callback(new Error(`Refusing to connect to a non-public address for ${hostname}.`));
+            return;
+          }
+          if (options && options.all) {
+            callback(null, addresses.map((address) => ({ address, family: addressFamily(address) })));
+            return;
+          }
+          callback(null, addresses[0], addressFamily(addresses[0]));
+        })
+        .catch((error) => callback(error));
+    };
+    const signal = init.signal ? init.signal : AbortSignal.timeout(30000);
+    const incoming = await new Promise((resolve, reject) => {
+      const request = transport.request(
+        url,
+        { method: "GET", headers: init.headers || {}, lookup, signal },
+        resolve,
+      );
+      request.on("error", reject);
+      request.end();
+    });
+    const headers = new Headers();
+    for (const [name, value] of Object.entries(incoming.headers)) {
+      if (value !== undefined) {
+        headers.set(name, Array.isArray(value) ? value.join(", ") : value);
+      }
+    }
+    const nullBody = incoming.statusCode === 204 || incoming.statusCode === 205 || incoming.statusCode === 304;
+    return new Response(nullBody ? null : Readable.toWeb(incoming), {
+      status: incoming.statusCode,
+      statusText: incoming.statusMessage,
+      headers,
+    });
+  };
+}
+
+/**
+ * The default transport. Node gets a fetch whose connect lookup is the guarded resolver; a runtime without the
+ * Node modules uses the platform fetch (a browser or edge runtime already refuses private network requests), and
+ * allowPrivateHosts opts out for a local target.
+ */
+export async function createGuardedFetch(resolveHost, allowPrivateHosts) {
+  if (allowPrivateHosts || typeof globalThis.fetch !== "function") {
+    return globalThis.fetch;
+  }
+  let modules;
+  try {
+    const [https, http, stream] = await Promise.all([
+      import("node:https"),
+      import("node:http"),
+      import("node:stream"),
+    ]);
+    modules = { https, http, Readable: stream.Readable };
+  } catch {
+    return globalThis.fetch;
+  }
+  return createPinnedFetch(modules, resolveHost);
+}
+
+/**
+ * Resolves a host through the system resolver. A runtime without `node:dns` (a browser) or a failed lookup throws,
+ * and the caller records the message and refuses the target.
+ */
+export async function resolveWithDns(host) {
+  const specifier = `node:${"dns/promises"}`;
+  const { lookup } = await import(specifier);
+  const answers = await lookup(host, { all: true });
+  return answers.map((answer) => answer.address);
+}

@@ -1,0 +1,562 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
+import { canonicalizeUrl } from "./redirects.js";
+
+const TAG_PATTERN = /<\s*(meta|link)\b([^>]*)>/gi;
+const ATTRIBUTE_PATTERN = /([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
+const TITLE_PATTERN = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i;
+const HTML_LANG_PATTERN = /<html\b[^>]*\blang\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+const OPEN_GRAPH_REQUIRED = ["og:title", "og:description", "og:image"];
+
+/**
+ * One <meta> tag: the identifying attribute it uses and its content.
+ */
+export class MetaTag {
+  /**
+   * @param {string|null} name The name attribute.
+   * @param {string|null} property The property attribute (Open Graph).
+   * @param {string} content The content attribute.
+   */
+  constructor(name, property, content) {
+    this.name = name;
+    this.property = property;
+    this.content = content ?? "";
+  }
+}
+
+/**
+ * One <link rel="alternate" hreflang="..."/> alternate.
+ */
+export class HreflangLink {
+  /**
+   * @param {string} hreflang The hreflang value, for example "en-US" or "x-default".
+   * @param {string} href The target URL.
+   */
+  constructor(hreflang, href) {
+    if (typeof hreflang !== "string" || hreflang.trim() === "") {
+      throw new TypeError("An alternate needs an hreflang value.");
+    }
+    if (typeof href !== "string" || href.trim() === "") {
+      throw new TypeError("An alternate needs an href.");
+    }
+    this.hreflang = hreflang.trim();
+    this.href = href.trim();
+  }
+}
+
+/**
+ * The parts of a document head that search engines and agents read.
+ */
+export class MetaHead {
+  constructor(fields) {
+    this.title = fields.title;
+    this.description = fields.description;
+    this.robots = fields.robots;
+    this.lang = fields.lang;
+    this.canonicals = fields.canonicals;
+    this.tags = fields.tags;
+    this.alternates = fields.alternates;
+  }
+
+  /**
+   * Parses the head of an HTML document. A null or empty document yields an empty head.
+   * @param {string|null} html
+   * @returns {MetaHead}
+   */
+  static parse(html) {
+    const canonicals = [];
+    const tags = [];
+    const alternates = [];
+    let title = null;
+    let description = null;
+    let robots = null;
+    let lang = null;
+
+    if (typeof html !== "string" || html === "") {
+      return new MetaHead({ title, description, robots, lang, canonicals, tags, alternates });
+    }
+
+    const titleMatch = TITLE_PATTERN.exec(html);
+    if (titleMatch) {
+      const text = collapseWhitespace(decodeEntities(titleMatch[1]));
+      title = text === "" ? null : text;
+    }
+
+    const langMatch = HTML_LANG_PATTERN.exec(html);
+    if (langMatch) {
+      const value = (langMatch[1] ?? langMatch[2] ?? "").trim();
+      lang = value === "" ? null : value;
+    }
+
+    const tagPattern = new RegExp(TAG_PATTERN.source, "gi");
+    let match;
+    while ((match = tagPattern.exec(html)) !== null) {
+      const attributes = parseAttributes(match[2]);
+      const tagName = match[1].toLowerCase();
+
+      if (tagName === "meta") {
+        const name = attributes.get("name") ?? null;
+        const property = attributes.get("property") ?? null;
+        const content = decodeEntities(attributes.get("content") ?? "");
+        tags.push(new MetaTag(name, property, content));
+
+        if (name && name.toLowerCase() === "description" && description === null) {
+          description = collapseWhitespace(content);
+        } else if (name && name.toLowerCase() === "robots" && robots === null) {
+          robots = content.trim();
+        }
+      } else {
+        const rel = attributes.get("rel");
+        const href = attributes.get("href");
+        if (!rel || !href) {
+          continue;
+        }
+        if (hasToken(rel, "canonical")) {
+          canonicals.push(decodeEntities(href).trim());
+        } else if (hasToken(rel, "alternate")) {
+          const hreflang = attributes.get("hreflang");
+          if (hreflang && hreflang.trim() !== "") {
+            alternates.push(new HreflangLink(hreflang.trim(), decodeEntities(href).trim()));
+          }
+        }
+      }
+    }
+
+    if (description === "") {
+      description = null;
+    }
+
+    return new MetaHead({ title, description, robots, lang, canonicals, tags, alternates });
+  }
+
+  /** The first canonical URL, or null. */
+  get canonical() {
+    return this.canonicals.length === 0 ? null : this.canonicals[0];
+  }
+
+  /** True when robots asks search engines not to index the page. */
+  get noIndex() {
+    return this.robots !== null && /noindex/i.test(this.robots);
+  }
+
+  /**
+   * Content of the first tag with this property attribute, for example "og:title".
+   * @param {string} property
+   * @returns {string|null}
+   */
+  openGraph(property) {
+    if (typeof property !== "string") {
+      throw new TypeError("A property name is required.");
+    }
+    const found = this.tags.find((tag) => tag.property && tag.property.toLowerCase() === property.toLowerCase());
+    return found ? found.content : null;
+  }
+
+  /**
+   * Content of the first tag named "twitter:<name>".
+   * @param {string} name
+   * @returns {string|null}
+   */
+  twitter(name) {
+    if (typeof name !== "string") {
+      throw new TypeError("A card name is required.");
+    }
+    const wanted = `twitter:${name}`.toLowerCase();
+    const found = this.tags.find((tag) => tag.name && tag.name.toLowerCase() === wanted);
+    return found ? found.content : null;
+  }
+}
+
+/** Default thresholds: about 60 characters for a title, 155 for a description. */
+export const META_DEFAULTS = Object.freeze({
+  titleMaxLength: 60,
+  titleMinLength: 30,
+  descriptionMaxLength: 155,
+  descriptionMinLength: 70,
+  requireOpenGraph: true,
+  requireTwitterCard: false,
+});
+
+/**
+ * Checks title, description, canonical, robots, Open Graph, Twitter card and hreflang, alone or across a page set.
+ */
+export class MetaChecker {
+  /** @param {Partial<typeof META_DEFAULTS>} [options] */
+  constructor(options) {
+    this.options = { ...META_DEFAULTS, ...(options || {}) };
+  }
+
+  /**
+   * Checks one document.
+   * @param {string|null} html
+   * @param {string} [page]
+   * @returns {SeoReport}
+   */
+  check(html, page) {
+    return this.checkHead(MetaHead.parse(html), page);
+  }
+
+  /**
+   * Checks a page set: each page, then duplicate titles/descriptions, hreflang self-reference and reciprocity.
+   * @param {Iterable<{url: string, html: string}>} pages
+   * @returns {SeoReport}
+   */
+  checkPages(pages) {
+    if (!pages) {
+      throw new TypeError("Pages are required.");
+    }
+    const list = Array.from(pages);
+    const report = new SeoReport();
+    const heads = new Map();
+    const titles = new Map();
+    const descriptions = new Map();
+
+    for (const page of list) {
+      if (!page || typeof page.url !== "string" || page.url.trim() === "") {
+        throw new TypeError("A page needs a URL.");
+      }
+      const head = MetaHead.parse(page.html ?? "");
+      report.addRange(this.checkHead(head, page.url));
+      heads.set(normalizePage(page.url), head);
+      if (head.title !== null) {
+        addToGroup(titles, groupKey(head.title), page.url);
+      }
+      if (head.description !== null) {
+        addToGroup(descriptions, groupKey(head.description), page.url);
+      }
+    }
+
+    addDuplicates(report, titles, "meta.title.duplicate", "Title");
+    addDuplicates(report, descriptions, "meta.description.duplicate", "Description");
+    checkHreflang(report, list, heads);
+    return report;
+  }
+
+  checkHead(head, page) {
+    const report = new SeoReport();
+    const options = this.options;
+
+    if (head.title === null) {
+      report.add(new SeoFinding("meta.title.missing", SeoSeverity.Error, "The document has no <title>.", page));
+    } else if (head.title.length > options.titleMaxLength) {
+      report.add(new SeoFinding("meta.title.long", SeoSeverity.Warning, `Title is ${head.title.length} characters; search results truncate around ${options.titleMaxLength}.`, page));
+    } else if (head.title.length < options.titleMinLength) {
+      report.add(new SeoFinding("meta.title.short", SeoSeverity.Warning, `Title is only ${head.title.length} characters; it says little about the page.`, page));
+    }
+
+    if (head.description === null) {
+      report.add(new SeoFinding("meta.description.missing", SeoSeverity.Warning, "The document has no meta description.", page));
+    } else if (head.description.length > options.descriptionMaxLength) {
+      report.add(new SeoFinding("meta.description.long", SeoSeverity.Warning, `Description is ${head.description.length} characters; snippets truncate around ${options.descriptionMaxLength}.`, page));
+    } else if (head.description.length < options.descriptionMinLength) {
+      report.add(new SeoFinding("meta.description.short", SeoSeverity.Warning, `Description is only ${head.description.length} characters.`, page));
+    }
+
+    this.checkCanonical(report, head, page);
+    this.checkRobots(report, head, page);
+    this.checkOpenGraph(report, head, page);
+
+    if (head.lang === null) {
+      report.add(new SeoFinding("meta.lang.missing", SeoSeverity.Warning, "The <html> element has no lang attribute.", page));
+    }
+
+    if (head.alternates.length > 0 && page) {
+      const pageKey = normalizePage(page);
+      let selfReferenced = false;
+      for (const alternate of head.alternates) {
+        if (!isValidHreflang(alternate.hreflang)) {
+          report.add(new SeoFinding("meta.hreflang.invalid", SeoSeverity.Warning, `hreflang "${alternate.hreflang}" is not a language tag.`, page));
+        }
+        if (normalizePage(alternate.href) === pageKey) {
+          selfReferenced = true;
+        }
+      }
+      if (!selfReferenced) {
+        report.add(new SeoFinding("meta.hreflang.no-self", SeoSeverity.Warning, "The hreflang set has no self-referencing entry for this page.", page));
+      }
+    }
+
+    return report;
+  }
+
+  checkCanonical(report, head, page) {
+    if (head.canonicals.length === 0) {
+      report.add(new SeoFinding("meta.canonical.missing", SeoSeverity.Warning, "The document declares no canonical URL.", page));
+      return;
+    }
+    if (head.canonicals.length > 1) {
+      report.add(new SeoFinding("meta.canonical.conflict", SeoSeverity.Error, `The document declares ${head.canonicals.length} canonical URLs; search engines ignore all of them.`, page));
+    }
+
+    const seen = new Set();
+    for (const value of head.canonicals) {
+      if (!isAbsoluteUrl(value)) {
+        report.add(new SeoFinding("meta.canonical.relative", SeoSeverity.Warning, `Canonical "${value}" is not an absolute URL.`, page));
+      }
+      const key = value.toLowerCase();
+      if (seen.has(key)) {
+        report.add(new SeoFinding("meta.canonical.conflict", SeoSeverity.Error, `Canonical "${value}" is declared more than once.`, page));
+      }
+      seen.add(key);
+    }
+
+    if (page && isAbsoluteUrl(head.canonicals[0]) && normalizePage(page) !== normalizePage(head.canonicals[0])) {
+      report.add(new SeoFinding("meta.canonical.other", SeoSeverity.Info, `Canonical points at ${head.canonicals[0]}, not at this page.`, page));
+    }
+  }
+
+  checkRobots(report, head, page) {
+    if (head.robots === null) {
+      return;
+    }
+    if (head.noIndex) {
+      report.add(new SeoFinding("meta.robots.noindex", SeoSeverity.Info, "robots asks search engines not to index this page.", page));
+    }
+    if (/nofollow/i.test(head.robots)) {
+      report.add(new SeoFinding("meta.robots.nofollow", SeoSeverity.Warning, "robots tells crawlers not to follow this page's links.", page));
+    }
+  }
+
+  checkOpenGraph(report, head, page) {
+    const missing = OPEN_GRAPH_REQUIRED.filter((property) => {
+      const value = head.openGraph(property);
+      return value === null || value.trim() === "";
+    });
+    if (missing.length > 0) {
+      report.add(new SeoFinding(
+        "meta.og.incomplete",
+        this.options.requireOpenGraph ? SeoSeverity.Warning : SeoSeverity.Info,
+        `Missing Open Graph tags: ${missing.join(", ")}.`,
+        page,
+      ));
+    }
+
+    const card = head.twitter("card");
+    if (card === null || card.trim() === "") {
+      report.add(new SeoFinding(
+        "meta.twitter.missing",
+        this.options.requireTwitterCard ? SeoSeverity.Warning : SeoSeverity.Info,
+        "The document has no twitter:card, so shared links fall back to Open Graph.",
+        page,
+      ));
+    }
+  }
+}
+
+/**
+ * Checks one page with default options.
+ * @param {string} html
+ * @param {string} [page]
+ * @param {Partial<typeof META_DEFAULTS>} [options]
+ * @returns {SeoReport}
+ */
+export function checkMeta(html, page, options) {
+  return new MetaChecker(options).check(html, page);
+}
+
+/**
+ * Checks a page set with default options.
+ * @param {Iterable<{url: string, html: string}>} pages
+ * @param {Partial<typeof META_DEFAULTS>} [options]
+ * @returns {SeoReport}
+ */
+export function checkMetaPages(pages, options) {
+  return new MetaChecker(options).checkPages(pages);
+}
+
+/**
+ * Renders a report as JSON: passed, score, counts and the findings.
+ * @param {SeoReport} report
+ * @returns {string}
+ */
+export function metaReportToJson(report) {
+  if (!(report instanceof SeoReport)) {
+    throw new TypeError("metaReportToJson() takes a SeoReport.");
+  }
+  return JSON.stringify({
+    passed: report.passed,
+    score: report.score,
+    errors: report.errorCount,
+    warnings: report.warningCount,
+    info: report.infoCount,
+    findings: report.findings.map((finding) => ({
+      code: finding.code,
+      severity: finding.severity,
+      message: finding.message,
+      ...(finding.page ? { page: finding.page } : {}),
+    })),
+  });
+}
+
+/**
+ * Reports the X-Robots-Tag values that ask crawlers not to index or not to follow.
+ * @param {string[]} tags The header values.
+ * @param {string} page The page the tags came from.
+ * @param {SeoReport} report The report to add findings to.
+ */
+export function checkXRibots(tags, page, report) {
+  for (const tag of tags) {
+    if (!tag || tag.trim() === "") {
+      continue;
+    }
+    const value = tag.trim();
+    const none = /(^|[,;\s])none([,;\s]|$)/i.test(value);
+    if (none || /noindex/i.test(value)) {
+      report.add(new SeoFinding("meta.xrobots.noindex", SeoSeverity.Info, "The X-Robots-Tag header asks search engines not to index this page.", page));
+    }
+    if (none || /nofollow/i.test(value)) {
+      report.add(new SeoFinding("meta.xrobots.nofollow", SeoSeverity.Warning, "The X-Robots-Tag header tells crawlers not to follow this page's links.", page));
+    }
+  }
+}
+
+/**
+ * Fetches a URL and checks the response markup, the HTTP status and the X-Robots-Tag header. The fetch function is
+ * injected so tests never need the network.
+ * @param {string} url
+ * @param {typeof fetch} [fetchImpl]
+ * @param {Partial<typeof META_DEFAULTS>} [options]
+ * @returns {Promise<SeoReport>}
+ */
+export async function checkMetaUrl(url, fetchImpl = globalThis.fetch, options) {
+  if (!isAbsoluteUrl(url)) {
+    throw new TypeError("An absolute URL is required.");
+  }
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("A fetch implementation is required.");
+  }
+  const response = await fetchImpl(url);
+  if (!response || typeof response.text !== "function") {
+    throw new TypeError("The fetch implementation must return a Response.");
+  }
+  const html = await response.text();
+  const report = new MetaChecker(options).check(html, url);
+  if (!response.ok) {
+    report.add(
+      new SeoFinding(
+        "meta.http.status",
+        SeoSeverity.Error,
+        `The page answered ${response.status}${response.statusText ? ` ${response.statusText}` : ""}.`,
+        url,
+      ),
+    );
+  }
+  const xRobots = response.headers && typeof response.headers.get === "function" ? response.headers.get("x-robots-tag") : null;
+  if (xRobots) {
+    checkXRibots([String(xRobots)], url, report);
+  }
+  return report;
+}
+
+function parseAttributes(text) {
+  const attributes = new Map();
+  const pattern = new RegExp(ATTRIBUTE_PATTERN.source, "g");
+  let match;
+  while ((match = pattern.exec(text)) !== null) {
+    const name = match[1].toLowerCase();
+    if (!attributes.has(name)) {
+      attributes.set(name, match[2] ?? match[3] ?? match[4] ?? "");
+    }
+  }
+  return attributes;
+}
+
+function hasToken(value, token) {
+  return value
+    .split(/[\s\t\n]+/)
+    .filter(Boolean)
+    .some((part) => part.toLowerCase() === token.toLowerCase());
+}
+
+function collapseWhitespace(value) {
+  return value.replace(/\s+/g, " ").trim();
+}
+
+function decodeEntities(value) {
+  return value
+    .replaceAll("&amp;", "&")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&#39;", "'")
+    .replaceAll("&apos;", "'");
+}
+
+function isAbsoluteUrl(value) {
+  try {
+    new URL(value);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function normalizePage(url) {
+  try {
+    return canonicalizeUrl(url);
+  } catch {
+    return String(url).trim();
+  }
+}
+
+function groupKey(value) {
+  return value.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+function addToGroup(groups, key, url) {
+  const urls = groups.get(key);
+  if (urls) {
+    urls.push(url);
+  } else {
+    groups.set(key, [url]);
+  }
+}
+
+function addDuplicates(report, groups, code, label) {
+  for (const urls of groups.values()) {
+    if (urls.length < 2) {
+      continue;
+    }
+    for (const url of urls) {
+      report.add(new SeoFinding(code, SeoSeverity.Warning, `${label} is shared by ${urls.length} pages: ${urls.join(", ")}.`, url));
+    }
+  }
+}
+
+function isValidHreflang(value) {
+  if (value.toLowerCase() === "x-default") {
+    return true;
+  }
+  const parts = value.split("-");
+  if (parts.length === 0 || parts.length > 3 || !/^[A-Za-z]{2,3}$/.test(parts[0])) {
+    return false;
+  }
+  return parts.slice(1).every((part) => /^[A-Za-z]{4}$/.test(part) || /^[A-Za-z]{2}$/.test(part) || /^\d{3}$/.test(part));
+}
+
+function checkHreflang(report, pages, heads) {
+  for (const page of pages) {
+    const pageKey = normalizePage(page.url);
+    const head = MetaHead.parse(page.html ?? "");
+    for (const alternate of head.alternates) {
+      if (alternate.hreflang.toLowerCase() === "x-default") {
+        continue;
+      }
+      const targetKey = normalizePage(alternate.href);
+      const target = heads.get(targetKey);
+      if (!target || targetKey === pageKey) {
+        continue;
+      }
+      const returns = target.alternates.some((link) => normalizePage(link.href) === pageKey);
+      if (!returns) {
+        report.add(new SeoFinding(
+          "meta.hreflang.not-reciprocal",
+          SeoSeverity.Warning,
+          `hreflang ${alternate.hreflang} points at ${alternate.href}, which does not point back.`,
+          page.url,
+        ));
+      }
+    }
+  }
+}

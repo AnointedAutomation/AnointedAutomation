@@ -1,0 +1,303 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createServer } from "node:net";
+import { CLI_EXIT, CLI_USAGE, parseCliArgs, runSeoCli } from "../src/cli.js";
+
+const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+const page =
+  '<html lang="en"><head><title>Example pricing, documentation and API reference</title>' +
+  '<meta name="description" content="Pricing, documentation and the API reference for Example, with guides, limits and worked examples.">' +
+  '<link rel="canonical" href="https://example.com/"><meta name="robots" content="index,follow">' +
+  '<meta property="og:title" content="Example"><meta property="og:description" content="Pricing and docs.">' +
+  '<meta property="og:url" content="https://example.com/"><meta property="og:type" content="website">' +
+  '<meta property="og:image" content="https://example.com/og.png"><meta name="twitter:card" content="summary">' +
+  '<link rel="alternate" hreflang="en" href="https://example.com/"></head><body>' +
+  '<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Example"}</script>' +
+  '</body></html>';
+
+function stubFetch(pages, onChange) {
+  return async (url, init = {}) => {
+    const accept = init.headers?.accept;
+    if (onChange) {
+      onChange(url, accept);
+    }
+    const key = accept ? `${url} ${accept}` : url;
+    const answer = pages[key] ?? pages[url];
+    if (!answer) {
+      return new Response("not found", { status: 404, headers: { "content-type": "text/plain" } });
+    }
+    return new Response(answer.body, {
+      status: answer.status ?? 200,
+      headers: {
+        "content-type": answer.contentType ?? "text/html",
+        ...(answer.vary ? { vary: answer.vary } : {}),
+      },
+    });
+  };
+}
+
+const completeSite = {
+  "https://example.com/": { body: page, contentType: "text/html; charset=utf-8" },
+  "https://example.com/robots.txt": {
+    body: "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n",
+    contentType: "text/plain",
+  },
+  "https://example.com/sitemap.xml": {
+    body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>',
+    contentType: "application/xml",
+  },
+  "https://example.com/llms.txt": { body: "# Example\n\n> Pricing and docs.\n", contentType: "text/plain" },
+  "https://example.com/llms.json": { body: '{"title":"Example"}', contentType: "application/json" },
+  "https://example.com/openai.json": { body: '{"products":[]}', contentType: "application/json" },
+  "https://example.com/ text/markdown": {
+    body: "# Example\n",
+    contentType: "text/markdown; charset=utf-8",
+    vary: "Accept",
+  },
+};
+
+function capture() {
+  const chunks = [];
+  return {
+    stream: {
+      write(chunk) {
+        chunks.push(String(chunk));
+        return true;
+      },
+    },
+    text: () => chunks.join(""),
+  };
+}
+
+const publicResolver = async () => ["93.184.216.34"];
+
+function run(argv, fetchImpl, resolveHost = publicResolver) {
+  const stdout = capture();
+  const stderr = capture();
+  return runSeoCli(argv, { stdout: stdout.stream, stderr: stderr.stream, fetch: fetchImpl, resolveHost }).then((exitCode) => ({
+    exitCode,
+    stdout: stdout.text(),
+    stderr: stderr.text(),
+  }));
+}
+
+test("a readable audit prints the score and passes", async () => {
+  const result = await run(["https://example.com/"], stubFetch(completeSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.match(result.stdout, /SEO audit https:\/\/example\.com\//);
+  assert.match(result.stdout, /100\/100 \(passed\)/);
+  assert.match(result.stdout, /Resources:/);
+  assert.equal(result.stderr, "");
+});
+
+test("json output is a document with the score and findings", async () => {
+  const result = await run(["https://example.com/", "--json"], stubFetch(completeSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.url, "https://example.com/");
+  assert.equal(report.score, 100);
+  assert.equal(report.passed, true);
+  assert.deepEqual(report.findings, []);
+});
+
+test("an unreachable page fails with an error finding", async () => {
+  const result = await run(
+    ["https://example.com/"],
+    stubFetch({ "https://example.com/": { body: "down", contentType: "text/plain", status: 503 } }),
+  );
+
+  assert.equal(result.exitCode, CLI_EXIT.Failed);
+  assert.match(result.stdout, /audit\.page\.unreachable/);
+  assert.match(result.stdout, /\(failed\)/);
+});
+
+test("--fail-under turns a passing audit into a failure", async () => {
+  const result = await run(["https://example.com/", "--fail-under", "100"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Failed);
+  assert.equal(result.stderr, "");
+});
+
+test("--quiet prints nothing and the exit code carries the answer", async () => {
+  const result = await run(["https://example.com/", "--quiet"], stubFetch(completeSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.equal(result.stdout, "");
+  assert.equal(result.stderr, "");
+});
+
+test("--no-markdown skips the negotiation request", async () => {
+  let markdownRequests = 0;
+  const result = await run(
+    ["https://example.com/", "--no-markdown"],
+    stubFetch(completeSite, (_url, accept) => {
+      if (accept === "text/markdown") {
+        markdownRequests += 1;
+      }
+    }),
+  );
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.equal(markdownRequests, 0);
+});
+
+test("the audit subcommand is accepted", async () => {
+  const result = await run(["audit", "https://example.com/", "--json"], stubFetch(completeSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.ok(result.stdout.startsWith("{"));
+});
+
+test("help prints the usage and exits zero", async () => {
+  const result = await run(["--help"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.equal(result.stdout, CLI_USAGE);
+});
+
+test("version prints the package version and exits zero", async () => {
+  const result = await run(["--version"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.equal(result.stdout.trim(), manifest.version);
+});
+
+test("a missing target is a usage error", async () => {
+  const result = await run([], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /A directory or URL is required\./);
+  assert.equal(result.stdout, "");
+});
+
+test("a directory is audited offline", async () => {
+  const root = mkdtempSync(join(tmpdir(), "anointed-seo-cli-"));
+  try {
+    mkdirSync(join(root, "pages"));
+    mkdirSync(join(root, "public"));
+    writeFileSync(join(root, "pages", "index.tsx"), "export default function Page() { return null; }");
+    writeFileSync(join(root, "public", "robots.txt"), "User-agent: *\nAllow: /\nSitemap: https://example.com/sitemap.xml\nUser-agent: GPTBot\nDisallow: /\n");
+    writeFileSync(join(root, "public", "sitemap.xml"), '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/</loc></url></urlset>');
+    writeFileSync(join(root, "public", "llms.txt"), "# Example\n");
+    writeFileSync(join(root, "public", "llms.json"), '{"title":"Example"}');
+    writeFileSync(join(root, "public", "openai.json"), '{"products":[]}');
+
+    const result = await run([root], stubFetch({}));
+
+    assert.equal(result.exitCode, CLI_EXIT.Passed);
+    assert.match(result.stdout, /SEO code audit /);
+    assert.match(result.stdout, /Endpoints:/);
+    assert.match(result.stdout, /page  \//);
+    assert.equal(result.stderr, "");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("an unknown option is a usage error", async () => {
+  const result = await run(["https://example.com/", "--wat"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /Unknown option: --wat/);
+});
+
+test("an invalid fail-under is a usage error", async () => {
+  const result = await run(["https://example.com/", "--fail-under", "101"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /--fail-under needs a score from 0 to 100\./);
+});
+
+test("an invalid timeout is a usage error", async () => {
+  const result = await run(["https://example.com/", "--timeout", "zero"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /--timeout needs a number of seconds/);
+});
+
+test("a missing directory is a usage error", async () => {
+  const result = await run(["/pricing"], stubFetch(completeSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /The directory does not exist: \/pricing/);
+});
+
+test("--allow-private-hosts is required for a loopback target", async () => {
+  const localSite = {
+    "http://127.0.0.1:3000/": { body: "<html><head><title>Local</title></head></html>", contentType: "text/html" },
+  };
+  let blockedRequests = 0;
+  const blocked = await run(["http://127.0.0.1:3000/"], stubFetch(localSite, () => {
+    blockedRequests += 1;
+  }));
+
+  assert.equal(blocked.exitCode, CLI_EXIT.Failed);
+  assert.equal(blockedRequests, 0);
+  assert.match(blocked.stdout, /audit\.fetch\.blocked/);
+
+  let allowedRequests = 0;
+  const allowed = await run(["http://127.0.0.1:3000/", "--allow-private-hosts"], stubFetch(localSite, () => {
+    allowedRequests += 1;
+  }));
+
+  assert.ok(allowedRequests > 0);
+  assert.ok(!allowed.stdout.includes("audit.fetch.blocked"));
+});
+
+test("parseCliArgs reads the flags", () => {
+  const options = parseCliArgs([
+    "https://example.com/",
+    "--json",
+    "--quiet",
+    "--no-markdown",
+    "--allow-private-hosts",
+    "--fail-under",
+    "80",
+    "--timeout",
+    "1.5",
+  ]);
+
+  assert.deepEqual(options, {
+    target: "https://example.com/",
+    json: true,
+    quiet: true,
+    checkMarkdown: false,
+    allowPrivateHosts: true,
+    failUnder: 80,
+    timeoutMs: 1500,
+    help: false,
+    version: false,
+  });
+});
+
+test("without an injected fetch the CLI connects through the guarded resolver", async () => {
+  let connections = 0;
+  const server = createServer((socket) => {
+    connections += 1;
+    socket.destroy();
+  });
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+  let lookups = 0;
+  const resolveHost = async () => {
+    lookups += 1;
+    return lookups === 1 ? ["93.184.216.34"] : ["127.0.0.1"];
+  };
+  try {
+    const result = await run([`https://rebind.example:${port}/`, "--json"], undefined, resolveHost);
+
+    assert.equal(result.exitCode, CLI_EXIT.Failed);
+    assert.equal(connections, 0, "the private address was never connected to");
+    assert.match(result.stdout, /non-public address/);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

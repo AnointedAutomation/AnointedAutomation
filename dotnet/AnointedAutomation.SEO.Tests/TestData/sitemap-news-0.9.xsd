@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Google News sitemap extension schema (sitemap-news 0.9), from
+  https://www.google.com/schemas/sitemap-news/0.9/sitemap-news.xsd. The test sandbox had no internet access, so this
+  copy was written from the published schema; the element names, order, types and restrictions follow it.
+-->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://www.google.com/schemas/sitemap-news/0.9"
+            xmlns="http://www.google.com/schemas/sitemap-news/0.9"
+            elementFormDefault="qualified">
+  <xsd:annotation>
+    <xsd:documentation>
+      XML Schema for the News Sitemap extension. This schema defines the News-specific elements only; the core
+      Sitemap elements are defined separately.
+    </xsd:documentation>
+  </xsd:annotation>
+
+  <xsd:element name="news">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="publication">
+          <xsd:complexType>
+            <xsd:sequence>
+              <xsd:element name="name" type="xsd:string"/>
+              <xsd:element name="language">
+                <xsd:simpleType>
+                  <xsd:restriction base="xsd:string">
+                    <xsd:pattern value="zh-cn|zh-tw|([a-z]{2,3})"/>
+                  </xsd:restriction>
+                </xsd:simpleType>
+              </xsd:element>
+            </xsd:sequence>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="access" minOccurs="0">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:string">
+              <xsd:enumeration value="Subscription"/>
+              <xsd:enumeration value="Registration"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="genres" minOccurs="0">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:string">
+              <xsd:pattern value="(PressRelease|Satire|Blog|OpEd|Opinion|UserGenerated)(, *(PressRelease|Satire|Blog|OpEd|Opinion|UserGenerated))*"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="publication_date">
+          <xsd:simpleType>
+            <xsd:union>
+              <xsd:simpleType>
+                <xsd:restriction base="xsd:date"/>
+              </xsd:simpleType>
+              <xsd:simpleType>
+                <xsd:restriction base="xsd:dateTime"/>
+              </xsd:simpleType>
+            </xsd:union>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="title" type="xsd:string"/>
+        <xsd:element name="keywords" type="xsd:string" minOccurs="0"/>
+        <xsd:element name="stock_tickers" minOccurs="0">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:string">
+              <xsd:pattern value="(\w+:\w+(, *\w+:\w+){0,4})?"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+</xsd:schema>

@@ -139,6 +139,25 @@ effects.Register(SinId.Stealing, new MyDebuff());
 effects.Apply(SinId.Stealing, character);
 ```
 
+## Virtue catalog (4.1.0)
+
+Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Virtues/`)
+
+A typed catalog of 59 virtues, the mirror of the sin catalog. The nine fruits of the Spirit come first, in the order of Galatians 5:22-23, with their Greek and Hebrew terms; the rest follow by `VirtueCategory`. Each entry carries a stable `VirtueId` (persist it; there is no 0 and no `Unknown`: a virtue is never unknown, so use `VirtueId?` for "no virtue"), a short label, at least one validated `ScriptureReference`, and an optional note. Typed references stay within the 66-book `BibleBook` canon (NASB base); Orthodox and deuterocanonical parallels (Wisdom, Sirach, Tobit, Judith, Maccabees, Baruch and the Song of the Three) are recorded in the note, so the wider canon is not left out.
+
+`VirtueCatalog.Concept(id)` returns the engine's existing `MoralConcept` (a shared instance per id), so a virtue can go straight into an `Act`. Love is the documented exception: it is the love triad (`Love`), not a `MoralConcept`, so `VirtueCatalog.Concept(VirtueId.Love)` throws `InvalidOperationException` and points to `Love.Agape()`.
+
+Every sin maps to the virtues that oppose it: `SinEntry.OpposingVirtues` returns a closer set when the catalog names one for the id, otherwise the defaults for the sin's `SinCategory`.
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Concepts;
+
+VirtueEntry kindness = VirtueCatalog.Get(VirtueId.Kindness);
+IReadOnlyList<VirtueEntry> opposing = SinCatalog.Get(SinId.Stealing).OpposingVirtues;
+Resolution r = Reality.Revealed().Witness(new Act("fed the hungry", VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
+```
+
 ## Trinity, love triad, and the AI creed (1.1.0)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs`, `Commitment.cs`, `Creed.cs`). All additive; nothing existing was removed or changed in behavior.

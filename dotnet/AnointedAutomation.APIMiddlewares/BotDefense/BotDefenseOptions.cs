@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.APIMiddleware.Security;
+using AnointedAutomation.Shared;
 
 namespace AnointedAutomation.APIMiddleware.BotDefense
 {
@@ -261,19 +262,28 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
         public Func<Microsoft.AspNetCore.Http.HttpContext, System.Threading.Tasks.Task<string?>>? TrustedCaller { get; set; }
 
         /// <summary>
-        /// The crawlers allowed by default, verified by reverse DNS.
+        /// The crawlers allowed by default, verified by reverse DNS: the search engines of the shared crawler catalog
+        /// (<c>dotnet/Shared/CrawlerCatalog.cs</c>, the same list the AnointedAutomation.SEO robots.txt policy uses), so
+        /// Googlebot, Bingbot, Applebot, YandexBot and Baiduspider. AI crawlers are never good crawlers here: the owner
+        /// decision on #698 points AI agents to the API or MCP server instead.
         /// </summary>
         /// <returns>A fresh list.</returns>
         public static List<GoodCrawler> DefaultGoodCrawlers()
         {
-            return new List<GoodCrawler>
+            CrawlerEntry[] searchEngines = CrawlerCatalog.OfKind(CrawlerKind.SearchEngine);
+            List<GoodCrawler> crawlers = new List<GoodCrawler>(searchEngines.Length);
+            for (int i = 0; i < searchEngines.Length; i++)
             {
-                new GoodCrawler { Name = "Googlebot", UserAgentFragment = "Googlebot", HostSuffixes = new List<string> { ".googlebot.com", ".google.com" } },
-                new GoodCrawler { Name = "Bingbot", UserAgentFragment = "bingbot", HostSuffixes = new List<string> { ".search.msn.com" } },
-                new GoodCrawler { Name = "Applebot", UserAgentFragment = "Applebot", HostSuffixes = new List<string> { ".applebot.apple.com" } },
-                new GoodCrawler { Name = "YandexBot", UserAgentFragment = "YandexBot", HostSuffixes = new List<string> { ".yandex.ru", ".yandex.net", ".yandex.com" } },
-                new GoodCrawler { Name = "Baiduspider", UserAgentFragment = "Baiduspider", HostSuffixes = new List<string> { ".baidu.com", ".baidu.jp" } }
-            };
+                CrawlerEntry entry = searchEngines[i];
+                crawlers.Add(new GoodCrawler
+                {
+                    Name = entry.Name,
+                    UserAgentFragment = entry.UserAgentToken,
+                    HostSuffixes = new List<string>(entry.HostSuffixes),
+                    SignatureAgentOrigins = new List<string>(entry.SignatureAgentOrigins)
+                });
+            }
+            return crawlers;
         }
 
         /// <summary>
@@ -348,6 +358,21 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                     if (string.IsNullOrWhiteSpace(crawler.UserAgentFragment) || crawler.HostSuffixes == null || crawler.HostSuffixes.Count == 0)
                     {
                         throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' needs a UserAgentFragment and HostSuffixes.");
+                    }
+                    if (crawler.SignatureAgentOrigins != null)
+                    {
+                        foreach (string origin in crawler.SignatureAgentOrigins)
+                        {
+                            if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed)
+                                || parsed.Scheme != Uri.UriSchemeHttps
+                                || parsed.UserInfo.Length != 0
+                                || (parsed.AbsolutePath.Length > 1 && parsed.AbsolutePath != "/")
+                                || parsed.Query.Length != 0
+                                || parsed.Fragment.Length != 0)
+                            {
+                                throw new InvalidOperationException("BotDefense good crawler '" + crawler.Name + "' has an invalid SignatureAgentOrigins entry; use an https origin such as https://agent.example.");
+                            }
+                        }
                     }
                 }
             }

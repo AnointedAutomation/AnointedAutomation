@@ -112,6 +112,12 @@ namespace AnointedAutomation.Concepts
         public IReadOnlyList<ScriptureReference> References { get; }
 
         /// <summary>
+        /// The virtues that oppose this sin: a closer set when the catalog names one for this id,
+        /// otherwise the defaults for its <see cref="SinCategory"/>. Added in 4.1.0.
+        /// </summary>
+        public IReadOnlyList<VirtueEntry> OpposingVirtues => SinVirtueMap.For(this);
+
+        /// <summary>
         /// Returns the label.
         /// </summary>
         /// <returns>The label.</returns>

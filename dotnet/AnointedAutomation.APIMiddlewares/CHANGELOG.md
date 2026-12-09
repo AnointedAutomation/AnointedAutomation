@@ -1,5 +1,16 @@
 # Changelog: AnointedAutomation.APIMiddlewares
 
+## 4.2.0
+
+Additive: Web Bot Auth verification for signed agent requests (IETF Web Bot Auth HTTP Message Signatures draft).
+
+- `WebBotAuthVerifier` verifies a request against the agent's published key directory. The signature must cover both `@authority` and `@target-uri`, carry `tag="web-bot-auth"` and a `created` parameter; `expires` is honoured and the age is capped by `WebBotAuthOptions.MaxSignatureAge`. An optional `WebBotAuthNonceGuard` rejects a replayed signature; nonces are kept per signer (agent origin plus key id) and never longer than `created + MaxSignatureAge + ClockSkew`, so a far-future `expires` cannot fill the guard and one signer cannot lock out another. Outcomes are typed (`Verified`, `InvalidSignature`, `Malformed`, `Unsigned`, `DirectoryUnavailable`, `UnsupportedAlgorithm`).
+- `BclWebBotAuthSignatureVerifier` covers ECDSA P-256/P-384/P-521 and RSA PKCS#1 v1.5/PSS through the base class library. Ed25519/EdDSA is reported as unsupported because .NET has no public Ed25519 implementation; register an `IWebBotAuthSignatureVerifier` for it.
+- `WebBotAuthKeyDirectoryClient` fetches and caches `/.well-known/http-message-signatures-directory`, and `WebBotAuthCrawlerVerifier` wraps the registered `ICrawlerVerifier` (reverse DNS by default). A signed request claiming a crawler with mapped `GoodCrawler.SignatureAgentOrigins` passes only when the verified agent origin is listed there, because a web bot signature proves the agent origin, not the User-Agent; an unsigned request, or a crawler with no mapped origin, is still verified by the wrapped verifier, so crawlers that do not sign keep working.
+- Key-directory fetches are guarded by the same host guard as the SEO audit (one shared source). `WebBotAuthOptions.AllowPrivateHosts` (off by default) and `ResolveHost` control the guard, and `HttpWebBotAuthKeyDirectoryClient.CreateHttpClient` builds the guarded client. It resolves and validates the host before connecting, refuses private or unresolvable hosts and redirects, caps the body at `MaxKeyDirectoryBytes`, caches failures briefly, and records why in `LastFailure`.
+- `BotDefenseOptions.DefaultGoodCrawlers()` is now built from the one crawler catalog shared with AnointedAutomation.SEO (`dotnet/Shared/CrawlerCatalog.cs`, a linked source file, so neither package references the other): the catalog's search engines, the same five as before (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) with the same User-Agent fragments and reverse DNS suffixes. The SEO robots.txt default reads the same list, so crawler verification and robots policy cannot drift. AI crawlers are never default good crawlers (#698).
+- `WebBotAuthServiceCollectionExtensions.AddWebBotAuth` registers the directory client (with its own guarded `HttpClient`; the host's `HttpClient` registration is untouched), nonce guard and verifier.
+
 ## 4.1.0
 
 - `X-Forwarded-For` is no longer trusted unless `AddTrustedProxies` lists the socket peer. When it does, the right-most hop that is not a trusted proxy is the client; otherwise the header is ignored and the socket peer is used, so a forged `X-Forwarded-For` can no longer choose the address that gets banned.

@@ -1,0 +1,194 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Google video sitemap extension schema (sitemap-video 1.1), from
+  https://www.google.com/schemas/sitemap-video/1.1/sitemap-video.xsd. The test sandbox had no internet access, so this
+  copy was written from the published schema; the element names, order, types and limits follow it.
+-->
+<xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+            targetNamespace="http://www.google.com/schemas/sitemap-video/1.1"
+            xmlns="http://www.google.com/schemas/sitemap-video/1.1"
+            elementFormDefault="qualified">
+  <xsd:annotation>
+    <xsd:documentation>
+      XML Schema for the Video Sitemap extension. This schema defines the Video Sitemap-specific elements only; the
+      core Sitemap elements are defined separately.
+    </xsd:documentation>
+  </xsd:annotation>
+
+  <xsd:element name="video">
+    <xsd:complexType>
+      <xsd:sequence>
+        <xsd:element name="thumbnail_loc" type="xsd:anyURI"/>
+        <xsd:element name="title">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:string">
+              <xsd:maxLength value="100"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="description">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:string">
+              <xsd:maxLength value="2048"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="content_loc" type="xsd:anyURI" minOccurs="0"/>
+        <xsd:element name="player_loc" minOccurs="0">
+          <xsd:complexType>
+            <xsd:simpleContent>
+              <xsd:extension base="xsd:anyURI">
+                <xsd:attribute name="allow_embed" type="tYesNo"/>
+                <xsd:attribute name="autoplay" type="xsd:string"/>
+              </xsd:extension>
+            </xsd:simpleContent>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="duration" minOccurs="0">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:nonNegativeInteger">
+              <xsd:minInclusive value="0"/>
+              <xsd:maxInclusive value="28800"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="expiration_date" type="tDateOrDateTime" minOccurs="0"/>
+        <xsd:element name="rating" minOccurs="0">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:float">
+              <xsd:minInclusive value="0"/>
+              <xsd:maxInclusive value="5"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="content_segment_loc" minOccurs="0" maxOccurs="unbounded">
+          <xsd:complexType>
+            <xsd:simpleContent>
+              <xsd:extension base="xsd:anyURI">
+                <xsd:attribute name="duration" type="xsd:nonNegativeInteger"/>
+              </xsd:extension>
+            </xsd:simpleContent>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="view_count" type="xsd:nonNegativeInteger" minOccurs="0"/>
+        <xsd:element name="publication_date" type="tDateOrDateTime" minOccurs="0"/>
+        <xsd:element name="tag" type="xsd:string" minOccurs="0" maxOccurs="32"/>
+        <xsd:element name="category" minOccurs="0">
+          <xsd:simpleType>
+            <xsd:restriction base="xsd:string">
+              <xsd:maxLength value="256"/>
+            </xsd:restriction>
+          </xsd:simpleType>
+        </xsd:element>
+        <xsd:element name="family_friendly" type="tYesNo" minOccurs="0"/>
+        <xsd:element name="restriction" minOccurs="0">
+          <xsd:complexType>
+            <xsd:simpleContent>
+              <xsd:extension base="tCountryList">
+                <xsd:attribute name="relationship" type="tAllowDeny" use="required"/>
+              </xsd:extension>
+            </xsd:simpleContent>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="gallery_loc" minOccurs="0">
+          <xsd:complexType>
+            <xsd:simpleContent>
+              <xsd:extension base="xsd:anyURI">
+                <xsd:attribute name="title" type="xsd:string"/>
+              </xsd:extension>
+            </xsd:simpleContent>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="price" minOccurs="0" maxOccurs="unbounded">
+          <xsd:complexType>
+            <xsd:simpleContent>
+              <xsd:extension base="xsd:decimal">
+                <xsd:attribute name="currency" use="required">
+                  <xsd:simpleType>
+                    <xsd:restriction base="xsd:string">
+                      <xsd:pattern value="[A-Z]{3}"/>
+                    </xsd:restriction>
+                  </xsd:simpleType>
+                </xsd:attribute>
+                <xsd:attribute name="type" type="tRentOwn"/>
+                <xsd:attribute name="resolution" type="tResolution"/>
+              </xsd:extension>
+            </xsd:simpleContent>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="requires_subscription" type="tYesNo" minOccurs="0"/>
+        <xsd:element name="uploader" minOccurs="0">
+          <xsd:complexType>
+            <xsd:simpleContent>
+              <xsd:extension base="xsd:string">
+                <xsd:attribute name="info" type="xsd:anyURI"/>
+              </xsd:extension>
+            </xsd:simpleContent>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="platform" minOccurs="0">
+          <xsd:complexType>
+            <xsd:simpleContent>
+              <xsd:extension base="tPlatformList">
+                <xsd:attribute name="relationship" type="tAllowDeny" use="required"/>
+              </xsd:extension>
+            </xsd:simpleContent>
+          </xsd:complexType>
+        </xsd:element>
+        <xsd:element name="live" type="tYesNo" minOccurs="0"/>
+        <xsd:any namespace="##other" processContents="lax" minOccurs="0" maxOccurs="unbounded"/>
+      </xsd:sequence>
+    </xsd:complexType>
+  </xsd:element>
+
+  <xsd:simpleType name="tYesNo">
+    <xsd:restriction base="xsd:string">
+      <xsd:enumeration value="yes"/>
+      <xsd:enumeration value="no"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:simpleType name="tAllowDeny">
+    <xsd:restriction base="xsd:string">
+      <xsd:enumeration value="allow"/>
+      <xsd:enumeration value="deny"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:simpleType name="tRentOwn">
+    <xsd:restriction base="xsd:string">
+      <xsd:enumeration value="rent"/>
+      <xsd:enumeration value="own"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:simpleType name="tResolution">
+    <xsd:restriction base="xsd:string">
+      <xsd:enumeration value="HD"/>
+      <xsd:enumeration value="SD"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:simpleType name="tCountryList">
+    <xsd:restriction base="xsd:string">
+      <xsd:pattern value="([A-Z]{2}( +[A-Z]{2})*)?"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:simpleType name="tPlatformList">
+    <xsd:restriction base="xsd:string">
+      <xsd:pattern value="((web|mobile|tv)( (web|mobile|tv))*)?"/>
+    </xsd:restriction>
+  </xsd:simpleType>
+
+  <xsd:simpleType name="tDateOrDateTime">
+    <xsd:union>
+      <xsd:simpleType>
+        <xsd:restriction base="xsd:date"/>
+      </xsd:simpleType>
+      <xsd:simpleType>
+        <xsd:restriction base="xsd:dateTime"/>
+      </xsd:simpleType>
+    </xsd:union>
+  </xsd:simpleType>
+</xsd:schema>
