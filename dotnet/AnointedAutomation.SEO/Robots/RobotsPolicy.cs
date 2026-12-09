@@ -374,8 +374,11 @@ namespace AnointedAutomation.SEO.Robots
     }
 
     /// <summary>
-    /// Fluent robots.txt builder, with the AI presets: block training bots, allow search and citation bots, and note the
-    /// user triggered fetchers. The bot names come from <see cref="CrawlerBots"/>, the shared catalog, not a copy.
+    /// Fluent robots.txt builder. The default policy is <see cref="SearchEnginesOnly"/> (owner decision on #698,
+    /// 2026-12-09): allow only search engines and block every AI crawler, training and AI search alike, with AI agents
+    /// pointed to an API or MCP server by <see cref="PointAgentsTo"/>. The other AI presets (block training bots, allow
+    /// search and citation bots, note the user triggered fetchers) are opt-in only. The bot names come from
+    /// <see cref="CrawlerBots"/>, the shared catalog, not a copy.
     /// </summary>
     public sealed class RobotsPolicyBuilder
     {
@@ -459,8 +462,42 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>
-        /// Blocks training crawlers: one <c>Disallow: /</c> group per <see cref="CrawlerBots.Training"/> entry
-        /// (GPTBot, ClaudeBot, Google-Extended, CCBot) and an <c>ai-train=no</c> Content Signal.
+        /// The default policy: one <c>Allow: /</c> group naming every <see cref="CrawlerBots.SearchEngines"/> entry, one
+        /// <c>Disallow: /</c> group naming every <see cref="CrawlerBots.Ai"/> entry (training, AI search and citation,
+        /// user triggered fetchers alike), a <c>User-agent: *</c> group with <c>Disallow: /</c> so only search engines are
+        /// allowed, and the Content Signals <c>search=yes, ai-input=no, ai-train=no</c>.
+        /// </summary>
+        /// <returns>This builder, so calls chain.</returns>
+        public RobotsPolicyBuilder SearchEnginesOnly()
+        {
+            StartGroup(Names(CrawlerBots.SearchEngines)).Allow("/");
+            StartGroup(Names(CrawlerBots.Ai)).Disallow("/");
+            StartGroup("*").Disallow("/");
+            _policy.WithContentSignals(ContentSignalValue.Yes, ContentSignalValue.No, ContentSignalValue.No);
+            return this;
+        }
+
+        /// <summary>
+        /// Adds a comment that points AI agents to an API or MCP server instead of crawling. A comment, not a directive:
+        /// robots.txt has no standard field for it.
+        /// </summary>
+        /// <param name="url">The API or MCP endpoint agents should use. Not null or empty.</param>
+        /// <returns>This builder, so calls chain.</returns>
+        /// <exception cref="ArgumentException"><paramref name="url"/> is null or whitespace.</exception>
+        public RobotsPolicyBuilder PointAgentsTo(string url)
+        {
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new ArgumentException("Pointing agents somewhere needs a URL.", nameof(url));
+            }
+            _policy.WithComment("AI agents: use " + url.Trim() + " instead of crawling this site.");
+            return this;
+        }
+
+        /// <summary>
+        /// Opt-in: blocks training crawlers only, one <c>Disallow: /</c> group per <see cref="CrawlerBots.Training"/>
+        /// entry (GPTBot, ClaudeBot, Google-Extended and the rest) and an <c>ai-train=no</c> Content Signal. The default
+        /// policy, <see cref="SearchEnginesOnly"/>, blocks every AI crawler instead.
         /// </summary>
         /// <returns>This builder, so calls chain.</returns>
         public RobotsPolicyBuilder BlockTrainingBots()
@@ -475,8 +512,9 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>
-        /// Allows the crawlers that answer search queries and cite pages: one <c>Allow: /</c> group per
-        /// <see cref="CrawlerBots.Search"/> entry (OAI-SearchBot, Claude-SearchBot, PerplexityBot).
+        /// Opt-in, not the default: allows the AI crawlers that answer queries and cite pages, one <c>Allow: /</c> group
+        /// per <see cref="CrawlerBots.Search"/> entry (OAI-SearchBot, Claude-SearchBot, PerplexityBot). The default
+        /// policy, <see cref="SearchEnginesOnly"/>, blocks them.
         /// </summary>
         /// <returns>This builder, so calls chain.</returns>
         public RobotsPolicyBuilder AllowSearchAndCitationBots()
@@ -491,8 +529,8 @@ namespace AnointedAutomation.SEO.Robots
         }
 
         /// <summary>
-        /// Notes the user triggered fetchers (ChatGPT-User) in a comment without a rule: they fetch because a person asked
-        /// for the page, so training rules should not block them.
+        /// Opt-in: notes the user triggered fetchers (ChatGPT-User and the rest) in a comment without a rule, for a policy
+        /// that blocks only training. The default policy, <see cref="SearchEnginesOnly"/>, blocks them.
         /// </summary>
         /// <returns>This builder, so calls chain.</returns>
         public RobotsPolicyBuilder NoteUserTriggeredFetchers()
@@ -510,6 +548,16 @@ namespace AnointedAutomation.SEO.Robots
         public RobotsPolicy Build()
         {
             return _policy;
+        }
+
+        private static string[] Names(IReadOnlyList<CrawlerBot> bots)
+        {
+            string[] names = new string[bots.Count];
+            for (int i = 0; i < bots.Count; i++)
+            {
+                names[i] = bots[i].Name;
+            }
+            return names;
         }
 
         private RobotsGroup Current()

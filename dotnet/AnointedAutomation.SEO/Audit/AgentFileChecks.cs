@@ -130,9 +130,9 @@ namespace AnointedAutomation.SEO.Audit
             bool hasAiPolicy = text.IndexOf("Content-Signal", StringComparison.OrdinalIgnoreCase) >= 0;
             if (!hasAiPolicy)
             {
-                for (int i = 0; i < CrawlerBots.All.Count; i++)
+                for (int i = 0; i < CrawlerBots.Ai.Count; i++)
                 {
-                    if (text.IndexOf(CrawlerBots.All[i].Name, StringComparison.OrdinalIgnoreCase) >= 0)
+                    if (text.IndexOf(CrawlerBots.Ai[i].Name, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
                         hasAiPolicy = true;
                         break;

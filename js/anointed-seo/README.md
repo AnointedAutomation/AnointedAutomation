@@ -19,7 +19,7 @@ MIT licensed. On npm: `npm install @anointedautomation/anointed-seo`.
 | Meta and head tag checking | `checkMeta`, `checkMetaPages`, `MetaHead` | #695 |
 | Redirect maps and canonical rules | `RedirectTable`, `RedirectEngine`, `canonicalizeUrl` | #696 |
 | llms.txt, llms-full.txt and llms.json | `LlmsTxtBuilder`, `SiteModel`, `SiteLink` | #697 |
-| robots.txt policy with AI presets and Content Signals | `RobotsPolicyBuilder`, `CrawlerBots` | #698 |
+| robots.txt policy (default: search engines only, every AI crawler blocked) with opt-in AI presets and Content Signals | `RobotsPolicyBuilder`, `CrawlerBots` | #698 |
 | Markdown content negotiation | `handleMarkdown`, `acceptsMarkdown`, `createExpressHandler`, `createWebHandler` | #699 |
 | Agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP) | `toAcpJsonLines`, `toAcpTsv`, `toMerchantXml`, `validateFeed`, `FeedTarget` | #700 |
 | HTTP Message Signatures verification (Web Bot Auth) | `verifyWebBotAuth` | #701 |
@@ -39,6 +39,28 @@ console.log(report.score);  // 75
 
 Errors cost 25 points, warnings 8 and info 1, floored at 0. `SeoSeverity.None` exists for parity with the .NET package and
 is rejected by `SeoFinding`, so a checker never reports an undetermined severity.
+
+## robots.txt
+
+```js
+import { RobotsPolicyBuilder } from "@anointedautomation/anointed-seo";
+
+const policy = new RobotsPolicyBuilder()
+  .pointAgentsTo("https://api.example.com/mcp") // optional comment: agents use the API or MCP server
+  .searchEnginesOnly()                          // the default policy
+  .sitemap("https://example.com/sitemap.xml")
+  .build();
+
+console.log(policy.toText());
+```
+
+`searchEnginesOnly()` is the default policy (owner decision on #698): it allows only search engines (Googlebot, Bingbot,
+Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot,
+Google-Extended, CCBot, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User and the rest of `CrawlerBots.Ai`),
+adds `User-agent: *` with `Disallow: /`, and states `Content-Signal: search=yes, ai-input=no, ai-train=no`.
+`blockTrainingBots()`, `allowSearchAndCitationBots()` and `noteUserTriggeredFetchers()` are opt-in presets only.
+`CrawlerBots` holds the same entries as the .NET kit's shared crawler catalog (`dotnet/Shared/CrawlerCatalog.cs`, also
+the source of APIMiddlewares' verified good crawlers); `test/crawler-catalog-parity.test.js` fails when they drift.
 
 ## Markdown for agents
 

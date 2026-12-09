@@ -10,7 +10,8 @@ import {
   RobotsPolicy,
   RobotsPolicyBuilder,
 } from "../src/robots.js";
-import { SeoSeverity } from "../src/severity.js";
+import { checkRobots } from "../src/agent-files.js";
+import { SeoReport, SeoSeverity } from "../src/severity.js";
 
 test("the policy renders groups, sitemaps and signals", () => {
   const policy = new RobotsPolicyBuilder()
@@ -56,14 +57,52 @@ test("a relative sitemap is an error", () => {
   );
 });
 
+test("the default policy allows only search engines and blocks every AI crawler", () => {
+  const policy = new RobotsPolicyBuilder().searchEnginesOnly().sitemap("https://example.com/sitemap.xml").build();
+
+  assert.equal(policy.groups.length, 3);
+  assert.deepEqual(policy.groups[0].userAgents, ["Googlebot", "Bingbot", "Applebot", "YandexBot", "Baiduspider"]);
+  assert.deepEqual(policy.groups[0].allows, ["/"]);
+  assert.deepEqual(policy.groups[0].disallows, []);
+  assert.deepEqual(policy.groups[1].userAgents, CrawlerBots.Ai.map((bot) => bot.name));
+  assert.deepEqual(policy.groups[1].disallows, ["/"]);
+  assert.deepEqual(policy.groups[1].allows, []);
+  assert.deepEqual(policy.groups[2].userAgents, ["*"]);
+  assert.deepEqual(policy.groups[2].disallows, ["/"]);
+  assert.equal(policy.search, ContentSignalValue.Yes);
+  assert.equal(policy.aiInput, ContentSignalValue.No);
+  assert.equal(policy.aiTrain, ContentSignalValue.No);
+  assert.equal(policy.validate().passed, true);
+});
+
+test("the default policy names every bot the owner listed", () => {
+  const policy = new RobotsPolicyBuilder().searchEnginesOnly().build();
+  const ownerListed = ["GPTBot", "ClaudeBot", "Google-Extended", "CCBot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot", "ChatGPT-User"];
+
+  for (const name of ownerListed) {
+    assert.ok(policy.groups[1].userAgents.includes(name), name);
+    assert.ok(!policy.groups[0].userAgents.includes(name), name);
+  }
+  const text = policy.toText();
+  assert.ok(text.includes("User-agent: Googlebot\nUser-agent: Bingbot\n"));
+  assert.ok(text.includes("User-agent: PerplexityBot\nUser-agent: ChatGPT-User\n"));
+  assert.ok(text.includes("Content-Signal: search=yes, ai-input=no, ai-train=no\n"));
+});
+
+test("pointAgentsTo adds a comment, not a directive", () => {
+  const policy = new RobotsPolicyBuilder().pointAgentsTo("https://api.example.com/mcp").searchEnginesOnly().build();
+
+  assert.ok(policy.toText().startsWith("# AI agents: use https://api.example.com/mcp instead of crawling this site.\n"));
+  assert.throws(() => new RobotsPolicyBuilder().pointAgentsTo(" "), TypeError);
+});
+
 test("the training preset blocks every training crawler", () => {
   const policy = new RobotsPolicyBuilder().blockTrainingBots().sitemap("https://example.com/sitemap.xml").build();
 
-  assert.equal(policy.groups.length, 4);
+  assert.equal(policy.groups.length, CrawlerBots.Training.length);
   assert.equal(policy.groups[0].userAgents[0], "GPTBot");
   assert.equal(policy.groups[1].userAgents[0], "ClaudeBot");
   assert.equal(policy.groups[2].userAgents[0], "Google-Extended");
-  assert.equal(policy.groups[3].userAgents[0], "CCBot");
   assert.equal(policy.aiTrain, ContentSignalValue.No);
   assert.ok(policy.toText().includes("Disallow: /"));
   assert.ok(policy.toText().includes("Content-Signal: ai-train=no"));
@@ -114,16 +153,22 @@ test("crawl-delay is rendered as given and a long one warns", () => {
 });
 
 test("the catalog groups crawlers by category", () => {
-  assert.equal(CrawlerBots.All.length, 8);
-  assert.equal(CrawlerBots.Training.length, 4);
+  assert.equal(CrawlerBots.All.length, 18);
+  assert.equal(CrawlerBots.SearchEngines.length, 5);
+  assert.equal(CrawlerBots.Ai.length, 13);
+  assert.equal(CrawlerBots.Training.length, 7);
   assert.equal(CrawlerBots.Search.length, 3);
-  assert.equal(CrawlerBots.UserFetchers.length, 1);
+  assert.equal(CrawlerBots.UserFetchers.length, 3);
+  assert.ok(CrawlerBots.SearchEngines.every((bot) => !bot.isAi && bot.hostSuffixes.length > 0));
+  assert.ok(CrawlerBots.Ai.every((bot) => bot.isAi));
 });
 
 test("the catalog finds a user agent by fragment", () => {
   assert.equal(CrawlerBots.find("Mozilla/5.0 (compatible; GPTBot/1.2; +https://openai.com)").name, "GPTBot");
-  assert.equal(CrawlerBots.find("ChatGPT-User/1.0").category, CrawlerCategory.UserFetcher);
-  assert.equal(CrawlerBots.find("Mozilla/5.0 (compatible; Googlebot/2.1)"), null);
+  assert.equal(CrawlerBots.find("ChatGPT-User/1.0").category, CrawlerCategory.AiUserFetcher);
+  assert.equal(CrawlerBots.find("Mozilla/5.0 (compatible; Googlebot/2.1)").category, CrawlerCategory.SearchEngine);
+  assert.equal(CrawlerBots.find("Applebot-Extended/1.0").name, "Applebot-Extended");
+  assert.equal(CrawlerBots.find("Mozilla/5.0 (Windows NT 10.0) Firefox/130.0"), null);
   assert.equal(CrawlerBots.find(null), null);
 });
 
@@ -132,4 +177,14 @@ test("allow and disallow need a path", () => {
 
   assert.throws(() => group.allow(" "), TypeError);
   assert.throws(() => group.disallow(" "), TypeError);
+});
+
+test("the audit counts only AI bots as an AI policy", () => {
+  const searchOnly = new SeoReport();
+  checkRobots("User-agent: Googlebot\nAllow: /\n", "/robots.txt", searchOnly);
+  const namedAi = new SeoReport();
+  checkRobots("User-agent: Bytespider\nDisallow: /\n", "/robots.txt", namedAi);
+
+  assert.ok(searchOnly.findings.some((finding) => finding.code === "robots.ai-policy.missing"));
+  assert.ok(!namedAi.findings.some((finding) => finding.code === "robots.ai-policy.missing"));
 });

@@ -75,20 +75,32 @@ sitemaps.org 0.9 XSD.
 ```csharp
 using AnointedAutomation.SEO.Robots;
 
-var policy = new RobotsPolicyBuilder()
-    .AllowSearchAndCitationBots()   // OAI-SearchBot, Claude-SearchBot, PerplexityBot
-    .BlockTrainingBots()            // GPTBot, ClaudeBot, Google-Extended, CCBot
-    .NoteUserTriggeredFetchers()    // ChatGPT-User
-    .ContentSignals(search: true, aiInput: true, aiTrain: false)
+RobotsPolicy policy = new RobotsPolicyBuilder()
+    .PointAgentsTo("https://api.example.com/mcp") // optional comment: agents use the API or MCP server
+    .SearchEnginesOnly()                          // the default policy
     .Sitemap("https://example.com/sitemap.xml")
     .Build();
 
-Console.WriteLine(policy.ToString());
+Console.WriteLine(policy.ToText());
 ```
 
-The bot list (`CrawlerBots`) is the one catalog the robots presets use, not a copy per preset. Content Signals follows
-the current draft vocabulary; IETF AIPREF (https://ietf.org/blog/ai-pref-progress) is tracked for the standard
-`Content-Signal`/preference vocabulary as it is finalized.
+`SearchEnginesOnly()` is the default policy (owner decision on #698): it allows only search engines and blocks every AI
+crawler, training and AI search alike. It writes one `Allow: /` group naming the search engines (Googlebot, Bingbot,
+Applebot, YandexBot, Baiduspider), one `Disallow: /` group naming every AI crawler and fetcher (GPTBot, ClaudeBot,
+Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot,
+PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), a `User-agent: *` group with `Disallow: /`, and
+`Content-Signal: search=yes, ai-input=no, ai-train=no`. AI agents are pointed to the API or MCP server instead of
+crawling; `PointAgentsTo` writes that as a comment because robots.txt has no standard directive for it.
+
+`BlockTrainingBots()`, `AllowSearchAndCitationBots()` and `NoteUserTriggeredFetchers()` stay as opt-in presets for a
+site that wants a different policy; none of them is the default.
+
+The bot list (`CrawlerBots`: `SearchEngines`, `Ai`, `Training`, `Search`, `UserFetchers`) is built from the one crawler
+catalog shared with AnointedAutomation.APIMiddlewares (`dotnet/Shared/CrawlerCatalog.cs`, compiled into both packages as
+a linked source file), so the robots policy and APIMiddlewares' verified good crawlers come from one list. The JS kit
+mirrors it and a parity test keeps the two equal. Content Signals follows the current draft vocabulary; IETF AIPREF
+(https://ietf.org/blog/ai-pref-progress) is tracked for the standard `Content-Signal`/preference vocabulary as it is
+finalized.
 
 ## llms.txt
 

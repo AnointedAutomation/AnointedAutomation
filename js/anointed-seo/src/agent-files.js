@@ -56,7 +56,7 @@ export function addSoftNotFound(report, kind, path) {
 
 /**
  * Checks the robots.txt findings both audits report. Any catalogued AI crawler counts as a named policy, not only
- * GPTBot.
+ * GPTBot; a search engine alone does not.
  *
  * @param {string} text robots.txt body.
  * @param {string} path Report path.
@@ -74,7 +74,7 @@ export function checkRobots(text, path, report) {
     );
   }
   const hasAiPolicy =
-    /Content-Signal/i.test(text) || CrawlerBots.All.some((bot) => text.toLowerCase().includes(bot.name.toLowerCase()));
+    /Content-Signal/i.test(text) || CrawlerBots.Ai.some((bot) => text.toLowerCase().includes(bot.name.toLowerCase()));
   if (!hasAiPolicy) {
     report.add(
       new SeoFinding(

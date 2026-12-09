@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <Compile Include="..\Shared\HostGuard.cs" Link="Shared\HostGuard.cs" />
+    <Compile Include="..\Shared\CrawlerCatalog.cs" Link="Shared\CrawlerCatalog.cs" />
   </ItemGroup>
 
   <ItemGroup>

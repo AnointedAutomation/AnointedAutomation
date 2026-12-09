@@ -278,6 +278,10 @@ export class RobotsPolicyBuilder {
   comment(text: string): this;
   contentSignals(search: string, aiInput: string, aiTrain: string): this;
   allowEverything(): this;
+  /** The default policy: allow only search engines, block every AI crawler, search=yes, ai-input=no, ai-train=no. */
+  searchEnginesOnly(): this;
+  /** Adds a comment pointing AI agents to an API or MCP server instead of crawling. */
+  pointAgentsTo(url: string): this;
   blockTrainingBots(): this;
   allowSearchAndCitationBots(): this;
   noteUserTriggeredFetchers(): this;
@@ -290,18 +294,32 @@ export class RobotsPolicy {
   toString(): string;
 }
 
+export const CrawlerCategory: {
+  readonly None: "none";
+  readonly SearchEngine: "search_engine";
+  readonly AiTraining: "ai_training";
+  readonly AiSearch: "ai_search";
+  readonly AiUserFetcher: "ai_user_fetcher";
+};
+
 export class CrawlerBot {
+  constructor(name: string, category: string, userAgentFragments?: string[], hostSuffixes?: string[]);
   readonly name: string;
-  readonly userAgent: string;
   readonly category: string;
+  readonly userAgentFragments: readonly string[];
+  readonly hostSuffixes: readonly string[];
+  readonly isAi: boolean;
+  matches(userAgent: string): boolean;
 }
 
 export const CrawlerBots: {
-  all: readonly CrawlerBot[];
-  training: readonly CrawlerBot[];
-  search: readonly CrawlerBot[];
-  userFetchers: readonly CrawlerBot[];
-  find(userAgent: string): CrawlerBot | null;
+  All: readonly CrawlerBot[];
+  SearchEngines: readonly CrawlerBot[];
+  Ai: readonly CrawlerBot[];
+  Training: readonly CrawlerBot[];
+  Search: readonly CrawlerBot[];
+  UserFetchers: readonly CrawlerBot[];
+  find(userAgent: string | null): CrawlerBot | null;
 };
 
 export const MARKDOWN_CONTENT_TYPE: string;
