@@ -159,6 +159,31 @@ namespace AnointedAutomation.Voice.Tests
             }
         }
 
+        /// <summary>
+        /// Proves a later fragment that disagrees with the frame's fragment count is rejected without throwing, even when
+        /// its index is beyond the slots the first fragment sized.
+        /// </summary>
+        [Fact]
+        public void Add_FragmentWithAnotherCount_IsRejectedWithoutThrowing()
+        {
+            // Arrange
+            using (MediaCipher cipher = new MediaCipher(EpochKey(1), "speaker", 13))
+            using (MediaFrameAssembler assembler = new MediaFrameAssembler(EpochKey(1)))
+            {
+                byte[] first = Seal(cipher, VoiceProtocol.MediaTrackCamera, 0, 0, 0, 2, new byte[] { 1 });
+                byte[] disagreeing = Seal(cipher, VoiceProtocol.MediaTrackCamera, 0, 0, 3, 4, new byte[] { 4 });
+                bool partial = assembler.Add(MediaOut("speaker", Payload(VoiceProtocol.MediaTrackCamera, 0, 0, 0, 2, first)).AsSpan(VoiceProtocol.HeaderSize), out byte[]? _, out string? _, out byte _0, out uint _1);
+
+                // Act
+                bool added = assembler.Add(MediaOut("speaker", Payload(VoiceProtocol.MediaTrackCamera, 0, 0, 3, 4, disagreeing)).AsSpan(VoiceProtocol.HeaderSize), out byte[]? frame, out string? _, out byte _2, out uint _3);
+
+                // Assert
+                Assert.False(partial);
+                Assert.False(added);
+                Assert.Null(frame);
+            }
+        }
+
         /// <summary>Proves a tampered fragment is rejected and its frame is never delivered.</summary>
         [Fact]
         public void Add_TamperedFragment_IsRejected()

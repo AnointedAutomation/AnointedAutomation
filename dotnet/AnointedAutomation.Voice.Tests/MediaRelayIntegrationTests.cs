@@ -261,13 +261,7 @@ namespace AnointedAutomation.Voice.Tests
                     while (true)
                     {
                         VoiceReceivedFrame frame = await listener.ReceiveAsync(buffer, cts.Token);
-                        if (!frame.Ok)
-                        {
-                            audio = frame;
-                            break;
-                        }
-
-                        if (frame.Type == VoiceFrameType.AudioOut)
+                        if (!frame.Ok || frame.Type == VoiceFrameType.AudioOut)
                         {
                             audio = frame;
                             break;
@@ -280,7 +274,37 @@ namespace AnointedAutomation.Voice.Tests
                     }
                 }
 
-                // Assert
+                // The writer drains audio first, so audio can arrive before the queued media is written. Drain the
+                // remaining media with a short timeout so the count does not depend on which queue the writer served first.
+                using (CancellationTokenSource drain = new CancellationTokenSource(TimeSpan.FromSeconds(3)))
+                {
+                    while (true)
+                    {
+                        VoiceReceivedFrame frame;
+                        try
+                        {
+                            frame = await listener.ReceiveAsync(buffer, drain.Token);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            break;
+                        }
+
+                        if (!frame.Ok || frame.Type == VoiceFrameType.Closing)
+                        {
+                            break;
+                        }
+
+                        if (frame.Type == VoiceFrameType.MediaOut)
+                        {
+                            mediaReceived++;
+                        }
+                    }
+                }
+
+                // Assert: every media frame was either queued for the listener or dropped from its full media queue,
+                // so the drop counter proves the queue stayed bounded and the audio queue was untouched.
+                Assert.Equal(20000L, server.Metrics.MediaFramesOut);
                 Assert.True(server.Metrics.MediaFramesDropped > 0);
                 Assert.True(audio.Ok);
                 Assert.Equal(VoiceFrameType.AudioOut, audio.Type);

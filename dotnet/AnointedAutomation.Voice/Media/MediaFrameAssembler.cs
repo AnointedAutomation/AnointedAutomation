@@ -128,6 +128,13 @@ namespace AnointedAutomation.Voice.Media
                     partial = new PartialFrame(frameNumber, flags, fragmentCount);
                     pending.Add(partial);
                 }
+                else if (partial.Count != fragmentCount)
+                {
+                    // A frame has one fragment count: a later fragment that disagrees is malformed and must be rejected
+                    // before it indexes the fragment slots the first fragment sized.
+                    CryptographicOperations.ZeroMemory(plain);
+                    return false;
+                }
 
                 if (partial.Fragments[fragmentIndex] != null)
                 {
