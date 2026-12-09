@@ -210,6 +210,16 @@ minimum/maximum/minLength). RetryAfterRecorder.cs (internal DelegatingHandler ca
 (AddAnthropicLanguageModel(section), named HttpClient). Tests: AnointedAutomation.Concepts.Anthropic.Tests (RecordedHandler replays recorded HTTP responses, no
 network; ArchitectureTests check the dependency direction).
 
+### 4a-2. AnointedAutomation.Concepts.OpenAI (optional adapter)
+Namespace `AnointedAutomation.Concepts.OpenAI`; references Concepts and the OpenAI SDK (Concepts never references it).
+OpenAILanguageModel.cs (ILanguageModel over ChatClient with SDK retries off; one structured-output call per
+question; own bounded backoff for 429/408/5xx/network/timeout; 401/403 to OpenAIConfigurationException.cs;
+exhausted retries to OpenAITransientException.cs; other API errors logged and rethrown). OpenAILanguageModelOptions.cs
+(all settings required, Problems()/ThrowIfInvalid()). ReplySchemaFormat.cs (internal; core ReplySchema minus
+minimum/maximum/minLength, as schema JSON text). RetryAfterRecorder.cs (internal DelegatingHandler capturing Retry-After per call). OpenAIServiceCollectionExtensions.cs
+(AddOpenAILanguageModel(section), named HttpClient). Tests: AnointedAutomation.Concepts.OpenAI.Tests (RecordedHandler replays recorded HTTP responses, no
+network; ArchitectureTests check the dependency direction).
+
 ### 4b. AnointedAutomation.Mathematics (new package, references Concepts)
 Namespace `AnointedAutomation.Mathematics`. Curated catalogs that feed the epistemics engine with
 foundational and theological claims drawn from mathematics and physics. UniversalPropositions.cs

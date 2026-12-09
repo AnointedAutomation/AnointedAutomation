@@ -189,6 +189,26 @@ using AnointedAutomation.Concepts.Anthropic;
 builder.Services.AddAnthropicLanguageModel(builder.Configuration.GetSection("Anthropic"));
 ```
 
+### AnointedAutomation.Concepts.OpenAI 1.0.0
+
+Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with OpenAI through the official OpenAI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed OpenAITransientException and OpenAIConfigurationException (401/403, missing config), and services.AddOpenAILanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
+
+- Depends on: NuGet OpenAI 2.15.0, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http; AnointedAutomation AnointedAutomation.Concepts
+- Namespaces: `AnointedAutomation.Concepts.OpenAI`
+- Key types: `OpenAILanguageModel`, `OpenAILanguageModelOptions`, `OpenAIServiceCollectionExtensions`, `OpenAITransientException`, `OpenAIConfigurationException`
+- Notes: build a `HybridReasoner` from `CanonReasoner` + `LanguageReasoner(OpenAILanguageModel)` + an `InterpretationLedger`; only the owner may promote an AI interpretation (the injected `IPromotionPolicy`). Caching stays in the ledger, not the adapter.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Concepts.OpenAI (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts.OpenAI/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Concepts.OpenAI
+```
+
+```csharp
+using AnointedAutomation.Concepts.OpenAI;
+
+builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
+```
+
 ### AnointedAutomation.Mathematics 2.0.2
 
 Ready-made foundational claims to seed an EpistemicLedger. A curated catalog of laws, theories, and conjectures from logic, mathematics, physics, and chemistry, modeled as foundational claims for the AnointedAutomation.Concepts epistemics engine.

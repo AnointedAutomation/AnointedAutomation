@@ -357,6 +357,36 @@
       "notes": "All options required (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds); no defaults or fallback model. One structured-output Messages call per question; bounded backoff on 429/408/5xx/network/timeout then AnthropicTransientException; 401/403 and missing config raise AnthropicConfigurationException. Register with services.AddAnthropicLanguageModel(section). Core never references this package; only the owner may promote AI interpretations (IPromotionPolicy). 1.1.0 implements IStructuredLanguageModel: Complete(prompt, replySchema, ct) sends a caller reply schema (cached per schema). Breaking in 3.0.0: compiled with nullable reference types enabled, against AnointedAutomation.Concepts 4.0.0; AnthropicLanguageModelOptions.ApiKey and Model are string? (Problems() reports a missing value; new IsValid and ThrowIfInvalid()); AnthropicConfigurationException takes Exception? inner; a reply schema that is the JSON literal null now throws ArgumentException. See the package CHANGELOG.md."
     },
     {
+      "id": "AnointedAutomation.Concepts.OpenAI",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with OpenAI through the official OpenAI .NET SDK.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Concepts.OpenAI",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts.OpenAI/README.md",
+      "dependencies": {
+        "nuget": [
+          "OpenAI",
+          "Microsoft.Extensions.Configuration.Binder",
+          "Microsoft.Extensions.Http"
+        ],
+        "anointed": [
+          "AnointedAutomation.Concepts"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Concepts.OpenAI"
+      ],
+      "keyTypes": [
+        "OpenAILanguageModel",
+        "OpenAILanguageModelOptions",
+        "OpenAIServiceCollectionExtensions",
+        "OpenAITransientException",
+        "OpenAIConfigurationException"
+      ],
+      "notes": "All options required (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds); no defaults or fallback model. One structured-output Chat Completions call per question; bounded backoff on 429/408/5xx/network/timeout then OpenAITransientException; 401/403 and missing config raise OpenAIConfigurationException. Register with services.AddOpenAILanguageModel(section). Core never references this package; only the owner may promote AI interpretations (IPromotionPolicy). Implements IStructuredLanguageModel: Complete(prompt, replySchema, ct) sends a caller reply schema (converted once and cached per schema)."
+    },
+    {
       "id": "AnointedAutomation.Mathematics",
       "version": "2.0.2",
       "targetFramework": "net10.0",
