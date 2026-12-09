@@ -48,6 +48,30 @@ namespace AnointedAutomation.Voice
         /// <summary>Largest AudioOut payload: id length byte, longest id, audio payload.</summary>
         public const int MaxAudioOutPayload = 1 + MaxIdLength + MaxAudioPayload;
 
+        /// <summary>Bytes in a media payload header: track, flags, frame id, fragment index and fragment count.</summary>
+        public const int MediaHeaderSize = 10;
+
+        /// <summary>Largest plain media fragment a media payload carries.</summary>
+        public const int MaxMediaFragmentBytes = 60000;
+
+        /// <summary>Most fragments one media frame may be split into.</summary>
+        public const int MaxMediaFragments = 64;
+
+        /// <summary>Largest client media payload: the header plus the largest fragment.</summary>
+        public const int MaxMediaPayload = MediaHeaderSize + MaxMediaFragmentBytes;
+
+        /// <summary>Largest MediaOut payload: id length byte, longest id, media payload.</summary>
+        public const int MaxMediaOutPayload = 1 + MaxIdLength + MaxMediaPayload;
+
+        /// <summary>The track value of a camera video media payload.</summary>
+        public const byte MediaTrackCamera = 1;
+
+        /// <summary>The track value of a screen share media payload.</summary>
+        public const byte MediaTrackScreen = 2;
+
+        /// <summary>The flags bit that marks a media frame as a key frame.</summary>
+        public const byte MediaFlagKeyFrame = 0x01;
+
         /// <summary>
         /// True when the id is 1 to 128 characters of [A-Za-z0-9] or one of ':', '_', '-', '.', '@'.
         /// Ids are opaque to the server: party, guild, proximity and room slug ids all fit.
@@ -79,6 +103,7 @@ namespace AnointedAutomation.Voice
             {
                 case VoiceFrameType.Hello: return MaxTokenBytes;
                 case VoiceFrameType.Audio: return MaxAudioPayload;
+                case VoiceFrameType.Media: return MaxMediaPayload;
                 case VoiceFrameType.Ping: return MaxPingBytes;
                 case VoiceFrameType.ControlHello: return MaxControlSecretBytes;
                 case VoiceFrameType.Control: return MaxPayload;
@@ -90,6 +115,72 @@ namespace AnointedAutomation.Voice
         public static bool IsValidAudioPayloadLength(int length)
         {
             return length > SequenceSize && length <= MaxAudioPayload;
+        }
+
+        /// <summary>
+        /// True when a media payload is well formed: track 1 (camera) or 2 (screen), only the key-frame flag set, a
+        /// fragment count of 1 to 64 with the index below it, and a fragment of 1 to 60000 bytes. Never throws.
+        /// </summary>
+        public static bool IsValidMediaPayload(ReadOnlySpan<byte> payload)
+        {
+            if (payload.Length <= MediaHeaderSize || payload.Length > MaxMediaPayload)
+            {
+                return false;
+            }
+            byte track = payload[0];
+            if (track != MediaTrackCamera && track != MediaTrackScreen)
+            {
+                return false;
+            }
+            if ((payload[1] & ~MediaFlagKeyFrame) != 0)
+            {
+                return false;
+            }
+            ushort fragmentIndex = BinaryPrimitives.ReadUInt16BigEndian(payload.Slice(6, 2));
+            ushort fragmentCount = BinaryPrimitives.ReadUInt16BigEndian(payload.Slice(8, 2));
+            if (fragmentCount < 1 || fragmentCount > MaxMediaFragments || fragmentIndex >= fragmentCount)
+            {
+                return false;
+            }
+            int fragmentLength = payload.Length - MediaHeaderSize;
+            return fragmentLength >= 1 && fragmentLength <= MaxMediaFragmentBytes;
+        }
+
+        /// <summary>
+        /// Builds the MediaOut frame the server forwards: the sender id is stamped by the server from the validated token,
+        /// never taken from the client. The client media payload is copied unchanged.
+        /// </summary>
+        public static byte[] BuildMediaOut(byte[] senderIdAscii, ReadOnlySpan<byte> clientPayload)
+        {
+            int payloadLength = 1 + senderIdAscii.Length + clientPayload.Length;
+            byte[] frame = new byte[HeaderSize + payloadLength];
+            WriteHeader(frame, VoiceFrameType.MediaOut, payloadLength);
+            frame[HeaderSize] = (byte)senderIdAscii.Length;
+            senderIdAscii.CopyTo(frame, HeaderSize + 1);
+            clientPayload.CopyTo(frame.AsSpan(HeaderSize + 1 + senderIdAscii.Length));
+            return frame;
+        }
+
+        /// <summary>
+        /// Splits a MediaOut payload. Returns false (no throw) when it is too short, the id length does not fit or no
+        /// media payload follows.
+        /// </summary>
+        public static bool TryParseMediaOut(ReadOnlySpan<byte> payload, out int senderIdLength, out int clientOffset)
+        {
+            senderIdLength = 0;
+            clientOffset = 0;
+            if (payload.Length < 2)
+            {
+                return false;
+            }
+            int idLength = payload[0];
+            if (idLength == 0 || idLength > MaxIdLength || payload.Length <= 1 + idLength + MediaHeaderSize)
+            {
+                return false;
+            }
+            senderIdLength = idLength;
+            clientOffset = 1 + idLength;
+            return true;
         }
 
         /// <summary>Writes a header into the first 3 bytes of the destination.</summary>
