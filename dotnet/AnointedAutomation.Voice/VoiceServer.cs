@@ -18,7 +18,7 @@ using AnointedAutomation.Optimization.Logging;
 namespace AnointedAutomation.Voice
 {
     /// <summary>
-    /// The Anointed voice server: one TLS over TCP listener (for hosts that do not allow inbound UDP) for both voice clients
+    /// The voice server: one TLS over TCP listener (for hosts that do not allow inbound UDP) for both voice clients
     /// and the host API control channel. The first frame decides the role: Hello (signed token) for a client, ControlHello
     /// (shared secret) for the host API. Rooms are opaque ids from the host API, so one server serves any host app.
     /// </summary>
