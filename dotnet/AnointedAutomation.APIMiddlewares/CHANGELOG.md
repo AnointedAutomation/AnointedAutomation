@@ -7,7 +7,7 @@
 - A forwarded or client IP header that claims such an address is ignored and logged as a possible spoofing probe (throttled, with the request path and the raw header), and the socket peer is used, including when a trusted proxy forwards the claim.
 - Trusted proxies can also be registered the ASP.NET way, with `ForwardedHeadersOptions.KnownProxies` and `KnownIPNetworks` (`KnownNetworks` before .NET 10) in the request services; they are used only when `AddTrustedProxies` was not called, and the framework's built-in loopback defaults do not count, so a request from this machine cannot name its own identity.
 - `IPBlacklist.ReplaceAll` drops entries for loopback, shared, private, link-local and unspecified addresses and for `198.51.100.255`, so loading a shared ban list can no longer spread a ban on localhost (the 2026-12-06 incident).
-- Consumers behind an edge must call `AddClientIpHeader("X-Real-IP")` (Railway) or `AddTrustedProxies(...)` (or already list the proxy in `ForwardedHeadersOptions.KnownProxies` / `KnownIPNetworks`), otherwise every client resolves to the socket peer.
+- Consumers behind an edge must call `AddClientIpHeader("X-Real-IP")` or `AddTrustedProxies(...)` (or already list the proxy in `ForwardedHeadersOptions.KnownProxies` / `KnownIPNetworks`), otherwise every client resolves to the socket peer.
 
 ## 4.0.0 (breaking)
 

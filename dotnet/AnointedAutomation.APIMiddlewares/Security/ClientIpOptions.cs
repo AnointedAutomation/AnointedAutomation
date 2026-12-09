@@ -24,7 +24,7 @@ namespace AnointedAutomation.APIMiddleware.Security
 
         /// <summary>
         /// Gets or sets the name of a request header that the host's edge overwrites on every request with the real
-        /// client address (for example "X-Real-IP" behind Railway). When set, it is the client IP for this section:
+        /// client address (for example "X-Real-IP"). When set, it is the client IP for this section:
         /// mapped IPv4 is normalized, brackets and ports are stripped, <c>X-Forwarded-For</c> and
         /// <c>CF-Connecting-IP</c> are never used and the trusted proxy settings are not consulted. A missing or malformed
         /// header logs a throttled Warning and the socket peer is used. Null (the default) keeps the behavior above.

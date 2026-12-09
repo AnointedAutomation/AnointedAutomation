@@ -140,8 +140,7 @@ namespace AnointedAutomation.Optimization
         // ---------------------------------------------------------------------------------------------
         // Coercing / fallback overloads. These carry semantics the strict accessors above deliberately
         // do NOT (trim-and-collapse-empty, pascal/camel key fallback, string->number coercion). They
-        // consolidate the last per-service private copies (PricingConformance, CompetitorMatchTask,
-        // PrintfulCommissionLogic, AiTaskDoc) without changing any of their parsed values.
+        // consolidate the last per-service private copies without changing any of their parsed values.
         // ---------------------------------------------------------------------------------------------
 
         /// <summary>

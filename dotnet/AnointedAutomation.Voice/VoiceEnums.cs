@@ -85,7 +85,7 @@ namespace AnointedAutomation.Voice
         InvalidId = 6
     }
 
-    /// <summary>Control commands the host API (APIAccount for Perilous, the Anointed API for Anointed) sends to the voice server.</summary>
+    /// <summary>Control commands the host API sends to the voice server.</summary>
     public enum VoiceControlOp : byte
     {
         /// <summary>Not a valid command.</summary>

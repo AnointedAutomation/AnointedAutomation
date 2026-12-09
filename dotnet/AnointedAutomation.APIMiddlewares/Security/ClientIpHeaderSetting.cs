@@ -8,7 +8,7 @@ namespace AnointedAutomation.APIMiddleware.Security
 {
     /// <summary>
     /// The process-wide client IP header: the one place that says which request header carries the real client
-    /// address when the host's edge overwrites it (for example <c>X-Real-IP</c> behind Railway). Every client IP read in
+    /// address when the host's edge overwrites it (for example <c>X-Real-IP</c>). Every client IP read in
     /// this package goes through it, so <c>APIUtility</c> (the blacklist, the invalid endpoint tracker
     /// and <c>APIKeyAttribute</c>) and <c>ClientIpResolver</c> (bot defense, the form guard, the IP
     /// allowlist and the country block) see the same address and bans and records agree. Nothing is set by default.

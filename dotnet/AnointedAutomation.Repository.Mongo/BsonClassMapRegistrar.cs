@@ -102,7 +102,7 @@ namespace AnointedAutomation.Repository.Mongo
         }
 
         /// <summary>
-        /// Registers a derived user class (e.g., PerilousUser) with BSON class maps.
+        /// Registers a derived user class with BSON class maps.
         /// Call this after <see cref="RegisterClassMaps"/> for each derived user type.
         /// </summary>
         /// <typeparam name="T">The derived user type.</typeparam>

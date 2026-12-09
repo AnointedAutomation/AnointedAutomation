@@ -216,7 +216,6 @@ Application Startup
 AnointedAutomation/
 ├── .github/workflows/
 │   ├── build-and-test.yml        .NET build + tests   (working-directory: dotnet)
-│   ├── coding-agent.yml          agent:<model> label -> agent PR via Anointed API (token, agent, publish jobs)
 │   ├── codeql-analysis.yml       CodeQL C#            (working-directory: dotnet)
 │   ├── nuget-publish.yml         NuGet publish        (working-directory: dotnet)
 │   ├── version-increment.yml     PR version bumps     (working-directory: dotnet)

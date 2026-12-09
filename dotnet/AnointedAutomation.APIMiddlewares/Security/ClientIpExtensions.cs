@@ -14,7 +14,7 @@ namespace AnointedAutomation.APIMiddleware.Security
     {
         /// <summary>
         /// Names the request header that the host's edge overwrites with the real client address (for example
-        /// <c>X-Real-IP</c> behind Railway). Every client IP read in the package then uses it: the IP blacklist, the
+        /// <c>X-Real-IP</c>). Every client IP read in the package then uses it: the IP blacklist, the
         /// invalid endpoint tracker, <c>APIKeyAttribute</c>, bot defense, the form guard, the IP allowlist and the
         /// country block. <c>X-Forwarded-For</c> is never used for identity once this is set. A missing or malformed
         /// header logs a throttled Warning and the socket peer is used. Only set it when every request reaches the

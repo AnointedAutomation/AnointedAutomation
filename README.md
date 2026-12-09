@@ -50,8 +50,7 @@ Keys and sign-in are self-serve for Tech partners: create up to 3 keys on the [*
 for a key on the [**Sign in** tab](https://www.anointedautomation.net/partner?tab=signin). Every change is confirmed with a code we email you, and each new key or client
 secret is shown once.
 
-More: [Partner portal guide](./docs/PARTNER_PORTAL.md) (tracked links, ads library, earnings, statements,
-payouts) and the [Sign in with Anointed Automation guide](./docs/SIGN_IN_WITH_ANOINTED_AUTOMATION.md).
+More: the [Sign in with Anointed Automation guide](./docs/SIGN_IN_WITH_ANOINTED_AUTOMATION.md).
 
 ## Repository layout
 

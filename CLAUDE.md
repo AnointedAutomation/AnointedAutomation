@@ -48,7 +48,7 @@ Org: AnointedAutomation on GitHub. Umbrella site: anointed.company.
 | XML doc standards | `PROJECT_STRUCTURE_CODE.md` |
 | Diagrams | `PROJECT_STRUCTURE_VISUAL.md` |
 | Add/rename a package, header rules | `CONTRIBUTING.md`, `dotnet/PUBLISHING.md` |
-| Partner portal, Sign in with Anointed Automation | `docs/PARTNER_PORTAL.md`, `docs/SIGN_IN_WITH_ANOINTED_AUTOMATION.md` |
+| Sign in with Anointed Automation | `docs/SIGN_IN_WITH_ANOINTED_AUTOMATION.md` |
 | AI-facing package index | `llms.txt`, `llms.md`, `llms.json` |
 
 ## Landmines

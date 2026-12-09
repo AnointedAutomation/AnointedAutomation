@@ -25,7 +25,7 @@ using Xunit;
 namespace AnointedAutomation.APIMiddlewares.Tests.Security
 {
     /// <summary>
-    /// The optional client IP header (for example X-Real-IP behind Railway): when set, every client IP read in the
+    /// The optional client IP header (for example X-Real-IP behind a host edge): when set, every client IP read in the
     /// package uses it, never X-Forwarded-For; when not set, nothing changes. Tests that set the process-wide
     /// setting live here and reset it, and every test class that reads the setting shares the Sequential collection.
     /// </summary>

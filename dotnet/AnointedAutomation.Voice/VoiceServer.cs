@@ -18,9 +18,9 @@ using AnointedAutomation.Optimization.Logging;
 namespace AnointedAutomation.Voice
 {
     /// <summary>
-    /// The Anointed voice server: one TLS over TCP listener (Railway has no inbound UDP) for both voice clients and the host API
-    /// control channel. The first frame decides the role: Hello (signed token) for a client, ControlHello (shared secret) for
-    /// the host API. Rooms are opaque ids from the host API, so one server serves Perilous and Anointed.
+    /// The Anointed voice server: one TLS over TCP listener (for hosts that do not allow inbound UDP) for both voice clients
+    /// and the host API control channel. The first frame decides the role: Hello (signed token) for a client, ControlHello
+    /// (shared secret) for the host API. Rooms are opaque ids from the host API, so one server serves any host app.
     /// </summary>
     public sealed class VoiceServer : IDisposable
     {

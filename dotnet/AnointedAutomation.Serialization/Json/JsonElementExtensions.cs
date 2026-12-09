@@ -746,7 +746,7 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         /// <summary>
-        /// Printful-style created-at resolution: <paramref name="unixSecondsProp"/> as an integer JSON number of Unix
+        /// Marketplace-style created-at resolution: <paramref name="unixSecondsProp"/> as an integer JSON number of Unix
         /// SECONDS wins (UTC); else <paramref name="isoProp"/> as a string parsed invariant with
         /// <see cref="DateTimeStyles.AdjustToUniversal"/> only (a zone-less value is read as server-local, then adjusted);
         /// else null. Callers that defaulted to "now" use <c>?? DateTime.UtcNow</c>.

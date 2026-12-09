@@ -50,7 +50,7 @@ namespace AnointedAutomation.Voice
 
         /// <summary>
         /// True when the id is 1 to 128 characters of [A-Za-z0-9] or one of ':', '_', '-', '.', '@'.
-        /// Ids are opaque to the server: Perilous party, guild and proximity ids and Anointed room slugs all fit.
+        /// Ids are opaque to the server: party, guild, proximity and room slug ids all fit.
         /// '|' (the token field separator) is never allowed, so an id cannot forge token fields.
         /// </summary>
         public static bool IsValidId(string? id)
