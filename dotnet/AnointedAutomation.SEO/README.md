@@ -16,6 +16,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | IndexNow submissions and key files | `IndexNowClient`, `IndexNowResult`, `IndexNowEngineResult`, `IndexNowStatus`, `IndexNowKey` | #693 |
 | schema.org JSON-LD (Product, Offer, AggregateRating, Organization, WebSite, BreadcrumbList, FAQPage, Article, LocalBusiness) | `JsonLdProduct`, `JsonLdOrganization`, `JsonLdWebSite`, `JsonLdBreadcrumbList`, `JsonLdFaqPage`, `JsonLdArticle`, `JsonLdLocalBusiness` | #694 |
 | Meta and head tag checking | `MetaChecker`, `MetaHead` | #695 |
+| Duplicate meta tags on one page (title, description, `og:*`, `twitter:card`) reported as `meta.*.multiple` | `MetaChecker`, `MetaHead` | #806 |
 | Redirect maps and canonical URL rules | `RedirectTable`, `RedirectEngine`, `CanonicalUrl` | #696 |
 | llms.txt, llms-full.txt and llms.json generation | `LlmsTxtBuilder`, `LlmsFullBuilder`, `LlmsJsonBuilder`, `SiteModel` | #697 |
 | robots.txt policy with AI crawler presets and Content Signals | `RobotsPolicyBuilder`, `RobotsPolicy`, `CrawlerBots` | #698 |

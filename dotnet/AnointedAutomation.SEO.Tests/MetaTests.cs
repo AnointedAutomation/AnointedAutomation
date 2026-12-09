@@ -230,6 +230,111 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Contains(report.Findings, finding => string.Equals(finding.Code, "meta.hreflang.invalid", StringComparison.Ordinal));
         }
 
+        /// <summary>
+        /// Proves the issue's page is caught: two description tags with different text are one warning-severity
+        /// <c>meta.description.multiple</c> finding, not silence, and the cross-page <c>meta.description.duplicate</c>
+        /// code is not used for a problem inside a single page.
+        /// </summary>
+        [Fact]
+        public void ConflictingDescriptionsOnOnePageAreReported()
+        {
+            string head = "<title>A decent page title that is long enough ok</title>"
+                + "<meta name=\"description\" content=\"First description of the page that is long enough to pass the minimum length check easily here.\" />"
+                + "<meta name=\"description\" content=\"Second conflicting description of the page that is also long enough to pass the length check.\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/");
+
+            SeoFinding? finding = null;
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                if (string.Equals(report.Findings[i].Code, "meta.description.multiple", StringComparison.Ordinal))
+                {
+                    finding = report.Findings[i];
+                }
+            }
+
+            Assert.NotNull(finding);
+            Assert.Equal(SeoSeverity.Warning, finding!.Severity);
+            Assert.DoesNotContain(report.Findings, item => string.Equals(item.Code, "meta.description.duplicate", StringComparison.Ordinal));
+        }
+
+        /// <summary>
+        /// Proves every single-value tag is counted: a second <c>title</c>, <c>og:title</c>, <c>og:description</c>,
+        /// <c>og:image</c> and <c>twitter:card</c> each produce their own code, so a page that declares two of each is
+        /// reported for all of them.
+        /// </summary>
+        [Fact]
+        public void DuplicateTitleOpenGraphAndTwitterTagsAreEachReported()
+        {
+            string head = "<title>First page title that is long enough</title>"
+                + "<title>Second page title that is long enough</title>"
+                + "<meta property=\"og:title\" content=\"First share title\" />"
+                + "<meta property=\"og:title\" content=\"Second share title\" />"
+                + "<meta property=\"og:description\" content=\"First share description.\" />"
+                + "<meta property=\"og:description\" content=\"Second share description.\" />"
+                + "<meta property=\"og:image\" content=\"https://example.com/one.png\" />"
+                + "<meta property=\"og:image\" content=\"https://example.com/two.png\" />"
+                + "<meta name=\"twitter:card\" content=\"summary\" />"
+                + "<meta name=\"twitter:card\" content=\"summary_large_image\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/");
+
+            string[] codes =
+            {
+                "meta.title.multiple",
+                "meta.og.title.multiple",
+                "meta.og.description.multiple",
+                "meta.og.image.multiple",
+                "meta.twitter.card.multiple"
+            };
+            for (int i = 0; i < codes.Length; i++)
+            {
+                string code = codes[i];
+                Assert.Contains(report.Findings, finding => string.Equals(finding.Code, code, StringComparison.Ordinal));
+            }
+        }
+
+        /// <summary>
+        /// Proves the check counts tags rather than comparing text: two identical <c>og:image</c> tags are still a
+        /// warning, and the message says the content is the same so a caller knows the fix is only to remove the duplicate.
+        /// </summary>
+        [Fact]
+        public void IdenticalDuplicateTagsAreStillReported()
+        {
+            string head = "<title>A page title that is long enough</title>"
+                + "<meta property=\"og:image\" content=\"https://example.com/same.png\" />"
+                + "<meta property=\"og:image\" content=\"https://example.com/same.png\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/");
+
+            SeoFinding? finding = null;
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                if (string.Equals(report.Findings[i].Code, "meta.og.image.multiple", StringComparison.Ordinal))
+                {
+                    finding = report.Findings[i];
+                }
+            }
+
+            Assert.NotNull(finding);
+            Assert.Contains("same content", finding!.Message, StringComparison.Ordinal);
+            Assert.Equal(SeoSeverity.Warning, finding.Severity);
+        }
+
+        /// <summary>
+        /// Proves a head with one of each tag raises no duplicate finding, so the new check does not add noise to a
+        /// correct page.
+        /// </summary>
+        [Fact]
+        public void SingleTagPageHasNoDuplicateFinding()
+        {
+            string head = "<title>A page title that is long enough</title>"
+                + "<meta name=\"description\" content=\"A description long enough to pass the minimum length check in this test case.\" />"
+                + "<meta property=\"og:title\" content=\"A share title\" />"
+                + "<meta property=\"og:image\" content=\"https://example.com/one.png\" />"
+                + "<meta name=\"twitter:card\" content=\"summary_large_image\" />";
+            SeoReport report = new MetaChecker().Check(Document(head), "https://example.com/");
+
+            Assert.DoesNotContain(report.Findings, finding => finding.Code.EndsWith(".multiple", StringComparison.Ordinal));
+        }
+
         private sealed class UrlHandler : HttpMessageHandler
         {
             private readonly HttpStatusCode _status;

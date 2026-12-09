@@ -178,3 +178,72 @@ test("an invalid hreflang is reported", () => {
 
   assert.ok(codes(report).includes("meta.hreflang.invalid"));
 });
+
+/**
+ * Proves the issue's page is caught: two description tags with different text are one warning-severity
+ * `meta.description.multiple` finding, not silence, and the cross-page `meta.description.duplicate` code is not used
+ * for a problem inside a single page.
+ */
+test("two conflicting description tags on one page are reported", () => {
+  const head = '<title>A decent page title that is long enough ok</title>'
+    + '<meta name="description" content="First description of the page that is long enough to pass the minimum length check easily here." />'
+    + '<meta name="description" content="Second conflicting description of the page that is also long enough to pass the length check." />';
+  const report = new MetaChecker().check(document(head), "https://example.com/");
+  const finding = report.findings.find((item) => item.code === "meta.description.multiple");
+
+  assert.ok(finding);
+  assert.equal(finding.severity, "warning");
+  assert.ok(!codes(report).includes("meta.description.duplicate"));
+});
+
+/**
+ * Proves every single-value tag is counted: a second <title>, og:title, og:description, og:image and twitter:card each
+ * produce their own code, so a page that declares two of each is reported for all of them.
+ */
+test("duplicate title, og and twitter card tags are each reported", () => {
+  const head = '<title>First page title that is long enough</title>'
+    + '<title>Second page title that is long enough</title>'
+    + '<meta property="og:title" content="First share title" />'
+    + '<meta property="og:title" content="Second share title" />'
+    + '<meta property="og:description" content="First share description." />'
+    + '<meta property="og:description" content="Second share description." />'
+    + '<meta property="og:image" content="https://example.com/one.png" />'
+    + '<meta property="og:image" content="https://example.com/two.png" />'
+    + '<meta name="twitter:card" content="summary" />'
+    + '<meta name="twitter:card" content="summary_large_image" />';
+  const report = new MetaChecker().check(document(head), "https://example.com/");
+
+  for (const code of ["meta.title.multiple", "meta.og.title.multiple", "meta.og.description.multiple", "meta.og.image.multiple", "meta.twitter.card.multiple"]) {
+    assert.ok(codes(report).includes(code), `${code} should be reported`);
+  }
+});
+
+/**
+ * Proves the check counts tags rather than comparing text: two identical og:image tags are still a warning, and the
+ * message says the content is the same so a caller knows the fix is only to remove the duplicate.
+ */
+test("identical duplicate tags are still reported", () => {
+  const head = '<title>A page title that is long enough</title>'
+    + '<meta property="og:image" content="https://example.com/same.png" />'
+    + '<meta property="og:image" content="https://example.com/same.png" />';
+  const report = new MetaChecker().check(document(head), "https://example.com/");
+  const finding = report.findings.find((item) => item.code === "meta.og.image.multiple");
+
+  assert.ok(finding);
+  assert.ok(finding.message.includes("same content"));
+  assert.equal(finding.severity, "warning");
+});
+
+/**
+ * Proves a head with one of each tag raises no duplicate finding, so the new check does not add noise to a correct page.
+ */
+test("a page with one of each tag reports no duplicate finding", () => {
+  const head = '<title>A page title that is long enough</title>'
+    + '<meta name="description" content="A description long enough to pass the minimum length check in this test case." />'
+    + '<meta property="og:title" content="A share title" />'
+    + '<meta property="og:image" content="https://example.com/one.png" />'
+    + '<meta name="twitter:card" content="summary_large_image" />';
+  const report = new MetaChecker().check(document(head), "https://example.com/");
+
+  assert.ok(!codes(report).some((code) => code.endsWith(".multiple")));
+});

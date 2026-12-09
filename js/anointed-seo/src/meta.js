@@ -5,9 +5,18 @@ import { canonicalizeUrl } from "./redirects.js";
 
 const TAG_PATTERN = /<\s*(meta|link)\b([^>]*)>/gi;
 const ATTRIBUTE_PATTERN = /([A-Za-z_:][-A-Za-z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/g;
-const TITLE_PATTERN = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i;
+const TITLE_PATTERN = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/gi;
 const HTML_LANG_PATTERN = /<html\b[^>]*\blang\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
 const OPEN_GRAPH_REQUIRED = ["og:title", "og:description", "og:image"];
+
+/** Tags a head should declare only once: a second value makes what search engines and social previews read ambiguous. */
+const SINGLE_VALUE_TAGS = [
+  { code: "meta.description.multiple", label: "meta description", attribute: "name", key: "description" },
+  { code: "meta.og.title.multiple", label: "og:title", attribute: "property", key: "og:title" },
+  { code: "meta.og.description.multiple", label: "og:description", attribute: "property", key: "og:description" },
+  { code: "meta.og.image.multiple", label: "og:image", attribute: "property", key: "og:image" },
+  { code: "meta.twitter.card.multiple", label: "twitter:card", attribute: "name", key: "twitter:card" },
+];
 
 /**
  * One <meta> tag: the identifying attribute it uses and its content.
@@ -51,6 +60,7 @@ export class HreflangLink {
 export class MetaHead {
   constructor(fields) {
     this.title = fields.title;
+    this.titles = fields.titles;
     this.description = fields.description;
     this.robots = fields.robots;
     this.lang = fields.lang;
@@ -68,20 +78,25 @@ export class MetaHead {
     const canonicals = [];
     const tags = [];
     const alternates = [];
+    const titles = [];
     let title = null;
     let description = null;
     let robots = null;
     let lang = null;
 
     if (typeof html !== "string" || html === "") {
-      return new MetaHead({ title, description, robots, lang, canonicals, tags, alternates });
+      return new MetaHead({ title, titles, description, robots, lang, canonicals, tags, alternates });
     }
 
-    const titleMatch = TITLE_PATTERN.exec(html);
-    if (titleMatch) {
+    const titlePattern = new RegExp(TITLE_PATTERN.source, "gi");
+    let titleMatch;
+    while ((titleMatch = titlePattern.exec(html)) !== null) {
       const text = collapseWhitespace(decodeEntities(titleMatch[1]));
-      title = text === "" ? null : text;
+      if (text !== "") {
+        titles.push(text);
+      }
     }
+    title = titles.length === 0 ? null : titles[0];
 
     const langMatch = HTML_LANG_PATTERN.exec(html);
     if (langMatch) {
@@ -127,7 +142,7 @@ export class MetaHead {
       description = null;
     }
 
-    return new MetaHead({ title, description, robots, lang, canonicals, tags, alternates });
+    return new MetaHead({ title, titles, description, robots, lang, canonicals, tags, alternates });
   }
 
   /** The first canonical URL, or null. */
@@ -256,6 +271,7 @@ export class MetaChecker {
     this.checkCanonical(report, head, page);
     this.checkRobots(report, head, page);
     this.checkOpenGraph(report, head, page);
+    this.checkDuplicateTags(report, head, page);
 
     if (head.lang === null) {
       report.add(new SeoFinding("meta.lang.missing", SeoSeverity.Warning, "The <html> element has no lang attribute.", page));
@@ -338,6 +354,33 @@ export class MetaChecker {
         "meta.twitter.missing",
         this.options.requireTwitterCard ? SeoSeverity.Warning : SeoSeverity.Info,
         "The document has no twitter:card, so shared links fall back to Open Graph.",
+        page,
+      ));
+    }
+  }
+
+  /**
+   * Reports a tag the head declares more than once. Search engines and social previews read one value, so a second one
+   * makes the page's title, description or preview image a coin toss.
+   */
+  checkDuplicateTags(report, head, page) {
+    const groups = [{ code: "meta.title.multiple", label: "<title>", values: head.titles }];
+    for (const tag of SINGLE_VALUE_TAGS) {
+      groups.push({ code: tag.code, label: tag.label, values: tagContents(head, tag.attribute, tag.key) });
+    }
+
+    for (const group of groups) {
+      if (group.values.length < 2) {
+        continue;
+      }
+      const distinct = new Set(group.values.map((value) => groupKey(value)));
+      const detail = distinct.size > 1
+        ? "with different content; only one is used, so which value wins is unpredictable."
+        : "with the same content; only one is used, so remove the duplicate.";
+      report.add(new SeoFinding(
+        group.code,
+        SeoSeverity.Warning,
+        `The document declares ${group.values.length} ${group.label} tags ${detail}`,
         page,
       ));
     }
@@ -502,6 +545,23 @@ function normalizePage(url) {
 
 function groupKey(value) {
   return value.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * Every non-blank content of the tags matching one identifying attribute, for example name="description".
+ * @param {MetaHead} head
+ * @param {"name"|"property"} attribute
+ * @param {string} key
+ * @returns {string[]}
+ */
+function tagContents(head, attribute, key) {
+  const wanted = key.toLowerCase();
+  return head.tags
+    .filter((tag) => {
+      const value = tag[attribute];
+      return typeof value === "string" && value.toLowerCase() === wanted && tag.content.trim() !== "";
+    })
+    .map((tag) => tag.content);
 }
 
 function addToGroup(groups, key, url) {

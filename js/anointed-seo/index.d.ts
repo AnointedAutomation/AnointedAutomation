@@ -40,6 +40,7 @@ export const META_DEFAULTS: Readonly<MetaCheckOptions>;
 export class MetaHead {
   static parse(html: string): MetaHead;
   title: string | null;
+  titles: string[];
   description: string | null;
   canonical: string | null;
   lang: string | null;

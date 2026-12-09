@@ -70,6 +70,16 @@ namespace AnointedAutomation.SEO.Meta
     {
         private static readonly string[] OpenGraphRequired = { "og:title", "og:description", "og:image" };
 
+        /// <summary>Tags a head should declare only once: a second value makes what search engines and social previews read ambiguous.</summary>
+        private static readonly SingleValueTag[] SingleValueTags =
+        {
+            new SingleValueTag("meta.description.multiple", "meta description", "name", "description"),
+            new SingleValueTag("meta.og.title.multiple", "og:title", "property", "og:title"),
+            new SingleValueTag("meta.og.description.multiple", "og:description", "property", "og:description"),
+            new SingleValueTag("meta.og.image.multiple", "og:image", "property", "og:image"),
+            new SingleValueTag("meta.twitter.card.multiple", "twitter:card", "name", "twitter:card")
+        };
+
         /// <summary>Creates a checker.</summary>
         /// <param name="options">The thresholds; null uses the defaults.</param>
         public MetaChecker(MetaCheckOptions? options = null)
@@ -268,6 +278,7 @@ namespace AnointedAutomation.SEO.Meta
             CheckCanonical(report, head, page);
             CheckRobots(report, head, page);
             CheckOpenGraph(report, head, page);
+            CheckDuplicateTags(report, head, page);
             CheckLanguage(report, head, page);
 
             if (head.Alternates.Count > 0 && page != null)
@@ -373,6 +384,56 @@ namespace AnointedAutomation.SEO.Meta
                     "The document has no twitter:card, so shared links fall back to Open Graph.",
                     page));
             }
+        }
+
+        /// <summary>
+        /// Reports a tag the head declares more than once. Search engines and social previews read one value, so a second
+        /// one makes the page's title, description or preview image a coin toss.
+        /// </summary>
+        private static void CheckDuplicateTags(SeoReport report, MetaHead head, string? page)
+        {
+            CheckDuplicates(report, page, "meta.title.multiple", "<title>", head.Titles);
+            for (int i = 0; i < SingleValueTags.Length; i++)
+            {
+                SingleValueTag tag = SingleValueTags[i];
+                CheckDuplicates(report, page, tag.Code, tag.Label, TagContents(head, tag.Attribute, tag.Key));
+            }
+        }
+
+        private static void CheckDuplicates(SeoReport report, string? page, string code, string label, IReadOnlyList<string> values)
+        {
+            if (values.Count < 2)
+            {
+                return;
+            }
+            HashSet<string> distinct = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < values.Count; i++)
+            {
+                distinct.Add(GroupKey(values[i]));
+            }
+            string detail = distinct.Count > 1
+                ? "with different content; only one is used, so which value wins is unpredictable."
+                : "with the same content; only one is used, so remove the duplicate.";
+            report.Add(new SeoFinding(
+                code,
+                SeoSeverity.Warning,
+                "The document declares " + values.Count + " " + label + " tags " + detail,
+                page));
+        }
+
+        private static List<string> TagContents(MetaHead head, string attribute, string key)
+        {
+            List<string> values = new List<string>();
+            for (int i = 0; i < head.Tags.Count; i++)
+            {
+                MetaTag tag = head.Tags[i];
+                string? value = string.Equals(attribute, "name", StringComparison.Ordinal) ? tag.Name : tag.Property;
+                if (value != null && string.Equals(value, key, StringComparison.OrdinalIgnoreCase) && tag.Content.Trim().Length > 0)
+                {
+                    values.Add(tag.Content);
+                }
+            }
+            return values;
         }
 
         private static void CheckLanguage(SeoReport report, MetaHead head, string? page)
@@ -541,6 +602,25 @@ namespace AnointedAutomation.SEO.Meta
                 default:
                     return "none";
             }
+        }
+
+        private sealed class SingleValueTag
+        {
+            public SingleValueTag(string code, string label, string attribute, string key)
+            {
+                Code = code;
+                Label = label;
+                Attribute = attribute;
+                Key = key;
+            }
+
+            public string Code { get; }
+
+            public string Label { get; }
+
+            public string Attribute { get; }
+
+            public string Key { get; }
         }
 
         private static string Escape(string value)
