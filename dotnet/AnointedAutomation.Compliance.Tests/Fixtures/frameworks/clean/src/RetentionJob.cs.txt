@@ -1,0 +1,15 @@
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace CleanService
+{
+    public class RetentionJob : BackgroundService
+    {
+        protected override Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            // Runs on the cron schedule and deletes records at the end of their retention period.
+            DeleteExpiredRecords();
+            return Task.CompletedTask;
+        }
+    }
+}

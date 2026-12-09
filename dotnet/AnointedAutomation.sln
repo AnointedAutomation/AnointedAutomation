@@ -103,6 +103,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Cryptogr
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Cryptography.Tests", "AnointedAutomation.Cryptography.Tests\AnointedAutomation.Cryptography.Tests.csproj", "{A516491F-70E0-4562-8E53-AECAF28B19AD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "AnointedAutomation.Compliance.Cli", "AnointedAutomation.Compliance.Cli\AnointedAutomation.Compliance.Cli.csproj", "{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -689,6 +691,18 @@ Global
 		{A516491F-70E0-4562-8E53-AECAF28B19AD}.Release|x64.Build.0 = Release|Any CPU
 		{A516491F-70E0-4562-8E53-AECAF28B19AD}.Release|x86.ActiveCfg = Release|Any CPU
 		{A516491F-70E0-4562-8E53-AECAF28B19AD}.Release|x86.Build.0 = Release|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Debug|x64.Build.0 = Debug|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Debug|x86.Build.0 = Debug|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Release|Any CPU.Build.0 = Release|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Release|x64.ActiveCfg = Release|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Release|x64.Build.0 = Release|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Release|x86.ActiveCfg = Release|Any CPU
+		{B86E3D21-8CC2-4676-8CCB-C6F39B21CF20}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

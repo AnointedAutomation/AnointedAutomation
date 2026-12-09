@@ -1,0 +1,30 @@
+using System.Net.Http;
+using Microsoft.EntityFrameworkCore;
+
+namespace GapService
+{
+    public class Patient
+    {
+        public string Email { get; set; }
+    }
+
+    public class AppDbContext : DbContext
+    {
+        public DbSet<Patient> Patients { get; set; }
+    }
+
+    public class Settings
+    {
+        private const string Password = "S3cr3tPassw0rd!";
+    }
+
+    public class PatientApi
+    {
+        [HttpGet("/patients")]
+        public string Get()
+        {
+            HttpClient client = new HttpClient();
+            return client.GetStringAsync("http://records.partner-service.io/patients").Result;
+        }
+    }
+}

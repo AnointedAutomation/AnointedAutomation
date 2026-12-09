@@ -1,0 +1,117 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+#
+# Machine-readable catalog of the SOC 2 readiness skill. Every id and title must match
+# AnointedAutomation.Compliance.Soc2ControlCatalog; FrameworkDocumentationTests fails when they drift.
+
+version: 1
+skill: compliance/soc2
+framework: Soc2
+disclaimer: >-
+  This is an automated readiness check, not a certification. Passing it does not make an
+  organisation SOC 2 compliant, and a SOC 2 report needs an accredited auditor. Policies,
+  training, risk assessment, change approval and management review can only be supplied by a person.
+
+sources:
+  - AICPA Trust Services Criteria (2017, with the 2022 points of focus)
+  - TSC CC1 to CC9 common criteria, A1 availability, C1 confidentiality, P privacy
+
+shared-evidence: skills/compliance/shared/SKILL.md
+
+controls:
+  - id: SOC2-CC6-ACCESS-CONTROL
+    title: Logical access to systems and data is authenticated and authorized
+    requirement: TSC CC6.1 and CC6.2 logical and physical access controls
+    check: Find an endpoint or route and require an authentication or authorization marker in the checkout.
+    remediation: Authenticate every endpoint and authorize each action against a role or policy.
+    human-evidence: false
+
+  - id: SOC2-CC6-SECRETS
+    title: Credentials are not hardcoded in source or configuration
+    requirement: TSC CC6.1 protection of credentials
+    check: Match credential-shaped assignments in source and configuration and ignore placeholders and environment references.
+    remediation: Move every credential to a secret store or an environment variable and rotate the exposed value.
+    human-evidence: false
+
+  - id: SOC2-CC6-ENCRYPTION-AT-REST
+    title: Data at rest is encrypted
+    requirement: TSC CC6.7 transmission, movement and removal of information
+    check: Find an encryption-at-rest marker, or fail when a data store is configured without one; not applicable without a data store.
+    remediation: Encrypt every data store and bucket at rest and keep the key material outside the repository.
+    human-evidence: false
+
+  - id: SOC2-CC6-ENCRYPTION-IN-TRANSIT
+    title: Data in transit is protected with TLS
+    requirement: TSC CC6.7 transmission, movement and removal of information
+    check: Report plaintext http endpoints and require TLS evidence; not applicable without a network call.
+    remediation: Require HTTPS for every endpoint and redirect or refuse plaintext connections.
+    human-evidence: false
+
+  - id: SOC2-CC7-AUDIT-LOGGING
+    title: Security-relevant events are recorded in an audit log
+    requirement: TSC CC7.2 and CC7.3 monitoring and evaluation of security events
+    check: Find a source file that mentions audit and writes it through a log, record or insert call.
+    remediation: Write authentication, authorization and change events to an audit log with the actor and the time.
+    human-evidence: false
+
+  - id: SOC2-CC7-INCIDENT-RESPONSE
+    title: Security incidents are detected, triaged and responded to under a documented program
+    requirement: TSC CC7.3 to CC7.5 incident response
+    check: Report the incident plan, the incident log and the post-incident review as human evidence.
+    remediation: Document the incident response plan, the escalation path and the post-incident review, and attach them as evidence.
+    human-evidence: true
+
+  - id: SOC2-A1-BACKUPS
+    title: Data is backed up and restores are tested
+    requirement: TSC A1.2 and A1.3 availability
+    check: Pass on a backup mechanism, and otherwise ask a person for the policy, the retention and the restore test.
+    remediation: Configure scheduled backups and record a successful restore test.
+    human-evidence: false
+
+  - id: SOC2-C1-DATA-INVENTORY
+    title: Confidential data is inventoried with a purpose and a retention period
+    requirement: TSC C1.1 and P4.1 confidentiality and privacy
+    check: Read data-inventory.yaml and require field, purpose and retention on every entry, or fail when data is handled with no inventory.
+    remediation: Add a data-inventory.yaml that names every personal or confidential field with its purpose and retention period.
+    human-evidence: false
+
+  - id: SOC2-P4-RETENTION
+    title: Confidential data is deleted when its retention period ends
+    requirement: TSC P4.2 and P4.3 retention and disposal
+    check: Find a retention deletion and require a scheduled trigger; report Partial without a schedule.
+    remediation: Add a scheduled job that deletes or anonymises data once its retention period ends.
+    human-evidence: false
+
+  - id: SOC2-CC7-DEPENDENCY-VULNERABILITIES
+    title: Third-party dependencies are scanned for known vulnerabilities
+    requirement: TSC CC7.1 detection of configuration and vulnerability issues
+    check: Compare package manifests with the embedded local advisory data and require a dependency scanner configuration.
+    remediation: Add a dependency scanner to CI and upgrade every package the local advisory data flags.
+    human-evidence: false
+
+  - id: SOC2-CC8-CHANGE-MANAGEMENT
+    title: Changes are authorized, tested and reviewed before release
+    requirement: TSC CC8.1 change management
+    check: Record any CI or review configuration and ask a person for the approval and reviewer evidence.
+    remediation: Record the change approval, the automated test evidence and the reviewer for each release.
+    human-evidence: true
+
+  - id: SOC2-CC3-RISK-ASSESSMENT
+    title: Risks are identified and assessed on a schedule
+    requirement: TSC CC3.1 and CC3.2 risk assessment
+    check: Record any risk document in the checkout and ask a person for the signed assessment and review schedule.
+    remediation: Attach the current risk assessment and the schedule on which it is reviewed.
+    human-evidence: true
+
+  - id: SOC2-CC1-POLICIES
+    title: Security policies are documented, approved and communicated
+    requirement: TSC CC1.1 to CC1.5 control environment
+    check: Record any policy document in the checkout and ask a person for the approval and acknowledgement records.
+    remediation: Attach the approved security policies and the record that staff acknowledged them.
+    human-evidence: true
+
+  - id: SOC2-CC2-TRAINING
+    title: Personnel are trained on their security responsibilities
+    requirement: TSC CC1.4 and CC2.2 competence and training
+    check: Record any training material in the checkout and ask a person for the completion record.
+    remediation: Attach the security awareness training record for the current period.
+    human-evidence: true

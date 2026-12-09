@@ -56,8 +56,51 @@ Namespace: `AnointedAutomation.Compliance`
 | `DataCategoryDraft` | `Category`, `Detail`, `Purposes`, `linkedToUser`, `usedForTracking`, `sharedWithThirdParties` |
 | `GdprControlDefinition` / `GdprControlCatalog` | The GDPR control catalog: id, title, GDPR requirement, remediation and whether the control always needs human evidence |
 | `GdprAuditor` | `Audit(CollectorContext, toolVersion)` and `BreachNotificationDeadlineHours` (72) |
+| `FrameworkControlDefinition` / `Soc2ControlCatalog` / `Iso27001ControlCatalog` / `HipaaControlCatalog` | The SOC 2, ISO/IEC 27001 and HIPAA control catalogs: id, title, requirement, remediation and whether the control always needs human evidence |
+| `Soc2Auditor` / `Iso27001Auditor` / `HipaaAuditor` | `Audit(CollectorContext, toolVersion)`, reusing the shared evidence collectors |
 
 `ControlResult.Validate()` rejects an undefined or unknown status, a control with no id, a null findings, evidence or human evidence checklist (or a null entry in one), a finding or evidence item that does not validate, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `Finding.Validate()` rejects a finding with no rule id, an undefined or unknown severity, or a negative line, and `EvidenceItem.Validate()` rejects evidence with a negative line. `ComplianceRun.Validate()` rejects an undefined or unknown framework, a null control list or control entry, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it. `Disclaimer` has no setter, so it always returns `DisclaimerText` and JSON cannot blank it.
+
+## Framework readiness audits
+
+`Soc2Auditor.Audit`, `Iso27001Auditor.Audit` and `HipaaAuditor.Audit` each scan the checkout once through the shared
+evidence collectors and return one validated `ComplianceRun` (`framework` `Soc2`, `Iso27001` or `Hipaa`, ids `soc2`,
+`iso27001` and `hipaa`) with one `ControlResult` per control in the matching catalog.
+
+```csharp
+using AnointedAutomation.Compliance;
+
+CollectorContext context = new CollectorContext("/path/to/the/service");
+ComplianceRun soc2 = Soc2Auditor.Audit(context, "1.0.0");
+ComplianceRun iso27001 = Iso27001Auditor.Audit(context, "1.0.0");
+ComplianceRun hipaa = HipaaAuditor.Audit(context, "1.0.0");
+```
+
+The shared checks every framework reuses are: hardcoded credentials, encryption at rest, encryption in transit, access
+control, audit logging, retention and deletion, backups, dependency vulnerabilities against the embedded
+`Resources/dependency-advisories.json` data, incident-response documents and the data inventory. Dependency advisories
+and logging markers are data files, not lists in C# code, and no check calls a network service.
+
+Controls that code cannot prove (policies, training, risk assessment, change approval, physical security, supplier
+agreements, incident procedures, business associate agreements, the Notice of Privacy Practices and accounting of
+disclosures) report `NeedsHumanEvidence` with a checklist, never `Pass`. A checkout with no backup configuration also
+reports `NeedsHumanEvidence`, because managed backups live outside the repository. These are readiness audits, not
+certifications; certification needs an accredited auditor or certification body.
+
+### CLI and pull request gate
+
+The CLI in `dotnet/AnointedAutomation.Compliance.Cli` runs the same auditors:
+
+```bash
+dotnet run --project dotnet/AnointedAutomation.Compliance.Cli --configuration Release -- \
+  run --framework soc2 --path . --json soc2-run.json --sarif soc2.sarif --fail-on any
+```
+
+`--baseline <file>` with `--fail-on new` fails only when a control fails that did not fail in the baseline, and
+`--update-baseline` records the current failures. `.github/workflows/compliance-audit.yml` runs the four frameworks on
+pull requests against `.github/compliance-baselines/`, so a new `Fail` blocks the change while existing debt does not.
+The skills that document the controls and conventions are in
+[`skills/compliance/`](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/skills/compliance).
 
 ## App-store readiness
 
