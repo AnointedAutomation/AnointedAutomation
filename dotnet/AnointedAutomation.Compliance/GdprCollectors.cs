@@ -1005,8 +1005,17 @@ namespace AnointedAutomation.Compliance
         {
             "Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml", "Procfile",
             "Chart.yaml", "kustomization.yaml", "serverless.yml", "serverless.yaml", "vercel.json", "netlify.toml",
-            "fly.toml", "app.yaml", "render.yaml"
+            "fly.toml", "app.yaml", "render.yaml", "railway.json", "railway.toml", "nixpacks.toml", "app.json",
+            "heroku.yml", "now.json"
         };
+
+        /// <summary>
+        /// The Kubernetes kinds that mean a manifest deploys a service, so a checkout with one is not a library even when
+        /// it carries no Dockerfile.
+        /// </summary>
+        private static readonly Regex KubernetesWorkloadPattern = new Regex(
+            @"^\s*kind:\s*(Deployment|StatefulSet|DaemonSet|ReplicaSet|Pod|CronJob|Job)\b",
+            RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
         /// The package manifest names that show a checkout ships libraries other organisations run.
@@ -1097,7 +1106,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the checkout publishes packages and declares no hosted service.</returns>
         private bool IsLibraryCheckout()
         {
-            if (Scan.Context.FindFiles(HostingArtifacts).Count > 0)
+            if (Scan.Context.FindFiles(HostingArtifacts).Count > 0 || HasKubernetesWorkload())
             {
                 return false;
             }
@@ -1108,6 +1117,30 @@ namespace AnointedAutomation.Compliance
             }
 
             return Scan.Context.FindFilesWithExtensions(".csproj", ".fsproj", ".vbproj").Count > 0;
+        }
+
+        /// <summary>
+        /// Tells whether a manifest in the checkout deploys a Kubernetes workload, which is a hosted service even when the
+        /// checkout carries no Dockerfile.
+        /// </summary>
+        /// <returns>True when a Kubernetes workload manifest is present.</returns>
+        private bool HasKubernetesWorkload()
+        {
+            foreach (ScannedFile file in Scan.Files)
+            {
+                if (!file.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)
+                    && !file.Path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                if (KubernetesWorkloadPattern.IsMatch(file.Text))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

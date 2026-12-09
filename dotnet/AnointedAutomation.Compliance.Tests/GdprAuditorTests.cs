@@ -338,6 +338,43 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A .NET API deployed by a Platform-as-a-Service build file carries no Dockerfile, so the library scope must read
+        /// the platform configuration: a project plus a railway.json is a deployed service and still fails without a
+        /// breach hook.
+        /// </summary>
+        [Fact]
+        public void Audit_RailwayServiceWithoutBreachHook_Fails()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"></Project>\n");
+            Write(root, "railway.json", "{ \"build\": { \"builder\": \"NIXPACKS\" } }\n");
+            Write(root, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ControlResult breach = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-BREACH-NOTIFICATION");
+
+            Assert.Equal(ControlStatus.Fail, breach.status);
+            Assert.NotEmpty(breach.Findings);
+        }
+
+        /// <summary>
+        /// A Kubernetes workload manifest deploys a service even when the checkout carries no Dockerfile and no platform
+        /// file, so the library scope reads the manifest content: the control still fails without a breach hook.
+        /// </summary>
+        [Fact]
+        public void Audit_KubernetesWorkloadWithoutBreachHook_Fails()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Api.csproj", "<Project Sdk=\"Microsoft.NET.Sdk.Web\"></Project>\n");
+            Write(root, "deploy/api.yaml", "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: api\n");
+            Write(root, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ControlResult breach = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-BREACH-NOTIFICATION");
+
+            Assert.Equal(ControlStatus.Fail, breach.status);
+            Assert.NotEmpty(breach.Findings);
+        }
+
+        /// <summary>
         /// Finds one control in a run by id.
         /// </summary>
         /// <param name="run">The run to search.</param>
