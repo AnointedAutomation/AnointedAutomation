@@ -49,6 +49,8 @@ dotnet test AnointedAutomation.Cryptography.Tests/AnointedAutomation.Cryptograph
 7 passed, 0 failed
 ```
 
+Result: not checked (`dotnet/AnointedAutomation.Chat.Mongo.Tests` does not exist in this repository at the reviewed commit, so its `dotnet test` summary cannot be pasted; every other input in this section was run on the reviewed commit).
+
 ## 2. Constant time
 
 Every method below handles a secret (a private key, a shared secret, a MAC, a tag, a password or a derived key).
@@ -95,12 +97,11 @@ key; that check depends on the peer public key, which is public input, not on th
 | `BlobCrypto.SealWithNonce`, `BlobCrypto.TryOpen` | 32 byte key, plaintext | reading: `AesGcm256` only |
 | `RecoveryBackup.SealWithSalt`, `RecoveryBackup.TryOpen` | derived key, plaintext | reading: `Pbkdf2` then `AesGcm256`, branches on the format byte |
 | `BackupContainer.OpenCore`, `TryOpenSegment` | derived key, segment plaintext | reading: `Pbkdf2` then `AesGcm256`, branches on the header fields |
-| `MessageFranking.ComputeCommitment`, `VerifyReport` | franking key, commitment | reading: `HMACSHA256.HashData` and `CryptographicOperations.FixedTimeEquals` |
+| `MessageFranking.ComputeCommitment`, `VerifyReport` | franking key, commitment | reading: `HMACSHA256.HashData` and `CryptographicOperations.FixedTimeEquals` for every comparison |
 | `MessageFranking.TryOpen` | franking key | reading: length check then a copy |
 | `ChannelKeyring.TryGetKey`, `Set`, `Prune`, `Dispose` | epoch keys | reading: dictionary lookups on the public epoch number |
 | `IdentityKeys` private key accessors, `Sign`, `PublicKey` | identity private key | reading plus `Ed25519.Sign` (attribute, IL scan) |
 | `MediaCipher.SealAudio`, `TryOpenAudio`, `SealMediaFragment`, `TryOpenMediaFragment` | sender key, Opus or media plaintext | reading: branches on sequence or frame counters, lengths and the public sender identifier, then `AesGcm256` |
-| `MessageFranking.VerifyReport` | franking key | reading: both comparisons use `FixedTimeEquals` |
 
 Timing test. `TimingSmokeTests.TryAgree_TwoDifferentPrivateKeys_HasWelchTBelowTen` was run ten times on this commit.
 The absolute Welch t statistic of each run:
@@ -187,6 +188,7 @@ Every call site of random bytes in the reviewed code, all from `RandomNumberGene
 | `Cryptography/IdentityKeys.cs:166` | signed prekey private key |
 | `Cryptography/IdentityKeys.cs:270` | one time prekey private key |
 | `Cryptography/IdentityKeys.cs:406` | registration id, `RandomNumberGenerator.GetInt32(1, 16384)` |
+| `Cryptography/X25519.cs:32` | X25519 private key, from `X25519.GenerateKeyPair` |
 | `Cryptography/MessageFranking.cs:41` | franking key |
 | `Cryptography/BackupContainer.cs:105` | backup salt |
 | `Cryptography/BackupContainer.cs:106` | backup nonce prefix |
@@ -246,14 +248,15 @@ stream id. Within one stream, one key and one track, no nonce can repeat.
 The remaining risk is the 32 bit stream id. `MediaCipher.NewStreamId` draws 4 random bytes, and a sender creates a new
 cipher (and therefore a new stream id) on every connection and every epoch change, all under the same per sender key
 derived from the epoch voice channel key and the sender user id. If a sender creates `n` streams under one key, the
-probability that two stream ids collide is `n (n - 1) / 2 / 2^32`, by the birthday bound:
+probability that two stream ids collide is the birthday probability `1 - exp(-n (n - 1) / 2^33)`, which is at most
+the union bound `n (n - 1) / 2 / 2^32`:
 
 | Streams by one sender under one key | Collision probability |
 | --- | --- |
 | 100 | 1.2e-6 |
 | 1000 | 1.2e-4 |
 | 10000 | 1.2e-2 |
-| 65536 | 5.0e-1 |
+| 65536 | 3.9e-1 |
 
 Two colliding stream ids under the same sender key would reuse a `(streamId, sequence)` nonce pair and break GCM
 confidentiality and integrity for the affected packets. The risk is real but bounded by how often one sender
@@ -301,14 +304,18 @@ Two exceptions were found and are recorded in section 12.
 
 - Finding F-1: on the signature failure path of `MessageEnvelope.Decrypt` the decrypted content copy is not zeroed.
   `MessageEnvelope.cs:849` allocates `byte[] content = wrapper.AsSpan(wrapperOffset, contentLength).ToArray();`, the
-  `finally` at `MessageEnvelope.cs:871` to `MessageEnvelope.cs:877` zeroes `ikm`, `wrapKey`, `contentKey` and
-  `wrapper`, but not `content`, and `MessageEnvelope.cs:860` throws `EnvelopeError.SignatureInvalid` before the array
-  is handed to the caller. The array is left on the heap unzeroed.
+  `finally` at `MessageEnvelope.cs:870` to `MessageEnvelope.cs:876` zeroes `ikm`, `wrapKey`, `contentKey` and
+  `wrapper` at `MessageEnvelope.cs:872` to `MessageEnvelope.cs:875`, but not `content`, and `MessageEnvelope.cs:860`
+  throws `EnvelopeError.SignatureInvalid` before the array is handed to the caller. The array is left on the heap
+  unzeroed.
 - Finding F-2: the password overloads take the password as a `string`, so the password copy inside that string cannot
   be zeroed by the library. The library itself never converts secret bytes to a string, and it encodes the password
   into a pinned array that it does zero, but the caller supplied string remains in the heap for the life of the
-  reference. Affected: `Pbkdf2.cs:32`, `Pbkdf2.cs:47`, `BlobCrypto.cs:176`, `BlobCrypto.cs:252`,
-  `BackupContainer.cs:168`.
+  reference. Affected: `Pbkdf2.cs:32`, `Pbkdf2.cs:47`, `Pbkdf2.cs:89`, `BlobCrypto.cs:176`, `BlobCrypto.cs:209`,
+  `BlobCrypto.cs:252`, `BackupContainer.cs:81`, `BackupContainer.cs:168`, `BackupContainer.cs:208`.
+
+Both are filed as issues: F-1 is AnointedAutomation/AnointedAutomation#823 and F-2 is
+AnointedAutomation/AnointedAutomation#824, each labelled `security` plus `severity:low`.
 
 Because F-1 is a real exception to "every array that holds a secret is pinned and zeroed", this section does not pass.
 
@@ -530,18 +537,22 @@ Result: pass
 
 | Number | Severity | File and line | Description | Issue |
 | --- | --- | --- | --- | --- |
-| F-1 | low | `dotnet/AnointedAutomation.Cryptography/MessageEnvelope.cs:849` (throw at `:860`, `finally` at `:871`) | The decrypted content copy is not zeroed when the sender signature fails. `content` is allocated before `Ed25519.VerifyStrict` runs and the `finally` block clears `ikm`, `wrapKey`, `contentKey` and `wrapper` but not `content`, so a plaintext copy is left on the heap when `EnvelopeError.SignatureInvalid` is thrown. The content is attacker supplied on that path, because the attacker constructed the envelope, so the impact is low; the fix is to allocate the copy after the signature verifies or to zero it in the `finally`. | not filed, see the note below |
-| F-2 | low | `dotnet/AnointedAutomation.Cryptography/Pbkdf2.cs:32`, `:47`, `BlobCrypto.cs:176`, `:252`, `BackupContainer.cs:168` | The password based APIs take the password as a `string`, so that copy cannot be zeroed. The library encodes the password into a pinned array and zeroes that array, and it never converts key material or plaintext back into a string, but the caller supplied `string` stays on the heap. A `ReadOnlySpan<byte>` password overload would let a caller keep the password in a pinned buffer. | not filed, see the note below |
+| F-1 | low | `dotnet/AnointedAutomation.Cryptography/MessageEnvelope.cs:849` (throw at `:860`, `finally` at `:870` to `:876`) | The decrypted content copy is not zeroed when the sender signature fails. `content` is allocated before `Ed25519.VerifyStrict` runs and the `finally` block clears `ikm`, `wrapKey`, `contentKey` and `wrapper` but not `content`, so a plaintext copy is left on the heap when `EnvelopeError.SignatureInvalid` is thrown. The content is attacker supplied on that path, because the attacker constructed the envelope, so the impact is low; the fix is to allocate the copy after the signature verifies or to zero it in the `finally`. | [#823](https://github.com/AnointedAutomation/AnointedAutomation/issues/823) |
+| F-2 | low | `dotnet/AnointedAutomation.Cryptography/Pbkdf2.cs:32`, `:47`, `:89`, `BlobCrypto.cs:176`, `:209`, `:252`, `BackupContainer.cs:81`, `:168`, `:208` | The password based APIs take the password as a `string`, so that copy cannot be zeroed. The library encodes the password into a pinned array and zeroes that array, and it never converts key material or plaintext back into a string, but the caller supplied `string` stays on the heap. A `ReadOnlySpan<byte>` password overload would let a caller keep the password in a pinned buffer. | [#824](https://github.com/AnointedAutomation/AnointedAutomation/issues/824) |
 
-Issue filing note: this review pass had no write access to the GitHub tracker, so F-1 and F-2 are described here in
-full but are not yet filed. Each must be filed with the `security` label plus its severity label (`low`), and this
-table updated with the issue link, before the release decision can change. The issue body for F-1 must include a test
-that proves it, written in the same style as the tests from AnointedAutomation/AnointedAutomation#737: arrange, act,
-assert, a method name of the form `MethodName_Scenario_ExpectedResult`, and a `/// <summary>` on every test.
+Filing record: both findings are filed on the tracker with the `security` label plus their severity label
+`severity:low`. F-1 is [AnointedAutomation/AnointedAutomation#823](https://github.com/AnointedAutomation/AnointedAutomation/issues/823)
+and F-2 is [AnointedAutomation/AnointedAutomation#824](https://github.com/AnointedAutomation/AnointedAutomation/issues/824).
+Each issue body records the file and line, the impact, the fix and the test that proves it, written in the same style
+as the tests from AnointedAutomation/AnointedAutomation#737: arrange, act, assert, a method name of the form
+`MethodName_Scenario_ExpectedResult`, and a `/// <summary>` on every test. The reviewer does not fix code, so both
+issues stay open for a Software Engineer, and section 6 keeps its `fail` until F-1 is fixed.
 
 No `critical` or `high` finding was found in the internal review. There is no finding at all that affects the
 cryptographic primitives, the key schedule, the constant time properties, the nonce construction or the relay's
 ability to decrypt.
+
+Result: pass
 
 ## 13. Outside audit
 
@@ -558,6 +569,8 @@ not available at the time of this review. When the report exists this section re
 
 This section is written even though the report is late. The release decision in section 14 waits for it.
 
+Result: not checked (outside audit pending)
+
 ## 14. Release decision
 
 Decision: not approved
@@ -566,10 +579,11 @@ Date: 2026-12-09. Reviewer role: security-auditor.
 
 Reasons, in the order they must be cleared:
 
-1. Section 6 has a failing result (F-1, the plaintext copy left unzeroed on the signature failure path). It is low
-   severity and does not by itself block a release, but the section's result line must be reconciled: either the code
-   is fixed in the F-1 issue, or the section is amended with a written justification. F-1 and F-2 must also be filed
-   as `security` issues and linked from section 12.
+1. Section 6 reads `fail` (F-1, the plaintext copy left unzeroed on the signature failure path). F-1 and F-2 are
+   filed as `security` plus `severity:low` issues and linked from section 12, which satisfies acceptance criterion 2,
+   and acceptance criterion 3 allows an open `low` finding when it is linked. Section 6 turns `pass` when F-1 is
+   fixed in AnointedAutomation/AnointedAutomation#823, which the reviewer does not do (fixes belong to a Software
+   Engineer).
 2. Section 13 says `Outside audit: pending`. The owner decision of 2026-12-08 makes an outside audit report a
    condition of approval, with no open `critical` or `high` finding. No report exists yet.
 3. `dotnet/AnointedAutomation.Chat.Mongo/` and `AnointedAutomation.Chat.Mongo.Tests` do not exist in this repository at
@@ -579,3 +593,5 @@ Reasons, in the order they must be cleared:
 Everything else in this review passes: the primitives match the RFC, NIST and Wycheproof corpora; the timing sweep is
 clean ten times over; a 20 million call fuzz sweep found no crash, no hang and no out of memory; no third party
 cryptography dependency or copied source was found; and the relay provably cannot decrypt.
+
+Result: not checked (the decision above is `not approved`; approval waits for the F-1 fix and the outside audit)
