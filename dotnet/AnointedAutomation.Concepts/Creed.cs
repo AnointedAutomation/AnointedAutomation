@@ -178,6 +178,28 @@ namespace AnointedAutomation.Concepts
                     }
 
                     writer.WriteEndArray();
+
+                    writer.WriteStartArray("virtueCatalog");
+                    foreach (VirtueEntry virtue in VirtueCatalog.All)
+                    {
+                        writer.WriteStartObject();
+                        writer.WriteNumber("id", (uint)virtue.Id);
+                        writer.WriteString("name", virtue.Name);
+                        writer.WriteString("category", virtue.Category.ToString());
+                        writer.WriteString("greek", virtue.GreekTerm);
+                        writer.WriteString("hebrew", virtue.HebrewTerm);
+                        writer.WriteString("note", virtue.Note);
+                        writer.WriteStartArray("scripture");
+                        foreach (ScriptureReference reference in virtue.References)
+                        {
+                            writer.WriteStringValue(reference.ToString());
+                        }
+
+                        writer.WriteEndArray();
+                        writer.WriteEndObject();
+                    }
+
+                    writer.WriteEndArray();
                     WriteNames(writer, "decisionRules", DecisionRules);
                     writer.WriteEndObject();
                 }
@@ -252,6 +274,21 @@ namespace AnointedAutomation.Concepts
                 md.Append(" | ").Append(concept.Restoration.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 md.Append(" | ").Append(string.Join(", ", FacetNames(concept, true)));
                 md.Append(" | ").Append(string.Join(", ", FacetNames(concept, false)));
+                md.Append(" |\n");
+            }
+
+            md.Append("\n## Virtues\n\n");
+            md.Append("| Id | Name | Category | Scripture | Greek | Hebrew | Note |\n");
+            md.Append("|---|---|---|---|---|---|---|\n");
+            foreach (VirtueEntry virtue in VirtueCatalog.All)
+            {
+                md.Append("| ").Append((uint)virtue.Id);
+                md.Append(" | ").Append(virtue.Name);
+                md.Append(" | ").Append(virtue.Category.ToString());
+                md.Append(" | ").Append(string.Join(", ", virtue.References));
+                md.Append(" | ").Append(virtue.GreekTerm);
+                md.Append(" | ").Append(virtue.HebrewTerm);
+                md.Append(" | ").Append(virtue.Note);
                 md.Append(" |\n");
             }
 

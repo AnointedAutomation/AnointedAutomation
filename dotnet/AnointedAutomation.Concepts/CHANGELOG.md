@@ -1,5 +1,16 @@
 # Changelog: AnointedAutomation.Concepts
 
+## 4.1.0 (additive)
+
+Adds the virtue catalog, the mirror of the sin catalog. Nothing existing was removed or changed in behavior.
+
+- New `VirtueCatalog` (source folder `Reality/Morals/Virtues/`): 59 Scripture-referenced virtues, each with a stable `VirtueId`, a `VirtueCategory`, a short label, at least one validated `ScriptureReference`, and an optional note.
+- The nine fruits of the Spirit come first, in the order of Galatians 5:22-23, with Greek and Hebrew terms. Typed references stay within the 66-book `BibleBook` canon; Orthodox and deuterocanonical parallels are recorded in `VirtueEntry.Note`.
+- `VirtueCatalog.Concept(VirtueId)` returns the engine's shared `MoralConcept` for the id. `VirtueId.Love` throws `InvalidOperationException` because love is the `Love` triad; use `Love.Agape()`.
+- New `VirtueEntry`, `VirtueId` and `VirtueCategory`. Like `SinId` and `SinCategory`, neither enum has an Unknown or 0 member; use the nullable form for absence.
+- `SinEntry.OpposingVirtues` returns the virtues that oppose a sin: a per-id set when one is named, otherwise the defaults for its category, empty for the omitted placeholder.
+- `Creed.ToJson()` gains a deterministic `virtueCatalog` array; `Creed.ToPrompt()` gains a `## Virtues` table.
+
 ## 4.0.0 (breaking)
 
 Compiled with nullable reference types enabled (nullable was disabled before). The public API is now annotated, so consumers with nullable enabled can see new warnings, and `TreatWarningsAsErrors` makes them errors.
