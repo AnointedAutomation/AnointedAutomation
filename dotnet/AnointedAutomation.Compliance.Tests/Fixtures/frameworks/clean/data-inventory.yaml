@@ -1,7 +1,9 @@
 personalData:
   - field: patient.email
+    classification: confidential
     purpose: appointment reminders and account sign-in
     retention: 24 months after the last visit
   - field: patient.phoneNumber
+    classification: confidential
     purpose: appointment reminders
     retention: 24 months after the last visit

@@ -58,6 +58,7 @@ Namespace: `AnointedAutomation.Compliance`
 | `GdprAuditor` | `Audit(CollectorContext, toolVersion)` and `BreachNotificationDeadlineHours` (72) |
 | `FrameworkControlDefinition` / `Soc2ControlCatalog` / `Iso27001ControlCatalog` / `HipaaControlCatalog` | The SOC 2, ISO/IEC 27001 and HIPAA control catalogs: id, title, requirement, remediation and whether the control always needs human evidence |
 | `Soc2Auditor` / `Iso27001Auditor` / `HipaaAuditor` | `Audit(CollectorContext, toolVersion)`, reusing the shared evidence collectors |
+| `StatementOfApplicabilityEntry` / `StatementOfApplicabilityDraft` | One Annex A entry per control, and `FromRun(ComplianceRun)`, `ToMarkdown()` and `Validate()` for the ISO/IEC 27001 Statement of Applicability draft |
 
 `ControlResult.Validate()` rejects an undefined or unknown status, a control with no id, a null findings, evidence or human evidence checklist (or a null entry in one), a finding or evidence item that does not validate, a pass that carries findings or a human evidence checklist, and `NeedsHumanEvidence` without a checklist. `Finding.Validate()` rejects a finding with no rule id, an undefined or unknown severity, or a negative line, and `EvidenceItem.Validate()` rejects evidence with a negative line. `ComplianceRun.Validate()` rejects an undefined or unknown framework, a null control list or control entry, a run that finishes before it starts, and any control that does not validate; both `Serialize` and `Deserialize` call it. `Disclaimer` has no setter, so it always returns `DisclaimerText` and JSON cannot blank it.
 
@@ -89,6 +90,25 @@ disclosures) report `NeedsHumanEvidence` with a checklist, never `Pass`. A check
 reports `NeedsHumanEvidence`, because managed backups live outside the repository. These are readiness audits, not
 certifications; certification needs an accredited auditor or certification body.
 
+### ISO/IEC 27001 coverage and the Statement of Applicability
+
+`Iso27001ControlCatalog` maps ISO/IEC 27001:2022: the ISMS clauses 4.3, 6.1.2, 6.1.3 and 9.3; the A.5 organisational
+controls (asset inventory, classification, access, authentication, supplier security, incidents and privacy); the A.6
+people and A.7 physical controls, which stay `NeedsHumanEvidence`; and the A.8 technological controls: privileged access
+(8.2), secure authentication (8.5), dependency vulnerabilities (8.8), configuration management (8.9), information
+deletion (8.10), data leakage prevention (8.12), backup (8.13), logging (8.15), monitoring (8.16), cryptography (8.24),
+secure development (8.25), security requirements (8.26), secure architecture (8.27), secure coding (8.28), security
+testing (8.29) and change management (8.32). The new checks fail on a plaintext credential comparison, an insecure
+configuration default, an unguarded administrative route, a log call that carries a secret, a string-built query and a
+missing security scanner, and they skip test harnesses so a fixture can never fail the product.
+
+`StatementOfApplicabilityDraft.FromRun(run)` turns a finished ISO/IEC 27001 run into one `StatementOfApplicabilityEntry`
+per control: the Annex A reference, whether the control applies, the status, the justification and the evidence. A control
+the run reported `NotApplicable` becomes an exclusion a person must justify, and `ToMarkdown()` renders the draft as a
+review table. The draft is not the approved statement: a person must confirm every justification, justify every
+exclusion, add the documents code cannot see and record who approved it. The CLI writes it with `--soa <file>`, which
+needs `--framework iso27001`.
+
 ### CLI and pull request gate
 
 The CLI in `dotnet/AnointedAutomation.Compliance.Cli` runs the same auditors:
@@ -99,7 +119,8 @@ dotnet run --project dotnet/AnointedAutomation.Compliance.Cli --configuration Re
 ```
 
 `--baseline <file>` with `--fail-on new` fails only when a control fails that did not fail in the baseline, and
-`--update-baseline` records the current failures. `.github/workflows/compliance-audit.yml` runs the four frameworks on
+`--update-baseline` records the current failures. `--soa <file>` writes the ISO/IEC 27001 Statement of Applicability
+draft and needs `--framework iso27001`. `.github/workflows/compliance-audit.yml` runs the four frameworks on
 pull requests against `.github/compliance-baselines/`, so a new `Fail` blocks the change while existing debt does not.
 The skills that document the controls and conventions are in
 [`skills/compliance/`](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/skills/compliance).

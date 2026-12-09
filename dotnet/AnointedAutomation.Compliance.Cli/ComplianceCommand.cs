@@ -53,6 +53,11 @@ namespace AnointedAutomation.Compliance.Cli
         public string? SarifPath { get; private set; }
 
         /// <summary>
+        /// Where to write the Statement of Applicability draft, or null. Only an ISO/IEC 27001 run has one.
+        /// </summary>
+        public string? SoaPath { get; private set; }
+
+        /// <summary>
         /// The baseline to compare against, or null.
         /// </summary>
         public string? BaselinePath { get; private set; }
@@ -134,6 +139,9 @@ namespace AnointedAutomation.Compliance.Cli
                     case "--sarif":
                         parsed.SarifPath = value;
                         break;
+                    case "--soa":
+                        parsed.SoaPath = value;
+                        break;
                     case "--baseline":
                         parsed.BaselinePath = value;
                         break;
@@ -167,6 +175,12 @@ namespace AnointedAutomation.Compliance.Cli
             if (parsed.UpdateBaseline && parsed.BaselinePath == null)
             {
                 error = "--update-baseline needs --baseline, so the file to write is known.";
+                return false;
+            }
+
+            if (parsed.SoaPath != null && parsed.Framework != ComplianceFramework.Iso27001)
+            {
+                error = "--soa needs --framework iso27001, because a Statement of Applicability is an ISO/IEC 27001 document.";
                 return false;
             }
 
