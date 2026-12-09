@@ -201,7 +201,7 @@ namespace AnointedAutomation.Compliance.Tests
             List<IComplianceCollector> collectors = new List<IComplianceCollector> { new LicenseFilePresenceCollector() };
 
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-                () => CollectorRunner.Run(ComplianceFramework.Soc2, null!, context, collectors));
+                () => CollectorRunner.Run(ComplianceFramework.Soc2, NullArgument.Of<string>(), context, collectors));
 
             Assert.Equal("toolVersion", exception.ParamName);
         }
@@ -217,7 +217,7 @@ namespace AnointedAutomation.Compliance.Tests
             List<IComplianceCollector> collectors = new List<IComplianceCollector> { new LicenseFilePresenceCollector() };
 
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-                () => CollectorRunner.Run(ComplianceFramework.Soc2, "1.0.0", null!, collectors));
+                () => CollectorRunner.Run(ComplianceFramework.Soc2, "1.0.0", NullArgument.Of<CollectorContext>(), collectors));
 
             Assert.Equal("context", exception.ParamName);
         }
@@ -233,7 +233,7 @@ namespace AnointedAutomation.Compliance.Tests
             CollectorContext context = new CollectorContext(Root);
 
             ArgumentNullException exception = Assert.Throws<ArgumentNullException>(
-                () => CollectorRunner.Run(ComplianceFramework.Soc2, "1.0.0", context, null!));
+                () => CollectorRunner.Run(ComplianceFramework.Soc2, "1.0.0", context, NullArgument.Of<IReadOnlyList<IComplianceCollector>>()));
 
             Assert.Equal("collectors", exception.ParamName);
         }
@@ -272,7 +272,7 @@ namespace AnointedAutomation.Compliance.Tests
             List<IComplianceCollector> collectors = new List<IComplianceCollector>
             {
                 new LicenseFilePresenceCollector(),
-                new StubCollector(controlId!, new ControlResult { ControlId = "AA-TEST-STUB", status = ControlStatus.Pass })
+                new StubCollector(NullArgument.Text(controlId), new ControlResult { ControlId = "AA-TEST-STUB", status = ControlStatus.Pass })
             };
 
             ArgumentException exception = Assert.Throws<ArgumentException>(
@@ -317,7 +317,7 @@ namespace AnointedAutomation.Compliance.Tests
             CollectorContext context = new CollectorContext(Root);
             List<IComplianceCollector> collectors = new List<IComplianceCollector>
             {
-                new StubCollector("AA-TEST-NULL", null!)
+                new StubCollector("AA-TEST-NULL", NullArgument.Of<ControlResult>())
             };
 
             ComplianceRun run = CollectorRunner.Run(ComplianceFramework.Soc2, "1.0.0", context, collectors);

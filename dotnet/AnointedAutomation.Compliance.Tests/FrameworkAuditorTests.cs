@@ -239,7 +239,7 @@ namespace AnointedAutomation.Compliance.Tests
                 Assert.Equal("context", Assert.Throws<ArgumentNullException>(
                     () => AuditNullContext(framework, "1.0.0")).ParamName);
                 Assert.Equal("toolVersion", Assert.Throws<ArgumentNullException>(
-                    () => Audit(framework, context, null!)).ParamName);
+                    () => Audit(framework, context, NullArgument.Of<string>())).ParamName);
                 Assert.Equal("toolVersion", Assert.Throws<ArgumentOutOfRangeException>(
                     () => Audit(framework, context, "  ")).ParamName);
             }
@@ -253,7 +253,7 @@ namespace AnointedAutomation.Compliance.Tests
         /// <returns>The run, which is never produced.</returns>
         private static ComplianceRun AuditNullContext(string framework, string toolVersion)
         {
-            return Audit(framework, null!, toolVersion);
+            return Audit(framework, NullArgument.Of<CollectorContext>(), toolVersion);
         }
 
         /// <summary>

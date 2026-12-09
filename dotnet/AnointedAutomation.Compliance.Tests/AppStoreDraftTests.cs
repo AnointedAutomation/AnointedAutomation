@@ -86,7 +86,7 @@ namespace AnointedAutomation.Compliance.Tests
         public void ReadinessValidate_NullDraftItem_Throws()
         {
             AppStoreReadiness readiness = Audit("apple-clean");
-            readiness.ApplePrivacyLabel.DataCollected.Add(null!);
+            readiness.ApplePrivacyLabel.DataCollected.Add(NullArgument.Of<DataCategoryDraft>());
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
 
@@ -121,7 +121,7 @@ namespace AnointedAutomation.Compliance.Tests
         public void ReadinessValidate_MissingGoogleDraft_Throws()
         {
             AppStoreReadiness readiness = Audit("android-clean");
-            readiness.GoogleDataSafety = null!;
+            readiness.GoogleDataSafety = NullArgument.Of<GoogleDataSafetyDraft>();
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => readiness.Validate());
 

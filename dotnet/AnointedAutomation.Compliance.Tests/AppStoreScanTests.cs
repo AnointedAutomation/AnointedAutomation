@@ -103,12 +103,13 @@ namespace AnointedAutomation.Compliance.Tests
                 + "</dict></plist>";
 
             PlistDocument document = PlistDocument.Load("Info.plist", plist);
-            PlistDocument ats = document.GetDictionary("NSAppTransportSecurity")!;
+            PlistDocument ats = Assert.IsType<PlistDocument>(document.GetDictionary("NSAppTransportSecurity"));
+            PlistDocument exceptionDomains = Assert.IsType<PlistDocument>(ats.GetDictionary("NSExceptionDomains"));
 
             Assert.True(document.GetBoolean("NSPrivacyTracking"));
             Assert.Equal(new[] { "ads.example.com" }, document.GetStringArray("NSPrivacyTrackingDomains"));
             Assert.False(ats.GetBoolean("NSAllowsArbitraryLoads"));
-            Assert.Contains("api.example.com", ats.GetDictionary("NSExceptionDomains")!.Keys);
+            Assert.Contains("api.example.com", exceptionDomains.Keys);
         }
 
         /// <summary>

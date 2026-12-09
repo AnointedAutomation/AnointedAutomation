@@ -127,7 +127,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Serialize_NullRun_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => ComplianceJson.Serialize(null!));
+            Assert.Throws<ArgumentNullException>(() => ComplianceJson.Serialize(NullArgument.Of<ComplianceRun>()));
         }
 
         /// <summary>
@@ -138,7 +138,7 @@ namespace AnointedAutomation.Compliance.Tests
         [Fact]
         public void Deserialize_NullJson_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => ComplianceJson.Deserialize(null!));
+            Assert.Throws<ArgumentNullException>(() => ComplianceJson.Deserialize(NullArgument.Of<string>()));
         }
 
         /// <summary>

@@ -95,7 +95,7 @@ namespace AnointedAutomation.Compliance.Cli
             for (int i = 1; i < args.Length; i++)
             {
                 string argument = args[i];
-                if (argument == "--update-baseline")
+                if (string.Equals(argument, "--update-baseline", StringComparison.Ordinal))
                 {
                     parsed.UpdateBaseline = true;
                     continue;

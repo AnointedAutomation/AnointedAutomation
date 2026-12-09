@@ -210,6 +210,80 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// JSON keys and prefixed names are credentials too: a quoted key, an upper-case prefix and a camel-case prefix all
+        /// fail, so the word boundary no longer hides <c>"Password": "..."</c>, <c>DB_PASSWORD = "..."</c> or
+        /// <c>stripeApiKey = "..."</c>.
+        /// </summary>
+        [Theory]
+        [InlineData("config/appsettings.json", "{ \"Password\": \"hunter2-real-secret\" }")]
+        [InlineData("config/app.env", "DB_PASSWORD = \"hunter2-real-secret\"")]
+        [InlineData("src/Payments.cs.txt", "private string stripeApiKey = \"sk_live_realvalue123\";")]
+        public void CredentialCollector_FlagsQuotedAndPrefixedNames(string path, string text)
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(path, text + "\n");
+
+            ControlResult result = CollectResult(new SharedCredentialCollector(Scan(root), TestDefinition()));
+
+            Assert.Equal(ControlStatus.Fail, result.status);
+            Assert.Single(result.Findings);
+            Assert.DoesNotContain("hunter2", result.Findings[0].Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// A real secret that merely contains a placeholder word or a symbol is still reported, because a placeholder is
+        /// matched as the whole value, not as a substring.
+        /// </summary>
+        [Theory]
+        [InlineData("p4$sw0rd-Real-Value")]
+        [InlineData("sk_live_sample4Real9Key")]
+        [InlineData("nonexistent-but-real-Secret1")]
+        [InlineData("a{b}c-real-secret-value")]
+        public void CredentialCollector_SecretContainingAPlaceholderWord_StillFails(string value)
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("config/app.json", "{ \"password\": \"" + value + "\" }\n");
+
+            Assert.Equal(ControlStatus.Fail, Collect(new SharedCredentialCollector(Scan(root), TestDefinition())));
+        }
+
+        /// <summary>
+        /// Whole-value placeholders and environment references are not secrets.
+        /// </summary>
+        [Theory]
+        [InlineData("${DB_PASSWORD}")]
+        [InlineData("$DB_PASSWORD")]
+        [InlineData("{{ vault.password }}")]
+        [InlineData("<your password here>")]
+        [InlineData("changeme")]
+        [InlineData("your-api-key-here")]
+        [InlineData("xxxxxxxxxxxx")]
+        [InlineData("process.env.DB_PASSWORD")]
+        public void CredentialCollector_WholeValuePlaceholder_Passes(string value)
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("config/app.json", "{ \"password\": \"" + value + "\" }\n");
+
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedCredentialCollector(Scan(root), TestDefinition())));
+        }
+
+        /// <summary>
+        /// A checkout with more files than the scan reads fails the run instead of auditing a partial read.
+        /// </summary>
+        [Fact]
+        public void Scan_MoreFilesThanTheLimit_Throws()
+        {
+            using TempRoot root = new TempRoot();
+            for (int i = 0; i < 4001; i++)
+            {
+                root.Write("src/f" + i + ".txt", "x");
+            }
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => Scan(root));
+            Assert.Contains("partial evidence", exception.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Builds a scan over a throwaway root.
         /// </summary>
         /// <param name="root">The root to scan.</param>
@@ -281,7 +355,8 @@ namespace AnointedAutomation.Compliance.Tests
             public void Write(string relativePath, string text)
             {
                 string path = System.IO.Path.Combine(Path, relativePath);
-                Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path)!);
+                string directory = Assert.IsType<string>(System.IO.Path.GetDirectoryName(path));
+                Directory.CreateDirectory(directory);
                 File.WriteAllText(path, text);
             }
 

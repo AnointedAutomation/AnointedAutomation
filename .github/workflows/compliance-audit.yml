@@ -33,7 +33,29 @@ jobs:
         run: dotnet restore dotnet/AnointedAutomation.Compliance.Cli/AnointedAutomation.Compliance.Cli.csproj
 
       # The baseline records the controls that already failed when it was taken. The gate fails only when this pull
-      # request adds a failure, so legacy debt does not block unrelated changes.
+      # request adds a failure, so legacy debt does not block unrelated changes. On a pull request the baseline is read
+      # from the BASE branch, never from the pull request's own checkout, so a pull request cannot add its new failures
+      # to the baseline and pass. Only when the base branch has no baseline yet (the pull request that introduces the
+      # audit) is the pull request's own file used, with a visible warning for the reviewer.
+      - name: Select the baseline
+        env:
+          BASELINE_FILE: .github/compliance-baselines/${{ matrix.framework }}.json
+          BASE_REF: ${{ github.base_ref }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          selected="$BASELINE_FILE"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            if git cat-file -e "FETCH_HEAD:$BASELINE_FILE" 2>/dev/null; then
+              selected="$RUNNER_TEMP/baseline-${{ matrix.framework }}.json"
+              git show "FETCH_HEAD:$BASELINE_FILE" > "$selected"
+            else
+              echo "::warning::The base branch '$BASE_REF' has no $BASELINE_FILE; this pull request introduces it, so a reviewer must read the baseline."
+            fi
+          fi
+          echo "BASELINE_PATH=$selected" >> "$GITHUB_ENV"
+
       - name: Audit
         run: >
           dotnet run
@@ -44,7 +66,7 @@ jobs:
           --path .
           --json artifacts/compliance-${{ matrix.framework }}.json
           --sarif artifacts/compliance-${{ matrix.framework }}.sarif
-          --baseline .github/compliance-baselines/${{ matrix.framework }}.json
+          --baseline "$BASELINE_PATH"
           --fail-on new
 
       - name: Upload the reports
@@ -56,7 +78,8 @@ jobs:
           if-no-files-found: ignore
 
       - name: Upload the SARIF log
-        if: always() && hashFiles('artifacts/**/*.sarif') != ''
+        # A fork or Dependabot pull request gets a read-only token, so the SARIF upload would fail there.
+        if: always() && hashFiles('artifacts/**/*.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: artifacts/compliance-${{ matrix.framework }}.sarif
