@@ -220,6 +220,16 @@ minimum/maximum/minLength, as schema JSON text). RetryAfterRecorder.cs (internal
 (AddOpenAILanguageModel(section), named HttpClient). Tests: AnointedAutomation.Concepts.OpenAI.Tests (RecordedHandler replays recorded HTTP responses, no
 network; ArchitectureTests check the dependency direction).
 
+### 4a-3. AnointedAutomation.Concepts.Gemini (optional adapter)
+Namespace `AnointedAutomation.Concepts.Gemini`; references Concepts and the Google Gen AI SDK (Concepts never references it).
+GeminiLanguageModel.cs (ILanguageModel over Client with SDK retries off; one structured-output call per
+question; own bounded backoff for 429/408/5xx/network/timeout; 401/403 to GeminiConfigurationException.cs;
+exhausted retries to GeminiTransientException.cs; other API errors logged and rethrown). GeminiLanguageModelOptions.cs
+(all settings required, Problems()/ThrowIfInvalid()). ReplySchemaFormat.cs (internal; core ReplySchema minus
+minimum/maximum/minLength, as schema JSON text). RetryAfterRecorder.cs (internal DelegatingHandler capturing Retry-After per call). GeminiServiceCollectionExtensions.cs
+(AddGeminiLanguageModel(section), named HttpClient). Tests: AnointedAutomation.Concepts.Gemini.Tests (RecordedHandler replays recorded HTTP responses, no
+network; ArchitectureTests check the dependency direction).
+
 ### 4b. AnointedAutomation.Mathematics (new package, references Concepts)
 Namespace `AnointedAutomation.Mathematics`. Curated catalogs that feed the epistemics engine with
 foundational and theological claims drawn from mathematics and physics. UniversalPropositions.cs

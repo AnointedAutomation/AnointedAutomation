@@ -189,6 +189,26 @@ using AnointedAutomation.Concepts.Anthropic;
 builder.Services.AddAnthropicLanguageModel(builder.Configuration.GetSection("Anthropic"));
 ```
 
+### AnointedAutomation.Concepts.Gemini 1.0.0
+
+Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Gemini through the official Google Gen AI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed GeminiTransientException and GeminiConfigurationException (401/403, missing config), and services.AddGeminiLanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
+
+- Depends on: NuGet Google.GenAI 2.4.0, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http; AnointedAutomation AnointedAutomation.Concepts
+- Namespaces: `AnointedAutomation.Concepts.Gemini`
+- Key types: `GeminiLanguageModel`, `GeminiLanguageModelOptions`, `GeminiServiceCollectionExtensions`, `GeminiTransientException`, `GeminiConfigurationException`
+- Notes: build a `HybridReasoner` from `CanonReasoner` + `LanguageReasoner(GeminiLanguageModel)` + an `InterpretationLedger`; only the owner may promote an AI interpretation (the injected `IPromotionPolicy`). Caching stays in the ledger, not the adapter.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Concepts.Gemini (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts.Gemini/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Concepts.Gemini
+```
+
+```csharp
+using AnointedAutomation.Concepts.Gemini;
+
+builder.Services.AddGeminiLanguageModel(builder.Configuration.GetSection("Gemini"));
+```
+
 ### AnointedAutomation.Concepts.OpenAI 1.0.0
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with OpenAI through the official OpenAI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed OpenAITransientException and OpenAIConfigurationException (401/403, missing config), and services.AddOpenAILanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
