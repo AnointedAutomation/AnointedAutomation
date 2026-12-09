@@ -61,7 +61,7 @@ stopping the audit.
 |---|---|
 | `SOC2-CC6-ACCESS-CONTROL` | Endpoints are authenticated and authorized |
 | `SOC2-CC6-MFA` | Authentication is paired with a multi-factor marker |
-| `SOC2-CC6-LEAST-PRIVILEGE` | Endpoints require a role, permission or policy, not just a signed-in user |
+| `SOC2-CC6-LEAST-PRIVILEGE` | Endpoints require a role, permission or policy, not just a signed-in user; not applicable for a library checkout that ships no deployment artifact |
 | `SOC2-CC6-SECRETS` | No credential is hardcoded in source or configuration |
 | `SOC2-CC6-ENCRYPTION-AT-REST` | A data store is encrypted at rest |
 | `SOC2-CC6-ENCRYPTION-IN-TRANSIT` | No plaintext endpoint is used and TLS is enforced |

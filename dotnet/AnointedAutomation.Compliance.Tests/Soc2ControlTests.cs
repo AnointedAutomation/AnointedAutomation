@@ -268,6 +268,25 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a promise handler which merely names a cancellation type is not the quiet case: the whole handler
+        /// body sits inside the catch parentheses, so a handler that mentions CancellationException and then drops a real
+        /// failure is still reported as Partial.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PartialsPromiseHandlerThatMentionsCancellation()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/app.js",
+                "fetch(url).catch(error => {\n  if (error instanceof CancellationException) {\n    stop();\n  } else {\n    render(error);\n  }\n});\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Assert.Equal("src/app.js", Assert.Single(control.Findings).FilePath);
+        }
+
+        /// <summary>
         /// Proves that a test harness is not product evidence: a test helper that catches an expected exception to assert
         /// its code does not fail the control, in a Kotlin test source tree and a C# test project alike, so a repository is
         /// judged on the code it ships.
@@ -374,6 +393,47 @@ namespace AnointedAutomation.Compliance.Tests
             ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
 
             Assert.Equal(ControlStatus.Pass, control.status);
+        }
+
+        /// <summary>
+        /// Proves that a checkout which publishes a package and ships no deployment artifact is a library: it registers the
+        /// endpoints that the consuming application mounts, so the role check belongs to that application and the control is
+        /// not applicable instead of failing a duty a library can never discharge.
+        /// </summary>
+        [Fact]
+        public void LeastPrivilege_NotApplicableForLibraryCheckout()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("package.json", "{ \"name\": \"example-sdk\" }\n");
+            root.Write(
+                "src/Api.cs.txt",
+                "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
+
+            Assert.Equal(ControlStatus.NotApplicable, control.status);
+            Assert.NotEmpty(control.Evidence);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a package manifest does not excuse a checkout that ships a deployment artifact: a service with an
+        /// unguarded endpoint still fails, so the library scope can never hide a missing role check in deployed code.
+        /// </summary>
+        [Fact]
+        public void LeastPrivilege_FailsLibraryThatShipsADeploymentArtifact()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("package.json", "{ \"name\": \"example-service\" }\n");
+            root.Write("Dockerfile", "FROM mcr.microsoft.com/dotnet/aspnet:10.0\n");
+            root.Write(
+                "src/Api.cs.txt",
+                "public class Api\n{\n    [HttpGet(\"/orders\")]\n    public string Get()\n    {\n        return \"ok\";\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC6-LEAST-PRIVILEGE");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Assert.Equal("src/Api.cs.txt", Assert.Single(control.Findings).FilePath);
         }
 
         /// <summary>

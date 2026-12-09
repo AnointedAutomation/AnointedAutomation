@@ -36,7 +36,7 @@ controls:
   - id: SOC2-CC6-LEAST-PRIVILEGE
     title: Access is limited to the roles and permissions each person needs
     requirement: TSC CC6.3 role-based access and least privilege
-    check: Find an endpoint and require a role, permission or policy guard (an authorization attribute or route guard such as Authorize(Roles or hasRole); not applicable without endpoints.
+    check: Find an endpoint and require a role, permission or policy guard (an authorization attribute or route guard such as Authorize(Roles or hasRole); not applicable without endpoints, or on a library checkout that publishes packages and ships no deployment artifact.
     remediation: Guard every endpoint with a role, permission or policy check instead of authentication alone.
     human-evidence: false
 

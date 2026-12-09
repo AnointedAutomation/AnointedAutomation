@@ -194,7 +194,8 @@ namespace AnointedAutomation.Compliance
 
     /// <summary>
     /// Passes when endpoints are guarded by a role, permission or policy check, fails when they are only authenticated
-    /// and does not apply when the checkout exposes no endpoint.
+    /// and does not apply when the checkout exposes no endpoint or is a library that ships no deployment artifact, whose
+    /// consuming application owns the guards.
     /// </summary>
     internal sealed class Soc2LeastPrivilegeCollector : Soc2Collector
     {
@@ -245,6 +246,20 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
+            // A library ships route registrations that the consuming application mounts, so the deployed application is
+            // what decides who may call them: least privilege belongs to the checkout that runs the endpoints, not to the
+            // package that offers them. A checkout with a deployment artifact is still held to it.
+            if (LibraryScope.IsLibrary(Scan.Context, Scan.Files))
+            {
+                NotApplicable(
+                    result,
+                    "This checkout ships packages and declares no hosted service, so it is a library: the endpoints it "
+                    + "registers are mounted and guarded by the application that consumes it, so the role check belongs to "
+                    + "that application. Audit the deployed application's checkout, or add its deployment artifact here, to "
+                    + "have the endpoint guards checked.");
+                return;
+            }
+
             Fail(result, InFile(
                 endpoint.Path,
                 endpoint.LineOf(endpointToken),
@@ -289,6 +304,14 @@ namespace AnointedAutomation.Compliance
         /// The directory names that hold test harnesses rather than product source.
         /// </summary>
         private static readonly string[] TestDirectoryNames = { "test", "tests", "testdata", "__tests__", "spec", "specs" };
+
+        /// <summary>
+        /// Matches a typed catch clause: a C# or Java type with an optional variable (<c>Type name</c>) or a Kotlin name
+        /// and type (<c>name: Type</c>). A promise handler carries no declared type, so it never matches.
+        /// </summary>
+        private static readonly Regex TypedCatchClausePattern = new Regex(
+            @"^\s*(?:[A-Za-z_][\w.]*(?:<[^<>]*>)?(?:\s+[A-Za-z_]\w*)?|[A-Za-z_]\w*\s*:\s*[A-Za-z_][\w.]*\??)\s*$",
+            RegexOptions.CultureInvariant);
 
         /// <summary>
         /// Creates the collector.
@@ -460,13 +483,15 @@ namespace AnointedAutomation.Compliance
 
         /// <summary>
         /// Tells whether a catch clause only takes shutdown cancellation, the documented quiet case, which is neither a
-        /// failure to record nor evidence that the codebase logs what it catches.
+        /// failure to record nor evidence that the codebase logs what it catches. Only a typed clause is exempt: a promise
+        /// handler, <c>.catch(error =&gt; { ... })</c>, carries its whole body in the parentheses, so a cancellation type it
+        /// merely mentions inside the handler is not the caught type and must not excuse a swallowed failure.
         /// </summary>
         /// <param name="clause">The catch clause without its parentheses, or null.</param>
-        /// <returns>True when the clause names a cancellation type.</returns>
+        /// <returns>True when the clause declares a cancellation type.</returns>
         private static bool IsQuietCancellation(string? clause)
         {
-            if (clause == null)
+            if (clause == null || !TypedCatchClausePattern.IsMatch(clause))
             {
                 return false;
             }
@@ -687,7 +712,6 @@ namespace AnointedAutomation.Compliance
         {
             return char.IsLetterOrDigit(character) || character == '_';
         }
-
     }
 
     /// <summary>
