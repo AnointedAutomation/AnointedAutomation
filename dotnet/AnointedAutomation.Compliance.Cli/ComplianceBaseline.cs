@@ -34,10 +34,11 @@ namespace AnointedAutomation.Compliance.Cli
         public DateTimeOffset GeneratedAt { get; set; }
 
         /// <summary>
-        /// The ids of the controls that were failing when the baseline was taken.
+        /// The ids of the controls that were failing when the baseline was taken, or null when the file does not list
+        /// them. A baseline with no list is refused rather than read as an empty backlog.
         /// </summary>
         [JsonPropertyName("failingControls")]
-        public List<string> FailingControls { get; set; } = new List<string>();
+        public List<string>? FailingControls { get; set; }
 
         /// <summary>
         /// Loads a baseline from a file.
@@ -45,7 +46,9 @@ namespace AnointedAutomation.Compliance.Cli
         /// <param name="path">The path of the baseline file.</param>
         /// <returns>The baseline.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The file holds no baseline.</exception>
+        /// <exception cref="InvalidOperationException">
+        /// The file holds no baseline, or holds one without <see cref="FailingControls"/>.
+        /// </exception>
         public static ComplianceBaseline Load(string path)
         {
             if (path == null)
@@ -59,7 +62,11 @@ namespace AnointedAutomation.Compliance.Cli
                 throw new InvalidOperationException("Not a compliance baseline: " + path + ".");
             }
 
-            baseline.FailingControls ??= new List<string>();
+            if (baseline.FailingControls == null)
+            {
+                throw new InvalidOperationException("Baseline has no FailingControls: " + path);
+            }
+
             return baseline;
         }
 
@@ -86,7 +93,8 @@ namespace AnointedAutomation.Compliance.Cli
             {
                 Framework = run.framework.ToString().ToLowerInvariant(),
                 ToolVersion = run.ToolVersion,
-                GeneratedAt = DateTimeOffset.UtcNow
+                GeneratedAt = DateTimeOffset.UtcNow,
+                FailingControls = new List<string>()
             };
 
             foreach (ControlResult control in run.Controls)
@@ -113,11 +121,17 @@ namespace AnointedAutomation.Compliance.Cli
         /// <param name="run">The current run.</param>
         /// <returns>The new failing controls, in run order.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="run"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The baseline lists no controls.</exception>
         public List<ControlResult> NewFailures(ComplianceRun run)
         {
             if (run == null)
             {
                 throw new ArgumentNullException(nameof(run));
+            }
+
+            if (FailingControls == null)
+            {
+                throw new InvalidOperationException("Baseline has no FailingControls.");
             }
 
             HashSet<string> known = new HashSet<string>(FailingControls, StringComparer.Ordinal);

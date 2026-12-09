@@ -1,9 +1,11 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 using AnointedAutomation.Compliance.Cli;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Compliance.Tests
@@ -138,6 +140,74 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Equal(0, known);
             Assert.Equal(1, unknown);
+        }
+
+        /// <summary>
+        /// A baseline that lists no failing controls is refused instead of read as an empty backlog, for both a missing
+        /// member and an explicit null. Treating it as empty would turn a hand-written or truncated baseline into a gate
+        /// that reports every existing gap as new.
+        /// </summary>
+        [Fact]
+        public void Load_BaselineWithoutFailingControls_Throws()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string missing = Path.Combine(temp.Path, "missing.json");
+            File.WriteAllText(missing, "{\"framework\":\"soc2\"}");
+
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => ComplianceBaseline.Load(missing));
+
+            Assert.Contains(missing, exception.Message);
+            Assert.Contains("FailingControls", exception.Message);
+
+            string nullList = Path.Combine(temp.Path, "null.json");
+            File.WriteAllText(nullList, "{\"failingControls\":null}");
+            Assert.Throws<InvalidOperationException>(() => ComplianceBaseline.Load(nullList));
+        }
+
+        /// <summary>
+        /// The same baseline passed on the command line exits 2 and logs the full exception through LogMessage, with the
+        /// baseline path, so an operator can see what the run refused and where to look instead of only one line of text.
+        /// </summary>
+        [Fact]
+        public void Run_BaselineWithoutFailingControls_LogsTheFullExceptionAndExitsTwo()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string baseline = Path.Combine(temp.Path, "baseline.json");
+            File.WriteAllText(baseline, "{\"framework\":\"soc2\"}");
+            string prefix = "ComplianceCli.Run: the baseline '" + baseline + "' could not be read.";
+
+            List<LogMessage> errors = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Error && e.Log.Message != null
+                    && e.Log.Message.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    lock (errors)
+                    {
+                        errors.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            int exitCode;
+            try
+            {
+                exitCode = ComplianceCli.Run(
+                    new[] { "run", "--framework", "soc2", "--path", Fixture("clean"), "--baseline", baseline, "--fail-on", "new" },
+                    new StringWriter(),
+                    new StringWriter());
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.Equal(2, exitCode);
+            LogMessage logged = Assert.Single(errors);
+            Assert.NotNull(logged.Message);
+            Assert.Contains("InvalidOperationException", logged.Message, StringComparison.Ordinal);
+            Assert.Contains("Baseline has no FailingControls", logged.Message, StringComparison.Ordinal);
+            Assert.Equal(typeof(InvalidOperationException).FullName, logged.ExceptionType);
         }
 
         /// <summary>

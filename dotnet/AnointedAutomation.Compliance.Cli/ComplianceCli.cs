@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.Compliance;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Compliance.Cli
 {
@@ -71,7 +72,8 @@ namespace AnointedAutomation.Compliance.Cli
                 return UsageExitCode;
             }
 
-            ComplianceBaseline baseline = new ComplianceBaseline();
+            // With no baseline file nothing is known to have failed yet, so the run is compared against an empty list.
+            ComplianceBaseline baseline = new ComplianceBaseline { FailingControls = new List<string>() };
             if (command.BaselinePath != null && File.Exists(command.BaselinePath))
             {
                 try
@@ -80,6 +82,7 @@ namespace AnointedAutomation.Compliance.Cli
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Text.Json.JsonException || ex is InvalidOperationException)
                 {
+                    LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
                     error.WriteLine("The baseline could not be read: " + ex.Message);
                     return UsageExitCode;
                 }
@@ -92,6 +95,9 @@ namespace AnointedAutomation.Compliance.Cli
             }
             catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
             {
+                LogMessage.Error(
+                    "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
+                    ex);
                 error.WriteLine("The audit did not complete: " + ex.Message);
                 return UsageExitCode;
             }
