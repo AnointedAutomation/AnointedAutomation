@@ -53,7 +53,7 @@ namespace AnointedAutomation.Compliance.Cli
                 throw new ArgumentNullException(nameof(error));
             }
 
-            if (args.Length == 1 && (args[0] == "--help" || args[0] == "-h" || args[0] == "help"))
+            if (args.Length == 1 && (string.Equals(args[0], "--help", StringComparison.Ordinal) || string.Equals(args[0], "-h", StringComparison.Ordinal) || string.Equals(args[0], "help", StringComparison.Ordinal)))
             {
                 output.WriteLine(Usage());
                 return 0;
@@ -72,19 +72,37 @@ namespace AnointedAutomation.Compliance.Cli
                 return UsageExitCode;
             }
 
-            // With no baseline file nothing is known to have failed yet, so the run is compared against an empty list.
+            // The baseline is read only when it decides the exit code. A named file that is missing is a usage error, never an
+            // empty backlog, so a typo in the path cannot make every failing control look new or old.
             ComplianceBaseline baseline = new ComplianceBaseline { FailingControls = new List<string>() };
-            if (command.BaselinePath != null && File.Exists(command.BaselinePath))
+            if (command.BaselinePath != null && !command.UpdateBaseline)
             {
+                if (!File.Exists(command.BaselinePath))
+                {
+                    LogMessage.Warning("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' does not exist.");
+                    error.WriteLine("The baseline file does not exist: " + command.BaselinePath + ". Check the --baseline path, or create it with --update-baseline.");
+                    return UsageExitCode;
+                }
+
                 try
                 {
                     baseline = ComplianceBaseline.Load(command.BaselinePath);
                 }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is System.Text.Json.JsonException || ex is InvalidOperationException)
+                catch (IOException ex)
                 {
-                    LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
-                    error.WriteLine("The baseline could not be read: " + ex.Message);
-                    return UsageExitCode;
+                    return BaselineUnreadable(command, error, ex);
+                }
+                catch (UnauthorizedAccessException ex)
+                {
+                    return BaselineUnreadable(command, error, ex);
+                }
+                catch (System.Text.Json.JsonException ex)
+                {
+                    return BaselineUnreadable(command, error, ex);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return BaselineUnreadable(command, error, ex);
                 }
             }
 
@@ -93,28 +111,55 @@ namespace AnointedAutomation.Compliance.Cli
             {
                 run = Audit(command);
             }
-            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidOperationException || ex is ArgumentException)
+            catch (IOException ex)
             {
-                LogMessage.Error(
-                    "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
-                    ex);
-                error.WriteLine("The audit did not complete: " + ex.Message);
-                return UsageExitCode;
+                return AuditFailed(command, error, ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return AuditFailed(command, error, ex);
+            }
+            catch (ArgumentException ex)
+            {
+                return AuditFailed(command, error, ex);
             }
 
-            if (command.JsonPath != null)
+            try
             {
-                WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
-            }
+                if (command.JsonPath != null)
+                {
+                    WriteReport(command.JsonPath, ComplianceJson.Serialize(run));
+                }
 
-            if (command.SarifPath != null)
-            {
-                WriteReport(command.SarifPath, SarifExport.ToSarif(run));
-            }
+                if (command.SarifPath != null)
+                {
+                    WriteReport(command.SarifPath, SarifExport.ToSarif(run));
+                }
 
-            if (command.UpdateBaseline && command.BaselinePath != null)
+                if (command.UpdateBaseline && command.BaselinePath != null)
+                {
+                    baseline = ComplianceBaseline.Write(command.BaselinePath, run);
+                }
+            }
+            catch (IOException ex)
             {
-                baseline = ComplianceBaseline.Write(command.BaselinePath, run);
+                return WriteFailed(command, error, ex);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return WriteFailed(command, error, ex);
+            }
+            catch (ArgumentException ex)
+            {
+                return WriteFailed(command, error, ex);
+            }
+            catch (NotSupportedException ex)
+            {
+                return WriteFailed(command, error, ex);
             }
 
             List<ControlResult> failures = command.FailOn == FailOn.New
@@ -123,6 +168,41 @@ namespace AnointedAutomation.Compliance.Cli
 
             WriteSummary(output, run, failures, command.FailOn);
             return command.FailOn == FailOn.None || failures.Count == 0 ? 0 : FindingsExitCode;
+        }
+
+        /// <summary>
+        /// Logs and reports a baseline that could not be read, and returns the usage exit code.
+        /// </summary>
+        private static int BaselineUnreadable(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error("ComplianceCli.Run: the baseline '" + command.BaselinePath + "' could not be read.", ex);
+            error.WriteLine("The baseline could not be read: " + ex.Message);
+            return UsageExitCode;
+        }
+
+        /// <summary>
+        /// Logs and reports an audit that did not complete, and returns the usage exit code.
+        /// </summary>
+        private static int AuditFailed(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error(
+                "ComplianceCli.Run: the " + command.Framework + " audit of '" + command.Path + "' did not complete.",
+                ex);
+            error.WriteLine("The audit did not complete: " + ex.Message);
+            return UsageExitCode;
+        }
+
+        /// <summary>
+        /// Logs and reports a report or baseline file that could not be written, and returns the usage exit code.
+        /// </summary>
+        private static int WriteFailed(ComplianceCommand command, TextWriter error, Exception ex)
+        {
+            LogMessage.Error(
+                "ComplianceCli.Run: a report or baseline file of the " + command.Framework + " audit could not be written (json '"
+                    + command.JsonPath + "', sarif '" + command.SarifPath + "', baseline '" + command.BaselinePath + "').",
+                ex);
+            error.WriteLine("A report or baseline file could not be written: " + ex.Message);
+            return UsageExitCode;
         }
 
         /// <summary>

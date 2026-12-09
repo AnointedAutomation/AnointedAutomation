@@ -304,9 +304,9 @@ namespace AnointedAutomation.Compliance.Tests
             CollectorContext context = new CollectorContext(NewTempRoot());
 
             Assert.Equal("context", Assert.Throws<ArgumentNullException>(
-                () => AppStoreAuditor.Audit(null!, "1.0.0")).ParamName);
+                () => AppStoreAuditor.Audit(NullArgument.Of<CollectorContext>(), "1.0.0")).ParamName);
             Assert.Equal("toolVersion", Assert.Throws<ArgumentNullException>(
-                () => AppStoreAuditor.Audit(context, null!)).ParamName);
+                () => AppStoreAuditor.Audit(context, NullArgument.Of<string>())).ParamName);
             Assert.Equal("toolVersion", Assert.Throws<ArgumentOutOfRangeException>(
                 () => AppStoreAuditor.Audit(context, "  ")).ParamName);
         }

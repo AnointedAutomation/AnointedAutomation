@@ -215,17 +215,25 @@ namespace AnointedAutomation.Compliance
         /// Matches a credential-shaped assignment.
         /// </summary>
         private static readonly Regex CredentialPattern = new Regex(
-            @"\b(password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key)\b\s*[:=]\s*[""'](?<value>[^""'\r\n]{8,})[""']",
+            @"(password|passwd|pwd|secret|api[_-]?key|apikey|access[_-]?token|auth[_-]?token|client[_-]?secret|private[_-]?key)[""']?\s*[:=]\s*[""'](?<value>[^""'\r\n]{8,})[""']",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// The values that are placeholders or references, not secrets.
+        /// The patterns a whole value must match to be a placeholder or a reference, not a secret. Each is anchored, so a
+        /// real secret that merely contains a word such as "sample" or a "$" is still reported.
         /// </summary>
-        private static readonly string[] SafeValueMarkers =
+        private static readonly Regex[] SafeValuePatterns =
         {
-            "{", "$", "<", ">", "process.env", "os.environ", "getenv", "env(", "changeme", "change-me", "change_me",
-            "example", "placeholder", "your-", "your_", "replace", "xxxx", "****", "todo", "redacted", "none", "null",
-            "test-only", "dummy", "sample"
+            new Regex(@"^\$\{?[A-Za-z_][\w.:-]*\}?$", RegexOptions.CultureInvariant),
+            new Regex(@"^\$\([^)]*\)$", RegexOptions.CultureInvariant),
+            new Regex(@"^\{\{[^{}]*\}\}$", RegexOptions.CultureInvariant),
+            new Regex(@"^\{[^{}]*\}$", RegexOptions.CultureInvariant),
+            new Regex(@"^<[^<>]*>$", RegexOptions.CultureInvariant),
+            new Regex(@"^%[^%]+%$", RegexOptions.CultureInvariant),
+            new Regex(@"^(process\.env|os\.environ|System\.Environment|Environment\.GetEnvironmentVariable|getenv|env)\b", RegexOptions.CultureInvariant),
+            new Regex(@"^[x*]+$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+            new Regex(@"^(changeme|change[-_ ]me|example|placeholder|todo|redacted|none|null|dummy|sample|test-only)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant),
+            new Regex(@"^(your|replace|example|sample|dummy|placeholder|test-only)[-_ ][A-Za-z0-9_ -]*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
         };
 
         /// <summary>
@@ -282,15 +290,15 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a matched value is a placeholder or an environment reference.
+        /// Tells whether the whole matched value is a placeholder or an environment reference.
         /// </summary>
         /// <param name="value">The matched value.</param>
         /// <returns>True when the value is not a real secret.</returns>
         private static bool IsSafe(string value)
         {
-            foreach (string marker in SafeValueMarkers)
+            foreach (Regex pattern in SafeValuePatterns)
             {
-                if (value.IndexOf(marker, StringComparison.OrdinalIgnoreCase) >= 0)
+                if (pattern.IsMatch(value))
                 {
                     return true;
                 }
@@ -936,7 +944,7 @@ namespace AnointedAutomation.Compliance
                 result,
                 "No dependency is below a locally known fixed version, and a dependency scanner is configured.",
                 scanner.Path,
-                scanner.LineOfAny(ScannerTokens) == 0 ? 0 : scanner.LineOfAny(ScannerTokens));
+                scanner.LineOfAny(ScannerTokens));
         }
 
         /// <summary>

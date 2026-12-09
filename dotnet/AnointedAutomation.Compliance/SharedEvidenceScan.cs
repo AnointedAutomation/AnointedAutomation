@@ -48,7 +48,8 @@ namespace AnointedAutomation.Compliance
         private const string CsTextSuffix = ".cs.txt";
 
         /// <summary>
-        /// The maximum number of files read from one checkout, so a very large repository still finishes.
+        /// The maximum number of files read from one checkout. A checkout over the limit fails the run: a partial read would
+        /// report Pass, Fail or NotApplicable on evidence that was never looked at.
         /// </summary>
         private const int MaxScannedFiles = 4000;
 
@@ -86,6 +87,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="context">The checkout to scan.</param>
         /// <returns>The scan.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">The checkout has more files than the scan reads.</exception>
         public static SharedEvidenceScan Load(CollectorContext context)
         {
             if (context == null)
@@ -97,9 +99,16 @@ namespace AnointedAutomation.Compliance
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (string path in context.FindFilesWithExtensions(ScannedExtensions))
             {
-                if (files.Count >= MaxScannedFiles || !seen.Add(path))
+                if (!seen.Add(path))
                 {
                     continue;
+                }
+
+                if (seen.Count > MaxScannedFiles)
+                {
+                    throw new InvalidOperationException(
+                        "The checkout has more than " + MaxScannedFiles + " files to scan, so an audit would rest on partial evidence. "
+                        + "Point --path at a smaller directory, or exclude generated and vendored folders.");
                 }
 
                 string text;

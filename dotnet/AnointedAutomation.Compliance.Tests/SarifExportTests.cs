@@ -22,7 +22,7 @@ namespace AnointedAutomation.Compliance.Tests
         public void ToSarif_NullRun_Throws()
         {
             // The null is intentional: it exercises the ArgumentNullException guard.
-            Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(null!));
+            Assert.Throws<ArgumentNullException>(() => SarifExport.ToSarif(NullArgument.Of<ComplianceRun>()));
         }
 
         /// <summary>

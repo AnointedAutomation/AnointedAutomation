@@ -33,8 +33,8 @@ namespace AnointedAutomation.Compliance.Tests
                 out string? error);
 
             Assert.True(parsed, error);
-            Assert.NotNull(command);
-            Assert.Equal(ComplianceFramework.Iso27001, command!.Framework);
+            ComplianceCommand parsedCommand = Assert.IsType<ComplianceCommand>(command);
+            Assert.Equal(ComplianceFramework.Iso27001, parsedCommand.Framework);
             Assert.Equal("/repo", command.Path);
             Assert.Equal("run.json", command.JsonPath);
             Assert.Equal("run.sarif", command.SarifPath);
@@ -235,6 +235,95 @@ namespace AnointedAutomation.Compliance.Tests
                 new StringWriter());
 
             Assert.Equal(0, next);
+        }
+
+        /// <summary>
+        /// A named baseline that does not exist is a usage error that is logged, never an empty backlog, so a typo in
+        /// the path cannot turn every failing control into a new one.
+        /// </summary>
+        [Fact]
+        public void Run_MissingBaseline_LogsAndExitsTwo()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string baseline = Path.Combine(temp.Path, "typo.json");
+            string expected = "ComplianceCli.Run: the baseline '" + baseline + "' does not exist.";
+
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning && e.Log.Message != null
+                    && e.Log.Message.StartsWith(expected, StringComparison.Ordinal))
+                {
+                    lock (warnings)
+                    {
+                        warnings.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            StringWriter error = new StringWriter();
+            int exitCode;
+            try
+            {
+                exitCode = ComplianceCli.Run(
+                    new[] { "run", "--framework", "soc2", "--path", Fixture("clean"), "--baseline", baseline, "--fail-on", "new" },
+                    new StringWriter(),
+                    error);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.Equal(2, exitCode);
+            Assert.Single(warnings);
+            Assert.Contains("does not exist", error.ToString(), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// A report path that cannot be written exits 2 and logs the full exception with the paths, instead of throwing
+        /// an unlogged stack trace.
+        /// </summary>
+        [Fact]
+        public void Run_UnwritableReportPath_LogsTheExceptionAndExitsTwo()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string blocker = Path.Combine(temp.Path, "blocker");
+            File.WriteAllText(blocker, "a file where a directory is needed");
+            string json = Path.Combine(blocker, "run.json");
+            string prefix = "ComplianceCli.Run: a report or baseline file";
+
+            List<LogMessage> errors = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Error && e.Log.Message != null
+                    && e.Log.Message.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    lock (errors)
+                    {
+                        errors.Add(e.Log);
+                    }
+                }
+            };
+            LogMessage.LogAdded += handler;
+            int exitCode;
+            try
+            {
+                exitCode = ComplianceCli.Run(
+                    new[] { "run", "--framework", "soc2", "--path", Fixture("clean"), "--json", json, "--fail-on", "none" },
+                    new StringWriter(),
+                    new StringWriter());
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.Equal(2, exitCode);
+            LogMessage logged = Assert.Single(errors);
+            Assert.NotNull(logged.Message);
+            Assert.Contains(json, logged.Message, StringComparison.Ordinal);
+            Assert.NotNull(logged.ExceptionType);
         }
 
         /// <summary>

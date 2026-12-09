@@ -324,8 +324,8 @@ namespace AnointedAutomation.Compliance.Tests
 
             string json = ComplianceJson.Serialize(copy);
             JToken? disclaimer = JObject.Parse(json)["disclaimer"];
-            Assert.NotNull(disclaimer);
-            Assert.Equal(ComplianceRun.DisclaimerText, disclaimer!.ToString());
+            JToken present = Assert.IsAssignableFrom<JToken>(disclaimer);
+            Assert.Equal(ComplianceRun.DisclaimerText, present.ToString());
         }
 
         /// <summary>
