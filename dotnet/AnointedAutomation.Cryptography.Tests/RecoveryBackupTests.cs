@@ -110,15 +110,15 @@ namespace AnointedAutomation.Cryptography.Tests
             OwnVectors.WriteAll();
             using System.Text.Json.JsonDocument document = TestVectors.Load("Own", "recovery-backup.json");
             System.Text.Json.JsonElement root = document.RootElement;
-            string password = root.GetProperty("password").GetString()!;
+            string passphrase = root.GetProperty("passphrase").GetString()!;
             byte[] plaintext = TestVectors.FromHex(root.GetProperty("plaintext").GetString()!);
             byte[] salt = TestVectors.FromHex(root.GetProperty("salt").GetString()!);
             byte[] nonce = TestVectors.FromHex(root.GetProperty("nonce").GetString()!);
             byte[] expected = TestVectors.FromHex(root.GetProperty("sealed").GetString()!);
 
             // Act
-            byte[] actual = RecoveryBackup.SealWithSalt(password, salt, nonce, plaintext);
-            bool opened = RecoveryBackup.TryOpen(password, expected, out byte[] content);
+            byte[] actual = RecoveryBackup.SealWithSalt(passphrase, salt, nonce, plaintext);
+            bool opened = RecoveryBackup.TryOpen(passphrase, expected, out byte[] content);
 
             // Assert
             Assert.Equal(expected, actual);

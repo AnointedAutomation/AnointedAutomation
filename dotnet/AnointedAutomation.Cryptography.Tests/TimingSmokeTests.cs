@@ -3,6 +3,7 @@
 using System;
 using System.Diagnostics;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace AnointedAutomation.Cryptography.Tests
 {
@@ -14,6 +15,16 @@ namespace AnointedAutomation.Cryptography.Tests
     {
         private const int Samples = 2000;
         private const double Limit = 10.0;
+        private readonly ITestOutputHelper testOutput;
+
+        /// <summary>
+        /// Creates the test with the xunit output channel used to print the measured statistic.
+        /// </summary>
+        /// <param name="output">The xunit output channel.</param>
+        public TimingSmokeTests(ITestOutputHelper output)
+        {
+            testOutput = output;
+        }
 
         /// <summary>
         /// Proves that <see cref="X25519.TryAgree"/> takes statistically the same time for a private key of mostly zero
@@ -50,6 +61,7 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             // Assert
+            testOutput.WriteLine("Welch t-statistic: " + statistic.ToString("F3", System.Globalization.CultureInfo.InvariantCulture));
             Assert.True(statistic < Limit, "The Welch t-statistic was " + statistic.ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + ".");
         }
 

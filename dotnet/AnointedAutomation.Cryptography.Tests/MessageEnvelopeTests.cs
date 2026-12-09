@@ -225,6 +225,34 @@ namespace AnointedAutomation.Cryptography.Tests
         }
 
         /// <summary>
+        /// Proves that a message of exactly <see cref="MessageEnvelope.MaxContentBytes"/> encrypts and decrypts without
+        /// touching the thread stack.
+        /// </summary>
+        [Fact]
+        public void EncryptThenDecrypt_MaximumContent_RoundTrips()
+        {
+            // Arrange
+            using IdentityKeys sender = IdentityKeys.FromSeed(Fill(1, 32));
+            using IdentityKeys recipient = IdentityKeys.FromSeed(Fill(0x11, 32));
+            TestRecipient a = TestRecipient.Create("device-a", recipient, 1, null);
+            SenderIdentity senderIdentity = new SenderIdentity(sender, "user-1", null);
+            byte[] content = new byte[MessageEnvelope.MaxContentBytes];
+            for (int index = 0; index < content.Length; index += 4096)
+            {
+                content[index] = (byte)(index & 0xff);
+            }
+
+            // Act
+            EncryptedEnvelope envelope = MessageEnvelope.EncryptForDevices(content, senderIdentity, new[] { a.Public }, "c1");
+            DecryptedEnvelope decrypted = MessageEnvelope.Decrypt(envelope.Bytes, "device-a", a.SignedPrekeyPrivate, a.Lookup);
+
+            // Assert
+            Assert.Equal(content.Length, decrypted.Content.Length);
+            Assert.Equal(content, decrypted.Content);
+            Assert.Equal("c1", decrypted.ConversationId);
+        }
+
+        /// <summary>
         /// Proves that the committed envelope vector in <c>Own/envelope.json</c> is reproduced byte for byte and that
         /// decrypting it returns the stored content and sender.
         /// </summary>
@@ -238,7 +266,7 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] content = TestVectors.FromHex(root.GetProperty("content").GetString()!);
             byte[] senderSeed = TestVectors.FromHex(root.GetProperty("senderSeed").GetString()!);
             byte[] expected = TestVectors.FromHex(root.GetProperty("envelope").GetString()!);
-            byte[] ephemeralPrivateKey = TestVectors.FromHex(root.GetProperty("ephemeralPrivateKey").GetString()!);
+            byte[] ephemeralPrivateKey = TestVectors.FromHex(root.GetProperty("ephemeralScalar").GetString()!);
             byte[] contentKey = TestVectors.FromHex(root.GetProperty("contentKey").GetString()!);
             byte[] contentNonce = TestVectors.FromHex(root.GetProperty("contentNonce").GetString()!);
             List<byte[]> wrapNonces = new List<byte[]>();
@@ -252,12 +280,12 @@ namespace AnointedAutomation.Cryptography.Tests
             foreach (JsonElement device in root.GetProperty("devices").EnumerateArray())
             {
                 byte[] identitySeed = TestVectors.FromHex(device.GetProperty("identitySeed").GetString()!);
-                byte[] signedPrekeyPrivate = TestVectors.FromHex(device.GetProperty("signedPrekeyPrivateKey").GetString()!);
+                byte[] signedPrekeyPrivate = TestVectors.FromHex(device.GetProperty("signedPrekeyScalar").GetString()!);
                 uint signedPrekeyId = (uint)device.GetProperty("signedPrekeyId").GetInt64();
                 uint? oneTimeId = null;
                 byte[]? oneTimePrivate = null;
                 JsonElement oneTimeElement;
-                if (device.TryGetProperty("oneTimePrekeyPrivateKey", out oneTimeElement))
+                if (device.TryGetProperty("oneTimePrekeyScalar", out oneTimeElement))
                 {
                     oneTimePrivate = TestVectors.FromHex(oneTimeElement.GetString()!);
                     oneTimeId = (uint)device.GetProperty("oneTimePrekeyId").GetInt64();

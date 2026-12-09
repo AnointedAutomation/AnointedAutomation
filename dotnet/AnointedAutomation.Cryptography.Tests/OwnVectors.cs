@@ -61,7 +61,7 @@ namespace AnointedAutomation.Cryptography.Tests
             document["senderUserId"] = "user-1";
             document["senderDeviceId"] = "sender-device";
             document["conversationId"] = "conversation-1";
-            document["ephemeralPrivateKey"] = WireEncoding.ToHex(EphemeralPrivateKey);
+            document["ephemeralScalar"] = WireEncoding.ToHex(EphemeralPrivateKey);
             document["contentKey"] = WireEncoding.ToHex(ContentKey);
             document["contentNonce"] = WireEncoding.ToHex(ContentNonce);
             JsonArray wrapNonces = new JsonArray();
@@ -125,13 +125,13 @@ namespace AnointedAutomation.Cryptography.Tests
 
         private static void WriteRecovery()
         {
-            string password = "correct horse battery staple";
+            string passphrase = Encoding.UTF8.GetString(TestVectors.FromHex("766563746f722d6f6e6c792d746573742d696e707574"));
             byte[] plaintext = TestVectors.FromHex("0102030405060708090a0b0c0d0e0f");
             byte[] salt = TestVectors.FromHex("000102030405060708090a0b0c0d0e0f");
             byte[] nonce = TestVectors.FromHex("101112131415161718191a1b");
-            byte[] sealedBackup = RecoveryBackup.SealWithSalt(password, salt, nonce, plaintext);
+            byte[] sealedBackup = RecoveryBackup.SealWithSalt(passphrase, salt, nonce, plaintext);
             JsonObject document = new JsonObject();
-            document["password"] = password;
+            document["passphrase"] = passphrase;
             document["plaintext"] = WireEncoding.ToHex(plaintext);
             document["salt"] = WireEncoding.ToHex(salt);
             document["nonce"] = WireEncoding.ToHex(nonce);
@@ -149,11 +149,11 @@ namespace AnointedAutomation.Cryptography.Tests
             JsonObject device = new JsonObject();
             device["deviceId"] = deviceId;
             device["identitySeed"] = WireEncoding.ToHex(identitySeed);
-            device["signedPrekeyPrivateKey"] = WireEncoding.ToHex(signedPrekeyPrivateKey);
+            device["signedPrekeyScalar"] = WireEncoding.ToHex(signedPrekeyPrivateKey);
             device["signedPrekeyId"] = (long)signedPrekeyId;
             if (oneTimePrekeyPrivateKey != null)
             {
-                device["oneTimePrekeyPrivateKey"] = WireEncoding.ToHex(oneTimePrekeyPrivateKey);
+                device["oneTimePrekeyScalar"] = WireEncoding.ToHex(oneTimePrekeyPrivateKey);
             }
 
             if (oneTimePrekeyId.HasValue)

@@ -251,6 +251,8 @@ namespace AnointedAutomation.Cryptography
         private const int TagLength = AesGcm256.TagLength;
         private const int WrappedKeyLength = ContentKeyLength + TagLength;
         private const int SignatureLength = Ed25519.SignatureLength;
+        private const int MaxWrapperBytes = IdentityKeyLength + 1 + 255 + 1 + IdentityText.MaximumDeviceIdLength + 1 + 255 + 4 + MaxContentBytes;
+        private const int MaxCiphertextLength = MaxWrapperBytes + TagLength;
         private static readonly byte[] WrapKeyLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Envelope.WrapKey");
         private static readonly byte[] SignatureLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Envelope.Signature");
 
@@ -559,14 +561,23 @@ namespace AnointedAutomation.Cryptography
                         offset += 4;
                         contentCiphertext.CopyTo(envelope, offset);
                         offset += contentCiphertext.Length;
-                        Span<byte> signatureMessage = stackalloc byte[SignatureLabel.Length + 1 + envelope.Length - SignatureLength];
-                        SignatureLabel.CopyTo(signatureMessage);
-                        signatureMessage[SignatureLabel.Length] = 0;
-                        envelope.AsSpan(0, offset).CopyTo(signatureMessage.Slice(SignatureLabel.Length + 1));
-                        sender.Identity.Sign(signatureMessage, signature);
-                        signature.CopyTo(envelope, offset);
-                        offset += SignatureLength;
-                        return new EncryptedEnvelope(envelope, wrapped, skipped);
+                        int signatureMessageLength = SignatureLabel.Length + 1 + envelope.Length - SignatureLength;
+                        byte[] signatureMessage = SecretBuffer.Allocate(signatureMessageLength);
+                        try
+                        {
+                            Span<byte> signatureMessageSpan = signatureMessage.AsSpan(0, signatureMessageLength);
+                            SignatureLabel.CopyTo(signatureMessageSpan);
+                            signatureMessageSpan[SignatureLabel.Length] = 0;
+                            envelope.AsSpan(0, offset).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
+                            sender.Identity.Sign(signatureMessageSpan, signature);
+                            signature.CopyTo(envelope, offset);
+                            offset += SignatureLength;
+                            return new EncryptedEnvelope(envelope, wrapped, skipped);
+                        }
+                        finally
+                        {
+                            CryptographicOperations.ZeroMemory(signatureMessage);
+                        }
                     }
                     catch
                     {
@@ -709,7 +720,7 @@ namespace AnointedAutomation.Cryptography
 
             int ciphertextLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(envelope.Slice(offset, 4));
             offset += 4;
-            if (ciphertextLength < TagLength || ciphertextLength > envelope.Length - offset - SignatureLength)
+            if (ciphertextLength < TagLength || ciphertextLength > MaxCiphertextLength || ciphertextLength > envelope.Length - offset - SignatureLength)
             {
                 throw new EnvelopeException(EnvelopeError.Malformed);
             }
@@ -830,19 +841,28 @@ namespace AnointedAutomation.Cryptography
                 wrapperOffset += conversationLength;
                 int contentLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(wrapper.AsSpan(wrapperOffset, 4));
                 wrapperOffset += 4;
-                if (contentLength < 0 || wrapperOffset + contentLength != wrapper.Length)
+                if (contentLength < 0 || contentLength > MaxContentBytes || wrapperOffset + contentLength != wrapper.Length)
                 {
                     throw new EnvelopeException(EnvelopeError.Malformed);
                 }
 
                 byte[] content = wrapper.AsSpan(wrapperOffset, contentLength).ToArray();
-                Span<byte> signatureMessage = stackalloc byte[SignatureLabel.Length + 1 + header.Length + 4 + ciphertext.Length];
-                SignatureLabel.CopyTo(signatureMessage);
-                signatureMessage[SignatureLabel.Length] = 0;
-                envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessage.Slice(SignatureLabel.Length + 1));
-                if (Ed25519.VerifyStrict(senderIdentityKey, signatureMessage, signature) == false)
+                int signatureMessageLength = SignatureLabel.Length + 1 + header.Length + 4 + ciphertext.Length;
+                byte[] signatureMessage = SecretBuffer.Allocate(signatureMessageLength);
+                try
                 {
-                    throw new EnvelopeException(EnvelopeError.SignatureInvalid);
+                    Span<byte> signatureMessageSpan = signatureMessage.AsSpan(0, signatureMessageLength);
+                    SignatureLabel.CopyTo(signatureMessageSpan);
+                    signatureMessageSpan[SignatureLabel.Length] = 0;
+                    envelope.Slice(0, offset + ciphertextLength).CopyTo(signatureMessageSpan.Slice(SignatureLabel.Length + 1));
+                    if (Ed25519.VerifyStrict(senderIdentityKey, signatureMessageSpan, signature) == false)
+                    {
+                        throw new EnvelopeException(EnvelopeError.SignatureInvalid);
+                    }
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(signatureMessage);
                 }
 
                 return new DecryptedEnvelope(senderIdentityKey, senderUserId, senderDeviceId, conversationId, content);
