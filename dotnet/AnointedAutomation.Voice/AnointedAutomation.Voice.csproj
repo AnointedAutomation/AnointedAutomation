@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Cryptography\AnointedAutomation.Cryptography.csproj" />
   </ItemGroup>
 
 </Project>

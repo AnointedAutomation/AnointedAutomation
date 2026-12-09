@@ -13,7 +13,7 @@ dotnet add package AnointedAutomation.Voice
 ```
 
 - Target framework: `net10.0`
-- Dependencies: AnointedAutomation.Logging
+- Dependencies: AnointedAutomation.Logging, AnointedAutomation.Cryptography
 
 ## How it fits together
 
@@ -42,6 +42,59 @@ server.Start();
 ```
 
 Each product runs its own host using this package (the host and its deployment live outside this repository). A load and latency spike client is in [AnointedAutomation.Voice.LoadClient](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice.LoadClient).
+
+## Chat relay
+
+The package also carries `AnointedAutomation.Voice.Chat`, an end-to-end encrypted direct-message relay for devices. It moves opaque envelopes between authenticated devices over TLS on TCP using the same frame header as the voice relay. The relay verifies published identities with `Ed25519.VerifyStrict`, stamps every accepted message for abuse reporting and stores it until delivery; it never holds a message key, parses an envelope or decrypts anything.
+
+```csharp
+ChatRelayOptions options = new ChatRelayOptions();
+options.Port = 7000;
+options.FrankingServerKey = frankingServerKey; // 32 bytes from configuration
+using ChatRelayServer relay = new ChatRelayServer(options, certificate, new VoiceTokenValidator(tokenSecret), new InMemoryChatStore(options));
+relay.Start();
+```
+
+Tokens come from `VoiceTokenIssuer`: the user id is the account id and the room id is the device id. A second socket for the same `(userId, deviceId)` closes the first with `VoiceCloseReason.Replaced`.
+
+### Chat frame types
+
+| Value | Frame | Direction | Payload |
+|---|---|---|---|
+| 0x21 | `Hello` | client to server | token in ASCII (at most 1024 bytes) |
+| 0x22 | `PublishBundle` | client to server | `[identityKey 32][registrationId u32][signedPrekeyId u32][signedPrekey 32][signedPrekeySig 64][otpCount u16][otpCount x ([otpId u32][otpPub 32])]` |
+| 0x23 | `FetchBundle` | client to server | `[userId str]` |
+| 0x24 | `Send` | client to server | `[messageId 16][commitment 32][recipientCount u8][recipientCount x deviceId str][envelope: remaining]` |
+| 0x25 | `Ack` | client to server | `[messageId 16]` |
+| 0x26 | `Ping` | client to server | up to 16 bytes |
+| 0x27 | `Report` | client to server | `[messageId 16][senderUserId str][senderDeviceId str][serverTimeMs i64][commitment 32][stamp 32][frankingKey 32][message: remaining]` |
+| 0xA1 | `HelloOk` | server to client | `[status 1 = Ok]` |
+| 0xA2 | `BundleResult` | server to client | `[status][deviceCount u16][deviceCount x ([deviceId str][identityKey 32][registrationId u32][signedPrekeyId u32][signedPrekey 32][signedPrekeySig 64][hasOtp 1][if hasOtp: otpId u32, otpPub 32])]` |
+| 0xA3 | `SendResult` | server to client | `[messageId 16][status]` |
+| 0xA4 | `Deliver` | server to client | `[messageId 16][senderUserId str][senderDeviceId str][serverTimeMs i64][commitment 32][stamp 32][envelope: remaining]` |
+| 0xA5 | `Closing` | server to client | `[VoiceCloseReason 1]` |
+| 0xA6 | `Pong` | server to client | same bytes as the `Ping` |
+| 0xA7 | `ReportResult` | server to client | `[messageId 16][status]` |
+
+`str` is a 1 byte length then that many ASCII bytes, valid per `VoiceProtocol.IsValidId`. Integers are big endian. `ChatStatus`: `Unknown 0`, `Ok 1`, `Malformed 2`, `BadSignature 3`, `IdentityMismatch 4`, `UnknownRecipient 5`, `TooManyRecipients 6`, `TooLarge 7`, `QueueFull 8`, `RateLimited 9`, `InvalidReport 10`.
+
+The relay never references `AesGcm256`, `X25519`, `MessageEnvelope`, `ChannelCrypto` or `BackupContainer`; from Cryptography it calls only `Ed25519.VerifyStrict` and `MessageFranking`. Envelope bytes are stored and forwarded unchanged.
+
+### Behaviour and defaults
+
+`ChatRelayOptions.Validate()` requires `Port` and a 32 byte `FrankingServerKey`. Defaults: pre-auth 5 s, idle 60 s, write 5 s, 5000 connections, 16 per address, 16 recipients, 60000 byte envelope, 1000 queued per device, 7 day queue lifetime, 16 devices per user, 100 one-time prekeys per bundle, 5 sends/s with a burst of 20, 60000 byte report message and 20 reports per user per hour.
+
+- The first frame must be `Hello`; nothing else is accepted before it, and `PreAuthTimeout` closes the connection with `AuthTimeout`.
+- A bundle's signed prekey must verify against its identity key, the first publish fixes the device identity, and a user's seventeenth device is refused.
+- Fetches claim one one-time prekey per device; a claimed prekey is never returned twice.
+- A send is checked for recipient count, envelope size, known devices and rate before anything is queued, so a rejected send delivers to nobody.
+- An accepted send is stored for each recipient and delivered immediately when the device is connected. Undelivered messages are sent in queue order right after `HelloOk` on reconnection and stay until the recipient sends `Ack`.
+- `MessageFranking.ServerStamp` stamps the sender commitment with the authenticated sender ids, message id and relay time. A `Report` is stored only when `MessageFranking.VerifyReport` matches the commitment, stamp and all metadata; reports are otherwise rejected and per-user reports are rate limited.
+- Each connection has a bounded outbound queue (drop oldest), so one slow reader never blocks a sender. A write that misses `WriteTimeout` closes only that connection.
+
+### What the relay can see
+
+Envelopes are opaque, but the relay necessarily sees metadata: the authenticated sender, the recipient device ids, message sizes, send times and how often a device sends. It stores the sender commitment and its own stamp with each queued message, and a report releases the message and franking key to the owner. Treat the metadata as visible to the hosting operator and keep the message bodies encrypted end to end.
 
 ## Nullable reference types (0.2.0)
 

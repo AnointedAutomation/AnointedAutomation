@@ -459,16 +459,17 @@
       "id": "AnointedAutomation.Voice",
       "version": "0.2.3",
       "targetFramework": "net10.0",
-      "description": "Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client.",
+      "description": "Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client, and an end-to-end encrypted chat relay that moves opaque envelopes between devices (device auth, key bundles, fan-out, offline queues, franking and abuse reports) without ever decrypting.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Voice",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Voice",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": ["AnointedAutomation.Logging", "AnointedAutomation.Cryptography"]
       },
       "keyNamespaces": [
-        "AnointedAutomation.Voice"
+        "AnointedAutomation.Voice",
+        "AnointedAutomation.Voice.Chat"
       ],
       "keyTypes": [
         "VoiceServer",
@@ -480,9 +481,23 @@
         "VoiceClient",
         "VoiceRegistry",
         "VoiceRoom",
-        "BoundedFrameQueue"
+        "BoundedFrameQueue",
+        "ChatRelayServer",
+        "ChatRelayOptions",
+        "ChatMetrics",
+        "IChatStore",
+        "InMemoryChatStore",
+        "ChatCodec",
+        "ChatFrameType",
+        "ChatStatus",
+        "ChatBundle",
+        "ChatDeviceBundle",
+        "ChatQueuedMessage",
+        "ChatReport",
+        "ChatReportSummary",
+        "ChatReportState"
       ],
-      "notes": "VoiceMetrics (counters only, no ids or audio) reports BytesOut (bytes written to client and control sockets, framing included), RoomsActive (rooms held now) and PlayersActive (connected members across all rooms now) next to the existing counters. Rooms are opaque host-supplied ids; user id only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client in dotnet/AnointedAutomation.Voice.LoadClient. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md."
+      "notes": "VoiceMetrics (counters only, no ids or audio) reports BytesOut (bytes written to client and control sockets, framing included), RoomsActive (rooms held now) and PlayersActive (connected members across all rooms now) next to the existing counters. Rooms are opaque host-supplied ids; user id only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client in dotnet/AnointedAutomation.Voice.LoadClient. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md. Chat relay: token room id is the device id; publishes verify the signed prekey with Ed25519; fetches claim one one-time prekey; sends are size, recipient and rate checked before anything is queued; queued deliveries stay until Acknowledgement; reports are accepted only when MessageFranking.VerifyReport matches. The relay sees sender and recipient metadata but never envelope contents."
     },
     {
       "id": "AnointedAutomation.Objects",
