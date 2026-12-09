@@ -280,11 +280,19 @@ namespace AnointedAutomation.APIMiddleware.Security
         /// <returns>The networks, or null when no proxy was added beyond the defaults.</returns>
         private static IpNetworkList? TrustedProxiesFromServices(HttpContext context)
         {
-            ForwardedHeadersOptions? options = context.RequestServices?.GetService<IOptions<ForwardedHeadersOptions>>()?.Value;
-            if (options == null)
+            // ASP.NET always sets RequestServices; a context built outside the pipeline (a unit test, a hand-made
+            // DefaultHttpContext) has none, and then there is simply no registered options to read.
+            IServiceProvider? services = context.RequestServices;
+            if (services == null)
             {
                 return null;
             }
+            IOptions<ForwardedHeadersOptions>? accessor = services.GetService<IOptions<ForwardedHeadersOptions>>();
+            if (accessor == null)
+            {
+                return null;
+            }
+            ForwardedHeadersOptions options = accessor.Value;
             // The options are fixed after startup, so the filtered list is built once per instance and the hot path
             // is a table lookup: every middleware resolves the client IP, several times per request.
             return TrustedProxiesByOptions.GetValue(options, BuildTrustedProxies).Networks;
@@ -323,13 +331,19 @@ namespace AnointedAutomation.APIMiddleware.Security
         }
 
         // A value the ASP.NET options system accepted but this parser cannot (a scope id, for example) is skipped:
-        // a bad proxy entry must not fail every request that reads a client IP.
+        // a bad proxy entry must not fail every request that reads a client IP. It is logged as a Warning naming the
+        // entry, so an operator whose proxy stopped being trusted can see why. The caller runs once per options
+        // instance (see TrustedProxiesByOptions), so the warning is not repeated per request.
         private static void AddIfValid(List<IpNetwork> networks, string text)
         {
             IpNetwork? parsed;
             if (IpNetwork.TryParse(text, out parsed))
             {
                 networks.Add(parsed);
+            }
+            else
+            {
+                LogMessage.Warning($"ClientIpResolver: the trusted proxy entry '{text}' registered in ForwardedHeadersOptions could not be parsed and is not trusted");
             }
         }
 
