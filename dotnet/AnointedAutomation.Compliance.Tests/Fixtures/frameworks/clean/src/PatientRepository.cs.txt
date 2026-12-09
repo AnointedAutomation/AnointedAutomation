@@ -1,0 +1,33 @@
+using System;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace CleanService
+{
+    public class PatientRecord
+    {
+        [ProtectedPersonalData]
+        public string MedicalRecordNumber { get; set; }
+
+        [ProtectedPersonalData]
+        public string InsuranceId { get; set; }
+    }
+
+    public class UserSession
+    {
+        public string UserId { get; set; }
+    }
+
+    public class PatientRepository
+    {
+        public string Find(string id)
+        {
+            return database.ExecuteQuery("select id, name from patient_records where id = @id");
+        }
+
+        public string IntegrityHash(string value)
+        {
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
+        }
+    }
+}

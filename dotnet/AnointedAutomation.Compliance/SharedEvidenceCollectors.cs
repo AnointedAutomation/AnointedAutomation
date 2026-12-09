@@ -158,6 +158,33 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds the first source or configuration file that is not a test harness and contains one of the tokens, so a
+        /// fixture or a test helper never stands in for product behaviour.
+        /// </summary>
+        /// <param name="tokens">The tokens to look for.</param>
+        /// <param name="token">The token found in the file, or null.</param>
+        /// <returns>The file, or null when no such file contains a token.</returns>
+        protected ScannedFile? FirstNonTestCodeOrConfigWith(string[] tokens, out string? token)
+        {
+            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
+            {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
+                token = FirstTokenIn(file, tokens);
+                if (token != null)
+                {
+                    return file;
+                }
+            }
+
+            token = null;
+            return null;
+        }
+
+        /// <summary>
         /// Finds the first file of any kind that contains one of the tokens.
         /// </summary>
         /// <param name="tokens">The tokens to look for.</param>

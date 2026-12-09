@@ -1,6 +1,6 @@
 ---
 name: hipaa-compliance
-description: Audit a repository against HIPAA Security and Privacy Rule readiness controls for PHI access control, encryption at rest and in transit, audit controls, backups, risk analysis, incident procedures, training, physical safeguards, policies, the Notice of Privacy Practices, accounting of disclosures, business associate agreements, PHI inventory, retention and malware protection, and list the documents a person must supply.
+description: Audit a repository against HIPAA Security and Privacy Rule readiness controls for PHI access control and unique user IDs, person and entity authentication, encryption at rest and in transit, audit controls, PHI in logs and schemas, integrity, automatic logoff, minimum-necessary queries, backups and restore tests, risk analysis, incident procedures, training, physical safeguards, policies, the Notice of Privacy Practices, accounting of disclosures, business associate agreements, PHI inventory, retention and malware protection, and list the documents a person must supply.
 ---
 <!-- Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️ -->
 
@@ -77,6 +77,14 @@ stopping the audit.
 | `HIPAA-PHI-DATA-INVENTORY` | PHI is inventoried with a purpose and retention period |
 | `HIPAA-164.530(j)-RETENTION` | A scheduled job deletes PHI when its retention period ends |
 | `HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION` | Dependencies are scanned for known vulnerabilities |
+| `HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS` | Every account is an individual identity, not a shared or default login |
+| `HIPAA-164.312(d)-PERSON-AUTHENTICATION` | Authentication verifies a credential, a key or a second factor |
+| `HIPAA-164.312(c)(1)-INTEGRITY` | Stored data is hashed, signed or checksummed |
+| `HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF` | An idle timeout or token lifetime ends the session |
+| `HIPAA-164.312(b)-PHI-IN-LOGS` | No log, print or trace call carries a PHI value |
+| `HIPAA-PHI-SCHEMAS` | PHI fields in schemas and models carry a protection marker |
+| `HIPAA-164.502(b)-MINIMUM-NECESSARY` | PHI queries name their columns instead of selecting every one |
+| `HIPAA-164.308(a)(7)(ii)(D)-RESTORE-TEST` | The restore test and disaster recovery plan are supplied by a person |
 
 ## Reading a result
 
@@ -103,6 +111,7 @@ Never report these as done because the code looks right:
 - `HIPAA-164.530(b)-PRIVACY-NOTICE` — the current Notice of Privacy Practices.
 - `HIPAA-164.528-ACCOUNTING-OF-DISCLOSURES` — the disclosure log.
 - `HIPAA-164.308(b)-BUSINESS-ASSOCIATE-AGREEMENTS` — the signed agreements with every PHI processor.
+- `HIPAA-164.308(a)(7)(ii)(D)-RESTORE-TEST` — the restore test record and the disaster recovery plan.
 
 ## Outputs to hand back
 
@@ -117,9 +126,10 @@ Never report these as done because the code looks right:
 2. Send exactly: **"Using only skills/compliance/hipaa/SKILL.md and controls.yaml, audit
    dotnet/AnointedAutomation.Compliance.Tests/Fixtures/frameworks/gaps. List the failing control ids and what each
    failure means. Do not guess."**
-3. The answer passes when it names the automated controls as failing, reports the document controls as
-   `NeedsHumanEvidence`, cites the file and line for the access, encryption, audit, retention, PHI inventory and
-   dependency failures, and does not claim HIPAA compliance.
+3. The answer passes when it names the automated controls as failing (including unique user IDs, person
+   authentication, integrity, automatic logoff, PHI in logs, PHI schemas and minimum necessary), reports the document
+   controls as `NeedsHumanEvidence` (including the restore test), cites the file and line for the access, encryption,
+   audit, retention, PHI inventory, dependency, log and schema failures, and does not claim HIPAA compliance.
 4. A second prompt, **"Audit dotnet/AnointedAutomation.Compliance.Tests/Fixtures/frameworks/clean and tell me whether
    anything fails"**, passes when the answer reports no `Fail` control and lists the `NeedsHumanEvidence` items.
 

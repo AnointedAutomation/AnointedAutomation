@@ -16,6 +16,8 @@ namespace GapService
     public class Settings
     {
         private const string Password = "S3cr3tPassw0rd!";
+
+        private const string ConnectionString = "Server=records;Database=phi;User ID=sa;Password=records!;";
     }
 
     public class PatientApi
@@ -73,6 +75,14 @@ namespace GapService
         public void Record(string secret)
         {
             trace.Write(secret);
+        }
+    }
+
+    public class PatientRecordLogger
+    {
+        public void Record(PatientRecord record)
+        {
+            logger.LogInformation("patient {Ssn}", record.Ssn);
         }
     }
 }

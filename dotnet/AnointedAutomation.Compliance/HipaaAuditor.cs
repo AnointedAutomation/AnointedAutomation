@@ -147,7 +147,24 @@ namespace AnointedAutomation.Compliance
                     }),
                 new SharedDataInventoryCollector(scan, Definition("HIPAA-PHI-DATA-INVENTORY")),
                 new SharedRetentionDeletionCollector(scan, Definition("HIPAA-164.530(j)-RETENTION")),
-                new SharedDependencyVulnerabilityCollector(scan, Definition("HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION"))
+                new SharedDependencyVulnerabilityCollector(scan, Definition("HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION")),
+                new HipaaUniqueUserIdCollector(scan, Definition("HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS")),
+                new HipaaPersonAuthenticationCollector(scan, Definition("HIPAA-164.312(d)-PERSON-AUTHENTICATION")),
+                new HipaaIntegrityCollector(scan, Definition("HIPAA-164.312(c)(1)-INTEGRITY")),
+                new HipaaSessionLogoffCollector(scan, Definition("HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF")),
+                new HipaaPhiInLogsCollector(scan, Definition("HIPAA-164.312(b)-PHI-IN-LOGS")),
+                new HipaaPhiSchemaCollector(scan, Definition("HIPAA-PHI-SCHEMAS")),
+                new HipaaMinimumNecessaryCollector(scan, Definition("HIPAA-164.502(b)-MINIMUM-NECESSARY")),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("HIPAA-164.308(a)(7)(ii)(D)-RESTORE-TEST"),
+                    new[] { "restore test", "restore-test", "restore drill", "backup restore", "disaster recovery", "recovery test" },
+                    new[]
+                    {
+                        "Attach the record of the last backup restore test, with the date and the outcome.",
+                        "Attach the disaster recovery plan and the emergency mode operations procedure.",
+                        "Attach the schedule on which the restore is tested and the review that follows."
+                    })
             };
         }
 

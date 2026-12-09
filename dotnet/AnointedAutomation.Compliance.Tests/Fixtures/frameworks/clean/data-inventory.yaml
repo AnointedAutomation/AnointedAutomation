@@ -7,3 +7,11 @@ personalData:
     classification: confidential
     purpose: appointment reminders
     retention: 24 months after the last visit
+  - field: patient.medicalRecordNumber
+    classification: confidential
+    purpose: links the visit to the clinical record
+    retention: 24 months after the last visit
+  - field: patient.insuranceId
+    classification: confidential
+    purpose: billing and eligibility checks
+    retention: 24 months after the last visit
