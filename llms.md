@@ -262,7 +262,7 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
-### AnointedAutomation.Voice 0.2.3
+### AnointedAutomation.Voice 0.2.4
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client, and an end-to-end encrypted chat relay that moves opaque envelopes between devices (device auth, key bundles, fan-out, offline queues, franking and abuse reports) without ever decrypting.
 
