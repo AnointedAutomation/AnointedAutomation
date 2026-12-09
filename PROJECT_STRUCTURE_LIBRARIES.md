@@ -433,6 +433,28 @@ All billing models include complete XML documentation
 - **External:** OpenAI, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http
 - **Logging:** only through AnointedAutomation.Logging (`LogMessage`)
 
+### 9c. AnointedAutomation.Concepts.Gemini v1.0.0
+
+**Purpose & Functionality:**
+- Optional adapter: `GeminiLanguageModel` implements the core `ILanguageModel` port with Gemini through the official
+  Google Gen AI .NET SDK (NuGet `Google.GenAI` 2.4.0), a sibling of AnointedAutomation.Concepts.Anthropic
+- One GenerateContent call per question with structured outputs (schema from `PromptComposer.ReplySchema`, minus the
+  numeric/length bounds structured outputs reject; the core parser still enforces them)
+- Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller schema (converted
+  once and cached per schema), used by `FreeTextReasoner`
+- `GeminiLanguageModelOptions`: ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts (1-10),
+  RetryBaseDelayMilliseconds, all required, no defaults; the key is never logged
+- Errors: 429/408/5xx/network/timeout retried with bounded exponential backoff, then
+  `GeminiTransientException`; 401/403 and invalid config raise `GeminiConfigurationException`
+- DI: `services.AddGeminiLanguageModel(IConfigurationSection)` (named HttpClient `HttpClientName`, resolved as `ILanguageModel`); Retry-After honored on every retried response
+- Usage: HybridReasoner = CanonReasoner + LanguageReasoner(GeminiLanguageModel) + InterpretationLedger; only the
+  owner promotes (IPromotionPolicy). Caching stays in the ledger.
+
+**Dependencies:**
+- **Internal:** AnointedAutomation.Concepts (the core never references this package; ArchitectureTests check it)
+- **External:** Google.GenAI, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http
+- **Logging:** only through AnointedAutomation.Logging (`LogMessage`)
+
 ### 10. AnointedAutomation.Mathematics v1.0.0
 
 **Purpose & Functionality:**
@@ -641,6 +663,9 @@ AnointedAutomation.Concepts
 └── (no internal dependencies)
 
 AnointedAutomation.Concepts.Anthropic
+└── AnointedAutomation.Concepts (ILanguageModel port; optional adapter)
+
+AnointedAutomation.Concepts.Gemini
 └── AnointedAutomation.Concepts (ILanguageModel port; optional adapter)
 
 AnointedAutomation.Concepts.OpenAI
