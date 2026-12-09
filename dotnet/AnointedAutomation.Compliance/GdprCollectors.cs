@@ -640,7 +640,7 @@ namespace AnointedAutomation.Compliance
         /// <summary>
         /// Matches a logging call, built from the markers in the embedded <c>Resources/logging-markers.json</c> data file.
         /// </summary>
-        private static readonly Regex LogCallPattern = BuildLogCallPattern();
+        private static readonly Regex LogCallPattern = LoggingMarkers.LogCallPattern;
 
         /// <summary>
         /// Matches a personal data word.
@@ -715,45 +715,6 @@ namespace AnointedAutomation.Compliance
             }
 
             Pass(result, "No log call in the " + CountCodeFiles() + " source file(s) writes raw personal data.");
-        }
-
-        /// <summary>
-        /// Builds the logging call matcher from the data markers, so no logging-library name is written in this file.
-        /// </summary>
-        /// <returns>The matcher.</returns>
-        /// <exception cref="InvalidOperationException">The marker data holds no usable marker.</exception>
-        private static Regex BuildLogCallPattern()
-        {
-            List<string> prefixes = Escaped(LoggingMarkers.LogPrefixes);
-            List<string> methods = Escaped(LoggingMarkers.LogMethods);
-            if (prefixes.Count == 0 || methods.Count == 0)
-            {
-                throw new InvalidOperationException("The logging marker data must name at least one log prefix and one log method.");
-            }
-
-            // A method may carry the "log" prefix, as LogInformation and LogError do, so the prefix is optional and the
-            // matcher never needs a second hard-coded spelling of every logging method.
-            string pattern = "(?:" + string.Join("|", prefixes) + ")\\s*\\.\\s*(?:log)?(?:" + string.Join("|", methods) + ")\\s*\\(|\\bprint\\s*\\(";
-            return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-        }
-
-        /// <summary>
-        /// Escapes the markers so a marker that contains regular expression syntax matches literally.
-        /// </summary>
-        /// <param name="markers">The markers to escape.</param>
-        /// <returns>The escaped markers, with blank entries dropped.</returns>
-        private static List<string> Escaped(IReadOnlyList<string> markers)
-        {
-            List<string> escaped = new List<string>();
-            foreach (string marker in markers)
-            {
-                if (!string.IsNullOrWhiteSpace(marker))
-                {
-                    escaped.Add(Regex.Escape(marker.Trim()));
-                }
-            }
-
-            return escaped;
         }
 
         /// <summary>
@@ -999,34 +960,6 @@ namespace AnointedAutomation.Compliance
         private static readonly string[] DeadlineTokens = { "72", "hour", "deadline", "supervisory" };
 
         /// <summary>
-        /// The names that show a checkout is deployed as a service rather than consumed as a package.
-        /// </summary>
-        private static readonly string[] HostingArtifacts =
-        {
-            "Dockerfile", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml", "Procfile",
-            "Chart.yaml", "kustomization.yaml", "serverless.yml", "serverless.yaml", "vercel.json", "netlify.toml",
-            "fly.toml", "app.yaml", "render.yaml", "railway.json", "railway.toml", "nixpacks.toml", "app.json",
-            "heroku.yml", "now.json"
-        };
-
-        /// <summary>
-        /// The Kubernetes kinds that mean a manifest deploys a service, so a checkout with one is not a library even when
-        /// it carries no Dockerfile.
-        /// </summary>
-        private static readonly Regex KubernetesWorkloadPattern = new Regex(
-            @"^\s*kind:\s*(Deployment|StatefulSet|DaemonSet|ReplicaSet|Pod|CronJob|Job)\b",
-            RegexOptions.Multiline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-
-        /// <summary>
-        /// The package manifest names that show a checkout ships libraries other organisations run.
-        /// </summary>
-        private static readonly string[] PackageManifests =
-        {
-            "package.json", "composer.json", "pyproject.toml", "setup.py", "pom.xml", "build.gradle", "pubspec.yaml",
-            "Package.swift", "Cargo.toml", "go.mod"
-        };
-
-        /// <summary>
         /// Creates the collector.
         /// </summary>
         /// <param name="scan">The checkout scan.</param>
@@ -1073,7 +1006,7 @@ namespace AnointedAutomation.Compliance
             // A library cannot notify a supervisory authority: it ships code that other organisations run, so the Article 33
             // duty belongs to whoever operates the service. Reporting it as not applicable keeps a package repository from
             // failing a duty it can never discharge, while a checkout that ships a deployment artifact is still held to it.
-            if (IsLibraryCheckout())
+            if (LibraryScope.IsLibrary(Scan.Context, Scan.Files))
             {
                 NotApplicable(
                     result,
@@ -1097,50 +1030,6 @@ namespace AnointedAutomation.Compliance
             result.Findings.Add(AtFirstPersonalData(
                 FindingSeverity.High,
                 "No personal data breach notification hook was found in the source."));
-        }
-
-        /// <summary>
-        /// Tells whether the checkout is a library: it publishes packages and ships no deployment artifact, so it runs no
-        /// service of its own and the breach-notification duty belongs to the organisation that operates one.
-        /// </summary>
-        /// <returns>True when the checkout publishes packages and declares no hosted service.</returns>
-        private bool IsLibraryCheckout()
-        {
-            if (Scan.Context.FindFiles(HostingArtifacts).Count > 0 || HasKubernetesWorkload())
-            {
-                return false;
-            }
-
-            if (Scan.Context.FindFiles(PackageManifests).Count > 0)
-            {
-                return true;
-            }
-
-            return Scan.Context.FindFilesWithExtensions(".csproj", ".fsproj", ".vbproj").Count > 0;
-        }
-
-        /// <summary>
-        /// Tells whether a manifest in the checkout deploys a Kubernetes workload, which is a hosted service even when the
-        /// checkout carries no Dockerfile.
-        /// </summary>
-        /// <returns>True when a Kubernetes workload manifest is present.</returns>
-        private bool HasKubernetesWorkload()
-        {
-            foreach (ScannedFile file in Scan.Files)
-            {
-                if (!file.Path.EndsWith(".yaml", StringComparison.OrdinalIgnoreCase)
-                    && !file.Path.EndsWith(".yml", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (KubernetesWorkloadPattern.IsMatch(file.Text))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         /// <summary>

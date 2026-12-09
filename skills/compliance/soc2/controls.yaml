@@ -9,7 +9,8 @@ framework: Soc2
 disclaimer: >-
   This is an automated readiness check, not a certification. Passing it does not make an
   organisation SOC 2 compliant, and a SOC 2 report needs an accredited auditor. Policies,
-  training, risk assessment, change approval and management review can only be supplied by a person.
+  training, risk assessment, change approval, HR records, vendor contracts, board oversight
+  and management review can only be supplied by a person.
 
 sources:
   - AICPA Trust Services Criteria (2017, with the 2022 points of focus)
@@ -23,6 +24,20 @@ controls:
     requirement: TSC CC6.1 and CC6.2 logical and physical access controls
     check: Find an endpoint or route and require an authentication or authorization marker in the checkout.
     remediation: Authenticate every endpoint and authorize each action against a role or policy.
+    human-evidence: false
+
+  - id: SOC2-CC6-MFA
+    title: Multi-factor authentication protects access to systems and data
+    requirement: TSC CC6.1 logical access controls
+    check: Find an authentication configuration and require a multi-factor marker (MFA, TOTP, WebAuthn, two-factor); not applicable without authentication.
+    remediation: Add a second authentication factor (TOTP, WebAuthn or a push prompt) to sign-in and to privileged actions.
+    human-evidence: false
+
+  - id: SOC2-CC6-LEAST-PRIVILEGE
+    title: Access is limited to the roles and permissions each person needs
+    requirement: TSC CC6.3 role-based access and least privilege
+    check: Find an endpoint and require a role, permission or policy guard (an authorization attribute or route guard such as Authorize(Roles or hasRole); not applicable without endpoints, or on a library checkout that publishes packages and ships no deployment artifact.
+    remediation: Guard every endpoint with a role, permission or policy check instead of authentication alone.
     human-evidence: false
 
   - id: SOC2-CC6-SECRETS
@@ -53,11 +68,67 @@ controls:
     remediation: Write authentication, authorization and change events to an audit log with the actor and the time.
     human-evidence: false
 
+  - id: SOC2-CC7-ERROR-LOGGING
+    title: Caught exceptions are written to the log
+    requirement: TSC CC7.2 monitoring of system events
+    check: Read every catch block in the product source and require a log call inside its body (the catch clause itself never counts). A catch that does not log is Partial, an empty catch fails, a catch that only takes shutdown cancellation is the quiet case and is exempt, and test projects are not evidence; not applicable when the product source catches nothing.
+    remediation: Log every caught exception with its stack trace and the operation that failed before handling, returning or rethrowing it.
+    human-evidence: false
+
+  - id: SOC2-CC7-ALERTING
+    title: Security events raise an alert to a monitored route
+    requirement: TSC CC7.2 and CC7.3 monitoring and detection of security events
+    check: Find an alert route or alerting configuration (PagerDuty, Opsgenie, Alertmanager, Sentry, an on-call hook or a notification channel).
+    remediation: Route security and error alerts to a monitored channel with a named on-call owner.
+    human-evidence: false
+
   - id: SOC2-CC7-INCIDENT-RESPONSE
     title: Security incidents are detected, triaged and responded to under a documented program
     requirement: TSC CC7.3 to CC7.5 incident response
     check: Report the incident plan, the incident log and the post-incident review as human evidence.
     remediation: Document the incident response plan, the escalation path and the post-incident review, and attach them as evidence.
+    human-evidence: true
+
+  - id: SOC2-CC8-CI
+    title: Automated tests and builds run on every change
+    requirement: TSC CC8.1 change management
+    check: Find a CI pipeline (.github/workflows, GitLab CI or Azure Pipelines) that runs on a change and tests or builds it.
+    remediation: Add a CI pipeline that builds and tests every pull request, and block the merge when it fails.
+    human-evidence: false
+
+  - id: SOC2-CC8-CODE-REVIEW
+    title: A second person reviews every change before it lands
+    requirement: TSC CC8.1 change management
+    check: Find a CODEOWNERS file or a committed required-review setting.
+    remediation: Require an approving review through CODEOWNERS or the repository host's review setting.
+    human-evidence: false
+
+  - id: SOC2-CC8-PROTECTED-BRANCHES
+    title: The release branch is protected against unreviewed pushes
+    requirement: TSC CC8.1 change management
+    check: Find a committed branch protection rule or ruleset, and otherwise ask a person for the host's settings.
+    remediation: Protect the release branch, require the CI check and a review, and restrict who may push.
+    human-evidence: false
+
+  - id: SOC2-CC8-CHANGE-MANAGEMENT
+    title: Changes are authorized, tested and reviewed before release
+    requirement: TSC CC8.1 change management
+    check: Record any CI or review configuration and ask a person for the approval and reviewer evidence.
+    remediation: Record the change approval, the automated test evidence and the reviewer for each release.
+    human-evidence: true
+
+  - id: SOC2-CC9-VENDOR-INVENTORY
+    title: Third-party dependencies and services are inventoried
+    requirement: TSC CC9.1 vendor and business partner risk
+    check: Find a dependency manifest or lock file that inventories the third parties the checkout relies on.
+    remediation: Keep a dependency manifest and lock file, and record every hosted service the product relies on.
+    human-evidence: false
+
+  - id: SOC2-CC9-VENDOR-CONTRACTS
+    title: Vendor contracts and security assessments are current
+    requirement: TSC CC9.1 and CC9.2 vendor risk management
+    check: Record any vendor, supplier or contract document in the checkout and ask a person for the signed agreements and the review.
+    remediation: Attach the contract, the security assessment and the review date for each vendor that handles data.
     human-evidence: true
 
   - id: SOC2-A1-BACKUPS
@@ -67,11 +138,25 @@ controls:
     remediation: Configure scheduled backups and record a successful restore test.
     human-evidence: false
 
+  - id: SOC2-A1-HEALTH-CHECKS
+    title: The service reports its health so failures are detected quickly
+    requirement: TSC A1.1 and A1.2 availability
+    check: Find an endpoint and require a health, readiness or liveness endpoint; not applicable without endpoints.
+    remediation: Expose a health or readiness endpoint and monitor it.
+    human-evidence: false
+
   - id: SOC2-C1-DATA-INVENTORY
     title: Confidential data is inventoried with a purpose and a retention period
     requirement: TSC C1.1 and P4.1 confidentiality and privacy
     check: Read data-inventory.yaml and require field, purpose and retention on every entry, or fail when data is handled with no inventory.
     remediation: Add a data-inventory.yaml that names every personal or confidential field with its purpose and retention period.
+    human-evidence: false
+
+  - id: SOC2-C1-KEY-ROTATION
+    title: Encryption keys and credentials are rotated
+    requirement: TSC C1.1 and CC6.1 confidentiality and key management
+    check: Find key or credential material and require a key-specific rotation mechanism or procedure (KMS, a key vault, a secrets manager or a key rotation schedule); not applicable without key material.
+    remediation: Rotate keys and credentials on a schedule through a key vault or secrets manager, and record the last rotation.
     human-evidence: false
 
   - id: SOC2-P4-RETENTION
@@ -88,13 +173,6 @@ controls:
     remediation: Add a dependency scanner to CI and upgrade every package the local advisory data flags.
     human-evidence: false
 
-  - id: SOC2-CC8-CHANGE-MANAGEMENT
-    title: Changes are authorized, tested and reviewed before release
-    requirement: TSC CC8.1 change management
-    check: Record any CI or review configuration and ask a person for the approval and reviewer evidence.
-    remediation: Record the change approval, the automated test evidence and the reviewer for each release.
-    human-evidence: true
-
   - id: SOC2-CC3-RISK-ASSESSMENT
     title: Risks are identified and assessed on a schedule
     requirement: TSC CC3.1 and CC3.2 risk assessment
@@ -107,6 +185,20 @@ controls:
     requirement: TSC CC1.1 to CC1.5 control environment
     check: Record any policy document in the checkout and ask a person for the approval and acknowledgement records.
     remediation: Attach the approved security policies and the record that staff acknowledged them.
+    human-evidence: true
+
+  - id: SOC2-CC1-HR-ONBOARDING
+    title: Access is granted and removed through HR onboarding and offboarding
+    requirement: TSC CC1.4 and CC6.2 competence and access removal
+    check: Record any onboarding or offboarding document in the checkout and ask a person for the grant and revocation records.
+    remediation: Attach the onboarding and offboarding checklist, the access grant for each hire and the revocation for each leaver.
+    human-evidence: true
+
+  - id: SOC2-CC1-BOARD-OVERSIGHT
+    title: The board or an equivalent body oversees the security program
+    requirement: TSC CC1.2 board oversight
+    check: Record any governance document in the checkout and ask a person for the board minutes and the management review.
+    remediation: Attach the board or owner meeting minutes that record security oversight and the management review.
     human-evidence: true
 
   - id: SOC2-CC2-TRAINING

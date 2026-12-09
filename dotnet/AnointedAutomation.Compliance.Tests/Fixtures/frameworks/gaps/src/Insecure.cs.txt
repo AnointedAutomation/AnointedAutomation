@@ -27,4 +27,18 @@ namespace GapService
             return client.GetStringAsync("http://records.partner-service.io/patients").Result;
         }
     }
+
+    public class PatientImporter
+    {
+        public void Import()
+        {
+            try
+            {
+                Load();
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
 }

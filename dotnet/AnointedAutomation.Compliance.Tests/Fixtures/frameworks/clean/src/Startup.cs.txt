@@ -1,4 +1,6 @@
 using System;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CleanService
 {
@@ -8,6 +10,7 @@ namespace CleanService
         {
             services.AddAuthentication("Bearer").AddJwtBearer();
             services.AddAuthorization();
+            services.AddMfa(options => options.RequireTotp = true);
             services.AddDbContext<AppDbContext>(options => options.UseEncryptionAtRest());
         }
 
@@ -16,6 +19,7 @@ namespace CleanService
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseHttpsRedirection();
+            app.UseHealthChecks("/health");
         }
     }
 
@@ -27,8 +31,22 @@ namespace CleanService
         [HttpGet("/records")]
         public IActionResult Get()
         {
-            auditLog.LogInformation("records read");
-            return Ok();
+            try
+            {
+                auditLog.LogInformation("records read");
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                auditLog.LogError(ex, "records read failed");
+                return StatusCode(500);
+            }
+        }
+
+        [HttpGet("/health")]
+        public IActionResult Health()
+        {
+            return Ok("healthy");
         }
     }
 }
