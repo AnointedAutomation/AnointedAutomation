@@ -202,8 +202,8 @@ dotnet tool install --global AnointedAutomation.SEO.Cli
 anointed-seo https://example.com --json --fail-under 80
 ```
 
-Exit codes: `0` passed, `1` failed, `2` invalid arguments. On npm, `@anointedautomation/anointed-seo` ships the same
-command (`npx @anointedautomation/anointed-seo https://example.com`).
+Exit codes: `0` passed, `1` failed, `2` invalid arguments. The same audit ships as a JavaScript CLI in
+`js/anointed-seo` (run `node cli.js https://example.com` from that folder; it is not on npm yet).
 
 ## License
 
