@@ -139,6 +139,24 @@ effects.Register(SinId.Stealing, new MyDebuff());
 effects.Apply(SinId.Stealing, character);
 ```
 
+## Virtue catalog
+
+Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Virtues/`)
+
+A typed catalog of virtues, each with a stable `VirtueId` (persist it; there is no 0 and no `Unknown`: a virtue is never unknown, so use `VirtueId?` for "no virtue"), a short label, a `VirtueCategory`, the Greek (New Testament) and Hebrew (Old Testament) terms it is reasoned from, a NASB-based note, and validated `ScriptureReference` values. The nine fruit of the Spirit (Galatians 5:22-23) come first, in Paul's order, under `VirtueCategory.FruitOfTheSpirit`; the 28 existing virtues follow.
+
+The 30 hand-written virtue classes (`Virtues.cs`, `MoreVirtues.cs`) are folded into the catalog: each class keeps its `Upholds` behavior but reads its name and Scripture from its entry, so there is one source of virtue metadata. Every catalogued sin names at least one opposing virtue, by its own entry where one is listed and otherwise by its `SinCategory`.
+
+```csharp
+VirtueEntry love = VirtueCatalog.Get(VirtueId.Love);
+IReadOnlyList<VirtueEntry> fruit = VirtueCatalog.FruitsOfTheSpirit();
+IReadOnlyList<VirtueId> againstTheft = VirtueCatalog.Opposing(SinId.Stealing); // Generosity, JustRecompense, Trustworthiness
+IReadOnlyList<SinEntry> opposedByLove = VirtueCatalog.SinsOpposing(VirtueId.Love);
+Resolution r = Reality.Revealed().Witness(new Act("gave his cloak", VirtueCatalog.Concept(VirtueId.Generosity)));
+```
+
+`Creed.ToJson()` and `Creed.ToPrompt()` include the whole catalog (`virtues` in the JSON, a table in the prompt).
+
 ## Trinity, love triad, and the AI creed (1.1.0)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs`, `Commitment.cs`, `Creed.cs`). All additive; nothing existing was removed or changed in behavior.

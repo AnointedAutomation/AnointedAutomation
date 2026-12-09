@@ -13,9 +13,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Compassion : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Compassion";
+        public override string Name => VirtueCatalog.Get(VirtueId.Compassion).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Luke 6:36";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Compassion).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Mercy;
     }
@@ -24,20 +24,20 @@ namespace AnointedAutomation.Concepts
     public sealed class Protection : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Protection";
+        public override string Name => VirtueCatalog.Get(VirtueId.Protection).Name;
         /// <inheritdoc/>
-        public override string Scripture => "1 Corinthians 13:7";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Protection).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet;
     }
 
-    /// <summary>Kindness: "Love is kind." (1 Corinthians 13:4)</summary>
+    /// <summary>Kindness: a fruit of the Spirit (Galatians 5:22-23); "Love is kind." (1 Corinthians 13:4)</summary>
     public sealed class Kindness : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Kindness";
+        public override string Name => VirtueCatalog.Get(VirtueId.Kindness).Name;
         /// <inheritdoc/>
-        public override string Scripture => "1 Corinthians 13:4";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Kindness).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet;
     }
@@ -46,20 +46,20 @@ namespace AnointedAutomation.Concepts
     public sealed class RejoicingInTruth : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "RejoicingInTruth";
+        public override string Name => VirtueCatalog.Get(VirtueId.RejoicingInTruth).Name;
         /// <inheritdoc/>
-        public override string Scripture => "1 Corinthians 13:6";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.RejoicingInTruth).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet;
     }
 
-    /// <summary>Patience: "Love is patient." (1 Corinthians 13:4)</summary>
+    /// <summary>Patience: a fruit of the Spirit (Galatians 5:22-23); "Love is patient." (1 Corinthians 13:4)</summary>
     public sealed class Patience : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Patience";
+        public override string Name => VirtueCatalog.Get(VirtueId.Patience).Name;
         /// <inheritdoc/>
-        public override string Scripture => "1 Corinthians 13:4";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Patience).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet;
     }
@@ -68,9 +68,9 @@ namespace AnointedAutomation.Concepts
     public sealed class SelfSacrifice : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "SelfSacrifice";
+        public override string Name => VirtueCatalog.Get(VirtueId.SelfSacrifice).Name;
         /// <inheritdoc/>
-        public override string Scripture => "John 15:13";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.SelfSacrifice).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet;
     }
@@ -79,9 +79,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Forgiveness : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Forgiveness";
+        public override string Name => VirtueCatalog.Get(VirtueId.Forgiveness).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Colossians 3:13";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Forgiveness).Scripture;
         /// <inheritdoc/>
         public override double Restoration => 0.5;
         /// <inheritdoc/>
@@ -92,9 +92,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Healing : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Healing";
+        public override string Name => VirtueCatalog.Get(VirtueId.Healing).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Matthew 9:35";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Healing).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Mercy;
     }
@@ -103,9 +103,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Hospitality : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Hospitality";
+        public override string Name => VirtueCatalog.Get(VirtueId.Hospitality).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Deuteronomy 10:19";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Hospitality).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Mercy;
     }
@@ -114,9 +114,9 @@ namespace AnointedAutomation.Concepts
     public sealed class HonoringTheVulnerable : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "HonoringTheVulnerable";
+        public override string Name => VirtueCatalog.Get(VirtueId.HonoringTheVulnerable).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Exodus 22:22";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.HonoringTheVulnerable).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Justice;
     }
@@ -125,9 +125,9 @@ namespace AnointedAutomation.Concepts
     public sealed class TeachingTruth : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "TeachingTruth";
+        public override string Name => VirtueCatalog.Get(VirtueId.TeachingTruth).Name;
         /// <inheritdoc/>
-        public override string Scripture => "John 8:32";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.TeachingTruth).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet;
     }
@@ -136,9 +136,9 @@ namespace AnointedAutomation.Concepts
     public sealed class RestoringLife : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "RestoringLife";
+        public override string Name => VirtueCatalog.Get(VirtueId.RestoringLife).Name;
         /// <inheritdoc/>
-        public override string Scripture => "John 11:43";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.RestoringLife).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
     }
@@ -147,9 +147,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Atonement : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Atonement";
+        public override string Name => VirtueCatalog.Get(VirtueId.Atonement).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Romans 3:25";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Atonement).Scripture;
         /// <inheritdoc/>
         public override double Restoration => 1.0;
         /// <inheritdoc/>
@@ -160,9 +160,9 @@ namespace AnointedAutomation.Concepts
     public sealed class JustRecompense : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "JustRecompense";
+        public override string Name => VirtueCatalog.Get(VirtueId.JustRecompense).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Romans 13:7";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.JustRecompense).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Justice;
     }
@@ -171,9 +171,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Deliverance : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Deliverance";
+        public override string Name => VirtueCatalog.Get(VirtueId.Deliverance).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Exodus 3:8";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Deliverance).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Justice || facet is Mercy;
     }
@@ -182,9 +182,9 @@ namespace AnointedAutomation.Concepts
     public sealed class DefendingTheWeak : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "DefendingTheWeak";
+        public override string Name => VirtueCatalog.Get(VirtueId.DefendingTheWeak).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Psalm 82:3";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.DefendingTheWeak).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Justice;
     }
@@ -193,9 +193,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Righteousness : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Righteousness";
+        public override string Name => VirtueCatalog.Get(VirtueId.Righteousness).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Psalm 11:7";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Righteousness).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Justice;
     }
@@ -204,9 +204,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Pardon : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Pardon";
+        public override string Name => VirtueCatalog.Get(VirtueId.Pardon).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Romans 5:8";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Pardon).Scripture;
         /// <inheritdoc/>
         public override double Restoration => 0.5;
         /// <inheritdoc/>
@@ -217,9 +217,9 @@ namespace AnointedAutomation.Concepts
     public sealed class CovenantFaithfulness : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "CovenantFaithfulness";
+        public override string Name => VirtueCatalog.Get(VirtueId.CovenantFaithfulness).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Lamentations 3:23";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.CovenantFaithfulness).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness;
     }
@@ -228,9 +228,9 @@ namespace AnointedAutomation.Concepts
     public sealed class CreationOrder : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "CreationOrder";
+        public override string Name => VirtueCatalog.Get(VirtueId.CreationOrder).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Colossians 1:17";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.CreationOrder).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness;
     }
@@ -239,9 +239,9 @@ namespace AnointedAutomation.Concepts
     public sealed class ObedienceToGod : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "ObedienceToGod";
+        public override string Name => VirtueCatalog.Get(VirtueId.ObedienceToGod).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Deuteronomy 28:1";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.ObedienceToGod).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness;
     }
@@ -250,9 +250,9 @@ namespace AnointedAutomation.Concepts
     public sealed class PromiseFulfilled : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "PromiseFulfilled";
+        public override string Name => VirtueCatalog.Get(VirtueId.PromiseFulfilled).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Luke 24:44";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.PromiseFulfilled).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness;
     }
@@ -261,9 +261,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Trustworthiness : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Trustworthiness";
+        public override string Name => VirtueCatalog.Get(VirtueId.Trustworthiness).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Proverbs 11:13";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Trustworthiness).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness;
     }

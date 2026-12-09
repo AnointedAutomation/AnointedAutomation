@@ -178,6 +178,21 @@ namespace AnointedAutomation.Concepts
                     }
 
                     writer.WriteEndArray();
+
+                    writer.WriteStartArray("virtues");
+                    foreach (VirtueEntry virtue in VirtueCatalog.All)
+                    {
+                        writer.WriteStartObject();
+                        writer.WriteNumber("id", (uint)virtue.Id);
+                        writer.WriteString("name", virtue.Name);
+                        writer.WriteString("category", virtue.Category.ToString());
+                        writer.WriteString("scripture", virtue.Scripture);
+                        writer.WriteString("greek", virtue.Greek);
+                        writer.WriteString("hebrew", virtue.Hebrew);
+                        writer.WriteEndObject();
+                    }
+
+                    writer.WriteEndArray();
                     WriteNames(writer, "decisionRules", DecisionRules);
                     writer.WriteEndObject();
                 }
@@ -252,6 +267,20 @@ namespace AnointedAutomation.Concepts
                 md.Append(" | ").Append(concept.Restoration.ToString(System.Globalization.CultureInfo.InvariantCulture));
                 md.Append(" | ").Append(string.Join(", ", FacetNames(concept, true)));
                 md.Append(" | ").Append(string.Join(", ", FacetNames(concept, false)));
+                md.Append(" |\n");
+            }
+
+            md.Append("\n## Virtue catalog\n\n");
+            md.Append("The fruit of the Spirit (Galatians 5:22-23) heads the virtue catalog, reasoned from the Greek of the New Testament and the Hebrew of the Old Testament with the NASB English label. Every catalogued sin names at least one opposing virtue.\n\n");
+            md.Append("| Name | Category | Scripture | Greek | Hebrew |\n");
+            md.Append("|---|---|---|---|---|\n");
+            foreach (VirtueEntry virtue in VirtueCatalog.All)
+            {
+                md.Append("| ").Append(virtue.Name);
+                md.Append(" | ").Append(virtue.Category.ToString());
+                md.Append(" | ").Append(virtue.Scripture);
+                md.Append(" | ").Append(virtue.Greek);
+                md.Append(" | ").Append(virtue.Hebrew);
                 md.Append(" |\n");
             }
 

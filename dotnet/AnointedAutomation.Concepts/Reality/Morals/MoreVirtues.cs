@@ -12,9 +12,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Humility : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Humility";
+        public override string Name => VirtueCatalog.Get(VirtueId.Humility).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Micah 6:8";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Humility).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
     }
@@ -23,9 +23,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Generosity : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Generosity";
+        public override string Name => VirtueCatalog.Get(VirtueId.Generosity).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Proverbs 19:17";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Generosity).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Mercy;
     }
@@ -34,9 +34,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Repentance : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Repentance";
+        public override string Name => VirtueCatalog.Get(VirtueId.Repentance).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Joel 2:13";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Repentance).Scripture;
         /// <inheritdoc/>
         public override double Restoration => 0.5;
         /// <inheritdoc/>
@@ -47,9 +47,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Trust : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Trust";
+        public override string Name => VirtueCatalog.Get(VirtueId.Trust).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Habakkuk 2:4";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Trust).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness;
     }
@@ -58,9 +58,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Worship : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Worship";
+        public override string Name => VirtueCatalog.Get(VirtueId.Worship).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Psalm 29:2";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Worship).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness || facet is LoveFacet;
     }
@@ -69,9 +69,9 @@ namespace AnointedAutomation.Concepts
     public sealed class Peacemaking : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "Peacemaking";
+        public override string Name => VirtueCatalog.Get(VirtueId.Peacemaking).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Matthew 5:9";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.Peacemaking).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is LoveFacet || facet is Faithfulness;
     }
@@ -80,9 +80,9 @@ namespace AnointedAutomation.Concepts
     public sealed class CourageousFaith : MoralConcept
     {
         /// <inheritdoc/>
-        public override string Name => "CourageousFaith";
+        public override string Name => VirtueCatalog.Get(VirtueId.CourageousFaith).Name;
         /// <inheritdoc/>
-        public override string Scripture => "Joshua 1:9";
+        public override string Scripture => VirtueCatalog.Get(VirtueId.CourageousFaith).Scripture;
         /// <inheritdoc/>
         public override bool Upholds(DivineAttribute facet) => facet is Faithfulness;
     }

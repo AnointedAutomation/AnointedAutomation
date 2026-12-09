@@ -132,6 +132,16 @@ Namespace `AnointedAutomation.Concepts`. Two areas live here: the original conce
   Enums.Sin or its category, so Reality.Witness reads it), and ISinConsequence.cs/SinConsequenceRegistry.cs (the
   consumer extension point for effects). Concepts now references AnointedAutomation.Enums.
 
+- Virtue catalog (additive): Reality/Morals/Virtues/ holds VirtueId.cs and VirtueCatalog.Entries.cs (the coded
+  catalog: 37 virtues, the nine fruit of the Spirit in Galatians 5:22-23 order first), VirtueEntry.cs (name, category,
+  Greek and Hebrew terms, NASB-based note, validated Scripture references), VirtueCategory.cs (no Unknown; real
+  categories from 1), VirtueCatalog.cs (Get/TryGet/InCategory/FruitsOfTheSpirit/Concept, precomputed dictionaries),
+  CataloguedVirtue.cs (a MoralConcept for a catalogued virtue without a hand-written class), and
+  VirtueCatalog.SinMap.cs (Opposing by SinId or SinCategory, SinsOpposing for the inverse; every non-omitted sin has at
+  least one). The hand-written classes in Virtues.cs and MoreVirtues.cs are folded in: they keep their Upholds behavior
+  and read Name/Scripture from the catalog. Creed emits the catalog (virtues in JSON, a table in the prompt). Tests:
+  Virtues/ (VirtueCatalogTests, VirtueSinMappingTests, VirtueCreedTests, NoUnknownVirtueEnumsTests).
+
 - Trinity, love triad, and creed (1.1.0, additive): Trinity/ holds Trinity.cs (one God in three
   Persons over a Reality: one shared Essence instance = Reality.Character, three distinct
   DivinePerson objects, undivided Work/WorkThrough), DivinePerson.cs, DivinePersonKind.cs (Unknown=0),
