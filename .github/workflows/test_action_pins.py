@@ -48,7 +48,8 @@ ALREADY_PINNED = {
 def action_references():
     """Yield ``(workflow, line number, action, revision, comment)`` for every remote ``uses:`` line.
 
-    Local composite actions (``./``), first-party ``actions/*`` (a separate issue) and Docker references are skipped.
+    Local composite actions (``./``), first-party ``actions/*`` (guarded by ``test_actions_org_pins.py``) and Docker
+    references are skipped.
 
     :return: Generator of the parsed reference tuples.
     """
