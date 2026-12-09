@@ -19,6 +19,17 @@ namespace AnointedAutomation.Compliance
         private static readonly string[] SkippedDirectoryNames = { ".git", "node_modules", "bin", "obj" };
 
         /// <summary>
+        /// The directory names of the compliance tool itself: the auditor package, its command-line front end and its
+        /// tests. A walk never reports a file under one of them, so the tool does not flag its own detector pattern
+        /// strings or the fixtures it uses to test those detectors. Matching a whole path segment means the exclusion
+        /// still holds when the audit is pointed at a subdirectory of the repository.
+        /// </summary>
+        private static readonly string[] OwnProjectDirectoryNames =
+        {
+            "AnointedAutomation.Compliance", "AnointedAutomation.Compliance.Cli", "AnointedAutomation.Compliance.Tests"
+        };
+
+        /// <summary>
         /// Creates a context over one checkout.
         /// </summary>
         /// <param name="rootPath">The repository root to inspect.</param>
@@ -48,7 +59,8 @@ namespace AnointedAutomation.Compliance
         /// skipped instead of ending the walk, except for an IO error, which stops the walk and returns what was found.
         /// </returns>
         /// <remarks>
-        /// The walk never descends into <c>.git</c>, <c>node_modules</c>, <c>bin</c> or <c>obj</c>.
+        /// The walk never descends into <c>.git</c>, <c>node_modules</c>, <c>bin</c> or <c>obj</c>, and never reports a
+        /// file of the compliance tool itself.
         /// </remarks>
         public IReadOnlyList<string> FindFiles(params string[] fileNames)
         {
@@ -232,7 +244,13 @@ namespace AnointedAutomation.Compliance
             {
                 foreach (string fullPath in enumerable)
                 {
-                    matches.Add(RelativeTo(fullPath));
+                    string relativePath = RelativeTo(fullPath);
+                    if (IsOwnProjectFile(relativePath))
+                    {
+                        continue;
+                    }
+
+                    matches.Add(relativePath);
                 }
             }
             catch (IOException ex)
@@ -427,6 +445,28 @@ namespace AnointedAutomation.Compliance
                 fullPath,
                 out actualFullPath,
                 directory => Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly));
+        }
+
+        /// <summary>
+        /// Tells whether a repository relative path belongs to the compliance tool itself, whose own detector strings and
+        /// test fixtures must never become findings of its audit.
+        /// </summary>
+        /// <param name="relativePath">The repository relative path with forward slashes.</param>
+        /// <returns>True when any path segment is a directory of the compliance tool.</returns>
+        private static bool IsOwnProjectFile(string relativePath)
+        {
+            foreach (string segment in relativePath.Split('/'))
+            {
+                foreach (string own in OwnProjectDirectoryNames)
+                {
+                    if (string.Equals(segment, own, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         /// <summary>

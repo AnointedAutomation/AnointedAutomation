@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Xunit;
 
@@ -281,6 +282,132 @@ namespace AnointedAutomation.Compliance.Tests
 
             InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => Scan(root));
             Assert.Contains("partial evidence", exception.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The same credential-shape literal sits in the auditor's own detector source and in its test fixture, where it
+        /// is only an example, and in the checkout's own source, where it is real. Only the real one is reported. This
+        /// proves the exclusion is path based, so the auditor's own detector strings and fixtures cannot become findings
+        /// while every genuine detection still works.
+        /// </summary>
+        [Fact]
+        public void Scan_ReportsACredentialOnlyOutsideTheAuditorsOwnPaths()
+        {
+            using TempRoot root = new TempRoot();
+            string literal = "public class Settings { private string password = \"hunter2-real-secret\"; }\n";
+            root.Write("dotnet/AnointedAutomation.Compliance/SharedEvidenceCollectors.cs.txt", literal);
+            root.Write("dotnet/AnointedAutomation.Compliance.Tests/Fixtures/frameworks/gaps/src/Insecure.cs.txt", literal);
+            root.Write("src/Settings.cs.txt", literal);
+
+            ControlResult result = CollectResult(new SharedCredentialCollector(Scan(root), TestDefinition()));
+
+            Assert.Equal(ControlStatus.Fail, result.status);
+            Finding finding = Assert.Single(result.Findings);
+            Assert.Equal("src/Settings.cs.txt", finding.FilePath);
+        }
+
+        /// <summary>
+        /// The auditor's own package directory, command-line directory and test directory hold files the scan would
+        /// otherwise read, including a fixture carrying the plaintext-http pattern. None of them is read, so no evidence
+        /// can be drawn from the auditor's detector definitions or its fixtures. This proves the walk itself skips the
+        /// tool's own tree rather than filtering findings after the fact.
+        /// </summary>
+        [Fact]
+        public void Scan_SkipsTheAuditorsOwnSourcesAndFixtures()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("dotnet/AnointedAutomation.Compliance/SharedEvidenceCollectors.cs.txt", "string plain = \"http://records.partner-service.io/v1\";\n");
+            root.Write("dotnet/AnointedAutomation.Compliance.Cli/ComplianceCli.cs", "string plain = \"http://records.partner-service.io/v1\";\n");
+            root.Write("dotnet/AnointedAutomation.Compliance.Tests/Fixtures/frameworks/gaps/src/Insecure.cs.txt", "string plain = \"http://records.partner-service.io/v1\";\n");
+            root.Write("dotnet/AnointedAutomation.Compliance.Tests/SharedEvidenceCollectorTests.cs", "string plain = \"http://records.partner-service.io/v1\";\n");
+            root.Write("src/Client.cs.txt", "public class Client { }\n");
+
+            SharedEvidenceScan scan = Scan(root);
+
+            Assert.DoesNotContain(scan.Files, file => IsComplianceToolPath(file.Path));
+            Assert.Contains(scan.Files, file => string.Equals(file.Path, "src/Client.cs.txt", StringComparison.Ordinal));
+            Assert.Single(scan.Files);
+        }
+
+        /// <summary>
+        /// Auditing this repository, the checkout that holds the compliance tool itself, produces no finding whose file
+        /// is one of the tool's own sources, its command-line front end or its tests and fixtures. This is the
+        /// regression test for the code-scanning alerts that the tool raised against its own detector pattern strings
+        /// and fixtures; it runs every framework auditor, so all four prove the exclusion.
+        /// </summary>
+        [Fact]
+        public void RepositoryAudit_ReportsNoFindingInTheComplianceToolItself()
+        {
+            string? root = FindRepositoryRoot();
+            Assert.False(string.IsNullOrEmpty(root), "The repository root could not be found above " + AppContext.BaseDirectory + ".");
+
+            CollectorContext context = new CollectorContext(root!);
+            List<ComplianceRun> runs = new List<ComplianceRun>
+            {
+                Soc2Auditor.Audit(context, "1.0.0"),
+                Iso27001Auditor.Audit(context, "1.0.0"),
+                HipaaAuditor.Audit(context, "1.0.0"),
+                GdprAuditor.Audit(context, "1.0.0")
+            };
+
+            List<string> ownFindings = new List<string>();
+            foreach (ComplianceRun run in runs)
+            {
+                foreach (ControlResult control in run.Controls)
+                {
+                    foreach (Finding finding in control.Findings)
+                    {
+                        if (IsComplianceToolPath(finding.FilePath))
+                        {
+                            ownFindings.Add(control.ControlId + " at " + finding.FilePath + ":" + finding.line);
+                        }
+                    }
+                }
+            }
+
+            Assert.Empty(ownFindings);
+        }
+
+        /// <summary>
+        /// Finds the repository root by walking up from the test output until a directory holding the solution and the
+        /// compliance projects is reached.
+        /// </summary>
+        /// <returns>The full root path, or null when the test is not running inside the repository.</returns>
+        private static string? FindRepositoryRoot()
+        {
+            DirectoryInfo? directory = new DirectoryInfo(AppContext.BaseDirectory);
+            while (directory != null)
+            {
+                if (File.Exists(Path.Combine(directory.FullName, "dotnet", "AnointedAutomation.sln"))
+                    && Directory.Exists(Path.Combine(directory.FullName, "dotnet", "AnointedAutomation.Compliance")))
+                {
+                    return directory.FullName;
+                }
+
+                directory = directory.Parent;
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Tells whether a repository relative path belongs to the compliance tool itself.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when any path segment names the auditor package, its command-line front end or its tests.</returns>
+        private static bool IsComplianceToolPath(string path)
+        {
+            foreach (string segment in path.Split('/'))
+            {
+                if (string.Equals(segment, "AnointedAutomation.Compliance", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(segment, "AnointedAutomation.Compliance.Cli", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(segment, "AnointedAutomation.Compliance.Tests", StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
