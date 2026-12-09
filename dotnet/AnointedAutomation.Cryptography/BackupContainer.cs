@@ -76,6 +76,10 @@ namespace AnointedAutomation.Cryptography
         /// <param name="plaintext">The stream to read.</param>
         /// <param name="destination">The stream to write the backup to; it is left open.</param>
         /// <param name="password">The password.</param>
+        /// <remarks>
+        /// A caller handling a real password should use the <see cref="Seal(Stream, Stream, ReadOnlySpan{byte})"/>
+        /// overload with a pinned buffer it zeroes itself, because a string cannot be zeroed.
+        /// </remarks>
         /// <exception cref="ArgumentNullException">A stream or the password is null.</exception>
         /// <exception cref="ArgumentException">The password is empty.</exception>
         public static void Seal(Stream plaintext, Stream destination, string password)
@@ -96,6 +100,43 @@ namespace AnointedAutomation.Cryptography
             }
 
             if (password.Length == 0)
+            {
+                throw new ArgumentException("A backup password cannot be empty.", nameof(password));
+            }
+
+            byte[] encoded = Pbkdf2.EncodeUtf8Password(password);
+            try
+            {
+                Seal(plaintext, destination, encoded);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(encoded);
+            }
+        }
+
+        /// <summary>
+        /// Seals a plaintext stream into a backup stream with a key derived from a password the caller holds as bytes,
+        /// so the library never allocates a copy of it.
+        /// </summary>
+        /// <param name="plaintext">The stream to read.</param>
+        /// <param name="destination">The stream to write the backup to; it is left open.</param>
+        /// <param name="password">The password bytes, normally its UTF-8 encoding, at least one byte long.</param>
+        /// <exception cref="ArgumentNullException">A stream is null.</exception>
+        /// <exception cref="ArgumentException">The password is empty.</exception>
+        public static void Seal(Stream plaintext, Stream destination, ReadOnlySpan<byte> password)
+        {
+            if (plaintext == null)
+            {
+                throw new ArgumentNullException(nameof(plaintext));
+            }
+
+            if (destination == null)
+            {
+                throw new ArgumentNullException(nameof(destination));
+            }
+
+            if (password.IsEmpty)
             {
                 throw new ArgumentException("A backup password cannot be empty.", nameof(password));
             }
@@ -165,6 +206,11 @@ namespace AnointedAutomation.Cryptography
         /// <param name="destination">The stream to write the plaintext to; it is left open.</param>
         /// <param name="password">The password.</param>
         /// <returns><see cref="BackupOpenError.None"/> on success; otherwise why the backup was refused.</returns>
+        /// <remarks>
+        /// A caller handling a real password should use the
+        /// <see cref="TryOpen(Stream, Stream, ReadOnlySpan{byte})"/> overload with a pinned buffer it zeroes itself,
+        /// because a string cannot be zeroed.
+        /// </remarks>
         public static BackupOpenError TryOpen(Stream source, Stream destination, string password)
         {
             if (source == null || destination == null || password == null || password.Length == 0)
@@ -172,7 +218,33 @@ namespace AnointedAutomation.Cryptography
                 return BackupOpenError.Malformed;
             }
 
-            return OpenCore(source, destination, password, null, 0);
+            byte[] encoded = Pbkdf2.EncodeUtf8Password(password);
+            try
+            {
+                return TryOpen(source, destination, encoded);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(encoded);
+            }
+        }
+
+        /// <summary>
+        /// Opens a password protected backup into the destination stream with a password the caller holds as bytes, so
+        /// the library never allocates a copy of it.
+        /// </summary>
+        /// <param name="source">The backup stream to read; it is left open.</param>
+        /// <param name="destination">The stream to write the plaintext to; it is left open.</param>
+        /// <param name="password">The password bytes, normally its UTF-8 encoding.</param>
+        /// <returns><see cref="BackupOpenError.None"/> on success; otherwise why the backup was refused.</returns>
+        public static BackupOpenError TryOpen(Stream source, Stream destination, ReadOnlySpan<byte> password)
+        {
+            if (source == null || destination == null || password.IsEmpty)
+            {
+                return BackupOpenError.Malformed;
+            }
+
+            return OpenCore(source, destination, true, password, ReadOnlySpan<byte>.Empty, 0);
         }
 
         /// <summary>
@@ -189,7 +261,7 @@ namespace AnointedAutomation.Cryptography
                 return BackupOpenError.Malformed;
             }
 
-            return OpenCore(source, destination, null, key32, KeyGivenFlag);
+            return OpenCore(source, destination, false, ReadOnlySpan<byte>.Empty, key32, KeyGivenFlag);
         }
 
         /// <summary>
@@ -283,7 +355,7 @@ namespace AnointedAutomation.Cryptography
             }
         }
 
-        private static BackupOpenError OpenCore(Stream source, Stream destination, string? password, ReadOnlySpan<byte> directKey, byte expectedFlags)
+        private static BackupOpenError OpenCore(Stream source, Stream destination, bool hasPassword, ReadOnlySpan<byte> password, ReadOnlySpan<byte> directKey, byte expectedFlags)
         {
             byte[] header = new byte[HeaderLength];
             if (ReadBlock(source, header, 0, header.Length) != header.Length)
@@ -323,7 +395,7 @@ namespace AnointedAutomation.Cryptography
             byte[] plainBuffer = SecretBuffer.Allocate((int)segmentSize);
             try
             {
-                if (password != null)
+                if (hasPassword)
                 {
                     Pbkdf2.DeriveSha512(password, header.AsSpan(6, SaltLength), Pbkdf2.RecoveryIterations, key);
                 }

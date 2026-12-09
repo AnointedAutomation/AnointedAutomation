@@ -25,7 +25,7 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] actual = new byte[64];
 
             // Act
-            Pbkdf2.DeriveSha256(password, salt, 1, actual);
+            Pbkdf2.DeriveSha256Raw(password, salt, 1, actual);
 
             // Assert
             Assert.Equal(expected, actual);
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] actual = new byte[64];
 
             // Act
-            Pbkdf2.DeriveSha256(password, salt, 80000, actual);
+            Pbkdf2.DeriveSha256Raw(password, salt, 80000, actual);
 
             // Assert
             Assert.Equal(expected, actual);
@@ -119,5 +119,33 @@ namespace AnointedAutomation.Cryptography.Tests
             // Assert
             Assert.True(configured > owaspMinimum);
         }
+
+#if DEBUG
+        /// <summary>
+        /// Proves that the <see cref="ReadOnlySpan{T}"/> password overload derives exactly the same key as the UTF-8
+        /// string overload, and that the password copy the string overload allocates is zeroed, so a caller can keep the
+        /// password in a pinned buffer it zeroes itself and the library never leaves a password copy on the heap.
+        /// </summary>
+        [Fact]
+        public void DeriveSha256_WithSpanPassword_MatchesTheStringOverload()
+        {
+            // Arrange
+            string password = "correct horse battery staple";
+            byte[] passwordBytes = System.Text.Encoding.UTF8.GetBytes(password);
+            byte[] salt = TestVectors.FromHex("00010203040506070809");
+            byte[] fromString = new byte[32];
+            byte[] fromSpan = new byte[32];
+            byte[][] before = SecretTrace.Snapshot();
+
+            // Act
+            Pbkdf2.DeriveSha256(password, salt, 1000, fromString);
+            Pbkdf2.DeriveSha256(passwordBytes, salt, 1000, fromSpan);
+            byte[][] after = SecretTrace.Snapshot();
+
+            // Assert
+            Assert.Equal(fromString, fromSpan);
+            ZeroingTests.AssertNewBuffersAreZero(before, after);
+        }
+#endif
     }
 }
