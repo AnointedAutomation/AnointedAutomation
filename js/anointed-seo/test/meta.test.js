@@ -2,7 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkMetaUrl, MetaChecker, MetaHead, metaReportToJson } from "../src/meta.js";
+import { checkMeta, checkMetaUrl, MetaChecker, MetaHead, metaReportToJson } from "../src/meta.js";
 
 function document(head) {
   return `<!doctype html><html lang="en"><head>${head}</head><body></body></html>`;
@@ -246,4 +246,40 @@ test("a page with one of each tag reports no duplicate finding", () => {
   const report = new MetaChecker().check(document(head), "https://example.com/");
 
   assert.ok(!codes(report).some((code) => code.endsWith(".multiple")));
+});
+
+/**
+ * Proves the issue's page: a root canonical written without the trailing slash names the same URL as the page
+ * with it, so no `meta.canonical.other` finding is raised.
+ */
+test("a root canonical without the trailing slash matches the page", () => {
+  const head = '<title>A decent page title that is long enough ok</title>'
+    + '<link rel="canonical" href="https://example.com">';
+  const report = checkMeta(document(head), "https://example.com/");
+
+  assert.ok(!codes(report).includes("meta.canonical.other"));
+});
+
+/**
+ * Proves the issue's exact repro, which passes the page as a {url} descriptor, compares the canonical against
+ * that URL instead of treating the descriptor itself as the page address.
+ */
+test("a page given as a {url} descriptor is compared by its URL", () => {
+  const head = '<title>A decent page title that is long enough ok</title>'
+    + '<link rel="canonical" href="https://example.com">';
+  const report = checkMeta(document(head), { url: "https://example.com/" });
+
+  assert.ok(!codes(report).includes("meta.canonical.other"));
+});
+
+/**
+ * Proves the root-slash tolerance does not hide a real mismatch: a canonical naming another page is still
+ * reported as `meta.canonical.other`.
+ */
+test("a canonical on another page is still reported", () => {
+  const head = '<title>A decent page title that is long enough ok</title>'
+    + '<link rel="canonical" href="https://example.com/elsewhere">';
+  const report = checkMeta(document(head), { url: "https://example.com/" });
+
+  assert.ok(codes(report).includes("meta.canonical.other"));
 });

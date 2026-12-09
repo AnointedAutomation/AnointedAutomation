@@ -141,6 +141,15 @@ test("validate finds loops and chains across the whole table", () => {
   assert.ok(report.findings.some((finding) => finding.code === "redirect.loop" && finding.severity === "error"));
 });
 
+/**
+ * Proves an absolute URL with an empty path is canonicalized as the root path, so `https://example.com` and
+ * `https://example.com/` share one spelling.
+ */
+test("canonicalizeUrl treats a URL without a path as the root", () => {
+  assert.equal(canonicalizeUrl("https://example.com"), "https://example.com/");
+  assert.equal(canonicalizeUrl("https://example.com"), canonicalizeUrl("https://example.com/"));
+});
+
 test("canonicalizeUrl can lowercase the path", () => {
   assert.equal(canonicalizeUrl("https://Example.com/Shop/Shoe", { lowercasePath: true }), "https://example.com/shop/shoe");
 });

@@ -313,7 +313,7 @@ export function canonicalizeUrl(url, options) {
     return canonicalizePath(working, rules);
   }
 
-  const path = canonicalizePath(parsed.pathname, rules);
+  const path = canonicalizePath(parsed.pathname === "" ? "/" : parsed.pathname, rules);
   const query = canonicalQuery(parsed.search, rules);
   const host = rules.lowercaseHost ? parsed.hostname.toLowerCase() : parsed.hostname;
   const port = parsed.port ? `:${parsed.port}` : "";

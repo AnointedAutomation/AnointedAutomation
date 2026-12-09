@@ -159,6 +159,17 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal("https://example.com/Path?a=1&b=2", canonical);
         }
 
+        /// <summary>
+        /// Proves an absolute URL with an empty path is normalized as the root path, so
+        /// <c>https://example.com</c> and <c>https://example.com/</c> have one canonical spelling.
+        /// </summary>
+        [Fact]
+        public void CanonicalUrlTreatsAMissingPathAsTheRoot()
+        {
+            Assert.Equal("https://example.com/", CanonicalUrl.Normalize("https://example.com"));
+            Assert.Equal(CanonicalUrl.Normalize("https://example.com/"), CanonicalUrl.Normalize("https://example.com"));
+        }
+
         [Fact]
         public void CanonicalPathHandlesTrailingSlashAndQuery()
         {

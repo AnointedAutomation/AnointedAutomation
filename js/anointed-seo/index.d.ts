@@ -49,11 +49,11 @@ export class MetaHead {
 
 export class MetaChecker {
   constructor(options?: MetaCheckOptions);
-  check(html: string, page?: string): SeoReport;
+  check(html: string, page?: string | { url: string }): SeoReport;
   checkPages(pages: Iterable<{ url: string; html: string }>): SeoReport;
 }
 
-export function checkMeta(html: string, page?: string, options?: MetaCheckOptions): SeoReport;
+export function checkMeta(html: string, page?: string | { url: string }, options?: MetaCheckOptions): SeoReport;
 export function checkMetaPages(pages: Iterable<{ url: string; html: string }>, options?: MetaCheckOptions): SeoReport;
 export function checkMetaUrl(url: string, fetchImpl?: typeof fetch, options?: MetaCheckOptions): Promise<SeoReport>;
 export function metaReportToJson(report: SeoReport): string;
