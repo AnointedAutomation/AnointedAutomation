@@ -7,7 +7,23 @@ other API is runtime-neutral. Every checker reports
 through the same machine readable result (`SeoFinding` / `SeoReport`), so one report can carry sitemap, robots, llms,
 structured data and meta findings together and be scored once.
 
-MIT licensed. On npm: `npm install @anointedautomation/anointed-seo`.
+MIT licensed. Not published to npm yet (checked 2026-12-09): `npm install @anointedautomation/anointed-seo` and
+`npx @anointedautomation/anointed-seo` answer E404, so clone the repository and run the kit from its folder, as
+[Install](#install) shows.
+
+## Install
+
+The kit has no runtime dependencies, so Node 20+ runs a clone as it is:
+
+```bash
+git clone https://github.com/AnointedAutomation/AnointedAutomation.git
+cd AnointedAutomation/js/anointed-seo
+node cli.js --help
+```
+
+The library examples below import `@anointedautomation/anointed-seo`. From a clone that bare specifier is not
+installed; import `./src/index.js` (or point your package manager at the cloned folder) until the package is
+published.
 
 ## Coverage
 
@@ -134,14 +150,17 @@ checks need a site origin.
 
 ## Audit CLI
 
-The package ships the `anointed-seo` command. Point it at a local repository for an offline code audit, or at a URL
-for a deployed site:
+From the cloned package folder (`cd js/anointed-seo`), `node cli.js` is the `anointed-seo` audit command. Point it at
+a local repository for an offline code audit, or at a URL for a deployed site:
 
 ```bash
-npx @anointedautomation/anointed-seo ./path/to/your/site
-npx @anointedautomation/anointed-seo https://example.com
-npx @anointedautomation/anointed-seo ./path/to/your/site --json --fail-under 80
+node cli.js ./path/to/your/site
+node cli.js https://example.com
+node cli.js ./path/to/your/site --json --fail-under 80
 ```
+
+The CLI has one command, the audit: there are no separate `meta`, `llms.txt` or `sitemap` commands. `checkMeta`,
+`LlmsTxtBuilder` and `SitemapBuilder` are library APIs only, called from your own code.
 
 A directory is scanned offline: routes, `robots.txt`, `sitemap.xml`, `llms.txt`, `llms.json`, feeds and static HTML are
 checked. A URL checks the page's meta and JSON-LD, then `/robots.txt`, `/sitemap.xml`, `/llms.txt`, `/llms.json`, the
@@ -164,7 +183,7 @@ Every URL request identifies the tool with an honest User-Agent,
 `--user-agent <value>` replaces it for one run, for a site whose allowlist names a different agent:
 
 ```bash
-npx @anointedautomation/anointed-seo https://example.com --user-agent "anointed-seo-trial/1.0"
+node cli.js https://example.com --user-agent "anointed-seo-trial/1.0"
 ```
 
 ## License
