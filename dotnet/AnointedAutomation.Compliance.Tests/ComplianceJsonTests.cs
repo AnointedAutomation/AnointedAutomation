@@ -108,14 +108,15 @@ namespace AnointedAutomation.Compliance.Tests
 
             JToken? framework = root["framework"];
             Assert.NotNull(framework);
-            Assert.Equal("Hipaa", framework!.ToString());
+            Assert.Equal("Hipaa", framework.ToString());
 
             JToken? controls = root["controls"];
             Assert.NotNull(controls);
-            JToken control = controls![0]!;
+            JToken? control = controls[0];
+            Assert.NotNull(control);
             JToken? status = control["status"];
             Assert.NotNull(status);
-            Assert.Equal("NeedsHumanEvidence", status!.ToString());
+            Assert.Equal("NeedsHumanEvidence", status.ToString());
         }
 
         /// <summary>

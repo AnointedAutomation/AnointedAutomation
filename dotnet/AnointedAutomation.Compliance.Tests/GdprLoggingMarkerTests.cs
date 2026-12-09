@@ -50,7 +50,8 @@ namespace AnointedAutomation.Compliance.Tests
             }
 
             Assert.False(string.IsNullOrEmpty(resourceName), "The logging marker data must be embedded in the assembly.");
-            using Stream stream = assembly.GetManifestResourceStream(resourceName)!;
+            using Stream? stream = assembly.GetManifestResourceStream(resourceName);
+            Assert.NotNull(stream);
             using StreamReader reader = new StreamReader(stream);
             string json = reader.ReadToEnd();
 
@@ -79,7 +80,9 @@ namespace AnointedAutomation.Compliance.Tests
         {
             string root = NewTempRoot();
             string path = Path.Combine(root, "src", "AuditLog.cs.txt");
-            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            string? directory = Path.GetDirectoryName(path);
+            Assert.NotNull(directory);
+            Directory.CreateDirectory(directory);
             File.WriteAllText(
                 path,
                 "public class User { public string Email { get; set; } }\n"

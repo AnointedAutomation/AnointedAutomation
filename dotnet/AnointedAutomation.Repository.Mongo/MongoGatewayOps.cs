@@ -55,13 +55,14 @@ namespace AnointedAutomation.Repository.Mongo
         internal static async Task<string> EnsureIndexRecreatingAsync<T>(IMongoCollection<T> collection, CreateIndexModel<T> model, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(model);
+            string name = RequireIndexName(model);
             try
             {
                 return await collection.Indexes.CreateOneAsync(model, cancellationToken: cancellationToken).ConfigureAwait(false);
             }
             catch (MongoCommandException ex) when (IsIndexSpecConflict(ex))
             {
-                LogMessage.Warning($"EnsureIndexRecreatingOnConflictAsync: index {model.Options?.Name} on {collection.CollectionNamespace.FullName} conflicts with the stored one ({ex.CodeName}); dropping it by name and recreating", ex);
+                LogMessage.Warning($"EnsureIndexRecreatingOnConflictAsync: index {name} on {collection.CollectionNamespace.FullName} conflicts with the stored one ({ex.CodeName}); dropping it by name and recreating", ex);
                 await DropByNameAsync(collection, new[] { model }, cancellationToken).ConfigureAwait(false);
                 return await collection.Indexes.CreateOneAsync(model, cancellationToken: cancellationToken).ConfigureAwait(false);
             }
@@ -71,6 +72,10 @@ namespace AnointedAutomation.Repository.Mongo
         {
             ArgumentNullException.ThrowIfNull(models);
             List<CreateIndexModel<T>> list = new List<CreateIndexModel<T>>(models);
+            foreach (CreateIndexModel<T> model in list)
+            {
+                RequireIndexName(model);
+            }
             if (list.Count == 0)
             {
                 return new List<string>();
@@ -92,15 +97,26 @@ namespace AnointedAutomation.Repository.Mongo
             }
         }
 
+        /// <summary>
+        /// The name of an index model. A recreate-on-conflict call drops the stored index by name, so a model without
+        /// an explicit name is rejected up front instead of failing later on the same conflict it was meant to resolve.
+        /// </summary>
+        /// <exception cref="ArgumentException">The model has no options or its name is empty.</exception>
+        private static string RequireIndexName<T>(CreateIndexModel<T> model)
+        {
+            CreateIndexOptions? options = model.Options;
+            if (options == null || string.IsNullOrEmpty(options.Name))
+            {
+                throw new ArgumentException("The index model has no name; set CreateIndexOptions.Name so a conflicting index can be dropped by name and recreated.", nameof(model));
+            }
+            return options.Name;
+        }
+
         private static async Task DropByNameAsync<T>(IMongoCollection<T> collection, IEnumerable<CreateIndexModel<T>> models, CancellationToken cancellationToken)
         {
             foreach (CreateIndexModel<T> model in models)
             {
-                string? name = model.Options?.Name;
-                if (string.IsNullOrEmpty(name))
-                {
-                    continue;
-                }
+                string name = RequireIndexName(model);
                 try
                 {
                     await collection.Indexes.DropOneAsync(name, cancellationToken).ConfigureAwait(false);
