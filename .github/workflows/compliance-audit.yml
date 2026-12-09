@@ -82,7 +82,7 @@ jobs:
       - name: Upload the SARIF log
         # A fork or Dependabot pull request gets a read-only token, so the SARIF upload would fail there.
         if: always() && hashFiles('artifacts/**/*.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: artifacts/compliance-${{ matrix.framework }}.sarif
           category: compliance-${{ matrix.framework }}
