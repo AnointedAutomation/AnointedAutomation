@@ -5,10 +5,8 @@
 
 namespace AnointedAutomation.Concepts
 {
-    // Further virtues the broader canon calls for. Per the owner decision recorded in
-    // docs/decisions/2026-12-09-virtue-catalog.md, these classes stay as thin catalog-backed facades: the catalog is
-    // the single source of each virtue's name, Scripture, category and terms, and the class keeps only its stance
-    // toward God's character. Removing them would be a breaking change outside the issue's scope.
+    // Further virtues the broader canon calls for. These classes are thin catalog-backed facades: VirtueCatalog owns
+    // each virtue's name, Scripture, category and terms, and the class keeps only its stance toward God's character.
 
     /// <summary>Humility: lowliness of heart before God and others. "Walk humbly with your God." (Micah 6:8)</summary>
     public sealed class Humility : MoralConcept

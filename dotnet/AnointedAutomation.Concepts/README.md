@@ -145,7 +145,7 @@ Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Virtues/
 
 A typed catalog of virtues, each with a stable `VirtueId` (persist it; there is no 0 and no `Unknown`: a virtue is never unknown, so use `VirtueId?` for "no virtue"), a short label, a `VirtueCategory`, the Greek (New Testament) and Hebrew (Old Testament) terms it is reasoned from, a NASB-based note, and validated `ScriptureReference` values. The nine fruit of the Spirit (Galatians 5:22-23) come first, in Paul's order, under `VirtueCategory.FruitOfTheSpirit`; the 28 existing virtues follow.
 
-The 30 hand-written virtue classes (`Virtues.cs`, `MoreVirtues.cs`) are folded into the catalog: each class keeps its `Upholds` behavior but reads its name and Scripture from its entry, so there is one source of virtue metadata. Per the owner decision of 2026-12-09 (`docs/decisions/2026-12-09-virtue-catalog.md`), they stay as catalog-backed facades rather than being removed, because removal would be a breaking public API change; the catalog is the one place to change a virtue's metadata. Every catalogued sin names at least one opposing virtue, by its own entry where one is listed and otherwise by its `SinCategory`.
+The 30 hand-written virtue classes (`Virtues.cs`, `MoreVirtues.cs`) are folded into the catalog: each class keeps its `Upholds` behavior but reads its name and Scripture from its entry, so there is one source of virtue metadata. The catalog is the one place to change a virtue's metadata; the classes themselves hold no metadata. Every catalogued sin names at least one opposing virtue, by its own entry where one is listed and otherwise by its `SinCategory`.
 
 ```csharp
 VirtueEntry love = VirtueCatalog.Get(VirtueId.Love);
