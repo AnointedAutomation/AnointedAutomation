@@ -116,6 +116,19 @@ namespace AnointedAutomation.Voice.Tests
             return payload.ToArray();
         }
 
+        /// <summary>Seals a message and returns its commitment, with the franking key in <paramref name="frankingKey"/>.</summary>
+        internal static byte[] Frank(byte[] message, out byte[] frankingKey)
+        {
+            FrankedContent franked = MessageFranking.Seal(message);
+            bool opened = MessageFranking.TryOpen(franked.Content, out frankingKey, out _);
+            if (opened == false)
+            {
+                throw new InvalidOperationException("Sealed content must hold a franking key.");
+            }
+
+            return franked.Commitment;
+        }
+
         internal static ChatReport ReportFrom(ChatQueuedMessage delivered, string reporter, byte[] frankingKey, byte[] message)
         {
             return new ChatReport(reporter, delivered.SenderUserId, delivered.SenderDeviceId, delivered.MessageId.ToArray(), delivered.ServerTimeMs, delivered.Commitment.ToArray(), delivered.Stamp.ToArray(), frankingKey, message);

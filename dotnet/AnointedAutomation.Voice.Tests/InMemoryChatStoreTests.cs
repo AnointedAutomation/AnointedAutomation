@@ -205,6 +205,26 @@ namespace AnointedAutomation.Voice.Tests
             Assert.Equal(ChatStatus.QueueFull, status);
         }
 
+        /// <summary>Proves the capacity check accounts for every message a fan-out would queue for one device.</summary>
+        [Fact]
+        public async Task CanEnqueue_PlanAboveRemainingSpace_ReturnsFalse()
+        {
+            // Arrange
+            ChatRelayOptions options = Options();
+            options.MaxQueuedPerDevice = 2;
+            InMemoryChatStore store = new InMemoryChatStore(options);
+            long now = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            await store.EnqueueAsync("device", Message(1, now), CancellationToken.None);
+
+            // Act
+            bool roomForOne = await store.CanEnqueueAsync("device", 1, CancellationToken.None);
+            bool roomForTwo = await store.CanEnqueueAsync("device", 2, CancellationToken.None);
+
+            // Assert
+            Assert.True(roomForOne);
+            Assert.False(roomForTwo);
+        }
+
         /// <summary>Proves a queued message older than the time to live is dropped when the queue is read.</summary>
         [Fact]
         public async Task PeekQueue_ExpiredMessage_IsNotReturned()

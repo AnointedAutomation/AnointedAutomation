@@ -24,23 +24,72 @@ namespace AnointedAutomation.Cryptography
         /// </summary>
         public const int MessageIdLength = 16;
 
-        private static readonly byte[] StampLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.MessageFranking.ServerStamp");
+        private static readonly byte[] CommitmentLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Franking.Commitment");
+        private static readonly byte[] StampLabel = Encoding.UTF8.GetBytes("AnointedAutomation.Cryptography.Franking.Stamp");
 
         /// <summary>
-        /// Computes the sender's commitment to a message: HMAC-SHA-256 under the franking key over the message bytes.
+        /// Seals a message with a fresh random franking key. The returned content is the key followed by the message and
+        /// is what the sender encrypts; the returned commitment is sent to the relay beside the envelope.
+        /// </summary>
+        /// <param name="message">The message bytes.</param>
+        /// <returns>The content to encrypt and the commitment the relay stores.</returns>
+        public static FrankedContent Seal(ReadOnlySpan<byte> message)
+        {
+            byte[] frankingKey = GC.AllocateUninitializedArray<byte>(Length, pinned: true);
+            try
+            {
+                RandomNumberGenerator.Fill(frankingKey);
+                return SealWithKey(frankingKey, message);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(frankingKey);
+            }
+        }
+
+        /// <summary>
+        /// Seals a message with a caller-supplied key, so the format can be reproduced from a fixed vector.
         /// </summary>
         /// <param name="frankingKey">The 32 byte sender franking key.</param>
         /// <param name="message">The message bytes.</param>
-        /// <returns>The 32 byte commitment.</returns>
+        /// <returns>The content to encrypt and the commitment the relay stores.</returns>
         /// <exception cref="ArgumentException">The key is not 32 bytes long.</exception>
-        public static byte[] Seal(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        internal static FrankedContent SealWithKey(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
         {
             if (frankingKey.Length != Length)
             {
                 throw new ArgumentException("A franking key must be " + Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + " bytes long.", nameof(frankingKey));
             }
 
-            return HMACSHA256.HashData(frankingKey, message);
+            byte[] content = GC.AllocateUninitializedArray<byte>(Length + message.Length, pinned: true);
+            frankingKey.CopyTo(content);
+            message.CopyTo(content.AsSpan(Length));
+            byte[] commitment = ComputeCommitment(frankingKey, message);
+            return new FrankedContent(content, commitment);
+        }
+
+        /// <summary>
+        /// Splits franked content back into the franking key and the message, so a recipient can report exactly the
+        /// message it received.
+        /// </summary>
+        /// <param name="content">The content produced by <see cref="Seal"/>.</param>
+        /// <param name="frankingKey">The 32 byte sender franking key.</param>
+        /// <param name="message">The message bytes.</param>
+        /// <returns>False when the content is shorter than 32 bytes.</returns>
+        public static bool TryOpen(ReadOnlySpan<byte> content, out byte[] frankingKey, out byte[] message)
+        {
+            if (content.Length < Length)
+            {
+                frankingKey = Array.Empty<byte>();
+                message = Array.Empty<byte>();
+                return false;
+            }
+
+            frankingKey = GC.AllocateUninitializedArray<byte>(Length, pinned: true);
+            content.Slice(0, Length).CopyTo(frankingKey);
+            message = GC.AllocateUninitializedArray<byte>(content.Length - Length, pinned: true);
+            content.Slice(Length).CopyTo(message);
+            return true;
         }
 
         /// <summary>
@@ -110,7 +159,7 @@ namespace AnointedAutomation.Cryptography
                 return false;
             }
 
-            byte[] expectedCommitment = Seal(frankingKey, message);
+            byte[] expectedCommitment = ComputeCommitment(frankingKey, message);
             if (CryptographicOperations.FixedTimeEquals(expectedCommitment, commitment) == false)
             {
                 CryptographicOperations.ZeroMemory(expectedCommitment);
@@ -129,6 +178,22 @@ namespace AnointedAutomation.Cryptography
             finally
             {
                 CryptographicOperations.ZeroMemory(expectedStamp);
+            }
+        }
+
+        private static byte[] ComputeCommitment(ReadOnlySpan<byte> frankingKey, ReadOnlySpan<byte> message)
+        {
+            byte[] input = GC.AllocateUninitializedArray<byte>(CommitmentLabel.Length + 1 + message.Length, pinned: true);
+            try
+            {
+                CommitmentLabel.CopyTo(input, 0);
+                input[CommitmentLabel.Length] = 0;
+                message.CopyTo(input.AsSpan(CommitmentLabel.Length + 1));
+                return HMACSHA256.HashData(frankingKey, input);
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(input);
             }
         }
 
@@ -166,13 +231,18 @@ namespace AnointedAutomation.Cryptography
                 offset += deviceBytes.Length;
                 messageId.CopyTo(message.AsSpan(offset));
                 offset += MessageIdLength;
-                BinaryPrimitives.WriteUInt64BigEndian(message.AsSpan(offset), (ulong)serverTimeMs);
+                BinaryPrimitives.WriteInt64BigEndian(message.AsSpan(offset), serverTimeMs);
                 return message;
             }
             catch
             {
                 CryptographicOperations.ZeroMemory(message);
                 throw;
+            }
+            finally
+            {
+                CryptographicOperations.ZeroMemory(userBytes);
+                CryptographicOperations.ZeroMemory(deviceBytes);
             }
         }
     }

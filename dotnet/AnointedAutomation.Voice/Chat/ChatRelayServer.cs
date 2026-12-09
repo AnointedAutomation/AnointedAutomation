@@ -39,6 +39,7 @@ namespace AnointedAutomation.Voice.Chat
         private TcpListener? _listener;
         private Task? _acceptTask;
         private long _nextConnectionId;
+        private long _nextReportSweepMs;
         private int _open;
 
         /// <summary>Creates a relay. Throws on invalid options, a missing 32 byte franking key or a missing dependency.</summary>
@@ -492,6 +493,23 @@ namespace AnointedAutomation.Voice.Chat
                 known.Add(recipients[index]);
             }
 
+            Dictionary<string, int> fanOut = new Dictionary<string, int>(StringComparer.Ordinal);
+            for (int index = 0; index < known.Count; index++)
+            {
+                int queued;
+                fanOut.TryGetValue(known[index], out queued);
+                fanOut[known[index]] = queued + 1;
+            }
+
+            foreach (KeyValuePair<string, int> recipient in fanOut)
+            {
+                if (await _store.CanEnqueueAsync(recipient.Key, recipient.Value, _stopCts.Token).ConfigureAwait(false) == false)
+                {
+                    connection.Enqueue(BuildFrame(ChatFrameType.SendResult, ChatCodec.WriteSendResult(messageId, ChatStatus.QueueFull)));
+                    return;
+                }
+            }
+
             long serverTimeMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             byte[] stamp = MessageFranking.ServerStamp(_options.FrankingServerKey, commitment, connection.UserId, connection.DeviceId, messageId, serverTimeMs);
             ChatStatus result = ChatStatus.Ok;
@@ -569,6 +587,7 @@ namespace AnointedAutomation.Voice.Chat
             long oldest = nowMs - (long)TimeSpan.FromHours(1).TotalMilliseconds;
             lock (_reportGate)
             {
+                PruneReportWindows(oldest, nowMs);
                 Queue<long>? window;
                 if (_reportWindows.TryGetValue(userId, out window) == false)
                 {
@@ -588,6 +607,42 @@ namespace AnointedAutomation.Voice.Chat
 
                 window.Enqueue(nowMs);
                 return true;
+            }
+        }
+
+        private void PruneReportWindows(long oldest, long nowMs)
+        {
+            if (nowMs < _nextReportSweepMs)
+            {
+                return;
+            }
+
+            _nextReportSweepMs = nowMs + (long)TimeSpan.FromMinutes(1).TotalMilliseconds;
+            List<string>? empty = null;
+            foreach (KeyValuePair<string, Queue<long>> entry in _reportWindows)
+            {
+                while (entry.Value.Count > 0 && entry.Value.Peek() <= oldest)
+                {
+                    entry.Value.Dequeue();
+                }
+
+                if (entry.Value.Count == 0)
+                {
+                    if (empty == null)
+                    {
+                        empty = new List<string>();
+                    }
+
+                    empty.Add(entry.Key);
+                }
+            }
+
+            if (empty != null)
+            {
+                for (int index = 0; index < empty.Count; index++)
+                {
+                    _reportWindows.Remove(empty[index]);
+                }
             }
         }
 

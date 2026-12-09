@@ -132,6 +132,27 @@ namespace AnointedAutomation.Voice.Chat
         }
 
         /// <inheritdoc/>
+        public Task<bool> CanEnqueueAsync(string deviceId, int count, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (string.IsNullOrEmpty(deviceId) || count < 1)
+            {
+                return Task.FromResult(false);
+            }
+
+            if (_queues.TryGetValue(deviceId, out DeviceQueue? queue) == false)
+            {
+                return Task.FromResult(count <= _options.MaxQueuedPerDevice);
+            }
+
+            lock (queue.Gate)
+            {
+                DropExpired(queue);
+                return Task.FromResult(queue.Messages.Count + count <= _options.MaxQueuedPerDevice);
+            }
+        }
+
+        /// <inheritdoc/>
         public Task<IReadOnlyList<ChatQueuedMessage>> PeekQueueAsync(string deviceId, int max, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();

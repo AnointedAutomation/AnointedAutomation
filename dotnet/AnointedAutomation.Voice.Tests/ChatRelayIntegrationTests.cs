@@ -390,6 +390,45 @@ namespace AnointedAutomation.Voice.Tests
             }
         }
 
+        /// <summary>Proves a fan-out whose later recipient queue is full queues nothing for the earlier recipients.</summary>
+        [Fact]
+        public async Task Send_SecondRecipientQueueFull_QueuesNothingForEarlierRecipients()
+        {
+            // Arrange
+            ChatRelayOptions limited = new ChatRelayOptions();
+            limited.Port = 0;
+            limited.PreAuthTimeout = TimeSpan.FromSeconds(2);
+            limited.MaxQueuedPerDevice = 1;
+            limited.SendsPerSecond = 1000;
+            limited.SendBurst = 100;
+            limited.MaxConnectionsPerAddress = 100;
+            limited.FrankingServerKey = ChatTestSupport.Fill(0x79, 32);
+            InMemoryChatStore store = new InMemoryChatStore(limited);
+            using ChatRelayServer relay = new ChatRelayServer(limited, Certificate, new VoiceTokenValidator(TokenSecret), store);
+            relay.Start();
+            try
+            {
+                using ChatTestClient aliceDevice = await ChatTestClient.ConnectAsync(relay.LocalPort, Token("alice", "device-a"), Pin, Timeout);
+                using ChatTestClient bobDevice = await ChatTestClient.ConnectAsync(relay.LocalPort, Token("bob", "device-b"), Pin, Timeout);
+                Assert.Equal(ChatStatus.Ok, await PublishAsync(aliceDevice, 0));
+                Assert.Equal(ChatStatus.Ok, await PublishAsync(bobDevice, 0));
+                using ChatTestClient sender = await ChatTestClient.ConnectAsync(relay.LocalPort, Token("carol", "device-c"), Pin, Timeout);
+                Assert.Equal(ChatStatus.Ok, await SendAsync(sender, Id(13), new[] { "device-b" }, new byte[] { 1 }));
+
+                // Act
+                ChatStatus status = await SendAsync(sender, Id(14), new[] { "device-a", "device-b" }, new byte[] { 2 });
+                IReadOnlyList<ChatQueuedMessage> aliceQueue = await store.PeekQueueAsync("device-a", 10, CancellationToken.None);
+
+                // Assert
+                Assert.Equal(ChatStatus.QueueFull, status);
+                Assert.Empty(aliceQueue);
+            }
+            finally
+            {
+                await relay.StopAsync();
+            }
+        }
+
         /// <summary>Proves a second socket for the same user and device closes the first with Replaced.</summary>
         [Fact]
         public async Task Connect_SameUserAndDeviceTwice_ClosesFirstWithReplaced()
@@ -486,9 +525,8 @@ namespace AnointedAutomation.Voice.Tests
             using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
             await PublishAsync(receiver, 0);
             using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] frankingKey = ChatTestSupport.Fill(0x31, 32);
             byte[] message = Encoding.ASCII.GetBytes("a reported message");
-            byte[] commitment = MessageFranking.Seal(frankingKey, message);
+            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
             byte[] messageId = Id(6);
             await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
             ChatFrame result = await sender.ReceiveAsync(Timeout);
@@ -511,9 +549,8 @@ namespace AnointedAutomation.Voice.Tests
             using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
             await PublishAsync(receiver, 0);
             using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] frankingKey = ChatTestSupport.Fill(0x32, 32);
             byte[] message = Encoding.ASCII.GetBytes("report me");
-            byte[] commitment = MessageFranking.Seal(frankingKey, message);
+            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
             byte[] messageId = Id(7);
             await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
             await sender.ReceiveAsync(Timeout);
@@ -537,9 +574,8 @@ namespace AnointedAutomation.Voice.Tests
             using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
             await PublishAsync(receiver, 0);
             using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] frankingKey = ChatTestSupport.Fill(0x33, 32);
             byte[] message = Encoding.ASCII.GetBytes("tamper target");
-            byte[] commitment = MessageFranking.Seal(frankingKey, message);
+            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
             byte[] messageId = Id(8);
             await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
             await sender.ReceiveAsync(Timeout);
@@ -610,9 +646,8 @@ namespace AnointedAutomation.Voice.Tests
             using ChatTestClient receiver = await ConnectAsync("bob", "device-b");
             await PublishAsync(receiver, 0);
             using ChatTestClient sender = await ConnectAsync("alice", "device-a");
-            byte[] frankingKey = ChatTestSupport.Fill(0x34, 32);
             byte[] message = Encoding.ASCII.GetBytes("duplicate");
-            byte[] commitment = MessageFranking.Seal(frankingKey, message);
+            byte[] commitment = ChatTestSupport.Frank(message, out byte[] frankingKey);
             byte[] messageId = Id(9);
             await sender.SendAsync(ChatFrameType.Send, ChatTestSupport.SendPayload(messageId, commitment, new[] { "device-b" }, message), Timeout);
             await sender.ReceiveAsync(Timeout);
@@ -643,9 +678,8 @@ namespace AnointedAutomation.Voice.Tests
             {
                 byte[] messageId = new byte[16];
                 messageId[0] = (byte)index;
-                byte[] key = ChatTestSupport.Fill((byte)(0x40 + index), 32);
                 byte[] message = Encoding.ASCII.GetBytes("report " + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
-                byte[] commitment = MessageFranking.Seal(key, message);
+                byte[] commitment = ChatTestSupport.Frank(message, out byte[] key);
                 long serverTimeMs = 1700000000000 + index;
                 byte[] stamp = MessageFranking.ServerStamp(_options.FrankingServerKey, commitment, "sender", "sender-device", messageId, serverTimeMs);
                 ChatReport report = new ChatReport("carol", "sender", "sender-device", messageId, serverTimeMs, commitment, stamp, key, message);

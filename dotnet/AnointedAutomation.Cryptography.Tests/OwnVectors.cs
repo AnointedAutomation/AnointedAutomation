@@ -35,6 +35,7 @@ namespace AnointedAutomation.Cryptography.Tests
             WriteBlob();
             WriteRecovery();
             WriteEnvelope();
+            WriteFranking();
         }
 
         internal static JsonObject EnvelopeDocument()
@@ -142,6 +143,39 @@ namespace AnointedAutomation.Cryptography.Tests
         private static void WriteEnvelope()
         {
             VectorGenerator.Write("envelope.json", EnvelopeDocument().ToJsonString());
+        }
+
+        private static void WriteFranking()
+        {
+            byte[] frankingKey = Sequence(0x00, 32);
+            byte[] message = Encoding.UTF8.GetBytes("franking vector message");
+            byte[] serverKey = Sequence(0x20, 32);
+            byte[] messageId = Sequence(0xa0, 16);
+            FrankedContent franked = MessageFranking.SealWithKey(frankingKey, message);
+            byte[] stamp = MessageFranking.ServerStamp(serverKey, franked.Commitment, "vector-user", "vector-device", messageId, 1700000000000);
+            JsonObject document = new JsonObject();
+            document["frankingKey"] = WireEncoding.ToHex(frankingKey);
+            document["message"] = WireEncoding.ToHex(message);
+            document["serverKey"] = WireEncoding.ToHex(serverKey);
+            document["senderUserId"] = "vector-user";
+            document["senderDeviceId"] = "vector-device";
+            document["messageId"] = WireEncoding.ToHex(messageId);
+            document["serverTimeMs"] = 1700000000000L;
+            document["content"] = WireEncoding.ToHex(franked.Content);
+            document["commitment"] = WireEncoding.ToHex(franked.Commitment);
+            document["stamp"] = WireEncoding.ToHex(stamp);
+            VectorGenerator.Write("franking.json", document.ToJsonString());
+        }
+
+        private static byte[] Sequence(byte start, int length)
+        {
+            byte[] bytes = new byte[length];
+            for (int index = 0; index < length; index++)
+            {
+                bytes[index] = (byte)(start + index);
+            }
+
+            return bytes;
         }
 
         private static JsonObject DeviceJson(string deviceId, byte[] identitySeed, byte[] signedPrekeyPrivateKey, uint signedPrekeyId, byte[]? oneTimePrekeyPrivateKey, uint? oneTimePrekeyId)

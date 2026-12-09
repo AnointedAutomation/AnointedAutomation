@@ -38,6 +38,16 @@ namespace AnointedAutomation.Voice.Chat
         /// <returns>The enqueue result.</returns>
         Task<ChatStatus> EnqueueAsync(string deviceId, ChatQueuedMessage message, CancellationToken ct);
 
+        /// <summary>
+        /// Returns true when one device queue can take <paramref name="count"/> more messages without exceeding its
+        /// limit, so a fan-out can check every recipient before it queues any.
+        /// </summary>
+        /// <param name="deviceId">The recipient device.</param>
+        /// <param name="count">The number of messages the fan-out would queue for that device.</param>
+        /// <param name="ct">Cancellation token.</param>
+        /// <returns>True when the queue has room for every message.</returns>
+        Task<bool> CanEnqueueAsync(string deviceId, int count, CancellationToken ct);
+
         /// <summary>Reads up to <paramref name="max"/> queued messages without removing them, dropping expired ones.</summary>
         /// <param name="deviceId">The device whose queue is read.</param>
         /// <param name="max">The maximum number of messages.</param>
