@@ -19,6 +19,9 @@ const DEFAULT_MAX_REDIRECTS = 5;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
+/** Only these statuses mean a file is absent. Any other non-200 answer says nothing about whether it exists. */
+const NOT_FOUND_STATUSES = new Set([404, 410]);
+
 /** One resource the audit fetched, and what came back. */
 export class AuditResource {
   constructor(path, statusCode, contentType) {
@@ -265,6 +268,21 @@ function failedFinding(path, error) {
   return new SeoFinding("audit.fetch.failed", SeoSeverity.Error, `The audit could not fetch ${path}: ${error}`, path);
 }
 
+/**
+ * A file that answered with a status other than 200, 404 or 410: it may exist and only be refused, rate limited or
+ * broken, so the audit must not claim it is missing. The finding takes the missing code with "unavailable" in place of
+ * "missing" and names the status, for example "audit.robots.unavailable".
+ */
+function unavailableFinding(missingCode, severity, path, statusCode) {
+  const file = path.slice(path.lastIndexOf("/") + 1) || path;
+  return new SeoFinding(
+    missingCode.replace(/\.missing$/, ".unavailable"),
+    severity,
+    `${file} could not be read (HTTP ${statusCode}), so the audit cannot tell whether it is missing.`,
+    path,
+  );
+}
+
 async function checkAgentFile(
   fetchImpl,
   origin,
@@ -288,7 +306,11 @@ async function checkAgentFile(
     return;
   }
   if (answer.statusCode !== 200) {
-    report.add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
+    if (NOT_FOUND_STATUSES.has(answer.statusCode)) {
+      report.add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
+    } else {
+      report.add(unavailableFinding(missingCode, missingSeverity, path, answer.statusCode));
+    }
     return;
   }
   if (isHtmlResponse(answer.contentType, answer.body)) {

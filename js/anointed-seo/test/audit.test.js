@@ -184,6 +184,85 @@ test("an SPA catch-all answer is a soft 404, not an agent file", async () => {
   assert.ok(!result.report.findings.some((finding) => finding.code === "llms.json.invalid"));
 });
 
+/**
+ * Proves a 403 on robots.txt is an unreadable file that names its status, not a missing file: a WAF or permission wall
+ * says nothing about whether the policy exists, so the audit must not claim it is absent.
+ */
+test("a 403 on robots.txt is unavailable with its status, not missing", async () => {
+  const result = await audit("https://example.com/", {
+    fetch: stubFetch({
+      "https://example.com/": { body: "<html><head><title>Example</title></head></html>" },
+      "https://example.com/robots.txt": { body: "denied", status: 403, contentType: "text/html" },
+    }),
+  });
+
+  const finding = result.report.findings.find((entry) => entry.code === "audit.robots.unavailable");
+  assert.ok(finding);
+  assert.equal(finding.severity, "warning");
+  assert.match(finding.message, /robots\.txt could not be read \(HTTP 403\)/);
+  assert.ok(!result.report.findings.some((entry) => entry.code === "audit.robots.missing"));
+  assert.ok(!result.report.findings.some((entry) => entry.code === "audit.robots.soft-404"));
+  assert.ok(result.resources.some((resource) => resource.path === "/robots.txt" && resource.statusCode === 403));
+});
+
+/**
+ * Proves a rate-limited 429 sitemap answer is unavailable with its status, not missing, so a caller knows to retry
+ * instead of adding a sitemap that is already deployed.
+ */
+test("a 429 on sitemap.xml is unavailable with its status, not missing", async () => {
+  const result = await audit("https://example.com/", {
+    fetch: stubFetch({
+      "https://example.com/": { body: "<html><head><title>Example</title></head></html>" },
+      "https://example.com/sitemap.xml": { body: "slow down", status: 429, contentType: "text/plain" },
+    }),
+  });
+
+  const finding = result.report.findings.find((entry) => entry.code === "audit.sitemap.unavailable");
+  assert.ok(finding);
+  assert.match(finding.message, /sitemap\.xml could not be read \(HTTP 429\)/);
+  assert.ok(!result.report.findings.some((entry) => entry.code === "audit.sitemap.missing"));
+});
+
+/**
+ * Proves a 5xx answer to both llms files is unavailable for each, with the server error named, and never reported as
+ * missing, so a server fault does not send the user looking for files that already exist.
+ */
+test("a 500 on llms.txt and llms.json is unavailable, not missing", async () => {
+  const result = await audit("https://example.com/", {
+    fetch: stubFetch({
+      "https://example.com/": { body: "<html><head><title>Example</title></head></html>" },
+      "https://example.com/llms.txt": { body: "boom", status: 500, contentType: "text/plain" },
+      "https://example.com/llms.json": { body: "boom", status: 500, contentType: "text/plain" },
+    }),
+  });
+
+  const llms = result.report.findings.find((entry) => entry.code === "audit.llms.unavailable");
+  const llmsJson = result.report.findings.find((entry) => entry.code === "audit.llms-json.unavailable");
+  assert.ok(llms);
+  assert.ok(llmsJson);
+  assert.equal(llms.severity, "info");
+  assert.match(llms.message, /llms\.txt could not be read \(HTTP 500\)/);
+  assert.match(llmsJson.message, /llms\.json could not be read \(HTTP 500\)/);
+  assert.ok(!result.report.findings.some((entry) => /\.missing$/.test(entry.code) && entry.code.startsWith("audit.llms")));
+});
+
+/**
+ * Proves only 404 and 410 mean missing: a 404 robots.txt and a 410 sitemap.xml keep their missing findings and gain no
+ * unavailable finding, so the two answers stay distinguishable.
+ */
+test("404 and 410 still mean missing", async () => {
+  const result = await audit("https://example.com/", {
+    fetch: stubFetch({
+      "https://example.com/": { body: "<html><head><title>Example</title></head></html>" },
+      "https://example.com/sitemap.xml": { body: "gone", status: 410, contentType: "text/plain" },
+    }),
+  });
+
+  assert.ok(result.report.findings.some((entry) => entry.code === "audit.robots.missing"));
+  assert.ok(result.report.findings.some((entry) => entry.code === "audit.sitemap.missing"));
+  assert.ok(!result.report.findings.some((entry) => entry.code.endsWith(".unavailable")));
+});
+
 test("a relative URL is rejected", async () => {
   await assert.rejects(() => audit("/pricing", { fetch: stubFetch({}) }), TypeError);
 });
