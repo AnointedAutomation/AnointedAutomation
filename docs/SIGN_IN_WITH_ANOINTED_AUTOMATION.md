@@ -34,7 +34,7 @@ account email.
 **Step 1: become a partner.** Apply at
 [https://www.anointedautomation.net/partners/apply](https://www.anointedautomation.net/partners/apply) and pick
 **Tech** or **Both**. We read every application and email you either way. Ads partners do not get keys or
-sign-in. See the [partner portal guide](./PARTNER_PORTAL.md) for the full sign-up steps.
+sign-in.
 
 **Step 2: sign in to the portal.** Open
 [https://www.anointedautomation.net/partner/sign-in](https://www.anointedautomation.net/partner/sign-in) and use

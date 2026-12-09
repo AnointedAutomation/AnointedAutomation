@@ -7,9 +7,8 @@ namespace AnointedAutomation.Objects.Common
 {
     /// <summary>
     /// Shared create-job body for a durable queued bulk operation: a list of items plus an optional
-    /// human comment shown in status/list views. Collapses the identical per-provider create requests
-    /// (ZendropBulkCallCreateRequest, PrintfulBulkCallCreateRequest, ShopifyBulkUpdateCreateRequest)
-    /// into one generic; <typeparamref name="TItem"/> is the provider-specific item type.
+    /// human comment shown in status/list views. Collapses identical per-provider create requests into
+    /// one generic; <typeparamref name="TItem"/> is the provider-specific item type.
     /// </summary>
     /// <typeparam name="TItem">The provider-specific work item type.</typeparam>
     public class BulkCallCreateRequest<TItem>

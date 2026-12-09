@@ -473,8 +473,8 @@ on Windows (`test-owin-windows` CI job).
 `Version="*"` and are never pinned.
 
 ### 16. AnointedAutomation.Voice v0.1.0 (`dotnet/AnointedAutomation.Voice/`)
-- Open source voice relay (issue #534, design `specs/2026-11-28-community-host-design.md` sections 8, 9, 12 in
-  Perilous-Games/Documentation). TLS over TCP because Railway has no inbound UDP. Depends on AnointedAutomation.Logging.
+- Open source voice relay (issue #534): token rooms, server-driven allowed sets, Opus forwarding, no recording.
+  TLS over TCP because some hosts do not allow inbound UDP. Depends on AnointedAutomation.Logging.
 - Wire: `[type 1][length 2 BE][payload]` (`VoiceFrameType`, `VoiceProtocol`). First frame within 5 s: `Hello` (token) or
   `ControlHello` (shared secret). Audio `[seq 4][Opus 1..1275]`; the server stamps the sender id from the token.
 - `VoiceTokenIssuer` / `VoiceTokenValidator`: HMAC-SHA256 token `base64url(user|room|iat|exp).base64url(sig)`, max 5 min.
@@ -484,7 +484,7 @@ on Windows (`test-owin-windows` CI job).
 - `BoundedFrameQueue` (drop oldest), `TokenBucket` (frame and byte rates), `VoiceMetrics` (counters only).
 - `VoiceServer` (listener, pre-auth, per-address and total caps), internal `VoiceClientConnection` (read loop with limits,
   coalescing write loop with write timeout). Clients: `VoiceClient`, `VoiceControlClient` (`VoiceControlCodec` binary).
-- Rooms are opaque ids from the host API (Perilous party/guild/proximity ids, Anointed room slugs). Mutes, age gate and
+- Rooms are opaque ids from the host API (a party, guild, proximity or room slug id all fit). Mutes, age gate and
   kicks are decided by the host API and pushed over the control channel; nothing is trusted from the client.
 - `AnointedAutomation.Voice.LoadClient` (not packed): spike gate runner, prints a JSON report.
 
