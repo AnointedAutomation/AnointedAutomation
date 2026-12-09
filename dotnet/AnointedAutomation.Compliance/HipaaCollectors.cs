@@ -420,6 +420,7 @@ namespace AnointedAutomation.Compliance
         {
             ScannedFile? protectedFile = null;
             int protectedLine = 0;
+            string? protectionToken = null;
             foreach (ScannedFile file in Scan.CodeFiles())
             {
                 if (IsTestSource(file.Path))
@@ -427,8 +428,7 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                bool protectedFields = HipaaPracticeMarkers.FieldProtectionTokens.Length > 0
-                    && FirstTokenIn(file, HipaaPracticeMarkers.FieldProtectionTokens) != null;
+                string? fileToken = FirstTokenIn(file, HipaaPracticeMarkers.FieldProtectionTokens);
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
@@ -437,12 +437,13 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (protectedFields)
+                    if (fileToken != null)
                     {
                         if (protectedFile == null)
                         {
                             protectedFile = file;
                             protectedLine = i + 1;
+                            protectionToken = fileToken;
                         }
 
                         continue;
@@ -465,7 +466,7 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            if (protectedFile == null || protectedLine == 0)
+            if (protectedFile == null || protectedLine == 0 || protectionToken == null)
             {
                 NotApplicable(result, "The checkout declares no PHI field in a schema or model, so PHI schema protection does not apply to its code.");
                 return;
@@ -473,7 +474,7 @@ namespace AnointedAutomation.Compliance
 
             Pass(
                 result,
-                "A schema or model declares its PHI fields with a protection marker ('" + (FirstTokenIn(protectedFile, HipaaPracticeMarkers.FieldProtectionTokens) ?? string.Empty) + "').",
+                "A schema or model declares its PHI fields with a protection marker ('" + protectionToken + "').",
                 protectedFile.Path,
                 protectedLine);
         }
