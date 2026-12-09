@@ -643,6 +643,41 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that the short abbreviations SoA and NDA only count as evidence when they stand as words: a document
+        /// that merely contains "reasonable", "soap", "standard", "calendar" or "secondary" must not point the
+        /// reviewer at an unrelated file.
+        /// </summary>
+        [Fact]
+        public void HumanEvidence_IgnoresWordsThatMerelyContainTheAbbreviation()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("docs/notes.md", "A reasonable soap and a standard calendar, with secondary notes.\n");
+
+            Assert.DoesNotContain(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => item.Kind == "document");
+            Assert.DoesNotContain(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => item.Kind == "document");
+        }
+
+        /// <summary>
+        /// Proves that the abbreviations SoA and NDA still count as evidence when they stand as words, with the file and
+        /// the line a reviewer must open.
+        /// </summary>
+        [Fact]
+        public void HumanEvidence_MatchesTheAbbreviationAsAWholeWord()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("docs/soa.md", "The SoA was approved by the steering committee.\n");
+            root.Write("docs/nda.md", "Signed NDA on file.\n");
+
+            EvidenceItem soa = Assert.Single(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => item.Kind == "document");
+            Assert.Equal("docs/soa.md", soa.FilePath);
+            Assert.Equal(1, soa.line);
+
+            EvidenceItem nda = Assert.Single(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => item.Kind == "document");
+            Assert.Equal("docs/nda.md", nda.FilePath);
+            Assert.Equal(1, nda.line);
+        }
+
+        /// <summary>
         /// Audits a throwaway root and finds one control by id.
         /// </summary>
         /// <param name="root">The throwaway checkout.</param>
