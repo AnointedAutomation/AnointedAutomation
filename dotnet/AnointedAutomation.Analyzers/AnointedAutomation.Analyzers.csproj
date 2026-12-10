@@ -1,0 +1,59 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Roslyn loads analyzers into whatever compiler hosts them, including compilers that run on older runtimes,
+         so the analyzer and code-fix assemblies target netstandard2.0. This is the only exception to the net10.0
+         convention in this repository. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+    <Title>AnointedAutomation.Analyzers</Title>
+    <Company>Anointed Automation Corporation - Alexander Fields</Company>
+    <Copyright>Copyright © 2023 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+    <Description>Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0006), a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.</Description>
+    <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+    <Version>1.0.0</Version>
+    <PackageTags>analyzers;roslyn;code-quality;anointedautomation</PackageTags>
+    <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Analyzers</PackageReleaseNotes>
+    <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <!-- An analyzer is a build-time tool: it is not a reference, so the package carries no lib/ folder and no
+         dependencies, and NuGet marks it as a development dependency. -->
+    <DevelopmentDependency>true</DevelopmentDependency>
+    <IncludeBuildOutput>false</IncludeBuildOutput>
+    <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- RS2008 requires every diagnostic descriptor to be listed in the analyzer release tracking files. -->
+    <AdditionalFiles Include="AnalyzerReleases.Shipped.md" />
+    <AdditionalFiles Include="AnalyzerReleases.Unshipped.md" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Builds the code-fix assembly first, so its dll exists when the package is packed. The reference is not an
+         assembly reference: the two projects share code through the linked DiagnosticIds.cs file instead, because a
+         real reference from the code-fix project back to the analyzer project would be a cycle. -->
+    <ProjectReference Include="..\AnointedAutomation.Analyzers.CodeFixes\AnointedAutomation.Analyzers.CodeFixes.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+    <!-- The props file is already a None item through the SDK's default globbing, so it is packed with Update. The
+         package path names the file, not just the folder: a folder path would keep the project's own build/ folder
+         in front and produce build/build/AnointedAutomation.Analyzers.props. -->
+    <None Update="build\AnointedAutomation.Analyzers.props" Pack="true" PackagePath="build\AnointedAutomation.Analyzers.props" Visible="false" />
+    <None Include="$(OutputPath)AnointedAutomation.Analyzers.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+    <None Include="..\AnointedAutomation.Analyzers.CodeFixes\bin\$(Configuration)\netstandard2.0\AnointedAutomation.Analyzers.CodeFixes.dll" Pack="true" PackagePath="analyzers/dotnet/cs" Visible="false" />
+  </ItemGroup>
+
+</Project>

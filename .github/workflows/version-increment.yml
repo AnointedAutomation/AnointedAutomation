@@ -88,6 +88,7 @@ jobs:
             ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="AnointedAutomation.SSO"
             ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="AnointedAutomation.SSO.Owin"
             ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="AnointedAutomation.SSO.UI"
+            ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="AnointedAutomation.Analyzers"
             ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="templates/AnointedAutomation.Templates"
           )
 

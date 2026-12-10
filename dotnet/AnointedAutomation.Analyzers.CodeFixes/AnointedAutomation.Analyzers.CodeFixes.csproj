@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- Roslyn loads analyzers and their code fixes into whatever compiler hosts them, including compilers that run
+         on older runtimes, so this project targets netstandard2.0. This is the only exception to the net10.0
+         convention in this repository. -->
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- The code-fix dll ships inside the AnointedAutomation.Analyzers package, so this project is not packed. -->
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="4.14.0" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.12.0" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Shared ids rather than a project reference: the analyzer project already references this one, so a real
+         reference back would be a cycle. -->
+    <Compile Include="..\AnointedAutomation.Analyzers\DiagnosticIds.cs" Link="DiagnosticIds.cs" />
+  </ItemGroup>
+
+</Project>
