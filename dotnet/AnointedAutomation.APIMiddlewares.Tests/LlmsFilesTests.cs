@@ -60,7 +60,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var projectVersions = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (string file in Directory.GetFiles(Path.Combine(root, "dotnet"), "*.csproj", SearchOption.AllDirectories))
             {
-                XElement? version = XDocument.Load(file).Root?.Elements("PropertyGroup").Elements("Version").FirstOrDefault();
+                XDocument doc = XDocument.Load(file);
+                Assert.NotNull(doc.Root);
+                XElement? version = doc.Root.Elements("PropertyGroup").Elements("Version").FirstOrDefault();
                 if (version != null)
                 {
                     projectVersions[Path.GetFileNameWithoutExtension(file)] = version.Value.Trim();
