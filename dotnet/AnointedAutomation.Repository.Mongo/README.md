@@ -290,6 +290,7 @@ Compiled with nullable reference types enabled (nullable was disabled before). C
 ## Related packages
 
 - [AnointedAutomation.Objects](https://www.nuget.org/packages/AnointedAutomation.Objects): the models `BsonClassMapRegistrar` maps.
+- [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization): the `BsonMap` accessors this package's `BsonValueExtensions` share.
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging): the `LogMessage` type used for the log buffer.
 - [AnointedAutomation.Objects.API](https://www.nuget.org/packages/AnointedAutomation.Objects.API): the matching JSON casing convention.
 - [AnointedAutomation.Repository.MySql](https://www.nuget.org/packages/AnointedAutomation.Repository.MySql): the same repository style for MySQL.
@@ -314,5 +315,5 @@ Found a bug or have a request? Open an issue at [https://github.com/AnointedAuto
 - `AnointedAutomation.Repository.Mongo.Bson.HybridCasing.Register(namespacePrefix, denyList, registerClassMaps, toleranceAssemblies, ignoreExtraElements)`: one idempotent bootstrap that registers the hybrid convention, runs your class maps, then applies IgnoreExtraElements to everything else, in that order.
 - `Bson.BsonToleranceRegistrar.RegisterIgnoreExtraElements(assemblies, namespacePrefix)`.
 - `Bson.LenientStringSerializer`: reads Int32/Int64/Double legacy values as strings.
-- `AnointedAutomation.Repository.Mongo.Bson.BsonValueExtensions`: lenient, never-throwing BsonDocument/BsonValue readers.
+- `AnointedAutomation.Repository.Mongo.Bson.BsonValueExtensions`: the Mongo-specific lenient, never-throwing readers. Since 6.0.0 the shared accessors (`Has`, `GetStringOr`, `GetIntOr`, `AsStringOrNull` and the rest) come from [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization) `BsonMap`; add `using AnointedAutomation.Optimization;` next to the `Bson` namespace.
 - The casing conventions now delegate to `AnointedAutomation.Serialization.Naming.NamingRules`.

@@ -482,7 +482,7 @@ All billing models include complete XML documentation
 - `JsonFlattener` - flattens nested JSON to an underscore-keyed dictionary (dependency-free System.Text.Json)
 - `Roman` - integer to/from Roman numerals with overline groups for large numbers
 - `FileManagement` / `FileComparator` - idempotent file/directory helpers and byte-for-byte compare
-- `BsonMap` - null-safe strict/coercing accessors over MongoDB `BsonDocument` / `BsonValue`
+- `BsonMap` - null-safe strict/coercing accessors over MongoDB `BsonDocument` / `BsonValue`; the one implementation of the 18 shared accessors, also used by Repository.Mongo 6.0.0
 - The `JsonElement` accessors are not here: use `AnointedAutomation.Serialization.Json.JsonElementExtensions`
 
 **Dependencies:**
@@ -495,7 +495,7 @@ All billing models include complete XML documentation
 - `SystemTextJson/`: JsonCasingConvention, UtcDateTimeJsonConverter (moved from Objects.API), JsonPresets (read-only option sets), AnointedJson.ConfigureApi.
 - `Newtonsoft/`: TolerantEnumConverter, StringOrBoolConverter, DateFormatConverter, NullOnErrorConverter.
 - `Json/`: JsonElementExtensions (lenient never-throwing readers), ResponseJson.
-- Consumers: Shopify, Objects, Objects.API, Repository.Mongo. Repository.Mongo 1.3.0 adds namespace `AnointedAutomation.Repository.Mongo.Bson` (BsonValueExtensions, HybridCasing, BsonToleranceRegistrar, LenientStringSerializer); Shopify adds ShopifyGid and ShopifyMoney.
+- Consumers: Shopify, Objects, Objects.API, Repository.Mongo. Repository.Mongo 1.3.0 adds namespace `AnointedAutomation.Repository.Mongo.Bson` (BsonValueExtensions, HybridCasing, BsonToleranceRegistrar, LenientStringSerializer); Repository.Mongo 6.0.0 moves the 18 shared accessors out of `BsonValueExtensions` into `Optimization.BsonMap` and keeps only Mongo-specific readers; Shopify adds ShopifyGid and ShopifyMoney.
 
 ### 13. AnointedAutomation.SSO.UI v1.0.0 (`dotnet/AnointedAutomation.SSO.UI/`)
 Razor class library on top of AnointedAutomation.SSO. `AnointedSignInTagHelper` / `AnointedSignOutTagHelper`

@@ -27,7 +27,7 @@ Namespace: `AnointedAutomation.Optimization`.
 | `Roman` | Integer to/from Roman numerals (with overline multipliers for large numbers) and whole-word detection. |
 | `FileManagement` | Idempotent directory/file create, delete (with try variants), in-place line replacement, download-to-file. |
 | `FileComparator` | Byte-for-byte file compare and replace. |
-| `BsonMap` | Null-safe, strict and coercing accessors over `BsonDocument` / `BsonValue`. |
+| `BsonMap` | Null-safe, strict and coercing accessors over `BsonDocument` / `BsonValue`. The one implementation of the shared accessors ([AnointedAutomation.Repository.Mongo](https://www.nuget.org/packages/AnointedAutomation.Repository.Mongo) uses it too). |
 
 ## Quick start
 
