@@ -28,7 +28,7 @@ namespace AnointedAutomation.Analyzers
         /// <exception cref="ArgumentNullException"><paramref name="tree"/> is null.</exception>
         public static bool IsGenerated(SyntaxTree tree)
         {
-            if (tree is null)
+            if (tree == null)
             {
                 throw new ArgumentNullException(nameof(tree));
             }

@@ -177,7 +177,7 @@ namespace AnointedAutomation.Analyzers.Tests
         {
             SyntaxTree tree = CSharpSyntaxTree.ParseText("class C { }", path: "C.cs");
             Dictionary<string, string> values = new Dictionary<string, string>();
-            if (configuredValue is not null)
+            if (configuredValue != null)
             {
                 values[Key] = configuredValue;
             }
@@ -228,7 +228,7 @@ namespace AnointedAutomation.Analyzers.Tests
 
             public override bool TryGetValue(string key, [NotNullWhen(true)] out string? value)
             {
-                if (values is not null && values.TryGetValue(key, out string? configured))
+                if (values != null && values.TryGetValue(key, out string? configured))
                 {
                     value = configured;
                     return true;

@@ -33,7 +33,7 @@ namespace AnointedAutomation.Analyzers
         /// <exception cref="ArgumentNullException"><paramref name="analyzerOptions"/> is null.</exception>
         public AnalyzerOptionsReader(AnalyzerOptions analyzerOptions)
         {
-            if (analyzerOptions is null)
+            if (analyzerOptions == null)
             {
                 throw new ArgumentNullException(nameof(analyzerOptions));
             }
@@ -141,18 +141,18 @@ namespace AnointedAutomation.Analyzers
         /// </exception>
         public static bool IsTestProject(AnalyzerOptions analyzerOptions, Compilation compilation)
         {
-            if (analyzerOptions is null)
+            if (analyzerOptions == null)
             {
                 throw new ArgumentNullException(nameof(analyzerOptions));
             }
 
-            if (compilation is null)
+            if (compilation == null)
             {
                 throw new ArgumentNullException(nameof(compilation));
             }
 
             if (analyzerOptions.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(IsTestProjectKey, out string? configured)
-                && configured is not null
+                && configured != null
                 && bool.TryParse(configured, out bool fromBuild)
                 && fromBuild)
             {
@@ -160,7 +160,7 @@ namespace AnointedAutomation.Analyzers
             }
 
             string? assemblyName = compilation.AssemblyName;
-            if (assemblyName is null)
+            if (assemblyName == null)
             {
                 return false;
             }
@@ -171,17 +171,17 @@ namespace AnointedAutomation.Analyzers
 
         private bool TryGetValue(SyntaxTree tree, string key, out string configured)
         {
-            if (tree is null)
+            if (tree == null)
             {
                 throw new ArgumentNullException(nameof(tree));
             }
 
-            if (key is null)
+            if (key == null)
             {
                 throw new ArgumentNullException(nameof(key));
             }
 
-            if (optionsProvider.GetOptions(tree).TryGetValue(key, out string? value) && value is not null)
+            if (optionsProvider.GetOptions(tree).TryGetValue(key, out string? value) && value != null)
             {
                 configured = value;
                 return true;
