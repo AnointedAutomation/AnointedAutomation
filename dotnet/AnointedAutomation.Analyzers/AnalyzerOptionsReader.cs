@@ -1,0 +1,205 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.Diagnostics;
+
+namespace AnointedAutomation.Analyzers
+{
+    /// <summary>
+    /// Reads the analyzer options from .editorconfig as typed values.
+    /// </summary>
+    /// <remarks>
+    /// The reader holds no defaults of its own: every rule passes the default it declares, so an unset key and a
+    /// malformed key never look the same. A value that cannot be read is not ignored; it is recorded as an
+    /// <see cref="DiagnosticIds.InvalidOption"/> error ("Invalid analyzer option &lt;key&gt;: &lt;value&gt;") that the
+    /// rule reports, and the rule keeps its default.
+    /// </remarks>
+    public sealed class AnalyzerOptionsReader
+    {
+        private const string Separator = ";";
+        private const string IsTestProjectKey = "build_property.IsTestProject";
+
+        private readonly AnalyzerConfigOptionsProvider optionsProvider;
+        private readonly List<Diagnostic> diagnostics = new List<Diagnostic>();
+        private readonly HashSet<string> reportedKeys = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="AnalyzerOptionsReader"/> class for one compilation.
+        /// </summary>
+        /// <param name="analyzerOptions">The options the analyzer was started with.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="analyzerOptions"/> is null.</exception>
+        public AnalyzerOptionsReader(AnalyzerOptions analyzerOptions)
+        {
+            if (analyzerOptions is null)
+            {
+                throw new ArgumentNullException(nameof(analyzerOptions));
+            }
+
+            optionsProvider = analyzerOptions.AnalyzerConfigOptionsProvider;
+        }
+
+        /// <summary>
+        /// Gets the errors for options that could not be read, one per key. Report them once per compilation.
+        /// </summary>
+        public IReadOnlyList<Diagnostic> Diagnostics => diagnostics;
+
+        /// <summary>
+        /// Reads a boolean option.
+        /// </summary>
+        /// <param name="tree">The tree whose .editorconfig section applies.</param>
+        /// <param name="key">The option key.</param>
+        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
+        /// <returns>The configured value, or <paramref name="defaultValue"/> when the key is unset or unreadable.</returns>
+        public bool GetBool(SyntaxTree tree, string key, bool defaultValue)
+        {
+            if (!TryGetValue(tree, key, out string configured))
+            {
+                return defaultValue;
+            }
+
+            if (bool.TryParse(configured, out bool value))
+            {
+                return value;
+            }
+
+            ReportInvalidValue(key, configured);
+            return defaultValue;
+        }
+
+        /// <summary>
+        /// Reads a list option: a <c>;</c> separated value with each entry trimmed and empty entries dropped.
+        /// </summary>
+        /// <param name="tree">The tree whose .editorconfig section applies.</param>
+        /// <param name="key">The option key.</param>
+        /// <returns>The entries, or an empty list when the key is unset.</returns>
+        public ImmutableArray<string> GetStringList(SyntaxTree tree, string key)
+        {
+            if (!TryGetValue(tree, key, out string configured))
+            {
+                return ImmutableArray<string>.Empty;
+            }
+
+            ImmutableArray<string>.Builder values = ImmutableArray.CreateBuilder<string>();
+            foreach (string entry in configured.Split(new[] { Separator }, StringSplitOptions.None))
+            {
+                string trimmed = entry.Trim();
+                if (trimmed.Length > 0)
+                {
+                    values.Add(trimmed);
+                }
+            }
+
+            return values.ToImmutable();
+        }
+
+        /// <summary>
+        /// Reads an option whose value is the name of an enum member, matched case-insensitively.
+        /// </summary>
+        /// <typeparam name="TEnum">The enum type the value names a member of.</typeparam>
+        /// <param name="tree">The tree whose .editorconfig section applies.</param>
+        /// <param name="key">The option key.</param>
+        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
+        /// <returns>
+        /// The named member, or <paramref name="defaultValue"/> when the key is unset or names no member. A number is
+        /// not a member name: <c>1</c> is malformed, so a typo cannot silently select a member by position.
+        /// </returns>
+        public TEnum GetEnum<TEnum>(SyntaxTree tree, string key, TEnum defaultValue)
+            where TEnum : struct, Enum
+        {
+            if (!TryGetValue(tree, key, out string configured))
+            {
+                return defaultValue;
+            }
+
+            foreach (string name in Enum.GetNames(typeof(TEnum)))
+            {
+                if (string.Equals(name, configured, StringComparison.OrdinalIgnoreCase))
+                {
+                    return (TEnum)Enum.Parse(typeof(TEnum), name);
+                }
+            }
+
+            ReportInvalidValue(key, configured);
+            return defaultValue;
+        }
+
+        /// <summary>
+        /// Decides whether a compilation is a test project, so a rule can stay quiet in test code.
+        /// </summary>
+        /// <param name="analyzerOptions">The options the analyzer was started with.</param>
+        /// <param name="compilation">The compilation being analyzed.</param>
+        /// <returns>
+        /// True when <c>build_property.IsTestProject</c> is <c>true</c> (exposed by this package's
+        /// <c>build/AnointedAutomation.Analyzers.props</c>) or the assembly name ends with <c>.Tests</c> or
+        /// <c>.Test</c>.
+        /// </returns>
+        /// <exception cref="ArgumentNullException">
+        /// <paramref name="analyzerOptions"/> or <paramref name="compilation"/> is null.
+        /// </exception>
+        public static bool IsTestProject(AnalyzerOptions analyzerOptions, Compilation compilation)
+        {
+            if (analyzerOptions is null)
+            {
+                throw new ArgumentNullException(nameof(analyzerOptions));
+            }
+
+            if (compilation is null)
+            {
+                throw new ArgumentNullException(nameof(compilation));
+            }
+
+            if (analyzerOptions.AnalyzerConfigOptionsProvider.GlobalOptions.TryGetValue(IsTestProjectKey, out string? configured)
+                && configured is not null
+                && bool.TryParse(configured, out bool fromBuild)
+                && fromBuild)
+            {
+                return true;
+            }
+
+            string? assemblyName = compilation.AssemblyName;
+            if (assemblyName is null)
+            {
+                return false;
+            }
+
+            return assemblyName.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase)
+                || assemblyName.EndsWith(".Test", StringComparison.OrdinalIgnoreCase);
+        }
+
+        private bool TryGetValue(SyntaxTree tree, string key, out string configured)
+        {
+            if (tree is null)
+            {
+                throw new ArgumentNullException(nameof(tree));
+            }
+
+            if (key is null)
+            {
+                throw new ArgumentNullException(nameof(key));
+            }
+
+            if (optionsProvider.GetOptions(tree).TryGetValue(key, out string? value) && value is not null)
+            {
+                configured = value;
+                return true;
+            }
+
+            configured = string.Empty;
+            return false;
+        }
+
+        private void ReportInvalidValue(string key, string configured)
+        {
+            if (!reportedKeys.Add(key))
+            {
+                return;
+            }
+
+            // The value lives in .editorconfig, not in source, so the error has no source location.
+            diagnostics.Add(Diagnostic.Create(AnalyzerDiagnostics.InvalidOption, Location.None, key, configured));
+        }
+    }
+}

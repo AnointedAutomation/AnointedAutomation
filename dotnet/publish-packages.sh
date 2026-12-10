@@ -79,6 +79,7 @@ declare -A PACKAGES=(
     ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="anointedautomation.sso"
     ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="anointedautomation.sso.owin"
     ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="anointedautomation.sso.ui"
+    ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="anointedautomation.analyzers"
     ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="anointedautomation.templates"
 )
 

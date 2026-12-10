@@ -1,0 +1,11 @@
+<Project>
+
+  <!-- Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+       CompilerVisibleProperty makes IsTestProject readable from an analyzer as build_property.IsTestProject.
+       AnalyzerOptionsReader.IsTestProject reads it, so a rule can stay quiet in test projects. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="IsTestProject" />
+  </ItemGroup>
+
+</Project>
