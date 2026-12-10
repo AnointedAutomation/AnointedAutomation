@@ -437,14 +437,14 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => JsonCasingConvention.Configure(o.JsonSerializerOptions));
 ```
 
-### AnointedAutomation.Optimization 1.0.9
+### AnointedAutomation.Optimization 2.0.0
 
-Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe JsonElement/BsonDocument field accessors.
+Everyday data helpers: chunking, CSV and DataTable, JSON flattening, safe field reads. Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors.
 
-- Depends on: NuGet MongoDB.Bson 3.12.0; AnointedAutomation AnointedAutomation.Logging
+- Depends on: NuGet MongoDB.Bson 3.12.0; AnointedAutomation AnointedAutomation.Logging, AnointedAutomation.Serialization
 - Namespaces: `AnointedAutomation.Optimization`
-- Key types: `Utility`, `Roman`, `JsonFlattener`, `JsonElementExtensions`, `BsonMap`, `ChunkDataReader`, `FileManagement`
-- Notes: ToChunks<T>(chunkSize) is an extension on IEnumerable<T>.
+- Key types: `Utility`, `Roman`, `JsonFlattener`, `BsonMap`, `ChunkDataReader`, `FileManagement`
+- Notes: ToChunks<T>(chunkSize) is an extension on IEnumerable<T>. 2.0.0 (breaking) removes this package's copy of the JsonElement accessors: use `AnointedAutomation.Serialization.Json.JsonElementExtensions` from AnointedAutomation.Serialization, which already had every one of them.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Optimization (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Optimization/README.md)
 
 ```bash
