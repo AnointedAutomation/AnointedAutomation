@@ -38,6 +38,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             return value;
         }
 
+        /// <summary>
+        /// Proves llms.json is valid JSON with a non-empty packages array and a fileHeader, so an AI client can parse
+        /// the package index at all.
+        /// </summary>
         [Fact]
         public void LlmsJson_Parses()
         {
@@ -93,6 +97,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.True(compared > 0, "llms.json lists no .NET package whose project file was found.");
         }
 
+        /// <summary>
+        /// Proves every package and version llms.json lists also has its "### id version" heading in llms.md and a
+        /// "Version x," entry in llms.txt, so the three AI-facing files never disagree about a package or its version.
+        /// </summary>
         [Fact]
         public void LlmsMarkdownAndText_ListEveryJsonPackageAtTheSameVersion()
         {
