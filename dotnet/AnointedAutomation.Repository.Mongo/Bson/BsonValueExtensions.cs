@@ -16,10 +16,8 @@
 // these extension names into scope next to a consumer's own helpers.
 
 using System;
-using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using AnointedAutomation.Optimization;
-using AnointedAutomation.Optimization.Logging;
 using MongoDB.Bson;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
@@ -377,81 +375,6 @@ namespace AnointedAutomation.Repository.Mongo.Bson
             int slash = s.LastIndexOf('/');
             string tail = slash >= 0 ? s.Substring(slash + 1) : s;
             return long.TryParse(tail, NumberStyles.Integer, CultureInfo.InvariantCulture, out long id) ? id : (long?)null;
-        }
-
-        /// <summary>
-        /// Tolerant numeric read: null (never an exception) for a missing value, a non-numeric type, a non-finite
-        /// number, or a value outside the long range, including a Decimal128 that overflows decimal. This is silent
-        /// by design (tolerant reader), so a caller for which a dropped number matters must log the field name itself.
-        /// </summary>
-        private static long? AsInt64TruncOrNull(this BsonValue? value, bool includeDecimal128)
-        {
-            if (value == null)
-            {
-                return null;
-            }
-
-            if (value.IsInt64)
-            {
-                return value.AsInt64;
-            }
-
-            if (value.IsInt32)
-            {
-                return value.AsInt32;
-            }
-
-            if (value.IsDouble)
-            {
-                return TruncToInt64(value.AsDouble);
-            }
-
-            if (includeDecimal128 && value.IsDecimal128)
-            {
-                Decimal128 d = value.AsDecimal128;
-                if (Decimal128.IsNaN(d) || Decimal128.IsInfinity(d))
-                {
-                    return null;
-                }
-
-                decimal m;
-                try
-                {
-                    m = Decimal128.ToDecimal(d);
-                }
-                catch (OverflowException ex)
-                {
-                    LogMessage.Warning("BsonValueExtensions: a Decimal128 value is outside the decimal range, so it has no integer value.", ex);
-                    return null;
-                }
-
-                decimal t = decimal.Truncate(m);
-                return t >= long.MinValue && t <= long.MaxValue ? (long)t : (long?)null;
-            }
-
-            return null;
-        }
-
-        private static int? AsInt32TruncOrNull(this BsonValue? value, bool includeDecimal128)
-        {
-            long? n = value.AsInt64TruncOrNull(includeDecimal128);
-            return n.HasValue && n.Value >= int.MinValue && n.Value <= int.MaxValue ? (int)n.Value : (int?)null;
-        }
-
-        private static long? TruncToInt64(double d)
-        {
-            if (double.IsNaN(d) || double.IsInfinity(d))
-            {
-                return null;
-            }
-
-            double t = Math.Truncate(d);
-            if (t < -9223372036854775808.0 || t >= 9223372036854775808.0)
-            {
-                return null;
-            }
-
-            return (long)t;
         }
     }
 }

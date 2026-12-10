@@ -17,6 +17,9 @@
 //   * Integral values are never routed through double, so ids above 2^53 survive GetNumberAsStringOrNull.
 //   * BsonNull is never rendered as the text "BsonNull".
 //   * String number parsing is culture-invariant.
+// The three numeric helpers below (AsInt64TruncOrNull, AsInt32TruncOrNull, TruncToInt64) are internal-shared with
+// AnointedAutomation.Repository.Mongo (InternalsVisibleTo) so its Mongo-specific readers call this copy instead of
+// carrying one of their own.
 
 using System;
 using System.Diagnostics.CodeAnalysis;
@@ -242,6 +245,7 @@ namespace AnointedAutomation.Optimization
             return doc.TryGetValue(fallbackName, out BsonValue c) ? c : null;
         }
 
+        /// <summary>A string trimmed and collapsed to null when blank; null for any other value type, BsonNull or C# null.</summary>
         private static string? TrimmedOrNull(BsonValue? value)
         {
             if (value == null || value.IsBsonNull || !value.IsString)
@@ -258,7 +262,10 @@ namespace AnointedAutomation.Optimization
         /// number, or a value outside the long range, including a Decimal128 that overflows decimal. A Decimal128
         /// outside the decimal range is logged as a Warning.
         /// </summary>
-        private static long? AsInt64TruncOrNull(this BsonValue? value, bool includeDecimal128)
+        /// <param name="value">The value to read, or null.</param>
+        /// <param name="includeDecimal128">True to accept a Decimal128 (truncated); false to treat it as non-numeric.</param>
+        /// <returns>The value truncated toward zero when it fits in a long; otherwise null.</returns>
+        internal static long? AsInt64TruncOrNull(this BsonValue? value, bool includeDecimal128)
         {
             if (value == null)
             {
@@ -306,13 +313,25 @@ namespace AnointedAutomation.Optimization
             return null;
         }
 
-        private static int? AsInt32TruncOrNull(this BsonValue? value, bool includeDecimal128)
+        /// <summary>
+        /// <see cref="AsInt64TruncOrNull"/> narrowed to an int: null when the value is non-numeric, non-finite or outside
+        /// the int range (it never wraps).
+        /// </summary>
+        /// <param name="value">The value to read, or null.</param>
+        /// <param name="includeDecimal128">True to accept a Decimal128 (truncated); false to treat it as non-numeric.</param>
+        /// <returns>The value truncated toward zero when it fits in an int; otherwise null.</returns>
+        internal static int? AsInt32TruncOrNull(this BsonValue? value, bool includeDecimal128)
         {
             long? n = value.AsInt64TruncOrNull(includeDecimal128);
             return n.HasValue && n.Value >= int.MinValue && n.Value <= int.MaxValue ? (int)n.Value : (int?)null;
         }
 
-        private static long? TruncToInt64(double d)
+        /// <summary>
+        /// Truncates a double toward zero when it is finite and fits in a long; null for NaN, infinity or long overflow.
+        /// </summary>
+        /// <param name="d">The double to truncate.</param>
+        /// <returns>The truncated long, or null when the value is non-finite or out of long range.</returns>
+        internal static long? TruncToInt64(double d)
         {
             if (double.IsNaN(d) || double.IsInfinity(d))
             {

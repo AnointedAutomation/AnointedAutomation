@@ -36,6 +36,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.Optimization.Tests" />
+    <InternalsVisibleTo Include="AnointedAutomation.Repository.Mongo" />
   </ItemGroup>
 
 </Project>
