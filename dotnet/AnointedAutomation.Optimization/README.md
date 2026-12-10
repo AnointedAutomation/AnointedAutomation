@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Reusable optimization utilities for .NET: DataTable/DataReader conversion, CSV generation, string and array helpers, chunking, Roman numerals, JSON flattening, file management, and null-safe field accessors over `System.Text.Json.JsonElement` and MongoDB `BsonDocument`.
+Reusable optimization utilities for .NET: DataTable/DataReader conversion, CSV generation, string and array helpers, chunking, Roman numerals, JSON flattening, file management, and null-safe field accessors over MongoDB `BsonDocument`. The `JsonElement` readers live in [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization) (`AnointedAutomation.Serialization.Json.JsonElementExtensions`), so there is one implementation rather than two.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Optimization.svg)](https://www.nuget.org/packages/AnointedAutomation.Optimization) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Optimization.svg)](https://www.nuget.org/packages/AnointedAutomation.Optimization)
 
@@ -13,7 +13,7 @@ dotnet add package AnointedAutomation.Optimization
 ```
 
 - Target framework: `net10.0`
-- Dependencies: `MongoDB.Bson` (used only by the `BsonMap` accessors), `AnointedAutomation.Logging` (conversion and delete failures are logged as Warnings)
+- Dependencies: `MongoDB.Bson` (used only by the `BsonMap` accessors), `AnointedAutomation.Logging` (conversion and delete failures are logged as Warnings), `AnointedAutomation.Serialization` (the `JsonElement` accessors moved there in 2.0.0)
 
 Namespace: `AnointedAutomation.Optimization`.
 
@@ -27,13 +27,13 @@ Namespace: `AnointedAutomation.Optimization`.
 | `Roman` | Integer to/from Roman numerals (with overline multipliers for large numbers) and whole-word detection. |
 | `FileManagement` | Idempotent directory/file create, delete (with try variants), in-place line replacement, download-to-file. |
 | `FileComparator` | Byte-for-byte file compare and replace. |
-| `JsonElementExtensions` | Null-safe, strict and coercing accessors over `JsonElement` (strings, numbers, booleans, arrays, GraphQL connection enumeration). |
 | `BsonMap` | Null-safe, strict and coercing accessors over `BsonDocument` / `BsonValue`. |
 
 ## Quick start
 
 ```csharp
 using AnointedAutomation.Optimization;
+using AnointedAutomation.Serialization.Json;
 
 // Chunk a big sequence.
 foreach (var batch in bigList.ToChunks(500))
@@ -41,7 +41,7 @@ foreach (var batch in bigList.ToChunks(500))
     Process(batch);
 }
 
-// Read a JSON field safely.
+// Read a JSON field safely (JsonElement readers come from AnointedAutomation.Serialization).
 double? price = element.GetDoubleCoercedOrNull("price", NumberStyles.Any);
 
 // Roman numerals.

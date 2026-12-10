@@ -760,9 +760,9 @@
     },
     {
       "id": "AnointedAutomation.Optimization",
-      "version": "1.0.9",
+      "version": "2.0.0",
       "targetFramework": "net10.0",
-      "description": "Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe JsonElement/BsonDocument field accessors.",
+      "description": "Reusable optimization utilities: CSV/DataTable/DataReader helpers, chunking, string helpers, Roman numerals, JSON flattening, file management, and null-safe BsonDocument field accessors. JsonElement readers live in AnointedAutomation.Serialization.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Optimization",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Optimization",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Optimization/README.md",
@@ -770,7 +770,10 @@
         "nuget": [
           "MongoDB.Bson 3.12.0"
         ],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Serialization"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Optimization"
@@ -779,12 +782,11 @@
         "Utility",
         "Roman",
         "JsonFlattener",
-        "JsonElementExtensions",
         "BsonMap",
         "ChunkDataReader",
         "FileManagement"
       ],
-      "notes": "ToChunks<T>(chunkSize) is an extension on IEnumerable<T>."
+      "notes": "ToChunks<T>(chunkSize) is an extension on IEnumerable<T>. 2.0.0 (breaking): compiled against AnointedAutomation.Serialization 2.0.2 and this package's own JsonElement accessors are removed; use AnointedAutomation.Serialization.Json.JsonElementExtensions, which already carried every one of them."
     },
     {
       "id": "AnointedAutomation.Repository.Mongo",

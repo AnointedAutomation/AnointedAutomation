@@ -395,6 +395,26 @@ namespace AnointedAutomation.Serialization.Tests
             Assert.Empty(NonObject.EnumerateConnectionNodes());
         }
 
+        /// <summary>
+        /// Proves the array readers are total over a present-but-not-an-array property and a missing one: TryGetArray
+        /// leaves its out element undefined and GetStringArray yields an empty list, the behaviour the deleted
+        /// AnointedAutomation.Optimization copy pinned and callers rely on when they chain the result.
+        /// </summary>
+        [Fact]
+        public void ArrayReaders_NonArrayAndMissingPropertiesYieldUndefinedAndEmpty()
+        {
+            JsonElement e = P("{\"text\":\"x\",\"arr\":[\"a\",2,\"b\"]}");
+
+            Assert.False(e.TryGetArray("text", out JsonElement notArray));
+            Assert.Equal(JsonValueKind.Undefined, notArray.ValueKind);
+            Assert.False(e.TryGetArray("missing", out JsonElement missing));
+            Assert.Equal(JsonValueKind.Undefined, missing.ValueKind);
+
+            Assert.Empty(e.GetStringArray("text"));
+            Assert.Empty(e.GetStringArray("missing"));
+            Assert.Equal(new List<string> { "a", "b" }, e.GetStringArray("arr"));
+        }
+
         // ---------------- ResponseJson
 
         [Fact]
