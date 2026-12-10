@@ -2,9 +2,11 @@
 
 // Edited by Takeria Thompson
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Xml.Linq;
 using Xunit;
 
 namespace AnointedAutomation.APIMiddlewares.Tests
@@ -44,6 +46,49 @@ namespace AnointedAutomation.APIMiddlewares.Tests
                 Assert.True(doc.RootElement.GetProperty("packages").GetArrayLength() > 0);
                 Assert.False(string.IsNullOrWhiteSpace(doc.RootElement.GetProperty("fileHeader").GetString()));
             }
+        }
+
+        /// <summary>
+        /// Proves every version llms.json lists for a .NET package is the version that package's project file declares,
+        /// so a version bump cannot leave the AI-facing files on the old number (Concepts went 4.1.0 to 5.0.0 with the
+        /// index still saying 4.1.0). Packages the index does not list are not required to be there.
+        /// </summary>
+        [Fact]
+        public void LlmsJson_VersionsMatchEveryProjectFile()
+        {
+            string root = RepoRoot();
+            var projectVersions = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (string file in Directory.GetFiles(Path.Combine(root, "dotnet"), "*.csproj", SearchOption.AllDirectories))
+            {
+                XElement? version = XDocument.Load(file).Root?.Elements("PropertyGroup").Elements("Version").FirstOrDefault();
+                if (version != null)
+                {
+                    projectVersions[Path.GetFileNameWithoutExtension(file)] = version.Value.Trim();
+                }
+            }
+
+            Assert.NotEmpty(projectVersions);
+
+            int compared = 0;
+            using (JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(root, "llms.json"))))
+            {
+                foreach (JsonElement package in doc.RootElement.GetProperty("packages").EnumerateArray())
+                {
+                    string id = RequireString(package, "id");
+                    if (!projectVersions.TryGetValue(id, out string? projectVersion))
+                    {
+                        continue;
+                    }
+
+                    compared++;
+                    string indexedVersion = RequireString(package, "version");
+                    Assert.True(
+                        string.Equals(indexedVersion, projectVersion, StringComparison.Ordinal),
+                        id + " is " + indexedVersion + " in llms.json but " + projectVersion + " in its project file.");
+                }
+            }
+
+            Assert.True(compared > 0, "llms.json lists no .NET package whose project file was found.");
         }
 
         [Fact]
