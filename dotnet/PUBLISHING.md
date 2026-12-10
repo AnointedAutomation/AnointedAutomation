@@ -43,7 +43,7 @@ published from it.
    tests the solution in Release, then packs and pushes each package whose `<Version>` differs from the latest
    version on NuGet.org. Unchanged packages are skipped.
 
-Publish order: Serialization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
+Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
 SEO.AspNetCore, SEO.Cli, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.

@@ -1,7 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+// The shared accessors moved to AnointedAutomation.Optimization.BsonMap (#798); these tests now exercise that
+// implementation from the Mongo namespace, plus the readers that remain Mongo-specific.
 using System;
+using AnointedAutomation.Optimization;
 using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Repository.Mongo.Bson;
 using MongoDB.Bson;
@@ -11,6 +14,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 {
     public class BsonValueExtensionsTests
     {
+        /// <summary>
+        /// Proves GetLongOr logs a Warning with the OverflowException and returns the fallback when a Decimal128 is
+        /// outside the decimal range, instead of throwing.
+        /// </summary>
         [Fact]
         public void GetLongOr_Decimal128OutsideTheDecimalRange_LogsAWarningAndUsesTheFallback()
         {
@@ -51,6 +58,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             { "nested", new BsonDocument { { "inner", new BsonDocument { { "x", 3 } } }, { "nul", BsonNull.Value } } },
         };
 
+        /// <summary>
+        /// Proves presence and navigation agree across the shared BsonMap.Has and the Mongo-only GetValueOrNull,
+        /// GetPath, PickFirstNonNull and GetFirstPresent, including a null document.
+        /// </summary>
         [Fact]
         public void Presence()
         {
@@ -74,6 +85,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(d.GetFirstPresent("missing", "missing2"));
         }
 
+        /// <summary>
+        /// Proves the shared string readers keep an empty string, reject non-strings and BsonNull, trim only where
+        /// documented, and use the first present key, with the Mongo-only GetNonEmptyStringOrNull collapsing "".
+        /// </summary>
         [Fact]
         public void Strings()
         {
@@ -94,6 +109,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(((BsonDocument?)null).GetStringOrNull("s"));
         }
 
+        /// <summary>
+        /// Proves GetNumberAsStringOrNull is exact above 2^53, truncates doubles and Decimal128, and returns null for a
+        /// huge double, NaN, a string or BsonNull.
+        /// </summary>
         [Fact]
         public void NumberAsString_IsExactAbove2Pow53()
         {
@@ -108,6 +127,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(d.GetNumberAsStringOrNull("nul"));
         }
 
+        /// <summary>
+        /// Proves the Mongo path readers skip missing and BsonNull paths, coerce a numeric string, reject an
+        /// out-of-range number and render present non-strings through BsonValue.ToString.
+        /// </summary>
         [Fact]
         public void Paths()
         {
@@ -131,6 +154,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal("", d.GetStringFromPathsOrEmpty(null));
         }
 
+        /// <summary>
+        /// Proves GetIntOr and GetLongOr truncate doubles and Decimal128 and range-check every narrowing, while the
+        /// Mongo-only integral and truncating readers skip doubles, Decimal128 and overflow exactly as documented.
+        /// </summary>
         [Fact]
         public void IntegersRangeChecked()
         {
@@ -160,6 +187,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(0L, d.GetInt64TruncOr("numStr2"));
         }
 
+        /// <summary>
+        /// Proves GetDoubleOr accepts only numerics, the two-key GetDoubleCoercedOr trims and parses a numeric string,
+        /// and GetDoubleCoercedOrNull keeps NaN while GetFiniteDoubleCoercedOrNull drops it.
+        /// </summary>
         [Fact]
         public void Doubles()
         {
@@ -180,6 +211,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(d.GetFiniteDoubleCoercedOrNull("t"));
         }
 
+        /// <summary>
+        /// Proves GetBoolOr accepts only BSON booleans while GetBoolCoercedOrNull also parses the strings
+        /// "true"/"false", and the date readers return UTC dates only.
+        /// </summary>
         [Fact]
         public void BoolsAndDates()
         {
@@ -195,6 +230,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(d.GetNullableDateTime("nul"));
         }
 
+        /// <summary>
+        /// Proves the value-level accessors never render BsonNull as text, truncate and range-check doubles into
+        /// longs, keep Int64 exact, and reject a Double for integral readers.
+        /// </summary>
         [Fact]
         public void ValueLevel()
         {
@@ -229,6 +268,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(new BsonString("x").AsNullableUtcDateTime());
         }
 
+        /// <summary>
+        /// Proves both gid readers take the text after the last slash of a Shopify GID or a plain numeric string and
+        /// reject a non-numeric tail.
+        /// </summary>
         [Theory]
         [InlineData("gid://shopify/ProductVariant/42", 42L, 42L)]
         [InlineData("42", 42L, 42L)]
@@ -240,6 +283,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Equal(integral, new BsonString(text).AsIntegralOrGidTailInt64OrNull());
         }
 
+        /// <summary>
+        /// Proves the gid readers differ on non-strings: the lenient one truncates a Double while the integral one
+        /// accepts only Int32/Int64, and BsonNull or C# null give null.
+        /// </summary>
         [Fact]
         public void GidTailReaders_NonStrings()
         {
@@ -252,6 +299,10 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.Null(new BsonBoolean(true).AsInt64OrGidTailOrNull());
         }
 
+        /// <summary>
+        /// Proves the quantity reader accepts whole numbers of any numeric type or an integer string, rounds within
+        /// 0.0001, and returns null for a fraction, overflow, NaN or BsonNull.
+        /// </summary>
         [Fact]
         public void Quantity()
         {

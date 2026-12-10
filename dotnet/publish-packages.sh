@@ -129,9 +129,10 @@ echo
 PUBLISHED_COUNT=0
 SKIPPED_COUNT=0
 
-# Dependency order first (Serialization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates), then the rest.
+# Dependency order first (Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates), then the rest.
 ORDERED_PROJECTS=(
     "AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"
+    "AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"
     "AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"
     "AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"
     "AnointedAutomation.Repository.Mongo/AnointedAutomation.Repository.Mongo.csproj"
