@@ -58,6 +58,7 @@ declare -A PACKAGES=(
     ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="anointedautomation.seo"
     ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
     ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="anointedautomation.seo.cli"
+    ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="anointedautomation.donationreceipts"
     ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="anointedautomation.imaging"
     ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
     ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
@@ -143,6 +144,7 @@ ORDERED_PROJECTS=(
     "AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"
     "AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"
     "AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"
+    "AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"
 )
 for PROJECT_PATH in "${!PACKAGES[@]}"; do
     case " ${ORDERED_PROJECTS[*]} " in *" $PROJECT_PATH "*) ;; *) ORDERED_PROJECTS+=("$PROJECT_PATH") ;; esac

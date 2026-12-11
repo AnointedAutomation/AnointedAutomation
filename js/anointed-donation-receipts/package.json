@@ -1,0 +1,47 @@
+{
+  "name": "@anointedautomation/anointed-donation-receipts",
+  "version": "1.0.0",
+  "description": "Donation receipt models for Node 20+, with no runtime dependencies: organizations, donors, gifts, gift benefits and typed findings, with integer minor-unit money, calendar dates and a fixed clock.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "index.d.ts",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "anointed-automation",
+    "donations",
+    "receipts",
+    "charity",
+    "nonprofit",
+    "irs",
+    "pub-1771",
+    "year-end-statement"
+  ],
+  "author": "Anointed Automation Corporation.",
+  "license": "MIT",
+  "homepage": "https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-donation-receipts#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnointedAutomation/AnointedAutomation.git",
+    "directory": "js/anointed-donation-receipts"
+  },
+  "bugs": {
+    "url": "https://github.com/AnointedAutomation/AnointedAutomation/issues"
+  }
+}
