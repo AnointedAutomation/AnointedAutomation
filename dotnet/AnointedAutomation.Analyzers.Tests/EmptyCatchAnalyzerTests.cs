@@ -1,13 +1,8 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-extern alias CodeFixes;
-
-using System;
 using System.Collections.Generic;
-using System.Reflection;
 using System.Threading.Tasks;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
@@ -333,17 +328,7 @@ class C
         [Fact]
         public void NoCodeFixProvider_ForAA0006()
         {
-            Assembly assembly = typeof(CodeFixes::AnointedAutomation.Analyzers.CodeFixes.ExplicitTypeCodeFixProvider).Assembly;
-            foreach (Type type in assembly.GetTypes())
-            {
-                if (type.IsAbstract || !typeof(CodeFixProvider).IsAssignableFrom(type))
-                {
-                    continue;
-                }
-
-                CodeFixProvider provider = (CodeFixProvider)Activator.CreateInstance(type)!;
-                Assert.DoesNotContain(DiagnosticIds.Rule6, provider.FixableDiagnosticIds);
-            }
+            Assert.False(CodeFixProviders.HasProvider(DiagnosticIds.Rule6));
         }
 
         private sealed class BothCatchAnalyzersTest : CSharpAnalyzerTest<EmptyCatchAnalyzer, DefaultVerifier>
