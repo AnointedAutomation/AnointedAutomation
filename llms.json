@@ -1099,7 +1099,7 @@
       "id": "AnointedAutomation.Analyzers",
       "version": "1.0.0",
       "targetFramework": "netstandard2.0",
-      "description": "Roslyn analyzers for the Anointed Automation conventions: AA0001 explicit type instead of var, AA0002 string.Equals with a StringComparison, AA0003 no is constant comparisons, AA0004 no fallback defaults (??, ??=, ?.), AA0005 every catch logs at Warning or higher or rethrows, AA0006 no empty catch (Error). AA0001 to AA0003 ship code fixes; every rule is semantic and configurable through .editorconfig.",
+      "description": "Roslyn analyzers for the Anointed Automation conventions: AA0001 explicit type instead of var, AA0002 string.Equals with a StringComparison, AA0003 no is constant comparisons, AA0004 no fallback defaults (??, ??=, ?.) except throw expressions and statement-level delegate invocation, AA0005 every catch logs at Warning or higher or rethrows, AA0006 no empty catch (Error). AA0001 to AA0003 ship code fixes; every rule is semantic and configurable through .editorconfig.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Analyzers",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Analyzers",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/README.md",

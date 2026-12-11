@@ -44,9 +44,11 @@ namespace AnointedAutomation.Analyzers
             helpLinkUri: HelpLink);
 
         /// <summary>
-        /// Gets the descriptor this analyzer reports.
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
+        /// read.
         /// </summary>
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <summary>
         /// Registers the three operator forms.
@@ -77,15 +79,38 @@ namespace AnointedAutomation.Analyzers
             });
         }
 
+        /// <summary>
+        /// Decides whether a conditional access is a statement-level delegate or event invocation such as
+        /// <c>Changed?.Invoke(this, e)</c>, which is the idiom for raising an event rather than a fallback.
+        /// </summary>
+        /// <param name="operation">The conditional access operation.</param>
+        /// <returns>True when the operation is a statement-level delegate invocation, which is compliant.</returns>
+        internal static bool IsStatementDelegateInvoke(IConditionalAccessOperation operation)
+        {
+            // The receiver is Operation; the call after '?.' is WhenNotNull.
+            if (!(operation.WhenNotNull is IInvocationOperation invocation))
+            {
+                return false;
+            }
+
+            if (invocation.TargetMethod.MethodKind != MethodKind.DelegateInvoke)
+            {
+                return false;
+            }
+
+            return operation.Parent is IExpressionStatementOperation;
+        }
+
         private static void Analyze(OperationAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
             IOperation operation = context.Operation;
-            if (GeneratedCode.IsGenerated(operation.Syntax.SyntaxTree))
+            SyntaxTree tree = operation.Syntax.SyntaxTree;
+            if (GeneratedCode.IsGenerated(tree))
             {
                 return;
             }
 
-            if (testProject && reader.GetBool(operation.Syntax.SyntaxTree, AllowInTestsKey, defaultValue: false))
+            if (testProject && reader.GetBool(tree, AllowInTestsKey, defaultValue: false))
             {
                 return;
             }
@@ -98,24 +123,24 @@ namespace AnointedAutomation.Analyzers
                         return;
                     }
 
-                    Report(context, coalesce.Syntax);
+                    Report(context, OperatorLocation(coalesce.Syntax));
                     return;
                 case ICoalesceAssignmentOperation assignment:
-                    if (reader.GetBool(assignment.Syntax.SyntaxTree, AllowNullCoalescingAssignmentKey, defaultValue: false))
+                    if (reader.GetBool(tree, AllowNullCoalescingAssignmentKey, defaultValue: false))
                     {
                         return;
                     }
 
-                    Report(context, assignment.Syntax);
+                    Report(context, OperatorLocation(assignment.Syntax));
                     return;
                 case IConditionalAccessOperation access:
-                    if (reader.GetBool(access.Syntax.SyntaxTree, AllowDelegateInvokeKey, defaultValue: true)
-                        && IsStatementLevelDelegateInvoke(access))
+                    if (reader.GetBool(tree, AllowDelegateInvokeKey, defaultValue: true)
+                        && IsStatementDelegateInvoke(access))
                     {
                         return;
                     }
 
-                    Report(context, access.Syntax);
+                    Report(context, OperatorLocation(access.Syntax));
                     return;
                 default:
                     return;
@@ -133,58 +158,24 @@ namespace AnointedAutomation.Analyzers
             return current is IThrowOperation;
         }
 
-        private static bool IsStatementLevelDelegateInvoke(IConditionalAccessOperation access)
+        private static Location OperatorLocation(SyntaxNode syntax)
         {
-            // The receiver is Operation; the call after '?.' is WhenNotNull.
-            IInvocationOperation? invocation = FindInvocation(access.WhenNotNull);
-            if (invocation == null)
-            {
-                return false;
-            }
-
-            if (invocation.TargetMethod.MethodKind != MethodKind.DelegateInvoke)
-            {
-                return false;
-            }
-
-            return access.Parent is IExpressionStatementOperation;
-        }
-
-        private static IInvocationOperation? FindInvocation(IOperation operation)
-        {
-            if (operation is IInvocationOperation invocation)
-            {
-                return invocation;
-            }
-
-            if (operation is IBlockOperation block && block.Operations.Length == 1)
-            {
-                return FindInvocation(block.Operations[0]);
-            }
-
-            return null;
-        }
-
-        private static void Report(OperationAnalysisContext context, SyntaxNode syntax)
-        {
-            Location location = syntax.GetLocation();
             switch (syntax)
             {
                 case BinaryExpressionSyntax binary:
-                    location = binary.OperatorToken.GetLocation();
-                    break;
+                    return binary.OperatorToken.GetLocation();
                 case AssignmentExpressionSyntax assignment:
-                    location = assignment.OperatorToken.GetLocation();
-                    break;
+                    return assignment.OperatorToken.GetLocation();
                 case ConditionalAccessExpressionSyntax access:
-                    // The operator is two tokens ('?' and '.'); report the pair a reader recognizes.
-                    SyntaxToken token = access.OperatorToken;
-                    location = Location.Create(
-                        access.SyntaxTree,
-                        Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(token.SpanStart, token.Span.End + 1));
-                    break;
+                    // The operator is the '?' of '?.' or '?['; the token location keeps the span exact for both.
+                    return access.OperatorToken.GetLocation();
+                default:
+                    return syntax.GetLocation();
             }
+        }
 
+        private static void Report(OperationAnalysisContext context, Location location)
+        {
             context.ReportDiagnostic(Diagnostic.Create(Rule, location));
         }
     }
