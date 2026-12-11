@@ -62,7 +62,7 @@ Organization organization = new Organization("Example Charity", "12-3456789", ad
 | `StatementTexts` / `StatementTexts.Pub1771` | `NoGoodsOrServices`, `IntangibleReligiousBenefits`, `GoodsOrServicesProvided`, `QuidProQuo` | One table, overridable per organization; no hidden default. |
 | `ReceiptOptions` | `Texts`, `Clock`, `Numbering`, `DonorFilingDeadline` | The texts, clock and numbering are required; a null deadline turns the timing finding off. |
 | `ReceiptBuilder` | `Build(Organization, Donor, Gift, ReceiptOptions)` | Returns one `Receipt`. |
-| `InMemoryReceiptNumbering` | `Next()` | Prefix plus a zero-padded counter, for tests and one process run. |
+| `InMemoryReceiptNumbering` | `Next()` | Thread-safe prefix plus a zero-padded counter, for tests and one process run. |
 | `MoneyFormat` | `Usd(long)` | `$1,234.56`, locale-free. |
 | `IClock` / `FixedClock` | `Today()` | The only source of "today". |
 | `IReceiptNumbering` | `Next()` | Assigns the receipt number; the kit never generates an id itself. |
@@ -97,9 +97,10 @@ Console.WriteLine(receipt.ToJson());
   per gift; the library never combines gifts except through an explicit year-end statement.
 - **No goods or services.** The default statement is exactly
   `No goods or services were provided in exchange for this contribution.`
-- **Goods or services.** A substantial benefit routes the receipt to `ReceiptPath.QuidProQuo` and the statement names
-  the benefits and their summed good-faith value. A benefit that needs a value but has none is an `ArgumentException`,
-  never an assumed price.
+- **Goods or services.** Whenever any substantial benefit was provided, the statement names the benefits and their
+  summed good-faith value, including on a non-cash gift, which must never claim that nothing was provided. A cash-type
+  gift with one routes to `ReceiptPath.QuidProQuo`; a non-cash gift keeps `ReceiptPath.NonCash` but still states the
+  goods and services. A benefit that needs a value but has none is an `ArgumentException`, never an assumed price.
 - **Intangible religious benefits.** Only a religious organization, and only when every benefit is intangible and
   religious, gets the Publication 1771 intangible-religious-benefits statement. The same benefit at a non-religious
   organization is ordinary goods or services.

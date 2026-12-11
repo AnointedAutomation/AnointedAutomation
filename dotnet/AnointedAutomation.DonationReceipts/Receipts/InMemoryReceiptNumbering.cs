@@ -2,14 +2,16 @@
 
 using System;
 using System.Globalization;
+using System.Threading;
 using AnointedAutomation.DonationReceipts.Abstractions;
 
 namespace AnointedAutomation.DonationReceipts.Receipts
 {
     /// <summary>
     /// A receipt numbering that keeps its counter in memory: the prefix followed by the number padded to six digits,
-    /// for example <c>R-000001</c>. The kit ships no storage backend, so this suits tests and one process run; a
-    /// caller that must never reuse a number keeps its own <see cref="IReceiptNumbering"/>.
+    /// for example <c>R-000001</c>. It is thread safe, so concurrent builds sharing one instance each get a distinct
+    /// number. The kit ships no storage backend, so this suits tests and one process run; a caller that must never
+    /// reuse a number across restarts keeps its own <see cref="IReceiptNumbering"/>.
     /// </summary>
     public sealed class InMemoryReceiptNumbering : IReceiptNumbering
     {
@@ -35,13 +37,12 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             _next = start;
         }
 
-        /// <summary>The next receipt number, then advances the counter by one.</summary>
+        /// <summary>The next receipt number, then advances the counter by one. Safe to call from several threads.</summary>
         /// <returns>The prefix followed by the zero-padded number.</returns>
         public string Next()
         {
-            string number = _prefix + _next.ToString("D6", CultureInfo.InvariantCulture);
-            _next++;
-            return number;
+            long number = Interlocked.Increment(ref _next) - 1L;
+            return _prefix + number.ToString("D6", CultureInfo.InvariantCulture);
         }
     }
 }

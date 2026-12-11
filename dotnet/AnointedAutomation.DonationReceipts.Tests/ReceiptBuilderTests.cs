@@ -122,6 +122,35 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal(StatementTexts.Pub1771.NoGoodsOrServices, receipt.Statement);
         }
 
+        /// <summary>
+        /// Proves a non-cash gift that also came with a 50.00 dinner states the goods and services instead of falsely
+        /// claiming none were provided.
+        /// </summary>
+        [Fact]
+        public void Build_NonCashWithBenefit_UsesGoodsOrServicesStatement()
+        {
+            Gift gift = new Gift(
+                "gift-1",
+                "donor-1",
+                new DateOnly(2026, 12, 1),
+                GiftKind.NonCash,
+                null,
+                "USD",
+                "A used piano",
+                NonCashCategory.Property,
+                null,
+                new List<GiftBenefit> { new GiftBenefit("A dinner", 5000L, false, false) });
+
+            Receipt receipt = ReceiptBuilder.Build(Organization(false), Donor(), gift, Options(new DateOnly(2027, 1, 15), null));
+
+            Assert.Equal(ReceiptPath.NonCash, receipt.Path);
+            Assert.Equal("A used piano", receipt.NonCashDescription);
+            Assert.Equal(
+                "In exchange for this contribution, the organization provided A dinner with a good-faith estimated value of $50.00.",
+                receipt.Statement);
+            Assert.NotEqual(StatementTexts.Pub1771.NoGoodsOrServices, receipt.Statement);
+        }
+
         /// <summary>Proves a 100.00 gift with a 40.00 concert ticket is routed to the quid pro quo path, not computed.</summary>
         [Fact]
         public void Build_TicketBenefit_RoutesToQuidProQuo()

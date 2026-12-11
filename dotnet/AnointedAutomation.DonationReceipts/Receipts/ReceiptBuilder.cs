@@ -59,7 +59,7 @@ namespace AnointedAutomation.DonationReceipts.Receipts
 
             List<GiftBenefit> reportableBenefits = ReportableBenefits(organization, gift);
             ReceiptPath path = PathFor(gift, reportableBenefits);
-            string statement = StatementFor(organization, gift, path, reportableBenefits, options.Texts);
+            string statement = StatementFor(organization, gift, reportableBenefits, options.Texts);
 
             List<ReceiptFinding> findings = new List<ReceiptFinding>();
             if (string.IsNullOrWhiteSpace(statement))
@@ -155,13 +155,15 @@ namespace AnointedAutomation.DonationReceipts.Receipts
         }
 
         /// <summary>Chooses and fills the one statement the receipt carries.</summary>
-        private static string StatementFor(Organization organization, Gift gift, ReceiptPath path, List<GiftBenefit> reportableBenefits, StatementTexts texts)
+        private static string StatementFor(Organization organization, Gift gift, List<GiftBenefit> reportableBenefits, StatementTexts texts)
         {
-            if (path == ReceiptPath.QuidProQuo)
+            // IRS Publication 1771, "Written acknowledgment": whenever the charity provided goods or services, the
+            // acknowledgment describes them and gives a good-faith estimate of their value. The deductible split
+            // itself is a later rule; this receipt only states what was provided and what it was worth. The test is
+            // the benefits, not the path: a non-cash gift that also came with goods or services owes the same
+            // statement, and it must never claim that nothing was provided.
+            if (reportableBenefits.Count > 0)
             {
-                // IRS Publication 1771, "Written acknowledgment": the acknowledgment describes the goods or services
-                // and gives a good-faith estimate of their value. The deductible split itself is a later rule; this
-                // receipt only states what was provided and what it was worth.
                 List<string> descriptions = new List<string>();
                 long valueMinor = 0L;
                 for (int i = 0; i < reportableBenefits.Count; i++)
