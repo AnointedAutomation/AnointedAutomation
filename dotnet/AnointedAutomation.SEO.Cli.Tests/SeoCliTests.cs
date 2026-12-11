@@ -304,16 +304,8 @@ namespace AnointedAutomation.SEO.Cli.Tests
             }
             finally
             {
-                try
-                {
-                    Directory.Delete(root, true);
-                }
-                catch (IOException cleanupFailure)
-                {
-                    // A locked temp file must not fail the test, so the reason the cleanup was skipped is recorded
-                    // instead of swallowed (AA0006).
-                    System.Diagnostics.Debug.WriteLine("Cleanup of " + root + " failed: " + cleanupFailure.Message);
-                }
+                // No catch on purpose (AA0006): a cleanup failure in a test is a real failure, not something to hide.
+                Directory.Delete(root, true);
             }
         }
 
