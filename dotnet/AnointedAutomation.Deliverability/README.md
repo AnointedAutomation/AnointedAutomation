@@ -10,15 +10,15 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 
 ## Status
 
-This release adds the SPF check tracked by #838 to the skeleton from #836: the typed finding and report, the `DnsResult`
-contract every check reads DNS through, and `SpfChecker`. The other checks ship in the epic's child issues:
+This release adds the SPF check tracked by #838 and the unsubscribe header check tracked by #841 to the skeleton from
+#836: the typed finding and report, the `DnsResult` contract every check reads DNS through, `SpfChecker` and
+`UnsubscribeHeaderChecker`. The other checks ship in the epic's child issues:
 
 | Area | Issue |
 |---|---|
 | DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
 | DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
 | DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
 | Gmail and Yahoo bulk-sender readiness score | #842 |
 | 10DLC campaign-registration preflight | #843 |
 | CLI with JSON output and CI exit codes | #844 |
@@ -112,6 +112,44 @@ because a redirect target replaces the root's verdict (RFC 7208 section 6.1); an
 | `spf.record-large` | Info | The record is over 450 bytes (section 3.4) |
 | `spf.lookup-traversal-capped` | Info | The walk stopped after 50 lookups (section 4.6.4) |
 | `spf.ranges-truncated` | Info | More than 500 authorized ranges (section 5.6) |
+
+## Unsubscribe headers
+
+`UnsubscribeHeaderChecker.Check(rawHeaders, kind)` reads a sample message's header block, unfolded per RFC 5322 and up
+to the first empty line, and validates `List-Unsubscribe` (RFC 2369), the exact `List-Unsubscribe-Post` token (RFC 8058
+section 3.1) and the `h=` coverage of both headers in `DKIM-Signature` (RFC 8058 section 4). The name and value overload
+takes headers that are already parsed. Marketing mail needs one-click unsubscribe; transactional mail is only checked
+when it carries the headers. Nothing is fetched or verified: no request goes to a URI and no signature is checked.
+
+```csharp
+using AnointedAutomation.Deliverability.Unsubscribe;
+
+UnsubscribeResult result = UnsubscribeHeaderChecker.Check(rawHeaders, MessageKind.Marketing);
+
+Console.WriteLine(result.OneClickReady);   // true
+foreach (string uri in result.UnsubscribeUris)
+{
+    Console.WriteLine(uri);                 // https://example.com/unsubscribe
+}
+```
+
+`UnsubscribeResult` carries `UnsubscribeUris` (every entry, in header order), `OneClickReady` (true for marketing mail
+with no error finding) and `Findings` (sorted by severity descending, then code and evidence). `MessageKind.None` is the
+undetermined value and is rejected.
+
+| Code | Severity | Rule |
+|---|---|---|
+| `unsub.missing` | Error | Marketing mail has no `List-Unsubscribe` header (RFC 2369 section 3.2) |
+| `unsub.duplicate-header` | Error | More than one `List-Unsubscribe` header (RFC 2369 section 3.2) |
+| `unsub.syntax` | Error | Text outside the `<URI>` entries (RFC 2369 section 3.2) |
+| `unsub.no-https` | Error | No `https:` URI, so one-click is impossible (RFC 8058 section 3.1) |
+| `unsub.http-uri` | Warning | An `http:` URI is insecure (RFC 8058 section 3.1) |
+| `unsub.multiple-https` | Info | More than one `https:` URI; a client uses the first (RFC 8058 section 3.1) |
+| `unsub.no-post-header` | Error | Marketing mail has no `List-Unsubscribe-Post` header (RFC 8058 section 3.1) |
+| `unsub.post-value` | Error | The post value is not exactly `List-Unsubscribe=One-Click`, which is case-sensitive (RFC 8058 section 3.1) |
+| `unsub.no-dkim-signature` | Error | Marketing mail has no `DKIM-Signature` header (RFC 8058 section 4) |
+| `unsub.not-signed` | Error for marketing, Warning for transactional | No signature lists both headers in `h=` (RFC 8058 section 4) |
+| `unsub.signature-not-verified` | Info | A signature covers both headers; it is not verified here (RFC 8058 section 4) |
 
 ## DNS
 
