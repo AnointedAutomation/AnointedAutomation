@@ -68,6 +68,46 @@ RobotsPolicy policy = new RobotsPolicyBuilder()
 Console.WriteLine(policy.ToText());
 ```
 
+### AnointedAutomation.Deliverability 1.0.0
+
+Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The checks ship in the epic's child issues (#837 to #847).
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Deliverability`, `AnointedAutomation.Deliverability.Dns`
+- Key types: `DeliverabilityFinding`, `DeliverabilitySeverity`, `DeliverabilityReport`, `IDnsResolver`, `DnsResult`, `DnsStatus`
+- Notes: `DeliverabilityFinding(code, severity, message, evidence, docUrl)` requires the code, message, evidence and docUrl and rejects `DeliverabilitySeverity.None`. `DeliverabilityReport` sorts findings by severity descending then code and evidence, exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed","errorCount","warningCount","infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}` with a lower-case severity string. `IDnsResolver` exposes `QueryTxtAsync`, `QueryAAsync`, `QueryAaaaAsync`, `QueryMxAsync`, `QueryPtrAsync` and `QueryCnameAsync` with a `CancellationToken`; each returns a `DnsResult`, so ordinary DNS outcomes (`NxDomain`, `NoData`, `Timeout`, `ServerFail`) are statuses and never exceptions. A TXT record is the joined string per record and an MX record is `"<preference> <host>"`. Codes are stable dotted strings (`dns.*`, `spf.*`, `dkim.*`, `dmarc.*`, `unsub.*`, `ptr.*`, `readiness.*`, `campaign.*`) shared with the npm package. There is no default resolver until #837, so tests and callers supply one (`FakeDnsResolver` in the test project).
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Deliverability
+```
+
+```csharp
+using AnointedAutomation.Deliverability;
+
+DeliverabilityFinding finding = new DeliverabilityFinding(
+    "spf.record.missing",
+    DeliverabilitySeverity.Error,
+    "The domain has no SPF record.",
+    "no TXT record at example.com",
+    "https://www.rfc-editor.org/rfc/rfc7208#section-3.4");
+
+Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF record. (no TXT record at example.com) https://www.rfc-editor.org/rfc/rfc7208#section-3.4
+```
+
+### AnointedAutomation.Deliverability.Cli 1.0.0
+
+The `anointed-deliverability` dotnet tool for the email deliverability preflight.
+
+- Depends on: NuGet none; AnointedAutomation `AnointedAutomation.Deliverability`
+- Notes: `--help` prints the usage to stdout and exits `0`; no arguments or any other argument prints the usage to stderr and exits `2`. The full command, the JSON report and `--fail-under` ship with #844.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli
+
+```bash
+dotnet tool install --global AnointedAutomation.Deliverability.Cli
+anointed-deliverability --help
+```
+
 ### AnointedAutomation.DonationReceipts 1.0.0
 
 Per-gift receipt rules and household de-duplication for written acknowledgments of charitable gifts, with no runtime dependencies: the $250 acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, non-cash receipts that describe property without valuing it, typed findings, plus the model, checked at construction, and a deterministic household resolver.
@@ -779,6 +819,25 @@ SvelteKit start, callback, logout and back-channel logout handlers (handle hook 
 - Runtime: React Native / Expo. On npm: `npm install @anointedautomation/sso-react-native`.
 
 React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `createAnointedSignIn`, `createExpoOpener`, `createLinkingOpener`.
+
+### @anointedautomation/anointed-deliverability 1.0.0
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-deliverability
+- Runtime: Node 20+. Zero dependencies.
+- Not on npm yet (checked 2026-12-11): clone the repository and import `src/index.js` from `js/anointed-deliverability`.
+
+Email deliverability preflight: `DeliverabilityFinding` and `DeliverabilitySeverity`, plus `assertDnsResolver` for the four-method resolver contract (`resolveTxt`, `resolveAddresses`, `resolveMx`, `resolvePtr`) every network read goes through. A finding is frozen and has `code`, `severity`, `message` and `subject`; `DeliverabilitySeverity.None` is rejected. The SPF, DKIM, DMARC, List-Unsubscribe, bulk-sender and 10DLC checks ship in the epic's child issues (#837 to #847). Key exports: `DeliverabilityFinding`, `DeliverabilitySeverity`, `assertDnsResolver`.
+
+```js
+import { DeliverabilityFinding, DeliverabilitySeverity } from "@anointedautomation/anointed-deliverability";
+
+const finding = new DeliverabilityFinding({
+  code: "spf.record.missing",
+  severity: DeliverabilitySeverity.Error,
+  message: "The domain has no SPF record.",
+  subject: "example.com",
+});
+```
 
 ### @anointedautomation/anointed-donation-receipts 1.0.0
 

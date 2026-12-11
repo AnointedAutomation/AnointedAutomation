@@ -532,6 +532,24 @@ on Windows (`test-owin-windows` CI job).
   kicks are decided by the host API and pushed over the control channel; nothing is trusted from the client.
 - `AnointedAutomation.Voice.LoadClient` (not packed): spike gate runner, prints a JSON report.
 
+### 17. AnointedAutomation.Deliverability v1.0.0 (`dotnet/AnointedAutomation.Deliverability/`)
+Email and SMS deliverability preflight with no runtime dependencies (skeleton, epic #835).
+`DeliverabilityFinding(code, severity, message, evidence, docUrl)` rejects a blank code, message, evidence or docUrl
+and `DeliverabilitySeverity.None`; `DeliverabilityReport` sorts findings by severity descending then code and evidence,
+exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed","errorCount","warningCount",
+"infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}` with a lower-case severity. The
+`IDnsResolver` contract lives in `AnointedAutomation.Deliverability.Dns`:
+`QueryTxtAsync`, `QueryAAsync`, `QueryAaaaAsync`, `QueryMxAsync`, `QueryPtrAsync`, `QueryCnameAsync`, each returning a
+`DnsResult` with a `DnsStatus` (`Ok`, `NxDomain`, `NoData`, `Timeout`, `ServerFail`), so ordinary DNS
+outcomes are statuses, never exceptions. Tests (`AnointedAutomation.Deliverability.Tests`, xunit) use `FakeDnsResolver`
+(`Set`, `QueryCount`, `NxDomain` for an unset name). No `PackageReference`; the checks land in #837-#847.
+
+### 18. AnointedAutomation.Deliverability.Cli v1.0.0 (`dotnet/AnointedAutomation.Deliverability.Cli/`)
+The `anointed-deliverability` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-deliverability`). `public static int
+Main` prints the usage to stdout and returns 0 for `--help`, and prints it to stderr and returns 2 for no arguments or
+any other argument; the checks and JSON output land in #844. Tests: `AnointedAutomation.Deliverability.Cli.Tests`
+(`Main_Help_Returns0`, `Main_UnknownArg_Returns2`).
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
