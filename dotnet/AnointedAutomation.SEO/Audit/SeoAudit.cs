@@ -88,6 +88,18 @@ namespace AnointedAutomation.SEO.Audit
         public int MaxRedirects { get; set; } = 5;
 
         /// <summary>
+        /// How many sitemap URLs the link integrity step checks, in sitemap order. <c>0</c> turns the step off; a
+        /// negative value is refused. Redirect and canonical targets are fetched in addition, each URL at most once.
+        /// </summary>
+        public int MaxUrls { get; set; } = 50;
+
+        /// <summary>How many link integrity requests may be in flight at once (1 to 16).</summary>
+        public int Concurrency { get; set; } = 4;
+
+        /// <summary>When true, checks every sitemap URL and canonical target for status, redirects and loops.</summary>
+        public bool CheckLinks { get; set; } = true;
+
+        /// <summary>
         /// When true, loopback and private network targets are fetched. Off by default, so a URL from an untrusted
         /// source cannot make the audit read the local network or a cloud metadata service.
         /// </summary>
@@ -205,6 +217,14 @@ namespace AnointedAutomation.SEO.Audit
             {
                 throw new ArgumentOutOfRangeException(nameof(options), "MaxPageBytes, MaxFileBytes and MaxSitemapBytes must be positive.");
             }
+            if (options.MaxUrls < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "MaxUrls must be zero or more.");
+            }
+            if (options.Concurrency < 1 || options.Concurrency > 16)
+            {
+                throw new ArgumentOutOfRangeException(nameof(options), "Concurrency must be from 1 to 16.");
+            }
             SeoReport report = new SeoReport();
             List<AuditResource> resources = new List<AuditResource>();
 
@@ -241,10 +261,18 @@ namespace AnointedAutomation.SEO.Audit
                     client, options, report, resources, origin, options.RobotsPath, AgentFileKind.Robots, options.MaxFileBytes,
                     "audit.robots.missing", "robots.txt is missing, so crawlers get no policy.", SeoSeverity.Warning,
                     text => AgentFileChecks.CheckRobots(text, options.RobotsPath, report), cancellationToken).ConfigureAwait(false);
-                await CheckAgentFileAsync(
+                string? sitemapXml = await CheckAgentFileAsync(
                     client, options, report, resources, origin, options.SitemapPath, AgentFileKind.Sitemap, options.MaxSitemapBytes,
                     "audit.sitemap.missing", "No XML sitemap at the conventional path.", SeoSeverity.Warning,
                     text => AgentFileChecks.CheckSitemap(text, options.SitemapPath, report), cancellationToken).ConfigureAwait(false);
+                if (sitemapXml != null && options.CheckLinks && options.MaxUrls > 0)
+                {
+                    await LinkIntegrityCheck.RunAsync(
+                        target => GetOnceAsync(client, options, target, options.MaxPageBytes, cancellationToken),
+                        target => BlockedOnceAsync(target, options, cancellationToken),
+                        child => GetChildSitemapAsync(client, options, child, cancellationToken),
+                        origin, sitemapXml, options, report, cancellationToken).ConfigureAwait(false);
+                }
                 await CheckAgentFileAsync(
                     client, options, report, resources, origin, options.LlmsPath, AgentFileKind.Llms, options.MaxFileBytes,
                     "audit.llms.missing", "No llms.txt, so agents get no curated index.", SeoSeverity.Info,
@@ -307,36 +335,68 @@ namespace AnointedAutomation.SEO.Audit
             return new SeoAuditResult(url, report, resources);
         }
 
-        private static async Task CheckAgentFileAsync(HttpClient client, SeoAuditOptions options, SeoReport report, List<AuditResource> resources, string origin, string path, AgentFileKind kind, int maxBytes, string missingCode, string missingMessage, SeoSeverity missingSeverity, Action<string> check, CancellationToken cancellationToken)
+        /// <summary>
+        /// Fetches one agent file, runs its check and returns the body when the file could be read and validated, so a
+        /// later step (link integrity) reuses the same body instead of fetching the file twice. Every other outcome
+        /// returns null.
+        /// </summary>
+        private static async Task<string?> CheckAgentFileAsync(HttpClient client, SeoAuditOptions options, SeoReport report, List<AuditResource> resources, string origin, string path, AgentFileKind kind, int maxBytes, string missingCode, string missingMessage, SeoSeverity missingSeverity, Action<string> check, CancellationToken cancellationToken)
         {
             PageAnswer answer = await GetAsync(client, options, Combine(origin, path), null, maxBytes, cancellationToken).ConfigureAwait(false);
             resources.Add(new AuditResource(path, answer.statusCode, answer.ContentType, answer.Failure));
             if (answer.BlockedUrl != null)
             {
                 report.Add(BlockedFinding(answer));
-                return;
+                return null;
             }
             if (answer.Failure != null)
             {
                 report.Add(FetchFailedFinding(path, answer.Failure));
-                return;
+                return null;
             }
             if (answer.statusCode != 200)
             {
                 report.Add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
-                return;
+                return null;
             }
             if (AgentFileChecks.IsHtmlResponse(answer.ContentType, answer.Body))
             {
                 AgentFileChecks.AddSoftNotFound(report, kind, path);
-                return;
+                return null;
             }
             if (answer.truncated)
             {
                 report.Add(AgentFileChecks.OverCap(path, maxBytes));
-                return;
+                return null;
             }
             check(answer.Body);
+            return answer.Body;
+        }
+
+        /// <summary>
+        /// Fetches a child sitemap of a sitemap index and returns its body, or why it could not be read, so the link
+        /// integrity step can report the cause instead of dropping the child's URLs silently.
+        /// </summary>
+        private static async Task<ChildSitemapAnswer> GetChildSitemapAsync(HttpClient client, SeoAuditOptions options, string url, CancellationToken cancellationToken)
+        {
+            PageAnswer answer = await GetAsync(client, options, url, null, options.MaxSitemapBytes, cancellationToken).ConfigureAwait(false);
+            if (answer.BlockedUrl != null)
+            {
+                return ChildSitemapAnswer.Blocked(answer.Failure == null ? "the target is not public" : answer.Failure);
+            }
+            if (answer.Failure != null)
+            {
+                return ChildSitemapAnswer.Unreadable(answer.Failure);
+            }
+            if (answer.statusCode != 200)
+            {
+                return ChildSitemapAnswer.Unreadable("it answered " + answer.statusCode);
+            }
+            if (answer.truncated)
+            {
+                return ChildSitemapAnswer.Unreadable("it is larger than the " + options.MaxSitemapBytes + " byte read cap");
+            }
+            return ChildSitemapAnswer.Read(answer.Body);
         }
 
         /// <summary>
@@ -402,6 +462,83 @@ namespace AnointedAutomation.SEO.Audit
                 }
             }
             return PageAnswer.Failed("The request was redirected more than " + maxRedirects + " times.");
+        }
+
+        /// <summary>
+        /// Sends one GET and returns the answer without following a redirect, so the caller sees the <c>3xx</c> and its
+        /// <c>Location</c>. The host guard runs first and the body is capped exactly like <see cref="GetAsync"/>.
+        /// </summary>
+        private static async Task<SingleHopAnswer> GetOnceAsync(HttpClient client, SeoAuditOptions options, string url, int maxBytes, CancellationToken cancellationToken)
+        {
+            SingleHopAnswer? blocked = await BlockedOnceAsync(url, options, cancellationToken).ConfigureAwait(false);
+            if (blocked != null)
+            {
+                return blocked;
+            }
+            try
+            {
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url))
+                using (HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                {
+                    int statusCode = (int)response.StatusCode;
+                    string? location = null;
+                    if (IsRedirect(statusCode) && response.Headers.Location != null)
+                    {
+                        Uri next = response.Headers.Location.IsAbsoluteUri
+                            ? response.Headers.Location
+                            : new Uri(new Uri(url), response.Headers.Location);
+                        location = next.ToString();
+                    }
+                    string? body = null;
+                    if (statusCode == 200)
+                    {
+                        CappedBody capped = await ReadCappedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+                        body = capped.Text;
+                    }
+                    MediaTypeHeaderValue? mediaType = response.Content.Headers.ContentType;
+                    return SingleHopAnswer.Answered(statusCode, location, mediaType == null ? null : mediaType.ToString(), body);
+                }
+            }
+            catch (HttpRequestException exception)
+            {
+                return SingleHopAnswer.Failed(Describe(exception));
+            }
+            catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                return SingleHopAnswer.Failed("The request timed out: " + Describe(exception));
+            }
+            catch (IOException exception)
+            {
+                return SingleHopAnswer.Failed(Describe(exception));
+            }
+        }
+
+        /// <summary>
+        /// The single-hop form of the host guard: a blocked answer carrying the guard's reason, or null when the target
+        /// may be requested. A target that is not an absolute http or https URL is refused with that reason, so no
+        /// caller has to invent one.
+        /// </summary>
+        private static async Task<SingleHopAnswer?> BlockedOnceAsync(string url, SeoAuditOptions options, CancellationToken cancellationToken)
+        {
+            if (options.AllowPrivateHosts)
+            {
+                return null;
+            }
+            if (!IsAbsoluteHttpUrl(url))
+            {
+                return SingleHopAnswer.Blocked("The target is not an absolute http or https URL.");
+            }
+            Uri parsed = new Uri(url);
+            string host = parsed.DnsSafeHost.Trim('[', ']');
+            try
+            {
+                await ResolveGuardedAsync(host, options, cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+            catch (HttpRequestException exception)
+            {
+                return SingleHopAnswer.Blocked(Describe(exception));
+            }
         }
 
         /// <summary>The exception message, plus the inner one when there is one, for a finding or a resource row.</summary>

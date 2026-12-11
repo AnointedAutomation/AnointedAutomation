@@ -24,6 +24,12 @@ namespace AnointedAutomation.SEO.Cli
 
         internal bool CheckMarkdown { get; set; } = true;
 
+        internal bool CheckLinks { get; set; } = true;
+
+        internal int MaxUrls { get; set; } = 50;
+
+        internal int Concurrency { get; set; } = 4;
+
         internal bool AllowPrivateHosts { get; set; }
 
         internal int? FailUnder { get; set; }
@@ -62,6 +68,10 @@ namespace AnointedAutomation.SEO.Cli
               --json               Print the machine readable report instead of readable text.
               --fail-under <n>     Exit 1 when the score is below n (0-100).
               --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
+              --max-urls <n>       Check at most n sitemap URLs for status, redirects and loops. 0 skips
+                                   the check. URL audits only. Default 50.
+              --concurrency <n>    Link integrity requests in flight at once (1-16). URL audits only. Default 4.
+              --no-links           Skip the sitemap URL and canonical link check. URL audits only.
               --no-markdown        Skip the Markdown content negotiation check. URL audits only.
               --allow-private-hosts  Allow loopback and private network targets. URL audits only.
               --quiet              Print nothing; the exit code carries the answer.
@@ -193,6 +203,9 @@ namespace AnointedAutomation.SEO.Cli
                         new SeoAuditOptions
                         {
                             CheckMarkdown = options.CheckMarkdown,
+                            CheckLinks = options.CheckLinks,
+                            MaxUrls = options.MaxUrls,
+                            Concurrency = options.Concurrency,
                             AllowPrivateHosts = options.AllowPrivateHosts,
                             Handler = handler,
                             ResolveHost = resolveHost,
@@ -258,6 +271,9 @@ namespace AnointedAutomation.SEO.Cli
                     case "--no-markdown":
                         options.CheckMarkdown = false;
                         break;
+                    case "--no-links":
+                        options.CheckLinks = false;
+                        break;
                     case "--allow-private-hosts":
                         options.AllowPrivateHosts = true;
                         break;
@@ -266,6 +282,12 @@ namespace AnointedAutomation.SEO.Cli
                         break;
                     case "--timeout":
                         options.Timeout = ParseTimeout(Next(args, ref i, argument));
+                        break;
+                    case "--max-urls":
+                        options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
+                        break;
+                    case "--concurrency":
+                        options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
                         break;
                     default:
                         if (argument.StartsWith("-", StringComparison.Ordinal))
@@ -300,6 +322,26 @@ namespace AnointedAutomation.SEO.Cli
                 throw new ArgumentException("--fail-under needs a score from 0 to 100.");
             }
             return score;
+        }
+
+        private static int ParseMaxUrls(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxUrls) || maxUrls < 0)
+            {
+                throw new ArgumentException("--max-urls needs a whole number that is 0 or more.");
+            }
+            return maxUrls;
+        }
+
+        private static int ParseConcurrency(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int concurrency)
+                || concurrency < 1
+                || concurrency > 16)
+            {
+                throw new ArgumentException("--concurrency needs a whole number from 1 to 16.");
+            }
+            return concurrency;
         }
 
         private static TimeSpan ParseTimeout(string value)

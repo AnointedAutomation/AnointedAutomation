@@ -418,6 +418,17 @@ export function auditSite(
     fetch?: typeof fetch;
     paths?: Partial<{ robots: string; sitemap: string; llms: string; llmsJson: string; feeds: string[] }>;
     checkMarkdown?: boolean;
+    /** Check every sitemap URL and canonical target for status, redirects and loops. Default true. */
+    checkLinks?: boolean;
+    /** How many sitemap URLs the link integrity step checks. 0 turns it off. Default 50. */
+    maxUrls?: number;
+    /** How many link integrity requests may be in flight at once (1 to 16). Default 4. */
+    concurrency?: number;
+    allowPrivateHosts?: boolean;
+    maxPageBytes?: number;
+    maxFileBytes?: number;
+    maxRedirects?: number;
+    resolveHost?: (host: string) => Promise<string[] | null>;
   },
 ): Promise<SeoAuditResult>;
 

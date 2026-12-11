@@ -170,10 +170,52 @@ requested, including each redirect: loopback, private, link-local, multicast and
 reported as `audit.fetch.blocked`, while a host that does not resolve ends the audit with one
 `audit.page.unreachable` finding naming the DNS failure instead of repeating it for every file. Bodies are read only
 up to the limits (`maxPageBytes`, 400 KB; `maxFileBytes`, 4 MB), so an oversized answer is never buffered whole.
-`auditSite` takes `allowPrivateHosts` to audit a local site and `maxRedirects` (5) to bound a redirect chain. Both print the scored report as readable
-text or JSON. Exit codes:
+`auditSite` takes `allowPrivateHosts` to audit a local site and `maxRedirects` (5) to bound a redirect chain.
+
+After the sitemap check the audit reads the sitemap's own `<loc>` URLs (a sitemap index is followed for at most five
+child sitemaps), dedupes them in document order and checks the first `maxUrls` (50). Each URL is fetched once without
+following its redirect, and a 200 page's canonical is resolved and fetched once, so a 301 or a stale canonical is
+visible; a redirect target that cannot be fetched is reported as `audit.sitemap-url.unreachable` naming the target.
+`maxUrls` 0 turns the step off, `checkLinks: false` skips it and `concurrency` (1 to 16, default 4) bounds the
+requests in flight. Findings keep sitemap order, each URL is fetched at most once per run, and a `<loc>` or canonical
+on a private address is reported as `audit.fetch.blocked` and never requested. A child sitemap is never skipped
+silently: a refused child is `audit.fetch.blocked`, a child that cannot be read (a failed request, a non-200 answer or
+a body over the cap) is `sitemap.unreadable`, and malformed child XML is `sitemap.invalid`.
+
+| Code | Severity | Message |
+|---|---|---|
+| `sitemap.unreadable` | Error | `The child sitemap {url} of the sitemap index could not be read: {reason}` |
+| `audit.sitemap-url.foreign-host` | Warning | `The sitemap URL {url} is on another host, so the audit did not fetch it.` |
+| `audit.sitemap-url.redirect` | Warning | `The sitemap URL {url} answered {status} with a redirect to {location}.` |
+| `audit.sitemap-url.status` | Error | `The sitemap URL {url} answered {status}.` |
+| `audit.sitemap-url.unreachable` | Error | `The sitemap URL {url} could not be fetched: {reason}` |
+| `audit.canonical.status` | Error | `The canonical target {target} of {page} answered {status}.` |
+| `audit.canonical.redirect` | Warning | `The canonical target {target} of {page} answered {status} with a redirect.` |
+| `audit.redirect-canonical-loop` | Error | `The sitemap URL {url} redirects to {location}, whose canonical points back to {url}.` |
+| `audit.canonical.loop` | Error | `The canonical targets {first} and {second} point at each other.` |
+| `audit.links.capped` | Info | `Checked {checked} of {total} sitemap URLs; {skipped} were skipped because maxUrls is {max}.` |
+
+The `/services` case: `/services` answers `301` to `/services/`, whose canonical points back at `/services`. The run
+reports one `audit.sitemap-url.redirect` and one `audit.redirect-canonical-loop` for the pair:
+
+```text
+[Warning] audit.sitemap-url.redirect: The sitemap URL https://www.example.com/services answered 301 with a redirect to https://www.example.com/services/. (https://www.example.com/services)
+[Error] audit.redirect-canonical-loop: The sitemap URL https://www.example.com/services redirects to https://www.example.com/services/, whose canonical points back to https://www.example.com/services. (https://www.example.com/services)
+```
+
+```js
+import { auditSite } from "@anointedautomation/anointed-seo";
+
+const result = await auditSite("https://example.com", {
+  maxUrls: 100, // 0 turns the step off
+  concurrency: 4, // 1 to 16
+  checkLinks: true,
+});
+```
+
+Both print the scored report as readable text or JSON. Exit codes:
 `0` passed, `1` failed, `2` invalid arguments. `--no-markdown` skips the negotiation request, `--quiet` leaves the exit
-code to carry the answer and `--timeout <seconds>` bounds each request (default 30); `--no-markdown` and `--timeout`
+code to carry the answer and `--timeout <seconds>` bounds each request (default 30); `--no-markdown`, `--timeout`, `--max-urls <n>`, `--concurrency <n>` and `--no-links`
 apply to URL audits only. `--allow-private-hosts` opts a loopback or private target back in for URL audits, since it is
 refused by default.
 

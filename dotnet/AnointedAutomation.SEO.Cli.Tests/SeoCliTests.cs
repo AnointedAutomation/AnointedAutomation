@@ -357,6 +357,90 @@ namespace AnointedAutomation.SEO.Cli.Tests
             Assert.Contains("The directory does not exist: /pricing", error.ToString());
         }
 
+        /// <summary>Proves --max-urls is parsed into the URL audit's MaxUrls.</summary>
+        [Fact]
+        public void MaxUrlsFlag_Parsed()
+        {
+            SeoCliOptions options = SeoCli.Parse(new[] { "https://example.com/", "--max-urls", "7" });
+
+            Assert.Equal(7, options.MaxUrls);
+        }
+
+        /// <summary>Proves --concurrency is parsed into the URL audit's Concurrency.</summary>
+        [Fact]
+        public void ConcurrencyFlag_Parsed()
+        {
+            SeoCliOptions options = SeoCli.Parse(new[] { "https://example.com/", "--concurrency", "3" });
+
+            Assert.Equal(3, options.Concurrency);
+        }
+
+        /// <summary>Proves --no-links turns the sitemap URL and canonical check off, so its URLs are never requested.</summary>
+        [Fact]
+        public async Task NoLinksFlag_DisablesStep()
+        {
+            int withLinks = 0;
+            (StringWriter withOutput, StringWriter withError) = Writers();
+            int withExit = await RunAsync(new[] { "https://example.com/" }, withOutput, withError, LinkedSite(() => withLinks++));
+
+            Assert.Equal(SeoCli.Passed, withExit);
+            Assert.Equal(1, withLinks);
+
+            int withoutLinks = 0;
+            (StringWriter withoutOutput, StringWriter withoutError) = Writers();
+            int withoutExit = await RunAsync(
+                new[] { "https://example.com/", "--no-links" },
+                withoutOutput,
+                withoutError,
+                LinkedSite(() => withoutLinks++));
+
+            Assert.Equal(SeoCli.Passed, withoutExit);
+            Assert.Equal(0, withoutLinks);
+        }
+
+        /// <summary>Proves a negative --max-urls is a usage error with the existing exit code 2.</summary>
+        [Fact]
+        public async Task BadMaxUrls_ExitCode2()
+        {
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await RunAsync(new[] { "https://example.com/", "--max-urls", "-1" }, output, error);
+
+            Assert.Equal(SeoCli.UsageError, exit);
+            Assert.Contains("--max-urls needs a whole number that is 0 or more.", error.ToString());
+        }
+
+        /// <summary>Proves a --concurrency outside 1 to 16 is a usage error with the existing exit code 2.</summary>
+        [Fact]
+        public async Task BadConcurrency_ExitCode2()
+        {
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await RunAsync(new[] { "https://example.com/", "--concurrency", "17" }, output, error);
+
+            Assert.Equal(SeoCli.UsageError, exit);
+            Assert.Contains("--concurrency needs a whole number from 1 to 16.", error.ToString());
+        }
+
+        /// <summary>A complete site whose sitemap names one extra page, so the link check is observable.</summary>
+        private static HttpMessageHandler LinkedSite(Action onChecked)
+        {
+            return Client(request =>
+            {
+                string path = request.RequestUri == null ? string.Empty : request.RequestUri.AbsolutePath;
+                if (string.Equals(path, "/checked", StringComparison.Ordinal))
+                {
+                    onChecked();
+                    return Answer("<html><head></head></html>", "text/html");
+                }
+                if (string.Equals(path, "/sitemap.xml", StringComparison.Ordinal))
+                {
+                    return Answer(
+                        "<?xml version=\"1.0\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\"><url><loc>https://example.com/checked</loc></url></urlset>",
+                        "application/xml");
+                }
+                return CompleteSite(request);
+            });
+        }
+
         private sealed class StubHandler : HttpMessageHandler
         {
             private readonly Func<HttpRequestMessage, HttpResponseMessage> _respond;

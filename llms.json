@@ -139,7 +139,7 @@
     },
     {
       "id": "AnointedAutomation.SEO",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
       "description": "Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO",
@@ -196,7 +196,7 @@
         "SitemapBuilder.ProtocolMaxUrls",
         "SitemapBuilder.ProtocolMaxBytes"
       ],
-      "notes": "Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Product feeds use FeedTarget: AcpFeedBuilder renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and MerchantFeedBuilder renders Google Merchant RSS 2.0; AcpFeedBuilder is not the nested ACP Product resource. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box). SeoAuditOptions.MaxSitemapBytes defaults to the 50 MB protocol limit (SitemapBuilder.ProtocolMaxBytes); a file over its cap is reported as audit.file.over_cap and not validated, and AuditResource.Failure carries why a request failed. robots.txt default (owner decision on #698): RobotsPolicyBuilder.SearchEnginesOnly() allows only search engines (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), adds User-agent: * Disallow: / and Content-Signal: search=yes, ai-input=no, ai-train=no; PointAgentsTo(url) adds a comment sending AI agents to the API or MCP server. BlockTrainingBots, AllowSearchAndCitationBots and NoteUserTriggeredFetchers are opt-in only. CrawlerBots (SearchEngines, Ai, Training, Search, UserFetchers) is built from the one crawler catalog shared with AnointedAutomation.APIMiddlewares (dotnet/Shared/CrawlerCatalog.cs, a linked source file), whose search engines are BotDefenseOptions.DefaultGoodCrawlers()."
+      "notes": "Since 1.1.0 the live audit checks every sitemap URL and canonical target for status, redirects and redirect or canonical loops (audit.sitemap-url.*, audit.canonical.*, audit.redirect-canonical-loop, audit.links.capped), tuned with SeoAuditOptions.MaxUrls, Concurrency and CheckLinks. Same API shape in @anointedautomation/anointed-seo. Errors cost 25 score points, warnings 8 and info 1. RepositoryAudit.Check maps local page and API routes from Next.js, SvelteKit, Astro, Nuxt, Remix, React Router/TanStack route config, Vite HTML and static HTML conventions and audits robots, sitemap, llms, feeds and static HTML with no network. The sitemap builder adds every enabled agent resource automatically and enforces the news extension limits; UseIndexNowKey serves the key file. Product feeds use FeedTarget: AcpFeedBuilder renders OpenAI's flat ChatGPT upload schema (JSONL or TSV, one row per variant) and MerchantFeedBuilder renders Google Merchant RSS 2.0; AcpFeedBuilder is not the nested ACP Product resource. Web Bot Auth lives in AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth and plugs into its ICrawlerVerifier; .NET has no Ed25519, so EdDSA needs a host supplied IWebBotAuthSignatureVerifier (ECDSA P-256/P-384 and RSA verify in the box). SeoAuditOptions.MaxSitemapBytes defaults to the 50 MB protocol limit (SitemapBuilder.ProtocolMaxBytes); a file over its cap is reported as audit.file.over_cap and not validated, and AuditResource.Failure carries why a request failed. robots.txt default (owner decision on #698): RobotsPolicyBuilder.SearchEnginesOnly() allows only search engines (Googlebot, Bingbot, Applebot, YandexBot, Baiduspider) and disallows every AI crawler, training and AI search alike (GPTBot, ClaudeBot, Google-Extended, Applebot-Extended, CCBot, Bytespider, Meta-ExternalAgent, OAI-SearchBot, Claude-SearchBot, PerplexityBot, ChatGPT-User, Claude-User, Perplexity-User), adds User-agent: * Disallow: / and Content-Signal: search=yes, ai-input=no, ai-train=no; PointAgentsTo(url) adds a comment sending AI agents to the API or MCP server. BlockTrainingBots, AllowSearchAndCitationBots and NoteUserTriggeredFetchers are opt-in only. CrawlerBots (SearchEngines, Ai, Training, Search, UserFetchers) is built from the one crawler catalog shared with AnointedAutomation.APIMiddlewares (dotnet/Shared/CrawlerCatalog.cs, a linked source file), whose search engines are BotDefenseOptions.DefaultGoodCrawlers()."
     },
     {
       "id": "AnointedAutomation.SEO.AspNetCore",
@@ -233,7 +233,7 @@
     },
     {
       "id": "AnointedAutomation.SEO.Cli",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
       "description": "The anointed-seo dotnet tool: audits a local repository offline (route map plus robots, sitemap, llms files, feeds and static HTML) or a URL for agent and search readiness (sitemap, robots and AI policy, llms files, JSON-LD validity, meta checks, Markdown negotiation and feed presence), and prints a scored readable or JSON report.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO.Cli",
@@ -251,7 +251,7 @@
       "keyTypes": [
         "anointed-seo"
       ],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.SEO.Cli. A directory argument is scanned offline; a URL is audited over HTTP. Exit codes: 0 passed, 1 failed, 2 invalid arguments. Flags: --json, --fail-under, --timeout, --no-markdown, --allow-private-hosts, --quiet; --timeout, --no-markdown and --allow-private-hosts apply only to URL audits. The npm package ships the same command for npx."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.SEO.Cli. A directory argument is scanned offline; a URL is audited over HTTP. Exit codes: 0 passed, 1 failed, 2 invalid arguments. Flags: --json, --fail-under, --timeout, --max-urls, --concurrency, --no-links, --no-markdown, --allow-private-hosts, --quiet; --timeout, --max-urls, --concurrency, --no-links, --no-markdown and --allow-private-hosts apply only to URL audits. The npm package ships the same command for npx."
     },
     {
       "id": "AnointedAutomation.Algorithms",
@@ -1210,11 +1210,11 @@
     },
     {
       "id": "@anointedautomation/anointed-seo",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-seo",
-      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI's flat ChatGPT upload and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit and an offline repository code audit, plus the anointed-seo audit CLI (node cli.js in a clone; not on npm yet). Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test).",
+      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI's flat ChatGPT upload and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit (since 1.1.0 including sitemap URL, canonical, redirect and canonical loop link integrity with maxUrls, concurrency and checkLinks) and an offline repository code audit, plus the anointed-seo audit CLI (node cli.js in a clone; not on npm yet). Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test).",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-seo/README.md",
       "dependencies": [],

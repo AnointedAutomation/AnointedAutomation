@@ -282,6 +282,9 @@ test("parseCliArgs reads the flags", () => {
     json: true,
     quiet: true,
     checkMarkdown: false,
+    checkLinks: true,
+    maxUrls: 50,
+    concurrency: 4,
     allowPrivateHosts: true,
     userAgent: null,
     failUnder: 80,
@@ -325,6 +328,84 @@ test("--user-agent without a value is a usage error", async () => {
  */
 test("the usage text documents --user-agent", () => {
   assert.match(CLI_USAGE, /--user-agent <value>/);
+});
+
+/**
+ * Proves --max-urls is parsed into the URL audit's maxUrls, so a caller can widen or narrow the check.
+ */
+test("MaxUrlsFlag_Parsed", () => {
+  const options = parseCliArgs(["https://example.com/", "--max-urls", "7"]);
+
+  assert.equal(options.maxUrls, 7);
+});
+
+/**
+ * Proves --concurrency is parsed into the URL audit's concurrency.
+ */
+test("ConcurrencyFlag_Parsed", () => {
+  const options = parseCliArgs(["https://example.com/", "--concurrency", "3"]);
+
+  assert.equal(options.concurrency, 3);
+});
+
+/**
+ * Proves --no-links turns the sitemap URL and canonical check off, so its URLs are never requested.
+ */
+test("NoLinksFlag_DisablesStep", async () => {
+  const linkedSite = {
+    ...completeSite,
+    "https://example.com/sitemap.xml": {
+      body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/checked</loc></url></urlset>',
+      contentType: "application/xml",
+    },
+    "https://example.com/checked": { body: "<html><head></head></html>", contentType: "text/html" },
+  };
+
+  let withLinks = 0;
+  const withResult = await run(
+    ["https://example.com/"],
+    stubFetch(linkedSite, (url) => {
+      if (url === "https://example.com/checked") {
+        withLinks += 1;
+      }
+    }),
+  );
+
+  assert.equal(withResult.exitCode, CLI_EXIT.Passed);
+  assert.equal(withLinks, 1);
+
+  let withoutLinks = 0;
+  const withoutResult = await run(
+    ["https://example.com/", "--no-links"],
+    stubFetch(linkedSite, (url) => {
+      if (url === "https://example.com/checked") {
+        withoutLinks += 1;
+      }
+    }),
+  );
+
+  assert.equal(withoutResult.exitCode, CLI_EXIT.Passed);
+  assert.equal(withoutLinks, 0);
+});
+
+/**
+ * Proves a negative --max-urls is a usage error with the existing exit code 2.
+ */
+test("BadMaxUrls_ExitCode2", async () => {
+  const result = await run(["https://example.com/", "--max-urls", "-1"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /--max-urls needs a whole number that is 0 or more\./);
+});
+
+/**
+ * Proves a --concurrency outside 1 to 16 is a usage error with the existing exit code 2.
+ */
+test("BadConcurrency_ExitCode2", async () => {
+  const result = await run(["https://example.com/", "--concurrency", "17"], stubFetch({}));
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /--concurrency needs a whole number from 1 to 16\./);
 });
 
 test("without an injected fetch the CLI connects through the guarded resolver", async () => {
