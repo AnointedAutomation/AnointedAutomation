@@ -270,7 +270,7 @@ namespace AnointedAutomation.SEO.Audit
                     await LinkIntegrityCheck.RunAsync(
                         target => GetOnceAsync(client, options, target, options.MaxPageBytes, cancellationToken),
                         target => BlockedOnceAsync(target, options, cancellationToken),
-                        child => GetSitemapBodyAsync(client, options, child, cancellationToken),
+                        child => GetChildSitemapAsync(client, options, child, cancellationToken),
                         origin, sitemapXml, options, report, cancellationToken).ConfigureAwait(false);
                 }
                 await CheckAgentFileAsync(
@@ -373,15 +373,30 @@ namespace AnointedAutomation.SEO.Audit
             return answer.Body;
         }
 
-        /// <summary>Fetches a child sitemap and returns its body, or null when it could not be read.</summary>
-        private static async Task<string?> GetSitemapBodyAsync(HttpClient client, SeoAuditOptions options, string url, CancellationToken cancellationToken)
+        /// <summary>
+        /// Fetches a child sitemap of a sitemap index and returns its body, or why it could not be read, so the link
+        /// integrity step can report the cause instead of dropping the child's URLs silently.
+        /// </summary>
+        private static async Task<ChildSitemapAnswer> GetChildSitemapAsync(HttpClient client, SeoAuditOptions options, string url, CancellationToken cancellationToken)
         {
             PageAnswer answer = await GetAsync(client, options, url, null, options.MaxSitemapBytes, cancellationToken).ConfigureAwait(false);
-            if (answer.BlockedUrl != null || answer.Failure != null || answer.statusCode != 200 || answer.truncated)
+            if (answer.BlockedUrl != null)
             {
-                return null;
+                return ChildSitemapAnswer.Blocked(answer.Failure == null ? "the target is not public" : answer.Failure);
             }
-            return answer.Body;
+            if (answer.Failure != null)
+            {
+                return ChildSitemapAnswer.Unreadable(answer.Failure);
+            }
+            if (answer.statusCode != 200)
+            {
+                return ChildSitemapAnswer.Unreadable("it answered " + answer.statusCode);
+            }
+            if (answer.truncated)
+            {
+                return ChildSitemapAnswer.Unreadable("it is larger than the " + options.MaxSitemapBytes + " byte read cap");
+            }
+            return ChildSitemapAnswer.Read(answer.Body);
         }
 
         /// <summary>

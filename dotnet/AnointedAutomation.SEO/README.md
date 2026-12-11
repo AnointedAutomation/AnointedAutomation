@@ -182,17 +182,21 @@ followed for at most five child sitemaps), dedupes them in document order and ch
 default). Every URL is fetched **once, without following its redirect**, so a 301 is visible:
 
 - a `200` page's canonical is resolved and its target is fetched once, too;
-- a `3xx` is reported and its `Location` is fetched once to look for a loop;
+- a `3xx` is reported and its `Location` is fetched once to look for a loop, and a redirect target that cannot be
+  fetched is reported as `audit.sitemap-url.unreachable` naming the target;
 - a `4xx`/`5xx` names the status; a transport failure or timeout names the reason.
 
 `MaxUrls` 0 turns the step off, `CheckLinks = false` skips it, and `Concurrency` (1 to 16, default 4) bounds the
 requests in flight. Findings are added in sitemap order, not completion order, and each URL is fetched at most once
 per run. The private-host refusal, byte caps and `MaxRedirects` apply to every request of this step: a `<loc>` or
 canonical on a private address is reported as `audit.fetch.blocked` and never requested, and a `<loc>` on another
-host is reported and never requested.
+host is reported and never requested. A child sitemap is never skipped silently: a refused child is
+`audit.fetch.blocked`, a child that cannot be read (a failed request, a non-200 answer or a body over the cap) is
+`sitemap.unreadable`, and malformed child XML is `sitemap.invalid`.
 
 | Code | Severity | Message |
 |---|---|---|
+| `sitemap.unreadable` | Error | `The child sitemap {url} of the sitemap index could not be read: {reason}` |
 | `audit.sitemap-url.foreign-host` | Warning | `The sitemap URL {url} is on another host, so the audit did not fetch it.` |
 | `audit.sitemap-url.redirect` | Warning | `The sitemap URL {url} answered {status} with a redirect to {location}.` |
 | `audit.sitemap-url.status` | Error | `The sitemap URL {url} answered {status}.` |

@@ -303,6 +303,103 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Empty(handler.Requests);
         }
 
+        /// <summary>Proves a child sitemap that is not well-formed XML is reported as sitemap.invalid naming the child.</summary>
+        [Fact]
+        public async Task MalformedChildSitemap_ReportsSitemapInvalid()
+        {
+            string child = Origin + "/sitemap-pages.xml";
+            FakeHandler handler = SiteIndex(child)
+                .Add(child, "<urlset><url><loc>" + Origin + "/a</loc>", "application/xml");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync(Origin + "/", Options(handler));
+
+            SeoFinding finding = Assert.Single(result.Report.Findings, entry => string.Equals(entry.Code, "sitemap.invalid", StringComparison.Ordinal));
+            Assert.Equal(SeoSeverity.Error, finding.Severity);
+            Assert.Equal(child, finding.Page);
+            Assert.Contains("not valid XML", finding.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a child sitemap that answers 404 is reported as sitemap.unreadable instead of being skipped.</summary>
+        [Fact]
+        public async Task NotFoundChildSitemap_ReportsUnreadable()
+        {
+            string child = Origin + "/sitemap-pages.xml";
+            FakeHandler handler = SiteIndex(child);
+
+            SeoAuditResult result = await SeoAudit.CheckAsync(Origin + "/", Options(handler));
+
+            SeoFinding finding = Assert.Single(result.Report.Findings, entry => string.Equals(entry.Code, "sitemap.unreadable", StringComparison.Ordinal));
+            Assert.Equal(SeoSeverity.Error, finding.Severity);
+            Assert.Equal(child, finding.Page);
+            Assert.Contains("it answered 404", finding.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a child sitemap whose request fails is reported as sitemap.unreadable with the reason.</summary>
+        [Fact]
+        public async Task FailedChildSitemap_ReportsUnreadable()
+        {
+            string child = Origin + "/sitemap-pages.xml";
+            FakeHandler handler = SiteIndex(child)
+                .AddThrowing(child, new HttpRequestException("connection refused"));
+
+            SeoAuditResult result = await SeoAudit.CheckAsync(Origin + "/", Options(handler));
+
+            SeoFinding finding = Assert.Single(result.Report.Findings, entry => string.Equals(entry.Code, "sitemap.unreadable", StringComparison.Ordinal));
+            Assert.Equal(child, finding.Page);
+            Assert.Contains("connection refused", finding.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a child sitemap on a private address is reported as blocked and is never requested.</summary>
+        [Fact]
+        public async Task BlockedChildSitemap_ReportsBlocked()
+        {
+            string child = "http://127.0.0.1/sitemap-pages.xml";
+            FakeHandler handler = SiteIndex(child);
+
+            SeoAuditResult result = await SeoAudit.CheckAsync(Origin + "/", Options(handler));
+
+            Assert.DoesNotContain(handler.Requests, request => request.Contains("127.0.0.1", StringComparison.Ordinal));
+            SeoFinding finding = Assert.Single(result.Report.Findings, entry => string.Equals(entry.Code, "audit.fetch.blocked", StringComparison.Ordinal));
+            Assert.Equal(child, finding.Page);
+        }
+
+        /// <summary>Proves a child sitemap over the sitemap byte cap is reported as sitemap.unreadable naming the cap.</summary>
+        [Fact]
+        public async Task OversizeChildSitemap_ReportsUnreadable()
+        {
+            string child = Origin + "/sitemap-pages.xml";
+            FakeHandler handler = SiteIndex(child)
+                .Add(child, "<urlset>" + new string('x', 5000) + "</urlset>", "application/xml");
+
+            SeoAuditResult result = await SeoAudit.CheckAsync(
+                Origin + "/", Options(handler, options => options.MaxSitemapBytes = 1000));
+
+            SeoFinding finding = Assert.Single(result.Report.Findings, entry => string.Equals(entry.Code, "sitemap.unreadable", StringComparison.Ordinal));
+            Assert.Equal(child, finding.Page);
+            Assert.Contains("1000 byte read cap", finding.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves a redirect target that cannot be fetched is reported as audit.sitemap-url.unreachable naming the
+        /// target, so the loop check never stops silently.
+        /// </summary>
+        [Fact]
+        public async Task RedirectTargetFails_ReportsUnreachable()
+        {
+            FakeHandler handler = Site(Origin + "/a")
+                .AddRedirect(Origin + "/a", Origin + "/next", 301)
+                .AddThrowing(Origin + "/next", new HttpRequestException("connection refused"));
+
+            SeoAuditResult result = await SeoAudit.CheckAsync(Origin + "/", Options(handler));
+
+            Assert.Single(result.Report.Findings, entry => string.Equals(entry.Code, "audit.sitemap-url.redirect", StringComparison.Ordinal));
+            SeoFinding finding = Assert.Single(result.Report.Findings, entry => string.Equals(entry.Code, "audit.sitemap-url.unreachable", StringComparison.Ordinal));
+            Assert.Equal(SeoSeverity.Error, finding.Severity);
+            Assert.Equal(Origin + "/a", finding.Page);
+            Assert.Contains("The redirect target " + Origin + "/next", finding.Message, StringComparison.Ordinal);
+            Assert.Contains("connection refused", finding.Message, StringComparison.Ordinal);
+        }
+
         private static bool IsLinkFinding(string code)
         {
             return code.StartsWith("audit.sitemap-url", StringComparison.Ordinal)
@@ -329,6 +426,29 @@ namespace AnointedAutomation.SEO.Tests
             }
             xml.Append("</urlset>");
             return xml.ToString();
+        }
+
+        private static string Index(params string[] children)
+        {
+            StringBuilder xml = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?><sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+            for (int i = 0; i < children.Length; i++)
+            {
+                xml.Append("<sitemap><loc>").Append(children[i]).Append("</loc></sitemap>");
+            }
+            xml.Append("</sitemapindex>");
+            return xml.ToString();
+        }
+
+        /// <summary>A site whose sitemap is an index of the given child sitemap URLs.</summary>
+        private static FakeHandler SiteIndex(params string[] children)
+        {
+            return new FakeHandler()
+                .Add(Origin + "/", Page(Origin + "/"))
+                .Add(Origin + "/robots.txt", "User-agent: *\nAllow: /\n", "text/plain")
+                .Add(Origin + "/sitemap.xml", Index(children), "application/xml")
+                .Add(Origin + "/llms.txt", "# Example\n", "text/plain")
+                .Add(Origin + "/llms.json", "{\"title\":\"Example\"}", "application/json")
+                .Add(Origin + "/openai.json", "{\"products\":[]}", "application/json");
         }
 
         private static FakeHandler Site(params string[] sitemapUrls)

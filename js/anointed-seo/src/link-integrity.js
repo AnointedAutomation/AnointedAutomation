@@ -24,6 +24,72 @@ export function sitemapRoot(xml) {
 }
 
 /**
+ * Why a document is not well-formed XML, or null when it is. Comments, CDATA sections, processing instructions and a
+ * document type declaration are skipped, so a document is only called invalid when a tag is unclosed, a closing tag
+ * has no open tag, or text sits outside the root element.
+ *
+ * @param {string} xml
+ * @returns {string|null}
+ */
+export function xmlFailure(xml) {
+  if (typeof xml !== "string") {
+    return "the document has no root element";
+  }
+  const text = xml
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "")
+    .replace(/<\?[\s\S]*?\?>/g, "")
+    .replace(/<!DOCTYPE[^>]*>/gi, "");
+  const stack = [];
+  let rootClosed = false;
+  let index = 0;
+  while (index < text.length) {
+    const open = text.indexOf("<", index);
+    if (text.slice(index, open === -1 ? text.length : open).trim() !== "" && stack.length === 0) {
+      return "text appears outside the root element";
+    }
+    if (open === -1) {
+      break;
+    }
+    const close = text.indexOf(">", open);
+    if (close === -1) {
+      return "a tag is not closed";
+    }
+    const tag = text.slice(open + 1, close).trim();
+    index = close + 1;
+    if (tag.startsWith("/")) {
+      const name = tag.slice(1).trim();
+      if (stack.length === 0 || stack[stack.length - 1] !== name) {
+        return `the closing tag </${name}> has no open tag`;
+      }
+      stack.pop();
+      rootClosed = stack.length === 0;
+      continue;
+    }
+    const selfClosing = tag.endsWith("/");
+    const name = (selfClosing ? tag.slice(0, -1) : tag).split(/[\s>]/, 1)[0];
+    if (name === "") {
+      return "a tag has no name";
+    }
+    if (stack.length === 0 && rootClosed) {
+      return "the document has more than one root element";
+    }
+    if (selfClosing) {
+      rootClosed = stack.length === 0;
+    } else {
+      stack.push(name);
+    }
+  }
+  if (stack.length > 0) {
+    return `the element <${stack[stack.length - 1]}> is not closed`;
+  }
+  if (!rootClosed) {
+    return "the document has no root element";
+  }
+  return null;
+}
+
+/**
  * The `<loc>` values of the `<url>` entries (or of the `<sitemap>` entries of an index), in document order.
  *
  * @param {string} xml
@@ -82,7 +148,7 @@ export function normalizeUrl(value) {
  *   maxUrls: number,
  *   concurrency: number,
  *   maxRedirects: number,
- *   fetchSitemap: (url: string) => Promise<string|null>,
+ *   fetchSitemap: (url: string) => Promise<{body: string|null, blockedReason: string|null, failure: string|null}>,
  *   isBlocked: (url: string) => Promise<{url: string, reason: string|null}|null>,
  * }} settings
  * @param {import("./severity.js").SeoReport} report
@@ -102,7 +168,7 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
     throw new TypeError("checkLinkIntegrity() needs a report.");
   }
 
-  const urls = await collectPageUrls(origin, sitemapXml, settings);
+  const urls = await collectPageUrls(origin, sitemapXml, settings, report);
   if (urls.length === 0) {
     return;
   }
@@ -163,9 +229,10 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
 
 /**
  * Reads the page URLs of a sitemap: a urlset's entries, or up to `MAX_CHILD_SITEMAPS` child sitemaps of a sitemap
- * index, in document order and without duplicates.
+ * index, in document order and without duplicates. A child sitemap that is refused, cannot be read or is malformed is
+ * reported, so its URLs never vanish from the check without a trace.
  */
-async function collectPageUrls(origin, sitemapXml, settings) {
+async function collectPageUrls(origin, sitemapXml, settings, report) {
   const urls = [];
   const seen = new Set();
   const root = sitemapRoot(sitemapXml);
@@ -180,11 +247,33 @@ async function collectPageUrls(origin, sitemapXml, settings) {
         continue;
       }
       read += 1;
-      const childXml = await settings.fetchSitemap(child);
-      if (typeof childXml !== "string" || sitemapRoot(childXml) !== "urlset") {
+      const childAnswer = await settings.fetchSitemap(child);
+      if (childAnswer && childAnswer.blockedReason !== null && childAnswer.blockedReason !== undefined) {
+        report.add(blockedFinding(child, childAnswer.blockedReason));
         continue;
       }
-      addUnique(readLocs(childXml), urls, seen);
+      if (!childAnswer || childAnswer.body === null || childAnswer.body === undefined) {
+        report.add(
+          new SeoFinding(
+            "sitemap.unreadable",
+            SeoSeverity.Error,
+            `The child sitemap ${child} of the sitemap index could not be read: ${(childAnswer && childAnswer.failure) ?? "the body was not read"}`,
+            child,
+          ),
+        );
+        continue;
+      }
+      const failure = xmlFailure(childAnswer.body);
+      if (failure !== null) {
+        report.add(
+          new SeoFinding("sitemap.invalid", SeoSeverity.Error, `The sitemap is not valid XML: ${failure}`, child),
+        );
+        continue;
+      }
+      if (sitemapRoot(childAnswer.body) !== "urlset") {
+        continue;
+      }
+      addUnique(readLocs(childAnswer.body), urls, seen);
     }
     return urls;
   }
@@ -287,6 +376,15 @@ async function followRedirect(source, location, settings, fetchOnce, findings) {
       return;
     }
     if (answer.error) {
+      push(
+        findings,
+        new SeoFinding(
+          "audit.sitemap-url.unreachable",
+          SeoSeverity.Error,
+          `The redirect target ${current} of the sitemap URL ${source} could not be fetched: ${answer.error}`,
+          source,
+        ),
+      );
       return;
     }
     if (isRedirect(answer.statusCode)) {
@@ -402,16 +500,18 @@ async function checkCanonical(pageUrl, page, loopSource, fetchOnce, findings) {
 }
 
 /** The shared blocked finding, so a refused target has one cause and one code. */
-function pushBlocked(findings, url, reason) {
-  push(
-    findings,
-    new SeoFinding(
-      "audit.fetch.blocked",
-      SeoSeverity.Error,
-      `The audit refused to fetch ${url} because it is not a public http or https address: ${reason ?? "the host is not public"}`,
-      url,
-    ),
+function blockedFinding(url, reason) {
+  return new SeoFinding(
+    "audit.fetch.blocked",
+    SeoSeverity.Error,
+    `The audit refused to fetch ${url} because it is not a public http or https address: ${reason ?? "the target is not public"}`,
+    url,
   );
+}
+
+/** Adds the shared blocked finding to a page's findings. */
+function pushBlocked(findings, url, reason) {
+  push(findings, blockedFinding(url, reason));
 }
 
 /** Adds a finding with no cycle key. */

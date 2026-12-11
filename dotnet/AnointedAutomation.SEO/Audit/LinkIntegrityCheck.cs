@@ -30,7 +30,7 @@ namespace AnointedAutomation.SEO.Audit
         /// </summary>
         /// <param name="getOnce">One request that does not follow a redirect: the URL to fetch.</param>
         /// <param name="getBlocked">The host guard's answer for a target, or null when it may be requested.</param>
-        /// <param name="getSitemap">Fetches a child sitemap body, or null when it cannot be read.</param>
+        /// <param name="getSitemap">Fetches a child sitemap: its body, or why it could not be read.</param>
         /// <param name="origin">The audited origin; a URL on another host is reported and never requested.</param>
         /// <param name="sitemapXml">The sitemap body the audit already fetched.</param>
         /// <param name="options">The audit options, including MaxUrls and Concurrency.</param>
@@ -39,7 +39,7 @@ namespace AnointedAutomation.SEO.Audit
         internal static async Task RunAsync(
             Func<string, Task<SingleHopAnswer>> getOnce,
             Func<string, Task<SingleHopAnswer?>> getBlocked,
-            Func<string, Task<string?>> getSitemap,
+            Func<string, Task<ChildSitemapAnswer>> getSitemap,
             string origin,
             string sitemapXml,
             SeoAuditOptions options,
@@ -277,6 +277,13 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 if (answer.Failure != null)
                 {
+                    Add(
+                        findings,
+                        "audit.sitemap-url.unreachable",
+                        SeoSeverity.Error,
+                        "The redirect target " + current + " of the sitemap URL " + source + " could not be fetched: "
+                            + answer.Failure,
+                        source);
                     return;
                 }
                 if (IsRedirect(answer.StatusCode))
@@ -404,7 +411,7 @@ namespace AnointedAutomation.SEO.Audit
         /// Reads the page URLs of a sitemap: a urlset's entries, or up to <see cref="MaxChildSitemaps"/> child sitemaps
         /// of a sitemap index, in document order and without duplicates.
         /// </summary>
-        private static async Task<List<string>> ReadPageUrlsAsync(Func<string, Task<string?>> getSitemap, string sitemapXml, SeoReport report)
+        private static async Task<List<string>> ReadPageUrlsAsync(Func<string, Task<ChildSitemapAnswer>> getSitemap, string sitemapXml, SeoReport report)
         {
             List<string> urls = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
@@ -424,13 +431,25 @@ namespace AnointedAutomation.SEO.Audit
                         continue;
                     }
                     children++;
-                    string? childXml = await getSitemap(child).ConfigureAwait(false);
-                    if (childXml == null)
+                    ChildSitemapAnswer childAnswer = await getSitemap(child).ConfigureAwait(false);
+                    if (childAnswer.BlockedReason != null)
                     {
+                        report.Add(BlockedFinding(child, childAnswer.BlockedReason));
+                        continue;
+                    }
+                    if (childAnswer.Body == null)
+                    {
+                        // A child that cannot be read is reported, so its URLs never vanish from the check unnoticed.
+                        report.Add(new SeoFinding(
+                            "sitemap.unreadable",
+                            SeoSeverity.Error,
+                            "The child sitemap " + child + " of the sitemap index could not be read: "
+                                + (childAnswer.Failure == null ? "the body was not read" : childAnswer.Failure),
+                            child));
                         continue;
                     }
                     SitemapDocument childDocument = new SitemapDocument();
-                    if (!childDocument.TryRead(childXml))
+                    if (!childDocument.TryRead(childAnswer.Body))
                     {
                         report.Add(new SeoFinding(
                             "sitemap.invalid",
@@ -615,14 +634,18 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>Adds the shared blocked finding, so a refused target has one cause and one code.</summary>
         private static void AddBlocked(List<PendingFinding> findings, string url, string? reason)
         {
-            findings.Add(new PendingFinding(
-                new SeoFinding(
-                    "audit.fetch.blocked",
-                    SeoSeverity.Error,
-                    "The audit refused to fetch " + url + " because it is not a public http or https address: "
-                        + (reason == null ? "the target is not public" : reason),
-                    url),
-                null));
+            findings.Add(new PendingFinding(BlockedFinding(url, reason), null));
+        }
+
+        /// <summary>The shared blocked finding, so a refused target has one cause and one code.</summary>
+        private static SeoFinding BlockedFinding(string url, string? reason)
+        {
+            return new SeoFinding(
+                "audit.fetch.blocked",
+                SeoSeverity.Error,
+                "The audit refused to fetch " + url + " because it is not a public http or https address: "
+                    + (reason == null ? "the target is not public" : reason),
+                url);
         }
 
         /// <summary>Adds a loop finding with a key, so one cycle is reported once however many of its URLs are audited.</summary>

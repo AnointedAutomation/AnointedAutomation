@@ -164,20 +164,26 @@ async function blockedTarget(url, settings) {
     : null;
 }
 
-/** Reads at most maxBytes from the response stream, so an oversized answer is never buffered whole. */
+/**
+ * Reads at most maxBytes from the response stream, so an oversized answer is never buffered whole, and says whether
+ * the body went over the cap instead of passing a cut body off as complete.
+ *
+ * @returns {Promise<{text: string, truncated: boolean}>}
+ */
 async function readCapped(response, maxBytes) {
   if (maxBytes <= 0) {
-    return "";
+    return { text: "", truncated: false };
   }
   const stream = response.body;
   if (!stream || typeof stream.getReader !== "function") {
     const text = await response.text();
-    return text.slice(0, maxBytes);
+    return { text: text.slice(0, maxBytes), truncated: text.length > maxBytes };
   }
   const reader = stream.getReader();
   const decoder = new TextDecoder();
   let bytes = 0;
   let text = "";
+  let truncated = false;
   try {
     while (bytes < maxBytes) {
       const { done, value } = await reader.read();
@@ -190,11 +196,17 @@ async function readCapped(response, maxBytes) {
       bytes += slice.length;
       text += decoder.decode(slice, { stream: true });
       if (chunk.length > remaining) {
+        truncated = true;
         break;
       }
     }
+    if (!truncated && bytes >= maxBytes) {
+      // One more byte is probed at the cap, so a body that ends exactly there is not called oversized.
+      const extra = await reader.read();
+      truncated = !extra.done && typeof extra.value !== "undefined" && extra.value.length > 0;
+    }
     text += decoder.decode();
-    return text;
+    return { text, truncated };
   } finally {
     try {
       await reader.cancel();
@@ -254,10 +266,11 @@ async function get(fetchImpl, url, accept, settings, maxBytes) {
       }
     }
     try {
-      const body = await readCapped(response, maxBytes);
+      const capped = await readCapped(response, maxBytes);
       return {
         statusCode: response.status,
-        body,
+        body: capped.text,
+        truncated: capped.truncated,
         contentType: response.headers.get("content-type"),
         vary: response.headers.get("vary"),
         xRobotsTag: response.headers.get("x-robots-tag"),
@@ -314,7 +327,7 @@ async function getOnce(fetchImpl, url, settings, maxBytes) {
   let body = null;
   if (statusCode === 200) {
     try {
-      body = await readCapped(response, maxBytes);
+      body = (await readCapped(response, maxBytes)).text;
     } catch (error) {
       return failedOnce(`The answer from ${url} could not be read: ${error.message}`);
     }
@@ -342,10 +355,25 @@ function failedOnce(error) {
   };
 }
 
-/** Fetches a child sitemap body, or null when it could not be read. */
-async function getSitemapBody(fetchImpl, url, settings) {
+/**
+ * Fetches a child sitemap, returning `{ body, blockedReason, failure }`: the body when it was read, or why it was
+ * not, so the link integrity step can report the cause instead of dropping the child's URLs silently.
+ */
+async function getChildSitemap(fetchImpl, url, settings) {
   const answer = await get(fetchImpl, url, null, settings, settings.maxFileBytes);
-  return !answer.blocked && !answer.error && answer.statusCode === 200 ? answer.body : null;
+  if (answer.blocked) {
+    return { body: null, blockedReason: answer.error ?? "the target is not public", failure: null };
+  }
+  if (answer.error) {
+    return { body: null, blockedReason: null, failure: answer.error };
+  }
+  if (answer.statusCode !== 200) {
+    return { body: null, blockedReason: null, failure: `it answered ${answer.statusCode}` };
+  }
+  if (answer.truncated) {
+    return { body: null, blockedReason: null, failure: `it is larger than the ${settings.maxFileBytes} byte read cap` };
+  }
+  return { body: answer.body, blockedReason: null, failure: null };
 }
 
 async function getAgentFile(fetchImpl, origin, path, resources, settings) {
@@ -517,7 +545,7 @@ export async function auditSite(url, options = {}) {
       sitemapXml,
       {
         ...settings,
-        fetchSitemap: (child) => getSitemapBody(fetchImpl, child, settings),
+        fetchSitemap: (child) => getChildSitemap(fetchImpl, child, settings),
         isBlocked: (target) => blockedTarget(target, settings),
       },
       report,

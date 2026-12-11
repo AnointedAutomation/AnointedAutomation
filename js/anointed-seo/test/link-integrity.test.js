@@ -50,6 +50,23 @@ function site(...sitemapUrls) {
     .with(`${ORIGIN}/openai.json`, { body: '{"products":[]}', contentType: "application/json" });
 }
 
+/** A sitemap index that names the given child sitemap URLs. */
+function indexXml(...children) {
+  const entries = children.map((url) => `<sitemap><loc>${url}</loc></sitemap>`).join("");
+  return `<?xml version="1.0" encoding="UTF-8"?><sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${entries}</sitemapindex>`;
+}
+
+/** The conventional files of a site whose sitemap is an index of the given child sitemap URLs. */
+function siteIndex(...children) {
+  return emptySite()
+    .with(`${ORIGIN}/`, { body: page(`${ORIGIN}/`), contentType: "text/html" })
+    .with(`${ORIGIN}/robots.txt`, { body: "User-agent: *\nAllow: /\n", contentType: "text/plain" })
+    .with(`${ORIGIN}/sitemap.xml`, { body: indexXml(...children), contentType: "application/xml" })
+    .with(`${ORIGIN}/llms.txt`, { body: "# Example\n", contentType: "text/plain" })
+    .with(`${ORIGIN}/llms.json`, { body: '{"title":"Example"}', contentType: "application/json" })
+    .with(`${ORIGIN}/openai.json`, { body: '{"products":[]}', contentType: "application/json" });
+}
+
 function fetchFor(fake) {
   return async (url) => {
     fake.requests.push(url);
@@ -346,6 +363,111 @@ test("NegativeMaxUrls_Throws", async () => {
 
   await assert.rejects(() => audit(fake, { maxUrls: -1 }), RangeError);
   assert.deepEqual(fake.requests, []);
+});
+
+/**
+ * Proves a child sitemap that is not well-formed XML is reported as sitemap.invalid naming the child, exactly as the
+ * .NET audit does.
+ */
+test("MalformedChildSitemap_ReportsSitemapInvalid", async () => {
+  const child = `${ORIGIN}/sitemap-pages.xml`;
+  const fake = siteIndex(child).with(child, {
+    body: `<urlset><url><loc>${ORIGIN}/a</loc>`,
+    contentType: "application/xml",
+  });
+
+  const result = await audit(fake);
+
+  const [finding] = find(result, "sitemap.invalid");
+  assert.ok(finding);
+  assert.equal(finding.severity, "error");
+  assert.equal(finding.page, child);
+  assert.match(finding.message, /not valid XML/);
+});
+
+/**
+ * Proves a child sitemap that answers 404 is reported as sitemap.unreadable instead of being skipped, so its URLs
+ * cannot vanish from the check without a trace.
+ */
+test("NotFoundChildSitemap_ReportsUnreadable", async () => {
+  const child = `${ORIGIN}/sitemap-pages.xml`;
+  const fake = siteIndex(child);
+
+  const result = await audit(fake);
+
+  const [finding] = find(result, "sitemap.unreadable");
+  assert.ok(finding);
+  assert.equal(finding.severity, "error");
+  assert.equal(finding.page, child);
+  assert.match(finding.message, /it answered 404/);
+});
+
+/**
+ * Proves a child sitemap whose request fails is reported as sitemap.unreadable with the reason.
+ */
+test("FailedChildSitemap_ReportsUnreadable", async () => {
+  const child = `${ORIGIN}/sitemap-pages.xml`;
+  const fake = siteIndex(child).fail(child, new Error("connection refused"));
+
+  const result = await audit(fake);
+
+  const [finding] = find(result, "sitemap.unreadable");
+  assert.ok(finding);
+  assert.equal(finding.page, child);
+  assert.match(finding.message, /connection refused/);
+});
+
+/**
+ * Proves a child sitemap on a private address is reported as blocked and is never requested.
+ */
+test("BlockedChildSitemap_ReportsBlocked", async () => {
+  const child = "http://127.0.0.1/sitemap-pages.xml";
+  const fake = siteIndex(child);
+
+  const result = await audit(fake);
+
+  assert.ok(!fake.requests.some((url) => url.includes("127.0.0.1")));
+  const [finding] = find(result, "audit.fetch.blocked");
+  assert.ok(finding);
+  assert.equal(finding.page, child);
+});
+
+/**
+ * Proves a child sitemap over the read cap is reported as sitemap.unreadable naming the cap instead of being skipped.
+ */
+test("OversizeChildSitemap_ReportsUnreadable", async () => {
+  const child = `${ORIGIN}/sitemap-pages.xml`;
+  const fake = siteIndex(child).with(child, {
+    body: `<urlset>${"x".repeat(5000)}</urlset>`,
+    contentType: "application/xml",
+  });
+
+  const result = await audit(fake, { maxFileBytes: 1000 });
+
+  const [finding] = find(result, "sitemap.unreadable");
+  assert.ok(finding);
+  assert.equal(finding.page, child);
+  assert.match(finding.message, /1000 byte read cap/);
+});
+
+/**
+ * Proves a redirect target that cannot be fetched is reported as audit.sitemap-url.unreachable naming the target, so
+ * the loop check never stops silently.
+ */
+test("RedirectTargetFails_ReportsUnreachable", async () => {
+  const fake = site(`${ORIGIN}/a`)
+    .redirect(`${ORIGIN}/a`, `${ORIGIN}/next`, 301)
+    .fail(`${ORIGIN}/next`, new Error("connection refused"));
+
+  const result = await audit(fake);
+
+  assert.equal(find(result, "audit.sitemap-url.redirect").length, 1);
+  const [finding] = find(result, "audit.sitemap-url.unreachable");
+  assert.ok(finding);
+  assert.equal(finding.severity, "error");
+  assert.equal(finding.page, `${ORIGIN}/a`);
+  assert.match(finding.message, /The redirect target https:\/\/example\.com\/next/);
+  assert.match(finding.message, /connection refused/);
 });
 
 /**
