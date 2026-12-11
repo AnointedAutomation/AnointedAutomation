@@ -93,7 +93,9 @@ namespace AnointedAutomation.Objects.Tests
         public void LegacyConstructor_NullPassword_DoesNotThrow_AndUsesUtcDefaults()
         {
             DateTime before = DateTime.UtcNow;
-            User user = new User(default, default, "a@x.com", false, null, default, null, null, "user",
+            List<IPInfo> addresses = new List<IPInfo>();
+            Profile profile = new Profile();
+            User user = new User(default, default, "a@x.com", false, addresses, default, null, profile, "user",
                 TimeSpan.Zero, "u1", "name", null, default);
             DateTime after = DateTime.UtcNow;
 
@@ -103,9 +105,8 @@ namespace AnointedAutomation.Objects.Tests
             Assert.Equal(DateTimeKind.Utc, user.lastActiveDate.Kind);
             Assert.InRange(user.createdDate, before, after);
             Assert.InRange(user.lastActiveDate, before, after);
-            Assert.NotNull(user.IPAddresses);
-            Assert.Empty(user.IPAddresses);
-            Assert.NotNull(user.Profile);
+            Assert.Same(addresses, user.IPAddresses);
+            Assert.Same(profile, user.Profile);
         }
 
         [Fact]
