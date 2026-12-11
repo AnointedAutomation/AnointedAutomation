@@ -49,6 +49,9 @@ dotnet_diagnostic.AA0006.severity = error
 # cannot log why a decryption failed without creating an oracle.
 aa0005.stderr_assemblies = *.Cli
 aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography
+# A dependency-free library can still log a caught failure, through the BCL Trace channel (the Deliverability package
+# takes no logging package, per its issue). Trace.TraceWarning is therefore a logger method for AA0005.
+aa0005.logger_methods = AnointedAutomation.Optimization.Logging.LogMessage.Warning;AnointedAutomation.Optimization.Logging.LogMessage.Error;AnointedAutomation.Optimization.Logging.LogMessage.Critical;AnointedAutomation.Logging.LogMessage.Warning;AnointedAutomation.Logging.LogMessage.Error;AnointedAutomation.Logging.LogMessage.Critical;Microsoft.Extensions.Logging.LoggerExtensions.LogWarning;Microsoft.Extensions.Logging.LoggerExtensions.LogError;Microsoft.Extensions.Logging.LoggerExtensions.LogCritical;Microsoft.Extensions.Logging.ILogger.Log;System.Diagnostics.Trace.TraceWarning
 
 # File header standard (owner directive 2026-09-30). Every source file starts with this line.
 # Severity is warning (IDE0073): the header is the single template line followed by a blank line; any other leading comment goes below that blank line.

@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "minimumDescriptionLength": 40,
+  "minimumSampleMessages": 2,
+  "minimumOptInLength": 20,
+  "maximumMessagesPerMonth": 8,
+  "vagueTerms": ["updates", "news", "information", "info", "reminders", "notices", "messages", "various", "stuff", "things"],
+  "publicShorteners": ["bit.ly", "tinyurl.com", "goo.gl", "t.co", "ow.ly", "buff.ly", "is.gd", "cutt.ly", "rb.gy", "shorturl.at"],
+  "verbalOptInPhrases": ["by providing your phone number", "by giving us your number", "by giving your number", "implied consent", "existing customers", "we may text you"],
+  "optOutKeywords": ["stop", "unsubscribe", "cancel", "quit", "end", "opt out", "opt-out"],
+  "helpKeywords": ["help"],
+  "frequencyWords": ["message frequency", "messages per month", "messages per week", "messages per day", "msgs per month", "msg/month", "msgs/month", "per month", "per week", "per day", "times a month", "times per month"],
+  "dataSharingPhrases": ["mobile information", "mobile opt-in", "opt-in data", "do not share", "never share", "not shared", "not sold"],
+  "useCases": [
+    { "name": "Marketing", "descriptionKeywords": ["promotion", "offer", "sale", "event", "newsletter", "announcement", "reminder", "discount", "prayer"] },
+    { "name": "Customer Care", "descriptionKeywords": ["support", "help", "service", "account", "question", "assistance"] },
+    { "name": "Delivery Notification", "descriptionKeywords": ["delivery", "shipping", "order", "package", "arrival"] },
+    { "name": "Account Notification", "descriptionKeywords": ["account", "password", "security", "alert", "verification"] },
+    { "name": "2FA", "descriptionKeywords": ["code", "verification", "two-factor", "2fa", "one-time"] },
+    { "name": "Polling", "descriptionKeywords": ["survey", "poll", "vote", "feedback", "opinion"] }
+  ]
+}

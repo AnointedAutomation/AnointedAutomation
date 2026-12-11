@@ -64,7 +64,7 @@
       "id": "AnointedAutomation.Deliverability",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the IDnsResolver contract every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The checks ship in the epic's child issues (#837 to #847).",
+      "description": "Email deliverability preflight for .NET with no runtime dependencies: SPF (RFC 7208), DKIM selector (RFC 6376), DMARC (RFC 7489), List-Unsubscribe and RFC 8058 one-click headers, a Gmail and Yahoo bulk-sender readiness score, and a 10DLC campaign preflight, with typed findings and one IDnsResolver every network read goes through.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md",
@@ -74,9 +74,26 @@
       },
       "keyNamespaces": [
         "AnointedAutomation.Deliverability",
+        "AnointedAutomation.Deliverability.Checks",
         "AnointedAutomation.Deliverability.Dns"
       ],
       "keyTypes": [
+        "DeliverabilityAudit",
+        "DeliverabilityAuditOptions",
+        "DeliverabilityAuditResult",
+        "SpfCheck",
+        "DkimCheck",
+        "DmarcCheck",
+        "ListUnsubscribeCheck",
+        "BulkSenderCheck",
+        "BulkSenderProfile",
+        "BulkSenderResult",
+        "CampaignCheck",
+        "CampaignRegistration",
+        "CampaignRules",
+        "FindingCodes",
+        "SystemDnsResolver",
+        "CachingDnsResolver",
         "DeliverabilityFinding",
         "DeliverabilitySeverity",
         "DeliverabilityReport",
@@ -84,13 +101,13 @@
         "DnsResult",
         "DnsStatus"
       ],
-      "notes": "DeliverabilityFinding(code, severity, message, evidence, docUrl) requires code, message, evidence and docUrl and rejects DeliverabilitySeverity.None. DeliverabilityReport sorts findings by severity descending then code and evidence, exposes Passed and the three severity counts, and ToJson writes {\"passed\",\"errorCount\",\"warningCount\",\"infoCount\",\"findings\":[{\"code\",\"severity\",\"message\",\"evidence\",\"docUrl\"}]} with a lower-case severity string. IDnsResolver exposes QueryTxtAsync, QueryAAsync, QueryAaaaAsync, QueryMxAsync, QueryPtrAsync and QueryCnameAsync with a CancellationToken; each returns a DnsResult, so ordinary DNS outcomes are statuses and never exceptions. A TXT record is the joined string per record and an MX record is \"<preference> <host>\". There is no default resolver until #837; tests supply a fake. Codes are stable dotted strings shared with the npm package."
+      "notes": "DeliverabilityAudit.AuditAsync(domain, options, resolver) runs every check and returns the per-area reports, Score (0 to 100) and Passed; DeliverabilityAuditOptions(selectors, headers, profile, campaign) needs at least one selector, and a null profile reports readiness.profile.skipped at no score cost. Scoring: each failing auth area -20, spam rate at or above 0.30% -20 (0.10% -5), no reverse DNS -5, no TLS -5, floor 0. DeliverabilityFinding(code, severity, message, evidence, docUrl) requires code, message, evidence and docUrl and rejects DeliverabilitySeverity.None. DeliverabilityReport sorts findings by severity descending then code and evidence, exposes Passed and the three severity counts, and ToJson writes {\"passed\",\"errorCount\",\"warningCount\",\"infoCount\",\"findings\":[{\"code\",\"severity\",\"message\",\"evidence\",\"docUrl\"}]} with a lower-case severity string. IDnsResolver exposes QueryTxtAsync, QueryAAsync, QueryAaaaAsync, QueryMxAsync, QueryPtrAsync and QueryCnameAsync with a CancellationToken; each returns a DnsResult, so ordinary DNS outcomes are statuses and never exceptions. A TXT record is the joined string per record and an MX record is \"<preference> <host>\". SystemDnsResolver(timeoutMilliseconds) is the default: a minimal RFC 1035 UDP then TCP client over the operating system's nameservers (no DNS-over-HTTPS, no hard-coded public resolver), and a caught query failure is logged through Trace at warning level before it becomes a status; CachingDnsResolver makes an audit ask each name and type once. CampaignCheck.Check(registration, rules) reads CampaignRegistration (brand, use case, description, samples, opt-in, privacy policy, frequency, data-sharing statement) against CampaignRules.Default, the embedded rules/campaign-rules.json; CampaignRules.Load(json) supplies another table. FindingCodes.All lists every code and severity, and fixtures/deliverability holds the shared {domain, records, expected} fixtures both stacks assert byte for byte. Codes are spf.*, dkim.*, dmarc.*, unsub.*, readiness.* and campaign.*, shared with the npm package."
     },
     {
       "id": "AnointedAutomation.Deliverability.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "The anointed-deliverability dotnet tool: the command shape for the email deliverability preflight. This release supports --help only; the checks, the JSON report and --fail-under ship with #844.",
+      "description": "The anointed-deliverability dotnet tool: anointed-deliverability <domain> --selector <name> [--headers file] [--campaign file] [--spam-rate pct] [--tls] [--reverse-dns] [--json] [--fail-under n]. Runs the full deliverability audit through SystemDnsResolver and prints a readable or JSON report.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md",
@@ -102,7 +119,7 @@
       },
       "keyNamespaces": [],
       "keyTypes": [],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.Deliverability.Cli; the command is anointed-deliverability. Exit codes: 0 for --help, 2 for no arguments or any other argument until #844 adds the checks."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.Deliverability.Cli; the command is anointed-deliverability. Exit codes: 0 when the audit passed and the score meets --fail-under, 1 for at least one error finding or a score below --fail-under, 2 for invalid arguments (a missing domain, a missing --selector, a bad value, a missing file or invalid JSON)."
     },
     {
       "id": "AnointedAutomation.DonationReceipts",
@@ -1240,14 +1257,29 @@
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-deliverability",
-      "description": "Email deliverability preflight with no runtime dependencies: DeliverabilityFinding and DeliverabilitySeverity, and assertDnsResolver for the four-method resolver contract (resolveTxt, resolveAddresses, resolveMx, resolvePtr) every network read goes through. The SPF, DKIM, DMARC, List-Unsubscribe, bulk-sender and 10DLC checks ship in the epic's child issues (#837 to #847).",
+      "description": "Email deliverability preflight with no runtime dependencies: SPF (RFC 7208), DKIM selector (RFC 6376), DMARC (RFC 7489), List-Unsubscribe and RFC 8058 one-click headers, a Gmail and Yahoo bulk-sender readiness score, and a 10DLC campaign preflight, with the same finding codes, severities and JSON as the .NET package. checkCampaign(registration, rules?) reads src/rules/campaign-rules.json, the same table the .NET package embeds; fixtures/deliverability holds the shared fixtures both stacks assert byte for byte, and createCachingResolver makes an audit ask each name and type once.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md",
       "dependencies": [],
       "keyExports": [
+        "audit",
+        "DeliverabilityAuditResult",
+        "checkSpf",
+        "checkDkim",
+        "checkDmarc",
+        "checkUnsubscribe",
+        "checkBulk",
+        "checkCampaign",
+        "campaignRules",
+        "FINDING_CODES",
+        "createNodeResolver",
+        "createCachingResolver",
         "DeliverabilityFinding",
         "DeliverabilitySeverity",
-        "assertDnsResolver"
+        "DeliverabilityReport",
+        "DnsResult",
+        "DnsStatus",
+        "Docs"
       ]
     },
     {

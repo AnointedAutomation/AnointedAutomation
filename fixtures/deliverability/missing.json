@@ -1,0 +1,25 @@
+{
+  "name": "missing",
+  "domain": "missing.example.com",
+  "selectors": [
+    "selector1"
+  ],
+  "records": [],
+  "headers": null,
+  "profile": null,
+  "campaign": null,
+  "expected": {
+    "score": 40,
+    "codes": [
+      "dkim.record.missing:error",
+      "dmarc.record.missing:error",
+      "readiness.dkim.failed:error",
+      "readiness.dmarc.failed:error",
+      "readiness.spf.failed:error",
+      "spf.record.missing:error",
+      "readiness.profile.skipped:info",
+      "readiness.score:info"
+    ],
+    "json": "{\"passed\":false,\"errorCount\":6,\"warningCount\":0,\"infoCount\":2,\"findings\":[{\"code\":\"dkim.record.missing\",\"severity\":\"error\",\"message\":\"The DKIM selector record does not exist.\",\"evidence\":\"selector1._domainkey.missing.example.com\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc6376\"},{\"code\":\"dmarc.record.missing\",\"severity\":\"error\",\"message\":\"The domain has no DMARC record.\",\"evidence\":\"_dmarc.missing.example.com\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7489\"},{\"code\":\"readiness.dkim.failed\",\"severity\":\"error\",\"message\":\"DKIM has an error, so bulk mail from this domain is rejected or spam-foldered.\",\"evidence\":\"1 errors\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc6376\"},{\"code\":\"readiness.dmarc.failed\",\"severity\":\"error\",\"message\":\"DMARC has an error, so bulk mail from this domain is rejected or spam-foldered.\",\"evidence\":\"1 errors\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7489\"},{\"code\":\"readiness.spf.failed\",\"severity\":\"error\",\"message\":\"SPF has an error, so bulk mail from this domain is rejected or spam-foldered.\",\"evidence\":\"1 errors\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7208\"},{\"code\":\"spf.record.missing\",\"severity\":\"error\",\"message\":\"The domain has no SPF record.\",\"evidence\":\"missing.example.com\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7208\"},{\"code\":\"readiness.profile.skipped\",\"severity\":\"info\",\"message\":\"No spam rate, TLS or reverse DNS was provided, so those checks were skipped.\",\"evidence\":\"profile\",\"docUrl\":\"https://support.google.com/a/answer/81126\"},{\"code\":\"readiness.score\",\"severity\":\"info\",\"message\":\"Bulk-sender readiness score is 40 of 100.\",\"evidence\":\"40\",\"docUrl\":\"https://support.google.com/a/answer/81126\"}]}"
+  }
+}

@@ -22,6 +22,9 @@
 
   <ItemGroup>
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <EmbeddedResource Include="rules/campaign-rules.json">
+      <LogicalName>AnointedAutomation.Deliverability.rules.campaign-rules.json</LogicalName>
+    </EmbeddedResource>
   </ItemGroup>
 
   <ItemGroup>

@@ -8,26 +8,62 @@ DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, Gmail and 
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.Deliverability`.
 
-## Status
+## Checks
 
-This release is the skeleton tracked by #836: the typed finding and report, and the `DnsResult` contract every check
-will read DNS through. The checks themselves ship in the epic's child issues:
+| Area | Call | What it checks |
+|---|---|---|
+| SPF | `SpfCheck.CheckAsync(domain, resolver)` | One `v=spf1` record, valid mechanisms, the 10-lookup and 2-void limits of RFC 7208, includes and redirects, and an `all` mechanism. |
+| DKIM | `DkimCheck.CheckAsync(domain, selectors, resolver)` | The record at `<selector>._domainkey.<domain>`, the `v`, `k`, `p` and `t` tags, a revoked key, and an RSA key shorter than 1024 or 2048 bits. |
+| DMARC | `DmarcCheck.CheckAsync(domain, resolver)` | The record at `_dmarc.<domain>`, `p`, `sp`, `pct`, `rua`, `adkim` and `aspf`. |
+| Unsubscribe | `ListUnsubscribeCheck.Check(headers)` | `List-Unsubscribe` with an https URI, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, and a `DKIM-Signature` that covers both headers (RFC 2369 and RFC 8058). |
+| Bulk sender | `BulkSenderCheck.Check(spf, dkim, dmarc, unsub, profile)` | A 0-100 Gmail and Yahoo readiness score and the findings behind it. |
+| 10DLC | `CampaignCheck.Check(registration, rules?)` | The brand, use case, description, sample messages, opt-in, privacy policy, data-sharing statement and frequency a US A2P registration needs, read from a rules table. |
+| Whole audit | `DeliverabilityAudit.AuditAsync(domain, options, resolver)` | Every check over one resolver, one combined report and the score. |
 
-| Area | Issue |
-|---|---|
-| DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| SPF per RFC 7208 (record syntax, lookup limit, includes and redirects) | #838 |
-| DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
-| DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
-| Gmail and Yahoo bulk-sender readiness score | #842 |
-| 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes | #844 |
-| npm port of the checks and scorer with identical findings | #845 |
-| Deterministic fake-resolver suite and cross-stack fixtures | #846 |
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Deliverability.Checks;
+using AnointedAutomation.Deliverability.Dns;
 
-Until #837 lands there is no default resolver in this package; a check cannot touch the network, so every test and
-every caller supplies an `IDnsResolver`.
+IDnsResolver resolver = new SystemDnsResolver(5000);
+DeliverabilityAuditOptions options = new DeliverabilityAuditOptions(
+    new List<string> { "selector1" },
+    headers,
+    new BulkSenderProfile(0.05, true, true),
+    null);
+
+DeliverabilityAuditResult result = await DeliverabilityAudit.AuditAsync("example.com", options, resolver);
+Console.WriteLine(result.Score);       // 0 to 100
+Console.WriteLine(result.ToJson());     // the same JSON the npm package writes
+```
+
+Every check returns typed findings and never throws for an ordinary audit outcome. A missing record, a bad tag, a
+lookup over the limit and a failed DNS query are all findings or statuses. Only a programming error throws: a missing
+domain, a missing selector or a null argument is an `ArgumentException`.
+
+Codes are stable dotted strings shared with the npm package: `spf.*`, `dkim.*`, `dmarc.*`, `unsub.*`, `readiness.*`
+and `campaign.*`. The checks also report one info finding per area when it is clean (`spf.valid`, `dkim.valid`,
+`dmarc.valid`, `unsub.valid`, `campaign.valid`) and `readiness.score` for the score. `FindingCodes.All` lists every code
+and its severity.
+
+The 10DLC rules (thresholds, vague words, public shorteners, opt-in phrases, opt-out and HELP keywords, frequency
+phrases, data-sharing phrases and use cases) live in the embedded `rules/campaign-rules.json`, the same table the npm
+package reads. `CampaignRules.Load(json)` supplies another table, and `CampaignCheck.Check(registration, rules)` uses it.
+
+## Shared fixtures
+
+The `fixtures/deliverability` folder at the repository root holds `{ domain, records, headers, profile, campaign }` files
+with the expected score, code list and JSON. Both test suites run the same files through a fake resolver and assert the
+same bytes, so the two stacks cannot drift; a reversed record order must also write the same bytes.
+`CachingDnsResolver` makes an audit ask each name and type once, and a caught query failure is logged through
+`System.Diagnostics.Trace` at warning level before it becomes a status.
+
+## Default resolver
+
+`SystemDnsResolver` is a minimal RFC 1035 client over `System.Net.Sockets`: UDP first with an EDNS0 buffer, then TCP when
+the answer is truncated. It asks the operating system's configured nameservers and reads `/etc/resolv.conf` where the
+network interfaces do not list them. There is no DNS-over-HTTPS, no hard-coded public resolver and no third-party
+service. Tests use `FakeDnsResolver` and never touch the network.
 
 ## Findings
 
@@ -84,15 +120,12 @@ A `DnsResult` is a `Status` and the text `Records` of the answer. Ordinary DNS o
 `Ok`, `NxDomain`, `NoData`, `Timeout` and `ServerFail` (plus the undetermined `None`, which a resolver never returns and
 the constructor rejects). An `Ok` answer carries at least one record and every other status carries none, so a failed
 lookup can never be mistaken for an empty answer. A TXT record is the joined character-strings of one record and an MX
-record is `"<preference> <host>"`. CNAME is part of the contract because the DKIM selector check (#839) follows alias
-chains.
+record is `"<preference> <host>"`. CNAME is part of the contract because a DKIM selector can be an alias.
 
 Tests answer from `FakeDnsResolver` in the test project: `Set(type, name, result)` and `QueryCount(type, name)`, names
 matched after trimming one trailing dot and ignoring case, and `NxDomain` for a name with no answer set.
 
-The adapter in the npm package uses `node:dns/promises`. The .NET adapter (#837) is a minimal RFC 1035 UDP then TCP
-client over `System.Net.Sockets` that uses the operating system's configured nameservers: no DNS-over-HTTPS, no public
-resolver hard-coded, no third-party service.
+The adapter in the npm package uses `node:dns/promises`; see `createNodeResolver()`.
 
 ## Sources
 

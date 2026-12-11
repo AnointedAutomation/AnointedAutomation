@@ -1,0 +1,68 @@
+{
+  "name": "clean",
+  "domain": "example.com",
+  "selectors": [
+    "selector1"
+  ],
+  "records": [
+    {
+      "type": "TXT",
+      "name": "example.com",
+      "status": "ok",
+      "records": [
+        "v=spf1 ip4:192.0.2.10 -all"
+      ]
+    },
+    {
+      "type": "TXT",
+      "name": "selector1._domainkey.example.com",
+      "status": "ok",
+      "records": [
+        "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAumq6sKr5LrhoDehuewpB8k0YZDZvGQPYXEIuv/3U1Kyi/c26R1Ut9WEbIr733mhDFHWjY7m+qbHzzcWS4ncQ6CjPHNC/geKWpo16kLd6VbwqL5J36N6CbF8IsLSK1gt70MbJGSSr+oDsQATwqiCE4WQMVo0f+56X+HQyIhyJ/QBkwUgxFtyTIM+5/0bMnAKFAU2c3+PHNPiqPwO9YEYErFXhc59gvuKzdQp7BoLxHleYG2pBd3yyLtmPFIRQwchMSSzpLBaKC+jkzJKMyk6PP3lGxaYBl4cs+nV1gDJZv73K3S2giqr70fcWu96icXirQLrUA7H4/H8sLJcf+mQ4bQIDAQAB"
+      ]
+    },
+    {
+      "type": "TXT",
+      "name": "_dmarc.example.com",
+      "status": "ok",
+      "records": [
+        "v=DMARC1; p=reject; rua=mailto:dmarc@example.com"
+      ]
+    }
+  ],
+  "headers": {
+    "List-Unsubscribe": "<https://example.com/unsubscribe?id=1>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+    "DKIM-Signature": "v=1; a=rsa-sha256; d=example.com; s=selector1; h=from:to:list-unsubscribe:list-unsubscribe-post;"
+  },
+  "profile": {
+    "spamRatePercent": 0.05,
+    "tlsEnabled": true,
+    "reverseDnsValid": true
+  },
+  "campaign": {
+    "brand": "Grace Chapel",
+    "useCase": "Marketing",
+    "description": "Weekly prayer reminders and event notices for our congregation.",
+    "sampleMessages": [
+      "Grace Chapel: service at 10am. Reply HELP for help, STOP to opt out.",
+      "Grace Chapel: event tonight at 6pm. Reply HELP for help, STOP to opt out."
+    ],
+    "optInDescription": "Members text JOIN to 55555 and agree to receive weekly reminders.",
+    "privacyPolicyUrl": "https://example.com/privacy",
+    "frequency": "Up to 4 messages per month.",
+    "dataSharingStatement": "We do not share mobile information with third parties."
+  },
+  "expected": {
+    "score": 100,
+    "codes": [
+      "campaign.valid:info",
+      "dkim.valid:info",
+      "dmarc.valid:info",
+      "readiness.score:info",
+      "spf.valid:info",
+      "unsub.valid:info"
+    ],
+    "json": "{\"passed\":true,\"errorCount\":0,\"warningCount\":0,\"infoCount\":6,\"findings\":[{\"code\":\"campaign.valid\",\"severity\":\"info\",\"message\":\"The campaign registration looks ready.\",\"evidence\":\"Weekly prayer reminders and event notices for our congregation.\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"dkim.valid\",\"severity\":\"info\",\"message\":\"The DKIM selector record is valid.\",\"evidence\":\"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAumq6sKr5LrhoDehuewpB8k0YZDZvGQPYXEIuv/3U1Kyi/c26R1Ut9WEbIr733mhDFHWjY7m+qbHzzcWS4ncQ6CjPHNC/geKWpo16kLd6VbwqL5J36N6CbF8IsLSK1gt70MbJGSSr+oDsQATwqiCE4WQMVo0f+56X+HQyIhyJ/QBkwUgxFtyTIM+5/0bMnAKFAU2c3+PHNPiqPwO9YEYErFXhc59gvuKzdQp7BoLxHleYG2pBd3yyLtmPFIRQwchMSSzpLBaKC+jkzJKMyk6PP3lGxaYBl4cs+nV1gDJZv73K3S2giqr70fcWu96icXirQLrUA7H4/H8sLJcf+mQ4bQIDAQAB\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc6376\"},{\"code\":\"dmarc.valid\",\"severity\":\"info\",\"message\":\"The DMARC record is valid.\",\"evidence\":\"v=DMARC1; p=reject; rua=mailto:dmarc@example.com\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7489\"},{\"code\":\"readiness.score\",\"severity\":\"info\",\"message\":\"Bulk-sender readiness score is 100 of 100.\",\"evidence\":\"100\",\"docUrl\":\"https://support.google.com/a/answer/81126\"},{\"code\":\"spf.valid\",\"severity\":\"info\",\"message\":\"The SPF record is valid.\",\"evidence\":\"v=spf1 ip4:192.0.2.10 -all\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7208\"},{\"code\":\"unsub.valid\",\"severity\":\"info\",\"message\":\"The unsubscribe headers are valid.\",\"evidence\":\"<https://example.com/unsubscribe?id=1>\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc8058\"}]}"
+  }
+}

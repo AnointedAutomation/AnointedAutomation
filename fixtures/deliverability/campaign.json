@@ -1,0 +1,70 @@
+{
+  "name": "campaign",
+  "domain": "example.com",
+  "selectors": [
+    "selector1"
+  ],
+  "records": [
+    {
+      "type": "TXT",
+      "name": "example.com",
+      "status": "ok",
+      "records": [
+        "v=spf1 ip4:192.0.2.10 -all"
+      ]
+    },
+    {
+      "type": "TXT",
+      "name": "selector1._domainkey.example.com",
+      "status": "ok",
+      "records": [
+        "v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAumq6sKr5LrhoDehuewpB8k0YZDZvGQPYXEIuv/3U1Kyi/c26R1Ut9WEbIr733mhDFHWjY7m+qbHzzcWS4ncQ6CjPHNC/geKWpo16kLd6VbwqL5J36N6CbF8IsLSK1gt70MbJGSSr+oDsQATwqiCE4WQMVo0f+56X+HQyIhyJ/QBkwUgxFtyTIM+5/0bMnAKFAU2c3+PHNPiqPwO9YEYErFXhc59gvuKzdQp7BoLxHleYG2pBd3yyLtmPFIRQwchMSSzpLBaKC+jkzJKMyk6PP3lGxaYBl4cs+nV1gDJZv73K3S2giqr70fcWu96icXirQLrUA7H4/H8sLJcf+mQ4bQIDAQAB"
+      ]
+    },
+    {
+      "type": "TXT",
+      "name": "_dmarc.example.com",
+      "status": "ok",
+      "records": [
+        "v=DMARC1; p=reject; rua=mailto:dmarc@example.com"
+      ]
+    }
+  ],
+  "headers": null,
+  "profile": {
+    "spamRatePercent": 0.05,
+    "tlsEnabled": true,
+    "reverseDnsValid": true
+  },
+  "campaign": {
+    "brand": "Grace Chapel",
+    "useCase": "Marketing",
+    "description": "Updates and news for all.",
+    "sampleMessages": [
+      "Grace Chapel: event at 6pm https://bit.ly/chapel Reply STOP, HELP."
+    ],
+    "optInDescription": "We may text you because you are an existing customer.",
+    "privacyPolicyUrl": "http://example.com/privacy",
+    "frequency": "Up to 20 messages per month.",
+    "dataSharingStatement": ""
+  },
+  "expected": {
+    "score": 100,
+    "codes": [
+      "campaign.description.too-short:error",
+      "campaign.opt-in.verbal:error",
+      "campaign.privacy.insecure:error",
+      "campaign.samples.missing:error",
+      "campaign.data-sharing.missing:warning",
+      "campaign.description.vague:warning",
+      "campaign.frequency.excessive:warning",
+      "campaign.shortener.public:warning",
+      "campaign.use-case.mismatch:warning",
+      "dkim.valid:info",
+      "dmarc.valid:info",
+      "readiness.score:info",
+      "spf.valid:info"
+    ],
+    "json": "{\"passed\":false,\"errorCount\":4,\"warningCount\":5,\"infoCount\":4,\"findings\":[{\"code\":\"campaign.description.too-short\",\"severity\":\"error\",\"message\":\"The campaign description is shorter than the minimum the carriers accept.\",\"evidence\":\"25 characters\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.opt-in.verbal\",\"severity\":\"error\",\"message\":\"The opt-in is verbal or implied; the carriers require a recorded, express consent.\",\"evidence\":\"we may text you\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.privacy.insecure\",\"severity\":\"error\",\"message\":\"The privacy policy URL must use https.\",\"evidence\":\"http://example.com/privacy\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.samples.missing\",\"severity\":\"error\",\"message\":\"The campaign needs at least two sample messages.\",\"evidence\":\"1 messages\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.data-sharing.missing\",\"severity\":\"warning\",\"message\":\"The registration needs the SMS data-sharing statement for the privacy policy.\",\"evidence\":\"dataSharingStatement\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.description.vague\",\"severity\":\"warning\",\"message\":\"The campaign description is too vague to review; name what the messages contain.\",\"evidence\":\"Updates and news for all.\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.frequency.excessive\",\"severity\":\"warning\",\"message\":\"The stated frequency is more than the carriers expect for one campaign.\",\"evidence\":\"Up to 20 messages per month.\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.shortener.public\",\"severity\":\"warning\",\"message\":\"A public link shortener hides the destination from the carriers.\",\"evidence\":\"bit.ly\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"campaign.use-case.mismatch\",\"severity\":\"warning\",\"message\":\"The description does not match the use case, so the carriers may reject the registration.\",\"evidence\":\"Marketing\",\"docUrl\":\"https://www.campaignregistry.com\"},{\"code\":\"dkim.valid\",\"severity\":\"info\",\"message\":\"The DKIM selector record is valid.\",\"evidence\":\"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAumq6sKr5LrhoDehuewpB8k0YZDZvGQPYXEIuv/3U1Kyi/c26R1Ut9WEbIr733mhDFHWjY7m+qbHzzcWS4ncQ6CjPHNC/geKWpo16kLd6VbwqL5J36N6CbF8IsLSK1gt70MbJGSSr+oDsQATwqiCE4WQMVo0f+56X+HQyIhyJ/QBkwUgxFtyTIM+5/0bMnAKFAU2c3+PHNPiqPwO9YEYErFXhc59gvuKzdQp7BoLxHleYG2pBd3yyLtmPFIRQwchMSSzpLBaKC+jkzJKMyk6PP3lGxaYBl4cs+nV1gDJZv73K3S2giqr70fcWu96icXirQLrUA7H4/H8sLJcf+mQ4bQIDAQAB\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc6376\"},{\"code\":\"dmarc.valid\",\"severity\":\"info\",\"message\":\"The DMARC record is valid.\",\"evidence\":\"v=DMARC1; p=reject; rua=mailto:dmarc@example.com\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7489\"},{\"code\":\"readiness.score\",\"severity\":\"info\",\"message\":\"Bulk-sender readiness score is 100 of 100.\",\"evidence\":\"100\",\"docUrl\":\"https://support.google.com/a/answer/81126\"},{\"code\":\"spf.valid\",\"severity\":\"info\",\"message\":\"The SPF record is valid.\",\"evidence\":\"v=spf1 ip4:192.0.2.10 -all\",\"docUrl\":\"https://www.rfc-editor.org/rfc/rfc7208\"}]}"
+  }
+}

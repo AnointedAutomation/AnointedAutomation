@@ -8,25 +8,54 @@ DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, Gmail and 
 
 MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointedautomation/anointed-deliverability`.
 
-## Status
+## Checks
 
-This release is the skeleton tracked by #836: the typed finding and report, and the `DnsResult` contract every check
-will read DNS through. The checks themselves ship in the epic's child issues:
+| Area | Call | What it checks |
+|---|---|---|
+| SPF | `checkSpf(domain, resolver)` | One `v=spf1` record, valid mechanisms, the 10-lookup and 2-void limits of RFC 7208, includes and redirects, and an `all` mechanism. |
+| DKIM | `checkDkim(domain, selectors, resolver)` | The record at `<selector>._domainkey.<domain>`, the `v`, `k`, `p` and `t` tags, a revoked key, and an RSA key shorter than 1024 or 2048 bits. |
+| DMARC | `checkDmarc(domain, resolver)` | The record at `_dmarc.<domain>`, `p`, `sp`, `pct`, `rua`, `adkim` and `aspf`. |
+| Unsubscribe | `checkUnsubscribe(headers)` | `List-Unsubscribe` with an https URI, `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, and a `DKIM-Signature` that covers both headers (RFC 2369 and RFC 8058). |
+| Bulk sender | `checkBulk(spf, dkim, dmarc, unsub, profile)` | A 0-100 Gmail and Yahoo readiness score and the findings behind it. |
+| 10DLC | `checkCampaign(registration, rules?)` | The brand, use case, description, sample messages, opt-in, privacy policy, data-sharing statement and frequency a US A2P registration needs, read from a rules table. |
+| Whole audit | `audit(domain, options, resolver)` | Every check over one resolver, one combined report and the score. |
 
-| Area | Issue |
-|---|---|
-| DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| SPF per RFC 7208 (record syntax, lookup limit, includes and redirects) | #838 |
-| DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
-| DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
-| Gmail and Yahoo bulk-sender readiness score | #842 |
-| 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes | #844 |
-| npm port of the checks and scorer with identical findings | #845 |
-| Deterministic fake-resolver suite and cross-stack fixtures | #846 |
+```js
+import { audit, createNodeResolver } from "@anointedautomation/anointed-deliverability";
 
-Until #837 lands there is no resolver in this package; every caller supplies one.
+const result = await audit(
+  "example.com",
+  {
+    selectors: ["selector1"],
+    headers,
+    profile: { spamRatePercent: 0.05, tlsEnabled: true, reverseDnsValid: true },
+    campaign: null,
+  },
+  createNodeResolver(),
+);
+
+console.log(result.score);          // 0 to 100
+console.log(JSON.stringify(result)); // the same JSON the .NET package writes
+```
+
+Every check returns typed findings and never rejects for an ordinary audit outcome. A missing record, a bad tag, a
+lookup over the limit and a failed DNS query are all findings or statuses. Only a programming error throws a
+`TypeError`: a missing domain, a missing selector or a wrong argument type.
+
+Codes are stable dotted strings shared with the .NET package: `spf.*`, `dkim.*`, `dmarc.*`, `unsub.*`, `readiness.*`
+and `campaign.*`. A clean area reports one info finding (`spf.valid`, `dkim.valid`, `dmarc.valid`, `unsub.valid`,
+`campaign.valid`) and the score always reports `readiness.score`. `FINDING_CODES` lists every code and its severity.
+
+The 10DLC rules (thresholds, vague words, public shorteners, opt-in phrases, opt-out and HELP keywords, frequency
+phrases, data-sharing phrases and use cases) live in `src/rules/campaign-rules.json`, the same table the .NET package
+embeds. `checkCampaign(registration, rules)` takes another table when a caller needs one.
+
+## Shared fixtures
+
+The `fixtures/deliverability` folder at the repository root holds `{ domain, records, headers, profile, campaign }` files
+with the expected score, code list and JSON. Both test suites run the same files through a fake resolver and assert the
+same bytes, so the two stacks cannot drift. `fixtures/deliverability/generate.mjs` rewrites the expected values after a
+deliberate change. `createCachingResolver` makes an audit ask each name and type once.
 
 ## Findings
 
@@ -89,18 +118,27 @@ is `"<preference> <host>"`. CNAME is part of the contract because the DKIM selec
 `test/fake-resolver.js` has a `FakeDnsResolver` for tests: `set(type, name, result)`, `queryCount(type, name)`, names
 matched after trimming one trailing dot and ignoring case, and `nxdomain` for a name with no answer set.
 
-The adapter in this package uses `node:dns/promises` (#837). The .NET adapter is a minimal RFC 1035 UDP then TCP
-client over `System.Net.Sockets` that uses the operating system's configured nameservers: no DNS-over-HTTPS, no public
-resolver hard-coded, no third-party service.
+The adapter in this package, `createNodeResolver()`, uses `node:dns/promises` and asks the operating system's
+configured nameservers. The .NET adapter is a minimal RFC 1035 UDP then TCP client over `System.Net.Sockets` that does
+the same: no DNS-over-HTTPS, no public resolver hard-coded, no third-party service.
 
 ## Command
 
 ```bash
-npx anointed-deliverability --help
+npx anointed-deliverability <domain> --selector <name> [options]
 ```
 
-This release carries the command shape only: `--help` prints the usage and exits 0, and every other invocation prints
-the usage to standard error and exits 2. The checks, the JSON report and `--fail-under` land with #844.
+```bash
+npx anointed-deliverability example.com --selector selector1 --json
+npx anointed-deliverability example.com --selector selector1 \
+  --headers headers.json --campaign campaign.json \
+  --spam-rate 0.05 --tls --reverse-dns --fail-under 90
+```
+
+Options: `--selector <name>` (repeatable, required), `--headers <file>` (a JSON object of message headers),
+`--campaign <file>` (a JSON campaign profile), `--spam-rate <pct>`, `--tls`, `--reverse-dns`, `--json`,
+`--fail-under <n>` and `--help`. Exit codes: `0` the audit passed, `1` at least one error finding or the score is below
+`--fail-under`, `2` the arguments were invalid.
 
 ## Sources
 

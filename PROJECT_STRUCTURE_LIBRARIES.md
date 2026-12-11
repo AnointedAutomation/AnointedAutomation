@@ -533,22 +533,39 @@ on Windows (`test-owin-windows` CI job).
 - `AnointedAutomation.Voice.LoadClient` (not packed): spike gate runner, prints a JSON report.
 
 ### 17. AnointedAutomation.Deliverability v1.0.0 (`dotnet/AnointedAutomation.Deliverability/`)
-Email and SMS deliverability preflight with no runtime dependencies (skeleton, epic #835).
-`DeliverabilityFinding(code, severity, message, evidence, docUrl)` rejects a blank code, message, evidence or docUrl
-and `DeliverabilitySeverity.None`; `DeliverabilityReport` sorts findings by severity descending then code and evidence,
-exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed","errorCount","warningCount",
-"infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}` with a lower-case severity. The
-`IDnsResolver` contract lives in `AnointedAutomation.Deliverability.Dns`:
+Email and SMS deliverability preflight with no runtime dependencies (epic #835).
+`DeliverabilityAudit.AuditAsync(domain, options, resolver)` runs every check over one `IDnsResolver` and returns a
+`DeliverabilityAuditResult` (per-area reports, `Score`, `Passed`, `ToText()`, `ToJson()`). Checks in
+`AnointedAutomation.Deliverability.Checks`: `SpfCheck` (RFC 7208: one record, mechanisms, 10-lookup and 2-void limits,
+include/redirect, `all`), `DkimCheck` (RFC 6376: `<selector>._domainkey.<domain>`, `v`/`k`/`p`/`t`, revoked key, RSA key
+bits), `DmarcCheck` (RFC 7489: `p`, `sp`, `pct`, `rua`, `adkim`, `aspf`), `ListUnsubscribeCheck` (RFC 2369 and RFC 8058
+one-click), `BulkSenderCheck` (0-100 Gmail and Yahoo readiness score) and `CampaignCheck` (10DLC brand, use case,
+description, samples, opt-in, privacy policy, data-sharing statement and frequency, against the embedded
+`rules/campaign-rules.json` through `CampaignRules`, which a caller can replace). `FindingCodes.All` lists every code and
+severity, and `fixtures/deliverability` at the repository root holds the shared fixtures both stacks assert byte for byte. `DeliverabilityFinding(code, severity, message, evidence, docUrl)` rejects a blank code, message,
+evidence or docUrl and `DeliverabilitySeverity.None`; `DeliverabilityReport` sorts findings by severity descending then
+code and evidence, exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed","errorCount",
+"warningCount","infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}` with a lower-case
+severity. Codes are `spf.*`, `dkim.*`, `dmarc.*`, `unsub.*`, `readiness.*` and `campaign.*`, shared with the npm package.
+The `IDnsResolver` contract lives in `AnointedAutomation.Deliverability.Dns`:
 `QueryTxtAsync`, `QueryAAsync`, `QueryAaaaAsync`, `QueryMxAsync`, `QueryPtrAsync`, `QueryCnameAsync`, each returning a
 `DnsResult` with a `DnsStatus` (`Ok`, `NxDomain`, `NoData`, `Timeout`, `ServerFail`), so ordinary DNS
-outcomes are statuses, never exceptions. Tests (`AnointedAutomation.Deliverability.Tests`, xunit) use `FakeDnsResolver`
-(`Set`, `QueryCount`, `NxDomain` for an unset name). No `PackageReference`; the checks land in #837-#847.
+outcomes are statuses, never exceptions. `SystemDnsResolver` is the default: a minimal RFC 1035 UDP then TCP client
+over `System.Net.Sockets` that asks the operating system's nameservers (no DNS-over-HTTPS, no hard-coded resolver), logs
+a caught failure through `Trace` and hands the packet to `DnsMessage` for its size and pointer guards. `CachingDnsResolver`
+makes an audit ask each name and type once. Tests (`AnointedAutomation.Deliverability.Tests`, xunit) use
+`FakeDnsResolver` (`Set`, `QueryCount`, `NxDomain` for an unset name) and committed RFC 1035 packets in
+`Fixtures/dns`. No `PackageReference`.
 
 ### 18. AnointedAutomation.Deliverability.Cli v1.0.0 (`dotnet/AnointedAutomation.Deliverability.Cli/`)
 The `anointed-deliverability` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-deliverability`). `public static int
-Main` prints the usage to stdout and returns 0 for `--help`, and prints it to stderr and returns 2 for no arguments or
-any other argument; the checks and JSON output land in #844. Tests: `AnointedAutomation.Deliverability.Cli.Tests`
-(`Main_Help_Returns0`, `Main_UnknownArg_Returns2`).
+Main` parses `<domain> --selector <name> [--headers file] [--campaign file] [--spam-rate pct] [--tls] [--reverse-dns]
+[--json] [--fail-under n]`, runs the audit through `SystemDnsResolver` and prints a readable or JSON report. A campaign
+file carries `brand`, `useCase`, `description`, `sampleMessages` and `optInDescription`, plus optional `privacyPolicyUrl`,
+`frequency` and `dataSharingStatement`. Exit codes:
+0 passed (and score at or above `--fail-under`), 1 an error finding or a score below `--fail-under`, 2 invalid arguments
+(a missing domain, a missing `--selector`, a bad value, a missing file or invalid JSON). Tests:
+`AnointedAutomation.Deliverability.Cli.Tests` (8 tests over help, usage errors and missing values).
 
 ### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
 Per-gift written acknowledgments for charitable gifts with no runtime dependencies (epic #825; the skeleton and shared

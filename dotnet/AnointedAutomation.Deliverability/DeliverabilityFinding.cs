@@ -104,7 +104,9 @@ namespace AnointedAutomation.Deliverability
     {
         private static readonly JsonSerializerOptions JsonOptions = new JsonSerializerOptions
         {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+            // The npm package writes UTF-8 as is, so the shared fixtures need the same bytes, not \u002B escapes.
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         };
 
         private readonly List<DeliverabilityFinding> _findings = new List<DeliverabilityFinding>();
