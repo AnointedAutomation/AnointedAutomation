@@ -69,6 +69,8 @@ jobs:
             ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="AnointedAutomation.SEO.AspNetCore"
             ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="AnointedAutomation.SEO.Cli"
             ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="AnointedAutomation.DonationReceipts"
+            ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="AnointedAutomation.Deliverability"
+            ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="AnointedAutomation.Deliverability.Cli"
             ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="AnointedAutomation.Imaging"
             ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="AnointedAutomation.Enums"
             ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="AnointedAutomation.Logging"

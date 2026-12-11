@@ -142,6 +142,9 @@ jobs:
       - name: Run DonationReceipts Tests
         run: dotnet test AnointedAutomation.DonationReceipts.Tests/AnointedAutomation.DonationReceipts.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Deliverability Tests
+        run: dotnet test AnointedAutomation.Deliverability.Tests/AnointedAutomation.Deliverability.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run SSO Tests
         run: dotnet test AnointedAutomation.SSO.Tests/AnointedAutomation.SSO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 

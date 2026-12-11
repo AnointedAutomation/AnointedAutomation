@@ -1,0 +1,48 @@
+{
+  "name": "@anointedautomation/anointed-deliverability",
+  "version": "1.0.0",
+  "description": "Email deliverability preflight with no dependencies: typed findings and a DNS resolver abstraction for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "index.d.ts",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "deliverability",
+    "email",
+    "spf",
+    "dkim",
+    "dmarc",
+    "list-unsubscribe",
+    "rfc8058",
+    "bulk-sender",
+    "10dlc",
+    "sms"
+  ],
+  "author": "Anointed Automation Corporation",
+  "license": "MIT",
+  "homepage": "https://www.anointedautomation.net/open-source",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnointedAutomation/AnointedAutomation.git",
+    "directory": "js/anointed-deliverability"
+  },
+  "bugs": {
+    "url": "https://github.com/AnointedAutomation/AnointedAutomation/issues"
+  }
+}

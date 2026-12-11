@@ -59,6 +59,8 @@ declare -A PACKAGES=(
     ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
     ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="anointedautomation.seo.cli"
     ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="anointedautomation.donationreceipts"
+    ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="anointedautomation.deliverability"
+    ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="anointedautomation.deliverability.cli"
     ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="anointedautomation.imaging"
     ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
     ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
@@ -145,6 +147,8 @@ ORDERED_PROJECTS=(
     "AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"
     "AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"
     "AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"
+    "AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"
+    "AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"
 )
 for PROJECT_PATH in "${!PACKAGES[@]}"; do
     case " ${ORDERED_PROJECTS[*]} " in *" $PROJECT_PATH "*) ;; *) ORDERED_PROJECTS+=("$PROJECT_PATH") ;; esac
