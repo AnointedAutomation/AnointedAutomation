@@ -285,6 +285,10 @@ test("parseCliArgs reads the flags", () => {
     checkLinks: true,
     maxUrls: 50,
     concurrency: 4,
+    pages: false,
+    pageUrls: [],
+    urlFile: null,
+    maxPages: 25,
     allowPrivateHosts: true,
     userAgent: null,
     failUnder: 80,
@@ -430,4 +434,92 @@ test("without an injected fetch the CLI connects through the guarded resolver", 
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
+});
+
+const PAGE_DESCRIPTION =
+  "A description that is long enough to be complete: pricing, documentation and the API reference for Example.";
+
+function auditPage(title, canonical) {
+  return '<html lang="en"><head><title>' + title + '</title>'
+    + '<meta name="description" content="' + PAGE_DESCRIPTION + '">'
+    + '<link rel="canonical" href="' + canonical + '">'
+    + '<meta name="robots" content="index,follow">'
+    + '<meta property="og:title" content="Example"><meta property="og:description" content="Pricing and docs.">'
+    + '<meta property="og:image" content="https://example.com/og.png"><meta name="twitter:card" content="summary">'
+    + '</head><body><script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage"}</script></body></html>';
+}
+
+const pagesSite = {
+  ...completeSite,
+  "https://example.com/sitemap.xml": {
+    body: '<?xml version="1.0"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>https://example.com/one</loc></url><url><loc>https://example.com/two</loc></url></urlset>',
+    contentType: "application/xml",
+  },
+  "https://example.com/one": { body: auditPage("A complete page title for the first page", "https://example.com/one"), contentType: "text/html" },
+  "https://example.com/two": { body: auditPage("a".repeat(62), "https://example.com/two"), contentType: "text/html" },
+};
+
+/** Proves --pages audits the sitemap pages and prints the multi-page JSON model. */
+test("PagesFlag", async () => {
+  const result = await run(["https://example.com/", "--pages", "--json"], stubFetch(pagesSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  const json = JSON.parse(result.stdout);
+  assert.equal(json.pages.length, 2);
+  assert.equal(json.summary.pagesAudited, 2);
+});
+
+/** Proves repeated --page-url flags switch to list mode and audit each page. */
+test("PageUrlRepeated", async () => {
+  const result = await run(
+    ["https://example.com/", "--page-url", "https://example.com/one", "--page-url", "https://example.com/two", "--json"],
+    stubFetch(pagesSite),
+  );
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  assert.equal(JSON.parse(result.stdout).pages.length, 2);
+});
+
+/** Proves --url-file reads one URL per line and ignores comments and blank lines. */
+test("UrlFileWithComments", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "anointed-seo-pages-"));
+  const file = join(directory, "pages.txt");
+  writeFileSync(file, "# the pages\n\nhttps://example.com/one\nhttps://example.com/two\n");
+  try {
+    const result = await run(["https://example.com/", "--url-file", file, "--json"], stubFetch(pagesSite));
+
+    assert.equal(result.exitCode, CLI_EXIT.Passed);
+    assert.equal(JSON.parse(result.stdout).pages.length, 2);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+/** Proves --pages combined with --page-url is a usage error with exit code 2. */
+test("PagesWithPageUrl_ExitCode2", async () => {
+  const result = await run(
+    ["https://example.com/", "--pages", "--page-url", "https://example.com/one"],
+    stubFetch(pagesSite),
+  );
+
+  assert.equal(result.exitCode, CLI_EXIT.Usage);
+  assert.match(result.stderr, /--pages cannot be combined with --page-url or --url-file\./);
+});
+
+/** Proves --fail-under also applies to pageScoreMin, so one weak page fails the run. */
+test("FailUnderUsesPageScoreMin", async () => {
+  const failed = await run(["https://example.com/", "--pages", "--fail-under", "100"], stubFetch(pagesSite));
+  assert.equal(failed.exitCode, CLI_EXIT.Failed);
+
+  const allowed = await run(["https://example.com/", "--pages", "--fail-under", "90"], stubFetch(pagesSite));
+  assert.equal(allowed.exitCode, CLI_EXIT.Passed);
+});
+
+/** Proves the multi-page JSON has the model's top-level fields. */
+test("JsonShape", async () => {
+  const result = await run(["https://example.com/", "--pages", "--json"], stubFetch(pagesSite));
+
+  assert.equal(result.exitCode, CLI_EXIT.Passed);
+  const json = JSON.parse(result.stdout);
+  assert.deepEqual(Object.keys(json), ["url", "score", "findings", "pages", "summary"]);
 });

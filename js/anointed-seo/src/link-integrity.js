@@ -168,7 +168,9 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
     throw new TypeError("checkLinkIntegrity() needs a report.");
   }
 
-  const urls = await collectPageUrls(origin, sitemapXml, settings, report);
+  const urls = Array.isArray(settings.urls)
+    ? settings.urls
+    : await collectPageUrls(origin, sitemapXml, settings, report);
   if (urls.length === 0) {
     return;
   }
@@ -232,7 +234,7 @@ export async function checkLinkIntegrity(getOnceFn, origin, sitemapXml, settings
  * index, in document order and without duplicates. A child sitemap that is refused, cannot be read or is malformed is
  * reported, so its URLs never vanish from the check without a trace.
  */
-async function collectPageUrls(origin, sitemapXml, settings, report) {
+export async function collectPageUrls(origin, sitemapXml, settings, report) {
   const urls = [];
   const seen = new Set();
   const root = sitemapRoot(sitemapXml);

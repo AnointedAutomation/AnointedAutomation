@@ -225,6 +225,37 @@ SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com", new Seo
 });
 ```
 
+## Multi-page audit
+
+`SeoAudit.CheckPagesAsync` (#820) audits the pages the sitemap lists, or an explicit list, with the same meta, head and
+canonical checks as the single-page audit. The site-wide files are checked once, the pages are fetched under the host
+guard and the byte caps, and the run returns one entry per page plus a summary:
+
+```csharp
+using AnointedAutomation.SEO.Audit;
+
+SitePageAuditResult site = await SeoAudit.CheckPagesAsync(
+    "https://example.com",
+    options: null,
+    new PageAuditOptions
+    {
+        Source = PageSource.Sitemap, // or PageSource.List with Urls set
+        MaxPages = 25,               // 1 to 500, an error outside that range
+        Concurrency = 4,             // 1 to 16
+    });
+
+Console.WriteLine(site.ToText());
+string json = site.ToJson(); // url, score, findings, pages, summary
+```
+
+In list mode every URL must be on the same host as `siteUrl`; a URL on another host is not fetched and yields
+`audit.page.foreign-host` (Warning). A non-200 page yields `audit.page.unreachable` (Error), a redirect that ends
+elsewhere yields `audit.page.redirected` (Info) with the final URL, and a run over the cap adds `audit.pages.capped`
+(Info). Duplicate titles and descriptions are reported once in `summary.crossPageFindings`, not once per page. The
+summary also carries `pagesAudited`, `pagesSkippedByCap`, `pagesFailed`, `findingsBySeverity` (the page findings only),
+`topFindingCodes` (at most 10), `worstPages` (at most 5), `pageScoreAverage` (rounded to 1 decimal) and `pageScoreMin`
+(both null when no page was audited).
+
 ## ASP.NET Core middleware
 
 `AnointedAutomation.SEO.AspNetCore` wires the engines into ASP.NET Core (#696, #699):

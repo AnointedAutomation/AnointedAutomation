@@ -412,6 +412,83 @@ export const AUDIT_DEFAULT_PATHS: Readonly<{
   feeds: readonly string[];
 }>;
 
+export type PageSource = "sitemap" | "list";
+
+export interface PageAuditOptions {
+  /** "sitemap" reads the sitemap; "list" uses urls. Required. */
+  source: PageSource;
+  /** Absolute http or https page URLs, in order. Required in list mode. */
+  urls?: string[];
+  /** How many pages to audit, 1 to 500. Default 25. */
+  maxPages?: number;
+  /** Page requests in flight at once, 1 to 16. Default 4. */
+  concurrency?: number;
+}
+
+export class PageAuditEntry {
+  constructor(url: string, finalUrl: string, statusCode: number | null, redirectCount: number, score: number, findings: SeoFinding[]);
+  readonly url: string;
+  readonly finalUrl: string;
+  readonly statusCode: number | null;
+  readonly redirectCount: number;
+  readonly score: number;
+  readonly findings: SeoFinding[];
+}
+
+export interface PageFindingCount {
+  code: string;
+  count: number;
+}
+
+export interface PageScore {
+  url: string;
+  score: number;
+}
+
+export interface PageAuditSummary {
+  pagesAudited: number;
+  pagesSkippedByCap: number;
+  pagesFailed: number;
+  errors: number;
+  warnings: number;
+  info: number;
+  topFindingCodes: PageFindingCount[];
+  worstPages: PageScore[];
+  pageScoreAverage: number | null;
+  pageScoreMin: number | null;
+  crossPageFindings: SeoFinding[];
+}
+
+export class SitePageAuditResult {
+  constructor(url: string, report: SeoReport, pages: PageAuditEntry[], summary: PageAuditSummary);
+  readonly url: string;
+  readonly report: SeoReport;
+  readonly pages: PageAuditEntry[];
+  readonly summary: PageAuditSummary;
+  readonly score: number;
+  readonly findings: SeoFinding[];
+  toText(): string;
+  toJson(): string;
+}
+
+export function auditPages(
+  siteUrl: string,
+  options: {
+    pages: PageAuditOptions;
+    fetch?: typeof fetch;
+    paths?: Partial<{ robots: string; sitemap: string; llms: string; llmsJson: string; feeds: string[] }>;
+    checkMarkdown?: boolean;
+    checkLinks?: boolean;
+    maxUrls?: number;
+    concurrency?: number;
+    allowPrivateHosts?: boolean;
+    maxPageBytes?: number;
+    maxFileBytes?: number;
+    maxRedirects?: number;
+    resolveHost?: (host: string) => Promise<string[] | null>;
+  },
+): Promise<SitePageAuditResult>;
+
 export function auditSite(
   url: string,
   options?: {

@@ -10,8 +10,8 @@ import {
   isHtmlResponse,
 } from "./agent-files.js";
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
-import { checkMeta, checkXRibots } from "./meta.js";
-import { checkLinkIntegrity } from "./link-integrity.js";
+import { checkMeta, checkMetaPages, checkXRibots } from "./meta.js";
+import { checkLinkIntegrity, collectPageUrls } from "./link-integrity.js";
 import {
   createGuardedFetch,
   resolveWithDns,
@@ -288,7 +288,7 @@ async function get(fetchImpl, url, accept, settings, maxBytes) {
  * Sends one GET and returns the answer without following a redirect, so the caller sees the 3xx and its Location.
  * The host guard runs first and the body is capped exactly like get().
  */
-async function getOnce(fetchImpl, url, settings, maxBytes) {
+async function getOnce(fetchImpl, url, settings, maxBytes, accept = null) {
   const blocked = await blockedTarget(url, settings);
   if (blocked) {
     return {
@@ -296,6 +296,8 @@ async function getOnce(fetchImpl, url, settings, maxBytes) {
       location: null,
       contentType: null,
       body: null,
+      vary: null,
+      xRobotsTag: null,
       error: null,
       blocked: blocked.url,
       blockedReason: blocked.reason ?? "The target is not a public http or https address.",
@@ -303,7 +305,7 @@ async function getOnce(fetchImpl, url, settings, maxBytes) {
   }
   let response;
   try {
-    response = await fetchImpl(url, { headers: {}, redirect: "manual" });
+    response = await fetchImpl(url, { headers: accept ? { accept } : {}, redirect: "manual" });
   } catch (error) {
     return failedOnce(`The request to ${url} failed: ${error.message}`);
   }
@@ -337,6 +339,8 @@ async function getOnce(fetchImpl, url, settings, maxBytes) {
     location,
     contentType: response.headers.get("content-type"),
     body,
+    vary: response.headers.get("vary"),
+    xRobotsTag: response.headers.get("x-robots-tag"),
     error: null,
     blocked: null,
     blockedReason: null,
@@ -349,6 +353,8 @@ function failedOnce(error) {
     location: null,
     contentType: null,
     body: null,
+    vary: null,
+    xRobotsTag: null,
     error,
     blocked: null,
     blockedReason: null,
@@ -359,8 +365,8 @@ function failedOnce(error) {
  * Fetches a child sitemap, returning `{ body, blockedReason, failure }`: the body when it was read, or why it was
  * not, so the link integrity step can report the cause instead of dropping the child's URLs silently.
  */
-async function getChildSitemap(fetchImpl, url, settings) {
-  const answer = await get(fetchImpl, url, null, settings, settings.maxFileBytes);
+async function getChildSitemap(fetchPage, url, settings) {
+  const answer = await fetchPage(url, null, settings.maxFileBytes);
   if (answer.blocked) {
     return { body: null, blockedReason: answer.error ?? "the target is not public", failure: null };
   }
@@ -376,8 +382,8 @@ async function getChildSitemap(fetchImpl, url, settings) {
   return { body: answer.body, blockedReason: null, failure: null };
 }
 
-async function getAgentFile(fetchImpl, origin, path, resources, settings) {
-  const answer = await get(fetchImpl, combine(origin, path), null, settings, settings.maxFileBytes);
+async function getAgentFile(fetchPage, origin, path, resources, settings) {
+  const answer = await fetchPage(combine(origin, path), null, settings.maxFileBytes);
   resources.push(new AuditResource(path, answer.statusCode, answer.contentType));
   return answer;
 }
@@ -411,7 +417,7 @@ function unavailableFinding(missingCode, severity, path, statusCode) {
 }
 
 async function checkAgentFile(
-  fetchImpl,
+  fetchPage,
   origin,
   path,
   resources,
@@ -423,7 +429,7 @@ async function checkAgentFile(
   missingMessage,
   check,
 ) {
-  const answer = await getAgentFile(fetchImpl, origin, path, resources, settings);
+  const answer = await getAgentFile(fetchPage, origin, path, resources, settings);
   if (answer.blocked) {
     report.add(
       answer.resolutionFailed ? failedFinding(path, answer.error) : blockedFinding(answer.blocked, answer.error),
@@ -448,6 +454,110 @@ async function checkAgentFile(
   }
   check(answer.body, path, report);
   return answer.body;
+}
+
+/**
+ * Checks the site-wide files once for a URL audit or a multi-page audit: robots, sitemap, link integrity, llms files,
+ * product feeds and Markdown negotiation. Returns the sitemap body when it was read, so the page crawl reads the
+ * sitemap once.
+ */
+async function checkSite(
+  fetchPage,
+  getOnceFn,
+  origin,
+  pageUrl,
+  resources,
+  report,
+  settings,
+  paths,
+  pageStatusCode,
+  checkMarkdown,
+  checkLinks,
+) {
+  await checkAgentFile(
+    fetchPage, origin, paths.robots, resources, report, settings, "robots",
+    "audit.robots.missing", SeoSeverity.Warning, "robots.txt is missing, so crawlers get no policy.", checkRobots,
+  );
+  const sitemapXml = await checkAgentFile(
+    fetchPage, origin, paths.sitemap, resources, report, settings, "sitemap",
+    "audit.sitemap.missing", SeoSeverity.Warning, "No XML sitemap at the conventional path.", checkSitemap,
+  );
+  if (checkLinks && sitemapXml !== null && settings.checkLinks && settings.maxUrls > 0) {
+    await checkLinkIntegrity(
+      getOnceFn,
+      origin,
+      sitemapXml,
+      {
+        ...settings,
+        fetchSitemap: (child) => getChildSitemap(fetchPage, child, settings),
+        isBlocked: (target) => blockedTarget(target, settings),
+      },
+      report,
+    );
+  }
+  await checkAgentFile(
+    fetchPage, origin, paths.llms, resources, report, settings, "llms",
+    "audit.llms.missing", SeoSeverity.Info, "No llms.txt, so agents get no curated index.", checkLlms,
+  );
+  await checkAgentFile(
+    fetchPage, origin, paths.llmsJson, resources, report, settings, "llmsJson",
+    "audit.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", checkLlmsJson,
+  );
+
+  let feedFound = false;
+  for (const path of paths.feeds) {
+    const answer = await fetchPage(combine(origin, path), null, settings.maxFileBytes);
+    resources.push(new AuditResource(path, answer.statusCode, answer.contentType));
+    if (answer.blocked) {
+      report.add(
+        answer.resolutionFailed ? failedFinding(path, answer.error) : blockedFinding(answer.blocked, answer.error),
+      );
+      continue;
+    }
+    if (answer.error) {
+      report.add(failedFinding(path, answer.error));
+      continue;
+    }
+    if (answer.statusCode === 200) {
+      feedFound = true;
+      break;
+    }
+  }
+  if (!feedFound) {
+    report.add(new SeoFinding("feed.missing", SeoSeverity.Info, "No agent product feed at the conventional paths.", null));
+  }
+
+  if (checkMarkdown && pageStatusCode === 200) {
+    const markdown = await fetchPage(pageUrl, "text/markdown", settings.maxPageBytes);
+    const served = (markdown.contentType || "").toLowerCase().includes("text/markdown");
+    if (markdown.blocked) {
+      report.add(
+        markdown.resolutionFailed ? failedFinding(pageUrl, markdown.error) : blockedFinding(markdown.blocked, markdown.error),
+      );
+    } else if (markdown.error) {
+      report.add(failedFinding(pageUrl, markdown.error));
+    } else if (!served) {
+      report.add(
+        new SeoFinding(
+          "markdown.negotiation.missing",
+          SeoSeverity.Info,
+          "Accept: text/markdown is not served a Markdown representation.",
+          pageUrl,
+        ),
+      );
+    } else if (!markdown.vary || !/accept/i.test(markdown.vary)) {
+      report.add(
+        new SeoFinding(
+          "markdown.vary.missing",
+          SeoSeverity.Warning,
+          "The Markdown answer does not set Vary: Accept, so caches can mix the two representations.",
+          pageUrl,
+        ),
+      );
+    }
+  }
+
+  return sitemapXml;
 }
 
 /**
@@ -528,90 +638,493 @@ export async function auditSite(url, options = {}) {
     checkJsonLd(page.body, url, report);
   }
 
-  const origin = originOf(url);
+  const fetchPage = (target, accept, maxBytes) => get(fetchImpl, target, accept, settings, maxBytes);
+  await checkSite(
+    fetchPage,
+    (target) => getOnce(fetchImpl, target, settings, settings.maxPageBytes),
+    originOf(url),
+    url,
+    resources,
+    report,
+    settings,
+    paths,
+    page.statusCode,
+    options.checkMarkdown !== false,
+    true,
+  );
 
-  await checkAgentFile(
-    fetchImpl, origin, paths.robots, resources, report, settings, "robots",
-    "audit.robots.missing", SeoSeverity.Warning, "robots.txt is missing, so crawlers get no policy.", checkRobots,
+  return new SeoAuditResult(url, report, resources);
+}
+
+/** One audited page: what was requested, where the request ended, and the findings for that page. */
+export class PageAuditEntry {
+  constructor(url, finalUrl, statusCode, redirectCount, score, findings) {
+    this.url = url;
+    this.finalUrl = finalUrl;
+    this.statusCode = statusCode;
+    this.redirectCount = redirectCount;
+    this.score = score;
+    this.findings = findings;
+  }
+}
+
+const CROSS_PAGE_CODES = new Set([
+  "meta.title.duplicate",
+  "meta.description.duplicate",
+  "meta.hreflang.not-reciprocal",
+]);
+
+function findingsJson(findings) {
+  return findings.map((finding) => ({
+    code: finding.code,
+    severity: finding.severity,
+    message: finding.message,
+    page: finding.page ?? null,
+  }));
+}
+
+/** The multi-page answer: the site-wide report, one entry per page, and the run summary. */
+export class SitePageAuditResult {
+  constructor(url, report, pages, summary) {
+    this.url = url;
+    this.report = report;
+    this.pages = pages;
+    this.summary = summary;
+  }
+
+  get score() {
+    return this.report.score;
+  }
+
+  get findings() {
+    return this.report.findings;
+  }
+
+  toText() {
+    const summary = this.summary;
+    const lines = [
+      `SEO audit ${this.url}: ${this.report.score}/100 (${this.report.passed ? "passed" : "failed"})`,
+      ...this.report.findings.map((finding) => finding.toString()),
+      "Pages:",
+    ];
+    for (const page of this.pages) {
+      const counts = { error: 0, warning: 0, info: 0 };
+      for (const finding of page.findings) {
+        if (finding.severity === SeoSeverity.Error) {
+          counts.error += 1;
+        } else if (finding.severity === SeoSeverity.Warning) {
+          counts.warning += 1;
+        } else if (finding.severity === SeoSeverity.Info) {
+          counts.info += 1;
+        }
+      }
+      lines.push(`  ${page.score} ${page.statusCode ?? 0} ${page.url} ${counts.error}/${counts.warning}/${counts.info}`);
+      for (const finding of page.findings) {
+        lines.push(`    ${finding.toString()}`);
+      }
+    }
+    lines.push("Summary:");
+    lines.push(
+      `  Pages audited: ${summary.pagesAudited} (skipped by cap: ${summary.pagesSkippedByCap}, failed: ${summary.pagesFailed})`,
+    );
+    lines.push(
+      `  Findings: ${summary.errors} errors, ${summary.warnings} warnings, ${summary.info} info`,
+    );
+    lines.push(
+      `  Page score average: ${summary.pageScoreAverage === null ? "none" : summary.pageScoreAverage.toFixed(1)}, minimum: ${summary.pageScoreMin === null ? "none" : summary.pageScoreMin}`,
+    );
+    lines.push("  Worst pages:");
+    for (const page of summary.worstPages) {
+      lines.push(`    ${page.score} ${page.url}`);
+    }
+    lines.push("  Top findings:");
+    for (const entry of summary.topFindingCodes) {
+      lines.push(`    ${entry.count} ${entry.code}`);
+    }
+    lines.push("  Cross-page findings:");
+    for (const finding of summary.crossPageFindings) {
+      lines.push(`    ${finding.toString()}`);
+    }
+    return `${lines.join("\n")}\n`;
+  }
+
+  toJson() {
+    const summary = this.summary;
+    return JSON.stringify(
+      {
+        url: this.url,
+        score: this.report.score,
+        findings: findingsJson(this.report.findings),
+        pages: this.pages.map((page) => ({
+          url: page.url,
+          finalUrl: page.finalUrl,
+          statusCode: page.statusCode,
+          redirectCount: page.redirectCount,
+          score: page.score,
+          findings: findingsJson(page.findings),
+        })),
+        summary: {
+          pagesAudited: summary.pagesAudited,
+          pagesSkippedByCap: summary.pagesSkippedByCap,
+          pagesFailed: summary.pagesFailed,
+          findingsBySeverity: {
+            error: summary.errors,
+            warning: summary.warnings,
+            info: summary.info,
+          },
+          topFindingCodes: summary.topFindingCodes.map((entry) => ({ code: entry.code, count: entry.count })),
+          worstPages: summary.worstPages.map((page) => ({ url: page.url, score: page.score })),
+          pageScoreAverage: summary.pageScoreAverage,
+          pageScoreMin: summary.pageScoreMin,
+          crossPageFindings: findingsJson(summary.crossPageFindings),
+        },
+      },
+      null,
+      2,
+    );
+  }
+}
+
+/** Follows redirects through the one-hop cache, so a URL both the link step and the page crawl need is read once. */
+async function getFollowing(hop, url, accept, maxBytes, maxRedirects) {
+  let current = url;
+  const limit = Math.max(0, maxRedirects);
+  for (let index = 0; index <= limit; index += 1) {
+    const answer = await hop(current, accept, maxBytes);
+    if (answer.blocked) {
+      return { ...emptyAnswer(answer.blocked, answer.blockedReason), finalUrl: current, redirectCount: index };
+    }
+    if (answer.error) {
+      return { ...emptyAnswer(null, answer.error), finalUrl: current, redirectCount: index };
+    }
+    const statusCode = answer.statusCode ?? 0;
+    if (REDIRECT_STATUSES.has(statusCode) && answer.location) {
+      current = answer.location;
+      continue;
+    }
+    return {
+      statusCode,
+      body: answer.body ?? "",
+      contentType: answer.contentType,
+      vary: answer.vary,
+      xRobotsTag: answer.xRobotsTag,
+      blocked: null,
+      error: null,
+      finalUrl: current,
+      redirectCount: index,
+    };
+  }
+  return { ...emptyAnswer(null, `More than ${limit} redirects were followed from ${url}.`), finalUrl: current, redirectCount: limit };
+}
+
+function buildPageSummary(pages, bodies, skipped) {
+  let errors = 0;
+  let warnings = 0;
+  let info = 0;
+  let failed = 0;
+  const codes = new Map();
+  for (const page of pages) {
+    if (page.statusCode !== 200) {
+      failed += 1;
+    }
+    for (const finding of page.findings) {
+      if (finding.severity === SeoSeverity.Error) {
+        errors += 1;
+      } else if (finding.severity === SeoSeverity.Warning) {
+        warnings += 1;
+      } else if (finding.severity === SeoSeverity.Info) {
+        info += 1;
+      }
+      codes.set(finding.code, (codes.get(finding.code) ?? 0) + 1);
+    }
+  }
+
+  const topFindingCodes = [...codes.entries()]
+    .map(([code, count]) => ({ code, count }))
+    .sort((left, right) => {
+      if (right.count !== left.count) {
+        return right.count - left.count;
+      }
+      return left.code < right.code ? -1 : left.code > right.code ? 1 : 0;
+    })
+    .slice(0, 10);
+
+  const worstPages = pages
+    .map((page) => ({ url: page.url, score: page.score }))
+    .sort((left, right) => {
+      if (left.score !== right.score) {
+        return left.score - right.score;
+      }
+      return left.url < right.url ? -1 : left.url > right.url ? 1 : 0;
+    })
+    .slice(0, 5);
+
+  let pageScoreAverage = null;
+  let pageScoreMin = null;
+  if (pages.length > 0) {
+    let total = 0;
+    let low = pages[0].score;
+    for (const page of pages) {
+      total += page.score;
+      if (page.score < low) {
+        low = page.score;
+      }
+    }
+    pageScoreAverage = Math.round((total / pages.length) * 10) / 10;
+    pageScoreMin = low;
+  }
+
+  const metaPages = [];
+  for (let index = 0; index < pages.length; index += 1) {
+    if (typeof bodies[index] === "string") {
+      metaPages.push({ url: pages[index].url, html: bodies[index] });
+    }
+  }
+  const crossReport = checkMetaPages(metaPages);
+  const seenCross = new Set();
+  const crossPageFindings = crossReport.findings.filter((finding) => {
+    if (!CROSS_PAGE_CODES.has(finding.code)) {
+      return false;
+    }
+    const key = `${finding.code}\n${finding.message}`;
+    if (seenCross.has(key)) {
+      return false;
+    }
+    seenCross.add(key);
+    return true;
+  });
+
+  return {
+    pagesAudited: pages.length,
+    pagesSkippedByCap: skipped,
+    pagesFailed: failed,
+    errors,
+    warnings,
+    info,
+    topFindingCodes,
+    worstPages,
+    pageScoreAverage,
+    pageScoreMin,
+    crossPageFindings,
+  };
+}
+
+/**
+ * Audits a site's pages from its sitemap or an explicit list, with the per-page meta, head and canonical checks, a page
+ * cap and a summary. The site-wide files are checked once, exactly as auditSite().
+ *
+ * @param {string} siteUrl Absolute http or https site URL.
+ * @param {{
+ *   pages: {source: "sitemap"|"list", urls?: string[], maxPages?: number, concurrency?: number},
+ *   fetch?: typeof fetch,
+ *   paths?: Partial<typeof AUDIT_DEFAULT_PATHS>,
+ *   checkMarkdown?: boolean,
+ *   resolveHost?: (host: string) => Promise<string[]|null>,
+ *   allowPrivateHosts?: boolean,
+ *   maxPageBytes?: number,
+ *   maxFileBytes?: number,
+ *   maxRedirects?: number,
+ *   maxUrls?: number,
+ *   concurrency?: number,
+ *   checkLinks?: boolean,
+ * }} [options]
+ * @returns {Promise<SitePageAuditResult>}
+ */
+export async function auditPages(siteUrl, options = {}) {
+  if (!isAbsoluteHttpUrl(siteUrl)) {
+    throw new TypeError("auditPages() needs an absolute http or https URL.");
+  }
+  const pages = options.pages;
+  if (!pages || typeof pages !== "object") {
+    throw new TypeError("auditPages() needs options.pages.");
+  }
+  if (pages.source !== "sitemap" && pages.source !== "list") {
+    throw new TypeError("auditPages() pages.source must be \"sitemap\" or \"list\".");
+  }
+  const maxPages = pages.maxPages === undefined ? 25 : pages.maxPages;
+  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 500) {
+    throw new RangeError("auditPages() pages.maxPages must be a whole number from 1 to 500.");
+  }
+  const pageConcurrency = pages.concurrency === undefined ? 4 : pages.concurrency;
+  if (!Number.isInteger(pageConcurrency) || pageConcurrency < 1 || pageConcurrency > 16) {
+    throw new RangeError("auditPages() pages.concurrency must be a whole number from 1 to 16.");
+  }
+  let listed = [];
+  if (pages.source === "list") {
+    if (!Array.isArray(pages.urls) || pages.urls.length === 0) {
+      throw new TypeError("auditPages() list mode needs pages.urls with at least one URL.");
+    }
+    for (const value of pages.urls) {
+      if (typeof value !== "string" || !isAbsoluteHttpUrl(value)) {
+        throw new TypeError(`auditPages() page URLs must be absolute http or https URLs: ${value}`);
+      }
+    }
+    listed = [...new Set(pages.urls)];
+  }
+
+  const concurrency = options.concurrency === undefined ? DEFAULT_CONCURRENCY : options.concurrency;
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 16) {
+    throw new RangeError("auditPages() concurrency must be a whole number from 1 to 16.");
+  }
+  const maxUrls = options.maxUrls === undefined ? DEFAULT_MAX_URLS : options.maxUrls;
+  if (!Number.isInteger(maxUrls) || maxUrls < 0) {
+    throw new RangeError("auditPages() maxUrls must be a whole number that is 0 or more.");
+  }
+  const paths = { ...AUDIT_DEFAULT_PATHS, ...(options.paths || {}) };
+  const settings = {
+    resolveHost: options.resolveHost ?? resolveWithDns,
+    allowPrivateHosts: options.allowPrivateHosts === true,
+    maxPageBytes: options.maxPageBytes ?? DEFAULT_MAX_PAGE_BYTES,
+    maxFileBytes: options.maxFileBytes ?? DEFAULT_MAX_FILE_BYTES,
+    maxRedirects: Number.isFinite(options.maxRedirects)
+      ? Math.max(0, options.maxRedirects)
+      : DEFAULT_MAX_REDIRECTS,
+    maxUrls,
+    concurrency,
+    checkLinks: options.checkLinks !== false,
+  };
+  const fetchImpl = options.fetch ?? (await createGuardedFetch(settings.resolveHost, settings.allowPrivateHosts));
+  if (typeof fetchImpl !== "function") {
+    throw new TypeError("auditPages() needs a fetch function.");
+  }
+
+  const report = new SeoReport();
+  const resources = [];
+  const origin = originOf(siteUrl);
+  const cache = new Map();
+  const hop = (target, accept, maxBytes) => {
+    const key = `${accept ?? ""}\n${target}`;
+    if (!cache.has(key)) {
+      cache.set(key, getOnce(fetchImpl, target, settings, maxBytes, accept));
+    }
+    return cache.get(key);
+  };
+  const fetchPage = (target, accept, maxBytes) => getFollowing(hop, target, accept, maxBytes, settings.maxRedirects);
+  const getOnceCached = (target) => hop(target, null, settings.maxPageBytes);
+  const getSitemap = (child) => getChildSitemap(fetchPage, child, settings);
+
+  const sitemapXml = await checkSite(
+    fetchPage,
+    getOnceCached,
+    origin,
+    siteUrl,
+    resources,
+    report,
+    settings,
+    paths,
+    200,
+    options.checkMarkdown !== false,
+    false,
   );
-  const sitemapXml = await checkAgentFile(
-    fetchImpl, origin, paths.sitemap, resources, report, settings, "sitemap",
-    "audit.sitemap.missing", SeoSeverity.Warning, "No XML sitemap at the conventional path.", checkSitemap,
-  );
-  if (sitemapXml !== null && settings.checkLinks && settings.maxUrls > 0) {
-    await checkLinkIntegrity(
-      (target) => getOnce(fetchImpl, target, settings, settings.maxPageBytes),
+
+  let collected = [];
+  if (pages.source === "list") {
+    collected = listed;
+  } else if (sitemapXml !== null) {
+    collected = await collectPageUrls(
       origin,
       sitemapXml,
-      {
-        ...settings,
-        fetchSitemap: (child) => getChildSitemap(fetchImpl, child, settings),
-        isBlocked: (target) => blockedTarget(target, settings),
-      },
+      { ...settings, fetchSitemap: getSitemap },
       report,
     );
   }
-  await checkAgentFile(
-    fetchImpl, origin, paths.llms, resources, report, settings, "llms",
-    "audit.llms.missing", SeoSeverity.Info, "No llms.txt, so agents get no curated index.", checkLlms,
-  );
-  await checkAgentFile(
-    fetchImpl, origin, paths.llmsJson, resources, report, settings, "llmsJson",
-    "audit.llms-json.missing", SeoSeverity.Info, "No llms.json beside llms.txt.", checkLlmsJson,
-  );
 
-  let feedFound = false;
-  for (const path of paths.feeds) {
-    const answer = await get(fetchImpl, combine(origin, path), null, settings, settings.maxFileBytes);
-    resources.push(new AuditResource(path, answer.statusCode, answer.contentType));
-    if (answer.blocked) {
-      report.add(
-        answer.resolutionFailed ? failedFinding(path, answer.error) : blockedFinding(answer.blocked, answer.error),
-      );
+  const siteHost = new URL(siteUrl).hostname.toLowerCase();
+  const candidates = [];
+  for (const url of collected) {
+    if (new URL(url).hostname.toLowerCase() !== siteHost) {
+      if (pages.source === "list") {
+        report.add(
+          new SeoFinding(
+            "audit.page.foreign-host",
+            SeoSeverity.Warning,
+            `The page URL ${url} is on another host, so the audit did not fetch it.`,
+            url,
+          ),
+        );
+      }
       continue;
     }
-    if (answer.error) {
-      report.add(failedFinding(path, answer.error));
-      continue;
-    }
-    if (answer.statusCode === 200) {
-      feedFound = true;
-      break;
-    }
-  }
-  if (!feedFound) {
-    report.add(new SeoFinding("feed.missing", SeoSeverity.Info, "No agent product feed at the conventional paths.", null));
+    candidates.push(url);
   }
 
-  if (options.checkMarkdown !== false && page.statusCode === 200) {
-    const markdown = await get(fetchImpl, url, "text/markdown", settings, settings.maxPageBytes);
-    const served = (markdown.contentType || "").toLowerCase().includes("text/markdown");
-    if (markdown.blocked) {
-      report.add(
-        markdown.resolutionFailed ? failedFinding(url, markdown.error) : blockedFinding(markdown.blocked, markdown.error),
-      );
-    } else if (markdown.error) {
-      report.add(failedFinding(url, markdown.error));
-    } else if (!served) {
-      report.add(
-        new SeoFinding(
-          "markdown.negotiation.missing",
-          SeoSeverity.Info,
-          "Accept: text/markdown is not served a Markdown representation.",
-          url,
-        ),
-      );
-    } else if (!markdown.vary || !/accept/i.test(markdown.vary)) {
-      report.add(
-        new SeoFinding(
-          "markdown.vary.missing",
-          SeoSeverity.Warning,
-          "The Markdown answer does not set Vary: Accept, so caches can mix the two representations.",
-          url,
-        ),
-      );
-    }
+  const skipped = candidates.length > maxPages ? candidates.length - maxPages : 0;
+  const take = Math.min(candidates.length, maxPages);
+  if (skipped > 0) {
+    report.add(
+      new SeoFinding(
+        "audit.pages.capped",
+        SeoSeverity.Info,
+        `Audited ${take} of ${candidates.length} page URLs; ${skipped} were skipped because MaxPages is ${maxPages}.`,
+      ),
+    );
   }
 
-  return new SeoAuditResult(url, report, resources);
+  if (candidates.length > 0 && settings.checkLinks && settings.maxUrls > 0) {
+    await checkLinkIntegrity(
+      getOnceCached,
+      origin,
+      sitemapXml,
+      { ...settings, urls: candidates, fetchSitemap: getSitemap, isBlocked: (target) => blockedTarget(target, settings) },
+      report,
+    );
+  }
+
+  const entries = new Array(take);
+  const bodies = new Array(take);
+  let next = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = next;
+      next += 1;
+      if (index >= take) {
+        return;
+      }
+      const url = candidates[index];
+      const answer = await fetchPage(url, null, settings.maxPageBytes);
+      const pageReport = new SeoReport();
+      const finalUrl = answer.finalUrl ?? url;
+      let statusCode = answer.statusCode;
+      if (answer.blocked) {
+        statusCode = null;
+        pageReport.add(
+          answer.resolutionFailed ? failedFinding(url, answer.error) : blockedFinding(answer.blocked, answer.error),
+        );
+      } else if (answer.error) {
+        statusCode = null;
+        pageReport.add(
+          new SeoFinding("audit.page.unreachable", SeoSeverity.Error, `The audited page could not be fetched: ${answer.error}`, url),
+        );
+      } else if (answer.statusCode !== 200) {
+        pageReport.add(
+          new SeoFinding("audit.page.unreachable", SeoSeverity.Error, `The audited page answered ${answer.statusCode}.`, url),
+        );
+      }
+      if (answer.redirectCount > 0 && finalUrl !== url) {
+        pageReport.add(
+          new SeoFinding("audit.page.redirected", SeoSeverity.Info, `The page redirected to ${finalUrl}.`, url),
+        );
+      }
+      if (statusCode === 200) {
+        pageReport.addRange(checkMeta(answer.body, url));
+        if (answer.xRobotsTag) {
+          checkXRibots([answer.xRobotsTag], url, pageReport);
+        }
+        checkJsonLd(answer.body, url, pageReport);
+        bodies[index] = answer.body;
+      }
+      entries[index] = new PageAuditEntry(
+        url,
+        finalUrl,
+        statusCode,
+        answer.redirectCount,
+        pageReport.score,
+        pageReport.findings,
+      );
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(pageConcurrency, take) }, () => worker()));
+
+  const summary = buildPageSummary(entries, bodies, skipped);
+  return new SitePageAuditResult(siteUrl, report, entries, summary);
 }

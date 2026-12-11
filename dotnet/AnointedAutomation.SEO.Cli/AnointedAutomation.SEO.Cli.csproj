@@ -14,7 +14,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>A dotnet tool that audits a URL for agent and search readiness: sitemap, robots and AI policy, llms files, JSON-LD validity, meta checks, Markdown negotiation and feed presence, as a scored readable or JSON report.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <PackageTags>seo;cli;dotnet-tool;audit;llms-txt;agents</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.SEO.Cli</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

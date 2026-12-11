@@ -68,6 +68,51 @@ namespace AnointedAutomation.SEO.Audit
             }
 
             List<string> urls = await ReadPageUrlsAsync(getSitemap, sitemapXml, report).ConfigureAwait(false);
+            await RunAsync(getOnce, getBlocked, origin, urls, options, report, cancellationToken).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Checks a page URL list that the caller already read, so the multi-page audit and its link integrity step share
+        /// one reading of the sitemap. A URL on another host is reported and never requested.
+        /// </summary>
+        /// <param name="getOnce">One request that does not follow a redirect: the URL to fetch.</param>
+        /// <param name="getBlocked">The host guard's answer for a target, or null when it may be requested.</param>
+        /// <param name="origin">The audited origin.</param>
+        /// <param name="urls">The page URLs to check, in order.</param>
+        /// <param name="options">The audit options, including MaxUrls and Concurrency.</param>
+        /// <param name="report">The report to add findings to.</param>
+        /// <param name="cancellationToken">Cancels the requests.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        internal static async Task RunAsync(
+            Func<string, Task<SingleHopAnswer>> getOnce,
+            Func<string, Task<SingleHopAnswer?>> getBlocked,
+            string origin,
+            List<string> urls,
+            SeoAuditOptions options,
+            SeoReport report,
+            CancellationToken cancellationToken)
+        {
+            if (getOnce == null)
+            {
+                throw new ArgumentNullException(nameof(getOnce));
+            }
+            if (getBlocked == null)
+            {
+                throw new ArgumentNullException(nameof(getBlocked));
+            }
+            if (urls == null)
+            {
+                throw new ArgumentNullException(nameof(urls));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            if (report == null)
+            {
+                throw new ArgumentNullException(nameof(report));
+            }
+
             if (urls.Count == 0)
             {
                 return;
@@ -411,7 +456,7 @@ namespace AnointedAutomation.SEO.Audit
         /// Reads the page URLs of a sitemap: a urlset's entries, or up to <see cref="MaxChildSitemaps"/> child sitemaps
         /// of a sitemap index, in document order and without duplicates.
         /// </summary>
-        private static async Task<List<string>> ReadPageUrlsAsync(Func<string, Task<ChildSitemapAnswer>> getSitemap, string sitemapXml, SeoReport report)
+        internal static async Task<List<string>> ReadPageUrlsAsync(Func<string, Task<ChildSitemapAnswer>> getSitemap, string sitemapXml, SeoReport report)
         {
             List<string> urls = new List<string>();
             HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
