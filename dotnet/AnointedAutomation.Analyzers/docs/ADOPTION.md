@@ -14,7 +14,7 @@ project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surpr
 
 ## Counts at adoption
 
-Totals: AA0001 0, AA0002 61, AA0003 72, AA0004 130, AA0005 36, AA0006 0. That is 299 warnings and no errors.
+Totals: AA0001 0, AA0002 61, AA0003 72, AA0004 117, AA0005 36, AA0006 0. That is 286 warnings and no errors.
 
 AA0001 and AA0006 report nothing: the explicit-type principle was already followed, and every empty catch is fixed (see
 below), which is why AA0006 is an error from day one.
@@ -37,13 +37,13 @@ below), which is why AA0006 is an error from day one.
 | AA0003 | AnointedAutomation.Search.Tests | 1 |
 | AA0003 | AnointedAutomation.Serialization | 1 |
 | AA0004 | AnointedAutomation.APIMiddlewares.Tests | 35 |
-| AA0004 | AnointedAutomation.Objects | 16 |
 | AA0004 | AnointedAutomation.Repository.Mongo.Tests | 16 |
 | AA0004 | AnointedAutomation.SEO.Tests | 13 |
 | AA0004 | AnointedAutomation.Serialization | 13 |
 | AA0004 | AnointedAutomation.Repository.Mongo | 8 |
 | AA0004 | AnointedAutomation.Serialization.Tests | 8 |
 | AA0004 | AnointedAutomation.Optimization | 7 |
+| AA0004 | AnointedAutomation.Objects | 3 |
 | AA0004 | AnointedAutomation.APIMiddlewares | 2 |
 | AA0004 | AnointedAutomation.Compliance | 2 |
 | AA0004 | AnointedAutomation.Concepts.OpenAI.Tests | 2 |
@@ -81,7 +81,7 @@ list for a row is the `AA000N` warning lines for those projects in the measureme
 | 1 | AA0004 | test projects: APIMiddlewares.Tests, Repository.Mongo.Tests, SEO.Tests, Serialization.Tests, Concepts.OpenAI.Tests, Shopify.Tests, Cryptography.Tests, Voice.Tests | 78 | manual | 4 |
 | 2 | AA0003 | Search, Repository.Mongo, Serialization, Search.Tests | 72 | `dotnet format analyzers --diagnostics AA0003` | 4 |
 | 3 | AA0002 | Compliance.Tests, Cryptography.Tests, Shopify.Tests, Concepts.Anthropic.Tests, Concepts.Gemini.Tests, Voice, Voice.Tests, Concepts.OpenAI.Tests, APIMiddlewares, Repository.Mongo.Tests, Compliance | 61 | `dotnet format analyzers --diagnostics AA0002` | 4 |
-| 4 | AA0004 | packages: Objects, Serialization, Repository.Mongo, Optimization, APIMiddlewares, Compliance, Logging, Search, Shopify | 52 | manual | 3 |
+| 4 | AA0004 | packages: Objects, Serialization, Repository.Mongo, Optimization, APIMiddlewares, Compliance, Logging, Search, Shopify | 39 | manual | 2 |
 | 5 | AA0005 | SEO, SEO.Cli, APIMiddlewares, Concepts, Logging, Voice, Cryptography, Shopify and their tests | 36 | manual | 2 |
 
 The maintainers filed the rows as issues: row 1 [#932](https://github.com/AnointedAutomation/AnointedAutomation/issues/932),
@@ -130,4 +130,4 @@ sed -E 's/.*warning (AA000[1-6]).*\[([^]]+)\]$/\1 \2/' /tmp/analyzers-warnings.l
 parameters over it (still true on SDK 10.0.405), so
 `dotnet msbuild AnointedAutomation.sln -t:Rebuild -p:Configuration=Release -clp:NoSummary` is the run where each
 warning appears exactly once. Either way the `sort -u` above is what makes the totals right: the raw log holds
-598 lines for the 299 warnings counted here.
+572 lines for the 286 warnings counted here.
