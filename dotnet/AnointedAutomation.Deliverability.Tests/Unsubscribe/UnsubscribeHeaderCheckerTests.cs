@@ -99,6 +99,24 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.False(result.OneClickReady);
         }
 
+        /// <summary>
+        /// Proves an h= tag written with whitespace around the '=' (RFC 6376 section 3.2 allows it) still counts as
+        /// coverage, so a correct message is not reported as unsigned.
+        /// </summary>
+        [Fact]
+        public void SpacedTagEquals_Covered()
+        {
+            UnsubscribeResult result = UnsubscribeHeaderChecker.Check(
+                "List-Unsubscribe: <https://example.com/unsubscribe>\r\n"
+                + "List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n"
+                + "DKIM-Signature: v=1; h = from:list-unsubscribe:list-unsubscribe-post; b=def\r\n",
+                MessageKind.Marketing);
+
+            Assert.True(result.OneClickReady);
+            Assert.Equal(0, CountOf(result, DeliverabilitySeverity.Error));
+            Assert.Equal(DeliverabilitySeverity.Info, Required(result, "unsub.signature-not-verified").Severity);
+        }
+
         /// <summary>Proves a folded URI is joined before parsing, so a link split over two lines is read whole.</summary>
         [Fact]
         public void FoldedHeader_Unfolded()

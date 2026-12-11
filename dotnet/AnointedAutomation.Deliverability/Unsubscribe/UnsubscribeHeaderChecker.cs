@@ -348,14 +348,21 @@ namespace AnointedAutomation.Deliverability.Unsubscribe
             for (int i = 0; i < tags.Length; i++)
             {
                 string tag = tags[i].Trim();
-                if (tag.Length < 3 || !tag.StartsWith("h=", StringComparison.OrdinalIgnoreCase))
+                int equals = tag.IndexOf('=');
+                if (equals <= 0)
+                {
+                    continue;
+                }
+                // RFC 6376 section 3.2 allows folding whitespace around the '=', so "h =" names the same tag as "h=".
+                string tagName = tag.Substring(0, equals).Trim();
+                if (!string.Equals(tagName, "h", StringComparison.OrdinalIgnoreCase))
                 {
                     continue;
                 }
 
                 bool unsubscribe = false;
                 bool post = false;
-                string[] names = tag.Substring(2).Split(':');
+                string[] names = tag.Substring(equals + 1).Split(':');
                 for (int n = 0; n < names.Length; n++)
                 {
                     string name = names[n].Trim();
