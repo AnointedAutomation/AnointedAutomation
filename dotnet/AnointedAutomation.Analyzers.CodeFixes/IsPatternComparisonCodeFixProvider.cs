@@ -9,6 +9,8 @@ using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Formatting;
+using Microsoft.CodeAnalysis.Simplification;
 
 namespace AnointedAutomation.Analyzers.CodeFixes
 {
@@ -89,14 +91,12 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 return false;
             }
 
-            bool isNull = constant.Expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.NullLiteralExpression);
+            bool isNull = constant.Expression is LiteralExpressionSyntax literal
+                && literal.IsKind(SyntaxKind.NullLiteralExpression);
 
-            // A user-defined operator == would run instead of the pattern's reference or value check. The built-in
-            // equality of string and decimal matches the pattern, so those keep their fix.
-            if (!isNull
-                && operandType.SpecialType != SpecialType.System_String
-                && operandType.SpecialType != SpecialType.System_Decimal
-                && operandType.GetMembers("op_Equality").Length > 0)
+            // A user-defined operator == would run instead of the pattern's reference or value check. string and
+            // decimal declare one too, so a string or decimal constant keeps its diagnostic and gets no fix.
+            if (!isNull && DeclaresEqualityOperator(operandType))
             {
                 return false;
             }
@@ -110,7 +110,18 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 return false;
             }
 
-            return true;
+            // The constant has to reach the operand type, or the rewrite would not compile.
+            return model.ClassifyConversion(constant.Expression, operandType).Exists;
+        }
+
+        private static bool DeclaresEqualityOperator(ITypeSymbol type)
+        {
+            if (type.GetMembers("op_Equality").Length > 0)
+            {
+                return true;
+            }
+
+            return type.OriginalDefinition.GetMembers("op_Equality").Length > 0;
         }
 
         private static async Task<Document> FixAsync(
@@ -128,11 +139,13 @@ namespace AnointedAutomation.Analyzers.CodeFixes
 
             SyntaxKind kind = negated ? SyntaxKind.NotEqualsExpression : SyntaxKind.EqualsExpression;
             BinaryExpressionSyntax replacement = SyntaxFactory.BinaryExpression(
-                kind,
-                isPattern.Expression.WithoutTrivia(),
-                constant.Expression.WithoutTrivia());
+                    kind,
+                    isPattern.Expression.WithoutTrivia(),
+                    constant.Expression.WithoutTrivia())
+                .WithTriviaFrom(isPattern)
+                .WithAdditionalAnnotations(Simplifier.Annotation, Formatter.Annotation);
 
-            return document.WithSyntaxRoot(root.ReplaceNode(isPattern, replacement.WithTriviaFrom(isPattern)));
+            return document.WithSyntaxRoot(root.ReplaceNode(isPattern, replacement));
         }
     }
 }
