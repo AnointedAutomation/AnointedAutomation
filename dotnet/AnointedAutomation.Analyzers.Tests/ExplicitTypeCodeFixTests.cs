@@ -263,7 +263,8 @@ class C
         }
 
         /// <summary>
-        /// Proves the batch fixer rewrites every declaration in the document in one pass.
+        /// Proves the batch fixer (Fix All over a document) rewrites all five declarations in one pass, not just the
+        /// one the single fix was offered for.
         /// </summary>
         [Fact]
         public async Task ManyDeclarations_AreAllRewritten()
@@ -292,7 +293,7 @@ class C
     }
 }";
 
-            await AnalyzerTest.VerifyCodeFixAsync<ExplicitTypeAnalyzer, CodeFix>(source, fixedSource);
+            await AnalyzerTest.VerifyFixAllAsync<ExplicitTypeAnalyzer, CodeFix>(source, fixedSource);
         }
     }
 }
