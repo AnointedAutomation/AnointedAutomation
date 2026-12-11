@@ -718,7 +718,8 @@ export class SitePageAuditResult {
           counts.info += 1;
         }
       }
-      lines.push(`  ${page.score} ${page.statusCode ?? 0} ${page.url} ${counts.error}/${counts.warning}/${counts.info}`);
+      const status = page.statusCode === null ? "-" : page.statusCode;
+      lines.push(`  ${page.score} ${status} ${page.url} ${counts.error}/${counts.warning}/${counts.info}`);
       for (const finding of page.findings) {
         lines.push(`    ${finding.toString()}`);
       }
@@ -797,14 +798,17 @@ async function getFollowing(hop, url, accept, maxBytes, maxRedirects) {
     if (answer.error) {
       return { ...emptyAnswer(null, answer.error), finalUrl: current, redirectCount: index };
     }
-    const statusCode = answer.statusCode ?? 0;
+    const statusCode = answer.statusCode;
+    if (statusCode === null) {
+      return { ...emptyAnswer(null, `The request for ${current} returned no HTTP status.`), finalUrl: current, redirectCount: index };
+    }
     if (REDIRECT_STATUSES.has(statusCode) && answer.location) {
       current = answer.location;
       continue;
     }
     return {
       statusCode,
-      body: answer.body ?? "",
+      body: answer.body,
       contentType: answer.contentType,
       vary: answer.vary,
       xRobotsTag: answer.xRobotsTag,
@@ -1065,7 +1069,12 @@ export async function auditPages(siteUrl, options = {}) {
       getOnceCached,
       origin,
       sitemapXml,
-      { ...settings, urls: candidates, fetchSitemap: getSitemap, isBlocked: (target) => blockedTarget(target, settings) },
+      {
+        ...settings,
+        urls: candidates.slice(0, take),
+        fetchSitemap: getSitemap,
+        isBlocked: (target) => blockedTarget(target, settings),
+      },
       report,
     );
   }
@@ -1083,7 +1092,10 @@ export async function auditPages(siteUrl, options = {}) {
       const url = candidates[index];
       const answer = await fetchPage(url, null, settings.maxPageBytes);
       const pageReport = new SeoReport();
-      const finalUrl = answer.finalUrl ?? url;
+      const finalUrl = answer.finalUrl;
+      if (finalUrl === null) {
+        throw new TypeError(`The page ${url} was fetched without a final URL.`);
+      }
       let statusCode = answer.statusCode;
       if (answer.blocked) {
         statusCode = null;

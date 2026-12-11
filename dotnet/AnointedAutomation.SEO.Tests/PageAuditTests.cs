@@ -87,6 +87,36 @@ namespace AnointedAutomation.SEO.Tests
             Assert.Equal(25, pageRequests);
         }
 
+        /// <summary>Proves link integrity gets the capped page list, so a URL skipped by MaxPages is never requested.</summary>
+        [Fact]
+        public async Task Cap25Of60_WithLinkIntegrity_RequestsOnly25Pages()
+        {
+            List<string> urls = new List<string>();
+            Handler handler = Site();
+            for (int i = 0; i < 60; i++)
+            {
+                string url = Origin + "/page-" + i;
+                urls.Add(url);
+                handler.Add(url, Page("A complete page title for page number " + i, Description, url));
+            }
+            handler.AddSitemap(Sitemap(urls.ToArray()));
+
+            SitePageAuditResult result = await SeoAudit.CheckPagesAsync(
+                Origin + "/", Options(handler), new PageAuditOptions { Source = PageSource.Sitemap, MaxPages = 25 });
+
+            Assert.Equal(25, result.Pages.Count);
+            Assert.Equal(35, result.Summary.PagesSkippedByCap);
+            int pageRequests = 0;
+            for (int i = 0; i < handler.Requests.Count; i++)
+            {
+                if (handler.Requests[i].Contains("/page-", StringComparison.Ordinal))
+                {
+                    pageRequests++;
+                }
+            }
+            Assert.Equal(25, pageRequests);
+        }
+
         /// <summary>Proves MaxPages 0 is refused, not clamped.</summary>
         [Fact]
         public async Task MaxPagesZero_Throws()

@@ -237,6 +237,10 @@ namespace AnointedAutomation.SEO.Audit
                 {
                     report.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered " + page.statusCode + ".", url));
                 }
+                else if (page.Body == null)
+                {
+                    report.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered 200 with no body.", url));
+                }
                 else
                 {
                     report.AddRange(new MetaChecker().Check(page.Body, url));
@@ -358,11 +362,18 @@ namespace AnointedAutomation.SEO.Audit
                         null));
                 }
 
-                if (candidates.Count > 0 && options.CheckLinks && options.MaxUrls > 0)
+                List<string> audited = new List<string>();
+                for (int i = 0; i < take; i++)
                 {
-                    // The link integrity step runs first and fills the cache, so the page crawl reuses each answer.
+                    audited.Add(candidates[i]);
+                }
+
+                if (audited.Count > 0 && options.CheckLinks && options.MaxUrls > 0)
+                {
+                    // The link integrity step runs first and fills the cache, so the page crawl reuses each answer. It
+                    // gets the capped list, so a URL skipped by MaxPages is never requested.
                     await LinkIntegrityCheck.RunAsync(
-                        getOnce, getBlocked, Origin(siteUrl), candidates, options, siteReport, cancellationToken).ConfigureAwait(false);
+                        getOnce, getBlocked, Origin(siteUrl), audited, options, siteReport, cancellationToken).ConfigureAwait(false);
                 }
 
                 PageAuditEntry?[] entries = new PageAuditEntry?[take];
@@ -373,7 +384,7 @@ namespace AnointedAutomation.SEO.Audit
                     for (int i = 0; i < take; i++)
                     {
                         int index = i;
-                        workers[i] = FetchPageAsync(index, candidates[index], fetch, options, gate, entries, bodies, cancellationToken);
+                        workers[i] = FetchPageAsync(index, audited[index], fetch, options, gate, entries, bodies, cancellationToken);
                     }
                     await Task.WhenAll(workers).ConfigureAwait(false);
                 }
@@ -494,7 +505,11 @@ namespace AnointedAutomation.SEO.Audit
                 {
                     return PageAnswer.Failed(answer.Failure);
                 }
-                int statusCode = answer.StatusCode == null ? 0 : answer.StatusCode.Value;
+                if (answer.StatusCode == null)
+                {
+                    return PageAnswer.Failed("The request for " + current + " returned no HTTP status.");
+                }
+                int statusCode = answer.StatusCode.Value;
                 if (IsRedirect(statusCode) && answer.Location != null)
                 {
                     current = answer.Location;
@@ -502,7 +517,7 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 return new PageAnswer(
                     statusCode,
-                    answer.Body == null ? string.Empty : answer.Body,
+                    answer.Body,
                     answer.ContentType,
                     answer.Vary,
                     answer.XRobotsTag,
@@ -552,13 +567,21 @@ namespace AnointedAutomation.SEO.Audit
 
                 if (statusCode == 200)
                 {
-                    pageReport.AddRange(new MetaChecker().Check(answer.Body, url));
-                    if (answer.XRobotsTag != null)
+                    string? body = answer.Body;
+                    if (body == null)
                     {
-                        MetaChecker.CheckXRibots(pageReport, new[] { answer.XRobotsTag }, url);
+                        pageReport.Add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, "The audited page answered 200 with no body.", url));
                     }
-                    AgentFileChecks.CheckJsonLd(answer.Body, url, pageReport);
-                    bodies[index] = answer.Body;
+                    else
+                    {
+                        pageReport.AddRange(new MetaChecker().Check(body, url));
+                        if (answer.XRobotsTag != null)
+                        {
+                            MetaChecker.CheckXRibots(pageReport, new[] { answer.XRobotsTag }, url);
+                        }
+                        AgentFileChecks.CheckJsonLd(body, url, pageReport);
+                        bodies[index] = body;
+                    }
                 }
 
                 entries[index] = new PageAuditEntry(url, finalUrl, statusCode, answer.RedirectCount, pageReport.Score, pageReport.Findings);
@@ -796,6 +819,11 @@ namespace AnointedAutomation.SEO.Audit
                 report.Add(new SeoFinding(missingCode, missingSeverity, missingMessage, path));
                 return null;
             }
+            if (answer.Body == null)
+            {
+                report.Add(FetchFailedFinding(path, "it answered 200 with no body"));
+                return null;
+            }
             if (AgentFileChecks.IsHtmlResponse(answer.ContentType, answer.Body))
             {
                 AgentFileChecks.AddSoftNotFound(report, kind, path);
@@ -832,6 +860,10 @@ namespace AnointedAutomation.SEO.Audit
             if (answer.truncated)
             {
                 return ChildSitemapAnswer.Unreadable("it is larger than the " + options.MaxSitemapBytes + " byte read cap");
+            }
+            if (answer.Body == null)
+            {
+                return ChildSitemapAnswer.Unreadable("it answered 200 with no body");
             }
             return ChildSitemapAnswer.Read(answer.Body);
         }
@@ -1135,7 +1167,7 @@ namespace AnointedAutomation.SEO.Audit
 
         private sealed class PageAnswer
         {
-            internal PageAnswer(int statusCode, string body, string? contentType, string? vary, string? xRobotsTag, bool truncated)
+            internal PageAnswer(int statusCode, string? body, string? contentType, string? vary, string? xRobotsTag, bool truncated)
             {
                 this.statusCode = statusCode;
                 Body = body;
@@ -1146,7 +1178,7 @@ namespace AnointedAutomation.SEO.Audit
                 FinalUrl = string.Empty;
             }
 
-            internal PageAnswer(int statusCode, string body, string? contentType, string? vary, string? xRobotsTag, bool truncated, string finalUrl, int redirectCount)
+            internal PageAnswer(int statusCode, string? body, string? contentType, string? vary, string? xRobotsTag, bool truncated, string finalUrl, int redirectCount)
                 : this(statusCode, body, contentType, vary, xRobotsTag, truncated)
             {
                 FinalUrl = finalUrl;
@@ -1156,14 +1188,16 @@ namespace AnointedAutomation.SEO.Audit
             private PageAnswer(string failure, string? blockedUrl)
             {
                 statusCode = 0;
-                Body = string.Empty;
+                Body = null;
                 Failure = failure;
                 BlockedUrl = blockedUrl;
                 FinalUrl = string.Empty;
             }
 
             internal int statusCode { get; }
-            internal string Body { get; }
+
+            /// <summary>The body when one was read; null when the answer carried none.</summary>
+            internal string? Body { get; }
             internal string? ContentType { get; }
             internal string? Vary { get; }
             internal string? XRobotsTag { get; }

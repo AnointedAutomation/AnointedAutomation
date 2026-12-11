@@ -130,6 +130,26 @@ test("Cap25Of60_Fetches25SkipsAndCaps", async () => {
   assert.equal(handler.requests.filter((url) => url.includes("/page-")).length, 25);
 });
 
+/** Proves link integrity gets the capped page list, so a URL skipped by MaxPages is never requested. */
+test("Cap25Of60_WithLinkIntegrity_RequestsOnly25Pages", async () => {
+  const urls = Array.from({ length: 60 }, (_, index) => `${ORIGIN}/page-${index}`);
+  const routes = site({ [`${ORIGIN}/sitemap.xml`]: () => answer(sitemap(urls), "application/xml") });
+  for (const url of urls) {
+    routes[url] = () => answer(page(`A complete page title for page number ${url}`, DESCRIPTION, url));
+  }
+  const handler = fakeSite(routes);
+
+  const result = await auditPages(`${ORIGIN}/`, {
+    fetch: handler.fetchImpl,
+    resolveHost: PUBLIC_RESOLVER,
+    pages: { source: "sitemap", maxPages: 25 },
+  });
+
+  assert.equal(result.pages.length, 25);
+  assert.equal(result.summary.pagesSkippedByCap, 35);
+  assert.equal(handler.requests.filter((url) => url.includes("/page-")).length, 25);
+});
+
 /** Proves MaxPages 0 and 501 are refused, not clamped. */
 test("MaxPagesOutOfRange_Throws", async () => {
   const handler = fakeSite(site());
