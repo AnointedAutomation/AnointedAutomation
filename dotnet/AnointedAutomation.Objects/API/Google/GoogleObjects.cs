@@ -4,6 +4,7 @@
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
+using System;
 
 namespace AnointedAutomation.Objects.Google
 {
@@ -25,10 +26,17 @@ namespace AnointedAutomation.Objects.Google
         /// </summary>
         /// <param name="googleTokenInfo">Google token information.</param>
         /// <param name="userProfile">User's Google profile information.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="googleTokenInfo"/> or <paramref name="userProfile"/> is null. No blank object is
+        /// substituted.
+        /// </exception>
         public GoogleObjects(GoogleTokenInfo googleTokenInfo, UserProfile userProfile)
         {
-            GoogleTokenInfo = googleTokenInfo ?? new GoogleTokenInfo();
-            UserProfile = userProfile ?? new UserProfile();
+            ArgumentNullException.ThrowIfNull(googleTokenInfo);
+            ArgumentNullException.ThrowIfNull(userProfile);
+
+            GoogleTokenInfo = googleTokenInfo;
+            UserProfile = userProfile;
         }
 
         /// <summary>
