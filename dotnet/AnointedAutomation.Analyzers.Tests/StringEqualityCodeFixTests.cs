@@ -220,5 +220,69 @@ class C
 
             await AnalyzerTest.VerifyCodeFixAsync<StringEqualityAnalyzer, CodeFix>(source, fixedSource);
         }
+
+        /// <summary>
+        /// Proves the fix works inside an interpolated string, where the comparison is an expression hole.
+        /// </summary>
+        [Fact]
+        public async Task InsideInterpolation_Fixes()
+        {
+            string source = @"using System;
+
+class C
+{
+    string M(string a, string b)
+    {
+        return $""equal: {a {|AA0002:==|} b}"";
+    }
+}";
+
+            string fixedSource = @"using System;
+
+class C
+{
+    string M(string a, string b)
+    {
+        return $""equal: {string.Equals(a, b, StringComparison.Ordinal)}"";
+    }
+}";
+
+            await AnalyzerTest.VerifyCodeFixAsync<StringEqualityAnalyzer, CodeFix>(source, fixedSource);
+        }
+
+        /// <summary>
+        /// Proves the Fix All provider rewrites three comparisons in one batch pass.
+        /// </summary>
+        [Fact]
+        public async Task FixAll_ThreeComparisons_AllFixed()
+        {
+            string source = @"using System;
+
+class C
+{
+    bool M(string a, string b)
+    {
+        bool first = a {|AA0002:==|} b;
+        bool second = a {|AA0002:!=|} ""x"";
+        bool third = string.Empty {|AA0002:==|} a;
+        return first && second && third;
+    }
+}";
+
+            string fixedSource = @"using System;
+
+class C
+{
+    bool M(string a, string b)
+    {
+        bool first = string.Equals(a, b, StringComparison.Ordinal);
+        bool second = !string.Equals(a, ""x"", StringComparison.Ordinal);
+        bool third = string.Equals(string.Empty, a, StringComparison.Ordinal);
+        return first && second && third;
+    }
+}";
+
+            await AnalyzerTest.VerifyFixAllAsync<StringEqualityAnalyzer, CodeFix>(source, fixedSource);
+        }
     }
 }

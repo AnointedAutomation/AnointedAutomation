@@ -23,7 +23,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
     public sealed class StringEqualityCodeFixProvider : CodeFixProvider
     {
         private const string DefaultComparisonKey = "aa0002.default_comparison";
-        private const string DefaultComparison = "Ordinal";
         private const string Title = "Use string.Equals with a StringComparison";
 
         /// <summary>
@@ -57,16 +56,23 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 return;
             }
 
+            // A value that names no StringComparison is reported as AA9000 by the analyzer, so the fix is not offered
+            // rather than silently choosing a comparison the developer did not ask for.
+            if (!TryReadComparison(context.Document, binary.SyntaxTree, out StringComparison comparison))
+            {
+                return;
+            }
+
             Diagnostic diagnostic = context.Diagnostics[0];
             context.RegisterCodeFix(
                 CodeAction.Create(
                     title: Title,
-                    createChangedDocument: cancellationToken => FixAsync(context.Document, binary, cancellationToken),
+                    createChangedDocument: cancellationToken => RewriteAsync(context.Document, binary, comparison, cancellationToken),
                     equivalenceKey: DiagnosticIds.Rule2),
                 diagnostic);
         }
 
-        private static async Task<Document> FixAsync(Document document, BinaryExpressionSyntax binary, CancellationToken cancellationToken)
+        private static async Task<Document> RewriteAsync(Document document, BinaryExpressionSyntax binary, StringComparison comparison, CancellationToken cancellationToken)
         {
             SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
             if (root == null)
@@ -74,7 +80,6 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 return document;
             }
 
-            string comparison = ReadComparison(document, binary.SyntaxTree);
             ExpressionSyntax equals = CreateEquals(binary.Left, binary.Right, comparison);
 
             ExpressionSyntax replacement;
@@ -87,13 +92,19 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 replacement = equals;
             }
 
-            return document.WithSyntaxRoot(root.ReplaceNode(binary, replacement.WithTriviaFrom(binary)));
+            // An invocation binds tighter than '!', a cast or a member access, but a parenthesized form is correct in
+            // every position; the simplifier drops the parentheses the context does not need.
+            replacement = SyntaxFactory.ParenthesizedExpression(replacement)
+                .WithAdditionalAnnotations(Simplifier.Annotation)
+                .WithTriviaFrom(binary);
+
+            return document.WithSyntaxRoot(root.ReplaceNode(binary, replacement));
         }
 
-        private static ExpressionSyntax CreateEquals(ExpressionSyntax left, ExpressionSyntax right, string comparison)
+        private static ExpressionSyntax CreateEquals(ExpressionSyntax left, ExpressionSyntax right, StringComparison comparison)
         {
             ExpressionSyntax comparisonValue = SyntaxFactory.ParseExpression(
-                    "System.StringComparison." + comparison)
+                    "System.StringComparison." + comparison.ToString())
                 .WithAdditionalAnnotations(Simplifier.Annotation);
 
             SeparatedSyntaxList<ArgumentSyntax> arguments = SyntaxFactory.SeparatedList(
@@ -114,21 +125,27 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return invocation;
         }
 
-        private static string ReadComparison(Document document, SyntaxTree tree)
+        private static bool TryReadComparison(Document document, SyntaxTree tree, out StringComparison comparison)
         {
-            if (document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree).TryGetValue(DefaultComparisonKey, out string? configured)
-                && configured != null)
+            comparison = StringComparison.Ordinal;
+
+            if (!document.Project.AnalyzerOptions.AnalyzerConfigOptionsProvider.GetOptions(tree).TryGetValue(DefaultComparisonKey, out string? configured)
+                || configured == null)
             {
-                foreach (string name in Enum.GetNames(typeof(StringComparison)))
+                return true;
+            }
+
+            string trimmed = configured.Trim();
+            foreach (string name in Enum.GetNames(typeof(StringComparison)))
+            {
+                if (string.Equals(name, trimmed, StringComparison.OrdinalIgnoreCase))
                 {
-                    if (string.Equals(name, configured.Trim(), StringComparison.OrdinalIgnoreCase))
-                    {
-                        return name;
-                    }
+                    comparison = (StringComparison)Enum.Parse(typeof(StringComparison), name);
+                    return true;
                 }
             }
 
-            return DefaultComparison;
+            return false;
         }
     }
 }
