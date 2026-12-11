@@ -1,10 +1,12 @@
 # AnointedAutomation.DonationReceipts
 Jesus is King ✝️
 
-Per-gift receipt rules for charitable gifts, with no runtime dependencies: the $250 written-acknowledgment rule, the
-exact IRS Publication 1771 "no goods or services" statement, the intangible-religious-benefits statement, the
-goods-and-services statement with a good-faith value, and typed compliance findings. `ReceiptBuilder` returns a receipt
-as data; HTML, the deductible split, households and year-end statements land in later issues of the epic.
+Per-gift receipt rules and household de-duplication for charitable gifts, with no runtime dependencies: the $250
+written-acknowledgment rule, the exact IRS Publication 1771 "no goods or services" statement, the
+intangible-religious-benefits statement, the goods-and-services statement with a good-faith value, typed compliance
+findings, non-cash acknowledgments that describe property without valuing it, and a deterministic household resolver.
+The model is checked at construction; `ReceiptBuilder` returns a receipt as data. HTML, the deductible split and
+year-end statements land in later issues of the epic.
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.DonationReceipts`.
 
@@ -21,8 +23,13 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | `Gift` | `Id`, `DonorId`, `Date`, `Kind`, `AmountMinor`, `Currency`, `Description`, `NonCashCategory`, `FundOrNote`, `Benefits` | A cash-type gift needs `AmountMinor`; a non-cash gift must not have one and needs `Description` and a category. |
 | `ReceiptSeverity` | `None`, `Info`, `Warning`, `Error` | Same shape as `AnointedAutomation.SEO.SeoSeverity`. |
 | `ReceiptFinding` | `Code`, `Severity`, `Message`, `SubjectId` | One machine-readable result. |
-| `Receipt` | `ReceiptNumber`, `IssuedOn`, `OrganizationName`, `OrganizationEin`, `DonorId`, `DonorName`, `GiftId`, `GiftDate`, `AmountMinor`, `NonCashDescription`, `Acknowledgment`, `Path`, `Statement`, `QuidProQuoResult`, `Findings`, `ToJson()` | The acknowledgment as data. |
+| `Receipt` | `ReceiptNumber`, `IssuedOn`, `OrganizationName`, `OrganizationEin`, `DonorId`, `DonorName`, `GiftId`, `GiftDate`, `AmountMinor`, `NonCashDescription`, `Acknowledgment`, `Path`, `Statement`, `QuidProQuoResult`, `Findings`, `ToJson()` | The acknowledgment as data; a non-cash receipt has a `NonCashDescription` and no amount. |
 | `YearEndStatement` | none yet | Placeholder; its members land in a later issue of the epic. |
+| `Household` | `Id`, `Primary`, `Members` | One statement recipient; `Primary` is the ordinal-smallest donor id. |
+| `HouseholdMember` | `Donor`, `Reason` | Why the resolver joined the donor. |
+| `HouseholdJoinReason` | `None`, `Primary`, `HouseholdId`, `SharedEmail`, `AddressAndFamilyName` | Reported per member. |
+| `HouseholdOptions` | `GroupByAddress`, `MergeBySharedEmail`, `StripPlusTag`, `DoNotMerge` | Every setting is a required constructor argument. |
+| `HouseholdResult` | `Households`, `Findings` | What `HouseholdResolver.Resolve` returns. |
 
 Money is always integer minor units (`long AmountMinor`, USD cents when the currency is USD), never a floating point
 number. Dates are `DateOnly`: a calendar date with no time zone. Unknown values are `null`, never `0`.
@@ -104,7 +111,8 @@ Console.WriteLine(receipt.ToJson());
 - **Intangible religious benefits.** Only a religious organization, and only when every benefit is intangible and
   religious, gets the Publication 1771 intangible-religious-benefits statement. The same benefit at a non-religious
   organization is ordinary goods or services.
-- **Non-cash gifts.** The receipt describes the property and never values it; there is no valuation field.
+- **Non-cash gifts.** The receipt prints `{category}: {description}`, for example `Vehicle: 2012 sedan`, and never a
+  value; there is no valuation field. The donor reports the value on IRS Form 8283.
 - **Currency.** IRS thresholds are US dollar amounts, so a gift in any other currency is an `ArgumentException`.
 - **Determinism.** The issue date comes from `IClock`, the number from `IReceiptNumbering`, and nothing in the output
   path reads the machine clock or a random value. The same inputs and clock produce byte-identical JSON.
@@ -120,6 +128,88 @@ Console.WriteLine(receipt.ToJson());
 `Organization` constructor, so it is an argument error before a receipt exists, and one gift has one amount, so nothing
 can mismatch. Findings are sorted by code.
 
+## Non-cash gifts
+
+IRS Publication 526 puts the value of donated property on the donor: a charity describes the property but does not
+appraise it. A non-cash `Gift` therefore must not have `AmountMinor` and must have a `Description` and a
+`NonCashCategory` (a construction error otherwise). `ReceiptBuilder.Build` prints the description as
+`"{category}: {description}"`, for example `Vehicle: 2012 sedan`, gives the receipt `AmountMinor = null`, and its JSON
+output contains no dollar sign. The categories (`Vehicle`, `Securities`, `Property`, `Other`) only describe what kind
+of property was given; this library never values it.
+
+The donor reports the value on the form the IRS asks for:
+
+- [IRS Form 8283, Noncash Charitable Contributions](https://www.irs.gov/forms-pubs/about-form-8283)
+- [IRS Form 8283-V, Payment Voucher for Filing Fee](https://www.irs.gov/forms-pubs/about-form-8283-v) (vehicles, boats
+  and airplanes over the threshold)
+
+```csharp
+Gift piano = new Gift(
+    "gift-2",
+    donor.Id,
+    new DateOnly(2026, 11, 4),
+    GiftKind.NonCash,
+    null,
+    "USD",
+    "A used upright piano",
+    NonCashCategory.Property,
+    null,
+    new List<GiftBenefit>());
+
+ReceiptOptions options = new ReceiptOptions(
+    StatementTexts.Pub1771,
+    new FixedClock(new DateOnly(2027, 1, 15)),
+    new InMemoryReceiptNumbering("R-", 1L),
+    null);
+
+Receipt receipt = ReceiptBuilder.Build(organization, donor, piano, options);
+// receipt.NonCashDescription == "Property: A used upright piano"
+// receipt.AmountMinor is null
+```
+
+## Households
+
+`HouseholdResolver.Resolve(donors, options)` groups donors so a couple, a family or a shared email receives one
+statement, while every member and its gifts stay identifiable. It is pure and deterministic: the same donors and
+options produce the same households, members and findings in the same order, whatever order the input arrives in.
+
+Grouping runs over donor ids sorted ordinally, in this order:
+
+1. The same explicit `Donor.HouseholdId`.
+2. The same email address, when `MergeBySharedEmail` is true (trimmed, case-insensitive; a plus tag in the local part
+   is ignored only when `StripPlusTag` is true, so `a+x@example.com` matches `a@example.com`).
+3. The same normalized postal address and the same family name, when `GroupByAddress` is true (each address field is
+   trimmed, upper-cased and its runs of whitespace collapsed; a name alone never merges donors).
+
+Every option is required, and both grouping switches are normally passed as `false` unless the organization wants
+that match:
+
+```csharp
+HouseholdOptions options = new HouseholdOptions(
+    groupByAddress: false,
+    mergeBySharedEmail: true,
+    stripPlusTag: false,
+    doNotMerge: new List<(string, string)> { ("donor-1", "donor-2") });
+
+HouseholdResult result = HouseholdResolver.Resolve(donors, options);
+foreach (Household household in result.Households)
+{
+    // household.Id: the primary donor's explicit household id, or "hh-" and the primary donor id.
+    // household.Primary: the ordinal-smallest donor id in the household.
+    foreach (HouseholdMember member in household.Members)
+    {
+        // member.Donor, member.Reason
+    }
+}
+```
+
+`HouseholdResult.Findings` reports what staff should review:
+
+| Code | Severity | Meaning |
+|---|---|---|
+| `household.shared-email` | Warning | Two donors were joined because they share an email; confirm they are one household. Subject is the household id. |
+| `household.do-not-merge-honored` | Info | A join was skipped because the pair is listed in `DoNotMerge`. |
+
 ## Legal note
 
 This library formats acknowledgments; it is not tax or legal advice. Check your own wording and thresholds against the
@@ -127,3 +217,4 @@ IRS guidance:
 
 - [IRS Publication 1771, Charitable Contributions: Substantiation and Disclosure Requirements](https://www.irs.gov/publications/p1771)
 - [IRS Publication 526, Charitable Contributions](https://www.irs.gov/publications/p526)
+- [IRS Form 8283, Noncash Charitable Contributions](https://www.irs.gov/forms-pubs/about-form-8283)

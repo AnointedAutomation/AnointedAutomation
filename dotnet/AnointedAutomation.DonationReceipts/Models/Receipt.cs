@@ -78,7 +78,9 @@ namespace AnointedAutomation.DonationReceipts
         /// <summary>The cash amount in integer minor units, or null for a non-cash gift.</summary>
         public long? AmountMinor { get; }
 
-        /// <summary>A description of a non-cash gift, never a value, or null for a cash-type gift.</summary>
+        /// <summary>
+        /// The non-cash description as <c>{category}: {description}</c>, never a value, or null for a cash-type gift.
+        /// </summary>
         public string? NonCashDescription { get; }
 
         /// <summary>Whether the IRS requires this acknowledgment or only recommends it.</summary>

@@ -11,8 +11,9 @@ namespace AnointedAutomation.DonationReceipts.Receipts
     /// <summary>
     /// Turns one gift into the written acknowledgment a donor keeps. The builder decides the acknowledgment level, the
     /// rule path and the exact goods-or-services statement, and reports what is wrong as typed
-    /// <see cref="ReceiptFinding"/> values instead of throwing for a normal audit outcome. A receipt is data, not HTML:
-    /// an <see cref="Abstractions.IReceiptTemplate"/> renders it.
+    /// <see cref="ReceiptFinding"/> values instead of throwing for a normal audit outcome. A non-cash gift is described
+    /// as <c>{category}: {description}</c> and never valued (IRS Publication 526). A receipt is data, not HTML: an
+    /// <see cref="Abstractions.IReceiptTemplate"/> renders it.
     /// </summary>
     public static class ReceiptBuilder
     {
@@ -93,7 +94,11 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             // method runs and receipt.org-ein-invalid is never reported. A single gift has one amount, so there is
             // nothing for receipt.amount-mismatch to compare: neither code is emitted, and neither is dead weight here.
 
-            string? nonCashDescription = gift.Kind == GiftKind.NonCash ? gift.Description : null;
+            // IRS Publication 526, "Noncash Contributions": the acknowledgment describes the property and never
+            // values it, so the category names what kind of property was given and no amount is printed.
+            string? nonCashDescription = gift.Kind == GiftKind.NonCash
+                ? gift.NonCashCategory.ToString() + ": " + gift.Description
+                : null;
             AcknowledgmentLevel acknowledgment = AcknowledgmentPolicy.For(gift);
             string receiptNumber = options.Numbering.Next();
 

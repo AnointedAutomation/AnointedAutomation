@@ -117,7 +117,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
             Assert.Equal(AcknowledgmentLevel.Required, receipt.Acknowledgment);
             Assert.Null(receipt.AmountMinor);
-            Assert.Equal("A used piano", receipt.NonCashDescription);
+            Assert.Equal("Property: A used piano", receipt.NonCashDescription);
             Assert.Equal(ReceiptPath.NonCash, receipt.Path);
             Assert.Equal(StatementTexts.Pub1771.NoGoodsOrServices, receipt.Statement);
         }
@@ -144,7 +144,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Receipt receipt = ReceiptBuilder.Build(Organization(false), Donor(), gift, Options(new DateOnly(2027, 1, 15), null));
 
             Assert.Equal(ReceiptPath.NonCash, receipt.Path);
-            Assert.Equal("A used piano", receipt.NonCashDescription);
+            Assert.Equal("Property: A used piano", receipt.NonCashDescription);
             Assert.Equal(
                 "In exchange for this contribution, the organization provided A dinner with a good-faith estimated value of $50.00.",
                 receipt.Statement);
