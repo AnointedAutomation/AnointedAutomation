@@ -64,7 +64,7 @@
       "id": "AnointedAutomation.Deliverability",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the IDnsResolver contract every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 ships now (#838); the other checks ship in the epic's child issues (#837 to #847).",
+      "description": "Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the IDnsResolver contract every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838) and the unsubscribe header check per RFC 2369 and RFC 8058 (#841) ship now; the other checks ship in the epic's child issues (#837 to #847).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md",
@@ -75,7 +75,8 @@
       "keyNamespaces": [
         "AnointedAutomation.Deliverability",
         "AnointedAutomation.Deliverability.Dns",
-        "AnointedAutomation.Deliverability.Spf"
+        "AnointedAutomation.Deliverability.Spf",
+        "AnointedAutomation.Deliverability.Unsubscribe"
       ],
       "keyTypes": [
         "DeliverabilityFinding",
@@ -85,9 +86,12 @@
         "DnsResult",
         "DnsStatus",
         "SpfChecker",
-        "SpfResult"
+        "SpfResult",
+        "UnsubscribeHeaderChecker",
+        "UnsubscribeResult",
+        "MessageKind"
       ],
-      "notes": "DeliverabilityFinding(code, severity, message, evidence, docUrl) requires code, message, evidence and docUrl and rejects DeliverabilitySeverity.None. DeliverabilityReport sorts findings by severity descending then code and evidence, exposes Passed and the three severity counts, and ToJson writes {\"passed\",\"errorCount\",\"warningCount\",\"infoCount\",\"findings\":[{\"code\",\"severity\",\"message\",\"evidence\",\"docUrl\"}]} with a lower-case severity string. IDnsResolver exposes QueryTxtAsync, QueryAAsync, QueryAaaaAsync, QueryMxAsync, QueryPtrAsync and QueryCnameAsync with a CancellationToken; each returns a DnsResult, so ordinary DNS outcomes are statuses and never exceptions. A TXT record is the joined string per record and an MX record is \"<preference> <host>\". SpfChecker.CheckAsync(domain, resolver, ct) returns a SpfResult with Domain, Record (null when the domain has none or several), LookupCount, VoidLookupCount, LookupPath (each lookup as include:_spf.example.net), AuthorizedRanges (sorted, deduplicated, capped at 500) and Findings; it covers RFC 7208 publication, syntax, the 10-lookup and 2-void-lookup limits, include and redirect loops, the all verdict and the record size, and a normal outcome is a finding, never an exception. There is no default resolver until #837; tests supply a fake. Codes are stable dotted strings shared with the npm package."
+      "notes": "DeliverabilityFinding(code, severity, message, evidence, docUrl) requires code, message, evidence and docUrl and rejects DeliverabilitySeverity.None. DeliverabilityReport sorts findings by severity descending then code and evidence, exposes Passed and the three severity counts, and ToJson writes {\"passed\",\"errorCount\",\"warningCount\",\"infoCount\",\"findings\":[{\"code\",\"severity\",\"message\",\"evidence\",\"docUrl\"}]} with a lower-case severity string. IDnsResolver exposes QueryTxtAsync, QueryAAsync, QueryAaaaAsync, QueryMxAsync, QueryPtrAsync and QueryCnameAsync with a CancellationToken; each returns a DnsResult, so ordinary DNS outcomes are statuses and never exceptions. A TXT record is the joined string per record and an MX record is \"<preference> <host>\". SpfChecker.CheckAsync(domain, resolver, ct) returns a SpfResult with Domain, Record (null when the domain has none or several), LookupCount, VoidLookupCount, LookupPath (each lookup as include:_spf.example.net), AuthorizedRanges (sorted, deduplicated, capped at 500) and Findings; it covers RFC 7208 publication, syntax, the 10-lookup and 2-void-lookup limits, include and redirect loops, the all verdict and the record size, and a normal outcome is a finding, never an exception. UnsubscribeHeaderChecker.Check(rawHeaders, kind) and Check(headers, kind) validate List-Unsubscribe (RFC 2369), the exact List-Unsubscribe-Post token and the h= coverage of both headers in DKIM-Signature (RFC 8058) offline, and return an UnsubscribeResult with UnsubscribeUris, OneClickReady and Findings; MessageKind is None, Marketing or Transactional and None is rejected. There is no default resolver until #837; tests supply a fake. Codes are stable dotted strings shared with the npm package."
     },
     {
       "id": "AnointedAutomation.Deliverability.Cli",
