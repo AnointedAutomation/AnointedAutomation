@@ -293,6 +293,67 @@ class C
         }
 
         /// <summary>
+        /// Proves a bare <c>catch</c> is treated as catching <see cref="System.Exception"/>, so listing that type skips
+        /// it just like a declared <c>catch (Exception)</c> does.
+        /// </summary>
+        [Fact]
+        public async Task IgnoredBareCatch_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
+                source,
+                settings: "aa0006.ignored_exception_types = System.Exception");
+        }
+
+        /// <summary>
+        /// Proves the option must name the fully qualified type, so a short name does not make the catch acceptable.
+        /// </summary>
+        [Fact]
+        public async Task IgnoredShortName_StillReports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.IO.IOException)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
+                source,
+                settings: "aa0006.ignored_exception_types = IOException");
+        }
+
+        /// <summary>
+        /// Proves the analyzer advertises the AA9000 descriptor it reports from the compilation-end action, so an
+        /// unreadable option can never make the report throw.
+        /// </summary>
+        [Fact]
+        public void SupportedDiagnostics_IncludesInvalidOption()
+        {
+            EmptyCatchAnalyzer analyzer = new EmptyCatchAnalyzer();
+
+            Assert.Contains(analyzer.SupportedDiagnostics, descriptor => descriptor.Id == DiagnosticIds.InvalidOption);
+        }
+
+        /// <summary>
         /// Proves the shared emptiness decision: with AA0005 and AA0006 both running, an empty catch reports exactly
         /// one AA0006 and no AA0005, because AA0005 leaves the empty catch to this rule.
         /// </summary>
