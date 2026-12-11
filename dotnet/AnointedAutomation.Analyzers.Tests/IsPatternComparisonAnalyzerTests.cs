@@ -409,6 +409,26 @@ class C
         }
 
         /// <summary>
+        /// Proves <c>aa0003.report_null_checks = false</c> also exempts the negated null check, which is the same
+        /// null comparison.
+        /// </summary>
+        [Fact]
+        public async Task ReportNullChecksFalse_IsNotNull_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    bool M(string text)
+    {
+        return text is not null;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<IsPatternComparisonAnalyzer>(
+                source,
+                settings: "aa0003.report_null_checks = false");
+        }
+
+        /// <summary>
         /// Proves the option only exempts null checks: a non-null constant is still reported when it is false.
         /// </summary>
         [Fact]
