@@ -64,7 +64,7 @@
       "id": "AnointedAutomation.DonationReceipts",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Donation receipt models for .NET with no runtime dependencies: organizations, donors, gifts, gift benefits and typed receipt findings, with integer minor-unit money, calendar dates and pluggable clock, numbering, template and renderer interfaces.",
+      "description": "Per-gift donation receipt rules for .NET with no runtime dependencies: the 250 dollar written-acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, quid pro quo routing, typed receipt findings, integer minor-unit money, calendar dates and pluggable clock, numbering, template and renderer interfaces.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DonationReceipts",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DonationReceipts",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DonationReceipts/README.md",
@@ -74,9 +74,23 @@
       },
       "keyNamespaces": [
         "AnointedAutomation.DonationReceipts",
-        "AnointedAutomation.DonationReceipts.Abstractions"
+        "AnointedAutomation.DonationReceipts.Abstractions",
+        "AnointedAutomation.DonationReceipts.Formatting",
+        "AnointedAutomation.DonationReceipts.Receipts",
+        "AnointedAutomation.DonationReceipts.Rules"
       ],
       "keyTypes": [
+        "ReceiptBuilder",
+        "Receipt",
+        "ReceiptOptions",
+        "ReceiptPath",
+        "IrsRules",
+        "AcknowledgmentPolicy",
+        "AcknowledgmentLevel",
+        "StatementTexts",
+        "MoneyFormat",
+        "InMemoryReceiptNumbering",
+        "QuidProQuoResult",
         "Organization",
         "PostalAddress",
         "Donor",
@@ -84,7 +98,6 @@
         "GiftKind",
         "NonCashCategory",
         "GiftBenefit",
-        "Receipt",
         "YearEndStatement",
         "ReceiptFinding",
         "ReceiptSeverity",
@@ -96,13 +109,23 @@
         "RenderOptions"
       ],
       "keyMembers": [
+        "IrsRules.AcknowledgmentThresholdMinor",
+        "IrsRules.QuidProQuoThresholdMinor",
+        "StatementTexts.Pub1771",
+        "ReceiptOptions.DonorFilingDeadline",
+        "Receipt.Acknowledgment",
+        "Receipt.Path",
+        "Receipt.Statement",
+        "Receipt.Findings",
+        "Receipt.ToJson",
+        "GiftBenefit.IsIntangibleReligious",
         "Gift.AmountMinor",
         "Gift.Date",
         "Gift.Currency",
         "Gift.Benefits",
         "Organization.Ein"
       ],
-      "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory. Receipt and YearEndStatement are placeholders: receipt rules, quid pro quo, households, templates and year-end statements land in later issues of epic #825. The same model and error messages exist in @anointedautomation/anointed-donation-receipts."
+      "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory. ReceiptBuilder.Build returns one receipt per gift: Recommended under 250.00, Required at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws ArgumentException. IrsRules holds the only 25000 and 7500 thresholds; StatementTexts.Pub1771 holds the exact IRS wording, and the no-benefits statement is 'No goods or services were provided in exchange for this contribution.' Only a religious organization whose every benefit is intangible and religious gets the intangible-religious-benefits statement; any substantial benefit makes the statement name the benefits and their summed good-faith value; a cash-type gift with one routes to ReceiptPath.QuidProQuo while a non-cash gift keeps ReceiptPath.NonCash, and Receipt.QuidProQuoResult is null until the deductible split lands in a later issue. InMemoryReceiptNumbering is thread safe. Findings are receipt.missing-statement (Error) and receipt.timing (Warning, only when ReceiptOptions.DonorFilingDeadline is set); receipt.org-ein-invalid and receipt.amount-mismatch are never emitted because an invalid EIN is an argument error and one gift has one amount. The output path reads no machine clock, random value or generated id, so the same inputs and clock produce byte-identical JSON. YearEndStatement is still a placeholder. The same model and error messages exist in @anointedautomation/anointed-donation-receipts."
     },
     {
       "id": "AnointedAutomation.SEO",

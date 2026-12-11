@@ -203,12 +203,16 @@ export class Donor {
  */
 export class GiftBenefit {
   /**
-   * @param {{ description: string, fairMarketValueMinor?: number | null, isInsubstantial: boolean }} fields
+   * @param {{ description: string, fairMarketValueMinor?: number | null, isInsubstantial: boolean, isIntangibleReligious: boolean }} fields
    */
   constructor(fields) {
+    if (typeof fields.isIntangibleReligious !== "boolean") {
+      throw new TypeError("GiftBenefit isIntangibleReligious must be a boolean.");
+    }
     this.description = fields.description;
     this.fairMarketValueMinor = fields.fairMarketValueMinor;
     this.isInsubstantial = fields.isInsubstantial;
+    this.isIntangibleReligious = fields.isIntangibleReligious;
   }
 }
 

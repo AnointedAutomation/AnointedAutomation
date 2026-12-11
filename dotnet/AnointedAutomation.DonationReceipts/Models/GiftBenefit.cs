@@ -3,8 +3,9 @@
 namespace AnointedAutomation.DonationReceipts
 {
     /// <summary>
-    /// Something the donor received in return for a gift (a dinner, a book, an auction item). Later rules use it for
-    /// the quid pro quo disclosure of IRS Publication 1771; this package only carries the data.
+    /// Something the donor received in return for a gift (a dinner, a book, an auction item). The receipt rules use it
+    /// for the goods-or-services statement and the quid pro quo disclosure of IRS Publication 1771; this package
+    /// carries the data and the routing, not the deductible split.
     /// </summary>
     public sealed class GiftBenefit
     {
@@ -12,11 +13,16 @@ namespace AnointedAutomation.DonationReceipts
         /// <param name="description">What the donor received.</param>
         /// <param name="fairMarketValueMinor">Fair market value in minor units, when it is known.</param>
         /// <param name="isInsubstantial">True when the benefit is insubstantial, so no disclosure is needed.</param>
-        public GiftBenefit(string description, long? fairMarketValueMinor, bool isInsubstantial)
+        /// <param name="isIntangibleReligious">
+        /// True when the benefit is an intangible religious benefit, such as a religious ceremony. Only a religious
+        /// organization may treat it as one.
+        /// </param>
+        public GiftBenefit(string description, long? fairMarketValueMinor, bool isInsubstantial, bool isIntangibleReligious)
         {
             Description = description;
             FairMarketValueMinor = fairMarketValueMinor;
             IsInsubstantial = isInsubstantial;
+            IsIntangibleReligious = isIntangibleReligious;
         }
 
         /// <summary>What the donor received.</summary>
@@ -27,5 +33,11 @@ namespace AnointedAutomation.DonationReceipts
 
         /// <summary>True when the benefit is insubstantial, so no disclosure is needed.</summary>
         public bool IsInsubstantial { get; }
+
+        /// <summary>
+        /// True when the benefit is an intangible religious benefit, such as a religious ceremony. It removes the
+        /// benefit from the goods-or-services statement only at a religious organization.
+        /// </summary>
+        public bool IsIntangibleReligious { get; }
     }
 }
