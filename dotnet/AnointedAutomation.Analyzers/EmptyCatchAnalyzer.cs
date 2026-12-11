@@ -35,9 +35,11 @@ namespace AnointedAutomation.Analyzers
             helpLinkUri: HelpLink);
 
         /// <summary>
-        /// Gets the descriptor this analyzer reports.
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
+        /// read.
         /// </summary>
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <summary>
         /// Registers the catch clause. Syntax is exact for emptiness and cheaper than an operation tree.
@@ -67,12 +69,12 @@ namespace AnointedAutomation.Analyzers
         private static void Analyze(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader)
         {
             CatchClauseSyntax clause = (CatchClauseSyntax)context.Node;
-            if (!CatchClauses.IsEmpty(clause))
+            if (GeneratedCode.IsGenerated(clause.SyntaxTree))
             {
                 return;
             }
 
-            if (GeneratedCode.IsGenerated(clause.SyntaxTree))
+            if (!CatchClauses.IsEmpty(clause))
             {
                 return;
             }
