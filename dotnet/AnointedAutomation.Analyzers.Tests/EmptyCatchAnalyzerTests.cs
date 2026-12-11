@@ -1,21 +1,27 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Collections.Generic;
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Testing;
+using Microsoft.CodeAnalysis.Diagnostics;
+using Microsoft.CodeAnalysis.Testing;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Tests
 {
     /// <summary>
-    /// Proves AA0006 reports every empty catch form (Error), leaves a catch with one statement alone, and skips the
-    /// exception types a project lists.
+    /// Proves AA0006 reports every empty catch form (Error), leaves a catch with one statement alone, skips the
+    /// exception types a project lists, and shares the empty-catch decision with AA0005 so one break reports one
+    /// diagnostic.
     /// </summary>
     public class EmptyCatchAnalyzerTests
     {
         /// <summary>
-        /// Proves a bare <c>catch { }</c> reports.
+        /// Proves a bare <c>catch { }</c> reports on the <c>catch</c> keyword.
         /// </summary>
         [Fact]
-        public async Task BareCatch_Reports()
+        public async Task CatchBare_Reports()
         {
             string source = @"class C
 {
@@ -37,7 +43,7 @@ namespace AnointedAutomation.Analyzers.Tests
         /// Proves a catch with an exception type but no variable reports.
         /// </summary>
         [Fact]
-        public async Task CatchWithType_Reports()
+        public async Task CatchException_Reports()
         {
             string source = @"class C
 {
@@ -81,7 +87,7 @@ namespace AnointedAutomation.Analyzers.Tests
         /// Proves a comment does not make a block non-empty: trivia is not a statement.
         /// </summary>
         [Fact]
-        public async Task CatchWithCommentOnly_Reports()
+        public async Task CatchCommentOnly_Reports()
         {
             string source = @"class C
 {
@@ -104,7 +110,7 @@ namespace AnointedAutomation.Analyzers.Tests
         /// Proves an empty statement (<c>;</c>) is not a statement either.
         /// </summary>
         [Fact]
-        public async Task CatchWithEmptyStatement_Reports()
+        public async Task CatchEmptyStatement_Reports()
         {
             string source = @"class C
 {
@@ -146,7 +152,8 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a test project is not exempt: an empty catch in a test is still a swallowed failure.
+        /// Proves a test project is not exempt: an empty catch in a test still swallows the failure the test exists to
+        /// catch.
         /// </summary>
         [Fact]
         public async Task TestProject_Reports()
@@ -168,7 +175,8 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves a catch with one statement is not empty, even when AA0005 reports that statement's catch.
+        /// Proves a catch with one statement is not empty, even when AA0005 reports that same catch for what the
+        /// statement does.
         /// </summary>
         [Fact]
         public async Task CatchWithStatement_NoDiagnostic()
@@ -194,7 +202,7 @@ namespace AnointedAutomation.Analyzers.Tests
         /// Proves a catch that rethrows is not empty.
         /// </summary>
         [Fact]
-        public async Task CatchThatRethrows_NoDiagnostic()
+        public async Task CatchRethrow_NoDiagnostic()
         {
             string source = @"class C
 {
@@ -261,10 +269,10 @@ class C
         }
 
         /// <summary>
-        /// Proves the list is exact: another type in the same catch still reports.
+        /// Proves the list is exact: an exception type the option does not name still reports.
         /// </summary>
         [Fact]
-        public async Task OtherTypeStillReports()
+        public async Task IgnoredTypeOther_StillReports()
         {
             string source = @"class C
 {
@@ -282,6 +290,53 @@ class C
             await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
                 source,
                 settings: "aa0006.ignored_exception_types = System.OperationCanceledException");
+        }
+
+        /// <summary>
+        /// Proves the shared emptiness decision: with AA0005 and AA0006 both running, an empty catch reports exactly
+        /// one AA0006 and no AA0005, because AA0005 leaves the empty catch to this rule.
+        /// </summary>
+        [Fact]
+        public async Task EmptyCatch_BothAnalyzers_OnlyAA0006()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|}
+        {
+        }
+    }
+}";
+
+            BothCatchAnalyzersTest test = new BothCatchAnalyzersTest
+            {
+                TestCode = source
+            };
+
+            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
+            await test.RunAsync();
+        }
+
+        /// <summary>
+        /// Proves no code-fix provider in the code-fix assembly lists AA0006: the right handling for a swallowed
+        /// exception is a design choice, not a mechanical rewrite.
+        /// </summary>
+        [Fact]
+        public void NoCodeFixProvider_ForAA0006()
+        {
+            Assert.False(CodeFixProviders.HasProvider(DiagnosticIds.Rule6));
+        }
+
+        private sealed class BothCatchAnalyzersTest : CSharpAnalyzerTest<EmptyCatchAnalyzer, DefaultVerifier>
+        {
+            protected override IEnumerable<DiagnosticAnalyzer> GetDiagnosticAnalyzers()
+            {
+                return new DiagnosticAnalyzer[] { new EmptyCatchAnalyzer(), new CatchMustLogAnalyzer() };
+            }
         }
     }
 }
