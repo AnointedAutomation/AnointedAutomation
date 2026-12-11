@@ -22,6 +22,8 @@
     <!-- Shared ids rather than a project reference: the analyzer project already references this one, so a real
          reference back would be a cycle. -->
     <Compile Include="..\AnointedAutomation.Analyzers\DiagnosticIds.cs" Link="DiagnosticIds.cs" />
+    <!-- AA0001's fix renders the inferred type with the same helper the analyzer uses to describe it. -->
+    <Compile Include="..\AnointedAutomation.Analyzers\TypeNames.cs" Link="TypeNames.cs" />
   </ItemGroup>
 
 </Project>

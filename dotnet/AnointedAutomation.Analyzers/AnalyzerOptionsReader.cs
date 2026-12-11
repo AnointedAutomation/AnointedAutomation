@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Globalization;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Diagnostics;
 
@@ -93,6 +94,33 @@ namespace AnointedAutomation.Analyzers
             }
 
             return values.ToImmutable();
+        }
+
+        /// <summary>
+        /// Reads a whole-number option inside a declared range.
+        /// </summary>
+        /// <param name="tree">The tree whose .editorconfig section applies.</param>
+        /// <param name="key">The option key.</param>
+        /// <param name="defaultValue">The value the rule declares for an unset key.</param>
+        /// <param name="minimum">The smallest accepted value.</param>
+        /// <param name="maximum">The largest accepted value.</param>
+        /// <returns>The configured value, or <paramref name="defaultValue"/> when the key is unset, unreadable or out of range.</returns>
+        public int GetInt(SyntaxTree tree, string key, int defaultValue, int minimum, int maximum)
+        {
+            if (!TryGetValue(tree, key, out string configured))
+            {
+                return defaultValue;
+            }
+
+            if (int.TryParse(configured, NumberStyles.Integer, CultureInfo.InvariantCulture, out int value)
+                && value >= minimum
+                && value <= maximum)
+            {
+                return value;
+            }
+
+            ReportInvalidValue(key, configured);
+            return defaultValue;
         }
 
         /// <summary>

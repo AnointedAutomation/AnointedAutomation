@@ -9,6 +9,9 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <!-- Turns on the Roslyn analyzer-authoring rules (RS1036 and friends): an analyzer must not use APIs that are
+         off limits inside a compiler host. -->
+    <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
     <Title>AnointedAutomation.Analyzers</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>

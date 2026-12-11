@@ -62,6 +62,7 @@ namespace AnointedAutomation.Cryptography.Tests
 
             // Act and assert
             int decrypted = 0;
+            int rejected = 0;
             for (int iteration = 0; iteration < Iterations; iteration++)
             {
                 byte[] mutated = envelope.Bytes.ToArray();
@@ -76,6 +77,9 @@ namespace AnointedAutomation.Cryptography.Tests
                 }
                 catch (EnvelopeException)
                 {
+                    // A mutated envelope must be rejected: this is the expected outcome, counted so the assertion
+                    // below proves every iteration ended in exactly one of the two allowed ways.
+                    rejected++;
                 }
 
                 double seconds = (Stopwatch.GetTimestamp() - start) / (double)Stopwatch.Frequency;
@@ -83,6 +87,7 @@ namespace AnointedAutomation.Cryptography.Tests
             }
 
             Assert.True(decrypted < Iterations, "Every mutation decrypted; the envelope is not authenticated.");
+            Assert.Equal(Iterations, decrypted + rejected);
         }
 
         /// <summary>

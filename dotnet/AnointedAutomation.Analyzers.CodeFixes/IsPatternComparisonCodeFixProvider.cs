@@ -1,0 +1,138 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System.Collections.Immutable;
+using System.Composition;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+
+namespace AnointedAutomation.Analyzers.CodeFixes
+{
+    /// <summary>
+    /// The AA0003 code fix: turns <c>x is null</c> into <c>x == null</c>, <c>x is 5</c> into <c>x == 5</c>, and the
+    /// <c>is not</c> forms into <c>!=</c>. It offers nothing when the rewrite would change behaviour.
+    /// </summary>
+    [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(IsPatternComparisonCodeFixProvider)), Shared]
+    public sealed class IsPatternComparisonCodeFixProvider : CodeFixProvider
+    {
+        private const string Title = "Use == or != instead of an 'is' comparison";
+
+        /// <summary>
+        /// Gets the id this fix handles.
+        /// </summary>
+        public override ImmutableArray<string> FixableDiagnosticIds => ImmutableArray.Create(DiagnosticIds.Rule3);
+
+        /// <summary>
+        /// Gets the batch fixer, so a document, project or solution can be fixed at once.
+        /// </summary>
+        /// <returns>The well-known batch fixer.</returns>
+        public override FixAllProvider GetFixAllProvider() => WellKnownFixAllProviders.BatchFixer;
+
+        /// <summary>
+        /// Registers the fix when the pattern is a single constant (optionally negated) and the rewrite keeps the
+        /// runtime check the pattern performs.
+        /// </summary>
+        /// <param name="context">The code-fix context.</param>
+        /// <returns>A task that completes when the action is registered.</returns>
+        public override async Task RegisterCodeFixesAsync(CodeFixContext context)
+        {
+            SyntaxNode? root = await context.Document.GetSyntaxRootAsync(context.CancellationToken).ConfigureAwait(false);
+            if (root == null)
+            {
+                return;
+            }
+
+            SyntaxNode node = root.FindNode(context.Span, getInnermostNodeForTie: true);
+            IsPatternExpressionSyntax? isPattern = node.FirstAncestorOrSelf<IsPatternExpressionSyntax>();
+            if (isPattern == null)
+            {
+                return;
+            }
+
+            PatternSyntax pattern = isPattern.Pattern;
+            bool negated = false;
+            if (pattern is UnaryPatternSyntax unary && unary.IsKind(SyntaxKind.NotPattern))
+            {
+                negated = true;
+                pattern = unary.Pattern;
+            }
+
+            if (!(pattern is ConstantPatternSyntax constant))
+            {
+                return;
+            }
+
+            SemanticModel? model = await context.Document.GetSemanticModelAsync(context.CancellationToken).ConfigureAwait(false);
+            if (model == null || !CanRewrite(model, isPattern, constant))
+            {
+                return;
+            }
+
+            Diagnostic diagnostic = context.Diagnostics[0];
+            context.RegisterCodeFix(
+                CodeAction.Create(
+                    title: Title,
+                    createChangedDocument: cancellationToken => FixAsync(context.Document, isPattern, constant, negated, cancellationToken),
+                    equivalenceKey: DiagnosticIds.Rule3),
+                diagnostic);
+        }
+
+        private static bool CanRewrite(SemanticModel model, IsPatternExpressionSyntax isPattern, ConstantPatternSyntax constant)
+        {
+            ITypeSymbol? operandType = model.GetTypeInfo(isPattern.Expression).Type;
+            if (operandType == null)
+            {
+                return false;
+            }
+
+            bool isNull = constant.Expression is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.NullLiteralExpression);
+
+            // A user-defined operator == would run instead of the pattern's reference or value check. The built-in
+            // equality of string and decimal matches the pattern, so those keep their fix.
+            if (!isNull
+                && operandType.SpecialType != SpecialType.System_String
+                && operandType.SpecialType != SpecialType.System_Decimal
+                && operandType.GetMembers("op_Equality").Length > 0)
+            {
+                return false;
+            }
+
+            // An unconstrained type parameter cannot use == with a non-null constant.
+            if (!isNull
+                && operandType is ITypeParameterSymbol parameter
+                && !parameter.HasReferenceTypeConstraint
+                && !parameter.HasValueTypeConstraint)
+            {
+                return false;
+            }
+
+            return true;
+        }
+
+        private static async Task<Document> FixAsync(
+            Document document,
+            IsPatternExpressionSyntax isPattern,
+            ConstantPatternSyntax constant,
+            bool negated,
+            CancellationToken cancellationToken)
+        {
+            SyntaxNode? root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+            if (root == null)
+            {
+                return document;
+            }
+
+            SyntaxKind kind = negated ? SyntaxKind.NotEqualsExpression : SyntaxKind.EqualsExpression;
+            BinaryExpressionSyntax replacement = SyntaxFactory.BinaryExpression(
+                kind,
+                isPattern.Expression.WithoutTrivia(),
+                constant.Expression.WithoutTrivia());
+
+            return document.WithSyntaxRoot(root.ReplaceNode(isPattern, replacement.WithTriviaFrom(isPattern)));
+        }
+    }
+}

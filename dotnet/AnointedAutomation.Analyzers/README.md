@@ -13,18 +13,19 @@ dotnet add package AnointedAutomation.Analyzers
 
 ## Rules
 
-No rule is implemented yet. The ids are reserved so the rule issues only add files:
-
-| ID | Title | Docs |
-|----|-------|------|
-| AA0001 | Reserved | [AA0001](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0001.md) |
-| AA0002 | Reserved | [AA0002](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0002.md) |
-| AA0003 | Reserved | [AA0003](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0003.md) |
-| AA0004 | Reserved | [AA0004](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0004.md) |
-| AA0005 | Reserved | [AA0005](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0005.md) |
-| AA0006 | Reserved | [AA0006](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md) |
+| ID | Title | Default | Docs |
+|----|-------|---------|------|
+| AA0001 | Use an explicit type instead of `var` | Warning, code fix | [AA0001](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0001.md) |
+| AA0002 | Compare strings with `string.Equals` and a `StringComparison` | Warning, code fix | [AA0002](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0002.md) |
+| AA0003 | Use `==` or `!=` instead of an `is` constant comparison | Warning, code fix | [AA0003](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0003.md) |
+| AA0004 | Do not hide a missing value with a fallback default | Warning, no fix | [AA0004](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0004.md) |
+| AA0005 | Log the exception at Warning or higher, or rethrow it | Warning, no fix | [AA0005](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0005.md) |
+| AA0006 | No empty catch | Error, no fix | [AA0006](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md) |
 
 The docs index is [docs/README.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/README.md).
+
+Every rule is semantic (symbols and operations, never a regex over source text) and every rule is configurable through
+`.editorconfig`; each page lists its keys.
 
 ## Configuration
 
@@ -34,6 +35,7 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 | Key | Kind | Notes |
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
+| `dotnet_diagnostic.AA0001.severity` … `AA0006.severity` | severity | The standard .editorconfig severity for each rule. |
 
 Rule specific keys are documented on the rule's own page.
 
