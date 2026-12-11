@@ -23,8 +23,9 @@ namespace AnointedAutomation.Analyzers
     public sealed class CatchMustLogAnalyzer : DiagnosticAnalyzer
     {
         /// <summary>
-        /// The logger methods that count, as a <c>;</c> list of <c>Namespace.Type.Method</c> entries. An entry may add
-        /// <c>(parameter:argumentName)</c> to require a severity argument. Unset means the built-in default list.
+        /// The logger methods that count, as a <c>;</c> list of <c>Namespace.Type.Method</c> entries. A matched method
+        /// that has a <c>Microsoft.Extensions.Logging.LogLevel</c> parameter counts only when that level is Warning or
+        /// higher; the parameter is found by its type. Unset means the built-in default list.
         /// </summary>
         public const string LoggerMethodsKey = "aa0005.logger_methods";
 
@@ -72,7 +73,7 @@ namespace AnointedAutomation.Analyzers
             "Microsoft.Extensions.Logging.LoggerExtensions.LogWarning",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogError",
             "Microsoft.Extensions.Logging.LoggerExtensions.LogCritical",
-            "Microsoft.Extensions.Logging.ILogger.Log(parameter:logLevel)"
+            "Microsoft.Extensions.Logging.ILogger.Log"
         };
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
@@ -86,9 +87,11 @@ namespace AnointedAutomation.Analyzers
             helpLinkUri: HelpLink);
 
         /// <summary>
-        /// Gets the descriptor this analyzer reports.
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
+        /// read.
         /// </summary>
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <summary>
         /// Registers the catch clause, with one parsed option set per compilation.
@@ -294,33 +297,50 @@ namespace AnointedAutomation.Analyzers
         private static bool IsLoggerCall(IInvocationOperation invocation, Settings settings)
         {
             IMethodSymbol target = invocation.TargetMethod;
-            foreach (LoggerSpec spec in settings.LoggerMethods)
+            foreach (LoggerEntry entry in settings.LoggerMethods)
             {
-                if (!string.Equals(spec.MethodName, target.Name, StringComparison.Ordinal))
+                if (!string.Equals(entry.MethodName, target.Name, StringComparison.Ordinal))
                 {
                     continue;
                 }
 
-                if (!MatchesType(target.ContainingType, spec.TypeName))
+                if (!MatchesType(target.ContainingType, entry.TypeName))
                 {
                     continue;
                 }
 
-                if (spec.LevelParameter == null)
+                IParameterSymbol? level = LevelParameter(target);
+                if (level == null)
                 {
                     return true;
                 }
 
                 foreach (IArgumentOperation argument in invocation.Arguments)
                 {
-                    if (argument.Parameter != null && string.Equals(argument.Parameter.Name, spec.LevelParameter, StringComparison.Ordinal))
+                    if (argument.Parameter != null && SymbolEqualityComparer.Default.Equals(argument.Parameter, level))
                     {
                         return IsWarningOrHigher(argument.Value);
                     }
                 }
+
+                // The level argument took its default value, so there is nothing to judge.
+                return true;
             }
 
             return false;
+        }
+
+        private static IParameterSymbol? LevelParameter(IMethodSymbol method)
+        {
+            foreach (IParameterSymbol parameter in method.Parameters)
+            {
+                if (string.Equals(parameter.Type.ToDisplayString(), "Microsoft.Extensions.Logging.LogLevel", StringComparison.Ordinal))
+                {
+                    return parameter;
+                }
+            }
+
+            return null;
         }
 
         private static bool MatchesType(INamedTypeSymbol? type, string expected)
@@ -348,7 +368,13 @@ namespace AnointedAutomation.Analyzers
 
         private static bool IsWarningOrHigher(IOperation value)
         {
-            if (value is IFieldReferenceOperation field && field.Member.ContainingType != null
+            IOperation current = value;
+            while (current is IConversionOperation conversion)
+            {
+                current = conversion.Operand;
+            }
+
+            if (current is IFieldReferenceOperation field && field.Member.ContainingType != null
                 && string.Equals(field.Member.ContainingType.ToDisplayString(), "Microsoft.Extensions.Logging.LogLevel", StringComparison.Ordinal))
             {
                 return string.Equals(field.Member.Name, "Warning", StringComparison.Ordinal)
@@ -356,13 +382,13 @@ namespace AnointedAutomation.Analyzers
                     || string.Equals(field.Member.Name, "Critical", StringComparison.Ordinal);
             }
 
-            if (!value.ConstantValue.HasValue)
+            if (!current.ConstantValue.HasValue)
             {
                 // A level computed at run time cannot be judged; treat it as compliant and document that.
                 return true;
             }
 
-            if (value.ConstantValue.Value is int level)
+            if (current.ConstantValue.Value is int level)
             {
                 // Microsoft.Extensions.Logging.LogLevel: Trace 0, Debug 1, Information 2, Warning 3, Error 4, Critical 5, None 6.
                 return level >= 3 && level <= 5;
@@ -395,13 +421,48 @@ namespace AnointedAutomation.Analyzers
                     return true;
                 }
 
-                if (local != null && References(thrown.Exception, local))
+                if (local == null)
+                {
+                    continue;
+                }
+
+                // The compiler converts the thrown expression to System.Exception, so unwrap before inspecting it.
+                IOperation thrownValue = thrown.Exception;
+                while (thrownValue is IConversionOperation conversion)
+                {
+                    thrownValue = conversion.Operand;
+                }
+
+                if (IsCaughtException(thrownValue, local))
                 {
                     return true;
+                }
+
+                // Wrapping preserves the cause only when the caught exception itself is a constructor argument. A new
+                // exception built from ex.Message or ex.ToString() carries no inner exception.
+                if (thrownValue is IObjectCreationOperation creation)
+                {
+                    foreach (IArgumentOperation argument in creation.Arguments)
+                    {
+                        if (IsCaughtException(argument.Value, local))
+                        {
+                            return true;
+                        }
+                    }
                 }
             }
 
             return false;
+        }
+
+        private static bool IsCaughtException(IOperation operation, ISymbol local)
+        {
+            if (operation is IConversionOperation conversion)
+            {
+                return IsCaughtException(conversion.Operand, local);
+            }
+
+            return IsReferenceTo(operation, local);
         }
 
         private static bool ExceptionFlows(IOperation handler, ISymbol? local)
@@ -494,10 +555,33 @@ namespace AnointedAutomation.Analyzers
 
             foreach (IOperation operation in Descendants(handler))
             {
-                if (operation is IPropertyReferenceOperation property
-                    && string.Equals(property.Member.Name, "Error", StringComparison.Ordinal)
-                    && property.Member.ContainingType != null
-                    && string.Equals(property.Member.ContainingType.ToDisplayString(), "System.Console", StringComparison.Ordinal))
+                if (operation is IInvocationOperation invocation && ReferencesConsoleError(invocation.Instance))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ReferencesConsoleError(IOperation? operation)
+        {
+            if (operation == null)
+            {
+                return false;
+            }
+
+            if (operation is IPropertyReferenceOperation property
+                && string.Equals(property.Member.Name, "Error", StringComparison.Ordinal)
+                && property.Member.ContainingType != null
+                && string.Equals(property.Member.ContainingType.ToDisplayString(), "System.Console", StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            foreach (IOperation child in operation.ChildOperations)
+            {
+                if (ReferencesConsoleError(child))
                 {
                     return true;
                 }
@@ -528,7 +612,6 @@ namespace AnointedAutomation.Analyzers
                 return false;
             }
 
-            ISymbol? local = CaughtLocal(clause);
             ISymbol? caught = CaughtLocal(clause);
             if (caught != null && References(clause.Handler, caught))
             {
@@ -833,19 +916,19 @@ namespace AnointedAutomation.Analyzers
                 NamespaceName = namespaceName;
 
                 ImmutableArray<string> configured = reader.GetStringList(tree, LoggerMethodsKey);
-                ImmutableArray<LoggerSpec>.Builder specs = ImmutableArray.CreateBuilder<LoggerSpec>();
+                ImmutableArray<LoggerEntry>.Builder specs = ImmutableArray.CreateBuilder<LoggerEntry>();
                 if (configured.IsEmpty)
                 {
                     foreach (string entry in DefaultLoggerMethods)
                     {
-                        specs.Add(LoggerSpec.Parse(entry));
+                        specs.Add(LoggerEntry.Parse(entry));
                     }
                 }
                 else
                 {
                     foreach (string entry in configured)
                     {
-                        specs.Add(LoggerSpec.Parse(entry));
+                        specs.Add(LoggerEntry.Parse(entry));
                     }
                 }
 
@@ -868,7 +951,7 @@ namespace AnointedAutomation.Analyzers
 
             internal string? NamespaceName { get; }
 
-            internal ImmutableArray<LoggerSpec> LoggerMethods { get; }
+            internal ImmutableArray<LoggerEntry> LoggerMethods { get; }
 
             internal ImmutableArray<string> LoggingHelpers { get; }
 
@@ -892,49 +975,28 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
-        private readonly struct LoggerSpec
+        private readonly struct LoggerEntry
         {
-            private LoggerSpec(string typeName, string methodName, string? levelParameter)
+            private LoggerEntry(string typeName, string methodName)
             {
                 TypeName = typeName;
                 MethodName = methodName;
-                LevelParameter = levelParameter;
             }
 
             internal string TypeName { get; }
 
             internal string MethodName { get; }
 
-            internal string? LevelParameter { get; }
-
-            internal static LoggerSpec Parse(string entry)
+            internal static LoggerEntry Parse(string entry)
             {
                 string text = entry.Trim();
-                string? levelParameter = null;
-                int open = text.IndexOf('(');
-                if (open >= 0)
-                {
-                    int close = text.LastIndexOf(')');
-                    if (close > open)
-                    {
-                        string arguments = text.Substring(open + 1, close - open - 1);
-                        int colon = arguments.IndexOf(':');
-                        if (colon >= 0)
-                        {
-                            levelParameter = arguments.Substring(colon + 1).Trim();
-                        }
-
-                        text = text.Substring(0, open);
-                    }
-                }
-
                 int lastDot = text.LastIndexOf('.');
                 if (lastDot <= 0)
                 {
-                    return new LoggerSpec(text, text, levelParameter);
+                    return new LoggerEntry(text, text);
                 }
 
-                return new LoggerSpec(text.Substring(0, lastDot), text.Substring(lastDot + 1), levelParameter);
+                return new LoggerEntry(text.Substring(0, lastDot), text.Substring(lastDot + 1));
             }
         }
     }
