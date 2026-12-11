@@ -14,59 +14,59 @@ project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surpr
 
 ## Counts at adoption
 
-Totals: AA0001 0, AA0002 122, AA0003 144, AA0004 260, AA0005 72, AA0006 0. That is 598 warnings and no errors.
+Totals: AA0001 0, AA0002 61, AA0003 72, AA0004 130, AA0005 36, AA0006 0. That is 299 warnings and no errors.
 
 AA0001 and AA0006 report nothing: the explicit-type principle was already followed, and every empty catch is fixed (see
 below), which is why AA0006 is an error from day one.
 
 | Rule | Project | Count |
 |------|---------|-------|
-| AA0002 | AnointedAutomation.Compliance.Tests | 50 |
-| AA0002 | AnointedAutomation.Cryptography.Tests | 14 |
-| AA0002 | AnointedAutomation.Shopify.Tests | 10 |
-| AA0002 | AnointedAutomation.Concepts.Anthropic.Tests | 8 |
-| AA0002 | AnointedAutomation.Concepts.Gemini.Tests | 8 |
-| AA0002 | AnointedAutomation.Voice | 8 |
-| AA0002 | AnointedAutomation.Voice.Tests | 8 |
-| AA0002 | AnointedAutomation.Concepts.OpenAI.Tests | 6 |
-| AA0002 | AnointedAutomation.APIMiddlewares | 4 |
-| AA0002 | AnointedAutomation.Repository.Mongo.Tests | 4 |
-| AA0002 | AnointedAutomation.Compliance | 2 |
-| AA0003 | AnointedAutomation.Search | 138 |
-| AA0003 | AnointedAutomation.Repository.Mongo | 2 |
-| AA0003 | AnointedAutomation.Search.Tests | 2 |
-| AA0003 | AnointedAutomation.Serialization | 2 |
-| AA0004 | AnointedAutomation.APIMiddlewares.Tests | 70 |
-| AA0004 | AnointedAutomation.Objects | 32 |
-| AA0004 | AnointedAutomation.Repository.Mongo.Tests | 32 |
-| AA0004 | AnointedAutomation.SEO.Tests | 26 |
-| AA0004 | AnointedAutomation.Serialization | 26 |
-| AA0004 | AnointedAutomation.Repository.Mongo | 16 |
-| AA0004 | AnointedAutomation.Serialization.Tests | 16 |
-| AA0004 | AnointedAutomation.Optimization | 14 |
-| AA0004 | AnointedAutomation.APIMiddlewares | 4 |
-| AA0004 | AnointedAutomation.Compliance | 4 |
-| AA0004 | AnointedAutomation.Concepts.OpenAI.Tests | 4 |
-| AA0004 | AnointedAutomation.Logging | 4 |
-| AA0004 | AnointedAutomation.Shopify.Tests | 4 |
-| AA0004 | AnointedAutomation.Cryptography.Tests | 2 |
-| AA0004 | AnointedAutomation.Search | 2 |
-| AA0004 | AnointedAutomation.Shopify | 2 |
-| AA0004 | AnointedAutomation.Voice.Tests | 2 |
-| AA0005 | AnointedAutomation.SEO | 28 |
-| AA0005 | AnointedAutomation.SEO.Cli | 12 |
-| AA0005 | AnointedAutomation.APIMiddlewares | 6 |
-| AA0005 | AnointedAutomation.Concepts | 6 |
-| AA0005 | AnointedAutomation.Logging | 4 |
-| AA0005 | AnointedAutomation.Voice | 4 |
-| AA0005 | AnointedAutomation.Cryptography | 2 |
-| AA0005 | AnointedAutomation.Cryptography.Tests | 2 |
-| AA0005 | AnointedAutomation.APIMiddlewares.Tests | 2 |
-| AA0005 | AnointedAutomation.Logging.Tests | 2 |
-| AA0005 | AnointedAutomation.Shopify | 2 |
-| AA0005 | AnointedAutomation.Voice.Tests | 2 |
+| AA0002 | AnointedAutomation.Compliance.Tests | 25 |
+| AA0002 | AnointedAutomation.Cryptography.Tests | 7 |
+| AA0002 | AnointedAutomation.Shopify.Tests | 5 |
+| AA0002 | AnointedAutomation.Concepts.Anthropic.Tests | 4 |
+| AA0002 | AnointedAutomation.Concepts.Gemini.Tests | 4 |
+| AA0002 | AnointedAutomation.Voice | 4 |
+| AA0002 | AnointedAutomation.Voice.Tests | 4 |
+| AA0002 | AnointedAutomation.Concepts.OpenAI.Tests | 3 |
+| AA0002 | AnointedAutomation.APIMiddlewares | 2 |
+| AA0002 | AnointedAutomation.Repository.Mongo.Tests | 2 |
+| AA0002 | AnointedAutomation.Compliance | 1 |
+| AA0003 | AnointedAutomation.Search | 69 |
+| AA0003 | AnointedAutomation.Repository.Mongo | 1 |
+| AA0003 | AnointedAutomation.Search.Tests | 1 |
+| AA0003 | AnointedAutomation.Serialization | 1 |
+| AA0004 | AnointedAutomation.APIMiddlewares.Tests | 35 |
+| AA0004 | AnointedAutomation.Objects | 16 |
+| AA0004 | AnointedAutomation.Repository.Mongo.Tests | 16 |
+| AA0004 | AnointedAutomation.SEO.Tests | 13 |
+| AA0004 | AnointedAutomation.Serialization | 13 |
+| AA0004 | AnointedAutomation.Repository.Mongo | 8 |
+| AA0004 | AnointedAutomation.Serialization.Tests | 8 |
+| AA0004 | AnointedAutomation.Optimization | 7 |
+| AA0004 | AnointedAutomation.APIMiddlewares | 2 |
+| AA0004 | AnointedAutomation.Compliance | 2 |
+| AA0004 | AnointedAutomation.Concepts.OpenAI.Tests | 2 |
+| AA0004 | AnointedAutomation.Logging | 2 |
+| AA0004 | AnointedAutomation.Shopify.Tests | 2 |
+| AA0004 | AnointedAutomation.Cryptography.Tests | 1 |
+| AA0004 | AnointedAutomation.Search | 1 |
+| AA0004 | AnointedAutomation.Shopify | 1 |
+| AA0004 | AnointedAutomation.Voice.Tests | 1 |
+| AA0005 | AnointedAutomation.SEO | 14 |
+| AA0005 | AnointedAutomation.SEO.Cli | 6 |
+| AA0005 | AnointedAutomation.APIMiddlewares | 3 |
+| AA0005 | AnointedAutomation.Concepts | 3 |
+| AA0005 | AnointedAutomation.Logging | 2 |
+| AA0005 | AnointedAutomation.Voice | 2 |
+| AA0005 | AnointedAutomation.APIMiddlewares.Tests | 1 |
+| AA0005 | AnointedAutomation.Cryptography | 1 |
+| AA0005 | AnointedAutomation.Cryptography.Tests | 1 |
+| AA0005 | AnointedAutomation.Logging.Tests | 1 |
+| AA0005 | AnointedAutomation.Shopify | 1 |
+| AA0005 | AnointedAutomation.Voice.Tests | 1 |
 
-AA0005 rose from the epic's 68 to 72 when the rule stopped counting log calls it cannot verify (#816). The
+AA0005 rose from the epic's 34 to 36 when the rule stopped counting log calls it cannot verify (#816). The
 `AnointedAutomation.Logging` counts are the union of its two target frameworks, `net472` and `net10.0`.
 
 ## Plan to zero
@@ -78,11 +78,11 @@ list for a row is the `AA000N` warning lines for those projects in the measureme
 
 | Order | Rule | Projects | Count | Fix mode | pts |
 |-------|------|----------|-------|----------|-----|
-| 1 | AA0004 | test projects: APIMiddlewares.Tests, Repository.Mongo.Tests, SEO.Tests, Serialization.Tests, Concepts.OpenAI.Tests, Shopify.Tests, Cryptography.Tests, Voice.Tests | 156 | manual | 8 |
-| 2 | AA0003 | Search, Repository.Mongo, Serialization, Search.Tests | 144 | `dotnet format analyzers --diagnostics AA0003` | 8 |
-| 3 | AA0002 | Compliance.Tests, Cryptography.Tests, Shopify.Tests, Concepts.Anthropic.Tests, Concepts.Gemini.Tests, Voice, Voice.Tests, Concepts.OpenAI.Tests, APIMiddlewares, Repository.Mongo.Tests, Compliance | 122 | `dotnet format analyzers --diagnostics AA0002` | 7 |
-| 4 | AA0004 | packages: Objects, Serialization, Repository.Mongo, Optimization, APIMiddlewares, Compliance, Logging, Search, Shopify | 104 | manual | 6 |
-| 5 | AA0005 | SEO, SEO.Cli, APIMiddlewares, Concepts, Logging, Voice, Cryptography, Shopify and their tests | 72 | manual | 4 |
+| 1 | AA0004 | test projects: APIMiddlewares.Tests, Repository.Mongo.Tests, SEO.Tests, Serialization.Tests, Concepts.OpenAI.Tests, Shopify.Tests, Cryptography.Tests, Voice.Tests | 78 | manual | 4 |
+| 2 | AA0003 | Search, Repository.Mongo, Serialization, Search.Tests | 72 | `dotnet format analyzers --diagnostics AA0003` | 4 |
+| 3 | AA0002 | Compliance.Tests, Cryptography.Tests, Shopify.Tests, Concepts.Anthropic.Tests, Concepts.Gemini.Tests, Voice, Voice.Tests, Concepts.OpenAI.Tests, APIMiddlewares, Repository.Mongo.Tests, Compliance | 61 | `dotnet format analyzers --diagnostics AA0002` | 4 |
+| 4 | AA0004 | packages: Objects, Serialization, Repository.Mongo, Optimization, APIMiddlewares, Compliance, Logging, Search, Shopify | 52 | manual | 3 |
+| 5 | AA0005 | SEO, SEO.Cli, APIMiddlewares, Concepts, Logging, Voice, Cryptography, Shopify and their tests | 36 | manual | 2 |
 
 The maintainers filed the rows as issues: row 1 [#932](https://github.com/AnointedAutomation/AnointedAutomation/issues/932),
 row 2 [#931](https://github.com/AnointedAutomation/AnointedAutomation/issues/931),
@@ -117,10 +117,17 @@ line.
 
 ```bash
 cd dotnet
-dotnet build AnointedAutomation.sln -c Release -t:Rebuild > /tmp/analyzers.log 2>&1
-grep -oE "warning AA000[1-6]" /tmp/analyzers.log | sort | uniq -c
-grep -oE "warning AA000[1-6]:.*" /tmp/analyzers.log \
-  | sed -E 's/warning (AA000[1-6]).*\[([^]]+)\]$/\1 \2/' | sort | uniq -c
+dotnet build AnointedAutomation.sln -c Release -t:Rebuild -clp:NoSummary > /tmp/analyzers.log 2>&1
+# Each warning is printed inline and again in its project's summary: de-duplicate the whole line,
+# file and line included, before counting, or every hit counts twice.
+grep -E "warning AA000[1-6]:" /tmp/analyzers.log | sort -u > /tmp/analyzers-warnings.log
+grep -oE "warning AA000[1-6]" /tmp/analyzers-warnings.log | sort | uniq -c
+sed -E 's/.*warning (AA000[1-6]).*\[([^]]+)\]$/\1 \2/' /tmp/analyzers-warnings.log | sort | uniq -c
 ```
 
 `-t:Rebuild` matters: an up-to-date project does not recompile, so an incremental build reports fewer hits.
+`-clp:NoSummary` turns off the end-of-build summary, though `dotnet build` applies its own console logger
+parameters over it (still true on SDK 10.0.405), so
+`dotnet msbuild AnointedAutomation.sln -t:Rebuild -p:Configuration=Release -clp:NoSummary` is the run where each
+warning appears exactly once. Either way the `sort -u` above is what makes the totals right: the raw log holds
+598 lines for the 299 warnings counted here.
