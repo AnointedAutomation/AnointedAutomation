@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <PackageTags>seo;llms-txt;sitemap;robots;json-ld;indexnow;content-signals;agents;acp;webbotauth</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.SEO</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

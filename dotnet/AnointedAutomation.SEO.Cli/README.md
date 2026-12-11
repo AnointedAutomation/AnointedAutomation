@@ -36,7 +36,14 @@ anointed-seo <url> [options]
   --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
   --max-urls <n>       Check at most n sitemap URLs for status, redirects and loops. 0 skips
                        the check. URL audits only. Default 50.
-  --concurrency <n>    Link integrity requests in flight at once (1-16). URL audits only. Default 4.
+  --concurrency <n>    Link integrity and page requests in flight at once (1-16).
+                       URL audits only. Default 4.
+  --pages              Audit the pages listed in the site's sitemap. URL audits only.
+  --page-url <url>     Audit this page (repeatable); switches to an explicit list.
+                       URL audits only.
+  --url-file <path>    Audit the URLs in a file, one per line; # comments and blank
+                       lines are ignored. URL audits only.
+  --max-pages <n>      Audit at most n pages (1-500). URL audits only. Default 25.
   --no-links           Skip the sitemap URL and canonical link check. URL audits only.
   --no-markdown        Skip the Markdown content negotiation check. URL audits only.
   --allow-private-hosts  Allow loopback and private network targets. URL audits only.
@@ -76,6 +83,21 @@ wastes crawl is visible in the report:
 ```text
 [Warning] audit.sitemap-url.redirect: The sitemap URL https://www.example.com/services answered 301 with a redirect to https://www.example.com/services/. (https://www.example.com/services)
 [Error] audit.redirect-canonical-loop: The sitemap URL https://www.example.com/services redirects to https://www.example.com/services/, whose canonical points back to https://www.example.com/services. (https://www.example.com/services)
+```
+
+### Multi-page audit
+
+`--pages` audits the sitemap's pages; `--page-url` (repeatable) or `--url-file` audits an explicit list. Giving
+`--pages` together with `--page-url` or `--url-file` is a usage error (exit 2). Each page runs the full meta, head,
+canonical and JSON-LD checks, the site-wide files are checked once, and the JSON report has `pages`, each with `url`,
+`finalUrl`, `statusCode`, `redirectCount`, `score` and `findings`, plus a `summary`. `--fail-under` also applies to
+`summary.pageScoreMin`, so one weak page fails the run. The page findings carry `audit.page.foreign-host` (Warning),
+`audit.page.redirected` (Info) and `audit.pages.capped` (Info); a non-200 page is `audit.page.unreachable` (Error).
+
+```bash
+anointed-seo https://example.com --pages --max-pages 25 --json
+anointed-seo https://example.com --page-url https://example.com/pricing --page-url https://example.com/docs
+anointed-seo https://example.com --url-file pages.txt --fail-under 80
 ```
 
 Exit codes: `0` the audit passed (no errors and the score met `--fail-under`), `1` the audit failed, `2` the arguments

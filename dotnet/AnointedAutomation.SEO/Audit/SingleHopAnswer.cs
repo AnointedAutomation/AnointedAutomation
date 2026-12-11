@@ -9,12 +9,14 @@ namespace AnointedAutomation.SEO.Audit
     /// </summary>
     internal sealed class SingleHopAnswer
     {
-        private SingleHopAnswer(int? statusCode, string? location, string? contentType, string? body, string? failure, string? blockedReason)
+        private SingleHopAnswer(int? statusCode, string? location, string? contentType, string? body, string? vary, string? xRobotsTag, string? failure, string? blockedReason)
         {
             StatusCode = statusCode;
             Location = location;
             ContentType = contentType;
             Body = body;
+            Vary = vary;
+            XRobotsTag = xRobotsTag;
             Failure = failure;
             BlockedReason = blockedReason;
         }
@@ -31,6 +33,12 @@ namespace AnointedAutomation.SEO.Audit
         /// <summary>The body, read only up to the byte cap and only for a <c>200</c> answer; null otherwise.</summary>
         internal string? Body { get; }
 
+        /// <summary>The <c>Vary</c> header, when there was one.</summary>
+        internal string? Vary { get; }
+
+        /// <summary>The <c>X-Robots-Tag</c> header, when there was one.</summary>
+        internal string? XRobotsTag { get; }
+
         /// <summary>Why the request failed (transport, timeout or read), or null when it was answered.</summary>
         internal string? Failure { get; }
 
@@ -42,10 +50,12 @@ namespace AnointedAutomation.SEO.Audit
         /// <param name="location">The absolute redirect target, when the answer is a redirect.</param>
         /// <param name="contentType">The response content type, when there is one.</param>
         /// <param name="body">The capped body, when the answer is a 200.</param>
+        /// <param name="vary">The <c>Vary</c> header, when there was one.</param>
+        /// <param name="xRobotsTag">The <c>X-Robots-Tag</c> header, when there was one.</param>
         /// <returns>The answer.</returns>
-        internal static SingleHopAnswer Answered(int statusCode, string? location, string? contentType, string? body)
+        internal static SingleHopAnswer Answered(int statusCode, string? location, string? contentType, string? body, string? vary, string? xRobotsTag)
         {
-            return new SingleHopAnswer(statusCode, location, contentType, body, null, null);
+            return new SingleHopAnswer(statusCode, location, contentType, body, vary, xRobotsTag, null, null);
         }
 
         /// <summary>Creates an answer for a request that failed.</summary>
@@ -53,7 +63,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <returns>The answer.</returns>
         internal static SingleHopAnswer Failed(string failure)
         {
-            return new SingleHopAnswer(null, null, null, null, failure, null);
+            return new SingleHopAnswer(null, null, null, null, null, null, failure, null);
         }
 
         /// <summary>Creates an answer for a target the host guard refused, so it was never requested.</summary>
@@ -61,7 +71,7 @@ namespace AnointedAutomation.SEO.Audit
         /// <returns>The answer.</returns>
         internal static SingleHopAnswer Blocked(string reason)
         {
-            return new SingleHopAnswer(null, null, null, null, null, reason);
+            return new SingleHopAnswer(null, null, null, null, null, null, null, reason);
         }
     }
 

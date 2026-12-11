@@ -213,6 +213,36 @@ const result = await auditSite("https://example.com", {
 });
 ```
 
+### Multi-page audit
+
+`auditPages` (#820) audits the sitemap's pages, or an explicit list, with the same meta, head and canonical checks. The
+site-wide files are checked once, pages are fetched under the host guard and the byte caps (`pages.concurrency` bounds
+the requests), and the result carries one entry per page plus a summary:
+
+```js
+import { auditPages } from "@anointedautomation/anointed-seo";
+
+const site = await auditPages("https://example.com", {
+  pages: {
+    source: "sitemap", // or "list" with urls
+    maxPages: 25,      // 1 to 500, an error outside that range
+    concurrency: 4,    // 1 to 16
+  },
+});
+
+console.log(site.toText());
+const json = site.toJson(); // url, score, findings, pages, summary
+```
+
+In list mode every URL must be on the same host as the site; another host is not fetched and yields
+`audit.page.foreign-host` (Warning). A non-200 page yields `audit.page.unreachable` (Error), a redirect that ends
+elsewhere yields `audit.page.redirected` (Info) with `finalUrl`, and a run over the cap adds `audit.pages.capped`
+(Info). Duplicate titles and descriptions appear once in `summary.crossPageFindings`. The summary also carries
+`pagesAudited`, `pagesSkippedByCap`, `pagesFailed`, `findingsBySeverity` (the page findings only), `topFindingCodes`
+(at most 10), `worstPages` (at most 5), `pageScoreAverage` (rounded to 1 decimal) and `pageScoreMin` (both null when
+no page was audited). The CLI flags are `--pages`, `--page-url <url>`, `--url-file <path>` and `--max-pages <n>`;
+`--pages` together with `--page-url` or `--url-file` is a usage error (exit 2).
+
 Both print the scored report as readable text or JSON. Exit codes:
 `0` passed, `1` failed, `2` invalid arguments. `--no-markdown` skips the negotiation request, `--quiet` leaves the exit
 code to carry the answer and `--timeout <seconds>` bounds each request (default 30); `--no-markdown`, `--timeout`, `--max-urls <n>`, `--concurrency <n>` and `--no-links`

@@ -30,6 +30,14 @@ namespace AnointedAutomation.SEO.Cli
 
         internal int Concurrency { get; set; } = 4;
 
+        internal bool Pages { get; set; }
+
+        internal List<string> PageUrls { get; } = new List<string>();
+
+        internal string? UrlFile { get; set; }
+
+        internal int MaxPages { get; set; } = 25;
+
         internal bool AllowPrivateHosts { get; set; }
 
         internal int? FailUnder { get; set; }
@@ -70,7 +78,14 @@ namespace AnointedAutomation.SEO.Cli
               --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
               --max-urls <n>       Check at most n sitemap URLs for status, redirects and loops. 0 skips
                                    the check. URL audits only. Default 50.
-              --concurrency <n>    Link integrity requests in flight at once (1-16). URL audits only. Default 4.
+              --pages              Audit the pages listed in the site's sitemap. URL audits only.
+              --page-url <url>     Audit this page (repeatable); switches to an explicit list.
+                                   URL audits only.
+              --url-file <path>    Audit the URLs in a file, one per line; # comments and blank
+                                   lines are ignored. URL audits only.
+              --max-pages <n>      Audit at most n pages (1-500). URL audits only. Default 25.
+              --concurrency <n>    Link integrity and page requests in flight at once (1-16).
+                                   URL audits only. Default 4.
               --no-links           Skip the sitemap URL and canonical link check. URL audits only.
               --no-markdown        Skip the Markdown content negotiation check. URL audits only.
               --allow-private-hosts  Allow loopback and private network targets. URL audits only.
@@ -148,8 +163,14 @@ namespace AnointedAutomation.SEO.Cli
                 return UsageError;
             }
 
+            bool pageMode = options.Pages || options.PageUrls.Count > 0 || options.UrlFile != null;
             if (Directory.Exists(options.Target))
             {
+                if (pageMode)
+                {
+                    error.WriteLine("Page flags apply only to URL audits.");
+                    return UsageError;
+                }
                 try
                 {
                     RepositoryAuditResult repository = RepositoryAudit.Check(options.Target);
@@ -193,24 +214,58 @@ namespace AnointedAutomation.SEO.Cli
                 return UsageError;
             }
 
+            List<string> pageUrls = new List<string>(options.PageUrls);
             using (CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
             {
                 timeout.CancelAfter(options.Timeout);
                 try
                 {
-                    SeoAuditResult result = await SeoAudit.CheckAsync(
-                        options.Target,
-                        new SeoAuditOptions
+                    if (options.UrlFile != null)
+                    {
+                        ReadUrlFile(options.UrlFile, pageUrls);
+                    }
+                    SeoAuditOptions auditOptions = new SeoAuditOptions
+                    {
+                        CheckMarkdown = options.CheckMarkdown,
+                        CheckLinks = options.CheckLinks,
+                        MaxUrls = options.MaxUrls,
+                        Concurrency = options.Concurrency,
+                        AllowPrivateHosts = options.AllowPrivateHosts,
+                        Handler = handler,
+                        ResolveHost = resolveHost,
+                    };
+                    if (pageMode)
+                    {
+                        PageAuditOptions pageOptions = new PageAuditOptions
                         {
-                            CheckMarkdown = options.CheckMarkdown,
-                            CheckLinks = options.CheckLinks,
-                            MaxUrls = options.MaxUrls,
+                            Source = options.Pages ? PageSource.Sitemap : PageSource.List,
+                            Urls = options.Pages ? null : pageUrls,
+                            MaxPages = options.MaxPages,
                             Concurrency = options.Concurrency,
-                            AllowPrivateHosts = options.AllowPrivateHosts,
-                            Handler = handler,
-                            ResolveHost = resolveHost,
-                        },
-                        timeout.Token).ConfigureAwait(false);
+                        };
+                        SitePageAuditResult pageResult = await SeoAudit.CheckPagesAsync(
+                            options.Target, auditOptions, pageOptions, timeout.Token).ConfigureAwait(false);
+
+                        bool pagePassed = !HasErrors(pageResult)
+                            && (options.FailUnder == null
+                                || (pageResult.Score >= options.FailUnder.Value
+                                    && (pageResult.Summary.PageScoreMin == null
+                                        || pageResult.Summary.PageScoreMin.Value >= options.FailUnder.Value)));
+                        if (!options.Quiet)
+                        {
+                            if (options.Json)
+                            {
+                                output.WriteLine(pageResult.ToJson());
+                            }
+                            else
+                            {
+                                output.Write(pageResult.ToText());
+                            }
+                        }
+                        return pagePassed ? Passed : Failed;
+                    }
+
+                    SeoAuditResult result = await SeoAudit.CheckAsync(options.Target, auditOptions, timeout.Token).ConfigureAwait(false);
 
                     bool passed = result.Report.Passed
                         && (options.FailUnder == null || result.Report.Score >= options.FailUnder.Value);
@@ -286,6 +341,18 @@ namespace AnointedAutomation.SEO.Cli
                     case "--max-urls":
                         options.MaxUrls = ParseMaxUrls(Next(args, ref i, argument));
                         break;
+                    case "--pages":
+                        options.Pages = true;
+                        break;
+                    case "--page-url":
+                        options.PageUrls.Add(ParsePageUrl(Next(args, ref i, argument)));
+                        break;
+                    case "--url-file":
+                        options.UrlFile = ParseUrlFile(Next(args, ref i, argument));
+                        break;
+                    case "--max-pages":
+                        options.MaxPages = ParseMaxPages(Next(args, ref i, argument));
+                        break;
                     case "--concurrency":
                         options.Concurrency = ParseConcurrency(Next(args, ref i, argument));
                         break;
@@ -302,7 +369,42 @@ namespace AnointedAutomation.SEO.Cli
                         break;
                 }
             }
+            if (options.Pages && (options.PageUrls.Count > 0 || options.UrlFile != null))
+            {
+                throw new ArgumentException("--pages cannot be combined with --page-url or --url-file.");
+            }
             return options;
+        }
+
+        private static string ParsePageUrl(string value)
+        {
+            if (!Uri.TryCreate(value, UriKind.Absolute, out Uri? parsed)
+                || (!string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                    && !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)))
+            {
+                throw new ArgumentException("--page-url needs an absolute http or https URL.");
+            }
+            return value;
+        }
+
+        private static string ParseUrlFile(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new ArgumentException("--url-file needs a path.");
+            }
+            return value;
+        }
+
+        private static int ParseMaxPages(string value)
+        {
+            if (!int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int maxPages)
+                || maxPages < 1
+                || maxPages > 500)
+            {
+                throw new ArgumentException("--max-pages needs a whole number from 1 to 500.");
+            }
+            return maxPages;
         }
 
         private static string Next(string[] args, ref int index, string option)
@@ -353,6 +455,53 @@ namespace AnointedAutomation.SEO.Cli
                 throw new ArgumentException("--timeout needs a number of seconds from 0 to 600.");
             }
             return TimeSpan.FromSeconds(seconds);
+        }
+
+        private static void ReadUrlFile(string path, List<string> urls)
+        {
+            try
+            {
+                foreach (string line in File.ReadLines(path))
+                {
+                    string trimmed = line.Trim();
+                    if (trimmed.Length == 0 || trimmed.StartsWith("#", StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+                    urls.Add(trimmed);
+                }
+            }
+            catch (IOException exception)
+            {
+                throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
+            }
+            catch (UnauthorizedAccessException exception)
+            {
+                throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
+            }
+        }
+
+        private static bool HasErrors(SitePageAuditResult result)
+        {
+            for (int i = 0; i < result.Findings.Count; i++)
+            {
+                if (result.Findings[i].Severity == SeoSeverity.Error)
+                {
+                    return true;
+                }
+            }
+            for (int i = 0; i < result.Pages.Count; i++)
+            {
+                PageAuditEntry page = result.Pages[i];
+                for (int j = 0; j < page.Findings.Count; j++)
+                {
+                    if (page.Findings[j].Severity == SeoSeverity.Error)
+                    {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
 
         private static string Version()

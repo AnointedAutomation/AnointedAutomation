@@ -1,7 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-import { statSync } from "node:fs";
-import { auditSite } from "./audit.js";
+import { readFileSync, statSync } from "node:fs";
+import { auditPages, auditSite } from "./audit.js";
 import { createGuardedFetch, resolveWithDns, withUserAgent } from "./host-guard.js";
 import { auditRepository } from "./repository.js";
 import { PACKAGE_VERSION } from "./version.js";
@@ -30,7 +30,14 @@ Options:
   --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
   --max-urls <n>       Check at most n sitemap URLs for status, redirects and loops. 0 skips
                        the check. URL audits only. Default 50.
-  --concurrency <n>    Link integrity requests in flight at once (1-16). URL audits only. Default 4.
+  --pages              Audit the pages listed in the site's sitemap. URL audits only.
+  --page-url <url>     Audit this page (repeatable); switches to an explicit list.
+                       URL audits only.
+  --url-file <path>    Audit the URLs in a file, one per line; # comments and blank
+                       lines are ignored. URL audits only.
+  --max-pages <n>      Audit at most n pages (1-500). URL audits only. Default 25.
+  --concurrency <n>    Link integrity and page requests in flight at once (1-16).
+                       URL audits only. Default 4.
   --no-links           Skip the sitemap URL and canonical link check. URL audits only.
   --no-markdown        Skip the Markdown content negotiation check. URL audits only.
   --allow-private-hosts  Allow loopback and private network targets. URL audits only.
@@ -62,6 +69,10 @@ export function parseCliArgs(argv) {
     checkLinks: true,
     maxUrls: 50,
     concurrency: 4,
+    pages: false,
+    pageUrls: [],
+    urlFile: null,
+    maxPages: 25,
     allowPrivateHosts: false,
     userAgent: null,
     failUnder: null,
@@ -90,6 +101,17 @@ export function parseCliArgs(argv) {
     } else if (argument === "--max-urls") {
       options.maxUrls = parseMaxUrls(nextValue(args, i, argument));
       i += 1;
+    } else if (argument === "--pages") {
+      options.pages = true;
+    } else if (argument === "--page-url") {
+      options.pageUrls.push(parsePageUrl(nextValue(args, i, argument)));
+      i += 1;
+    } else if (argument === "--url-file") {
+      options.urlFile = parseUrlFile(nextValue(args, i, argument));
+      i += 1;
+    } else if (argument === "--max-pages") {
+      options.maxPages = parseMaxPages(nextValue(args, i, argument));
+      i += 1;
     } else if (argument === "--concurrency") {
       options.concurrency = parseConcurrency(nextValue(args, i, argument));
       i += 1;
@@ -111,6 +133,9 @@ export function parseCliArgs(argv) {
     } else {
       options.target = argument;
     }
+  }
+  if (options.pages && (options.pageUrls.length > 0 || options.urlFile !== null)) {
+    throw new TypeError("--pages cannot be combined with --page-url or --url-file.");
   }
   return options;
 }
@@ -147,11 +172,17 @@ export async function runSeoCli(argv, io = {}) {
     return CLI_EXIT.Usage;
   }
 
+  const pageMode = options.pages || options.pageUrls.length > 0 || options.urlFile !== null;
+
   let isDirectory = false;
   try {
     isDirectory = statSync(options.target).isDirectory();
   } catch {
     isDirectory = false;
+  }
+  if (isDirectory && pageMode) {
+    stderr.write("Page flags apply only to URL audits.\n");
+    return CLI_EXIT.Usage;
   }
 
   let result;
@@ -181,16 +212,51 @@ export async function runSeoCli(argv, io = {}) {
       ? (url, init = {}) => fetchImpl(url, { ...init, headers: withUserAgent(init.headers, options.userAgent) })
       : fetchImpl;
     const timedFetch = (url, init = {}) => agentFetch(url, { ...init, signal: AbortSignal.timeout(options.timeoutMs) });
+    const pageUrls = [...options.pageUrls];
+    if (options.urlFile !== null) {
+      let text;
+      try {
+        text = readFileSync(options.urlFile, "utf8");
+      } catch (error) {
+        stderr.write(`${error.message}\n`);
+        return CLI_EXIT.Usage;
+      }
+      for (const line of text.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (trimmed === "" || trimmed.startsWith("#")) {
+          continue;
+        }
+        pageUrls.push(trimmed);
+      }
+    }
     try {
-      result = await auditSite(options.target, {
-        fetch: timedFetch,
-        checkMarkdown: options.checkMarkdown,
-        checkLinks: options.checkLinks,
-        maxUrls: options.maxUrls,
-        concurrency: options.concurrency,
-        allowPrivateHosts: options.allowPrivateHosts,
-        resolveHost,
-      });
+      if (pageMode) {
+        result = await auditPages(options.target, {
+          fetch: timedFetch,
+          checkMarkdown: options.checkMarkdown,
+          checkLinks: options.checkLinks,
+          maxUrls: options.maxUrls,
+          concurrency: options.concurrency,
+          allowPrivateHosts: options.allowPrivateHosts,
+          resolveHost,
+          pages: {
+            source: options.pages ? "sitemap" : "list",
+            urls: options.pages ? undefined : pageUrls,
+            maxPages: options.maxPages,
+            concurrency: options.concurrency,
+          },
+        });
+      } else {
+        result = await auditSite(options.target, {
+          fetch: timedFetch,
+          checkMarkdown: options.checkMarkdown,
+          checkLinks: options.checkLinks,
+          maxUrls: options.maxUrls,
+          concurrency: options.concurrency,
+          allowPrivateHosts: options.allowPrivateHosts,
+          resolveHost,
+        });
+      }
     } catch (error) {
       if (error instanceof TypeError) {
         stderr.write(`${error.message}\n`);
@@ -201,7 +267,17 @@ export async function runSeoCli(argv, io = {}) {
     }
   }
 
-  const passed = result.report.passed && (options.failUnder === null || result.report.score >= options.failUnder);
+  let passed;
+  if (pageMode) {
+    const hasErrors = result.findings.some((finding) => finding.severity === "error")
+      || result.pages.some((page) => page.findings.some((finding) => finding.severity === "error"));
+    passed = !hasErrors
+      && (options.failUnder === null
+        || (result.score >= options.failUnder
+          && (result.summary.pageScoreMin === null || result.summary.pageScoreMin >= options.failUnder)));
+  } else {
+    passed = result.report.passed && (options.failUnder === null || result.report.score >= options.failUnder);
+  }
   if (!options.quiet) {
     stdout.write(options.json ? `${result.toJson()}\n` : result.toText());
   }
@@ -251,6 +327,36 @@ function parseMaxUrls(value) {
     throw new TypeError("--max-urls needs a whole number that is 0 or more.");
   }
   return Number.parseInt(value, 10);
+}
+
+function parsePageUrl(value) {
+  if (!/^https?:\/\//i.test(value)) {
+    throw new TypeError("--page-url needs an absolute http or https URL.");
+  }
+  try {
+    new URL(value);
+  } catch {
+    throw new TypeError("--page-url needs an absolute http or https URL.");
+  }
+  return value;
+}
+
+function parseUrlFile(value) {
+  if (String(value).trim() === "") {
+    throw new TypeError("--url-file needs a path.");
+  }
+  return value;
+}
+
+function parseMaxPages(value) {
+  if (!/^\d+$/.test(value)) {
+    throw new TypeError("--max-pages needs a whole number from 1 to 500.");
+  }
+  const maxPages = Number.parseInt(value, 10);
+  if (maxPages < 1 || maxPages > 500) {
+    throw new TypeError("--max-pages needs a whole number from 1 to 500.");
+  }
+  return maxPages;
 }
 
 function parseConcurrency(value) {

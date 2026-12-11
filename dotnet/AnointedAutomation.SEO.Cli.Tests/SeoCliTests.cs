@@ -412,6 +412,138 @@ namespace AnointedAutomation.SEO.Cli.Tests
             Assert.Contains("--concurrency needs a whole number from 1 to 16.", error.ToString());
         }
 
+        private const string PageDescription =
+            "A description that is long enough to be complete: pricing, documentation and the API reference for Example.";
+
+        /// <summary>Proves --pages audits the sitemap pages and prints the multi-page JSON model.</summary>
+        [Fact]
+        public async Task PagesFlag()
+        {
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await RunAsync(new[] { "https://example.com/", "--pages", "--json" }, output, error, Client(PageSite));
+
+            Assert.Equal(SeoCli.Passed, exit);
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(output.ToString());
+            Assert.Equal(2, document.RootElement.GetProperty("pages").GetArrayLength());
+            Assert.Equal(2, document.RootElement.GetProperty("summary").GetProperty("pagesAudited").GetInt32());
+        }
+
+        /// <summary>Proves repeated --page-url flags switch to list mode and audit each page.</summary>
+        [Fact]
+        public async Task PageUrlRepeated()
+        {
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await RunAsync(
+                new[] { "https://example.com/", "--page-url", "https://example.com/one", "--page-url", "https://example.com/two", "--json" },
+                output,
+                error,
+                Client(PageSite));
+
+            Assert.Equal(SeoCli.Passed, exit);
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(output.ToString());
+            Assert.Equal(2, document.RootElement.GetProperty("pages").GetArrayLength());
+        }
+
+        /// <summary>Proves --url-file reads one URL per line and ignores comments and blank lines.</summary>
+        [Fact]
+        public async Task UrlFileWithComments()
+        {
+            string file = Path.Combine(Path.GetTempPath(), "anointed-seo-pages-" + Guid.NewGuid().ToString("N") + ".txt");
+            await File.WriteAllTextAsync(file, "# the pages\n\nhttps://example.com/one\nhttps://example.com/two\n");
+            try
+            {
+                (StringWriter output, StringWriter error) = Writers();
+                int exit = await RunAsync(new[] { "https://example.com/", "--url-file", file, "--json" }, output, error, Client(PageSite));
+
+                Assert.Equal(SeoCli.Passed, exit);
+                using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(output.ToString());
+                Assert.Equal(2, document.RootElement.GetProperty("pages").GetArrayLength());
+            }
+            finally
+            {
+                File.Delete(file);
+            }
+        }
+
+        /// <summary>Proves --pages combined with --page-url is a usage error with exit code 2.</summary>
+        [Fact]
+        public async Task PagesWithPageUrl_ExitCode2()
+        {
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await RunAsync(
+                new[] { "https://example.com/", "--pages", "--page-url", "https://example.com/one" },
+                output,
+                error,
+                Client(PageSite));
+
+            Assert.Equal(SeoCli.UsageError, exit);
+            Assert.Contains("--pages cannot be combined with --page-url or --url-file.", error.ToString());
+        }
+
+        /// <summary>Proves --fail-under also applies to pageScoreMin, so one weak page fails the run.</summary>
+        [Fact]
+        public async Task FailUnderUsesPageScoreMin()
+        {
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await RunAsync(new[] { "https://example.com/", "--pages", "--fail-under", "100" }, output, error, Client(PageSite));
+
+            Assert.Equal(SeoCli.Failed, exit);
+
+            (StringWriter secondOutput, StringWriter secondError) = Writers();
+            int allowed = await RunAsync(new[] { "https://example.com/", "--pages", "--fail-under", "90" }, secondOutput, secondError, Client(PageSite));
+
+            Assert.Equal(SeoCli.Passed, allowed);
+        }
+
+        /// <summary>Proves the multi-page JSON has the model's top-level fields.</summary>
+        [Fact]
+        public async Task JsonShape()
+        {
+            (StringWriter output, StringWriter error) = Writers();
+            int exit = await RunAsync(new[] { "https://example.com/", "--pages", "--json" }, output, error, Client(PageSite));
+
+            Assert.Equal(SeoCli.Passed, exit);
+            using System.Text.Json.JsonDocument document = System.Text.Json.JsonDocument.Parse(output.ToString());
+            System.Text.Json.JsonElement root = document.RootElement;
+            Assert.True(root.TryGetProperty("url", out _));
+            Assert.True(root.TryGetProperty("score", out _));
+            Assert.True(root.TryGetProperty("findings", out _));
+            Assert.True(root.TryGetProperty("pages", out _));
+            Assert.True(root.TryGetProperty("summary", out _));
+        }
+
+        private static HttpResponseMessage PageSite(HttpRequestMessage request)
+        {
+            string path = request.RequestUri == null ? string.Empty : request.RequestUri.AbsolutePath;
+            if (string.Equals(path, "/sitemap.xml", StringComparison.Ordinal))
+            {
+                return Answer(
+                    "<?xml version=\"1.0\"?><urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">"
+                        + "<url><loc>https://example.com/one</loc></url><url><loc>https://example.com/two</loc></url></urlset>",
+                    "application/xml");
+            }
+            if (string.Equals(path, "/one", StringComparison.Ordinal))
+            {
+                return Answer(AuditPage("A complete page title for the first page", "https://example.com/one"), "text/html");
+            }
+            if (string.Equals(path, "/two", StringComparison.Ordinal))
+            {
+                return Answer(AuditPage(new string('a', 62), "https://example.com/two"), "text/html");
+            }
+            return CompleteSite(request);
+        }
+
+        private static string AuditPage(string title, string canonical)
+        {
+            return "<html lang=\"en\"><head><title>" + title + "</title>"
+                + "<meta name=\"description\" content=\"" + PageDescription + "\">"
+                + "<link rel=\"canonical\" href=\"" + canonical + "\">"
+                + "<meta name=\"robots\" content=\"index,follow\">"
+                + "<meta property=\"og:title\" content=\"Example\"><meta property=\"og:description\" content=\"Pricing and docs.\">"
+                + "<meta property=\"og:image\" content=\"https://example.com/og.png\"><meta name=\"twitter:card\" content=\"summary\">"
+                + "</head><body><script type=\"application/ld+json\">{\"@context\":\"https://schema.org\",\"@type\":\"WebPage\"}</script></body></html>";
+        }
+
         /// <summary>A complete site whose sitemap names one extra page, so the link check is observable.</summary>
         private static HttpMessageHandler LinkedSite(Action onChecked)
         {

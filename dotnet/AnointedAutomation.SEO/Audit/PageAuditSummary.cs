@@ -1,0 +1,138 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+
+namespace AnointedAutomation.SEO.Audit
+{
+    /// <summary>
+    /// What one multi-page run adds up to: the page counts, the severity totals of the page findings, the most common
+    /// page finding codes, the weakest pages and the findings that concern several pages at once.
+    /// </summary>
+    public sealed class PageAuditSummary
+    {
+        /// <summary>Creates a summary.</summary>
+        /// <param name="pagesAudited">How many pages were audited.</param>
+        /// <param name="pagesSkippedByCap">How many page URLs the page cap left out.</param>
+        /// <param name="pagesFailed">How many pages did not end with a 200 answer.</param>
+        /// <param name="errorCount">How many page findings are errors.</param>
+        /// <param name="warningCount">How many page findings are warnings.</param>
+        /// <param name="infoCount">How many page findings are info.</param>
+        /// <param name="topFindingCodes">The most common page finding codes, at most 10.</param>
+        /// <param name="worstPages">The pages with the lowest scores, at most 5.</param>
+        /// <param name="pageScoreAverage">The average page score rounded to 1 decimal, or null with no pages.</param>
+        /// <param name="pageScoreMin">The lowest page score, or null with no pages.</param>
+        /// <param name="crossPageFindings">The findings that concern several pages at once.</param>
+        /// <exception cref="ArgumentNullException">
+        /// <paramref name="topFindingCodes"/>, <paramref name="worstPages"/> or <paramref name="crossPageFindings"/> is null.
+        /// </exception>
+        public PageAuditSummary(
+            int pagesAudited,
+            int pagesSkippedByCap,
+            int pagesFailed,
+            int errorCount,
+            int warningCount,
+            int infoCount,
+            IReadOnlyList<PageFindingCount> topFindingCodes,
+            IReadOnlyList<PageScore> worstPages,
+            double? pageScoreAverage,
+            int? pageScoreMin,
+            IReadOnlyList<SeoFinding> crossPageFindings)
+        {
+            if (topFindingCodes == null)
+            {
+                throw new ArgumentNullException(nameof(topFindingCodes));
+            }
+            if (worstPages == null)
+            {
+                throw new ArgumentNullException(nameof(worstPages));
+            }
+            if (crossPageFindings == null)
+            {
+                throw new ArgumentNullException(nameof(crossPageFindings));
+            }
+            PagesAudited = pagesAudited;
+            PagesSkippedByCap = pagesSkippedByCap;
+            PagesFailed = pagesFailed;
+            ErrorCount = errorCount;
+            WarningCount = warningCount;
+            InfoCount = infoCount;
+            TopFindingCodes = topFindingCodes;
+            WorstPages = worstPages;
+            PageScoreAverage = pageScoreAverage;
+            PageScoreMin = pageScoreMin;
+            CrossPageFindings = crossPageFindings;
+        }
+
+        /// <summary>How many pages were audited.</summary>
+        public int PagesAudited { get; }
+
+        /// <summary>How many page URLs the page cap left out.</summary>
+        public int PagesSkippedByCap { get; }
+
+        /// <summary>How many pages did not end with a 200 answer.</summary>
+        public int PagesFailed { get; }
+
+        /// <summary>How many page findings are errors.</summary>
+        public int ErrorCount { get; }
+
+        /// <summary>How many page findings are warnings.</summary>
+        public int WarningCount { get; }
+
+        /// <summary>How many page findings are info.</summary>
+        public int InfoCount { get; }
+
+        /// <summary>The most common page finding codes, at most 10, by count descending then code ordinal.</summary>
+        public IReadOnlyList<PageFindingCount> TopFindingCodes { get; }
+
+        /// <summary>The pages with the lowest scores, at most 5, by score ascending then URL ordinal.</summary>
+        public IReadOnlyList<PageScore> WorstPages { get; }
+
+        /// <summary>The average page score rounded to 1 decimal, or null when no page was audited.</summary>
+        public double? PageScoreAverage { get; }
+
+        /// <summary>The lowest page score, or null when no page was audited.</summary>
+        public int? PageScoreMin { get; }
+
+        /// <summary>The duplicate and hreflang findings that concern several pages at once.</summary>
+        public IReadOnlyList<SeoFinding> CrossPageFindings { get; }
+    }
+
+    /// <summary>One page finding code and how often it appeared.</summary>
+    public sealed class PageFindingCount
+    {
+        /// <summary>Creates a count.</summary>
+        /// <param name="code">The finding code.</param>
+        /// <param name="count">How many page findings carry it.</param>
+        public PageFindingCount(string code, int count)
+        {
+            Code = code;
+            Count = count;
+        }
+
+        /// <summary>The finding code.</summary>
+        public string Code { get; }
+
+        /// <summary>How many page findings carry it.</summary>
+        public int Count { get; }
+    }
+
+    /// <summary>One page and its score.</summary>
+    public sealed class PageScore
+    {
+        /// <summary>Creates a page score.</summary>
+        /// <param name="url">The page URL.</param>
+        /// <param name="score">The page score.</param>
+        public PageScore(string url, int score)
+        {
+            Url = url;
+            Score = score;
+        }
+
+        /// <summary>The page URL.</summary>
+        public string Url { get; }
+
+        /// <summary>The page score.</summary>
+        public int Score { get; }
+    }
+}
