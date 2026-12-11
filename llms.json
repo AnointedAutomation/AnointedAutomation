@@ -962,6 +962,7 @@
       "dependencies": {
         "nuget": [
           "Microsoft.AspNetCore.Authentication.OpenIdConnect",
+          "Microsoft.Bcl.Cryptography",
           "Microsoft.IdentityModel.Protocols.OpenIdConnect"
         ],
         "anointed": ["AnointedAutomation.Logging"]

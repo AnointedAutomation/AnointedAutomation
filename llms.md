@@ -556,7 +556,7 @@ long? id = customer.Id;
 ### AnointedAutomation.SSO 3.0.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
-- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
+- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
 - Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` / `AddAnointedSessionStatus` no longer call `AddLogging()`.
 - Breaking in 3.0.0: compiled with nullable reference types enabled; `AnointedLogout.Jti` is `required`; `AnointedLogout.Sub` and `Sid`, `AnointedLogoutValidationResult.Logout` and `Error`, `GetAnointedEmail`, `GetAnointedSessionId` and `AnointedSessionCheck.Reason` are nullable; config-bound options such as `AnointedAutomationOptions.ClientId` and `ClientSecret` and `AnointedSessionStatusOptions.ApiKey` are `string?` (`Validate()` still rejects a missing value). See the package CHANGELOG.md.
 

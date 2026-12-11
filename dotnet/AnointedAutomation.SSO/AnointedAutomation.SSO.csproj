@@ -27,6 +27,10 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.OpenIdConnect" Version="10.0.16" />
     <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
+    <!-- Microsoft.IdentityModel.Tokens floors Microsoft.Bcl.Cryptography at 10.0.2, and CVE-2026-128145
+         (GHSA-jhxf-6qff-p2jg) rates 10.0.0 to 10.0.15 high. This direct reference raises that floor to the patched
+         10.0.16 for the whole graph; NuGetAudit (NU1903) fails the restore without it. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>
