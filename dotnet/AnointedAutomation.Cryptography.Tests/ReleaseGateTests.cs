@@ -13,7 +13,8 @@ namespace AnointedAutomation.Cryptography.Tests
     /// Guards the release gate of the end to end encrypted chat: nothing from it may be published until
     /// <c>docs/CHAT_SECURITY.md</c> reads <c>Decision: approved for release</c>. The gate page is the single input, so
     /// flipping the decision and registering the package in the publish files has to happen in the same change, and a
-    /// publish file that names the package early fails the build instead of shipping unreviewed cryptography.
+    /// publish file that names the package early fails the cryptography test run in <c>build-and-test.yml</c> instead of
+    /// shipping unreviewed cryptography.
     /// </summary>
     public class ReleaseGateTests
     {

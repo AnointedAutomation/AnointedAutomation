@@ -630,7 +630,8 @@ Repeatable evidence. `.github/workflows/build-and-test.yml` now runs the cryptog
 `Decision: not approved`, the package must stay `<IsPackable>false</IsPackable>` and absent from all eight publish
 surfaces (`dotnet/publish-packages.sh`, `.github/workflows/nuget-publish.yml`,
 `.github/workflows/version-increment.yml`, `dotnet/PUBLISHING.md`, root `README.md`, `llms.txt`, `llms.md` and
-`llms.json`). Registering the package early fails the build, and flipping the decision without registering it fails the
-build too, so the rule "nothing is published until this issue is approved" is enforced by code rather than by memory.
+`llms.json`). Registering the package early fails the cryptography test run in `build-and-test.yml`, and flipping the
+decision without registering it fails that run too, so the rule "nothing is published until this issue is approved" is
+enforced by code rather than by memory.
 
 Result: not checked (approval waits for the outside audit in section 13 only)
