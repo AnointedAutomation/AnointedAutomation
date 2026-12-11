@@ -138,10 +138,15 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             SyntaxKind kind = negated ? SyntaxKind.NotEqualsExpression : SyntaxKind.EqualsExpression;
-            BinaryExpressionSyntax replacement = SyntaxFactory.BinaryExpression(
-                    kind,
-                    isPattern.Expression.WithoutTrivia(),
-                    constant.Expression.WithoutTrivia())
+            BinaryExpressionSyntax comparison = SyntaxFactory.BinaryExpression(
+                kind,
+                isPattern.Expression.WithoutTrivia(),
+                constant.Expression.WithoutTrivia());
+
+            // 'is' binds tighter than '==', so the pattern can sit where a comparison cannot: 'flag == value is null'
+            // is 'flag == (value is null)'. Parenthesize every replacement and let the simplifier drop the parentheses
+            // the new position does not need.
+            ExpressionSyntax replacement = SyntaxFactory.ParenthesizedExpression(comparison)
                 .WithTriviaFrom(isPattern)
                 .WithAdditionalAnnotations(Simplifier.Annotation, Formatter.Annotation);
 

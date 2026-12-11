@@ -174,6 +174,32 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves the fix parenthesizes the comparison where its new precedence needs it: the pattern in
+        /// <c>flag == value is null</c> is the right operand of <c>==</c>, so the rewrite keeps that grouping.
+        /// </summary>
+        [Fact]
+        public async Task BeforeEqualsChain_Parenthesizes()
+        {
+            string source = @"class C
+{
+    bool M(object value, bool flag)
+    {
+        return flag == value {|AA0003:is|} null;
+    }
+}";
+
+            string fixedSource = @"class C
+{
+    bool M(object value, bool flag)
+    {
+        return flag == (value == null);
+    }
+}";
+
+            await AnalyzerTest.VerifyCodeFixAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
+        }
+
+        /// <summary>
         /// Proves a string constant gets no fix: <c>==</c> on a string is a method call, and AA0002 governs it, so
         /// the developer picks the <c>string.Equals</c> comparison by hand.
         /// </summary>
@@ -285,7 +311,7 @@ class C
     }
 }";
 
-            await AnalyzerTest.VerifyCodeFixAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
+            await AnalyzerTest.VerifyFixAllAsync<IsPatternComparisonAnalyzer, CodeFix>(source, fixedSource);
         }
 
         private static async Task AssertNoFixOfferedAsync(string source)
