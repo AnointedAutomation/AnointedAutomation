@@ -20,7 +20,9 @@ namespace AnointedAutomation.Analyzers
     /// </remarks>
     public sealed class AnalyzerOptionsReader
     {
-        private const string Separator = ";";
+        // A semicolon starts a comment in an .editorconfig value, so a comma is the separator that survives there.
+        private static readonly char[] ListSeparators = { ';', ',' };
+
         private const string IsTestProjectKey = "build_property.IsTestProject";
 
         private readonly AnalyzerConfigOptionsProvider optionsProvider;
@@ -71,7 +73,9 @@ namespace AnointedAutomation.Analyzers
         }
 
         /// <summary>
-        /// Reads a list option: a <c>;</c> separated value with each entry trimmed and empty entries dropped.
+        /// Reads a list option: a <c>;</c> or <c>,</c> separated value with each entry trimmed and empty entries
+        /// dropped. A semicolon starts a comment in an <c>.editorconfig</c> value, so a comma is the separator that
+        /// carries more than one entry there.
         /// </summary>
         /// <param name="tree">The tree whose .editorconfig section applies.</param>
         /// <param name="key">The option key.</param>
@@ -84,7 +88,7 @@ namespace AnointedAutomation.Analyzers
             }
 
             ImmutableArray<string>.Builder values = ImmutableArray.CreateBuilder<string>();
-            foreach (string entry in configured.Split(new[] { Separator }, StringSplitOptions.None))
+            foreach (string entry in configured.Split(ListSeparators, StringSplitOptions.None))
             {
                 string trimmed = entry.Trim();
                 if (trimmed.Length > 0)

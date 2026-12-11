@@ -1,6 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Testing;
+using Microsoft.CodeAnalysis.Testing;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Tests
@@ -19,6 +22,42 @@ namespace AnointedAutomation.Analyzers.Tests
         public static LogMessage Error(string message, System.Exception exception) { return new LogMessage(); }
         public static LogMessage Critical(string message) { return new LogMessage(); }
         public static LogMessage Info(string message) { return new LogMessage(); }
+    }
+}
+
+";
+
+        private const string MicrosoftLoggingStub = @"namespace Microsoft.Extensions.Logging
+{
+    public enum LogLevel
+    {
+        Trace,
+        Debug,
+        Information,
+        Warning,
+        Error,
+        Critical,
+        None
+    }
+
+    public interface ILogger
+    {
+        void Log(LogLevel logLevel, string message);
+    }
+
+    public static class LoggerExtensions
+    {
+        public static void LogWarning(this ILogger logger, string message)
+        {
+        }
+
+        public static void LogError(this ILogger logger, System.Exception exception, string message)
+        {
+        }
+
+        public static void LogCritical(this ILogger logger, System.Exception exception, string message)
+        {
+        }
     }
 }
 
@@ -228,6 +267,29 @@ namespace AnointedAutomation.Analyzers.Tests
         catch (System.Exception ex)
         {
             AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a Critical log is compliant too, completing the Warning, Error and Critical set.
+        /// </summary>
+        [Fact]
+        public async Task CriticalLog_NoDiagnostic()
+        {
+            string source = Stub + @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            AnointedAutomation.Optimization.Logging.LogMessage.Critical(ex.Message);
         }
     }
 }";
@@ -784,6 +846,308 @@ class C
 }";
 
             await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves wrapping that keeps only the message reports: a new exception built from <c>ex.Message</c> has lost
+        /// the cause, so it is not a rethrow that preserves the inner exception.
+        /// </summary>
+        [Fact]
+        public async Task ThrowNewWithOnlyTheMessage_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            throw new System.InvalidOperationException(ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves the Microsoft logging extension counts: <c>logger.LogError(ex, ...)</c> logs at Error.
+        /// </summary>
+        [Fact]
+        public async Task LogErrorExtension_NoDiagnostic()
+        {
+            string source = "using Microsoft.Extensions.Logging;\n\n" + MicrosoftLoggingStub + @"class C
+{
+    void M(Microsoft.Extensions.Logging.ILogger logger)
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            logger.LogError(ex, ""failed"");
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves <c>ILogger.Log</c> with a constant <c>LogLevel.Warning</c> counts, because the severity parameter is
+        /// recognised by its type rather than its name.
+        /// </summary>
+        [Fact]
+        public async Task LogAtWarningLevel_NoDiagnostic()
+        {
+            string source = MicrosoftLoggingStub + @"class C
+{
+    void M(Microsoft.Extensions.Logging.ILogger logger)
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            logger.Log(Microsoft.Extensions.Logging.LogLevel.Warning, ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a configured logger called below Warning reports: the level, not the method name, decides.
+        /// </summary>
+        [Fact]
+        public async Task LogAtInformationLevel_Reports()
+        {
+            string source = MicrosoftLoggingStub + @"class C
+{
+    void M(Microsoft.Extensions.Logging.ILogger logger)
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            logger.Log(Microsoft.Extensions.Logging.LogLevel.Information, ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a level computed at run time counts as compliant, because the analyzer cannot judge it.
+        /// </summary>
+        [Fact]
+        public async Task NonConstantLogLevel_NoDiagnostic()
+        {
+            string source = MicrosoftLoggingStub + @"class C
+{
+    void M(Microsoft.Extensions.Logging.ILogger logger, Microsoft.Extensions.Logging.LogLevel level)
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            logger.Log(level, ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a delegation one call deep is compliant, the shallow end of the default depth.
+        /// </summary>
+        [Fact]
+        public async Task DelegationOneDeep_NoDiagnostic()
+        {
+            string source = Stub + @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            Handle(ex);
+        }
+    }
+
+    void Handle(System.Exception ex)
+    {
+        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves <c>aa0005.logger_methods</c> adds a logger method of another library: the configured method counts.
+        /// </summary>
+        [Fact]
+        public async Task CustomLoggerMethod_NoDiagnostic()
+        {
+            string source = @"static class MyLog
+{
+    public static void Warn(string message)
+    {
+    }
+}
+
+class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            MyLog.Warn(ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
+                source,
+                settings: "aa0005.logger_methods = MyLog.Warn");
+        }
+
+        /// <summary>
+        /// Proves the same call reports when <c>aa0005.logger_methods</c> does not name it: the option replaces the
+        /// default list.
+        /// </summary>
+        [Fact]
+        public async Task CustomLoggerMethodWithoutTheOption_Reports()
+        {
+            string source = @"static class MyLog
+{
+    public static void Warn(string message)
+    {
+    }
+}
+
+class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            MyLog.Warn(ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves every entry of a multi-entry ignored list is honoured, not only the first.
+        /// </summary>
+        [Fact]
+        public async Task IgnoredExceptionTypesList_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.OperationCanceledException)
+        {
+            return;
+        }
+
+        try
+        {
+        }
+        catch (System.TimeoutException)
+        {
+            return;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
+                source,
+                settings: "aa0005.ignored_exception_types = System.OperationCanceledException,System.TimeoutException");
+        }
+
+        /// <summary>
+        /// Proves the ignored list is off by default: the same catches report without the option.
+        /// </summary>
+        [Fact]
+        public async Task IgnoredExceptionTypesWithoutTheOption_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.OperationCanceledException)
+        {
+            return;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a malformed <c>aa0005.max_delegation_depth</c> is not ignored: AA9000 names the key and the value,
+        /// and reporting it does not crash the analyzer (the descriptor is in <c>SupportedDiagnostics</c>).
+        /// </summary>
+        [Fact]
+        public async Task MalformedMaxDelegationDepthOption_ReportsAA9000()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            System.Console.WriteLine(ex.Message);
+        }
+    }
+}";
+
+            CSharpAnalyzerTest<CatchMustLogAnalyzer, DefaultVerifier> test =
+                new CSharpAnalyzerTest<CatchMustLogAnalyzer, DefaultVerifier>
+                {
+                    TestCode = source
+                };
+
+            test.TestState.AnalyzerConfigFiles.Add((
+                "/.editorconfig",
+                AnalyzerTest.EditorConfigHeader
+                    + "aa0005.max_delegation_depth = many\ndotnet_diagnostic.AA0005.severity = none"));
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
+                    .WithArguments(CatchMustLogAnalyzer.MaxDelegationDepthKey, "many"));
+            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
+            await test.RunAsync();
         }
     }
 }

@@ -82,6 +82,19 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves a list also splits on a comma, the separator that survives in .editorconfig (a semicolon starts a
+        /// comment there, so only the first entry would reach the analyzer).
+        /// </summary>
+        [Fact]
+        public void GetStringList_SplitsOnCommaToo()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("first, second; third");
+
+            Assert.Equal(new[] { "first", "second", "third" }, reader.GetStringList(tree, Key));
+            Assert.Empty(reader.Diagnostics);
+        }
+
+        /// <summary>
         /// Proves an unset list is empty rather than a single empty entry.
         /// </summary>
         [Fact]

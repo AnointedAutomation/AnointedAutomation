@@ -10,8 +10,9 @@ using Xunit;
 namespace AnointedAutomation.Analyzers.Tests
 {
     /// <summary>
-    /// Proves which rules ship a code fix. AA0004 and AA0006 deliberately have none: the right failure for a fallback
-    /// and the right handling for a swallowed exception are design choices, not a mechanical rewrite.
+    /// Proves which rules ship a code fix. AA0004, AA0005 and AA0006 deliberately have none: the right failure for a
+    /// fallback, the right log line for a catch and the right handling for a swallowed exception are design choices,
+    /// not a mechanical rewrite.
     /// </summary>
     public class CodeFixRegistrationTests
     {
@@ -29,12 +30,13 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
-        /// Proves the two design rules are not offered a fix, so a developer chooses the failure instead of accepting
-        /// a mechanical one.
+        /// Proves the three design rules are not offered a fix, so a developer chooses the failure, the log line or
+        /// the handling instead of accepting a mechanical one.
         /// </summary>
         /// <param name="id">The diagnostic id.</param>
         [Theory]
         [InlineData("AA0004")]
+        [InlineData("AA0005")]
         [InlineData("AA0006")]
         public void RuleWithoutAFix_HasNoProvider(string id)
         {
