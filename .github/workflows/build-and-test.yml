@@ -86,6 +86,14 @@ jobs:
       - name: Run Compliance Tests
         run: dotnet test AnointedAutomation.Compliance.Tests/AnointedAutomation.Compliance.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Cryptography Tests
+        run: dotnet test AnointedAutomation.Cryptography.Tests/AnointedAutomation.Cryptography.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      # ZeroingTests is compiled under #if DEBUG (it reads the SecretTrace the debug build records), so the Release run
+      # above never reaches it. This second run is the key zeroing evidence for the release gate in docs/CHAT_SECURITY.md.
+      - name: Run Cryptography Zeroing Tests
+        run: dotnet test AnointedAutomation.Cryptography.Tests/AnointedAutomation.Cryptography.Tests.csproj --configuration Debug --filter "FullyQualifiedName~ZeroingTests"
+
       - name: Run Voice Tests
         run: dotnet test AnointedAutomation.Voice.Tests/AnointedAutomation.Voice.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
@@ -206,3 +214,6 @@ jobs:
 
       - name: Run actions org pin tests
         run: python -m unittest discover -s .github/workflows -p 'test_actions_org_pins.py'
+
+      - name: Run cryptography CI gate tests
+        run: python -m unittest discover -s .github/workflows -p 'test_cryptography_ci.py'

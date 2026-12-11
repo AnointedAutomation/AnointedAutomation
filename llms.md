@@ -556,7 +556,7 @@ long? id = customer.Id;
 ### AnointedAutomation.SSO 3.0.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO
-- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
+- Target: net10.0. Depends on Microsoft.AspNetCore.Authentication.OpenIdConnect, Microsoft.Bcl.Cryptography, Microsoft.IdentityModel.Protocols.OpenIdConnect, AnointedAutomation.Logging.
 - Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors no longer take an `ILogger<T>`, and `AddAnointedAutomation` / `AddAnointedSessionStatus` no longer call `AddLogging()`.
 - Breaking in 3.0.0: compiled with nullable reference types enabled; `AnointedLogout.Jti` is `required`; `AnointedLogout.Sub` and `Sid`, `AnointedLogoutValidationResult.Logout` and `Error`, `GetAnointedEmail`, `GetAnointedSessionId` and `AnointedSessionCheck.Reason` are nullable; config-bound options such as `AnointedAutomationOptions.ClientId` and `ClientSecret` and `AnointedSessionStatusOptions.ApiKey` are `string?` (`Validate()` still rejects a missing value). See the package CHANGELOG.md.
 
@@ -584,7 +584,7 @@ app.MapAnointedAutomationAuth("/auth/anointed"); // GET start, POST sign-out, GE
 ### AnointedAutomation.SSO.Owin 3.0.1
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.Owin
-- Target: net472. Depends on AnointedAutomation.Logging.
+- Target: net472. Depends on Microsoft.AspNet.Mvc, Microsoft.Bcl.Cryptography, Microsoft.Bcl.TimeProvider, Microsoft.IdentityModel.Protocols.OpenIdConnect, Microsoft.Owin.Security.Cookies, Microsoft.Owin.Security.OpenIdConnect, System.Text.Json, AnointedAutomation.Logging.
 - Breaking in 2.0.0: logs only through `LogMessage`; the `AnointedBackchannelLogoutHandler` and `AnointedSessionStatusClient` constructors, and `AnointedSessionStatusClient.Create(options)`, no longer take a `Microsoft.Owin.Logging.ILogger`.
 - Breaking in 3.0.0: compiled with nullable reference types enabled (net472 has no nullable flow attributes, so check nullable members yourself); `AnointedLogout` is built with `new AnointedLogout(jti)` and its Sub and Sid are nullable; AnointedLogoutValidationResult.Logout and Error, GetAnointedEmail, GetAnointedSessionId and AnointedSessionCheck.Reason are nullable and IsValid is Logout != null; config-bound options such as AnointedAutomationOptions.ClientId, ClientSecret and RedirectUri and AnointedSessionStatusOptions.ApiKey are string? (Validate() still rejects a missing value). See the package CHANGELOG.md.
 

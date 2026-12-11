@@ -595,3 +595,35 @@ clean ten times over; a 20 million call fuzz sweep found no crash, no hang and n
 cryptography dependency or copied source was found; and the relay provably cannot decrypt.
 
 Result: not checked (the decision above is `not approved`; approval waits for the F-1 fix and the outside audit)
+
+## 15. Update 2026-12-11: the two findings are fixed
+
+This addendum records the follow-up to sections 6, 12 and 14. The review above is left exactly as it was recorded at
+the reviewed commit (`fcd2f57`); only the status of the two findings and of the release decision changed.
+
+| Finding | Fixed by | What changed |
+| --- | --- | --- |
+| F-1 | AnointedAutomation/AnointedAutomation#823, commit `681b9b8` | `MessageEnvelope.Decrypt` allocates the plaintext copy with `SecretBuffer.Allocate` and tracks whether it was handed to the caller. When the sender signature fails, the `finally` block now zeroes that copy, so no plaintext is left on the heap on the `SignatureInvalid` path. The buffer reaches the caller only after `Ed25519.VerifyStrict` returns true. The exception section 6 recorded to "every array that holds a secret is pinned and zeroed" is therefore closed. |
+| F-2 | AnointedAutomation/AnointedAutomation#824, commit `10c78cb` | Every password API gained a `ReadOnlySpan<byte>` overload next to the `string` one: `Pbkdf2.DeriveSha256` and `DeriveSha512`, `BlobCrypto.Seal` and `TryOpen`, and `BackupContainer.Seal` and `TryOpen`. A caller that keeps the password in a pinned buffer never creates the `string` copy the library cannot reach. The `string` overloads stay for compatibility and keep the limitation section 6 documented. |
+
+Release decision: still `not approved`, for one reason only.
+
+1. Section 13 (`Outside audit: pending`) is the remaining condition. The owner decision of 2026-12-08 requires an
+   outside audit report with no open `critical` or `high` finding before the first public release, and no report exists
+   yet. When the auditor, the engagement date and the audited commit hashes arrive, section 13 records them and the
+   decision is revisited. F-1 and F-2 no longer block approval, and section 6 no longer fails on F-1, its only
+   exception.
+   The third reason in section 14 (`dotnet/AnointedAutomation.Chat.Mongo/` absent) is a scope question, not a defect:
+   the store implementation belongs to AnointedAutomation/AnointedAutomation-API#3856 in the hosting repository, while
+   this repository owns the `IChatStore` seam and `InMemoryChatStore`, which is what section 1 reviewed.
+
+Repeatable evidence. `.github/workflows/build-and-test.yml` now runs the cryptography tests on every pull request:
+
+- the `test` job runs `AnointedAutomation.Cryptography.Tests` in Release, which covers the RFC, NIST and Wycheproof
+  vectors, our own regression corpus and the vector coverage gate (a corpus file no test consumes fails the run);
+- the same job runs the `ZeroingTests` filter again in Debug, because those tests are compiled under `#if DEBUG` and
+  therefore never execute in the Release run. That is the zeroing evidence section 6 relies on.
+
+`.github/workflows/test_cryptography_ci.py` guards both steps, so a pull request that removes them fails.
+
+Result: not checked (approval waits for the outside audit in section 13 only)
