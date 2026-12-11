@@ -10,6 +10,7 @@ using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Formatting;
+using Microsoft.CodeAnalysis.Simplification;
 
 namespace AnointedAutomation.Analyzers.CodeFixes
 {
@@ -84,7 +85,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             string text = type.ToMinimalDisplayString(model, identifier.SpanStart, TypeNames.Format);
             TypeSyntax replacement = Microsoft.CodeAnalysis.CSharp.SyntaxFactory.ParseTypeName(text)
                 .WithTriviaFrom(identifier)
-                .WithAdditionalAnnotations(Formatter.Annotation);
+                .WithAdditionalAnnotations(Simplifier.Annotation, Formatter.Annotation);
 
             return document.WithSyntaxRoot(root.ReplaceNode(identifier, replacement));
         }

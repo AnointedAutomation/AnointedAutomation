@@ -2,8 +2,16 @@
 
 extern alias CodeFixes;
 
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CodeFix = CodeFixes::AnointedAutomation.Analyzers.CodeFixes.ExplicitTypeCodeFixProvider;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CodeActions;
+using Microsoft.CodeAnalysis.CodeFixes;
+using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.Text;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Tests
@@ -62,6 +70,35 @@ class C
     void M()
     {
         List<string> list = new List<string>();
+    }
+}";
+
+            await AnalyzerTest.VerifyCodeFixAsync<ExplicitTypeAnalyzer, CodeFix>(source, fixedSource);
+        }
+
+        /// <summary>
+        /// Proves a type from another namespace is shortened when its <c>using</c> is already present.
+        /// </summary>
+        [Fact]
+        public async Task OtherNamespaceWithUsing_IsShortened()
+        {
+            string source = @"using System.Text;
+
+class C
+{
+    void M()
+    {
+        {|AA0001:var|} builder = new StringBuilder();
+    }
+}";
+
+            string fixedSource = @"using System.Text;
+
+class C
+{
+    void M()
+    {
+        StringBuilder builder = new StringBuilder();
     }
 }";
 
@@ -186,6 +223,43 @@ class C
 }";
 
             await AnalyzerTest.VerifyCodeFixAsync<ExplicitTypeAnalyzer, CodeFix>(source, fixedSource);
+        }
+
+        /// <summary>
+        /// Proves the deconstruction form gets no fix: <c>var (a, b)</c> has no single type token to replace, so the
+        /// diagnostic stays rather than the fix writing a tuple type over the keyword.
+        /// </summary>
+        [Fact]
+        public async Task Deconstruction_NoFixOffered()
+        {
+            string source = @"class C
+{
+    void M((int, string) pair)
+    {
+        var (number, text) = pair;
+    }
+}";
+
+            using AdhocWorkspace workspace = new AdhocWorkspace();
+            Project project = workspace.AddProject("Test", LanguageNames.CSharp);
+            Document document = workspace.AddDocument(project.Id, "Test.cs", SourceText.From(source));
+            SyntaxNode root = (await document.GetSyntaxRootAsync())!;
+            IdentifierNameSyntax varType = root.DescendantNodes().OfType<IdentifierNameSyntax>().Single(node => node.IsVar);
+
+            Diagnostic diagnostic = Diagnostic.Create(
+                new DiagnosticDescriptor("AA0001", "Use an explicit type", "Use an explicit type", "Test", DiagnosticSeverity.Warning, isEnabledByDefault: true),
+                varType.Identifier.GetLocation());
+
+            List<CodeAction> actions = new List<CodeAction>();
+            CodeFixProvider provider = new CodeFix();
+            await provider.RegisterCodeFixesAsync(
+                new CodeFixContext(
+                    document,
+                    diagnostic,
+                    (action, _) => actions.Add(action),
+                    CancellationToken.None));
+
+            Assert.Empty(actions);
         }
 
         /// <summary>
