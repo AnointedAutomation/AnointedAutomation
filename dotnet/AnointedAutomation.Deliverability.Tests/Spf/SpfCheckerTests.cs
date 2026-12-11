@@ -207,6 +207,38 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Equal(0, resolver.QueryCount("TXT", "_spf.example.net"));
         }
 
+        /// <summary>
+        /// Proves the policy verdict comes from the redirect target, because a redirect replaces the root's record
+        /// (RFC 7208 section 6.1): a target ending in +all is an error even though the root has no all term.
+        /// </summary>
+        [Fact]
+        public async Task RedirectToPlusAll_AllPassError()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "example.com", Txt("v=spf1 redirect=_spf.example.net"));
+            resolver.Set("TXT", "_spf.example.net", Txt("v=spf1 +all"));
+
+            SpfResult result = await SpfChecker.CheckAsync("example.com", resolver);
+
+            Assert.Equal(DeliverabilitySeverity.Error, Required(result, "spf.all-pass").Severity);
+            Assert.Equal(1, result.LookupCount);
+        }
+
+        /// <summary>
+        /// Proves the no-all warning follows a redirect too, so a target that names no default verdict is reported.
+        /// </summary>
+        [Fact]
+        public async Task RedirectWithoutAll_NoAllWarning()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "example.com", Txt("v=spf1 redirect=_spf.example.net"));
+            resolver.Set("TXT", "_spf.example.net", Txt("v=spf1 ip4:192.0.2.1"));
+
+            SpfResult result = await SpfChecker.CheckAsync("example.com", resolver);
+
+            Assert.Equal(DeliverabilitySeverity.Warning, Required(result, "spf.no-all").Severity);
+        }
+
         /// <summary>Proves a macro is counted as a lookup but never expanded and never queried.</summary>
         [Fact]
         public async Task Macro_NotEvaluatedInfo()

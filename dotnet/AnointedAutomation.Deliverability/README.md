@@ -87,7 +87,9 @@ foreach (string range in result.AuthorizedRanges)
 `LookupPath` (each lookup as `include:_spf.example.net`), `AuthorizedRanges` (sorted ordinal, deduplicated, capped at
 500) and `Findings` (sorted by severity descending, then code and evidence, so two runs give the same output). The
 count follows the RFC exactly: `include`, `a`, `mx`, `ptr`, `exists` and `redirect` count once; `ip4`, `ip6`, `all` and
-`exp` never count. A term with a macro is counted but not followed, because this check never expands a macro.
+`exp` never count. A term with a macro is counted but not followed, because this check never expands a macro. The
+`all` verdict is read from the checked domain's own record and, when a `redirect` is followed, from the record it names,
+because a redirect target replaces the root's verdict (RFC 7208 section 6.1); an `include` never replaces it.
 
 | Code | Severity | Rule |
 |---|---|---|

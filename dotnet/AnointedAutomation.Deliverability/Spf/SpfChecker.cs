@@ -14,8 +14,10 @@ namespace AnointedAutomation.Deliverability.Spf
     /// <summary>
     /// Checks a domain's SPF publication against RFC 7208: that a record exists and is alone, that every token is valid,
     /// that the tree of <c>include</c> and <c>redirect</c> terms stays inside the 10-lookup and 2-void-lookup limits,
-    /// that it has no loop, and that its <c>all</c> term gives receivers a usable verdict. It also flattens the tree to
-    /// the IPv4 and IPv6 ranges it authorizes. A normal audit outcome, including a missing or broken record, is a
+    /// that it has no loop, and that the record that decides the policy gives receivers a usable verdict. That record is
+    /// the checked domain's own record and, when a <c>redirect</c> is followed, the record it names, because a
+    /// <c>redirect</c> target replaces the root's verdict (RFC 7208 section 6.1); an <c>include</c> never does. It also
+    /// flattens the tree to the IPv4 and IPv6 ranges it authorizes. A normal audit outcome, including a missing or broken record, is a
     /// finding; only a blank domain or a null resolver throws.
     /// </summary>
     public static class SpfChecker
@@ -256,10 +258,13 @@ namespace AnointedAutomation.Deliverability.Spf
             /// <param name="domain">The domain that publishes the record.</param>
             /// <param name="record">The record text.</param>
             /// <param name="path">The domains on the current include and redirect path, including this one.</param>
-            /// <param name="isRoot">True for the record of the checked domain.</param>
+            /// <param name="isPolicyRecord">
+            /// True for the record that decides the policy: the checked domain's own record and any record reached by a
+            /// redirect, because a redirect target replaces the root's verdict (RFC 7208 section 6.1).
+            /// </param>
             /// <param name="ct">Cancels the DNS reads.</param>
             /// <returns>A task that ends when the branch is walked.</returns>
-            internal async Task WalkAsync(string domain, string record, IReadOnlyList<string> path, bool isRoot, CancellationToken ct)
+            internal async Task WalkAsync(string domain, string record, IReadOnlyList<string> path, bool isPolicyRecord, CancellationToken ct)
             {
                 if (record.Length > MaxRecordBytes)
                 {
@@ -393,7 +398,7 @@ namespace AnointedAutomation.Deliverability.Spf
                             "redirect=" + ignoredRedirect,
                             "6.1"));
                     }
-                    if (isRoot)
+                    if (isPolicyRecord)
                     {
                         AddAllFinding(domain, allQualifier, record);
                     }
@@ -415,7 +420,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     return;
                 }
 
-                if (isRoot)
+                if (isPolicyRecord)
                 {
                     _findings.Add(Finding(
                         "spf.no-all",
@@ -545,7 +550,7 @@ namespace AnointedAutomation.Deliverability.Spf
 
                 List<string> next = new List<string>(path);
                 next.Add(target);
-                await WalkAsync(target, records[0], next, false, ct);
+                await WalkAsync(target, records[0], next, isRedirect, ct);
             }
 
             /// <summary>Reads the addresses an <c>a</c> mechanism selects, and counts a void lookup when none exists.</summary>
