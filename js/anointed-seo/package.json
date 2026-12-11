@@ -1,6 +1,6 @@
 {
   "name": "@anointedautomation/anointed-seo",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Agent and search readiness for Node 20+, with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, agent product feeds and a scored audit.",
   "type": "module",
   "main": "./src/index.js",

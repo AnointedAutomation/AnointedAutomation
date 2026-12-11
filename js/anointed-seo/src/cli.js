@@ -28,6 +28,10 @@ Options:
   --json               Print the machine readable report instead of readable text.
   --fail-under <n>     Exit 1 when the score is below n (0-100).
   --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
+  --max-urls <n>       Check at most n sitemap URLs for status, redirects and loops. 0 skips
+                       the check. URL audits only. Default 50.
+  --concurrency <n>    Link integrity requests in flight at once (1-16). URL audits only. Default 4.
+  --no-links           Skip the sitemap URL and canonical link check. URL audits only.
   --no-markdown        Skip the Markdown content negotiation check. URL audits only.
   --allow-private-hosts  Allow loopback and private network targets. URL audits only.
   --user-agent <value> User-Agent to send with each request. URL audits only. Default
@@ -47,7 +51,7 @@ Exit codes:
  * Parses the command line.
  *
  * @param {string[]} argv Arguments after the executable name.
- * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, allowPrivateHosts: boolean, userAgent: string|null, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
+ * @returns {{target: string|null, json: boolean, quiet: boolean, checkMarkdown: boolean, checkLinks: boolean, maxUrls: number, concurrency: number, allowPrivateHosts: boolean, userAgent: string|null, failUnder: number|null, timeoutMs: number, help: boolean, version: boolean}}
  */
 export function parseCliArgs(argv) {
   const options = {
@@ -55,6 +59,9 @@ export function parseCliArgs(argv) {
     json: false,
     quiet: false,
     checkMarkdown: true,
+    checkLinks: true,
+    maxUrls: 50,
+    concurrency: 4,
     allowPrivateHosts: false,
     userAgent: null,
     failUnder: null,
@@ -78,6 +85,14 @@ export function parseCliArgs(argv) {
       options.quiet = true;
     } else if (argument === "--no-markdown") {
       options.checkMarkdown = false;
+    } else if (argument === "--no-links") {
+      options.checkLinks = false;
+    } else if (argument === "--max-urls") {
+      options.maxUrls = parseMaxUrls(nextValue(args, i, argument));
+      i += 1;
+    } else if (argument === "--concurrency") {
+      options.concurrency = parseConcurrency(nextValue(args, i, argument));
+      i += 1;
     } else if (argument === "--allow-private-hosts") {
       options.allowPrivateHosts = true;
     } else if (argument === "--user-agent") {
@@ -170,6 +185,9 @@ export async function runSeoCli(argv, io = {}) {
       result = await auditSite(options.target, {
         fetch: timedFetch,
         checkMarkdown: options.checkMarkdown,
+        checkLinks: options.checkLinks,
+        maxUrls: options.maxUrls,
+        concurrency: options.concurrency,
         allowPrivateHosts: options.allowPrivateHosts,
         resolveHost,
       });
@@ -226,6 +244,24 @@ function parseUserAgent(value) {
     throw new TypeError("--user-agent needs a value.");
   }
   return agent;
+}
+
+function parseMaxUrls(value) {
+  if (!/^\d+$/.test(value)) {
+    throw new TypeError("--max-urls needs a whole number that is 0 or more.");
+  }
+  return Number.parseInt(value, 10);
+}
+
+function parseConcurrency(value) {
+  if (!/^\d+$/.test(value)) {
+    throw new TypeError("--concurrency needs a whole number from 1 to 16.");
+  }
+  const concurrency = Number.parseInt(value, 10);
+  if (concurrency < 1 || concurrency > 16) {
+    throw new TypeError("--concurrency needs a whole number from 1 to 16.");
+  }
+  return concurrency;
 }
 
 function parseTimeout(value) {

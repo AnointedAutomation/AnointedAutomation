@@ -24,6 +24,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | Agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP) | `FeedProduct`, `AcpFeedBuilder`, `MerchantFeedBuilder`, `FeedValidator`, `FeedTarget` | #700 |
 | HTTP Message Signatures verification (Web Bot Auth) | `AnointedAutomation.APIMiddlewares.BotDefense.WebBotAuth` | #701 |
 | Scored audits tying them together | `SeoAudit` (a URL), `RepositoryAudit` (local code, no network) | #702 |
+| Sitemap URL and canonical link integrity (status, redirects, redirect or canonical loops) | `SeoAudit` (`MaxUrls`, `Concurrency`, `CheckLinks`) | #819 |
 
 ## Results
 
@@ -173,6 +174,52 @@ over its cap is reported as `audit.file.over_cap` (Warning, not validated) inste
 for an agent file or feed, and in each resource's `Failure`.
 Set `AllowPrivateHosts` to audit your own machine. A custom `Handler` must not follow redirects itself, because the
 audit follows and re-checks each hop; the default handler does not.
+
+### Link integrity
+
+After the sitemap check the audit reads the `<loc>` URLs of the sitemap it already fetched (a `<sitemapindex>` is
+followed for at most five child sitemaps), dedupes them in document order and checks the first `MaxUrls` (50 by
+default). Every URL is fetched **once, without following its redirect**, so a 301 is visible:
+
+- a `200` page's canonical is resolved and its target is fetched once, too;
+- a `3xx` is reported and its `Location` is fetched once to look for a loop;
+- a `4xx`/`5xx` names the status; a transport failure or timeout names the reason.
+
+`MaxUrls` 0 turns the step off, `CheckLinks = false` skips it, and `Concurrency` (1 to 16, default 4) bounds the
+requests in flight. Findings are added in sitemap order, not completion order, and each URL is fetched at most once
+per run. The private-host refusal, byte caps and `MaxRedirects` apply to every request of this step: a `<loc>` or
+canonical on a private address is reported as `audit.fetch.blocked` and never requested, and a `<loc>` on another
+host is reported and never requested.
+
+| Code | Severity | Message |
+|---|---|---|
+| `audit.sitemap-url.foreign-host` | Warning | `The sitemap URL {url} is on another host, so the audit did not fetch it.` |
+| `audit.sitemap-url.redirect` | Warning | `The sitemap URL {url} answered {status} with a redirect to {location}.` |
+| `audit.sitemap-url.status` | Error | `The sitemap URL {url} answered {status}.` |
+| `audit.sitemap-url.unreachable` | Error | `The sitemap URL {url} could not be fetched: {reason}` |
+| `audit.canonical.status` | Error | `The canonical target {target} of {page} answered {status}.` |
+| `audit.canonical.redirect` | Warning | `The canonical target {target} of {page} answered {status} with a redirect.` |
+| `audit.redirect-canonical-loop` | Error | `The sitemap URL {url} redirects to {location}, whose canonical points back to {url}.` |
+| `audit.canonical.loop` | Error | `The canonical targets {first} and {second} point at each other.` |
+| `audit.links.capped` | Info | `Checked {checked} of {total} sitemap URLs; {skipped} were skipped because maxUrls is {max}.` |
+
+The 2026-12-09 trial of anointedautomation.net is the case this catches. `/services` answered `301` to `/services/`,
+and the canonical on `/services/` pointed back at `/services`, so the kit reported one `audit.sitemap-url.redirect`
+and one `audit.redirect-canonical-loop` for the pair instead of a clean sitemap URL:
+
+```text
+[Warning] audit.sitemap-url.redirect: The sitemap URL https://www.example.com/services answered 301 with a redirect to https://www.example.com/services/. (https://www.example.com/services)
+[Error] audit.redirect-canonical-loop: The sitemap URL https://www.example.com/services redirects to https://www.example.com/services/, whose canonical points back to https://www.example.com/services. (https://www.example.com/services)
+```
+
+```csharp
+SeoAuditResult result = await SeoAudit.CheckAsync("https://example.com", new SeoAuditOptions
+{
+    MaxUrls = 100,     // 0 turns the step off
+    Concurrency = 4,   // 1 to 16
+    CheckLinks = true,
+});
+```
 
 ## ASP.NET Core middleware
 

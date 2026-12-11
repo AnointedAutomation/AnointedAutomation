@@ -34,6 +34,10 @@ anointed-seo <url> [options]
   --json               Print the machine readable report instead of readable text.
   --fail-under <n>     Exit 1 when the score is below n (0-100).
   --timeout <seconds>  Timeout for each request. URL audits only. Default 30.
+  --max-urls <n>       Check at most n sitemap URLs for status, redirects and loops. 0 skips
+                       the check. URL audits only. Default 50.
+  --concurrency <n>    Link integrity requests in flight at once (1-16). URL audits only. Default 4.
+  --no-links           Skip the sitemap URL and canonical link check. URL audits only.
   --no-markdown        Skip the Markdown content negotiation check. URL audits only.
   --allow-private-hosts  Allow loopback and private network targets. URL audits only.
   --quiet              Print nothing; the exit code carries the answer.
@@ -44,6 +48,34 @@ anointed-seo <url> [options]
 ```bash
 anointed-seo ./path/to/your/site --json --fail-under 80
 anointed-seo https://example.com --json --fail-under 80
+anointed-seo https://example.com --max-urls 100 --concurrency 8
+```
+
+### Link integrity
+
+A URL audit also checks the sitemap's own URLs. Each `<loc>` is fetched once without following its redirect, and a
+200 page's canonical is resolved and fetched once, so a redirect or a stale canonical is visible instead of being
+followed silently. A `<loc>` on another host is reported and never requested, and findings keep sitemap order.
+
+| Code | Severity | Message |
+|---|---|---|
+| `audit.sitemap-url.foreign-host` | Warning | `The sitemap URL {url} is on another host, so the audit did not fetch it.` |
+| `audit.sitemap-url.redirect` | Warning | `The sitemap URL {url} answered {status} with a redirect to {location}.` |
+| `audit.sitemap-url.status` | Error | `The sitemap URL {url} answered {status}.` |
+| `audit.sitemap-url.unreachable` | Error | `The sitemap URL {url} could not be fetched: {reason}` |
+| `audit.canonical.status` | Error | `The canonical target {target} of {page} answered {status}.` |
+| `audit.canonical.redirect` | Warning | `The canonical target {target} of {page} answered {status} with a redirect.` |
+| `audit.redirect-canonical-loop` | Error | `The sitemap URL {url} redirects to {location}, whose canonical points back to {url}.` |
+| `audit.canonical.loop` | Error | `The canonical targets {first} and {second} point at each other.` |
+| `audit.links.capped` | Info | `Checked {checked} of {total} sitemap URLs; {skipped} were skipped because maxUrls is {max}.` |
+
+The `/services` case: `/services` answers `301` to `/services/`, whose canonical points back at `/services`. The run
+reports one `audit.sitemap-url.redirect` and one `audit.redirect-canonical-loop`, so a sitemap that looks complete but
+wastes crawl is visible in the report:
+
+```text
+[Warning] audit.sitemap-url.redirect: The sitemap URL https://www.example.com/services answered 301 with a redirect to https://www.example.com/services/. (https://www.example.com/services)
+[Error] audit.redirect-canonical-loop: The sitemap URL https://www.example.com/services redirects to https://www.example.com/services/, whose canonical points back to https://www.example.com/services. (https://www.example.com/services)
 ```
 
 Exit codes: `0` the audit passed (no errors and the score met `--fail-under`), `1` the audit failed, `2` the arguments
