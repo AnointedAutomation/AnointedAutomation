@@ -550,6 +550,28 @@ Main` prints the usage to stdout and returns 0 for `--help`, and prints it to st
 any other argument; the checks and JSON output land in #844. Tests: `AnointedAutomation.Deliverability.Cli.Tests`
 (`Main_Help_Returns0`, `Main_UnknownArg_Returns2`).
 
+### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
+Per-gift written acknowledgments for charitable gifts with no runtime dependencies (epic #825; the skeleton and shared
+model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, households and the internal
+`ModelValidator`; the `Models/`, `Households/` and `Validation/` folders all declare this root namespace),
+`.Abstractions`, `.Receipts`, `.Rules`, `.Formatting`, and `.Serialization` (the internal `ReceiptJson` only).
+
+- Model (root namespace): `Organization` (EIN must match `NN-NNNNNNN`), `PostalAddress`, `Donor`, `Gift` with
+  `GiftKind` and `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement` (placeholder) and `ReceiptFinding` /
+  `ReceiptSeverity`. Money is `long AmountMinor` (integer minor units), dates are `DateOnly`, and every constructor
+  calls the internal `ModelValidator`, so an invalid model cannot exist.
+- Households (root namespace, folder `Households/`): `Household`, `HouseholdMember`, `HouseholdJoinReason`,
+  `HouseholdOptions`, `HouseholdResult` and `HouseholdResolver`, which groups donors by household id, shared email or
+  address and family name.
+- Abstractions (`.Abstractions`): `IClock` / `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`
+  / `RenderOptions`.
+- Receipts (`.Receipts`): `ReceiptBuilder`, `ReceiptOptions`, `ReceiptPath` and `InMemoryReceiptNumbering`.
+- Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuoResult` and `StatementTexts`.
+- Formatting (`.Formatting`): `MoneyFormat`.
+- No `PackageReference`; `PackageReadmeFile` README.md. Tests (`AnointedAutomation.DonationReceipts.Tests`, xunit):
+  `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `HouseholdResolverTests`,
+  `MoneyFormatTests`, `InMemoryReceiptNumberingTests`, `SourceGuardTests`.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
@@ -592,6 +614,17 @@ Next.js App Router helpers on top of `@anointedautomation/sso` (dependency; reus
 - `index.d.ts`: TypeScript definitions.
 - Tests: `test/routeHandlers.test.js` against `../anointed-sso/test/helpers/fakeIdp.js`; `scripts/link-sibling.mjs`
   links `../anointed-sso` for `npm test` while the registry copy is absent.
+
+### @anointedautomation/anointed-donation-receipts v1.0.0 (`js/anointed-donation-receipts/`)
+The shared donation receipt model for Node 20+ with no runtime dependencies: `Organization`, `PostalAddress`, `Donor`,
+`GiftBenefit`, `Gift`, the frozen `GiftKind`, `NonCashCategory` and `ReceiptSeverity` enums, `ReceiptFinding` and
+`FixedClock`.
+
+- Constructors take one object argument with the camelCase field names. Money is an integer `amountMinor` checked with
+  `Number.isSafeInteger`, dates are `YYYY-MM-DD` calendar strings checked against the real calendar, and every
+  constructor throws a `TypeError` with the same message as the .NET package.
+- `index.d.ts`: TypeScript definitions for every export.
+- Tests: `test/models.test.js` (node:test).
 
 ### Framework kits (`js/anointed-sso-vue`, `-nuxt`, `-angular`, `-sveltekit`, `-react-native`), all v0.1.0
 - **sso-vue**: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`. Peer `vue >= 3.3`.
