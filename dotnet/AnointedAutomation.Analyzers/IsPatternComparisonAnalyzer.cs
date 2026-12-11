@@ -22,6 +22,8 @@ namespace AnointedAutomation.Analyzers
         /// </summary>
         public const string ReportNullChecksKey = "aa0003.report_null_checks";
 
+        private const string CombinedReplacement = "==/!= comparisons";
+
         internal const string HelpLink = "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0003.md";
 
         internal static readonly DiagnosticDescriptor Rule = new DiagnosticDescriptor(
@@ -35,9 +37,11 @@ namespace AnointedAutomation.Analyzers
             helpLinkUri: HelpLink);
 
         /// <summary>
-        /// Gets the descriptor this analyzer reports.
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
+        /// read.
         /// </summary>
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <summary>
         /// Registers the pattern operations.
@@ -64,60 +68,89 @@ namespace AnointedAutomation.Analyzers
             });
         }
 
-        private static void Analyze(OperationAnalysisContext context, AnalyzerOptionsReader reader)
-        {
-            IIsPatternOperation isPattern = (IIsPatternOperation)context.Operation;
-            IPatternOperation pattern = isPattern.Pattern;
-            if (!IsConstantComparison(pattern))
-            {
-                return;
-            }
-
-            if (GeneratedCode.IsGenerated(isPattern.Syntax.SyntaxTree))
-            {
-                return;
-            }
-
-            if (IsNullComparison(pattern) && !reader.GetBool(isPattern.Syntax.SyntaxTree, ReportNullChecksKey, defaultValue: true))
-            {
-                return;
-            }
-
-            // 'x is null' is an is-pattern expression, while 'x is SomeConst' is parsed as the older is-expression
-            // (the parser cannot tell a constant from a type name). Both report on the 'is' token.
-            Location location;
-            if (isPattern.Syntax is IsPatternExpressionSyntax patternSyntax)
-            {
-                location = patternSyntax.IsKeyword.GetLocation();
-            }
-            else if (isPattern.Syntax is BinaryExpressionSyntax binarySyntax)
-            {
-                location = binarySyntax.OperatorToken.GetLocation();
-            }
-            else
-            {
-                location = isPattern.Syntax.GetLocation();
-            }
-
-            string text = pattern is INegatedPatternOperation ? "!=" : "==";
-            context.ReportDiagnostic(Diagnostic.Create(Rule, location, text));
-        }
-
-        private static bool IsConstantComparison(IPatternOperation pattern)
+        /// <summary>
+        /// Decides whether a pattern compares against a constant: a constant pattern, a relational pattern, a
+        /// negation of one, or an <c>and</c> / <c>or</c> combination whose every leaf is one. A type test, a
+        /// declaration pattern and a property pattern are not constant-like.
+        /// </summary>
+        /// <param name="pattern">The pattern to inspect.</param>
+        /// <returns>True when the pattern has an <c>==</c> / <c>!=</c> form.</returns>
+        internal static bool IsConstantLike(IPatternOperation pattern)
         {
             switch (pattern)
             {
                 case IConstantPatternOperation _:
-                    return true;
-                case INegatedPatternOperation negated:
-                    return IsConstantComparison(negated.Pattern);
-                case IBinaryPatternOperation binary:
-                    return IsConstantComparison(binary.LeftPattern) && IsConstantComparison(binary.RightPattern);
                 case IRelationalPatternOperation _:
                     return true;
+                case INegatedPatternOperation negated:
+                    return IsConstantLike(negated.Pattern);
+                case IBinaryPatternOperation binary:
+                    return IsConstantLike(binary.LeftPattern) && IsConstantLike(binary.RightPattern);
                 default:
                     return false;
             }
+        }
+
+        private static void Analyze(OperationAnalysisContext context, AnalyzerOptionsReader reader)
+        {
+            IIsPatternOperation isPattern = (IIsPatternOperation)context.Operation;
+            SyntaxTree tree = isPattern.Syntax.SyntaxTree;
+            if (GeneratedCode.IsGenerated(tree))
+            {
+                return;
+            }
+
+            IPatternOperation pattern = isPattern.Pattern;
+            if (!IsConstantLike(pattern))
+            {
+                return;
+            }
+
+            if (IsNullComparison(pattern)
+                && !reader.GetBool(tree, ReportNullChecksKey, defaultValue: true))
+            {
+                return;
+            }
+
+            context.ReportDiagnostic(
+                Diagnostic.Create(Rule, IsKeywordLocation(isPattern), DescribeReplacement(isPattern)));
+        }
+
+        private static Location IsKeywordLocation(IIsPatternOperation isPattern)
+        {
+            // 'x is null' is an is-pattern expression, while 'x is SomeConst' is parsed as the older is-expression
+            // (the parser cannot tell a constant from a type name). Both report on the 'is' token.
+            if (isPattern.Syntax is IsPatternExpressionSyntax patternSyntax)
+            {
+                return patternSyntax.IsKeyword.GetLocation();
+            }
+
+            if (isPattern.Syntax is BinaryExpressionSyntax binarySyntax)
+            {
+                return binarySyntax.OperatorToken.GetLocation();
+            }
+
+            return isPattern.Syntax.GetLocation();
+        }
+
+        private static string DescribeReplacement(IIsPatternOperation isPattern)
+        {
+            // The suggestion is the whole comparison when there is one to write; a combined or relational pattern
+            // has no single == or != form, so the message names both operators instead.
+            switch (isPattern.Pattern)
+            {
+                case IConstantPatternOperation constant:
+                    return Text(isPattern.Value) + " == " + Text(constant.Value);
+                case INegatedPatternOperation negated when negated.Pattern is IConstantPatternOperation negatedConstant:
+                    return Text(isPattern.Value) + " != " + Text(negatedConstant.Value);
+                default:
+                    return CombinedReplacement;
+            }
+        }
+
+        private static string Text(IOperation operation)
+        {
+            return operation.Syntax.WithoutTrivia().ToString();
         }
 
         private static bool IsNullComparison(IPatternOperation pattern)

@@ -124,7 +124,7 @@ namespace AnointedAutomation.Analyzers.Tests
             test.SolutionTransforms.Add(UseLatestLanguageVersion);
         }
 
-        private static Solution UseLatestLanguageVersion(Solution solution, ProjectId projectId)
+        internal static Solution UseLatestLanguageVersion(Solution solution, ProjectId projectId)
         {
             Project? project = solution.GetProject(projectId);
             if (project == null || !(project.ParseOptions is CSharpParseOptions parseOptions))
