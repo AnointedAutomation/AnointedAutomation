@@ -6,28 +6,32 @@ using System.IO;
 namespace AnointedAutomation.Deliverability.Cli
 {
     /// <summary>
-    /// The <c>anointed-deliverability</c> entry point. This release carries the command shape only; the checks, the
-    /// JSON report and <c>--fail-under</c> land with #844.
+    /// The <c>anointed-deliverability</c> entry point. This release carries the command shape only: <c>--help</c>
+    /// prints the usage and returns 0, and every other invocation prints the usage to standard error and returns 2.
+    /// The checks, the JSON report and <c>--fail-under</c> land with #844.
     /// </summary>
-    internal static class Program
+    public static class Program
     {
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command line arguments.</param>
-        /// <returns>0 for help or version, 2 for anything else in this release.</returns>
-        private static int Main(string[] args)
+        /// <returns>0 for help, 2 for no arguments or any other argument in this release.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="args"/> is null.</exception>
+        public static int Main(string[] args)
         {
-            if (args.Length == 1 && (string.Equals(args[0], "--help", StringComparison.Ordinal) || string.Equals(args[0], "-h", StringComparison.Ordinal)))
+            if (args == null)
+            {
+                throw new ArgumentNullException(nameof(args));
+            }
+
+            if (args.Length == 1
+                && (string.Equals(args[0], "--help", StringComparison.Ordinal)
+                    || string.Equals(args[0], "-h", StringComparison.Ordinal)))
             {
                 WriteUsage(Console.Out);
                 return 0;
             }
-            if (args.Length == 1 && string.Equals(args[0], "--version", StringComparison.Ordinal))
-            {
-                Console.Out.WriteLine("1.0.0");
-                return 0;
-            }
 
-            Console.Error.WriteLine("The deliverability checks are not in this release; the package ships the finding model and the DNS resolver interface only.");
+            Console.Error.WriteLine("The deliverability checks are not in this release; it ships the finding and report model and the DNS resolver contract only.");
             WriteUsage(Console.Error);
             return 2;
         }
@@ -43,7 +47,11 @@ namespace AnointedAutomation.Deliverability.Cli
             writer.WriteLine();
             writer.WriteLine("Options:");
             writer.WriteLine("  --help, -h   Show this help.");
-            writer.WriteLine("  --version    Show the tool version.");
+            writer.WriteLine();
+            writer.WriteLine("Exit codes:");
+            writer.WriteLine("  0  the audit passed (no error findings)");
+            writer.WriteLine("  1  at least one error finding");
+            writer.WriteLine("  2  the arguments were invalid");
             writer.WriteLine();
             writer.WriteLine("The checks are tracked by epic #835 in the AnointedAutomation repository.");
         }

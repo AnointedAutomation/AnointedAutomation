@@ -1,45 +1,81 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+export type DeliverabilitySeverityValue = "none" | "info" | "warning" | "error";
+
+/** Severity values, matching the .NET `DeliverabilitySeverity` without the undetermined `none`. */
 export declare const DeliverabilitySeverity: {
-  readonly None: 0;
-  readonly Info: 1;
-  readonly Warning: 2;
-  readonly Error: 3;
+  readonly None: "none";
+  readonly Info: "info";
+  readonly Warning: "warning";
+  readonly Error: "error";
 };
 
-export type DeliverabilitySeverityValue = 1 | 2 | 3;
-
-export interface DeliverabilityFindingFields {
-  code: string;
-  severity: DeliverabilitySeverityValue;
-  message: string;
-  subject?: string | null;
-}
-
 export declare class DeliverabilityFinding {
-  constructor(fields: DeliverabilityFindingFields);
+  constructor(
+    code: string,
+    severity: Exclude<DeliverabilitySeverityValue, "none">,
+    message: string,
+    evidence: string,
+    docUrl: string,
+  );
   readonly code: string;
-  readonly severity: DeliverabilitySeverityValue;
+  readonly severity: "info" | "warning" | "error";
   readonly message: string;
-  readonly subject: string | null;
+  readonly evidence: string;
+  readonly docUrl: string;
   toString(): string;
 }
 
-export interface DnsTxtRecord {
-  readonly segments: readonly string[];
-  readonly text: string;
+export interface DeliverabilityFindingJson {
+  code: string;
+  severity: "info" | "warning" | "error";
+  message: string;
+  evidence: string;
+  docUrl: string;
 }
 
-export interface DnsMxRecord {
-  readonly preference: number;
-  readonly exchange: string;
+export interface DeliverabilityReportJson {
+  passed: boolean;
+  errorCount: number;
+  warningCount: number;
+  infoCount: number;
+  findings: DeliverabilityFindingJson[];
+}
+
+export declare class DeliverabilityReport {
+  readonly findings: DeliverabilityFinding[];
+  readonly passed: boolean;
+  readonly errorCount: number;
+  readonly warningCount: number;
+  readonly infoCount: number;
+  add(finding: DeliverabilityFinding): this;
+  addRange(findings: Iterable<DeliverabilityFinding>): this;
+  count(severity: DeliverabilitySeverityValue): number;
+  toJSON(): DeliverabilityReportJson;
+}
+
+export type DnsStatusValue = "ok" | "nxdomain" | "nodata" | "timeout" | "servfail";
+
+/** The outcome of one DNS query; ordinary failures are statuses, never exceptions. */
+export declare const DnsStatus: {
+  readonly ok: "ok";
+  readonly nxdomain: "nxdomain";
+  readonly nodata: "nodata";
+  readonly timeout: "timeout";
+  readonly servfail: "servfail";
+};
+
+export declare class DnsResult {
+  constructor(status: DnsStatusValue, records: string[]);
+  readonly status: DnsStatusValue;
+  readonly records: readonly string[];
 }
 
 export interface DnsResolver {
-  resolveTxt(name: string, options?: object): Promise<DnsTxtRecord[]>;
-  resolveAddresses(name: string, options?: object): Promise<string[]>;
-  resolveMx(name: string, options?: object): Promise<DnsMxRecord[]>;
-  resolvePtr(address: string, options?: object): Promise<string[]>;
+  queryTxt(name: string): Promise<DnsResult>;
+  queryA(name: string): Promise<DnsResult>;
+  queryAaaa(name: string): Promise<DnsResult>;
+  queryMx(name: string): Promise<DnsResult>;
+  queryPtr(ipAddress: string): Promise<DnsResult>;
+  queryCname(name: string): Promise<DnsResult>;
 }
-
-export declare function assertDnsResolver<T extends DnsResolver>(resolver: T): T;

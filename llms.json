@@ -64,7 +64,7 @@
       "id": "AnointedAutomation.Deliverability",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Email deliverability preflight for .NET with no runtime dependencies: a typed finding and severity, TXT and MX record values, and the IDnsResolver abstraction every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The checks ship in the epic's child issues (#837 to #847).",
+      "description": "Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the IDnsResolver contract every network read goes through, for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The checks ship in the epic's child issues (#837 to #847).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md",
@@ -73,23 +73,24 @@
         "anointed": []
       },
       "keyNamespaces": [
-        "AnointedAutomation.Deliverability"
+        "AnointedAutomation.Deliverability",
+        "AnointedAutomation.Deliverability.Dns"
       ],
       "keyTypes": [
         "DeliverabilityFinding",
         "DeliverabilitySeverity",
+        "DeliverabilityReport",
         "IDnsResolver",
-        "DnsTxtRecord",
-        "DnsMxRecord",
-        "DnsResolutionException"
+        "DnsResult",
+        "DnsStatus"
       ],
-      "notes": "DeliverabilityFinding(code, severity, message, subject) rejects an empty code or message and DeliverabilitySeverity.None. DnsTxtRecord keeps the answer's character-strings in Segments and their concatenation in Text. IDnsResolver exposes ResolveTxtAsync, ResolveAddressesAsync, ResolveMxAsync and ResolvePtrAsync with a CancellationToken; a resolver throws DnsResolutionException rather than inventing an answer. There is no default resolver until #837; tests supply a fake. Codes are stable dotted strings shared with the npm package."
+      "notes": "DeliverabilityFinding(code, severity, message, evidence, docUrl) requires code, message, evidence and docUrl and rejects DeliverabilitySeverity.None. DeliverabilityReport sorts findings by severity descending then code and evidence, exposes Passed and the three severity counts, and ToJson writes {\"passed\",\"errorCount\",\"warningCount\",\"infoCount\",\"findings\":[{\"code\",\"severity\",\"message\",\"evidence\",\"docUrl\"}]} with a lower-case severity string. IDnsResolver exposes QueryTxtAsync, QueryAAsync, QueryAaaaAsync, QueryMxAsync, QueryPtrAsync and QueryCnameAsync with a CancellationToken; each returns a DnsResult, so ordinary DNS outcomes are statuses and never exceptions. A TXT record is the joined string per record and an MX record is \"<preference> <host>\". There is no default resolver until #837; tests supply a fake. Codes are stable dotted strings shared with the npm package."
     },
     {
       "id": "AnointedAutomation.Deliverability.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "The anointed-deliverability dotnet tool: the command shape for the email deliverability preflight. This release supports --help and --version only; the checks, the JSON report and --fail-under ship with #844.",
+      "description": "The anointed-deliverability dotnet tool: the command shape for the email deliverability preflight. This release supports --help only; the checks, the JSON report and --fail-under ship with #844.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md",
@@ -101,7 +102,7 @@
       },
       "keyNamespaces": [],
       "keyTypes": [],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.Deliverability.Cli; the command is anointed-deliverability. Exit codes: 0 for --help or --version, 2 for every other invocation until #844 adds the checks."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.Deliverability.Cli; the command is anointed-deliverability. Exit codes: 0 for --help, 2 for no arguments or any other argument until #844 adds the checks."
     },
     {
       "id": "AnointedAutomation.DonationReceipts",

@@ -10,8 +10,8 @@ MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointed
 
 ## Status
 
-This release is the skeleton tracked by #836: the typed finding and the DNS resolver contract every check will read
-DNS through. The checks themselves ship in the epic's child issues:
+This release is the skeleton tracked by #836: the typed finding and report, and the `DnsResult` contract every check
+will read DNS through. The checks themselves ship in the epic's child issues:
 
 | Area | Issue |
 |---|---|
@@ -26,53 +26,81 @@ DNS through. The checks themselves ship in the epic's child issues:
 | npm port of the checks and scorer with identical findings | #845 |
 | Deterministic fake-resolver suite and cross-stack fixtures | #846 |
 
-Until #837 lands there is no default resolver in this package; every caller supplies one.
+Until #837 lands there is no resolver in this package; every caller supplies one.
 
 ## Findings
 
 A check returns `DeliverabilityFinding` values. They are never thrown for a normal audit outcome:
 
 ```js
-import { DeliverabilityFinding, DeliverabilitySeverity } from "@anointedautomation/anointed-deliverability";
+import { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "@anointedautomation/anointed-deliverability";
 
-const finding = new DeliverabilityFinding({
-  code: "spf.record.missing",
-  severity: DeliverabilitySeverity.Error,
-  message: "The domain has no SPF record.",
-  subject: "example.com",
-});
+const finding = new DeliverabilityFinding(
+  "spf.record.missing",
+  DeliverabilitySeverity.Error,
+  "The domain has no SPF record.",
+  "no TXT record at example.com",
+  "https://www.rfc-editor.org/rfc/rfc7208#section-3.4",
+);
 
 console.log(finding.toString());
-// [Error] spf.record.missing: The domain has no SPF record. (example.com)
+// [error] spf.record.missing: The domain has no SPF record. (no TXT record at example.com) https://www.rfc-editor.org/rfc/rfc7208#section-3.4
 ```
 
-`DeliverabilitySeverity.None` is the undetermined value for the enum convention and is rejected by the constructor, so
-a check never reports an undetermined severity. Codes are stable dotted strings (`spf.*`, `dkim.*`, `dmarc.*`,
-`headers.*`, `bulk.*`, `sms.*`) shared with the .NET package, and a finding is frozen once created.
+`evidence` is the raw record, header or value the finding is about and `docUrl` is the RFC or guideline that explains
+the rule; both are required and the constructor throws when either is missing. `DeliverabilitySeverity.None` is the
+undetermined value and is rejected, so a check never reports an undetermined severity. Codes are stable dotted strings
+(`dns.*`, `spf.*`, `dkim.*`, `dmarc.*`, `unsub.*`, `ptr.*`, `readiness.*`, `campaign.*`) shared with the .NET package,
+and a finding is frozen once created.
+
+`DeliverabilityReport` collects findings, sorts them on read (severity descending, then code and evidence), exposes
+`passed`, `errorCount`, `warningCount` and `infoCount`, and `toJSON()` returns the shape the .NET `ToJson()` writes:
+
+```js
+const report = new DeliverabilityReport();
+report.add(finding);
+
+console.log(JSON.stringify(report));
+// {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.record.missing","severity":"error","message":"The domain has no SPF record.","evidence":"no TXT record at example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-3.4"}]}
+```
 
 ## DNS
 
-Every network read goes through one resolver shape:
+Every network read goes through one resolver shape, and an ordinary DNS outcome is a status, never an exception:
 
 ```js
-import { assertDnsResolver } from "@anointedautomation/anointed-deliverability";
+import { DnsResult, DnsStatus } from "@anointedautomation/anointed-deliverability";
 
-const resolver = assertDnsResolver({
-  resolveTxt: async (name) => [{ segments: ["v=spf1 -all"], text: "v=spf1 -all" }],
-  resolveAddresses: async (name) => ["192.0.2.10"],
-  resolveMx: async (name) => [{ preference: 10, exchange: "mail.example.com" }],
-  resolvePtr: async (address) => ["mail.example.com"],
-});
+const resolver = {
+  queryTxt: async (name) => new DnsResult(DnsStatus.ok, ["v=spf1 -all"]),
+  queryA: async (name) => new DnsResult(DnsStatus.ok, ["192.0.2.10"]),
+  queryAaaa: async (name) => new DnsResult(DnsStatus.nxdomain, []),
+  queryMx: async (name) => new DnsResult(DnsStatus.ok, ["10 mail.example.com"]),
+  queryPtr: async (ipAddress) => new DnsResult(DnsStatus.ok, ["mail.example.com"]),
+  queryCname: async (name) => new DnsResult(DnsStatus.nodata, []),
+};
 ```
 
-`segments` keeps the character-strings a TXT answer carries and `text` is their concatenation, because a long SPF,
-DKIM or DMARC record is split over the wire and the RFCs read the record as the concatenation. `assertDnsResolver`
-fails with a clear `TypeError` when a method is missing instead of running an empty audit. A resolver that cannot
-answer rejects rather than inventing an answer.
+`DnsStatus` has `ok`, `nxdomain`, `nodata`, `timeout` and `servfail`, matching `DnsStatus` in the .NET package without
+the undetermined value. An `ok` answer needs at least one record and every other status carries none, so a failed lookup
+can never be mistaken for an empty answer. A TXT record is the joined character-strings of one record and an MX record
+is `"<preference> <host>"`. CNAME is part of the contract because the DKIM selector check (#839) follows alias chains.
+
+`test/fake-resolver.js` has a `FakeDnsResolver` for tests: `set(type, name, result)`, `queryCount(type, name)`, names
+matched after trimming one trailing dot and ignoring case, and `nxdomain` for a name with no answer set.
 
 The adapter in this package uses `node:dns/promises` (#837). The .NET adapter is a minimal RFC 1035 UDP then TCP
 client over `System.Net.Sockets` that uses the operating system's configured nameservers: no DNS-over-HTTPS, no public
 resolver hard-coded, no third-party service.
+
+## Command
+
+```bash
+npx anointed-deliverability --help
+```
+
+This release carries the command shape only: `--help` prints the usage and exits 0, and every other invocation prints
+the usage to standard error and exits 2. The checks, the JSON report and `--fail-under` land with #844.
 
 ## Sources
 
@@ -90,8 +118,10 @@ change, and a newer RFC can obsolete an old one.
 - RFC 8058, Signaling One-Click Functionality for List Email Headers: https://www.rfc-editor.org/rfc/rfc8058.
   `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, an HTTPS URI in `List-Unsubscribe`, and a valid DKIM signature
   that covers both headers.
-- RFC 2369, The Use of URLs as Meta-Syntax for Core Mail List Commands and their Transport through Message Header
+- RFC 2369, The Use of URLs as Meta-Syntax for Core Mail List Commands and their Transmission through Message Header
   Fields: https://www.rfc-editor.org/rfc/rfc2369. The `List-Unsubscribe` header.
+- RFC 1035, Domain Names - Implementation and Specification: https://www.rfc-editor.org/rfc/rfc1035. The NXDOMAIN and
+  NODATA outcomes behind `DnsStatus`.
 - Google, Email sender guidelines: https://support.google.com/a/answer/81126. Senders of more than 5,000 messages a
   day need SPF, DKIM and DMARC aligned with the From domain, one-click unsubscribe plus a visible unsubscribe link for
   marketing mail, a spam rate below 0.30% (aim below 0.10%), valid forward and reverse DNS, TLS and RFC 5322

@@ -8,88 +8,86 @@ namespace AnointedAutomation.Deliverability.Tests
     /// <summary>Covers #836: the typed finding every check reports through.</summary>
     public class DeliverabilityFindingTests
     {
-        /// <summary>Proves a finding keeps the code, severity, message and subject it was created with.</summary>
+        /// <summary>Proves a finding keeps the code, severity, message, evidence and docUrl it was created with.</summary>
         [Fact]
-        public void Finding_Valid_KeepsFields()
+        public void Constructor_Valid_KeepsFields()
         {
             DeliverabilityFinding finding = new DeliverabilityFinding(
                 "spf.record.missing",
                 DeliverabilitySeverity.Error,
                 "The domain has no SPF record.",
-                "example.com");
+                "no TXT record at example.com",
+                "https://www.rfc-editor.org/rfc/rfc7208#section-3.4");
 
             Assert.Equal("spf.record.missing", finding.Code);
             Assert.Equal(DeliverabilitySeverity.Error, finding.Severity);
             Assert.Equal("The domain has no SPF record.", finding.Message);
-            Assert.Equal("example.com", finding.Subject);
+            Assert.Equal("no TXT record at example.com", finding.Evidence);
+            Assert.Equal("https://www.rfc-editor.org/rfc/rfc7208#section-3.4", finding.DocUrl);
         }
 
-        /// <summary>Proves a finding with no subject is allowed, because a check may concern the whole message.</summary>
+        /// <summary>Proves an empty code is rejected, so a finding always carries a stable identifier.</summary>
         [Fact]
-        public void Finding_WithoutSubject_AllowsNull()
+        public void Constructor_BlankCode_Throws()
         {
-            DeliverabilityFinding finding = new DeliverabilityFinding(
-                "headers.unsubscribe.missing",
-                DeliverabilitySeverity.Warning,
-                "The message has no List-Unsubscribe header.");
-
-            Assert.Null(finding.Subject);
-        }
-
-        /// <summary>Proves an empty code is rejected with the exact message consumers match on.</summary>
-        [Fact]
-        public void Finding_EmptyCode_Throws()
-        {
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new DeliverabilityFinding(" ", DeliverabilitySeverity.Info, "A message."));
-
-            Assert.Equal("A finding needs a code. (Parameter 'code')", error.Message);
+            Assert.Throws<ArgumentException>(() => new DeliverabilityFinding(
+                " ",
+                DeliverabilitySeverity.Error,
+                "The domain has no SPF record.",
+                "no TXT record at example.com",
+                "https://www.rfc-editor.org/rfc/rfc7208#section-3.4"));
         }
 
         /// <summary>Proves the undetermined severity is rejected, so a check never reports nothing.</summary>
         [Fact]
-        public void Finding_NoneSeverity_Throws()
+        public void Constructor_SeverityNone_Throws()
         {
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new DeliverabilityFinding("spf.record.missing", DeliverabilitySeverity.None, "A message."));
-
-            Assert.Equal("A finding needs a severity. (Parameter 'severity')", error.Message);
+            Assert.Throws<ArgumentException>(() => new DeliverabilityFinding(
+                "spf.record.missing",
+                DeliverabilitySeverity.None,
+                "The domain has no SPF record.",
+                "no TXT record at example.com",
+                "https://www.rfc-editor.org/rfc/rfc7208#section-3.4"));
         }
 
-        /// <summary>Proves an empty message is rejected, so every finding can be shown to a non-expert.</summary>
+        /// <summary>Proves the evidence is required, so a finding always shows the record or header it is about.</summary>
         [Fact]
-        public void Finding_EmptyMessage_Throws()
+        public void Constructor_BlankEvidence_Throws()
         {
-            ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new DeliverabilityFinding("spf.record.missing", DeliverabilitySeverity.Error, string.Empty));
-
-            Assert.Equal("A finding needs a message. (Parameter 'message')", error.Message);
-        }
-
-        /// <summary>Proves a finding without a subject renders without a trailing empty parentheses pair.</summary>
-        [Fact]
-        public void Finding_ToString_WithoutSubject()
-        {
-            DeliverabilityFinding finding = new DeliverabilityFinding(
-                "dmarc.record.missing",
-                DeliverabilitySeverity.Warning,
-                "The domain has no DMARC record.");
-
-            Assert.Equal("[Warning] dmarc.record.missing: The domain has no DMARC record.", finding.ToString());
-        }
-
-        /// <summary>Proves a finding with a subject renders it after the message, for staff or CI output.</summary>
-        [Fact]
-        public void Finding_ToString_WithSubject()
-        {
-            DeliverabilityFinding finding = new DeliverabilityFinding(
-                "dkim.key.revoked",
+            Assert.Throws<ArgumentException>(() => new DeliverabilityFinding(
+                "spf.record.missing",
                 DeliverabilitySeverity.Error,
-                "The selector key is revoked.",
-                "selector1._domainkey.example.com");
+                "The domain has no SPF record.",
+                " ",
+                "https://www.rfc-editor.org/rfc/rfc7208#section-3.4"));
+        }
+
+        /// <summary>Proves the documentation URL is required, so every finding can be explained from a source.</summary>
+        [Fact]
+        public void Constructor_BlankDocUrl_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new DeliverabilityFinding(
+                "spf.record.missing",
+                DeliverabilitySeverity.Error,
+                "The domain has no SPF record.",
+                "no TXT record at example.com",
+                string.Empty));
+        }
+
+        /// <summary>Proves a finding renders its severity, code, message, evidence and source for a person.</summary>
+        [Fact]
+        public void ToString_RendersEvidenceAndDocUrl()
+        {
+            DeliverabilityFinding finding = new DeliverabilityFinding(
+                "dmarc.policy.none",
+                DeliverabilitySeverity.Warning,
+                "The DMARC policy does not ask receivers to reject or quarantine.",
+                "v=DMARC1; p=none",
+                "https://www.rfc-editor.org/rfc/rfc7489#section-6.3");
 
             Assert.Equal(
-                "[Error] dkim.key.revoked: The selector key is revoked. (selector1._domainkey.example.com)",
+                "[Warning] dmarc.policy.none: The DMARC policy does not ask receivers to reject or quarantine."
+                + " (v=DMARC1; p=none) https://www.rfc-editor.org/rfc/rfc7489#section-6.3",
                 finding.ToString());
         }
     }

@@ -10,8 +10,8 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 
 ## Status
 
-This release is the skeleton tracked by #836: the typed finding, the DNS record values and the `IDnsResolver`
-abstraction every check will read DNS through. The checks themselves ship in the epic's child issues:
+This release is the skeleton tracked by #836: the typed finding and report, and the `DnsResult` contract every check
+will read DNS through. The checks themselves ship in the epic's child issues:
 
 | Area | Issue |
 |---|---|
@@ -40,32 +40,55 @@ DeliverabilityFinding finding = new DeliverabilityFinding(
     "spf.record.missing",
     DeliverabilitySeverity.Error,
     "The domain has no SPF record.",
-    "example.com");
+    "no TXT record at example.com",
+    "https://www.rfc-editor.org/rfc/rfc7208#section-3.4");
 
-Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF record. (example.com)
+Console.WriteLine(finding);
+// [Error] spf.record.missing: The domain has no SPF record. (no TXT record at example.com) https://www.rfc-editor.org/rfc/rfc7208#section-3.4
 ```
 
-`DeliverabilitySeverity.None` is the undetermined value for the enum convention and is rejected by the constructor, so
-a check never reports an undetermined severity. Codes are stable dotted strings (`spf.*`, `dkim.*`, `dmarc.*`,
-`headers.*`, `bulk.*`, `sms.*`) shared with the npm package.
+`Evidence` is the raw record, header or value the finding is about and `DocUrl` is the RFC or guideline that explains
+the rule; the constructor throws `ArgumentException` when either is blank. `DeliverabilitySeverity.None` is the
+undetermined value for the enum convention and is rejected, so a check never reports an undetermined severity. Codes
+are stable dotted strings (`dns.*`, `spf.*`, `dkim.*`, `dmarc.*`, `unsub.*`, `ptr.*`, `readiness.*`, `campaign.*`)
+shared with the npm package.
+
+`DeliverabilityReport` collects findings, sorts them on read (severity descending, then code and evidence ordinal),
+exposes `Passed` and the three counts, and `ToJson()` writes the exact shape the npm `toJSON()` returns:
+
+```csharp
+DeliverabilityReport report = new DeliverabilityReport();
+report.Add(finding);
+
+Console.WriteLine(report.ToJson());
+// {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.record.missing","severity":"error","message":"The domain has no SPF record.","evidence":"no TXT record at example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-3.4"}]}
+```
 
 ## DNS
 
-Every network read goes through one interface:
+Every network read goes through one interface in `AnointedAutomation.Deliverability.Dns`:
 
 ```csharp
 public interface IDnsResolver
 {
-    Task<IReadOnlyList<DnsTxtRecord>> ResolveTxtAsync(string name, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<IPAddress>> ResolveAddressesAsync(string name, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<DnsMxRecord>> ResolveMxAsync(string name, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<string>> ResolvePtrAsync(IPAddress address, CancellationToken cancellationToken = default);
+    Task<DnsResult> QueryTxtAsync(string name, CancellationToken ct);
+    Task<DnsResult> QueryAAsync(string name, CancellationToken ct);
+    Task<DnsResult> QueryAaaaAsync(string name, CancellationToken ct);
+    Task<DnsResult> QueryMxAsync(string name, CancellationToken ct);
+    Task<DnsResult> QueryPtrAsync(string ipAddress, CancellationToken ct);
+    Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct);
 }
 ```
 
-`DnsTxtRecord.Segments` keeps the character-strings a TXT answer carries and `DnsTxtRecord.Text` is their
-concatenation, because a long SPF, DKIM or DMARC record is split over the wire and the RFCs read the record as the
-concatenation. A resolver that cannot answer throws `DnsResolutionException`; it never invents an answer.
+A `DnsResult` is a `Status` and the text `Records` of the answer. Ordinary DNS outcomes are statuses, never exceptions:
+`Ok`, `NxDomain`, `NoData`, `Timeout` and `ServerFail` (plus the undetermined `None`, which a resolver never returns and
+the constructor rejects). An `Ok` answer carries at least one record and every other status carries none, so a failed
+lookup can never be mistaken for an empty answer. A TXT record is the joined character-strings of one record and an MX
+record is `"<preference> <host>"`. CNAME is part of the contract because the DKIM selector check (#839) follows alias
+chains.
+
+Tests answer from `FakeDnsResolver` in the test project: `Set(type, name, result)` and `QueryCount(type, name)`, names
+matched after trimming one trailing dot and ignoring case, and `NxDomain` for a name with no answer set.
 
 The adapter in the npm package uses `node:dns/promises`. The .NET adapter (#837) is a minimal RFC 1035 UDP then TCP
 client over `System.Net.Sockets` that uses the operating system's configured nameservers: no DNS-over-HTTPS, no public
@@ -87,8 +110,10 @@ change, and a newer RFC can obsolete an old one.
 - RFC 8058, Signaling One-Click Functionality for List Email Headers: https://www.rfc-editor.org/rfc/rfc8058.
   `List-Unsubscribe-Post: List-Unsubscribe=One-Click`, an HTTPS URI in `List-Unsubscribe`, and a valid DKIM signature
   that covers both headers.
-- RFC 2369, The Use of URLs as Meta-Syntax for Core Mail List Commands and their Transport through Message Header
+- RFC 2369, The Use of URLs as Meta-Syntax for Core Mail List Commands and their Transmission through Message Header
   Fields: https://www.rfc-editor.org/rfc/rfc2369. The `List-Unsubscribe` header.
+- RFC 1035, Domain Names - Implementation and Specification: https://www.rfc-editor.org/rfc/rfc1035. The NXDOMAIN and
+  NODATA outcomes behind `DnsStatus`.
 - Google, Email sender guidelines: https://support.google.com/a/answer/81126. Senders of more than 5,000 messages a
   day need SPF, DKIM and DMARC aligned with the From domain, one-click unsubscribe plus a visible unsubscribe link for
   marketing mail, a spam rate below 0.30% (aim below 0.10%), valid forward and reverse DNS, TLS and RFC 5322

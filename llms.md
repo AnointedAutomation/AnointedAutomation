@@ -70,12 +70,12 @@ Console.WriteLine(policy.ToText());
 
 ### AnointedAutomation.Deliverability 1.0.0
 
-Email deliverability preflight for .NET with no runtime dependencies: a typed finding and severity, TXT and MX record values, and the `IDnsResolver` abstraction every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The checks ship in the epic's child issues (#837 to #847).
+Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The checks ship in the epic's child issues (#837 to #847).
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.Deliverability`
-- Key types: `DeliverabilityFinding`, `DeliverabilitySeverity`, `IDnsResolver`, `DnsTxtRecord`, `DnsMxRecord`, `DnsResolutionException`
-- Notes: `DeliverabilityFinding(code, severity, message, subject)` rejects an empty code or message and `DeliverabilitySeverity.None`. `DnsTxtRecord.Segments` keeps the character-strings a TXT answer carries and `Text` is their concatenation. `IDnsResolver` exposes `ResolveTxtAsync`, `ResolveAddressesAsync`, `ResolveMxAsync` and `ResolvePtrAsync` with a `CancellationToken`; a resolver throws `DnsResolutionException` rather than inventing an answer, and there is no default resolver until #837, so tests supply a fake. Codes are stable dotted strings (`spf.*`, `dkim.*`, `dmarc.*`, `headers.*`, `bulk.*`, `sms.*`) shared with the npm package.
+- Namespaces: `AnointedAutomation.Deliverability`, `AnointedAutomation.Deliverability.Dns`
+- Key types: `DeliverabilityFinding`, `DeliverabilitySeverity`, `DeliverabilityReport`, `IDnsResolver`, `DnsResult`, `DnsStatus`
+- Notes: `DeliverabilityFinding(code, severity, message, evidence, docUrl)` requires the code, message, evidence and docUrl and rejects `DeliverabilitySeverity.None`. `DeliverabilityReport` sorts findings by severity descending then code and evidence, exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed","errorCount","warningCount","infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}` with a lower-case severity string. `IDnsResolver` exposes `QueryTxtAsync`, `QueryAAsync`, `QueryAaaaAsync`, `QueryMxAsync`, `QueryPtrAsync` and `QueryCnameAsync` with a `CancellationToken`; each returns a `DnsResult`, so ordinary DNS outcomes (`NxDomain`, `NoData`, `Timeout`, `ServerFail`) are statuses and never exceptions. A TXT record is the joined string per record and an MX record is `"<preference> <host>"`. Codes are stable dotted strings (`dns.*`, `spf.*`, `dkim.*`, `dmarc.*`, `unsub.*`, `ptr.*`, `readiness.*`, `campaign.*`) shared with the npm package. There is no default resolver until #837, so tests and callers supply one (`FakeDnsResolver` in the test project).
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md)
 
 ```bash
@@ -89,9 +89,10 @@ DeliverabilityFinding finding = new DeliverabilityFinding(
     "spf.record.missing",
     DeliverabilitySeverity.Error,
     "The domain has no SPF record.",
-    "example.com");
+    "no TXT record at example.com",
+    "https://www.rfc-editor.org/rfc/rfc7208#section-3.4");
 
-Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF record. (example.com)
+Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF record. (no TXT record at example.com) https://www.rfc-editor.org/rfc/rfc7208#section-3.4
 ```
 
 ### AnointedAutomation.Deliverability.Cli 1.0.0
@@ -99,7 +100,7 @@ Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF
 The `anointed-deliverability` dotnet tool for the email deliverability preflight.
 
 - Depends on: NuGet none; AnointedAutomation `AnointedAutomation.Deliverability`
-- Notes: this release supports `--help` and `--version`; every other invocation exits with code `2` and a message saying the checks are not included. The full command, the JSON report and `--fail-under` ship with #844.
+- Notes: `--help` prints the usage to stdout and exits `0`; no arguments or any other argument prints the usage to stderr and exits `2`. The full command, the JSON report and `--fail-under` ship with #844.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli
 
 ```bash

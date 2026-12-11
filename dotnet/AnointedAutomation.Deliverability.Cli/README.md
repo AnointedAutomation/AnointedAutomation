@@ -14,6 +14,9 @@ anointed-deliverability --help
 
 ## Status
 
-This release is the command shape from #836. `--help` and `--version` work and every other invocation exits with code
-`2` and a message saying the checks are not included. The full command, the JSON report and `--fail-under` for CI land
-with #844, on the same command name and package id.
+This release is the command shape from #836. `--help` prints the usage and exits `0`; no arguments or any other
+argument prints the usage to standard error and exits `2`. The full command, the JSON report and `--fail-under` for CI
+land with #844, on the same command name and package id.
+
+Exit codes: `0` the audit passed (no error findings), `1` at least one error finding, `2` the arguments were invalid.
+Only `--help` returns `0` in this release, because there is nothing to audit yet.

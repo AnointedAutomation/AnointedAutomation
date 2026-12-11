@@ -145,6 +145,9 @@ jobs:
       - name: Run Deliverability Tests
         run: dotnet test AnointedAutomation.Deliverability.Tests/AnointedAutomation.Deliverability.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Deliverability CLI Tests
+        run: dotnet test AnointedAutomation.Deliverability.Cli.Tests/AnointedAutomation.Deliverability.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run SSO Tests
         run: dotnet test AnointedAutomation.SSO.Tests/AnointedAutomation.SSO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
