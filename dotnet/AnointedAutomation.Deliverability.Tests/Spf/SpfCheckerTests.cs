@@ -239,6 +239,27 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Equal(DeliverabilitySeverity.Warning, Required(result, "spf.no-all").Severity);
         }
 
+        /// <summary>
+        /// Proves the policy flag stops at an include: a redirect inside an include target must not be read as the
+        /// root's verdict (RFC 7208 section 5.2), so its missing all term is not a warning and a +all there is not an
+        /// error.
+        /// </summary>
+        [Fact]
+        public async Task IncludeThenRedirect_NoPolicyFinding()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "example.com", Txt("v=spf1 include:_spf.vendor.net -all"));
+            resolver.Set("TXT", "_spf.vendor.net", Txt("v=spf1 redirect=_spf2.vendor.net"));
+            resolver.Set("TXT", "_spf2.vendor.net", Txt("v=spf1 ip4:192.0.2.1"));
+
+            SpfResult result = await SpfChecker.CheckAsync("example.com", resolver);
+
+            Assert.DoesNotContain(result.Findings, finding => string.Equals(finding.Code, "spf.no-all", StringComparison.Ordinal));
+            Assert.DoesNotContain(result.Findings, finding => string.Equals(finding.Code, "spf.all-pass", StringComparison.Ordinal));
+            Assert.Equal(0, CountOf(result, DeliverabilitySeverity.Error));
+            Assert.Equal(2, result.LookupCount);
+        }
+
         /// <summary>Proves a macro is counted as a lookup but never expanded and never queried.</summary>
         [Fact]
         public async Task Macro_NotEvaluatedInfo()

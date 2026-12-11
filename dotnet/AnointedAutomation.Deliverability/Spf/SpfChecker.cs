@@ -340,7 +340,7 @@ namespace AnointedAutomation.Deliverability.Spf
                         {
                             continue;
                         }
-                        await FollowAsync(includeTarget, path, false, ct);
+                        await FollowAsync(includeTarget, path, false, isPolicyRecord, ct);
                         continue;
                     }
                     if (string.Equals(term.Name, "exists", StringComparison.Ordinal))
@@ -416,7 +416,7 @@ namespace AnointedAutomation.Deliverability.Spf
                     {
                         return;
                     }
-                    await FollowAsync(NormalizeName(redirect), path, true, ct);
+                    await FollowAsync(NormalizeName(redirect), path, true, isPolicyRecord, ct);
                     return;
                 }
 
@@ -473,9 +473,10 @@ namespace AnointedAutomation.Deliverability.Spf
             /// <param name="target">The normalized target domain.</param>
             /// <param name="path">The domains on the current path.</param>
             /// <param name="isRedirect">True for a redirect, false for an include.</param>
+            /// <param name="isPolicyRecord">True when the record that names this term decides the policy.</param>
             /// <param name="ct">Cancels the DNS reads.</param>
             /// <returns>A task that ends when the branch is walked.</returns>
-            private async Task FollowAsync(string target, IReadOnlyList<string> path, bool isRedirect, CancellationToken ct)
+            private async Task FollowAsync(string target, IReadOnlyList<string> path, bool isRedirect, bool isPolicyRecord, CancellationToken ct)
             {
                 if (ContainsDomain(path, target))
                 {
@@ -550,7 +551,9 @@ namespace AnointedAutomation.Deliverability.Spf
 
                 List<string> next = new List<string>(path);
                 next.Add(target);
-                await WalkAsync(target, records[0], next, isRedirect, ct);
+                // A redirect replaces the verdict of the record that names it, but an include never sets the root's
+                // verdict (RFC 7208 section 5.2), so a redirect inside an include stays off the policy path.
+                await WalkAsync(target, records[0], next, isPolicyRecord && isRedirect, ct);
             }
 
             /// <summary>Reads the addresses an <c>a</c> mechanism selects, and counts a void lookup when none exists.</summary>
