@@ -114,7 +114,7 @@ test("gift none kind throws", () => {
  * Proves a benefit with a negative fair market value is rejected and the message names the gift.
  */
 test("benefit negative value throws", () => {
-  const benefits = [new GiftBenefit({ description: "A dinner", fairMarketValueMinor: -1, isInsubstantial: false })];
+  const benefits = [new GiftBenefit({ description: "A dinner", fairMarketValueMinor: -1, isInsubstantial: false, isIntangibleReligious: false })];
 
   throwsWithMessage(
     () => gift({ benefits }),
@@ -136,7 +136,7 @@ test("donor empty id throws", () => {
  * Proves a valid cash gift is kept exactly as given: every property and the copied lists match the input.
  */
 test("gift valid keeps fields", () => {
-  const benefits = [new GiftBenefit({ description: "A dinner", fairMarketValueMinor: 2500, isInsubstantial: false })];
+  const benefits = [new GiftBenefit({ description: "A dinner", fairMarketValueMinor: 2500, isInsubstantial: false, isIntangibleReligious: false })];
   const valid = new Gift({
     id: "gift-1",
     donorId: "donor-1",
@@ -163,6 +163,21 @@ test("gift valid keeps fields", () => {
   assert.equal(valid.benefits[0].description, "A dinner");
   assert.equal(valid.benefits[0].fairMarketValueMinor, 2500);
   assert.equal(valid.benefits[0].isInsubstantial, false);
+  assert.equal(valid.benefits[0].isIntangibleReligious, false);
+});
+
+/**
+ * Proves a benefit carries the intangible religious flag, so a religious organization can use the Publication 1771
+ * statement, and that a missing flag is rejected rather than silently read as false.
+ */
+test("gift benefit keeps intangible religious flag", () => {
+  const benefit = new GiftBenefit({ description: "A religious ceremony", fairMarketValueMinor: null, isInsubstantial: false, isIntangibleReligious: true });
+
+  assert.equal(benefit.isIntangibleReligious, true);
+  throwsWithMessage(
+    () => new GiftBenefit({ description: "A religious ceremony", fairMarketValueMinor: null, isInsubstantial: false }),
+    "GiftBenefit isIntangibleReligious must be a boolean.",
+  );
 });
 
 /**

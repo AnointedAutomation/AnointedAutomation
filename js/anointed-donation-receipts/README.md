@@ -16,7 +16,7 @@ MIT licensed. Node 20+. Installs with `npm install @anointedautomation/anointed-
 | `Donor` | `id`, `displayName`, `familyName`, `address`, `emails`, `householdId` | `id` and `displayName` are required. |
 | `GiftKind` | `None`, `Cash`, `Check`, `Card`, `Ach`, `NonCash` | Cash, Check, Card and Ach are the cash-type kinds. |
 | `NonCashCategory` | `None`, `Vehicle`, `Securities`, `Property`, `Other` | Required for a non-cash gift. |
-| `GiftBenefit` | `description`, `fairMarketValueMinor`, `isInsubstantial` | What the donor received in return. |
+| `GiftBenefit` | `description`, `fairMarketValueMinor`, `isInsubstantial`, `isIntangibleReligious` | What the donor received in return; an intangible religious benefit only counts as one at a religious organization. |
 | `Gift` | `id`, `donorId`, `date`, `kind`, `amountMinor`, `currency`, `description`, `nonCashCategory`, `fundOrNote`, `benefits` | A cash-type gift needs `amountMinor`; a non-cash gift must not have one and needs `description` and a category. |
 | `ReceiptSeverity` | `None`, `Info`, `Warning`, `Error` | Same shape as `SeoSeverity` in `@anointedautomation/anointed-seo`. |
 | `ReceiptFinding` | `code`, `severity`, `message`, `subjectId` | One machine-readable result. |
@@ -52,7 +52,7 @@ const gift = new Gift({
   description: null,
   nonCashCategory: NonCashCategory.None,
   fundOrNote: "General fund",
-  benefits: [new GiftBenefit({ description: "A dinner", fairMarketValueMinor: 2500, isInsubstantial: true })],
+  benefits: [new GiftBenefit({ description: "A dinner", fairMarketValueMinor: 2500, isInsubstantial: true, isIntangibleReligious: false })],
 });
 
 const organization = new Organization({ legalName: "Example Charity", ein: "12-3456789", address, isReligiousOrg: false, signerName: null, signerTitle: null });

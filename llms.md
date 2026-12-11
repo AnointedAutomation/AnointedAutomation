@@ -70,13 +70,13 @@ Console.WriteLine(policy.ToText());
 
 ### AnointedAutomation.DonationReceipts 1.0.0
 
-Models, validation and the pluggable interfaces for written acknowledgments of charitable gifts, with no runtime dependencies. This release is the shared skeleton: the model, checked at construction, plus the clock, numbering, template and renderer seams the later issues fill in.
+Per-gift receipt rules for written acknowledgments of charitable gifts, with no runtime dependencies: the $250 acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, quid pro quo routing, typed findings, plus the model, checked at construction, and the clock, numbering, template and renderer seams.
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.DonationReceipts` (models and validation), `.Abstractions` (interfaces)
-- Key types: `Organization`, `PostalAddress`, `Donor`, `Gift`, `GiftKind`, `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement`, `ReceiptFinding`, `ReceiptSeverity`, `IClock`, `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`, `RenderOptions`
-- Key members: `Gift.AmountMinor` (integer minor units, `long`), `Gift.Date` (`DateOnly`, no time zone), `Gift.Currency` (three-letter upper-case ISO 4217), `Organization.Ein` (`NN-NNNNNNN`)
-- Notes: a constructor throws `ArgumentException` with a message that names the field, so an invalid model cannot exist. Cash, Check, Card and Ach are the cash-type kinds and need `AmountMinor`; a non-cash gift must not have one and needs a description and a non-cash category. Unknown values are `null`, never `0`. `Receipt` and `YearEndStatement` are placeholders: receipt rules, quid pro quo, households, templates and year-end statements land in later issues of epic #825. The same model and the same error messages exist in `@anointedautomation/anointed-donation-receipts`.
+- Namespaces: `AnointedAutomation.DonationReceipts` (models, findings and the built receipt), `.Rules` (thresholds, acknowledgment policy, statement texts, quid pro quo placeholder), `.Formatting`, `.Receipts` (builder, options, path, numbering), `.Abstractions` (interfaces)
+- Key types: `ReceiptBuilder`, `Receipt`, `ReceiptOptions`, `ReceiptPath`, `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `StatementTexts`, `MoneyFormat`, `InMemoryReceiptNumbering`, `QuidProQuoResult`, `Organization`, `PostalAddress`, `Donor`, `Gift`, `GiftKind`, `NonCashCategory`, `GiftBenefit`, `YearEndStatement`, `ReceiptFinding`, `ReceiptSeverity`, `IClock`, `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`, `RenderOptions`
+- Key members: `IrsRules.AcknowledgmentThresholdMinor` (25000, the IRS 250 dollar rule; exactly 250.00 is Required), `IrsRules.QuidProQuoThresholdMinor` (7500), `StatementTexts.Pub1771` (the four Publication 1771 texts), `ReceiptOptions.DonorFilingDeadline` (null leaves `receipt.timing` off), `Receipt.Acknowledgment`, `Receipt.Path`, `Receipt.Statement`, `Receipt.Findings`, `Receipt.ToJson()`, `GiftBenefit.IsIntangibleReligious`, `Gift.AmountMinor` (integer minor units, `long`), `Gift.Date` (`DateOnly`, no time zone), `Gift.Currency` (three-letter upper-case ISO 4217), `Organization.Ein` (`NN-NNNNNNN`)
+- Notes: a constructor throws `ArgumentException` with a message that names the field, so an invalid model cannot exist. Cash, Check, Card and Ach are the cash-type kinds and need `AmountMinor`; a non-cash gift must not have one and needs a description and a non-cash category. Unknown values are `null`, never `0`. `ReceiptBuilder.Build` returns one receipt per gift: `Recommended` under 250.00, `Required` at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws. The default no-benefits statement is exactly `No goods or services were provided in exchange for this contribution.`; only a religious organization whose every benefit is intangible and religious gets the Publication 1771 intangible-religious-benefits statement; a substantial benefit routes the receipt to `ReceiptPath.QuidProQuo` with the descriptions and summed good-faith value, and the deductible split lands in a later issue (`Receipt.QuidProQuoResult` is null). Findings are `receipt.missing-statement` (Error) and `receipt.timing` (Warning); an invalid EIN is an argument error, so `receipt.org-ein-invalid` is never emitted, and one gift has one amount, so `receipt.amount-mismatch` is not emitted either. The output path reads no machine clock, random value or generated id: the same inputs and clock produce byte-identical JSON. `YearEndStatement` is still a placeholder (year-end statements land in a later issue of epic #825). The same model and the same error messages exist in `@anointedautomation/anointed-donation-receipts`.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DonationReceipts (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DonationReceipts/README.md)
 
 ```bash
@@ -87,19 +87,33 @@ dotnet add package AnointedAutomation.DonationReceipts
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.DonationReceipts;
+using AnointedAutomation.DonationReceipts.Abstractions;
+using AnointedAutomation.DonationReceipts.Receipts;
+using AnointedAutomation.DonationReceipts.Rules;
 
 PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
+Donor donor = new Donor("donor-1", "Example Donor", "Donor", address, new List<string>(), null);
 Gift gift = new Gift(
     "gift-1",
-    "donor-1",
+    donor.Id,
     new DateOnly(2026, 12, 1),
     GiftKind.Cash,
-    12500L,
+    25000L,
     "USD",
     null,
     NonCashCategory.None,
     "General fund",
     new List<GiftBenefit>());
+Organization organization = new Organization("Example Charity", "12-3456789", address, false, null, null);
+
+Receipt receipt = ReceiptBuilder.Build(
+    organization,
+    donor,
+    gift,
+    new ReceiptOptions(StatementTexts.Pub1771, new FixedClock(new DateOnly(2027, 1, 15)), new InMemoryReceiptNumbering("R-", 1L), null));
+
+Console.WriteLine(receipt.Acknowledgment); // Required
+Console.WriteLine(receipt.Statement);      // No goods or services were provided in exchange for this contribution.
 ```
 
 ### AnointedAutomation.SEO.AspNetCore 1.0.0

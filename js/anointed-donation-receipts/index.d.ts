@@ -108,6 +108,8 @@ export interface GiftBenefitFields {
   description: string;
   fairMarketValueMinor?: number | null;
   isInsubstantial: boolean;
+  /** True for an intangible religious benefit, such as a religious ceremony. */
+  isIntangibleReligious: boolean;
 }
 
 /** Something the donor received in return for a gift. */
@@ -116,6 +118,7 @@ export class GiftBenefit {
   readonly description: string;
   readonly fairMarketValueMinor?: number | null;
   readonly isInsubstantial: boolean;
+  readonly isIntangibleReligious: boolean;
 }
 
 export interface GiftFields {

@@ -109,7 +109,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         [Fact]
         public void Benefit_NegativeValue_Throws()
         {
-            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A dinner", -1L, false) };
+            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A dinner", -1L, false, false) };
 
             ArgumentException error = Assert.Throws<ArgumentException>(
                 () => Gift(GiftKind.Cash, 100L, "USD", null, NonCashCategory.None, benefits));
@@ -132,7 +132,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         public void Gift_Valid_KeepsFields()
         {
             DateOnly date = new DateOnly(2026, 12, 1);
-            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A dinner", 2500L, false) };
+            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A dinner", 2500L, false, false) };
             Gift gift = new Gift("gift-1", "donor-1", date, GiftKind.Cash, 12500L, "USD", null, NonCashCategory.None, "General fund", benefits);
 
             Assert.Equal("gift-1", gift.Id);
@@ -148,6 +148,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal("A dinner", gift.Benefits[0].Description);
             Assert.Equal(2500L, gift.Benefits[0].FairMarketValueMinor);
             Assert.False(gift.Benefits[0].IsInsubstantial);
+            Assert.False(gift.Benefits[0].IsIntangibleReligious);
         }
 
         /// <summary>Proves the other validated models keep their fields too, so validation never rewrites input.</summary>
