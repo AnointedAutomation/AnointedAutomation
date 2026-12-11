@@ -1008,7 +1008,15 @@
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.Owin",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.SSO.Owin/README.md",
       "dependencies": {
-        "nuget": [],
+        "nuget": [
+          "Microsoft.AspNet.Mvc",
+          "Microsoft.Bcl.Cryptography",
+          "Microsoft.Bcl.TimeProvider",
+          "Microsoft.IdentityModel.Protocols.OpenIdConnect",
+          "Microsoft.Owin.Security.Cookies",
+          "Microsoft.Owin.Security.OpenIdConnect",
+          "System.Text.Json"
+        ],
         "anointed": ["AnointedAutomation.Logging"]
       },
       "keyNamespaces": [
