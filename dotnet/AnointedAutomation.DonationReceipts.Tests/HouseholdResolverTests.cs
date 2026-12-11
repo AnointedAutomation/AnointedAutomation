@@ -218,6 +218,41 @@ namespace AnointedAutomation.DonationReceipts.Tests
         }
 
         /// <summary>
+        /// Proves a doNotMerge pair also stays apart when a third donor shares an email with each of them: the join
+        /// through that donor is refused, so the pair is never put in one household indirectly.
+        /// </summary>
+        [Fact]
+        public void Resolve_DoNotMergeChain_StaysSplit()
+        {
+            Donor first = Donor("donor-a", "Example", Address("1 Example Way", "00000"), Emails("a@example.com"), null);
+            Donor second = Donor("donor-b", "Example", Address("2 Other Way", "11111"), Emails("b@example.com"), null);
+            Donor bridge = Donor("donor-c", "Example", Address("3 Third Way", "33333"), Emails("a@example.com", "b@example.com"), null);
+
+            HouseholdResult result = HouseholdResolver.Resolve(
+                new Donor[] { first, second, bridge },
+                Options(false, true, false, Pairs(("donor-a", "donor-b"))));
+
+            Assert.Equal(2, result.Households.Count);
+
+            Household withFirst = result.Households[0];
+            Assert.Equal("hh-donor-a", withFirst.Id);
+            Assert.Equal(2, withFirst.Members.Count);
+            Assert.Equal("donor-a", withFirst.Members[0].Donor.Id);
+            Assert.Equal("donor-c", withFirst.Members[1].Donor.Id);
+
+            Household withSecond = result.Households[1];
+            Assert.Equal("hh-donor-b", withSecond.Id);
+            Assert.Equal("donor-b", Assert.Single(withSecond.Members).Donor.Id);
+
+            Assert.Equal(2, result.Findings.Count);
+            Assert.Equal("household.do-not-merge-honored", result.Findings[0].Code);
+            Assert.Equal(ReceiptSeverity.Info, result.Findings[0].Severity);
+            Assert.Equal("household.shared-email", result.Findings[1].Code);
+            Assert.Equal(ReceiptSeverity.Warning, result.Findings[1].Severity);
+            Assert.Equal("hh-donor-a", result.Findings[1].SubjectId);
+        }
+
+        /// <summary>
         /// Proves donors are never merged on a matching name alone: the same family name with different addresses and
         /// emails stays two households even with every grouping option on.
         /// </summary>
