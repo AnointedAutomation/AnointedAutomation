@@ -1,6 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Testing;
+using Microsoft.CodeAnalysis.Testing;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Tests
@@ -167,6 +170,29 @@ class C
         }
 
         /// <summary>
+        /// Proves a <c>case var x</c> label is reported: the same pattern form as <c>is var</c>, in a switch.
+        /// </summary>
+        [Fact]
+        public async Task CaseVarPattern_Reports()
+        {
+            string source = @"class C
+{
+    int M(object value)
+    {
+        switch (value)
+        {
+            case {|AA0001:var|} other:
+                return 1;
+            default:
+                return 0;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<ExplicitTypeAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves explicit types are never reported.
         /// </summary>
         [Fact]
@@ -283,6 +309,71 @@ class C
             await AnalyzerTest.VerifyAnalyzerWithGlobalConfigAsync<ExplicitTypeAnalyzer>(
                 source,
                 "build_property.IsTestProject = true");
+        }
+
+        /// <summary>
+        /// Proves the test exemption is on when the option is written out as true, not only when it is unset.
+        /// </summary>
+        [Fact]
+        public async Task TestProjectWithOptionOn_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        var x = 1;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<ExplicitTypeAnalyzer>(
+                source,
+                settings: "aa0001.allow_in_tests = true",
+                assemblyName: "Company.Product.Tests");
+        }
+
+        /// <summary>
+        /// Proves generated code is never reported, even when the path alone says so (no auto-generated comment).
+        /// </summary>
+        [Fact]
+        public async Task GeneratedFile_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        var x = 1;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerInFileAsync<ExplicitTypeAnalyzer>("X.g.cs", source);
+        }
+
+        /// <summary>
+        /// Proves a malformed <c>aa0001.allow_in_tests</c> is not ignored: AA9000 names the key and the value, and the
+        /// rule keeps its default, so the <c>var</c> stays allowed.
+        /// </summary>
+        [Fact]
+        public async Task MalformedAllowInTestsOption_ReportsAA9000()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        var x = 1;
+    }
+}";
+
+            CSharpAnalyzerTest<ExplicitTypeAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<ExplicitTypeAnalyzer, DefaultVerifier>
+            {
+                TestCode = source
+            };
+
+            test.TestState.AnalyzerConfigFiles.Add(("/.editorconfig", AnalyzerTest.EditorConfigHeader + "aa0001.allow_in_tests = maybe"));
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
+                    .WithArguments(ExplicitTypeAnalyzer.AllowInTestsKey, "maybe"));
+            test.SolutionTransforms.Add((solution, projectId) => solution.WithProjectAssemblyName(projectId, "Company.Product.Tests"));
+            await test.RunAsync();
         }
 
         /// <summary>

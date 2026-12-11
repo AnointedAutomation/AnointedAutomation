@@ -33,9 +33,11 @@ namespace AnointedAutomation.Analyzers
             helpLinkUri: HelpLink);
 
         /// <summary>
-        /// Gets the descriptor this analyzer reports.
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
+        /// read.
         /// </summary>
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <summary>
         /// Registers the declaration forms that can carry a <c>var</c> type.
@@ -78,6 +80,11 @@ namespace AnointedAutomation.Analyzers
 
         private static void AnalyzeVariableDeclaration(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
             VariableDeclarationSyntax declaration = (VariableDeclarationSyntax)context.Node;
             if (!IsVar(declaration.Type, context))
             {
@@ -100,6 +107,11 @@ namespace AnointedAutomation.Analyzers
 
         private static void AnalyzeForEachStatement(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
             ForEachStatementSyntax statement = (ForEachStatementSyntax)context.Node;
             if (!IsVar(statement.Type, context))
             {
@@ -117,6 +129,11 @@ namespace AnointedAutomation.Analyzers
 
         private static void AnalyzeDeclarationExpression(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
             DeclarationExpressionSyntax expression = (DeclarationExpressionSyntax)context.Node;
             if (!IsVar(expression.Type, context))
             {
@@ -140,6 +157,11 @@ namespace AnointedAutomation.Analyzers
 
         private static void AnalyzeDeclarationPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
             DeclarationPatternSyntax pattern = (DeclarationPatternSyntax)context.Node;
             if (!IsVar(pattern.Type, context))
             {
@@ -162,6 +184,11 @@ namespace AnointedAutomation.Analyzers
 
         private static void AnalyzeVarPattern(SyntaxNodeAnalysisContext context, AnalyzerOptionsReader reader, bool testProject)
         {
+            if (GeneratedCode.IsGenerated(context.Node.SyntaxTree))
+            {
+                return;
+            }
+
             VarPatternSyntax pattern = (VarPatternSyntax)context.Node;
             if (AllowedHere(context, reader, testProject))
             {
