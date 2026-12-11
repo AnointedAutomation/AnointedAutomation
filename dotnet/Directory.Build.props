@@ -6,13 +6,14 @@
     <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
 
-  <!-- Adopted by #818 (epic #810). Every project is analyzed by the rules this repository publishes. The two analyzer
-       projects and their tests are excluded: a reference back would be a build cycle, and their test sources hold
-       deliberate violations. The rules stay warnings for now (AA0006 is already an error with zero hits), because
-       every project treats warnings as errors; ADOPTION.md holds the counts and the plan that removes this line. -->
+  <!-- Adopted by #818 (epic #810). Every project is analyzed by the rules this repository publishes. Only the analyzer
+       assembly is referenced: the code fixes run in the IDE and in `dotnet format`, never in a build, so a build has no
+       use for them, and `PrivateAssets="all"` keeps this reference out of every nuspec. The analyzer projects and their
+       tests are excluded: a reference back would be a build cycle, and their test sources hold deliberate violations.
+       The rules stay warnings for now (AA0006 is already an error with zero hits), because every project treats
+       warnings as errors; ADOPTION.md holds the counts and the plan that removes this line. -->
   <ItemGroup Condition="'$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.CodeFixes' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.Tests'">
-    <ProjectReference Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
-    <ProjectReference Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers.CodeFixes/AnointedAutomation.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
     <CompilerVisibleProperty Include="IsTestProject" />
   </ItemGroup>
 

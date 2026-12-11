@@ -59,9 +59,10 @@ Packages (104): `AnointedAutomation.Objects` 32, `AnointedAutomation.Serializati
 
 ## What the adoption changed
 
-1. `dotnet/Directory.Build.props` references both analyzer assemblies for every project except the two analyzer
-   projects and their tests, exposes `IsTestProject` so AA0001 can exempt tests, and lists AA0001 to AA0005 in
-   `<WarningsNotAsErrors>`.
+1. `dotnet/Directory.Build.props` references the analyzer assembly for every project except the two analyzer projects
+   and their tests, with `PrivateAssets="all"` so the reference never reaches a nuspec. The code fixes are not
+   referenced: they run in the IDE and in `dotnet format`, never in a build. It also exposes `IsTestProject` so AA0001
+   can exempt tests, and lists AA0001 to AA0005 in `<WarningsNotAsErrors>`.
 2. The root `.editorconfig` sets every rule's severity and this repository's AA0005 options:
    `aa0005.stderr_assemblies = *.Cli` and `aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography`.
 3. The empty catches the analyzer found are fixed, so AA0006 is an error from day one:

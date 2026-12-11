@@ -22,6 +22,18 @@ namespace AnointedAutomation.Logging.Tests
             "AnointedAutomation.Logging",
         };
 
+        /// <summary>
+        /// Projects that are not libraries in this rule's sense: they never log, they report diagnostics. AA0005
+        /// recognizes a logger by symbol, so the Microsoft.Extensions.Logging names sit in its default logger list as
+        /// string data, and the code-fix project deliberately holds the same names; scanning either would be a false
+        /// positive. Every real library source is still scanned.
+        /// </summary>
+        private static readonly string[] NonLoggingProjects =
+        {
+            "AnointedAutomation.Analyzers",
+            "AnointedAutomation.Analyzers.CodeFixes",
+        };
+
         private static readonly string[] ForbiddenInSource =
         {
             "Microsoft.Extensions.Logging",
@@ -45,17 +57,32 @@ namespace AnointedAutomation.Logging.Tests
             throw new InvalidOperationException("AnointedAutomation.sln was not found above " + AppContext.BaseDirectory + ".");
         }
 
-        /// <summary>Library project folders: AnointedAutomation.* that hold a csproj, are not tests and are not the bridge.</summary>
+        /// <summary>Library project folders: AnointedAutomation.* that hold a csproj, are not tests, are not the bridge and are not analyzers.</summary>
         private static List<string> LibraryProjects()
         {
             string root = DotnetRoot();
             List<string> libraries = Directory.GetDirectories(root, "AnointedAutomation.*")
-                .Where(dir => !Path.GetFileName(dir).EndsWith(".Tests", StringComparison.Ordinal))
-                .Where(dir => !BridgeProjects.Contains(Path.GetFileName(dir), StringComparer.Ordinal))
+                .Where(dir => !new DirectoryInfo(dir).Name.EndsWith(".Tests", StringComparison.Ordinal))
+                .Where(dir => !BridgeProjects.Contains(new DirectoryInfo(dir).Name, StringComparer.Ordinal))
+                .Where(dir => !NonLoggingProjects.Contains(new DirectoryInfo(dir).Name, StringComparer.Ordinal))
                 .Where(dir => Directory.GetFiles(dir, "*.csproj").Length > 0)
                 .ToList();
             Assert.NotEmpty(libraries);
             return libraries;
+        }
+
+        /// <summary>
+        /// Proves the exemption is exact: the analyzer projects are skipped because they hold logging identifiers as
+        /// data, while real libraries such as Cryptography and SSO are still scanned, so the rule keeps its teeth.
+        /// </summary>
+        [Fact]
+        public void LibraryProjects_ExcludeTheAnalyzerProjectsButKeepRealLibraries()
+        {
+            List<string> names = LibraryProjects().Select(path => new DirectoryInfo(path).Name).ToList();
+            Assert.DoesNotContain("AnointedAutomation.Analyzers", names);
+            Assert.DoesNotContain("AnointedAutomation.Analyzers.CodeFixes", names);
+            Assert.Contains("AnointedAutomation.Cryptography", names);
+            Assert.Contains("AnointedAutomation.SSO", names);
         }
 
         private static bool InBuildOutput(string path)
