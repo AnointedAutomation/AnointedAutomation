@@ -35,6 +35,21 @@ dotnet_naming_rule.methods_and_events_are_pascal_case.symbols = callable_symbols
 dotnet_naming_rule.methods_and_events_are_pascal_case.style = pascal_case_style
 dotnet_naming_rule.methods_and_events_are_pascal_case.severity = warning
 
+# Anointed Automation analyzers (dotnet/AnointedAutomation.Analyzers, adopted by #818 in epic #810). Every rule is a
+# warning except AA0006 (no empty catch), which is an error with zero hits in this repository. The per-rule counts and
+# the plan that turns the rest into errors are in dotnet/AnointedAutomation.Analyzers/docs/ADOPTION.md.
+dotnet_diagnostic.AA0001.severity = warning
+dotnet_diagnostic.AA0002.severity = warning
+dotnet_diagnostic.AA0003.severity = warning
+dotnet_diagnostic.AA0004.severity = warning
+dotnet_diagnostic.AA0005.severity = warning
+dotnet_diagnostic.AA0006.severity = error
+
+# This repository's compliant shapes for AA0005: the CLI writes its errors to stderr, and the cryptography library
+# cannot log why a decryption failed without creating an oracle.
+aa0005.stderr_assemblies = *.Cli
+aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography
+
 # File header standard (owner directive 2026-09-30). Every source file starts with this line.
 # Severity is warning (IDE0073): the header is the single template line followed by a blank line; any other leading comment goes below that blank line.
 file_header_template = Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️

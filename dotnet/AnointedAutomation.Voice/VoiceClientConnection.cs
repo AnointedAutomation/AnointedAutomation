@@ -90,6 +90,7 @@ namespace AnointedAutomation.Voice
             catch (SemaphoreFullException)
             {
                 // The write loop is already awake; one pending wakeup is enough.
+                return;
             }
         }
 

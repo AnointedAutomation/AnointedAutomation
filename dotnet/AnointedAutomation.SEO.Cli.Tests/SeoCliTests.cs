@@ -308,8 +308,11 @@ namespace AnointedAutomation.SEO.Cli.Tests
                 {
                     Directory.Delete(root, true);
                 }
-                catch (IOException)
+                catch (IOException cleanupFailure)
                 {
+                    // A locked temp file must not fail the test, so the reason the cleanup was skipped is recorded
+                    // instead of swallowed (AA0006).
+                    System.Diagnostics.Debug.WriteLine("Cleanup of " + root + " failed: " + cleanupFailure.Message);
                 }
             }
         }

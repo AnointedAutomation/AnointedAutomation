@@ -57,7 +57,8 @@ namespace AnointedAutomation.APIMiddleware.Security
                 }
                 catch (OperationCanceledException)
                 {
-                    // Shutdown: the one quiet case.
+                    // Shutdown: the one quiet case. The loop has ended, so there is nothing left to do.
+                    return;
                 }
             }
         }

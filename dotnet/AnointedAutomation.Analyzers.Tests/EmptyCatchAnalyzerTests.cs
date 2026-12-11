@@ -1,0 +1,287 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System.Threading.Tasks;
+using Xunit;
+
+namespace AnointedAutomation.Analyzers.Tests
+{
+    /// <summary>
+    /// Proves AA0006 reports every empty catch form (Error), leaves a catch with one statement alone, and skips the
+    /// exception types a project lists.
+    /// </summary>
+    public class EmptyCatchAnalyzerTests
+    {
+        /// <summary>
+        /// Proves a bare <c>catch { }</c> reports.
+        /// </summary>
+        [Fact]
+        public async Task BareCatch_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|}
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a catch with an exception type but no variable reports.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithType_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.Exception)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a catch with a variable reports.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithVariable_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.IO.IOException ex)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a comment does not make a block non-empty: trivia is not a statement.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithCommentOnly_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|}
+        {
+            // ignore
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves an empty statement (<c>;</c>) is not a statement either.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithEmptyStatement_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|}
+        {
+            ;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a <c>when</c> filter does not make an empty catch acceptable.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithFilter_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.Exception ex) when (ex.Message.Length > 0)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a test project is not exempt: an empty catch in a test is still a swallowed failure.
+        /// </summary>
+        [Fact]
+        public async Task TestProject_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|}
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source, assemblyName: "Company.Tests");
+        }
+
+        /// <summary>
+        /// Proves a catch with one statement is not empty, even when AA0005 reports that statement's catch.
+        /// </summary>
+        [Fact]
+        public async Task CatchWithStatement_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch
+        {
+            return;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a catch that rethrows is not empty.
+        /// </summary>
+        [Fact]
+        public async Task CatchThatRethrows_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch
+        {
+            throw;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves generated code is never reported.
+        /// </summary>
+        [Fact]
+        public async Task GeneratedFile_NoDiagnostic()
+        {
+            string source = @"// <auto-generated/>
+class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a listed exception type is skipped.
+        /// </summary>
+        [Fact]
+        public async Task IgnoredType_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.OperationCanceledException)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
+                source,
+                settings: "aa0006.ignored_exception_types = System.OperationCanceledException");
+        }
+
+        /// <summary>
+        /// Proves the list is exact: another type in the same catch still reports.
+        /// </summary>
+        [Fact]
+        public async Task OtherTypeStillReports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0006:catch|} (System.InvalidOperationException)
+        {
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<EmptyCatchAnalyzer>(
+                source,
+                settings: "aa0006.ignored_exception_types = System.OperationCanceledException");
+        }
+    }
+}

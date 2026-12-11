@@ -6,6 +6,20 @@
     <IncludeSymbols>false</IncludeSymbols>
   </PropertyGroup>
 
+  <!-- Adopted by #818 (epic #810). Every project is analyzed by the rules this repository publishes. The two analyzer
+       projects and their tests are excluded: a reference back would be a build cycle, and their test sources hold
+       deliberate violations. The rules stay warnings for now (AA0006 is already an error with zero hits), because
+       every project treats warnings as errors; ADOPTION.md holds the counts and the plan that removes this line. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.CodeFixes' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.Tests'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(MSBuildThisFileDirectory)AnointedAutomation.Analyzers.CodeFixes/AnointedAutomation.Analyzers.CodeFixes.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <CompilerVisibleProperty Include="IsTestProject" />
+  </ItemGroup>
+
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.CodeFixes' And '$(MSBuildProjectName)' != 'AnointedAutomation.Analyzers.Tests'">
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);AA0001;AA0002;AA0003;AA0004;AA0005</WarningsNotAsErrors>
+  </PropertyGroup>
+
   <!-- Shared NuGet metadata for every shipped package (test and demo projects are excluded). -->
   <PropertyGroup Condition="!$(MSBuildProjectName.EndsWith('.Tests')) And '$(MSBuildProjectName)' != 'AnointedAutomation.Objects.Demo'">
     <RepositoryType>git</RepositoryType>
