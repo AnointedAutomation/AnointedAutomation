@@ -68,6 +68,40 @@ RobotsPolicy policy = new RobotsPolicyBuilder()
 Console.WriteLine(policy.ToText());
 ```
 
+### AnointedAutomation.DonationReceipts 1.0.0
+
+Models, validation and the pluggable interfaces for written acknowledgments of charitable gifts, with no runtime dependencies. This release is the shared skeleton: the model, checked at construction, plus the clock, numbering, template and renderer seams the later issues fill in.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.DonationReceipts` (models and validation), `.Abstractions` (interfaces)
+- Key types: `Organization`, `PostalAddress`, `Donor`, `Gift`, `GiftKind`, `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement`, `ReceiptFinding`, `ReceiptSeverity`, `IClock`, `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`, `RenderOptions`
+- Key members: `Gift.AmountMinor` (integer minor units, `long`), `Gift.Date` (`DateOnly`, no time zone), `Gift.Currency` (three-letter upper-case ISO 4217), `Organization.Ein` (`NN-NNNNNNN`)
+- Notes: a constructor throws `ArgumentException` with a message that names the field, so an invalid model cannot exist. Cash, Check, Card and Ach are the cash-type kinds and need `AmountMinor`; a non-cash gift must not have one and needs a description and a non-cash category. Unknown values are `null`, never `0`. `Receipt` and `YearEndStatement` are placeholders: receipt rules, quid pro quo, households, templates and year-end statements land in later issues of epic #825. The same model and the same error messages exist in `@anointedautomation/anointed-donation-receipts`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DonationReceipts (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DonationReceipts/README.md)
+
+```bash
+dotnet add package AnointedAutomation.DonationReceipts
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.DonationReceipts;
+
+PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
+Gift gift = new Gift(
+    "gift-1",
+    "donor-1",
+    new DateOnly(2026, 12, 1),
+    GiftKind.Cash,
+    12500L,
+    "USD",
+    null,
+    NonCashCategory.None,
+    "General fund",
+    new List<GiftBenefit>());
+```
+
 ### AnointedAutomation.SEO.AspNetCore 1.0.0
 
 ASP.NET Core middleware for the SEO kit: permanent redirects with chain and loop detection and canonical URL enforcement, and Markdown content negotiation with `Vary: Accept`.
@@ -731,6 +765,31 @@ SvelteKit start, callback, logout and back-channel logout handlers (handle hook 
 - Runtime: React Native / Expo. On npm: `npm install @anointedautomation/sso-react-native`.
 
 React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `createAnointedSignIn`, `createExpoOpener`, `createLinkingOpener`.
+
+### @anointedautomation/anointed-donation-receipts 1.0.0
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-donation-receipts
+- Runtime: Node 20+. Zero dependencies.
+- Not on npm yet (checked 2026-12-11): clone the repository and import `src/index.js` from `js/anointed-donation-receipts`.
+
+The same donation receipt model as `AnointedAutomation.DonationReceipts`: organizations, donors, gifts, gift benefits, the gift kind, non-cash category and severity enums, a typed finding and a fixed clock. Every constructor takes one object argument with camelCase fields and throws a `TypeError` carrying the same message as the .NET package. Money is an integer number of minor units checked with `Number.isSafeInteger`; dates are `YYYY-MM-DD` calendar strings. Key exports: `Organization`, `PostalAddress`, `Donor`, `Gift`, `GiftKind`, `NonCashCategory`, `GiftBenefit`, `ReceiptFinding`, `ReceiptSeverity`, `FixedClock`.
+
+```js
+import { Gift, GiftKind, NonCashCategory } from "@anointedautomation/anointed-donation-receipts";
+
+const gift = new Gift({
+  id: "gift-1",
+  donorId: "donor-1",
+  date: "2026-12-01",
+  kind: GiftKind.Cash,
+  amountMinor: 12500,
+  currency: "USD",
+  description: null,
+  nonCashCategory: NonCashCategory.None,
+  fundOrNote: "General fund",
+  benefits: [],
+});
+```
 
 ## Python package
 
