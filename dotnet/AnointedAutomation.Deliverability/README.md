@@ -10,13 +10,12 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 
 ## Status
 
-This release is the skeleton tracked by #836: the typed finding and report, and the `DnsResult` contract every check
-will read DNS through. The checks themselves ship in the epic's child issues:
+This release adds the SPF check tracked by #838 to the skeleton from #836: the typed finding and report, the `DnsResult`
+contract every check reads DNS through, and `SpfChecker`. The other checks ship in the epic's child issues:
 
 | Area | Issue |
 |---|---|
 | DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| SPF per RFC 7208 (record syntax, lookup limit, includes and redirects) | #838 |
 | DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
 | DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
 | `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
@@ -63,6 +62,54 @@ report.Add(finding);
 Console.WriteLine(report.ToJson());
 // {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.record.missing","severity":"error","message":"The domain has no SPF record.","evidence":"no TXT record at example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-3.4"}]}
 ```
+
+## SPF
+
+`SpfChecker.CheckAsync(domain, resolver)` reads the domain's TXT records, keeps the one that starts with `v=spf1` and
+walks it per RFC 7208: token syntax, the 10-lookup and 2-void-lookup limits, `include` and `redirect` recursion with
+loop detection, the `all` verdict, the record size and the flattened IPv4 and IPv6 ranges the tree authorizes. A
+missing, duplicate, broken or looping record is a finding, never an exception.
+
+```csharp
+using AnointedAutomation.Deliverability.Spf;
+
+SpfResult result = await SpfChecker.CheckAsync("example.com", resolver);
+
+Console.WriteLine(result.Record);           // v=spf1 include:_spf.example.net -all
+Console.WriteLine(result.LookupCount);      // 1
+foreach (string range in result.AuthorizedRanges)
+{
+    Console.WriteLine(range);               // 192.0.2.0/24
+}
+```
+
+`SpfResult` carries `Domain`, `Record` (null when the domain has none or several), `LookupCount`, `VoidLookupCount`,
+`LookupPath` (each lookup as `include:_spf.example.net`), `AuthorizedRanges` (sorted ordinal, deduplicated, capped at
+500) and `Findings` (sorted by severity descending, then code and evidence, so two runs give the same output). The
+count follows the RFC exactly: `include`, `a`, `mx`, `ptr`, `exists` and `redirect` count once; `ip4`, `ip6`, `all` and
+`exp` never count. A term with a macro is counted but not followed, because this check never expands a macro.
+
+| Code | Severity | Rule |
+|---|---|---|
+| `spf.missing` | Error | The domain publishes no SPF record (section 4.5) |
+| `spf.multiple-records` | Error | More than one SPF record at one name (section 4.5) |
+| `spf.syntax` | Error | A token is not valid SPF; the evidence is the token (section 4.6) |
+| `spf.ptr-used` | Warning | `ptr` is used, which RFC 7208 discourages (section 5.5) |
+| `spf.include-loop` | Error | An include or redirect leads back to a domain already on the path (section 4.6.4) |
+| `spf.include-missing` | Error | An include target publishes no SPF record (section 5.2) |
+| `spf.too-many-lookups` | Error | The tree needs more than 10 lookups (section 4.6.4) |
+| `spf.too-many-mx-hosts` | Error | An `mx` term names more than 10 hosts (section 4.6.4) |
+| `spf.too-many-void-lookups` | Error | More than 2 lookups answer NXDOMAIN or NODATA (section 4.6.4) |
+| `spf.all-pass` | Error | `+all` or a bare `all` authorizes every sender (section 5.1) |
+| `spf.all-neutral` | Warning | `?all` gives receivers no verdict (section 5.1) |
+| `spf.all-softfail` | Info | `~all` marks unlisted senders as a soft failure (section 5.1) |
+| `spf.no-all` | Warning | No `all` and no `redirect` (section 4.7) |
+| `spf.redirect-ignored` | Info | `redirect` next to an `all` term is ignored (section 6.1) |
+| `spf.macros-not-evaluated` | Info | A macro is checked for syntax only and not expanded (section 7) |
+| `spf.dns-error` | Warning | A lookup timed out or failed; that branch is not followed (section 4.4) |
+| `spf.record-large` | Info | The record is over 450 bytes (section 3.4) |
+| `spf.lookup-traversal-capped` | Info | The walk stopped after 50 lookups (section 4.6.4) |
+| `spf.ranges-truncated` | Info | More than 500 authorized ranges (section 5.6) |
 
 ## DNS
 
