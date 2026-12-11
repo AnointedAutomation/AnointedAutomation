@@ -99,6 +99,30 @@ namespace AnointedAutomation.Analyzers.Tests
             await test.RunAsync();
         }
 
+        /// <summary>
+        /// Runs an analyzer and its code fix through the Fix All provider, asserting one batch pass produces the
+        /// expected source.
+        /// </summary>
+        /// <typeparam name="TAnalyzer">The analyzer under test.</typeparam>
+        /// <typeparam name="TCodeFix">The code-fix provider under test.</typeparam>
+        /// <param name="source">The test source with markup.</param>
+        /// <param name="fixedSource">The source after the batch fix.</param>
+        /// <returns>A task that completes when the test has run.</returns>
+        internal static async Task VerifyFixAllAsync<TAnalyzer, TCodeFix>(string source, string fixedSource)
+            where TAnalyzer : DiagnosticAnalyzer, new()
+            where TCodeFix : CodeFixProvider, new()
+        {
+            CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier> test = new CSharpCodeFixTest<TAnalyzer, TCodeFix, DefaultVerifier>
+            {
+                TestCode = source,
+                FixedCode = fixedSource,
+                BatchFixedCode = fixedSource
+            };
+
+            Configure(test, settings: null, assemblyName: null, globalSettings: null);
+            await test.RunAsync();
+        }
+
         private static void Configure<TVerifier>(
             AnalyzerTest<TVerifier> test,
             string? settings,

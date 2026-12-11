@@ -1,6 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System.Threading.Tasks;
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp.Testing;
+using Microsoft.CodeAnalysis.Testing;
 using Xunit;
 
 namespace AnointedAutomation.Analyzers.Tests
@@ -288,6 +291,106 @@ class C
 }";
 
             await AnalyzerTest.VerifyAnalyzerAsync<StringEqualityAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a comparison inside an <c>if</c> and a <c>while</c> condition still reports, where the result is
+        /// only ever tested for truth.
+        /// </summary>
+        [Fact]
+        public async Task InsideIfAndWhile_Reports()
+        {
+            string source = @"class C
+{
+    int M(string a, string b)
+    {
+        int count = 0;
+        if (a {|AA0002:==|} b)
+        {
+            count++;
+        }
+
+        while (a {|AA0002:!=|} b)
+        {
+            count++;
+        }
+
+        return count;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<StringEqualityAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves an <c>is</c> constant pattern is not a binary operator: AA0003 owns that form and AA0002 stays quiet.
+        /// </summary>
+        [Fact]
+        public async Task IsConstantPattern_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    bool M(string text)
+    {
+        return text is ""a"";
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<StringEqualityAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a string <c>switch</c> is out of scope: the case labels are patterns, so no binary comparison runs.
+        /// </summary>
+        [Fact]
+        public async Task StringSwitch_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    int M(string text)
+    {
+        switch (text)
+        {
+            case ""a"":
+                return 1;
+            default:
+                return 0;
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<StringEqualityAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a malformed <c>aa0002.default_comparison</c> is not ignored: AA9000 names the key and the value,
+        /// because the code fix must not silently pick a comparison the developer did not ask for.
+        /// </summary>
+        [Fact]
+        public async Task MalformedDefaultComparison_ReportsAA9000()
+        {
+            string source = @"class C
+{
+    bool M(string a, string b)
+    {
+        return a == b;
+    }
+}";
+
+            CSharpAnalyzerTest<StringEqualityAnalyzer, DefaultVerifier> test = new CSharpAnalyzerTest<StringEqualityAnalyzer, DefaultVerifier>
+            {
+                TestCode = source
+            };
+
+            test.TestState.AnalyzerConfigFiles.Add((
+                "/.editorconfig",
+                AnalyzerTest.EditorConfigHeader
+                    + "aa0002.default_comparison = Lexical\ndotnet_diagnostic.AA0002.severity = none"));
+            test.TestState.ExpectedDiagnostics.Add(
+                new DiagnosticResult(DiagnosticIds.InvalidOption, DiagnosticSeverity.Error)
+                    .WithArguments(StringEqualityAnalyzer.DefaultComparisonKey, "Lexical"));
+            test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
+            await test.RunAsync();
         }
     }
 }

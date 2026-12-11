@@ -41,9 +41,11 @@ namespace AnointedAutomation.Analyzers
             helpLinkUri: HelpLink);
 
         /// <summary>
-        /// Gets the descriptor this analyzer reports.
+        /// Gets the descriptors this analyzer reports: the rule and the shared AA9000 error for an option it cannot
+        /// read.
         /// </summary>
-        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => ImmutableArray.Create(Rule);
+        public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics =>
+            ImmutableArray.Create(Rule, AnalyzerDiagnostics.InvalidOption);
 
         /// <summary>
         /// Registers the binary operators, then reads the per-tree option when one is reported.
@@ -56,6 +58,19 @@ namespace AnointedAutomation.Analyzers
             context.RegisterCompilationStartAction(startContext =>
             {
                 AnalyzerOptionsReader reader = new AnalyzerOptionsReader(startContext.Options);
+
+                // The code fix reads this key. Reading it here keeps a typo from silently selecting the default
+                // comparison: a value that names no StringComparison becomes AA9000 at the end of the compilation.
+                startContext.RegisterSyntaxTreeAction(treeContext =>
+                {
+                    if (GeneratedCode.IsGenerated(treeContext.Tree))
+                    {
+                        return;
+                    }
+
+                    reader.GetEnum(treeContext.Tree, DefaultComparisonKey, StringComparisonMode.Ordinal);
+                });
+
                 startContext.RegisterOperationAction(
                     operationContext => Analyze(operationContext, reader),
                     OperationKind.BinaryOperator);
@@ -78,9 +93,9 @@ namespace AnointedAutomation.Analyzers
                 return;
             }
 
-            // Both operands must be strings. Reference equality between two strings binds to no operator method
-            // (OperatorMethod is null), so the operand types decide; an object and a string keep their reference
-            // comparison and are not reported.
+            // Both operands must be strings. Roslyn sets OperatorMethod only for a user-defined operator; a built-in
+            // string '==' or '!=' has none, so the operand types identify the string operator. An object and a string
+            // compare by reference and keep that comparison, which is not reported.
             if (!IsString(binary.LeftOperand) || !IsString(binary.RightOperand))
             {
                 return;
