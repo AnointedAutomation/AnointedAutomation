@@ -552,17 +552,22 @@ any other argument; the checks and JSON output land in #844. Tests: `AnointedAut
 
 ### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
 Per-gift written acknowledgments for charitable gifts with no runtime dependencies (epic #825; the skeleton and shared
-model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models), `.Abstractions`, `.Receipts`, `.Rules`,
-`.Households`, `.Formatting`, `.Serialization`.
+model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, households and the internal
+`ModelValidator`; the `Models/`, `Households/` and `Validation/` folders all declare this root namespace),
+`.Abstractions`, `.Receipts`, `.Rules`, `.Formatting`, and `.Serialization` (the internal `ReceiptJson` only).
 
-- Model: `Organization` (EIN must match `NN-NNNNNNN`), `PostalAddress`, `Donor`, `Gift` with `GiftKind` and
-  `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement` (placeholder) and `ReceiptFinding` / `ReceiptSeverity`.
-  Money is `long AmountMinor` (integer minor units), dates are `DateOnly`, and every constructor calls the internal
-  `ModelValidator`, so an invalid model cannot exist.
-- Abstractions: `IClock` / `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer` /
-  `RenderOptions`.
-- Rules: `IrsRules`, `AcknowledgmentPolicy`, `ReceiptPath`, `StatementTexts`, `ReceiptOptions`, `ReceiptBuilder` and
-  `InMemoryReceiptNumbering`; `HouseholdResolver` groups donors by household id, shared email or address and family name.
+- Model (root namespace): `Organization` (EIN must match `NN-NNNNNNN`), `PostalAddress`, `Donor`, `Gift` with
+  `GiftKind` and `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement` (placeholder) and `ReceiptFinding` /
+  `ReceiptSeverity`. Money is `long AmountMinor` (integer minor units), dates are `DateOnly`, and every constructor
+  calls the internal `ModelValidator`, so an invalid model cannot exist.
+- Households (root namespace, folder `Households/`): `Household`, `HouseholdMember`, `HouseholdJoinReason`,
+  `HouseholdOptions`, `HouseholdResult` and `HouseholdResolver`, which groups donors by household id, shared email or
+  address and family name.
+- Abstractions (`.Abstractions`): `IClock` / `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`
+  / `RenderOptions`.
+- Receipts (`.Receipts`): `ReceiptBuilder`, `ReceiptOptions`, `ReceiptPath` and `InMemoryReceiptNumbering`.
+- Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuoResult` and `StatementTexts`.
+- Formatting (`.Formatting`): `MoneyFormat`.
 - No `PackageReference`; `PackageReadmeFile` README.md. Tests (`AnointedAutomation.DonationReceipts.Tests`, xunit):
   `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `HouseholdResolverTests`,
   `MoneyFormatTests`, `InMemoryReceiptNumberingTests`, `SourceGuardTests`.
