@@ -136,6 +136,49 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(1, gate.failed);
         }
 
+        /// <summary>
+        /// Proves a run whose every page failed to load fails the gate, so a site the audit could not reach never reads as
+        /// a clean site, whatever the fail-under threshold says.
+        /// </summary>
+        [Fact]
+        public void Gate_FailsWhenNoPageWasRead()
+        {
+            A11ySiteResult unread = new A11ySiteResult(
+                "https://example.com/",
+                new[]
+                {
+                    new A11yPageResult(
+                        "https://example.com/",
+                        null,
+                        null,
+                        null,
+                        0,
+                        false,
+                        "The request failed.",
+                        Array.Empty<A11yFinding>())
+                },
+                Array.Empty<A11yFinding>(),
+                0,
+                0);
+
+            A11yGateResult gate = A11yGate.Evaluate(unread, 100, null);
+
+            Assert.True(gate.readNothing);
+            Assert.Equal(0, gate.pagesRead);
+            Assert.False(gate.passed);
+        }
+
+        /// <summary>Proves the gate counts the pages a run read, so the summary can say how many pages were audited.</summary>
+        [Fact]
+        public void Gate_CountsThePagesItRead()
+        {
+            A11yGateResult gate = A11yGate.Evaluate(Site, 1, null);
+
+            Assert.Equal(2, gate.pagesRead);
+            Assert.False(gate.readNothing);
+            Assert.True(gate.passed);
+        }
+
         /// <summary>Proves a baseline of another version is refused, so an old file cannot silently accept nothing.</summary>
         [Fact]
         public void Baseline_WrongVersion_Throws()

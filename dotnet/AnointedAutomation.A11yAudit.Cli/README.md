@@ -31,8 +31,11 @@ anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
 | Code | Meaning |
 |---|---|
 | 0 | The run passes the gate, or the call asked for help, version or the rule list. |
-| 1 | The run has more new problems than `--fail-under` allows. |
+| 1 | The run has more new problems than `--fail-under` allows, or it read no page. |
 | 2 | An argument or an input file was invalid. |
+
+A run that read no page fails the gate, whatever `--fail-under` says, because a site the tool could not reach is not a
+clean site. The summary names the pages read: `read 1 of 2 pages; ...`.
 
 A call that cannot audit never exits 0, so a pipeline cannot read a typo as a pass. The gate summary goes to stderr and
 the report to stdout, so `--format sarif > a11y.sarif` keeps the file valid.

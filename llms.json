@@ -515,7 +515,7 @@
       "keyTypes": [
         "anointed-a11y-audit"
       ],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. Options: --format, --output, --fail-under, --max-pages, --url, --axe-results, --baseline, --write-baseline, --list-rules, --help and --version. A call that cannot audit exits 2, never 0."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. Options: --format, --output, --fail-under, --max-pages, --url, --axe-results, --baseline, --write-baseline, --list-rules, --help and --version. A call that cannot audit exits 2, never 0. A run that read no page fails the gate with exit 1 whatever --fail-under says, and the summary names the pages read."
     },
     {
       "id": "AnointedAutomation.Algorithms",

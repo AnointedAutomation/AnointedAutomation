@@ -199,14 +199,32 @@ namespace AnointedAutomation.A11yAudit.Cli
             }
 
             A11yGateResult gate = A11yGate.Evaluate(site, options.failUnder, baseline);
-            error.WriteLine(
-                "anointed-a11y-audit: " + gate.newFailed.ToString(CultureInfo.InvariantCulture) + " new problem"
-                + (gate.newFailed == 1 ? string.Empty : "s") + " (" + gate.acceptedByBaseline.ToString(CultureInfo.InvariantCulture)
-                + " accepted by the baseline, " + gate.needsReview.ToString(CultureInfo.InvariantCulture)
-                + " to review), fail-under " + gate.failUnder.ToString(CultureInfo.InvariantCulture) + ": "
-                + (gate.passed ? "pass" : "fail") + ".");
+            error.WriteLine(Summary(gate, site));
 
             return gate.passed ? ExitPass : ExitGateFailed;
+        }
+
+        /// <summary>Writes the one line a pipeline reads: the pages read, the counts and the verdict.</summary>
+        /// <param name="gate">The gate decision. Not null.</param>
+        /// <param name="site">The run the gate judged. Not null.</param>
+        /// <returns>The summary line.</returns>
+        private static string Summary(A11yGateResult gate, A11ySiteResult site)
+        {
+            string line = "anointed-a11y-audit: read " + gate.pagesRead.ToString(CultureInfo.InvariantCulture)
+                + " of " + site.pagesAudited.ToString(CultureInfo.InvariantCulture)
+                + (site.pagesAudited == 1 ? " page; " : " pages; ")
+                + gate.newFailed.ToString(CultureInfo.InvariantCulture) + " new problem"
+                + (gate.newFailed == 1 ? string.Empty : "s") + " ("
+                + gate.acceptedByBaseline.ToString(CultureInfo.InvariantCulture) + " accepted by the baseline, "
+                + gate.needsReview.ToString(CultureInfo.InvariantCulture) + " to review), fail-under "
+                + gate.failUnder.ToString(CultureInfo.InvariantCulture) + ": "
+                + (gate.passed ? "pass" : "fail") + ".";
+            if (gate.readNothing)
+            {
+                line += " No page could be read, so the gate fails.";
+            }
+
+            return line;
         }
 
         /// <summary>Writes the report in the format the call asked for.</summary>
@@ -283,7 +301,7 @@ namespace AnointedAutomation.A11yAudit.Cli
             writer.WriteLine();
             writer.WriteLine("Exit codes:");
             writer.WriteLine("  0  the run passes the gate, or the call asked for help, version or the rule list");
-            writer.WriteLine("  1  the run has more new problems than --fail-under allows");
+            writer.WriteLine("  1  the run has more new problems than --fail-under allows, or it read no page");
             writer.WriteLine("  2  an argument or an input file was invalid");
             writer.WriteLine();
             writer.WriteLine("The tool reads HTML only. Color contrast, focus order, keyboard traps, target size and content on");

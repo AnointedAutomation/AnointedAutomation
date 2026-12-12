@@ -178,6 +178,25 @@ test("the gate fails on a new problem and passes with the baseline", () => {
   assert.equal(withBaseline.acceptedByBaseline, 1);
 });
 
+// Proves a run that read no page fails the gate, so a site the audit could not reach is not a clean site.
+test("the gate fails when no page was read", () => {
+  const unread = { ...SITE, pages: SITE.pages.map((page) => ({ ...page, failure: "The request failed." })), pagesFailed: 2 };
+
+  const gate = evaluateGate(unread, 100, null);
+
+  assert.equal(gate.pagesRead, 0);
+  assert.equal(gate.readNothing, true);
+  assert.equal(gate.passed, false);
+});
+
+// Proves the gate counts the pages a run read, so the summary can say how many pages were audited.
+test("the gate counts the pages it read", () => {
+  const gate = evaluateGate(SITE, 0, null);
+
+  assert.equal(gate.pagesRead, 2);
+  assert.equal(gate.readNothing, false);
+});
+
 // Proves a baseline of another version is refused, so an old file cannot silently accept nothing.
 test("a baseline of another version is refused", () => {
   assert.throws(() => parseBaseline("{\"version\": 9, \"findings\": []}"), /version/);

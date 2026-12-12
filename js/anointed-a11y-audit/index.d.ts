@@ -208,6 +208,11 @@ export interface GateResult {
   acceptedByBaseline: number;
   needsReview: number;
   failUnder: number;
+  /** How many pages the run read, which is every page whose fetch did not fail. */
+  pagesRead: number;
+  /** True when the run read no page at all, so the site was never audited and the gate fails. */
+  readNothing: boolean;
+  /** True when the run read at least one page and its new failures are at most failUnder. */
   passed: boolean;
 }
 
