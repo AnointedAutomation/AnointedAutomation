@@ -1,0 +1,24 @@
+{
+  "brandLegalName": "Grace Community Church",
+  "ein": "12-3456789",
+  "useCase": "Charity",
+  "description": "Weekly service reminders and giving updates for the members of Grace Community Church who asked for texts.",
+  "sampleMessages": [
+    "Grace Community Church: Sunday service starts at 9:00 AM. Reply HELP for help or STOP to opt out.",
+    "Grace Community Church reminder: the food pantry opens at 10 AM today. Reply STOP to opt out.",
+    "Grace Community Church: your giving receipt is ready at https://grace.example.org/receipts. Reply STOP to opt out."
+  ],
+  "optInMethod": "WebForm",
+  "optInEvidence": "Members tick the SMS box on https://grace.example.org/sms with the text \"Yes, text me service reminders.\"",
+  "optOutKeywords": ["STOP", "UNSUBSCRIBE"],
+  "helpKeywords": ["HELP"],
+  "helpResponse": "Grace Community Church help: call the office at 555-0100 or reply STOP to opt out.",
+  "messageFrequency": "2 to 4 messages per month.",
+  "privacyPolicyUrl": "https://grace.example.org/privacy",
+  "privacyPolicyText": "Mobile information will not be shared with third parties for marketing or promotional purposes.",
+  "termsUrl": "https://grace.example.org/terms",
+  "messagesContainLinks": true,
+  "messagesContainPhoneNumbers": true,
+  "ageGatedContent": false,
+  "prohibitedContent": false
+}

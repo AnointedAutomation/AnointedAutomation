@@ -28,6 +28,7 @@
 
   <ItemGroup>
     <None Include="Dns\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="TenDlc\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
