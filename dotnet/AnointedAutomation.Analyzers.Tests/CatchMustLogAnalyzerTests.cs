@@ -328,6 +328,38 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves a <c>switch</c> whose every case, the default one included, logs at Warning or higher is compliant, so
+        /// a catch that branches on the exception is accepted when each branch keeps the evidence.
+        /// </summary>
+        [Fact]
+        public async Task SwitchAllCasesLog_NoDiagnostic()
+        {
+            string source = Stub + @"class C
+{
+    void M(int kind)
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            switch (kind)
+            {
+                case 1:
+                    AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                    break;
+                default:
+                    AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+                    break;
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves a bare rethrow is compliant.
         /// </summary>
         [Fact]
