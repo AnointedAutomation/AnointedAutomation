@@ -27,6 +27,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
         private const string ConflictPatternPack =
             "{ \"category\": \"medical\", \"action\": \"mask-sentence\", \"phrases\": [\"chart\"], \"patterns\": [\"[0-9]{3}-[0-9]{2}-[0-9]{4}\"], \"minHits\": 2 }";
 
+        private const string TwoPhraseSentencePack =
+            "{ \"category\": \"counseling\", \"action\": \"mask-sentence\", \"phrases\": [\"confession\", \"abuse\"], \"patterns\": [], \"minHits\": 2 }";
+
         private const string SinglePhrasePack =
             "{ \"category\": \"pastoral-care\", \"action\": \"mask-sentence\", \"phrases\": [\"affair\"], \"patterns\": [], \"minHits\": 1 }";
 
@@ -57,6 +60,21 @@ namespace AnointedAutomation.AiUseGuard.Tests.Detectors
 
             Assert.Equal(RedactionCategory.CounselingNote, matches[0].category);
             Assert.Equal(0.7, matches[0].confidence, 6);
+        }
+
+        /// <summary>
+        /// Proves a stop ends a sentence only when white space or the end of the text follows it, so two stops in a row
+        /// and a stop with no space stay inside one unit and their phrases still add up to the threshold.
+        /// </summary>
+        [Fact]
+        public void Detect_StopWithoutFollowingWhitespace_DoesNotSplitTheSentence()
+        {
+            CategoryDetector detector = new CategoryDetector(CategoryPackLoader.FromJson(TwoPhraseSentencePack));
+
+            IReadOnlyList<Detection> matches = detector.Detect("Really?! A confession!abuse report.");
+
+            Detection match = Assert.Single(matches);
+            Assert.Equal("A confession!abuse report.", match.Value);
         }
 
         /// <summary>Proves a sentence below the pack's threshold is left alone.</summary>

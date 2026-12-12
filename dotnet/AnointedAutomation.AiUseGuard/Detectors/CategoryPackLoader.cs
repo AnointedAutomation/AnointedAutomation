@@ -32,7 +32,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// and an organization supplies its own pack for its own policy.
     /// </para>
     /// </remarks>
-    public static partial class CategoryPackLoader
+    public partial class CategoryPackLoader
     {
         /// <summary>The example pack for pastoral care and counseling notes.</summary>
         public const string PastoralCounseling = "pastoral-counseling";
@@ -49,7 +49,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         private static readonly RegexOptions PatternOptions =
             RegexOptions.NonBacktracking | RegexOptions.CultureInvariant | RegexOptions.IgnoreCase;
 
-        private static readonly LogSource Log = LogMessage.For<CategoryPack>();
+        private static readonly LogSource Log = LogMessage.For<CategoryPackLoader>();
 
         /// <summary>Loads one pack from its JSON.</summary>
         /// <param name="json">The pack JSON. Not null or blank.</param>
@@ -98,7 +98,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 string pack = "Category pack '" + category + "'";
                 CategoryAction action = ReadAction(root, pack);
                 IReadOnlyList<string> phrases = ReadPhrases(root, pack);
-                IReadOnlyList<Regex> patterns = ReadPatterns(root, pack);
+                IReadOnlyList<Regex> patterns = ReadPatterns(root, pack, category);
                 int minHits = ReadMinHits(root, pack);
 
                 return new CategoryPack(category, action, phrases, patterns, minHits);
@@ -303,9 +303,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <summary>Reads and compiles the patterns, which may be empty.</summary>
         /// <param name="root">The JSON root.</param>
         /// <param name="pack">The message prefix.</param>
+        /// <param name="category">The category name the pack reports, for the log row of a rejected pattern.</param>
         /// <returns>The compiled patterns, in the order the JSON gives them.</returns>
         /// <exception cref="ArgumentException">The list is not an array, or an entry is not a pattern the guard can run.</exception>
-        private static IReadOnlyList<Regex> ReadPatterns(JsonElement root, string pack)
+        private static IReadOnlyList<Regex> ReadPatterns(JsonElement root, string pack, string category)
         {
             JsonElement field = root.GetProperty("patterns");
             if (field.ValueKind != JsonValueKind.Array)
@@ -336,12 +337,12 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 }
                 catch (RegexParseException ex)
                 {
-                    Log.Warning("Category pack pattern rejected", ex, ("pack", pack), ("index", index));
+                    Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
                     throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
                 }
                 catch (NotSupportedException ex)
                 {
-                    Log.Warning("Category pack pattern rejected", ex, ("pack", pack), ("index", index));
+                    Log.Warning("Category pack pattern rejected", ex, ("pack", category), ("index", index));
                     throw new ArgumentException(PatternMessage(pack, index), JsonParameter, ex);
                 }
 

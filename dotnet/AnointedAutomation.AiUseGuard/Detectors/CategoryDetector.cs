@@ -201,9 +201,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
         /// <summary>
         /// Splits the text into sentences: a sentence ends after <c>.</c>, <c>!</c> or <c>?</c> that white space or the
-        /// end of the text follows. A line break also ends a sentence, so a note line without a full stop does not
-        /// swallow the line below it. A stop that a letter or a digit follows is part of a word, so the stop inside
-        /// <c>mary@example.org</c> or <c>3.5</c> never cuts a sentence in two.
+        /// end of the text follows. A stop that any other character follows is part of a word, so the stop inside
+        /// <c>mary@example.org</c> or <c>3.5</c>, and two stops in a row as in <c>Really?!</c>, never cut a sentence in
+        /// two.
         /// </summary>
         /// <param name="text">The prompt.</param>
         /// <returns>The sentence spans, without their surrounding white space.</returns>
@@ -227,11 +227,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 {
                     char current = text[index];
                     index++;
-                    if (current == '\n' || current == '!' || current == '?')
-                    {
-                        break;
-                    }
-                    if (current == '.' && (index >= text.Length || char.IsWhiteSpace(text[index])))
+                    if ((current == '.' || current == '!' || current == '?')
+                        && (index >= text.Length || char.IsWhiteSpace(text[index])))
                     {
                         break;
                     }
