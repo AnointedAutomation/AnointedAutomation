@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -170,6 +171,42 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void CrawlOptions_RefuseAPageCapAboveTheCeiling()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new CrawlOptions(CrawlOptions.MaxPageCeiling + 1));
+        }
+
+        /// <summary>Proves the default politeness delay is 250 ms, the floor #860 asks for, so a caller who says nothing still waits.</summary>
+        [Fact]
+        public void CrawlOptions_DefaultDelay_Is250()
+        {
+            Assert.Equal(250, CrawlOptions.DefaultDelayMs);
+            Assert.Equal(250, new CrawlOptions().delayMs);
+        }
+
+        /// <summary>Proves the crawl waits the delay between two page reads and does not wait before the first one.</summary>
+        [Fact]
+        public async Task Crawl_WaitsBetweenPages_NotBeforeFirst()
+        {
+            FakeSite twoPages = new FakeSite();
+            twoPages.Add("/", Links("/b"));
+            twoPages.Add("/b", Page("b"));
+            Stopwatch paced = Stopwatch.StartNew();
+            await Crawler(twoPages).CrawlAsync("https://example.com/", new CrawlOptions(2, delayMs: 250), CancellationToken.None);
+            paced.Stop();
+
+            FakeSite onePage = new FakeSite();
+            onePage.Add("/", Page("home"));
+            Stopwatch first = Stopwatch.StartNew();
+            await Crawler(onePage).CrawlAsync(
+                "https://example.com/",
+                new CrawlOptions(1, respectRobots: false, useSitemap: false, delayMs: 10000),
+                CancellationToken.None);
+            first.Stop();
+
+            Assert.True(
+                paced.ElapsedMilliseconds >= 250,
+                "The crawl did not wait 250 ms between two page reads: " + paced.ElapsedMilliseconds + " ms.");
+            Assert.True(
+                first.ElapsedMilliseconds < 1000,
+                "The crawl waited before the first page read: " + first.ElapsedMilliseconds + " ms.");
         }
 
         /// <summary>Proves a full audit runs the rules on each page, merges nothing it was not given and reports the site rule.</summary>

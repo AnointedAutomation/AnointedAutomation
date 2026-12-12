@@ -275,6 +275,8 @@ export function evaluateGate(site: SiteResult, failUnder: number, baseline: Base
 
 export const DEFAULT_MAX_PAGES: number;
 export const MAX_PAGE_CEILING: number;
+export const DEFAULT_DELAY_MS: number;
+export const MAX_DELAY_MS: number;
 export const DEFAULT_MAX_BYTES: number;
 export const DEFAULT_TIMEOUT_MS: number;
 
@@ -302,6 +304,10 @@ export interface CrawlOptions {
   respectRobots?: boolean;
   useSitemap?: boolean;
   pageUrls?: string[];
+  /** Milliseconds to wait before every page read but the first, 0 to 600000. The default is 250. */
+  delayMs?: number;
+  /** The sleeper a test injects; without it the crawl waits with setTimeout. */
+  sleep?: (ms: number) => Promise<void>;
   fetcher?: (url: string) => Promise<FetchResult>;
   axeImports?: AxePageResults[];
 }

@@ -1,7 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import {
   auditPages,
   baselineFromSite,
@@ -16,6 +18,8 @@ import {
   toMarkdown,
   toText,
 } from "../src/index.js";
+
+const CLI = fileURLToPath(new URL("../cli.js", import.meta.url));
 
 const SITE = auditPages("https://example.com/", [
   { url: "https://example.com/", html: "<html lang=\"en\"><head><title>a</title></head><body><main><h1>a</h1><img src=\"x.png\"></main></body></html>" },
@@ -116,6 +120,53 @@ test("the crawl obeys robots.txt", async () => {
 
   assert.deepEqual(outcome.pages.map((entry) => new URL(entry.url).pathname), ["/", "/public"]);
   assert.equal(outcome.pagesSkippedByRobots, 1);
+});
+
+// Proves the crawl waits delayMs before every page after the first and not before it, so a crawl is polite by default.
+test("crawlSite waits delayMs between pages, not before the first", async () => {
+  const site = fakeSite({
+    "/": { body: `<html lang="en"><head><title>home</title></head><body><main><a href="/b">B</a><a href="/c">C</a></main></body></html>` },
+    "/b": { body: page("b") },
+    "/c": { body: page("c") },
+  });
+  const waits = [];
+
+  const outcome = await crawlSite("https://example.com/", {
+    fetcher: site.fetcher,
+    useSitemap: false,
+    respectRobots: false,
+    delayMs: 250,
+    sleep: async (ms) => {
+      waits.push(ms);
+    },
+  });
+
+  assert.deepEqual(waits, [250, 250]);
+  assert.equal(outcome.pages.length, 3);
+});
+
+// Proves a delay outside 0 to 600000 is refused with a RangeError, so a typo cannot pause a crawl for hours.
+test("crawlSite rejects a delay outside 0..600000", async () => {
+  for (const delayMs of [-1, 600001, 2.5]) {
+    await assert.rejects(
+      () => crawlSite("https://example.com/", { fetcher: fakeSite({}).fetcher, delayMs }),
+      RangeError,
+      String(delayMs),
+    );
+  }
+});
+
+// Proves the CLI reads --delay-ms, names the pacing it used, and refuses a value outside the range with exit code 2.
+test("cli accepts --delay-ms and rejects a negative value", () => {
+  const paced = spawnSync(process.execPath, [CLI, "http://127.0.0.1/", "--delay-ms", "250"], { encoding: "utf8", timeout: 60000 });
+  assert.match(paced.stderr, /250 ms delay between pages/);
+
+  const silent = spawnSync(process.execPath, [CLI, "http://127.0.0.1/", "--delay-ms", "0"], { encoding: "utf8", timeout: 60000 });
+  assert.match(silent.stderr, /no delay between requests/);
+
+  const negative = spawnSync(process.execPath, [CLI, "http://127.0.0.1/", "--delay-ms", "-1"], { encoding: "utf8", timeout: 60000 });
+  assert.equal(negative.status, 2, negative.stderr);
+  assert.match(negative.stderr, /--delay-ms needs a whole number/);
 });
 
 // Proves the text report names the site, counts the pages and carries the note about the limits of a static check.

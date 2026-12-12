@@ -395,7 +395,7 @@ namespace AnointedAutomation.A11yAudit.Cli
             writer.WriteLine("  --no-pages            Keep the crawl to the start page and the links it reads.");
             writer.WriteLine("  --respect-robots      Obey robots.txt (default).");
             writer.WriteLine("  --no-respect-robots   Read every page the crawl finds, even where robots.txt says no.");
-            writer.WriteLine("  --delay-ms <n>        Milliseconds to wait between two reads, 0 to 600000 (default 0).");
+            writer.WriteLine("  --delay-ms <n>        Milliseconds to wait between two reads, 0 to 600000 (default 250).");
             writer.WriteLine("  --user-agent <value>  Send this User-Agent with every read instead of the tool's own.");
             writer.WriteLine("  --url <page>          Audit one more page; repeat the option for more.");
             writer.WriteLine("  --axe-results <path>  Merge an axe-core JSON result; repeat the option for more pages.");

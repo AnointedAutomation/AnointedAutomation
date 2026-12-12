@@ -64,7 +64,7 @@ What the CLI does give the trial:
 | Only the four hosts | Met: `UrlGuard` keeps every request on the site's own host. |
 | robots.txt | Met, and always on: `CrawlOptions` defaults `respectRobots` to true and the CLI always passes true. |
 | User agent names the tool | Met, fixed at `anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)`. |
-| 250 ms politeness delay | **Not met: there is no delay option and no delay in the crawler.** Requests go back to back. |
+| 250 ms politeness delay | **Met: `--delay-ms` defaults to 250 ms in both stacks and the run log names the pacing (#995).** |
 | Request count per host in the run log | **Not met: stderr carries only the gate summary**, so the acceptance criterion cannot be shown. |
 | JSON, Markdown and HTML in one run | **Not met: one format per run, so three crawls per site.** |
 
@@ -93,7 +93,8 @@ own issues. No site was edited and nothing was filed in the sites' repositories.
   ([comment](https://github.com/AnointedAutomation/AnointedAutomation/issues/860#issuecomment-7648032508)) with #994,
   #995, #996, #997 and #998.**
 - [ ] No request to a host other than the four, with request counts in the run log: **blocked on #998.**
-- [ ] robots.txt honored and the delay noted: **robots is honored; the delay does not exist yet (#995).**
+- [ ] robots.txt honored and the delay noted: **robots is honored and the delay is met: `--delay-ms` defaults to
+  250 ms and the run log names it (#995).**
 
 ## Out of scope
 
