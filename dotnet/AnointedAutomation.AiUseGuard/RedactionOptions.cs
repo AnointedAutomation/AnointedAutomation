@@ -29,7 +29,7 @@ namespace AnointedAutomation.AiUseGuard
             }
             if (maskStyle == MaskingKind.Unknown)
             {
-                throw new ArgumentException("An option set needs a mask style of CategoryLabel or Placeholder.", nameof(maskStyle));
+                throw new ArgumentException("An option set needs a mask style of Mask, Label or Placeholder.", nameof(maskStyle));
             }
 
             List<IDetector> detectorCopy = new List<IDetector>(detectors.Count);

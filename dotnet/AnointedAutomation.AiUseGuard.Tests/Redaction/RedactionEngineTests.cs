@@ -44,10 +44,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
 
             RedactionResult result = engine.Redact("Pastoral visit: mary@example.org asked for prayer. Next item.", policy);
 
-            Assert.Equal("[REDACTED:pastoral_note] Next item.", result.RedactedText);
+            Assert.Equal("[REDACTED:pastoral_note] Next item.", result.MaskedText);
             Detection match = Assert.Single(result.Detections);
             Assert.Equal(RedactionCategory.PastoralNote, match.category);
-            Assert.DoesNotContain("mary@example.org", result.RedactedText);
+            Assert.DoesNotContain("mary@example.org", result.MaskedText);
         }
 
         /// <summary>Proves a repeated address gets one placeholder and a second address gets the next, in document order.</summary>
@@ -61,10 +61,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
                 "Send to a@b.com, then a@b.com, then c@d.com.",
                 policy);
 
-            Assert.Equal("Send to [EMAIL_1], then [EMAIL_1], then [EMAIL_2].", result.RedactedText);
-            Assert.Equal(2, result.Placeholders.Count);
-            Assert.Equal("a@b.com", result.Placeholders["[EMAIL_1]"]);
-            Assert.Equal("c@d.com", result.Placeholders["[EMAIL_2]"]);
+            Assert.Equal("Send to [EMAIL_1], then [EMAIL_1], then [EMAIL_2].", result.MaskedText);
+            Assert.Equal(2, result.TokenMap.Count);
+            Assert.Equal("a@b.com", result.TokenMap["[EMAIL_1]"]);
+            Assert.Equal("c@d.com", result.TokenMap["[EMAIL_2]"]);
         }
 
         /// <summary>Proves restoring the masked text gives the original prompt byte for byte, with a repeated value.</summary>
@@ -76,11 +76,11 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
             string text = "Mail a@b.com, call (555) 234-5678, then mail a@b.com again.";
 
             RedactionResult result = engine.Redact(text, policy);
-            string restored = engine.Restore(result.RedactedText, result.Placeholders);
+            string restored = engine.Restore(result.MaskedText!, result.TokenMap);
 
-            Assert.NotEqual(text, result.RedactedText);
+            Assert.NotEqual(text, result.MaskedText);
             Assert.Equal(text, restored);
-            Assert.Equal(text, result.Restore(result.RedactedText));
+            Assert.Equal(text, result.Restore(result.MaskedText!));
         }
 
         /// <summary>
@@ -124,8 +124,8 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
 
             RedactionResult result = engine.Redact("Write to mary@example.org today.", policy);
 
-            Assert.Equal("Write to [REDACTED:email] today.", result.RedactedText);
-            Assert.Empty(result.Placeholders);
+            Assert.Equal("Write to [REDACTED:email] today.", result.MaskedText);
+            Assert.Empty(result.TokenMap);
         }
 
         /// <summary>Proves the fixed mask keeps the length of the prompt and writes one block per character of the value.</summary>
@@ -140,10 +140,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
 
             RedactionResult result = engine.Redact(text, policy);
 
-            Assert.Equal(text.Length, result.RedactedText.Length);
-            Assert.DoesNotContain("mary@example.org", result.RedactedText);
-            Assert.Contains(new string('\u2588', "mary@example.org".Length), result.RedactedText);
-            Assert.Empty(result.Placeholders);
+            Assert.Equal(text.Length, result.MaskedText!.Length);
+            Assert.DoesNotContain("mary@example.org", result.MaskedText);
+            Assert.Contains(new string('\u2588', "mary@example.org".Length), result.MaskedText);
+            Assert.Empty(result.TokenMap);
         }
 
         /// <summary>Proves a detection below the policy's minimum confidence is neither masked nor reported.</summary>
@@ -163,9 +163,9 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
                 text,
                 new RedactionPolicy(detectors, MaskingKind.Label, 0.80));
 
-            Assert.Equal(text, keptOut.RedactedText);
+            Assert.Equal(text, keptOut.MaskedText);
             Assert.Empty(keptOut.Detections);
-            Assert.Equal("Pastor [REDACTED:name] prayed.", keptIn.RedactedText);
+            Assert.Equal("Pastor [REDACTED:name] prayed.", keptIn.MaskedText);
         }
 
         /// <summary>Proves a blocking pack gives a blocked result with its category, no text and no token map.</summary>
@@ -185,10 +185,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
 
             RedactionResult result = engine.Redact("Her confession was long.", policy);
 
-            Assert.True(result.blocked);
+            Assert.True(result.IsBlocked);
             Assert.Equal(RedactionCategory.CounselingNote, result.blockedCategory);
-            Assert.Equal(string.Empty, result.RedactedText);
-            Assert.Empty(result.Placeholders);
+            Assert.Null(result.MaskedText);
+            Assert.Empty(result.TokenMap);
             Detection match = Assert.Single(result.Detections);
             Assert.Equal("confession-notes", match.DetectorId);
         }
@@ -209,10 +209,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
 
             RedactionResult result = engine.Redact("Mail mary@example.org to Anna Hale.", policy);
 
-            Assert.Contains(new string('\u2588', "mary@example.org".Length), result.RedactedText);
-            Assert.Contains("[REDACTED:name]", result.RedactedText);
-            Assert.DoesNotContain("mary@example.org", result.RedactedText);
-            Assert.DoesNotContain("Anna Hale", result.RedactedText);
+            Assert.Contains(new string('\u2588', "mary@example.org".Length), result.MaskedText);
+            Assert.Contains("[REDACTED:name]", result.MaskedText);
+            Assert.DoesNotContain("mary@example.org", result.MaskedText);
+            Assert.DoesNotContain("Anna Hale", result.MaskedText);
         }
 
         /// <summary>
@@ -240,23 +240,23 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
                     new RedactionPolicy(BuiltInDetectors.All(), styles[i]));
 
                 Assert.NotEmpty(result.Detections);
-                Assert.DoesNotContain(value, result.RedactedText);
+                Assert.DoesNotContain(value, result.MaskedText);
             }
         }
 
-        /// <summary>Proves a prompt with no detector gives the prompt back unchanged and no map, so nothing is guessed.</summary>
+        /// <summary>Proves a policy with no detector is refused when it is built, so a run never guards nothing.</summary>
         [Fact]
-        public void Redact_NoDetectors_LeavesTextAlone()
+        public void Constructor_NoDetectors_ThrowsArgumentException()
         {
-            RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(new IDetector[0], MaskingKind.Placeholder);
+            ArgumentException thrown = Assert.Throws<ArgumentException>(
+                () => new RedactionPolicy(new IDetector[0], MaskingKind.Placeholder));
+            ArgumentException fromEmptyList = Assert.Throws<ArgumentException>(
+                () => new RedactionPolicy(new List<IDetector>(), MaskingKind.Label, 0.5));
 
-            RedactionResult result = engine.Redact("Mail mary@example.org.", policy);
-
-            Assert.Equal("Mail mary@example.org.", result.RedactedText);
-            Assert.Empty(result.Detections);
-            Assert.Empty(result.Placeholders);
-            Assert.False(result.blocked);
+            Assert.StartsWith("A redaction policy needs at least one detector.", thrown.Message);
+            Assert.StartsWith("A redaction policy needs at least one detector.", fromEmptyList.Message);
+            Assert.Equal("detectors", thrown.ParamName);
+            Assert.Equal("detectors", fromEmptyList.ParamName);
         }
 
         /// <summary>Proves a blank prompt gives no detection, so the engine answers instead of throwing.</summary>
@@ -268,7 +268,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
 
             RedactionResult result = engine.Redact(string.Empty, policy);
 
-            Assert.Equal(string.Empty, result.RedactedText);
+            Assert.Equal(string.Empty, result.MaskedText);
             Assert.Empty(result.Detections);
         }
 

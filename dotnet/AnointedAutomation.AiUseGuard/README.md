@@ -37,7 +37,7 @@ string prompt = "Pastor Anna Hale (anna@example.org) asked for prayer.";
 RedactionResult result = redactor.Redact(prompt);
 await auditor.RecordAsync(result, prompt, correlationId: "request-42", CancellationToken.None);
 
-// result.RedactedText: "[REDACTED:pastoral_note]"
+// result.MaskedText: "[REDACTED:pastoral_note]"
 // the log: one detection entry per masked value, then one summary entry
 ```
 
@@ -45,8 +45,8 @@ await auditor.RecordAsync(result, prompt, correlationId: "request-42", Cancellat
 
 The package has one model. `Detection` is what a detector reports: category, detector id, start, length, the value and
 confidence. `IDetector` is the contract a detector implements, `IMaskingStrategy` is the contract a mask writes and
-`IRedactionAuditSink` is where an audit entry goes. `RedactionResult` reports `RedactedText`, `Detections`,
-`Placeholders`, `blocked`, `blockedCategory` and `ToJson()`, and `InMemoryAuditSink` keeps entries in memory.
+`IRedactionAuditSink` is where an audit entry goes. `RedactionResult` reports `MaskedText`,
+`Detections`, `TokenMap`, `IsBlocked`, `blockedCategory` and `ToJson()`, and `InMemoryAuditSink` keeps entries in memory.
 
 `RedactionPolicy` is what one run uses: the detectors, the minimum confidence, the masking kind of every category and
 the kinds that differ from the default. It validates its rules when it is built: no detector, two detectors of the same
@@ -71,15 +71,15 @@ RedactionResult result = engine.Redact(prompt, policy);
 - `Label` (the default) writes `[REDACTED:email]`, `[REDACTED:phone]`, `[REDACTED:ssn]`, `[REDACTED:name]`,
   `[REDACTED:address]`, `[REDACTED:pastoral_note]`, `[REDACTED:counseling_note]`, and `[REDACTED:sensitive]` for a
   category the application defines.
-- `Placeholder` writes `[EMAIL_1]`, `[EMAIL_2]` and keeps `result.Placeholders` as the placeholder-to-value map. One
+- `Placeholder` writes `[EMAIL_1]`, `[EMAIL_2]` and keeps `result.TokenMap` as the placeholder-to-value map. One
   value gets one placeholder in its category, so a repeated value reuses it, and `engine.Restore(text,
-  result.Placeholders)` or `result.Restore(text)` puts the values back: restoring `result.RedactedText` gives the
+  result.TokenMap)` or `result.Restore(text)` puts the values back: restoring `result.MaskedText` gives the
   original prompt byte for byte. The map holds raw values: keep it out of logs and out of the prompt.
 - `Mask` writes one full block (`█`) per character, so the masked text keeps the length and the shape of the prompt.
   Nothing can be restored from this kind.
 
 The policy also carries a minimum confidence: a detection below it is neither masked nor reported. A detection whose
-pack has the `Block` action refuses the prompt instead: the result is blocked, its text is empty and its
+pack has the `Block` action refuses the prompt instead: the result is blocked, `MaskedText` is null and its
 `blockedCategory` names the category that refused it. `PromptRedactor` is the small guard over the same engine: it takes
 `RedactionOptions` and throws `PromptBlockedException` on a refusal.
 
@@ -109,7 +109,7 @@ ILanguageModel restoring = new RedactingLanguageModel(model, redactor, restorePl
 
 A sensitive category pack whose action is `Block` refuses the prompt: `Complete` throws `PromptBlockedException`, the
 inner model is never called and the redactor writes nothing. The exception names the detector and the category only. A
-caller that must record the refusal gives `RedactionAuditor` a result whose `blocked` flag is true, and the summary
+caller that must record the refusal gives `RedactionAuditor` a result whose `IsBlocked` flag is true, and the summary
 entry then says `"blocked": true`.
 
 ## Adding your own detector

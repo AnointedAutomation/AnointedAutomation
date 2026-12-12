@@ -18,10 +18,10 @@ namespace AnointedAutomation.AiUseGuard
         private readonly Dictionary<RedactionCategory, MaskingKind> _categoryStyles;
 
         /// <summary>Creates a policy that masks every detection and gives every category the same style.</summary>
-        /// <param name="detectors">The detectors to run, in order. Not null; may be empty.</param>
+        /// <param name="detectors">The detectors to run, in order. Not null; at least one entry.</param>
         /// <param name="maskStyle">The style of every category. <see cref="MaskingKind.Unknown"/> is rejected.</param>
         /// <exception cref="ArgumentException">
-        /// The detectors are null, an entry is null, or the style is <see cref="MaskingKind.Unknown"/>.
+        /// The detectors are null or empty, an entry is null, or the style is <see cref="MaskingKind.Unknown"/>.
         /// </exception>
         public RedactionPolicy(IReadOnlyList<IDetector> detectors, MaskingKind maskStyle)
             : this(detectors, maskStyle, 0.0, null)
@@ -29,11 +29,11 @@ namespace AnointedAutomation.AiUseGuard
         }
 
         /// <summary>Creates a policy with a minimum confidence and one style for every category.</summary>
-        /// <param name="detectors">The detectors to run, in order. Not null; may be empty.</param>
+        /// <param name="detectors">The detectors to run, in order. Not null; at least one entry.</param>
         /// <param name="maskStyle">The style of every category. <see cref="MaskingKind.Unknown"/> is rejected.</param>
         /// <param name="minConfidence">The least confidence a detection needs, from 0 to 1. 0 keeps every detection.</param>
         /// <exception cref="ArgumentException">
-        /// The detectors are null, an entry is null, the style is <see cref="MaskingKind.Unknown"/>, or the
+        /// The detectors are null or empty, an entry is null, the style is <see cref="MaskingKind.Unknown"/>, or the
         /// minimum confidence is not a number from 0 to 1.
         /// </exception>
         public RedactionPolicy(IReadOnlyList<IDetector> detectors, MaskingKind maskStyle, double minConfidence)
@@ -42,7 +42,7 @@ namespace AnointedAutomation.AiUseGuard
         }
 
         /// <summary>Creates a policy and gives some categories a style of their own.</summary>
-        /// <param name="detectors">The detectors to run, in order. Not null; may be empty.</param>
+        /// <param name="detectors">The detectors to run, in order. Not null; at least one entry.</param>
         /// <param name="maskStyle">
         /// The style of every category that has no entry in <paramref name="categoryStyles"/>.
         /// <see cref="MaskingKind.Unknown"/> is rejected.
@@ -53,7 +53,7 @@ namespace AnointedAutomation.AiUseGuard
         /// <see cref="RedactionCategory.None"/> and its style may not be <see cref="MaskingKind.Unknown"/>.
         /// </param>
         /// <exception cref="ArgumentException">
-        /// The detectors are null, an entry is null, two detectors share an id, the style is
+        /// The detectors are null or empty, an entry is null, two detectors share an id, the style is
         /// <see cref="MaskingKind.Unknown"/>, the minimum confidence is not a number from 0 to 1, or an exception names
         /// an undetermined category or kind.
         /// </exception>
@@ -63,14 +63,14 @@ namespace AnointedAutomation.AiUseGuard
             double minConfidence,
             IReadOnlyDictionary<RedactionCategory, MaskingKind>? categoryStyles)
         {
-            if (detectors == null)
+            if (detectors == null || detectors.Count == 0)
             {
-                throw new ArgumentException("A policy needs its detectors; use an empty one for none.", nameof(detectors));
+                throw new ArgumentException("A redaction policy needs at least one detector.", nameof(detectors));
             }
             if (maskStyle == MaskingKind.Unknown)
             {
                 throw new ArgumentException(
-                    "A policy needs a mask style of CategoryLabel, Placeholder or FixedMask.",
+                    "A policy needs a mask style of Mask, Label or Placeholder.",
                     nameof(maskStyle));
             }
             if (double.IsNaN(minConfidence) || minConfidence < 0.0 || minConfidence > 1.0)

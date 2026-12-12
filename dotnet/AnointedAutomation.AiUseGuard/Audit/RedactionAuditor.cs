@@ -122,7 +122,7 @@ namespace AnointedAutomation.AiUseGuard.Audit
                 }
             }
 
-            AuditEntry summary = new AuditEntry(timestamp, correlationId, counts, result.blocked ? true : (bool?)null);
+            AuditEntry summary = new AuditEntry(timestamp, correlationId, counts, result.IsBlocked ? true : (bool?)null);
             await _sink.WriteAsync(summary, ct).ConfigureAwait(false);
         }
 

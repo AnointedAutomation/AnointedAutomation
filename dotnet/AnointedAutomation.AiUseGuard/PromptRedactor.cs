@@ -41,7 +41,7 @@ namespace AnointedAutomation.AiUseGuard
         public RedactionResult Redact(string text)
         {
             RedactionResult result = _engine.Redact(text, _policy);
-            if (!result.blocked)
+            if (!result.IsBlocked)
             {
                 return result;
             }

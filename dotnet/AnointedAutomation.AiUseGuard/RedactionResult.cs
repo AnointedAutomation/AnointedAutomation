@@ -19,74 +19,77 @@ namespace AnointedAutomation.AiUseGuard
     public sealed class RedactionResult
     {
         private readonly List<Detection> _detections;
-        private readonly Dictionary<string, string> _placeholders;
+        private readonly Dictionary<string, string> _tokenMap;
 
         /// <summary>Creates a result for a prompt that was masked.</summary>
-        /// <param name="redactedText">The prompt with its values masked. Not null; may be empty.</param>
+        /// <param name="maskedText">The prompt with its values masked. Not null; may be empty.</param>
         /// <param name="detections">The detections that were masked, in document order. Not null; may be empty.</param>
-        /// <param name="placeholders">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
-        /// <exception cref="ArgumentException">A list or the map is null, or a detection is null.</exception>
+        /// <param name="tokenMap">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
+        /// <exception cref="ArgumentException">The text, a list or the map is null, or a detection is null.</exception>
         public RedactionResult(
-            string redactedText,
+            string maskedText,
             IReadOnlyList<Detection> detections,
-            IReadOnlyDictionary<string, string> placeholders)
-            : this(redactedText, detections, placeholders, false, null)
+            IReadOnlyDictionary<string, string> tokenMap)
+            : this(maskedText, detections, tokenMap, false, null)
         {
         }
 
         /// <summary>Creates a result and states whether the call was blocked.</summary>
-        /// <param name="redactedText">The prompt with its values masked, or the unchanged prompt when the call was blocked. Not null.</param>
+        /// <param name="maskedText">The prompt with its values masked, or null when the call was blocked.</param>
         /// <param name="detections">The detections that were masked, in document order. Not null; may be empty.</param>
-        /// <param name="placeholders">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
+        /// <param name="tokenMap">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
         /// <param name="blocked">
-        /// True when a detector refused the prompt, so the text is unchanged and the audit summary records the refusal.
+        /// True when a detector refused the prompt, so <see cref="MaskedText"/> is null and the audit summary records the
+        /// refusal.
         /// </param>
-        /// <exception cref="ArgumentException">A list or the map is null, or a detection is null.</exception>
+        /// <exception cref="ArgumentException">The text, a list or the map is null, or a detection is null.</exception>
         public RedactionResult(
-            string redactedText,
+            string? maskedText,
             IReadOnlyList<Detection> detections,
-            IReadOnlyDictionary<string, string> placeholders,
+            IReadOnlyDictionary<string, string> tokenMap,
             bool blocked)
-            : this(redactedText, detections, placeholders, blocked, null)
+            : this(maskedText, detections, tokenMap, blocked, null)
         {
         }
 
         /// <summary>Creates a result and states the category that refused the prompt.</summary>
-        /// <param name="redactedText">The prompt with its values masked, or the empty text when the call was blocked. Not null.</param>
+        /// <param name="maskedText">The prompt with its values masked, or null when the call was blocked.</param>
         /// <param name="detections">The detections that were masked or that refused the prompt. Not null; may be empty.</param>
-        /// <param name="placeholders">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
+        /// <param name="tokenMap">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
         /// <param name="blocked">True when a detector refused the prompt.</param>
         /// <param name="blockedCategory">The category that refused the prompt, or null when it is not stated.</param>
-        /// <exception cref="ArgumentException">A list or the map is null, or a detection is null.</exception>
+        /// <exception cref="ArgumentException">
+        /// The text is null for a result that is not blocked, a list or the map is null, or a detection is null.
+        /// </exception>
         private RedactionResult(
-            string redactedText,
+            string? maskedText,
             IReadOnlyList<Detection> detections,
-            IReadOnlyDictionary<string, string> placeholders,
+            IReadOnlyDictionary<string, string> tokenMap,
             bool blocked,
             RedactionCategory? blockedCategory)
         {
-            if (redactedText == null)
+            if (!blocked && maskedText == null)
             {
-                throw new ArgumentException("A result needs the redacted text.", nameof(redactedText));
+                throw new ArgumentException("A result that is not blocked needs the masked text.", nameof(maskedText));
             }
             if (detections == null)
             {
                 throw new ArgumentException("A result needs its detections; use an empty one for none.", nameof(detections));
             }
-            if (placeholders == null)
+            if (tokenMap == null)
             {
-                throw new ArgumentException("A result needs its placeholder map; use an empty one for none.", nameof(placeholders));
+                throw new ArgumentException("A result needs its token map; use an empty one for none.", nameof(tokenMap));
             }
 
-            RedactedText = redactedText;
+            MaskedText = blocked ? null : maskedText;
             _detections = CopyDetections(detections);
-            _placeholders = new Dictionary<string, string>(placeholders, StringComparer.Ordinal);
-            this.blocked = blocked;
+            _tokenMap = new Dictionary<string, string>(tokenMap, StringComparer.Ordinal);
+            this.IsBlocked = blocked;
             this.blockedCategory = blockedCategory;
         }
 
         /// <summary>
-        /// The result of a prompt a blocking detector refused: an empty text, the detections that refused it and a true
+        /// The result of a prompt a blocking detector refused: no masked text, the detections that refused it and a true
         /// blocked flag. The lowest-start detection names the category, so one run always reports one decider.
         /// </summary>
         /// <param name="category">The category that refused the prompt. <see cref="RedactionCategory.None"/> is rejected.</param>
@@ -107,24 +110,24 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             return new RedactionResult(
-                string.Empty,
+                null,
                 detections,
                 new Dictionary<string, string>(StringComparer.Ordinal),
                 true,
                 category);
         }
 
-        /// <summary>The prompt with its values masked; empty when <see cref="blocked"/> is true.</summary>
-        public string RedactedText { get; }
+        /// <summary>The prompt with its values masked; null when <see cref="IsBlocked"/> is true.</summary>
+        public string? MaskedText { get; }
 
         /// <summary>The detections that were masked or that refused the prompt, in document order.</summary>
         public IReadOnlyList<Detection> Detections { get { return _detections.AsReadOnly(); } }
 
         /// <summary>The token-to-value map, empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Holds raw values.</summary>
-        public IReadOnlyDictionary<string, string> Placeholders { get { return _placeholders; } }
+        public IReadOnlyDictionary<string, string> TokenMap { get { return _tokenMap; } }
 
         /// <summary>True when a detector refused the prompt; the audit summary then records the refusal.</summary>
-        public bool blocked { get; }
+        public bool IsBlocked { get; }
 
         /// <summary>
         /// The category that refused the prompt, from <c>Blocked</c>; null when the result was not blocked, and
@@ -134,7 +137,7 @@ namespace AnointedAutomation.AiUseGuard
 
         /// <summary>
         /// Puts the original values back into text that holds placeholders, for example the reply of a language model.
-        /// With the placeholder kind, <c>Restore(result.RedactedText)</c> gives the original prompt byte for byte; with
+        /// With the placeholder kind, <c>Restore(result.MaskedText!)</c> gives the original prompt byte for byte; with
         /// any other kind the map is empty and the text comes back unchanged. Restoring a reply turns masked values back
         /// into raw values, so keep the caller in charge of where the restored text goes.
         /// </summary>
@@ -148,11 +151,11 @@ namespace AnointedAutomation.AiUseGuard
                 throw new ArgumentNullException(nameof(text));
             }
 
-            return Redaction.RedactionEngine.RestoreTokens(text, _placeholders);
+            return Redaction.RedactionEngine.RestoreTokens(text, _tokenMap);
         }
 
         /// <summary>
-        /// Writes the result as one JSON object for a log or a report: the redacted text, the spans and the placeholder
+        /// Writes the result as one JSON object for a log or a report: the masked text, the spans and the placeholder
         /// tokens. It holds no raw value and no placeholder value, and the keys, their order and the number format are
         /// fixed, so the same result always gives the same bytes.
         /// </summary>
@@ -164,16 +167,16 @@ namespace AnointedAutomation.AiUseGuard
                 using (Utf8JsonWriter json = new Utf8JsonWriter(stream, AiUseGuardJson.WriterOptions))
                 {
                     json.WriteStartObject();
-                    if (blocked)
+                    if (MaskedText == null)
                     {
                         json.WriteNull("maskedText");
                     }
                     else
                     {
-                        json.WriteString("maskedText", RedactedText);
+                        json.WriteString("maskedText", MaskedText);
                     }
 
-                    json.WriteBoolean("isBlocked", blocked);
+                    json.WriteBoolean("isBlocked", IsBlocked);
                     if (blockedCategory.HasValue)
                     {
                         json.WriteString("blockedCategory", blockedCategory.Value.ToString());

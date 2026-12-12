@@ -70,7 +70,12 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             RedactionResult redaction = _redactor.Redact(prompt);
-            string reply = await _inner.Complete(redaction.RedactedText, ct);
+            if (redaction.MaskedText == null)
+            {
+                throw new InvalidOperationException("The redactor returned no masked text for a prompt it did not block.");
+            }
+
+            string reply = await _inner.Complete(redaction.MaskedText, ct);
             if (_restorePlaceholders)
             {
                 return redaction.Restore(reply);
