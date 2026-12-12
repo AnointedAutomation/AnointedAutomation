@@ -13,8 +13,8 @@ dotnet tool install --global AnointedAutomation.Deliverability.Cli
 anointed-deliverability --help
 ```
 
-This package is the .NET tool. The npm bin (`npx anointed-deliverability`) is a separate follow-up: it needs the npm
-port of the checks first, so `js/anointed-deliverability` still prints the usage only.
+This package is the .NET tool. The npm bin (`npx anointed-deliverability`) is #981: it needs the npm port of the
+checks first, so `js/anointed-deliverability` still prints the usage only.
 
 ## Usage
 
