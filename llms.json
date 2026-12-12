@@ -394,7 +394,7 @@
       "id": "AnointedAutomation.A11yAudit.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "The anointed-a11y-audit dotnet tool for the WCAG 2.2 AA site audit. 1.0.0 is the stub #849 creates: any call prints anointed-a11y-audit: not implemented yet (see #856) on stderr and exits with code 2.",
+      "description": "The anointed-a11y-audit dotnet tool for the WCAG 2.2 AA site audit. 1.0.0 is the stub #849 creates: --help/-h prints the usage and exits 0, --version prints the version and exits 0, and any call that would audit prints anointed-a11y-audit: not implemented yet (see #856) on stderr and exits with code 2.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit.Cli/README.md",
@@ -410,7 +410,7 @@
       "keyTypes": [
         "anointed-a11y-audit"
       ],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. Every call exits with code 2 until #856 adds the argument parsing, the crawl and the report."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. --help/-h and --version exit 0; any other call exits with code 2 until #856 adds the argument parsing, the crawl and the report."
     },
     {
       "id": "AnointedAutomation.Algorithms",
