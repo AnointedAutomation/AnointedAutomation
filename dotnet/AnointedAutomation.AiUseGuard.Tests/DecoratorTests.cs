@@ -23,7 +23,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             string reply = await model.Complete("Mail mary@example.org the notes.", CancellationToken.None);
 
-            Assert.Equal("Mail [EMAIL] the notes.", inner.LastPrompt);
+            Assert.Equal("Mail [REDACTED:email] the notes.", inner.LastPrompt);
             Assert.Equal("raw reply", reply);
         }
 
@@ -72,7 +72,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public async Task Complete_RestoresTheReplyOnlyWhenAsked()
         {
             RecordingLanguageModel inner = new RecordingLanguageModel("claude-test");
-            inner.Reply = "The address is [[PII-1]].";
+            inner.Reply = "The address is [EMAIL_1].";
             PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
 
             RedactingLanguageModel restoring = new RedactingLanguageModel(inner, redactor, true);
@@ -82,7 +82,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             string untouched = await plain.Complete("Mail mary@example.org.", CancellationToken.None);
 
             Assert.Equal("The address is mary@example.org.", restored);
-            Assert.Equal("The address is [[PII-1]].", untouched);
+            Assert.Equal("The address is [EMAIL_1].", untouched);
         }
 
         /// <summary>Proves a blocking pack throws PromptBlockedException and the inner model is never called.</summary>

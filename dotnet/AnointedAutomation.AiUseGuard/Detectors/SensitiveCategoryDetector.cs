@@ -136,6 +136,20 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             return after >= text.Length || !IsWordChar(text[after]);
         }
 
+        /// <summary>
+        /// Tells whether a full stop ends a sentence. A stop that a letter or a digit follows is part of a word, so the
+        /// stop inside <c>mary@example.org</c> or <c>3.5</c> does not cut the sentence and leave the rest of the value
+        /// outside the mask.
+        /// </summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="index">The offset of the stop.</param>
+        /// <returns>True when the stop is followed by nothing or by white space.</returns>
+        private static bool Terminates(string text, int index)
+        {
+            int after = index + 1;
+            return after >= text.Length || char.IsWhiteSpace(text[after]);
+        }
+
         /// <summary>Tells whether a character continues a word.</summary>
         /// <param name="value">The character.</param>
         /// <returns>True for a letter, a digit or an underscore.</returns>
@@ -163,7 +177,15 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             while (start > 0)
             {
                 char previous = text[start - 1];
-                if (previous == '.' || previous == '!' || previous == '?' || previous == '\n')
+                if (previous == '\n')
+                {
+                    break;
+                }
+                if (previous == '!' || previous == '?')
+                {
+                    break;
+                }
+                if (previous == '.' && Terminates(text, start - 1))
                 {
                     break;
                 }
@@ -195,7 +217,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 }
 
                 end++;
-                if (current == '.' || current == '!' || current == '?')
+                if (current == '!' || current == '?')
+                {
+                    break;
+                }
+                if (current == '.' && Terminates(text, end - 1))
                 {
                     break;
                 }

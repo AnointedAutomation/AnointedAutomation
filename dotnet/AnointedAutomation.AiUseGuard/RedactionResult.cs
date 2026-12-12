@@ -6,6 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
+using AnointedAutomation.AiUseGuard.Redaction;
 
 namespace AnointedAutomation.AiUseGuard
 {
@@ -30,7 +31,7 @@ namespace AnointedAutomation.AiUseGuard
             string redactedText,
             IReadOnlyList<RedactionMatch> matches,
             IReadOnlyDictionary<string, string> placeholders)
-            : this(redactedText, matches, placeholders, false)
+            : this(redactedText, matches, placeholders, false, null)
         {
         }
 
@@ -47,6 +48,23 @@ namespace AnointedAutomation.AiUseGuard
             IReadOnlyList<RedactionMatch> matches,
             IReadOnlyDictionary<string, string> placeholders,
             bool blocked)
+            : this(redactedText, matches, placeholders, blocked, null)
+        {
+        }
+
+        /// <summary>Creates a result and states the category that refused the prompt.</summary>
+        /// <param name="redactedText">The prompt with its values masked, or the empty text when the call was blocked. Not null.</param>
+        /// <param name="matches">The detections that were masked or that refused the prompt. Not null; may be empty.</param>
+        /// <param name="placeholders">The token-to-value map; empty unless the style is <see cref="RedactionMaskStyle.Placeholder"/>. Not null.</param>
+        /// <param name="blocked">True when a detector refused the prompt.</param>
+        /// <param name="blockedCategory">The category that refused the prompt, or null when it is not stated.</param>
+        /// <exception cref="ArgumentException">A list or the map is null.</exception>
+        private RedactionResult(
+            string redactedText,
+            IReadOnlyList<RedactionMatch> matches,
+            IReadOnlyDictionary<string, string> placeholders,
+            bool blocked,
+            RedactionCategory? blockedCategory)
         {
             if (redactedText == null)
             {
@@ -65,6 +83,36 @@ namespace AnointedAutomation.AiUseGuard
             _matches = new List<RedactionMatch>(matches);
             _placeholders = new Dictionary<string, string>(placeholders, StringComparer.Ordinal);
             this.blocked = blocked;
+            this.blockedCategory = blockedCategory;
+        }
+
+        /// <summary>
+        /// The result of a prompt a blocking detector refused: an empty text, the detections that refused it and a true
+        /// blocked flag. The lowest-start detection names the category, so one run always reports one decider.
+        /// </summary>
+        /// <param name="category">The category that refused the prompt. <see cref="RedactionCategory.None"/> is rejected.</param>
+        /// <param name="detections">The detections that refused the prompt. Not null; may be empty.</param>
+        /// <returns>The blocked result.</returns>
+        /// <exception cref="ArgumentException">
+        /// The category is <see cref="RedactionCategory.None"/> or the detections are null.
+        /// </exception>
+        public static RedactionResult Blocked(RedactionCategory category, IReadOnlyList<RedactionMatch> detections)
+        {
+            if (category == RedactionCategory.None)
+            {
+                throw new ArgumentException("A blocked result names the category that refused the prompt.", nameof(category));
+            }
+            if (detections == null)
+            {
+                throw new ArgumentException("A blocked result needs its detections; use an empty one for none.", nameof(detections));
+            }
+
+            return new RedactionResult(
+                string.Empty,
+                detections,
+                new Dictionary<string, string>(StringComparer.Ordinal),
+                true,
+                category);
         }
 
         /// <summary>The prompt with its values masked.</summary>
@@ -80,13 +128,19 @@ namespace AnointedAutomation.AiUseGuard
         public bool blocked { get; }
 
         /// <summary>
-        /// Puts the original values back into text that holds placeholder tokens, for example the reply of a language
-        /// model. With the placeholder style, <c>Restore(result.RedactedText)</c> gives the original prompt byte for
-        /// byte; with the category-label style the map is empty and the text comes back unchanged. Restoring a reply
-        /// turns masked values back into raw values, so keep the caller in charge of where the restored text goes.
+        /// The category that refused the prompt, from <see cref="Blocked"/>; null when the result was not blocked, and
+        /// when a caller built a blocked result without naming its category.
+        /// </summary>
+        public RedactionCategory? blockedCategory { get; }
+
+        /// <summary>
+        /// Puts the original values back into text that holds placeholders, for example the reply of a language model.
+        /// With the placeholder style, <c>Restore(result.RedactedText)</c> gives the original prompt byte for byte; with
+        /// any other style the map is empty and the text comes back unchanged. Restoring a reply turns masked values back
+        /// into raw values, so keep the caller in charge of where the restored text goes.
         /// </summary>
         /// <param name="text">The text to restore. Not null.</param>
-        /// <returns>The text with every token replaced by its value.</returns>
+        /// <returns>The text with every known placeholder replaced; an unknown one stays as it is.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
         public string Restore(string text)
         {
@@ -94,21 +148,8 @@ namespace AnointedAutomation.AiUseGuard
             {
                 throw new ArgumentNullException(nameof(text));
             }
-            if (_placeholders.Count == 0)
-            {
-                return text;
-            }
 
-            List<string> tokens = new List<string>(_placeholders.Keys);
-            tokens.Sort(StringComparer.Ordinal);
-            string restored = text;
-            for (int i = 0; i < tokens.Count; i++)
-            {
-                string token = tokens[i];
-                restored = restored.Replace(token, _placeholders[token], StringComparison.Ordinal);
-            }
-
-            return restored;
+            return RedactionEngine.RestoreTokens(text, _placeholders);
         }
 
         /// <summary>

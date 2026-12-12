@@ -45,15 +45,21 @@ namespace AnointedAutomation.AiUseGuard
         /// <summary>Not determined.</summary>
         None = 0,
 
-        /// <summary>Replace the value with its category, for example <c>[EMAIL]</c>. The default.</summary>
+        /// <summary>Replace the value with its category label, for example <c>[REDACTED:email]</c>. The default.</summary>
         CategoryLabel = 1,
 
         /// <summary>
-        /// Replace the value with a numbered token, for example <c>[[PII-1]]</c>, and keep the token-to-value map in the
-        /// result, so a caller that must restore the value can do so and the raw value never enters the prompt. One value
-        /// always gets one token, so a repeated value reuses the token it already has.
+        /// Replace the value with a numbered placeholder, for example <c>[EMAIL_1]</c>, and keep the placeholder-to-value
+        /// map in the result, so a caller that must restore the value can do so and the raw value never enters the prompt.
+        /// One value always gets one placeholder in its category, so a repeated value reuses the one it already has.
         /// </summary>
-        Placeholder = 2
+        Placeholder = 2,
+
+        /// <summary>
+        /// Replace each character of the value with a full block, U+2588, so the masked text keeps the length and the
+        /// shape of the prompt and holds none of the value. Nothing can be restored from this style.
+        /// </summary>
+        FixedMask = 3
     }
 
     /// <summary>

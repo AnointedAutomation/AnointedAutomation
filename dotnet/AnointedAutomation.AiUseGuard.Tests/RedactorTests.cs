@@ -18,7 +18,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             RedactionResult result = redactor.Redact("Write to mary@example.org today.");
 
-            Assert.Equal("Write to [EMAIL] today.", result.RedactedText);
+            Assert.Equal("Write to [REDACTED:email] today.", result.RedactedText);
             Assert.Single(result.Matches);
             Assert.Equal("email", result.Matches[0].DetectorId);
             Assert.Equal(RedactionCategory.Email, result.Matches[0].category);
@@ -35,10 +35,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             RedactionResult result = redactor.Redact("Send to a@b.com and then c@d.com.");
 
-            Assert.Equal("Send to [[PII-1]] and then [[PII-2]].", result.RedactedText);
+            Assert.Equal("Send to [EMAIL_1] and then [EMAIL_2].", result.RedactedText);
             Assert.Equal(2, result.Placeholders.Count);
-            Assert.Equal("a@b.com", result.Placeholders["[[PII-1]]"]);
-            Assert.Equal("c@d.com", result.Placeholders["[[PII-2]]"]);
+            Assert.Equal("a@b.com", result.Placeholders["[EMAIL_1]"]);
+            Assert.Equal("c@d.com", result.Placeholders["[EMAIL_2]"]);
         }
 
         /// <summary>Proves a sensitive sentence wins over the shorter name inside it, so only the sentence is masked.</summary>
@@ -54,7 +54,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             RedactionResult result = redactor.Redact("Pastoral visit on Tuesday: Mary Johnson asked for prayer. Next item.");
 
-            Assert.Equal("[PASTORAL_NOTE] Next item.", result.RedactedText);
+            Assert.Equal("[REDACTED:pastoral_note] Next item.", result.RedactedText);
             Assert.Single(result.Matches);
             Assert.Equal(RedactionCategory.PastoralNote, result.Matches[0].category);
         }
@@ -73,11 +73,11 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.DoesNotContain("123-45-6789", result.RedactedText);
             Assert.DoesNotContain("555-123-4567", result.RedactedText);
             Assert.DoesNotContain("anna@example.org", result.RedactedText);
-            Assert.Contains("[NAME]", result.RedactedText);
-            Assert.Contains("[ADDRESS]", result.RedactedText);
-            Assert.Contains("[SSN]", result.RedactedText);
-            Assert.Contains("[PHONE]", result.RedactedText);
-            Assert.Contains("[EMAIL]", result.RedactedText);
+            Assert.Contains("[REDACTED:name]", result.RedactedText);
+            Assert.Contains("[REDACTED:address]", result.RedactedText);
+            Assert.Contains("[REDACTED:ssn]", result.RedactedText);
+            Assert.Contains("[REDACTED:phone]", result.RedactedText);
+            Assert.Contains("[REDACTED:email]", result.RedactedText);
         }
 
         /// <summary>Proves a custom detector's category is masked with the generic label, so an application adds a category with no code change.</summary>
@@ -89,7 +89,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             RedactionResult result = redactor.Redact("Project X starts soon.");
 
-            Assert.Equal("[SENSITIVE] starts soon.", result.RedactedText);
+            Assert.Equal("[REDACTED:sensitive] starts soon.", result.RedactedText);
             Assert.Equal("phrase", result.Matches[0].DetectorId);
         }
 
@@ -180,9 +180,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             RedactionResult result = redactor.Redact("Send to a@b.com and then a@b.com again.");
 
-            Assert.Equal("Send to [[PII-1]] and then [[PII-1]] again.", result.RedactedText);
+            Assert.Equal("Send to [EMAIL_1] and then [EMAIL_1] again.", result.RedactedText);
             Assert.Single(result.Placeholders);
-            Assert.Equal("a@b.com", result.Placeholders["[[PII-1]]"]);
+            Assert.Equal("a@b.com", result.Placeholders["[EMAIL_1]"]);
             Assert.Equal(2, result.Matches.Count);
         }
 
@@ -195,7 +195,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             RedactionResult result = redactor.Redact(text);
 
-            Assert.Contains("[[PII-1]]", result.RedactedText);
+            Assert.Contains("[EMAIL_1]", result.RedactedText);
             Assert.Equal(text, result.Restore(result.RedactedText));
             Assert.Throws<ArgumentNullException>(() => result.Restore(null!));
         }
@@ -232,10 +232,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
             string json = first.ToJson();
 
             Assert.Equal(json, second.ToJson());
-            Assert.Contains("\"redactedText\":\"Mail [[PII-1]] or call [[PII-2]].\"", json);
+            Assert.Contains("\"redactedText\":\"Mail [EMAIL_1] or call [PHONE_1].\"", json);
             Assert.Contains("\"blocked\":false", json);
             Assert.Contains("\"detectorId\":\"email\"", json);
-            Assert.Contains("\"placeholderTokens\":[\"[[PII-1]]\",\"[[PII-2]]\"]", json);
+            Assert.Contains("\"placeholderTokens\":[\"[EMAIL_1]\",\"[PHONE_1]\"]", json);
             Assert.DoesNotContain("mary@example.org", json);
             Assert.DoesNotContain("555-123-4567", json);
         }
