@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.Concepts.Conscience;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Concepts.Tests
@@ -127,7 +128,7 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Same(first, second);
         }
 
-        /// <summary>Two ids on the same content are one judgment, because the key ignores the id.</summary>
+        /// <summary>Two ids on the same content are one judgment, and each check reports its own action.</summary>
         [Fact]
         public async Task Judge_DifferentActionId_SameContent_CallsModelOnce()
         {
@@ -140,7 +141,81 @@ namespace AnointedAutomation.Concepts.Tests
             ConscienceResult secondResult = await judge.Judge(second, CancellationToken.None);
 
             Assert.Equal(1, model.Calls);
-            Assert.Same(firstResult, secondResult);
+            Assert.Equal("action:1", firstResult.Action.Id);
+            Assert.Equal("action:2", secondResult.Action.Id);
+            Assert.Equal(firstResult.Verdict, secondResult.Verdict);
+        }
+
+        /// <summary>
+        /// A stored Block returned for a second action is rebuilt around that action and logged at Warning
+        /// again, so a repeated blocked attempt by an agent leaves a trace and the caller sees its own id.
+        /// </summary>
+        [Fact]
+        public async Task Judge_StoredBlock_ForAnotherAction_RebuildsActionAndWarns()
+        {
+            ConscienceKit.FakeStructuredModel model = new ConscienceKit.FakeStructuredModel(
+                ConscienceKit.Reply(violated: new[] { CharterFacetId.IsKind }));
+            ConscienceJudge judge = Judge(model, new InMemoryJudgmentStore());
+            ConscienceAction first = ConscienceKit.Action(id: "action:block-1", traits: new[] { "SpendsMoney" });
+            ConscienceAction second = ConscienceKit.Action(id: "action:block-2", traits: new[] { "SpendsMoney" });
+            await judge.Judge(first, CancellationToken.None);
+
+            List<LogMessage> warnings = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                if (e.Log.messageType == MessageType.Warning
+                    && e.Log.Message != null
+                    && e.Log.Message.StartsWith("Conscience Block action action:block-2 ", StringComparison.Ordinal))
+                {
+                    warnings.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            ConscienceResult result;
+            try
+            {
+                result = await judge.Judge(second, CancellationToken.None);
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            Assert.Equal(1, model.Calls);
+            Assert.Equal(ConscienceVerdict.Block, result.Verdict);
+            Assert.Equal("action:block-2", result.Action.Id);
+            Assert.Single(warnings);
+        }
+
+        /// <summary>
+        /// A caller that cancels its own wait stops waiting only: a check that joined the same call still
+        /// gets the verdict, and the model is called once.
+        /// </summary>
+        [Fact]
+        public async Task Judge_FirstCallerCancels_JoinedCallerStillGetsTheResult()
+        {
+            ConscienceKit.BlockingModel model = new ConscienceKit.BlockingModel(ConscienceKit.Reply());
+            ConscienceJudge judge = new ConscienceJudge(model, new ConscienceReplyParser(), new InMemoryJudgmentStore(), ConscienceKit.Owner());
+            ConscienceAction action = Subject();
+
+            using (CancellationTokenSource first = new CancellationTokenSource())
+            {
+                Task<ConscienceResult> canceled = judge.Judge(action, first.Token);
+                while (model.Calls == 0)
+                {
+                    await Task.Yield();
+                }
+
+                Task<ConscienceResult> live = judge.Judge(action, CancellationToken.None);
+                first.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => canceled);
+                model.Release();
+
+                ConscienceResult result = await live;
+
+                Assert.Equal(ConscienceVerdict.Allow, result.Verdict);
+                Assert.Equal(1, model.Calls);
+            }
         }
 
         /// <summary>Two concurrent checks of the same content share one paid call and both succeed with the same result.</summary>

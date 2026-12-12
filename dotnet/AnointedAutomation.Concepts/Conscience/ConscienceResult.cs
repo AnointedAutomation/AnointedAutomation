@@ -108,6 +108,23 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>Gets whether the agent may act: true only for <see cref="ConscienceVerdict.Allow"/>.</summary>
         public bool IsAllowed => Verdict == ConscienceVerdict.Allow;
 
+        /// <summary>
+        /// Returns this result rebuilt around another action, for a check that shares a stored or in-flight
+        /// judgment but reports its own action. The verdict, reason and lists are kept.
+        /// </summary>
+        /// <param name="action">The action to report; not null.</param>
+        /// <returns>The rebuilt result.</returns>
+        /// <exception cref="ArgumentNullException">The action is null.</exception>
+        public ConscienceResult WithAction(ConscienceAction action)
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+
+            return new ConscienceResult(action, Verdict, Source, Reason, Upheld, Violated, Scripture, Sins, Affected, LovingAlternative);
+        }
+
         private static IReadOnlyList<T> CopyOf<T>(IReadOnlyList<T> items, string parameterName)
         {
             if (items == null)
