@@ -1,0 +1,282 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace AnointedAutomation.AiUseGuard.Redaction
+{
+    /// <summary>
+    /// Combines the policy's detectors into one masked prompt: it runs every detector, drops a detection below the
+    /// policy's minimum confidence, refuses the prompt when a blocking detector matched, keeps the stronger detection
+    /// of every overlap and replaces each kept value with the style its category uses. It is stateless, so one instance
+    /// serves every call and the same text and policy give the same result byte for byte. The placeholder map belongs
+    /// to one call, lives only in the result and is never logged.
+    /// </summary>
+    /// <remarks>
+    /// The overlap rule is in <see cref="OverlapResolver"/>: the longer span wins, then the higher confidence, then the
+    /// stricter category, then the ordinal-smaller detector id.
+    /// </remarks>
+    public sealed class RedactionEngine
+    {
+        /// <summary>Masks one prompt with the policy's detectors and styles.</summary>
+        /// <param name="text">The prompt. Not null; an empty prompt gives no detection.</param>
+        /// <param name="policy">The detectors, mask style, minimum confidence and per-category styles. Not null.</param>
+        /// <returns>
+        /// The masked prompt, the detections that were masked and, for the placeholder style, the token map; or a blocked
+        /// result, which holds the detections that refused the prompt, an empty text and no token map.
+        /// </returns>
+        /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="policy"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">A detector returned no list, a null detection or a span outside the prompt.</exception>
+        public RedactionResult Redact(string text, RedactionPolicy policy)
+        {
+            if (text == null)
+            {
+                throw new ArgumentNullException(nameof(text));
+            }
+            if (policy == null)
+            {
+                throw new ArgumentNullException(nameof(policy));
+            }
+
+            List<RedactionMatch> masking = new List<RedactionMatch>();
+            List<RedactionMatch> blocking = new List<RedactionMatch>();
+            Collect(text, policy, masking, blocking);
+
+            List<RedactionMatch> blockingAbove = AboveConfidence(blocking, policy.minConfidence);
+            if (blockingAbove.Count > 0)
+            {
+                blockingAbove.Sort(CompareByStartThenDetector);
+                return RedactionResult.Blocked(blockingAbove[0].category, blockingAbove);
+            }
+
+            IReadOnlyList<RedactionMatch> kept = OverlapResolver.Resolve(
+                AboveConfidence(masking, policy.minConfidence));
+            if (kept.Count == 0)
+            {
+                return new RedactionResult(
+                    text,
+                    Array.Empty<RedactionMatch>(),
+                    new Dictionary<string, string>(StringComparer.Ordinal));
+            }
+
+            Dictionary<string, string> placeholders = new Dictionary<string, string>(StringComparer.Ordinal);
+            PlaceholderMaskStrategy? placeholder = null;
+            StringBuilder masked = new StringBuilder(text.Length);
+            int cursor = 0;
+            for (int i = 0; i < kept.Count; i++)
+            {
+                RedactionMatch match = kept[i];
+                masked.Append(text, cursor, match.start - cursor);
+                masked.Append(Replacement(match, policy, placeholders, ref placeholder));
+                cursor = match.start + match.length;
+            }
+
+            masked.Append(text, cursor, text.Length - cursor);
+            return new RedactionResult(masked.ToString(), kept, placeholders);
+        }
+
+        /// <summary>
+        /// Puts the original values back into text that holds placeholders, for example the reply of a language model.
+        /// It reads the text once from left to right and replaces each exact placeholder it finds, so restoring the
+        /// masked prompt gives the original prompt byte for byte. Text that looks like a placeholder but is not in the
+        /// map stays as it is.
+        /// </summary>
+        /// <param name="text">The text to restore. Not null; an empty text gives an empty text.</param>
+        /// <param name="tokenMap">The placeholder-to-value map a result reported. Not null; may be empty.</param>
+        /// <returns>The text with every known placeholder replaced.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="text"/> or <paramref name="tokenMap"/> is null.</exception>
+        /// <exception cref="ArgumentException">A map key is blank or a map value is null.</exception>
+        public string Restore(string text, IReadOnlyDictionary<string, string> tokenMap)
+        {
+            if (text == null)
+            {
+                throw new ArgumentNullException(nameof(text));
+            }
+            if (tokenMap == null)
+            {
+                throw new ArgumentNullException(nameof(tokenMap));
+            }
+
+            foreach (KeyValuePair<string, string> entry in tokenMap)
+            {
+                if (string.IsNullOrWhiteSpace(entry.Key))
+                {
+                    throw new ArgumentException("A token map key is the placeholder text and may not be blank.", nameof(tokenMap));
+                }
+                if (entry.Value == null)
+                {
+                    throw new ArgumentException("A token map value is the value the placeholder stands for.", nameof(tokenMap));
+                }
+            }
+
+            return RestoreTokens(text, tokenMap);
+        }
+
+        /// <summary>Replaces every known placeholder in one left-to-right pass, leaving an unknown one untouched.</summary>
+        /// <param name="text">The text to restore.</param>
+        /// <param name="tokenMap">The placeholder-to-value map; every key is present and not blank.</param>
+        /// <returns>The restored text.</returns>
+        internal static string RestoreTokens(string text, IReadOnlyDictionary<string, string> tokenMap)
+        {
+            if (tokenMap.Count == 0 || text.Length == 0)
+            {
+                return text;
+            }
+
+            List<string> tokens = new List<string>(tokenMap.Keys);
+            tokens.Sort(StringComparer.Ordinal);
+            StringBuilder restored = new StringBuilder(text.Length);
+            int index = 0;
+            while (index < text.Length)
+            {
+                bool replaced = false;
+                for (int i = 0; i < tokens.Count; i++)
+                {
+                    string token = tokens[i];
+                    if (text.Length - index < token.Length)
+                    {
+                        continue;
+                    }
+                    if (string.CompareOrdinal(text, index, token, 0, token.Length) != 0)
+                    {
+                        continue;
+                    }
+
+                    restored.Append(tokenMap[token]);
+                    index += token.Length;
+                    replaced = true;
+                    break;
+                }
+
+                if (!replaced)
+                {
+                    restored.Append(text[index]);
+                    index++;
+                }
+            }
+
+            return restored.ToString();
+        }
+
+        /// <summary>Runs every detector and sorts each detection into the masking pile or the blocking pile.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="policy">The policy.</param>
+        /// <param name="masking">The list that receives the detections to mask.</param>
+        /// <param name="blocking">The list that receives the detections that refuse the prompt.</param>
+        /// <exception cref="InvalidOperationException">A detector returned no list, a null detection or a span that does not hold its value.</exception>
+        private static void Collect(
+            string text,
+            RedactionPolicy policy,
+            List<RedactionMatch> masking,
+            List<RedactionMatch> blocking)
+        {
+            IReadOnlyList<IPiiDetector> detectors = policy.Detectors;
+            for (int i = 0; i < detectors.Count; i++)
+            {
+                IPiiDetector detector = detectors[i];
+                IReadOnlyList<RedactionMatch> found = detector.Detect(text);
+                if (found == null)
+                {
+                    throw new InvalidOperationException("The detector '" + detector.Id + "' returned no detection list.");
+                }
+
+                for (int f = 0; f < found.Count; f++)
+                {
+                    RedactionMatch detection = found[f];
+                    if (detection == null)
+                    {
+                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a null detection.");
+                    }
+                    if (detection.start + detection.length > text.Length)
+                    {
+                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a span outside the prompt.");
+                    }
+                    if (!string.Equals(
+                        text.Substring(detection.start, detection.length),
+                        detection.Value,
+                        StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException("The detector '" + detector.Id + "' returned a value that is not at its span.");
+                    }
+
+                    if (detector.action == SensitiveContentAction.Block)
+                    {
+                        blocking.Add(detection);
+                    }
+                    else
+                    {
+                        masking.Add(detection);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Drops every detection below the policy's minimum confidence.</summary>
+        /// <param name="detections">The detections to filter.</param>
+        /// <param name="minConfidence">The least confidence a detection needs.</param>
+        /// <returns>The detections that meet the minimum, in their original order.</returns>
+        private static List<RedactionMatch> AboveConfidence(List<RedactionMatch> detections, double minConfidence)
+        {
+            List<RedactionMatch> above = new List<RedactionMatch>(detections.Count);
+            for (int i = 0; i < detections.Count; i++)
+            {
+                if (detections[i].confidence < minConfidence)
+                {
+                    continue;
+                }
+
+                above.Add(detections[i]);
+            }
+
+            return above;
+        }
+
+        /// <summary>Writes the replacement of one detection with the style its category uses.</summary>
+        /// <param name="match">The detection to replace.</param>
+        /// <param name="policy">The policy.</param>
+        /// <param name="placeholders">The token-to-value map of this call.</param>
+        /// <param name="placeholder">The placeholder strategy of this call, made when the first value needs it.</param>
+        /// <returns>The replacement text.</returns>
+        /// <exception cref="InvalidOperationException">The policy carries a style other than the three the engine writes.</exception>
+        private static string Replacement(
+            RedactionMatch match,
+            RedactionPolicy policy,
+            Dictionary<string, string> placeholders,
+            ref PlaceholderMaskStrategy? placeholder)
+        {
+            switch (policy.StyleFor(match.category))
+            {
+                case RedactionMaskStyle.CategoryLabel:
+                    return LabelMaskStrategy.Instance.Mask(match);
+                case RedactionMaskStyle.FixedMask:
+                    return FixedMaskStrategy.Instance.Mask(match);
+                case RedactionMaskStyle.Placeholder:
+                    if (placeholder == null)
+                    {
+                        placeholder = new PlaceholderMaskStrategy(placeholders);
+                    }
+
+                    return placeholder.Mask(match);
+                case RedactionMaskStyle.None:
+                default:
+                    throw new InvalidOperationException(
+                        "The policy carries a mask style the engine cannot write: " + policy.maskStyle + ".");
+            }
+        }
+
+        /// <summary>Orders blocking detections by start, then by detector id, so the first one decides.</summary>
+        /// <param name="left">The first detection.</param>
+        /// <param name="right">The second detection.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareByStartThenDetector(RedactionMatch left, RedactionMatch right)
+        {
+            if (left.start != right.start)
+            {
+                return left.start.CompareTo(right.start);
+            }
+
+            return string.CompareOrdinal(left.DetectorId, right.DetectorId);
+        }
+    }
+}

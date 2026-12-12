@@ -37,18 +37,44 @@ string prompt = "Pastor Anna Hale (anna@example.org) asked for prayer.";
 RedactionResult result = redactor.Redact(prompt);
 await auditor.RecordAsync(result, prompt, correlationId: "request-42", CancellationToken.None);
 
-// result.RedactedText: "[PASTORAL_NOTE]"
+// result.RedactedText: "[REDACTED:pastoral_note]"
 // the log: one detection entry per masked value, then one summary entry
 ```
 
 ## Mask styles
 
-- `CategoryLabel` (the default) writes the category: `[EMAIL]`, `[PHONE]`, `[SSN]`, `[NAME]`, `[ADDRESS]`,
-  `[PASTORAL_NOTE]`, `[COUNSELING_NOTE]`, and `[SENSITIVE]` for a category the application defines.
-- `Placeholder` writes `[[PII-1]]`, `[[PII-2]]` and keeps `result.Placeholders` as the token-to-value map. One value gets
-  one token, so a repeated value reuses its token, and `result.Restore(text)` puts the values back: restoring
-  `result.RedactedText` gives the original prompt byte for byte. The map holds raw values: keep it out of logs and out of
-  the prompt.
+`RedactionEngine` masks a prompt with the style its policy picks, and one category can have a style of its own:
+
+```csharp
+using AnointedAutomation.AiUseGuard.Redaction;
+
+RedactionEngine engine = new RedactionEngine();
+Dictionary<RedactionCategory, RedactionMaskStyle> styles = new Dictionary<RedactionCategory, RedactionMaskStyle>();
+styles.Add(RedactionCategory.SocialSecurityNumber, RedactionMaskStyle.FixedMask);
+RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.75, styles);
+
+RedactionResult result = engine.Redact(prompt, policy);
+```
+
+- `CategoryLabel` (the default) writes `[REDACTED:email]`, `[REDACTED:phone]`, `[REDACTED:ssn]`, `[REDACTED:name]`,
+  `[REDACTED:address]`, `[REDACTED:pastoral_note]`, `[REDACTED:counseling_note]`, and `[REDACTED:sensitive]` for a
+  category the application defines.
+- `Placeholder` writes `[EMAIL_1]`, `[EMAIL_2]` and keeps `result.Placeholders` as the placeholder-to-value map. One
+  value gets one placeholder in its category, so a repeated value reuses it, and `engine.Restore(text,
+  result.Placeholders)` or `result.Restore(text)` puts the values back: restoring `result.RedactedText` gives the
+  original prompt byte for byte. The map holds raw values: keep it out of logs and out of the prompt.
+- `FixedMask` writes one full block (`█`) per character, so the masked text keeps the length and the shape of the prompt.
+  Nothing can be restored from this style.
+
+The policy also carries a minimum confidence: a detection below it is neither masked nor reported. A detection whose
+pack has the `Block` action refuses the prompt instead: the result is blocked, its text is empty and its
+`blockedCategory` names the category that refused it. `PromptRedactor` is the small guard over the same engine: it takes
+`RedactionOptions` and throws `PromptBlockedException` on a refusal.
+
+An overlap keeps the longer span; an equal length keeps the higher confidence; an equal confidence keeps the stricter
+category (counseling note, pastoral note, Social Security number, name, address, phone, email, then an
+application-defined category); and a full tie keeps the ordinal-smaller detector id, so detector order never changes the
+output.
 
 ## Decorating a language model
 
@@ -90,8 +116,8 @@ public sealed class StaffDirectoryDetector : IPiiDetector
 }
 ```
 
-Add the detector to the list you give to `RedactionOptions`; the guard resolves overlaps (the longest match at a position
-wins) and reports it in the audit log under its `Id`.
+Add the detector to the list you give to `RedactionOptions` or to a `RedactionPolicy`; the guard resolves overlaps with
+the rule above and reports the detector in the audit log under its `Id`.
 
 ## Detectors
 

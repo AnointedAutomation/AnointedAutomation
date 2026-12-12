@@ -147,6 +147,21 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Single(detector.Detect(text));
         }
 
+        /// <summary>
+        /// Proves a stop inside a word does not end the sentence, so an address in a sensitive sentence stays inside the
+        /// one span the mask covers instead of leaving the rest of the value in the prompt.
+        /// </summary>
+        [Fact]
+        public void SensitiveCategoryDetector_DoesNotEndAtAStopInsideAWord()
+        {
+            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes);
+
+            IReadOnlyList<RedactionMatch> matches = detector.Detect("Pastoral visit: mary@example.org asked for prayer. Next item.");
+
+            RedactionMatch match = Assert.Single(matches);
+            Assert.Equal("Pastoral visit: mary@example.org asked for prayer.", match.Value);
+        }
+
         /// <summary>Proves a pack rejects a missing id, category or keyword.</summary>
         [Fact]
         public void SensitiveCategoryPack_ValidatesItsInputs()

@@ -273,7 +273,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
         {
             RedactionAuditor auditor = new RedactionAuditor(new InMemoryAuditSink(), TestGuards.AuditKey, new FixedTimeProvider());
             RedactionResult result = new RedactionResult(
-                "[SENSITIVE]",
+                "[REDACTED:sensitive]",
                 new RedactionMatch[] { new RedactionMatch("phrase", RedactionCategory.Custom, 0, 3, "abc") },
                 new Dictionary<string, string>(StringComparer.Ordinal));
 
