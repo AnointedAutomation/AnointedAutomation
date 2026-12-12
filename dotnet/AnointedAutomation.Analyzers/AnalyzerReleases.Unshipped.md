@@ -11,4 +11,5 @@ AA0003  | AnointedAutomation.Rules | Warning | IsPatternComparisonAnalyzer
 AA0004  | AnointedAutomation.Rules | Warning | FallbackDefaultAnalyzer
 AA0005  | AnointedAutomation.Rules | Warning | CatchMustLogAnalyzer
 AA0006  | AnointedAutomation.Rules | Error | EmptyCatchAnalyzer
+AA0007  | AnointedAutomation.Rules | Warning | HybridMemberCasingAnalyzer
 AA9000  | AnointedAutomation.Rules | Error | Malformed analyzer option, reported by AnalyzerOptionsReader
