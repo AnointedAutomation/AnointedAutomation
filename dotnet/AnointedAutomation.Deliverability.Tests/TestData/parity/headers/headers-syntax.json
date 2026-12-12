@@ -1,0 +1,6 @@
+{
+  "check": "headers",
+  "kind": "marketing",
+  "headers": "From: news@example.com\nList-Unsubscribe: unsubscribe at https://example.com/u\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\nDKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=s1; h=from; bh=abc; b=def\n",
+  "expected": {"passed":false,"errorCount":3,"warningCount":0,"infoCount":0,"findings":[{"code":"unsub.no-https","severity":"error","message":"The List-Unsubscribe header has no https URI, so a mail client cannot offer one-click unsubscribe.","evidence":"unsubscribe at https://example.com/u","docUrl":"https://www.rfc-editor.org/rfc/rfc8058#section-3.1"},{"code":"unsub.not-signed","severity":"error","message":"No DKIM-Signature header lists both List-Unsubscribe headers in its h= tag, so a mail client cannot trust that the unsubscribe link came from the sender.","evidence":"v=1; a=rsa-sha256; d=example.com; s=s1; h=from; bh=abc; b=def","docUrl":"https://www.rfc-editor.org/rfc/rfc8058#section-4"},{"code":"unsub.syntax","severity":"error","message":"The List-Unsubscribe header has text outside its angle brackets; RFC 2369 lists \u003CURI\u003E entries separated by commas.","evidence":"unsubscribe at https://example.com/u","docUrl":"https://www.rfc-editor.org/rfc/rfc2369#section-3.2"}]}
+}

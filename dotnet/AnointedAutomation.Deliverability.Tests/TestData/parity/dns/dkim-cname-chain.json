@@ -1,0 +1,18 @@
+{
+  "check": "dkim",
+  "domain": "dkim-chain.example.com",
+  "selectors": ["s1"],
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "s1._domainkey.dkim-chain.example.com": { "CNAME": ["c1.dkim-chain.example.com"] },
+    "c1.dkim-chain.example.com": { "CNAME": ["c2.dkim-chain.example.com"] },
+    "c2.dkim-chain.example.com": { "CNAME": ["c3.dkim-chain.example.com"] },
+    "c3.dkim-chain.example.com": { "CNAME": ["c4.dkim-chain.example.com"] },
+    "c4.dkim-chain.example.com": { "CNAME": ["c5.dkim-chain.example.com"] },
+    "c5.dkim-chain.example.com": { "CNAME": ["c6.dkim-chain.example.com"] },
+    "c6.dkim-chain.example.com": { "CNAME": ["c7.dkim-chain.example.com"] },
+    "c7.dkim-chain.example.com": { "CNAME": ["c8.dkim-chain.example.com"] },
+    "c8.dkim-chain.example.com": { "CNAME": ["c9.dkim-chain.example.com"] }
+  },
+  "expected": {"passed":false,"errorCount":2,"warningCount":0,"infoCount":0,"findings":[{"code":"dkim.cname-chain-too-long","severity":"error","message":"The CNAME chain for s1 at dkim-chain.example.com is longer than 8 hops, so its key record was not read.","evidence":"s1._domainkey.dkim-chain.example.com -\u003E c1.dkim-chain.example.com -\u003E c2.dkim-chain.example.com -\u003E c3.dkim-chain.example.com -\u003E c4.dkim-chain.example.com -\u003E c5.dkim-chain.example.com -\u003E c6.dkim-chain.example.com -\u003E c7.dkim-chain.example.com -\u003E c8.dkim-chain.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.none-found","severity":"error","message":"No DKIM key was found for dkim-chain.example.com under the selectors that were checked, so receivers cannot verify a signature.","evidence":"selectors: s1","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"}]}
+}

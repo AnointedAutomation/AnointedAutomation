@@ -1,0 +1,14 @@
+{
+  "check": "dmarc",
+  "domain": "mail.dmarc-fallback.example.com",
+  "organizationalDomain": "dmarc-fallback.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "_dmarc.dmarc-fallback.example.com": {
+      "TXT": [
+        "v=DMARC1; p=quarantine; sp=reject; rua=mailto:dmarc@dmarc-fallback.example.com"
+      ]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":0,"infoCount":0,"findings":[]}
+}

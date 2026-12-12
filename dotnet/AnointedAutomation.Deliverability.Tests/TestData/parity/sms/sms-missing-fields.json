@@ -1,0 +1,20 @@
+{
+  "check": "sms",
+  "registration": {
+    "brandLegalName": "Grace Notes",
+    "useCase": "None",
+    "description": "We text members.",
+    "sampleMessages": [
+      "Grace Notes: reply STOP to opt out."
+    ],
+    "optInMethod": "WebForm",
+    "optInEvidence": "Members tick the SMS box on https://gracenotes.example.org/sms.",
+    "optOutKeywords": ["STOP"],
+    "helpKeywords": [],
+    "messagesContainLinks": false,
+    "messagesContainPhoneNumbers": false,
+    "ageGatedContent": false,
+    "prohibitedContent": false
+  },
+  "expected": {"passed":false,"errorCount":6,"warningCount":1,"infoCount":1,"findings":[{"code":"campaign.description-vague","severity":"error","message":"The campaign description is shorter than 40 characters, which a reviewer treats as vague.","evidence":"We text members.","docUrl":"https://www.campaignregistry.com/"},{"code":"campaign.frequency-missing","severity":"error","message":"The registration does not state the message frequency, and carriers reject a campaign without it.","evidence":"(no message frequency)","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.help-missing","severity":"error","message":"The help keywords do not include HELP, and carriers require HELP for every campaign.","evidence":"(no keywords)","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.privacy-missing","severity":"error","message":"The registration has no privacy policy URL, and a registry rejects a campaign without one.","evidence":"(no privacy policy URL)","docUrl":"https://www.campaignregistry.com/"},{"code":"campaign.samples-too-few","severity":"error","message":"The registration supplies 1 sample messages and a registry asks for at least 2.","evidence":"sample messages: 1","docUrl":"https://www.campaignregistry.com/"},{"code":"campaign.use-case-missing","severity":"error","message":"The registration declares no campaign use case, and The Campaign Registry rejects a campaign that does not name one.","evidence":"use case: None","docUrl":"https://www.campaignregistry.com/"},{"code":"campaign.terms-missing","severity":"warning","message":"The registration has no terms of service URL, which a registry asks for next to the privacy policy.","evidence":"(no terms URL)","docUrl":"https://www.campaignregistry.com/"},{"code":"campaign.privacy-text-not-supplied","severity":"info","message":"The caller supplied no privacy policy text, so the SMS data-sharing statement was not checked.","evidence":"(no privacy policy text)","docUrl":"https://www.campaignregistry.com/"}]}
+}

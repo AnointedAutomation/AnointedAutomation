@@ -1,0 +1,8 @@
+{
+  "check": "dkim",
+  "domain": "dkim-none.example.com",
+  "selectors": ["s1", "s2"],
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {},
+  "expected": {"passed":false,"errorCount":3,"warningCount":0,"infoCount":0,"findings":[{"code":"dkim.none-found","severity":"error","message":"No DKIM key was found for dkim-none.example.com under the selectors that were checked, so receivers cannot verify a signature.","evidence":"selectors: s1, s2","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.selector-missing","severity":"error","message":"The selector s1 has no key record at s1._domainkey.dkim-none.example.com, so a signature made with it cannot be verified.","evidence":"no TXT record at s1._domainkey.dkim-none.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.selector-missing","severity":"error","message":"The selector s2 has no key record at s2._domainkey.dkim-none.example.com, so a signature made with it cannot be verified.","evidence":"no TXT record at s2._domainkey.dkim-none.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"}]}
+}

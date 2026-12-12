@@ -1,0 +1,10 @@
+{
+  "check": "dkim",
+  "domain": "dkim-timeout.example.com",
+  "selectors": ["s1"],
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "s1._domainkey.dkim-timeout.example.com": { "TXT": "servfail" }
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":1,"infoCount":0,"findings":[{"code":"dkim.none-found","severity":"error","message":"No DKIM key was found for dkim-timeout.example.com under the selectors that were checked, so receivers cannot verify a signature.","evidence":"selectors: s1","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.dns-error","severity":"warning","message":"The DNS TXT query for s1._domainkey.dkim-timeout.example.com returned ServerFail, so the selector was not checked.","evidence":"TXT s1._domainkey.dkim-timeout.example.com returned ServerFail","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"}]}
+}

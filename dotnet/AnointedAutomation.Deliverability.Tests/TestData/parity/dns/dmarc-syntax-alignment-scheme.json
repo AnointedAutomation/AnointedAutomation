@@ -1,0 +1,14 @@
+{
+  "check": "dmarc",
+  "domain": "dmarc-syntax.example.com",
+  "organizationalDomain": "dmarc-syntax.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "_dmarc.dmarc-syntax.example.com": {
+      "TXT": [
+        "v=DMARC1; p=reject; pct=abc; adkim=x; rua=ftp://reports.example.com/dmarc"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":3,"warningCount":0,"infoCount":0,"findings":[{"code":"dmarc.alignment-invalid","severity":"error","message":"The DMARC record at dmarc-syntax.example.com sets adkim=x, which is neither r (relaxed) nor s (strict).","evidence":"adkim=x","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"},{"code":"dmarc.report-uri-scheme","severity":"error","message":"The rua URI ftp://reports.example.com/dmarc at dmarc-syntax.example.com does not use mailto or https, so receivers cannot send a report to it.","evidence":"ftp://reports.example.com/dmarc","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"},{"code":"dmarc.syntax","severity":"error","message":"The DMARC record at dmarc-syntax.example.com sets pct=abc, which is not a whole number from 0 to 100.","evidence":"pct=abc","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"}]}
+}

@@ -1,0 +1,36 @@
+{
+  "check": "spf",
+  "domain": "spf-mx.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-mx.example.com": {
+      "TXT": [
+        "v=spf1 mx:mx.example.net -all"
+      ]
+    },
+    "mx.example.net": {
+      "MX": [
+        "10 m0.example.net",
+        "10 m1.example.net",
+        "10 m2.example.net",
+        "10 m3.example.net",
+        "10 m4.example.net",
+        "10 m5.example.net",
+        "10 m6.example.net",
+        "10 m7.example.net",
+        "10 m8.example.net",
+        "10 m9.example.net",
+        "10 m10.example.net"
+      ]
+    },
+    "m0.example.net": {
+      "A": "timeout"
+    },
+    "m1.example.net": {
+      "A": [
+        "192.0.2.11"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":1,"infoCount":0,"findings":[{"code":"spf.too-many-mx-hosts","severity":"error","message":"The mx term for mx.example.net names 11 hosts, over the RFC 7208 limit of 10.","evidence":"mx:mx.example.net","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4"},{"code":"spf.dns-error","severity":"warning","message":"The DNS A query for m0.example.net returned Timeout, so that branch of the SPF tree is not followed.","evidence":"A m0.example.net returned Timeout","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.4"}]}
+}

@@ -806,12 +806,15 @@ namespace AnointedAutomation.Deliverability.Dmarc
         /// <returns>The error finding.</returns>
         private static DeliverabilityFinding MultipleRecords(string name, List<string> records)
         {
+            // The evidence sorts the records, so the answer order a resolver returns never changes the finding.
+            List<string> ordered = new List<string>(records);
+            ordered.Sort(StringComparer.Ordinal);
             return Finding(
                 "dmarc.multiple-records",
                 DeliverabilitySeverity.Error,
                 "The name " + name + " publishes " + records.Count.ToString(CultureInfo.InvariantCulture)
                 + " DMARC records, and RFC 7489 allows one, so receivers treat the domain as having none.",
-                string.Join(" | ", records),
+                string.Join(" | ", ordered),
                 DiscoveryDoc);
         }
 

@@ -1,0 +1,7 @@
+{
+  "check": "spf",
+  "domain": "spf-missing.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {},
+  "expected": {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.missing","severity":"error","message":"The domain spf-missing.example.com publishes no SPF record, so receivers cannot check which hosts may send as it.","evidence":"no v=spf1 TXT record at spf-missing.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.5"}]}
+}

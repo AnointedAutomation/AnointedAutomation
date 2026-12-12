@@ -1,0 +1,14 @@
+{
+  "check": "dmarc",
+  "domain": "dmarc-invalid.example.com",
+  "organizationalDomain": "dmarc-invalid.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "_dmarc.dmarc-invalid.example.com": {
+      "TXT": [
+        "v=DMARC1; p=bogus; rua=mailto:dmarc@dmarc-invalid.example.com"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"dmarc.policy-invalid","severity":"error","message":"The DMARC record at dmarc-invalid.example.com sets p=bogus, which is not none, quarantine or reject.","evidence":"p=bogus","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"}]}
+}
