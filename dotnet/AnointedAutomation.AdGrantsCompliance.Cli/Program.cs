@@ -25,20 +25,19 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
 
         private static int Main(string[] args)
         {
-            return Run(args, Console.Out, Console.Error, TimeProvider.System);
+            return Run(args, Console.Out, Console.Error);
         }
 
         /// <summary>Runs the command and reports a failed read or a malformed export as exit code 2.</summary>
         /// <param name="args">The command line, without the program name. Not null.</param>
         /// <param name="output">Where the report goes. Not null.</param>
         /// <param name="error">Where the one-line failure message goes. Not null.</param>
-        /// <param name="clock">The clock of the process. Not null; tests pass a fixed one.</param>
         /// <returns>0 on pass, 1 on findings at or above the gate, 2 on invalid arguments or an unreadable file.</returns>
-        internal static int Run(string[] args, TextWriter output, TextWriter error, TimeProvider clock)
+        internal static int Run(string[] args, TextWriter output, TextWriter error)
         {
             try
             {
-                return AdGrantsCli.RunAsync(args, output, error, clock).GetAwaiter().GetResult();
+                return AdGrantsCli.RunAsync(args, output, error).GetAwaiter().GetResult();
             }
             catch (AdGrantsCsvException exception)
             {

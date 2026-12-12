@@ -26,10 +26,31 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli.Tests
         {
             StringWriter stdout = new StringWriter();
             StringWriter stderr = new StringWriter();
-            int code = Program.Run(args, stdout, stderr, TimeProvider.System);
+            int code = Program.Run(args, stdout, stderr);
             output = stdout.ToString();
             error = stderr.ToString();
             return code;
+        }
+
+        /// <summary>Copies the eight exports of the fixture account into a folder.</summary>
+        /// <param name="folder">The folder to fill. Not null.</param>
+        private static void CopyAccountTo(string folder)
+        {
+            string[] names =
+            {
+                "campaigns.csv",
+                "ad-groups.csv",
+                "ads.csv",
+                "keywords.csv",
+                "sitelinks.csv",
+                "conversions.csv",
+                "monthly.csv",
+                "locations.csv",
+            };
+            for (int i = 0; i < names.Length; i++)
+            {
+                File.Copy(Path.Combine(AccountDirectory, names[i]), Path.Combine(folder, names[i]));
+            }
         }
 
         /// <summary>Builds a temporary account folder that holds the given ad groups and ads in each.</summary>
@@ -188,6 +209,143 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli.Tests
                 Assert.Equal(2, code);
                 Assert.Equal(string.Empty, output);
                 Assert.Contains(path, error, StringComparison.Ordinal);
+                Assert.DoesNotContain("   at ", error, StringComparison.Ordinal);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>
+        /// Proves an export the read cannot open, because its link target is gone, is exit 2 with one line and no stack
+        /// trace, which is the IOException branch of the read.
+        /// </summary>
+        [Fact]
+        public void BrokenExportLink_Exit2()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "adgrants-link-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                CopyAccountTo(folder);
+                Directory.CreateDirectory(Path.Combine(folder, "gone"));
+                File.CreateSymbolicLink(
+                    Path.Combine(folder, "accounts.csv"),
+                    Path.Combine(folder, "gone", "accounts.csv"));
+
+                int code = Run(
+                    new[] { folder, "--map", "Campaign=accounts.csv" },
+                    out string output,
+                    out string error);
+
+                Assert.Equal(2, code);
+                Assert.Equal(string.Empty, output);
+                Assert.Contains("accounts.csv", error, StringComparison.Ordinal);
+                Assert.Contains("could not be read", error, StringComparison.Ordinal);
+                Assert.DoesNotContain("   at ", error, StringComparison.Ordinal);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>
+        /// Proves an export the account may not read is exit 2 with one line and no stack trace, which is the
+        /// UnauthorizedAccessException branch of the read. A file mode is a Unix idea, so the test runs on Unix only.
+        /// </summary>
+        [Fact]
+        public void DeniedExport_Exit2()
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                return;
+            }
+
+            string folder = Path.Combine(Path.GetTempPath(), "adgrants-denied-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            string path = Path.Combine(folder, "accounts.csv");
+            try
+            {
+                CopyAccountTo(folder);
+                File.WriteAllText(path, "Campaign,Campaign status,Campaign type\nCommunity Outreach,Enabled,Search\n");
+                File.SetUnixFileMode(path, UnixFileMode.None);
+
+                int code = Run(
+                    new[] { folder, "--map", "Campaign=accounts.csv" },
+                    out string output,
+                    out string error);
+
+                Assert.Equal(2, code);
+                Assert.Equal(string.Empty, output);
+                Assert.Contains("accounts.csv", error, StringComparison.Ordinal);
+                Assert.Contains("could not be read", error, StringComparison.Ordinal);
+                Assert.DoesNotContain("   at ", error, StringComparison.Ordinal);
+            }
+            finally
+            {
+                if (!OperatingSystem.IsWindows() && File.Exists(path))
+                {
+                    File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
+                }
+                Directory.Delete(folder, true);
+            }
+        }
+
+        /// <summary>Proves a baseline the tool cannot write is exit 2 with one line that names the file.</summary>
+        [Fact]
+        public void WriteBaselineToMissingFolder_Exit2()
+        {
+            string path = Path.Combine(
+                Path.GetTempPath(),
+                "adgrants-no-folder-" + Guid.NewGuid().ToString("N"),
+                "known.json");
+
+            int code = Run(new[] { AccountDirectory, "--write-baseline", path }, out string output, out string error);
+
+            Assert.Equal(2, code);
+            Assert.Equal(string.Empty, output);
+            Assert.Contains(path, error, StringComparison.Ordinal);
+            Assert.Contains("could not be written", error, StringComparison.Ordinal);
+            Assert.DoesNotContain("   at ", error, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a baseline without the fingerprints array is exit 2 with the reason, so a typo never hides a finding.</summary>
+        [Fact]
+        public void InvalidBaseline_Exit2()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "adgrants-baseline-bad-" + Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(path, "{ \"known\": [] }");
+            try
+            {
+                int code = Run(new[] { AccountDirectory, "--baseline", path }, out string output, out string error);
+
+                Assert.Equal(2, code);
+                Assert.Equal(string.Empty, output);
+                Assert.Contains("fingerprints array", error, StringComparison.Ordinal);
+                Assert.DoesNotContain("   at ", error, StringComparison.Ordinal);
+            }
+            finally
+            {
+                File.Delete(path);
+            }
+        }
+
+        /// <summary>Proves a baseline that is not JSON is exit 2 with one line that names the file.</summary>
+        [Fact]
+        public void UnparseableBaseline_Exit2()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "adgrants-baseline-json-" + Guid.NewGuid().ToString("N") + ".json");
+            File.WriteAllText(path, "{ not json");
+            try
+            {
+                int code = Run(new[] { AccountDirectory, "--baseline", path }, out string output, out string error);
+
+                Assert.Equal(2, code);
+                Assert.Equal(string.Empty, output);
+                Assert.Contains(path, error, StringComparison.Ordinal);
+                Assert.Contains("is not valid JSON", error, StringComparison.Ordinal);
                 Assert.DoesNotContain("   at ", error, StringComparison.Ordinal);
             }
             finally

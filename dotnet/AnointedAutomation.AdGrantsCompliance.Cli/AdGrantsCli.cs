@@ -97,11 +97,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
         /// <param name="args">The command line, without the program name. Not null.</param>
         /// <param name="output">Where the report goes. Not null.</param>
         /// <param name="error">Where an error message goes. Not null.</param>
-        /// <param name="clock">The clock of the process. Not null; injected so a test runs with a fixed one.</param>
         /// <returns>0 on pass, 1 on findings at or above the gate, 2 on invalid arguments or an unreadable file.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         /// <exception cref="AdGrantsCsvException">An export cannot be read. The entry point turns it into exit code 2.</exception>
-        internal static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error, TimeProvider clock)
+        internal static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error)
         {
             if (args == null)
             {
@@ -115,10 +114,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             {
                 throw new ArgumentNullException(nameof(error));
             }
-            if (clock == null)
-            {
-                throw new ArgumentNullException(nameof(clock));
-            }
 
             AdGrantsCliOptions options;
             try
@@ -127,6 +122,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
             }
             catch (ArgumentException exception)
             {
+                LogMessage.Warning("AdGrantsCli: invalid arguments.", exception);
                 return Task.FromResult(InvalidArguments(error, exception.Message));
             }
 
@@ -230,6 +226,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
                 {
                     LogMessage.Error("AdGrantsCli: the baseline file is not valid.", exception);
                     error.WriteLine(exception.Message);
+                    return Task.FromResult(UsageError);
+                }
+                catch (JsonException exception)
+                {
+                    LogMessage.Error("AdGrantsCli: could not read the baseline file '" + options.BaselinePath + "'.", exception);
+                    error.WriteLine("The baseline file '" + options.BaselinePath + "' is not valid JSON: " + exception.Message);
                     return Task.FromResult(UsageError);
                 }
 

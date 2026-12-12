@@ -33,7 +33,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
         /// <param name="json">The baseline JSON. Not null or blank.</param>
         /// <returns>The baseline.</returns>
         /// <exception cref="ArgumentNullException">The text is null.</exception>
-        /// <exception cref="ArgumentException">The text is blank, is not valid JSON, or has no <c>fingerprints</c> array.</exception>
+        /// <exception cref="ArgumentException">The text is blank, or it has no <c>fingerprints</c> array of strings.</exception>
+        /// <exception cref="JsonException">The text is not valid JSON. This package has no logging, so the CLI logs it.</exception>
         public static Baseline Parse(string json)
         {
             if (json == null)
@@ -45,17 +46,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
                 throw new ArgumentException("A baseline needs JSON text.", nameof(json));
             }
 
-            JsonDocument document;
-            try
-            {
-                document = JsonDocument.Parse(json);
-            }
-            catch (JsonException exception)
-            {
-                throw new ArgumentException("A baseline file is not valid JSON: " + exception.Message, nameof(json), exception);
-            }
-
-            using (document)
+            using (JsonDocument document = JsonDocument.Parse(json))
             {
                 JsonElement root = document.RootElement;
                 if (root.ValueKind != JsonValueKind.Object)
