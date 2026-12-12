@@ -94,9 +94,9 @@ namespace AnointedAutomation.A11yAudit.Tests
         }
 
         /// <summary>
-        /// Proves a rule's pass page produces no finding for that rule, so the pass half of every rule fixture is real.
-        /// The registry is empty in 1.0.0, so the test states the agreement of the two counts and runs the engine per rule
-        /// as soon as a rule lands.
+        /// Proves a rule's pass page produces no finding for that rule: the test runs the engine on the pass page of
+        /// every registered rule and asserts that the rule itself raises nothing there, so the pass half of every rule
+        /// fixture is real.
         /// </summary>
         [Fact]
         public void RulePass_ProducesNoFindingForThatRule()
