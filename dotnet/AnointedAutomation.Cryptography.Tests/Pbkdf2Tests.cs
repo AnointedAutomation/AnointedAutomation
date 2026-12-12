@@ -63,8 +63,8 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] fromRaw = new byte[32];
 
             // Act
-            Pbkdf2.DeriveSha256("correct horse", salt, 1000, fromString);
-            Pbkdf2.DeriveSha256(System.Text.Encoding.UTF8.GetBytes("correct horse"), salt, 1000, fromRaw);
+            Pbkdf2.DeriveSha256(TestPassphrases.Pbkdf2Short, salt, 1000, fromString);
+            Pbkdf2.DeriveSha256(System.Text.Encoding.UTF8.GetBytes(TestPassphrases.Pbkdf2Short), salt, 1000, fromRaw);
 
             // Assert
             Assert.Equal(fromRaw, fromString);
@@ -130,7 +130,7 @@ namespace AnointedAutomation.Cryptography.Tests
         public void DeriveSha256_WithSpanPassword_MatchesTheStringOverload()
         {
             // Arrange
-            string password = "correct horse battery staple";
+            string password = TestPassphrases.Pbkdf2;
             byte[] passwordBytes = System.Text.Encoding.UTF8.GetBytes(password);
             byte[] salt = TestVectors.FromHex("00010203040506070809");
             byte[] fromString = new byte[32];
