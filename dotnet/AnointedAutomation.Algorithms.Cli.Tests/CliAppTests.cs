@@ -18,18 +18,23 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
         /// script can read the names and a person can see what each one solves.
         /// </summary>
         [Fact]
-        public void List_PrintsWrapAddWithPattern()
+        public void List_PrintsEveryAlgorithmInNameOrder()
         {
             CliResult result = Run("list");
 
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(2, lines.Length);
-            Assert.Equal(
+            Assert.Equal(28, lines.Length);
+            Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                Assert.Contains("\t", lines[i]);
+            }
+
+            Assert.Contains(
                 "wrap-add\tAnything that wraps around: clocks, compass headings, weekdays, months, ring buffers, rotating schedules.",
-                lines[0]);
-            Assert.StartsWith("wrap-distance\t", lines[1], StringComparison.Ordinal);
+                lines);
         }
 
         /// <summary>
