@@ -36,36 +36,48 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void UntrustedPeer_IgnoresForwardedHeaders()
         {
             DefaultHttpContext context = Make("198.51.100.9", "203.0.113.1", "203.0.113.2");
-            Assert.Equal("198.51.100.9", ClientIpResolver.Resolve(context, Proxies, true)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, true);
+            Assert.NotNull(resolved);
+            Assert.Equal("198.51.100.9", resolved.ToString());
         }
 
         [Fact]
         public void NoTrustedProxiesConfigured_NeverHonorsHeaders()
         {
             DefaultHttpContext context = Make("172.16.0.5", "203.0.113.1", "203.0.113.2");
-            Assert.Equal("172.16.0.5", ClientIpResolver.Resolve(context, IpNetworkList.Empty, true)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, IpNetworkList.Empty, true);
+            Assert.NotNull(resolved);
+            Assert.Equal("172.16.0.5", resolved.ToString());
         }
 
         [Fact]
         public void TrustedPeer_UsesXForwardedFor()
         {
             DefaultHttpContext context = Make("172.16.0.5", "203.0.113.1", null);
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(context, Proxies, false)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false);
+            Assert.NotNull(resolved);
+            Assert.Equal("203.0.113.1", resolved.ToString());
         }
 
         [Fact]
         public void TrustedPeer_SkipsTrustedHopsFromTheRight_SoSpoofedLeftEntryIsIgnored()
         {
             DefaultHttpContext context = Make("172.16.0.5", "1.1.1.1, 203.0.113.1, 172.16.0.9", null);
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(context, Proxies, false)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false);
+            Assert.NotNull(resolved);
+            Assert.Equal("203.0.113.1", resolved.ToString());
         }
 
         [Fact]
         public void TrustedPeer_CfConnectingIpWinsWhenEnabled()
         {
             DefaultHttpContext context = Make("2400:cb00::1", "203.0.113.1", "203.0.113.2");
-            Assert.Equal("203.0.113.2", ClientIpResolver.Resolve(context, Proxies, true)?.ToString());
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(context, Proxies, false)?.ToString());
+            IPAddress? cloudflare = ClientIpResolver.Resolve(context, Proxies, true);
+            Assert.NotNull(cloudflare);
+            Assert.Equal("203.0.113.2", cloudflare.ToString());
+            IPAddress? forwarded = ClientIpResolver.Resolve(context, Proxies, false);
+            Assert.NotNull(forwarded);
+            Assert.Equal("203.0.113.1", forwarded.ToString());
         }
 
         [Fact]
@@ -74,14 +86,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             // 172.16.0.5 is a trusted proxy (a load balancer or another CDN) but not a Cloudflare edge, so a client
             // could have set CF-Connecting-IP itself; only X-Forwarded-For is believed.
             DefaultHttpContext context = Make("172.16.0.5", "203.0.113.1", "203.0.113.2");
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(context, Proxies, true)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, true);
+            Assert.NotNull(resolved);
+            Assert.Equal("203.0.113.1", resolved.ToString());
         }
 
         [Fact]
         public void TrustedNonCloudflarePeer_WithOnlyCfHeader_ReturnsPeer()
         {
             DefaultHttpContext context = Make("172.16.0.5", null, "203.0.113.2");
-            Assert.Equal("172.16.0.5", ClientIpResolver.Resolve(context, Proxies, true)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, true);
+            Assert.NotNull(resolved);
+            Assert.Equal("172.16.0.5", resolved.ToString());
         }
 
         [Fact]
@@ -89,9 +105,13 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             IpNetworkList cloudflare = IpNetworkList.Parse(new string[] { "172.16.0.0/24" });
             DefaultHttpContext inRange = Make("172.16.0.5", "203.0.113.1", "203.0.113.2");
-            Assert.Equal("203.0.113.2", ClientIpResolver.Resolve(inRange, Proxies, true, cloudflare)?.ToString());
+            IPAddress? inRangeIp = ClientIpResolver.Resolve(inRange, Proxies, true, cloudflare);
+            Assert.NotNull(inRangeIp);
+            Assert.Equal("203.0.113.2", inRangeIp.ToString());
             DefaultHttpContext shippedEdge = Make("2400:cb00::1", "203.0.113.1", "203.0.113.2");
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(shippedEdge, Proxies, true, cloudflare)?.ToString());
+            IPAddress? shippedEdgeIp = ClientIpResolver.Resolve(shippedEdge, Proxies, true, cloudflare);
+            Assert.NotNull(shippedEdgeIp);
+            Assert.Equal("203.0.113.1", shippedEdgeIp.ToString());
         }
 
         [Fact]
@@ -99,7 +119,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             DefaultHttpContext context = Make("2400:cb00::1", "203.0.113.1", "203.0.113.2");
             Assert.Throws<System.ArgumentNullException>(() => ClientIpResolver.Resolve(context, Proxies, true, null));
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(context, Proxies, false, null)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, null);
+            Assert.NotNull(resolved);
+            Assert.Equal("203.0.113.1", resolved.ToString());
         }
 
         [Fact]
@@ -113,28 +135,38 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void TrustedPeer_InvalidCfHeaderFallsBackToForwardedFor()
         {
             DefaultHttpContext context = Make("2400:cb00::1", "203.0.113.1", "garbage");
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(context, Proxies, true)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, true);
+            Assert.NotNull(resolved);
+            Assert.Equal("203.0.113.1", resolved.ToString());
         }
 
         [Fact]
         public void TrustedPeer_NoHeaders_ReturnsPeer()
         {
             DefaultHttpContext context = Make("172.16.0.5", null, null);
-            Assert.Equal("172.16.0.5", ClientIpResolver.Resolve(context, Proxies, true)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, true);
+            Assert.NotNull(resolved);
+            Assert.Equal("172.16.0.5", resolved.ToString());
         }
 
         [Fact]
         public void TrustedPeer_GarbledHopIsNotTrusted()
         {
             DefaultHttpContext context = Make("172.16.0.5", "203.0.113.1, not-an-ip", null);
-            Assert.Equal("172.16.0.5", ClientIpResolver.Resolve(context, Proxies, false)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false);
+            Assert.NotNull(resolved);
+            Assert.Equal("172.16.0.5", resolved.ToString());
         }
 
         [Fact]
         public void TrustedPeer_AcceptsPortsAndBracketedIpv6()
         {
-            Assert.Equal("203.0.113.1", ClientIpResolver.Resolve(Make("172.16.0.5", "203.0.113.1:5555", null), Proxies, false)?.ToString());
-            Assert.Equal("2001:db8::7", ClientIpResolver.Resolve(Make("172.16.0.5", "[2001:db8::7]:443", null), Proxies, false)?.ToString());
+            IPAddress? port = ClientIpResolver.Resolve(Make("172.16.0.5", "203.0.113.1:5555", null), Proxies, false);
+            Assert.NotNull(port);
+            Assert.Equal("203.0.113.1", port.ToString());
+            IPAddress? bracketed = ClientIpResolver.Resolve(Make("172.16.0.5", "[2001:db8::7]:443", null), Proxies, false);
+            Assert.NotNull(bracketed);
+            Assert.Equal("2001:db8::7", bracketed.ToString());
         }
 
         [Fact]

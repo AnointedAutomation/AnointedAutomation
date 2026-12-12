@@ -22,7 +22,10 @@ using MongoDB.Bson;
 
 namespace AnointedAutomation.Repository.Mongo.Bson
 {
-    /// <summary>Null-safe accessors for <see cref="BsonDocument"/> / <see cref="BsonValue"/>.</summary>
+    /// <summary>
+    /// Null-safe accessors for <see cref="BsonDocument"/> / <see cref="BsonValue"/>. The members whose name ends in
+    /// <c>Or</c> take the caller's fallback by contract: a miss returns exactly that argument.
+    /// </summary>
     public static class BsonValueExtensions
     {
         // ================================================================== presence / navigation
@@ -129,7 +132,15 @@ namespace AnointedAutomation.Repository.Mongo.Bson
                     continue;
                 }
 
-                return (v.IsString ? v.AsString : v.ToString()) ?? string.Empty;
+                string? text = v.IsString ? v.AsString : v.ToString();
+                if (text != null)
+                {
+                    return text;
+                }
+
+                // The OrEmpty suffix is the contract: no text from the first present path is "", stated by the caller's
+                // choice of this member.
+                return string.Empty;
             }
 
             return string.Empty;
@@ -181,8 +192,11 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>Int64, Int32 or Double (truncated, range-checked) as long; strings/Decimal128/other give the fallback.</summary>
-        public static long GetInt64TruncOr(this BsonDocument? doc, string name, long fallback = 0) =>
-            doc.GetValueOrNull(name).AsInt64TruncOrNull(includeDecimal128: false) ?? fallback;
+        public static long GetInt64TruncOr(this BsonDocument? doc, string name, long fallback = 0)
+        {
+            long? value = doc.GetValueOrNull(name).AsInt64TruncOrNull(includeDecimal128: false);
+            return value != null ? value.Value : fallback;
+        }
 
         /// <summary>
         /// The first of the dotted <paramref name="paths"/> holding a usable number: a numeric value (Double/Decimal128
@@ -244,8 +258,11 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         }
 
         /// <summary>Long from Int64, Int32 or Double (truncated, range-checked); <paramref name="fallback"/> otherwise (strings too).</summary>
-        public static long AsInt64TruncOr(this BsonValue? value, long fallback = 0) =>
-            value.AsInt64TruncOrNull(includeDecimal128: false) ?? fallback;
+        public static long AsInt64TruncOr(this BsonValue? value, long fallback = 0)
+        {
+            long? parsed = value.AsInt64TruncOrNull(includeDecimal128: false);
+            return parsed != null ? parsed.Value : fallback;
+        }
 
         /// <summary>
         /// Int64 or Int32 exactly, or a string parsed with <see cref="NumberStyles.Integer"/> invariant; <paramref name="fallback"/>

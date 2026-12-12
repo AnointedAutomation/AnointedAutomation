@@ -81,19 +81,28 @@ namespace AnointedAutomation.Optimization
 
         // ================================================================== numbers (document)
 
+        // The "Or" members take the caller's fallback as part of their contract: a miss returns exactly that argument,
+        // so no value is invented here. The call site states the default it wants, or it calls the "OrNull" member.
+
         /// <summary>
         /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as int; <paramref name="fallback"/> when
         /// missing, non-numeric, non-finite, or OUT OF int RANGE (legacy code wrapped silently; this does not).
         /// </summary>
-        public static int GetIntOr(this BsonDocument? doc, string name, int fallback = 0) =>
-            ValueOrNull(doc, name).AsInt32TruncOrNull(includeDecimal128: true) ?? fallback;
+        public static int GetIntOr(this BsonDocument? doc, string name, int fallback = 0)
+        {
+            int? value = ValueOrNull(doc, name).AsInt32TruncOrNull(includeDecimal128: true);
+            return value != null ? value.Value : fallback;
+        }
 
         /// <summary>
         /// Numeric element (Int32, Int64, Double truncated, Decimal128 truncated) as long; <paramref name="fallback"/> when
         /// missing, non-numeric, non-finite or out of long range.
         /// </summary>
-        public static long GetLongOr(this BsonDocument? doc, string name, long fallback = 0) =>
-            ValueOrNull(doc, name).AsInt64TruncOrNull(includeDecimal128: true) ?? fallback;
+        public static long GetLongOr(this BsonDocument? doc, string name, long fallback = 0)
+        {
+            long? value = ValueOrNull(doc, name).AsInt64TruncOrNull(includeDecimal128: true);
+            return value != null ? value.Value : fallback;
+        }
 
         /// <summary>Numeric element (any BSON numeric type) as double; <paramref name="fallback"/> otherwise.</summary>
         public static double GetDoubleOr(this BsonDocument? doc, string name, double fallback = 0)
@@ -142,8 +151,16 @@ namespace AnointedAutomation.Optimization
                 return value.ToDouble();
             }
 
+            // A null provider is the documented default (invariant culture), so this is a stated default and not a
+            // missing value.
+            IFormatProvider format = CultureInfo.InvariantCulture;
+            if (provider != null)
+            {
+                format = provider;
+            }
+
             return value.IsString
-                && double.TryParse(value.AsString, styles, provider ?? CultureInfo.InvariantCulture, out double parsed)
+                && double.TryParse(value.AsString, styles, format, out double parsed)
                 ? parsed
                 : (double?)null;
         }
@@ -172,8 +189,11 @@ namespace AnointedAutomation.Optimization
         }
 
         /// <summary>A BSON date as UTC; otherwise <paramref name="fallback"/>.</summary>
-        public static DateTime GetDateTimeOr(this BsonDocument? doc, string name, DateTime fallback) =>
-            ValueOrNull(doc, name).AsNullableUtcDateTime() ?? fallback;
+        public static DateTime GetDateTimeOr(this BsonDocument? doc, string name, DateTime fallback)
+        {
+            DateTime? value = ValueOrNull(doc, name).AsNullableUtcDateTime();
+            return value != null ? value.Value : fallback;
+        }
 
         /// <summary>A BSON date as UTC; otherwise null.</summary>
         public static DateTime? GetNullableDateTime(this BsonDocument? doc, string name) =>

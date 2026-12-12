@@ -111,7 +111,7 @@ namespace AnointedAutomation.APIMiddleware.Security
             IPAddress? peer = context.Connection.RemoteIpAddress;
             // An explicit list (AddTrustedProxies, ClientIpOptions) always wins; only with none is the ASP.NET
             // ForwardedHeadersOptions registration consulted, and its loopback defaults never count.
-            IpNetworkList? trusted = trustedProxies ?? TrustedProxiesFromServices(context);
+            IpNetworkList? trusted = ResolveTrustedProxies(context, trustedProxies);
             if (peer == null || trusted == null || !trusted.Contains(peer))
             {
                 return peer;
@@ -262,8 +262,27 @@ namespace AnointedAutomation.APIMiddleware.Security
         {
             ArgumentNullException.ThrowIfNull(context);
             IPAddress? peer = context.Connection.RemoteIpAddress;
-            IpNetworkList? trusted = trustedProxies ?? TrustedProxiesFromServices(context);
+            IpNetworkList? trusted = ResolveTrustedProxies(context, trustedProxies);
             return peer != null && trusted != null && trusted.Contains(peer);
+        }
+
+        /// <summary>
+        /// The trusted proxy list one request uses: <paramref name="trustedProxies"/> when the caller gave one,
+        /// otherwise the proxies registered the ASP.NET way (see <see cref="TrustedProxiesFromServices"/>).
+        /// </summary>
+        /// <param name="context">The request.</param>
+        /// <param name="trustedProxies">The trusted proxies the caller passed, or null.</param>
+        /// <returns>The networks, or null when nothing is trusted.</returns>
+        private static IpNetworkList? ResolveTrustedProxies(HttpContext context, IpNetworkList? trustedProxies)
+        {
+            if (trustedProxies != null)
+            {
+                return trustedProxies;
+            }
+
+            // No explicit list is a legitimate configuration, not a missing value: null asks for the ASP.NET
+            // registration, and that registration alone decides (see the Resolve doc comment).
+            return TrustedProxiesFromServices(context);
         }
 
         /// <summary>

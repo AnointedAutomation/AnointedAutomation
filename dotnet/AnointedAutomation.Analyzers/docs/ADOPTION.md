@@ -3,21 +3,24 @@
 Jesus is King ✝️
 
 This repository publishes `AnointedAutomation.Analyzers` and now builds itself with them. Every rule starts as a
-warning, never as a new build break, except **AA0006**, which is an error with zero hits. The counts below are the real
-analyzer output of `dotnet build dotnet/AnointedAutomation.sln -c Release -t:Rebuild` on 2026-12-11, the adoption
-change. They are semantic, so a hit is a real violation: the regex reference `code_rule_sweep.py` counted shapes that
+warning, never as a new build break, except **AA0004** and **AA0006**, which are errors with zero hits. The counts below
+are the real analyzer output of `dotnet build dotnet/AnointedAutomation.sln -c Release -t:Rebuild` on 2026-12-11, the
+adoption change. They are semantic, so a hit is a real violation: the regex reference `code_rule_sweep.py` counted shapes that
 the analyzer accepts by design (a typed-result `catch` that returns, a catch that delegates to a logging helper, the CLI
 writing to stderr, the cryptography no-oracle catches).
 
-The build stays green because `dotnet/Directory.Build.props` lists AA0001 to AA0005 in `<WarningsNotAsErrors>`; every
-project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surprise break. AA0006 is not in that list.
+The build stays green because `dotnet/Directory.Build.props` lists AA0001, AA0002, AA0003 and AA0005 in
+`<WarningsNotAsErrors>`; every project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surprise break.
+AA0004 and AA0006 are not in that list.
 
 ## Counts at adoption
 
-Totals: AA0001 0, AA0002 61, AA0003 72, AA0004 117, AA0005 36, AA0006 0. That is 286 warnings and no errors.
+Totals: AA0001 0, AA0002 61, AA0003 72, AA0004 0, AA0005 36, AA0006 0. That is 169 warnings and no errors. AA0004
+reached zero in #933 (the package half) and #932 (the test projects), and #932 then made the rule an error.
 
-AA0001 and AA0006 report nothing: the explicit-type principle was already followed, and every empty catch is fixed (see
-below), which is why AA0006 is an error from day one.
+AA0001, AA0004 and AA0006 report nothing: the explicit-type principle was already followed, every fallback default is
+replaced by an explicit null check or a fail-fast throw, and every empty catch is fixed (see below), which is why AA0004
+and AA0006 are errors.
 
 | Rule | Project | Count |
 |------|---------|-------|
@@ -36,23 +39,6 @@ below), which is why AA0006 is an error from day one.
 | AA0003 | AnointedAutomation.Repository.Mongo | 1 |
 | AA0003 | AnointedAutomation.Search.Tests | 1 |
 | AA0003 | AnointedAutomation.Serialization | 1 |
-| AA0004 | AnointedAutomation.APIMiddlewares.Tests | 35 |
-| AA0004 | AnointedAutomation.Repository.Mongo.Tests | 16 |
-| AA0004 | AnointedAutomation.SEO.Tests | 13 |
-| AA0004 | AnointedAutomation.Serialization | 13 |
-| AA0004 | AnointedAutomation.Repository.Mongo | 8 |
-| AA0004 | AnointedAutomation.Serialization.Tests | 8 |
-| AA0004 | AnointedAutomation.Optimization | 7 |
-| AA0004 | AnointedAutomation.Objects | 3 |
-| AA0004 | AnointedAutomation.APIMiddlewares | 2 |
-| AA0004 | AnointedAutomation.Compliance | 2 |
-| AA0004 | AnointedAutomation.Concepts.OpenAI.Tests | 2 |
-| AA0004 | AnointedAutomation.Logging | 2 |
-| AA0004 | AnointedAutomation.Shopify.Tests | 2 |
-| AA0004 | AnointedAutomation.Cryptography.Tests | 1 |
-| AA0004 | AnointedAutomation.Search | 1 |
-| AA0004 | AnointedAutomation.Shopify | 1 |
-| AA0004 | AnointedAutomation.Voice.Tests | 1 |
 | AA0005 | AnointedAutomation.SEO | 14 |
 | AA0005 | AnointedAutomation.SEO.Cli | 6 |
 | AA0005 | AnointedAutomation.APIMiddlewares | 3 |
@@ -78,10 +64,10 @@ list for a row is the `AA000N` warning lines for those projects in the measureme
 
 | Order | Rule | Projects | Count | Fix mode | pts |
 |-------|------|----------|-------|----------|-----|
-| 1 | AA0004 | test projects: APIMiddlewares.Tests, Repository.Mongo.Tests, SEO.Tests, Serialization.Tests, Concepts.OpenAI.Tests, Shopify.Tests, Cryptography.Tests, Voice.Tests | 78 | manual | 4 |
+| 1 | AA0004 | test projects: APIMiddlewares.Tests, Repository.Mongo.Tests, SEO.Tests, Serialization.Tests, Concepts.OpenAI.Tests, Shopify.Tests, Cryptography.Tests, Voice.Tests | 0 (done in #932) | manual | 4 |
 | 2 | AA0003 | Search, Repository.Mongo, Serialization, Search.Tests | 72 | `dotnet format analyzers --diagnostics AA0003` | 4 |
 | 3 | AA0002 | Compliance.Tests, Cryptography.Tests, Shopify.Tests, Concepts.Anthropic.Tests, Concepts.Gemini.Tests, Voice, Voice.Tests, Concepts.OpenAI.Tests, APIMiddlewares, Repository.Mongo.Tests, Compliance | 61 | `dotnet format analyzers --diagnostics AA0002` | 4 |
-| 4 | AA0004 | packages: Objects, Serialization, Repository.Mongo, Optimization, APIMiddlewares, Compliance, Logging, Search, Shopify | 39 | manual | 2 |
+| 4 | AA0004 | packages: Objects, Serialization, Repository.Mongo, Optimization, APIMiddlewares, Compliance, Logging, Search, Shopify | 0 (done in #933) | manual | 2 |
 | 5 | AA0005 | SEO, SEO.Cli, APIMiddlewares, Concepts, Logging, Voice, Cryptography, Shopify and their tests | 36 | manual | 2 |
 
 The maintainers filed the rows as issues: row 1 [#932](https://github.com/AnointedAutomation/AnointedAutomation/issues/932),
@@ -89,6 +75,10 @@ row 2 [#931](https://github.com/AnointedAutomation/AnointedAutomation/issues/931
 row 3 [#930](https://github.com/AnointedAutomation/AnointedAutomation/issues/930),
 row 4 [#933](https://github.com/AnointedAutomation/AnointedAutomation/issues/933),
 row 5 [#934](https://github.com/AnointedAutomation/AnointedAutomation/issues/934).
+
+Rows 4 and 1 ship together by owner decision, in one pull request that closes both #932 and #933: #933 has no pull
+request of its own, and the flip only makes sense once AA0004 is at zero in the packages and in the test projects. The
+packages land first, so the rule never fails a build on a hit the same change did not fix.
 
 A rule is flipped to `error` and removed from `<WarningsNotAsErrors>` in the same pull request that takes its count to
 zero, and this page and `CONTRIBUTING.md` are updated with it. The final pull request deletes the `<WarningsNotAsErrors>`
@@ -99,8 +89,8 @@ line.
 1. `dotnet/Directory.Build.props` references the analyzer assembly for every project except the two analyzer projects
    and their tests, with `PrivateAssets="all"` so the reference never reaches a nuspec. The code fixes are not
    referenced: they run in the IDE and in `dotnet format`, never in a build. It also exposes `IsTestProject` so AA0001
-   can exempt tests, and lists AA0001 to AA0005 in `<WarningsNotAsErrors>`.
-2. The root `.editorconfig` sets every rule's severity (AA0001 to AA0005 `warning`, AA0006 `error`) and this
+   can exempt tests, and lists AA0001, AA0002, AA0003 and AA0005 in `<WarningsNotAsErrors>`.
+2. The root `.editorconfig` sets every rule's severity (AA0001, AA0002, AA0003 and AA0005 `warning`, AA0004 and AA0006 `error`) and this
    repository's AA0005 options: `aa0005.stderr_assemblies = *.Cli` and
    `aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography`. `aa0005.logger_methods` is unset on purpose, so the
    built-in default list applies and cannot drift.
@@ -129,5 +119,5 @@ sed -E 's/.*warning (AA000[1-6]).*\[([^]]+)\]$/\1 \2/' /tmp/analyzers-warnings.l
 `-clp:NoSummary` turns off the end-of-build summary, though `dotnet build` applies its own console logger
 parameters over it (still true on SDK 10.0.405), so
 `dotnet msbuild AnointedAutomation.sln -t:Rebuild -p:Configuration=Release -clp:NoSummary` is the run where each
-warning appears exactly once. Either way the `sort -u` above is what makes the totals right: the raw log holds
-572 lines for the 286 warnings counted here.
+warning appears exactly once. Either way the `sort -u` above is what makes the totals right: at adoption the raw log
+held 572 lines for the 286 warnings counted then.

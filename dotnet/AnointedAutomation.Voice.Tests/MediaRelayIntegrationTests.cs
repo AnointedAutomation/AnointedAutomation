@@ -49,7 +49,11 @@ namespace AnointedAutomation.Voice.Tests
 
         private VoiceServer Start(VoiceServerOptions? options = null)
         {
-            VoiceServerOptions actual = options ?? new VoiceServerOptions();
+            VoiceServerOptions actual = new VoiceServerOptions();
+            if (options != null)
+            {
+                actual = options;
+            }
             actual.Port = 0;
             actual.PreAuthTimeout = TimeSpan.FromSeconds(2);
             VoiceServer server = new VoiceServer(actual, SharedCertificate, new VoiceTokenValidator(TokenSecret), ControlSecret);

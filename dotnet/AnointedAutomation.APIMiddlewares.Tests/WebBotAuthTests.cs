@@ -399,9 +399,15 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             return DateTimeOffset.UtcNow.ToUnixTimeSeconds();
         }
 
+        private static readonly string[] DefaultCoveredComponents = new string[] { "@authority", "@target-uri", "signature-agent" };
+
         private static WebBotAuthRequest Sign(ECDsa key, string keyId, string targetUri, long created, string? nonce, string[]? components = null, string agent = Agent)
         {
-            string[] covered = components ?? new string[] { "@authority", "@target-uri", "signature-agent" };
+            string[] covered = DefaultCoveredComponents;
+            if (components != null)
+            {
+                covered = components;
+            }
             StringBuilder inner = new StringBuilder("(");
             for (int i = 0; i < covered.Length; i++)
             {
@@ -496,7 +502,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 Calls++;
-                LastUri = request.RequestUri?.ToString();
+                Assert.NotNull(request.RequestUri);
+                LastUri = request.RequestUri.ToString();
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent(_body, Encoding.UTF8, "application/json"),

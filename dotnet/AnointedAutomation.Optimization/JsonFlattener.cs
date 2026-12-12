@@ -25,13 +25,30 @@ namespace AnointedAutomation.Optimization
 
             foreach (string key in dict.Keys)
             {
-                dataTable.Columns.Add(key, dict[key]?.GetType() ?? typeof(object));
+                object? cell = dict[key];
+                // A null cell is a key the caller passed with no value. A DataTable column must have a type, and
+                // object is its own "no declared type" answer for that cell.
+                Type columnType = typeof(object);
+                if (cell != null)
+                {
+                    columnType = cell.GetType();
+                }
+                dataTable.Columns.Add(key, columnType);
             }
 
             DataRow newRow = dataTable.NewRow();
             foreach (string key in dict.Keys)
             {
-                newRow[key] = dict[key] ?? DBNull.Value;
+                object? cell = dict[key];
+                if (cell != null)
+                {
+                    newRow[key] = cell;
+                }
+                else
+                {
+                    // DBNull.Value is ADO.NET's own representation of a cell with no value, not a stand-in for one.
+                    newRow[key] = DBNull.Value;
+                }
             }
             dataTable.Rows.Add(newRow);
 

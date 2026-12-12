@@ -20,7 +20,11 @@ using System.Text.Json;
 
 namespace AnointedAutomation.Serialization.Json
 {
-    /// <summary>Null-safe, non-throwing accessors over <see cref="JsonElement"/>.</summary>
+    /// <summary>
+    /// Null-safe, non-throwing accessors over <see cref="JsonElement"/>. The members whose name ends in <c>OrEmpty</c>
+    /// or <c>OrDefault</c> exist to return a stated default: their name is the contract, and the default they return is
+    /// exactly the documented one, never another invented value.
+    /// </summary>
     public static class JsonElementExtensions
     {
         // ------------------------------------------------------------------ core
@@ -231,8 +235,15 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         /// <summary><see cref="GetStringOrNull"/> or <see cref="string.Empty"/>.</summary>
-        public static string GetStringOrEmpty(this JsonElement element, string prop) =>
-            element.GetStringOrNull(prop) ?? string.Empty;
+        public static string GetStringOrEmpty(this JsonElement element, string prop)
+        {
+            string? value = element.GetStringOrNull(prop);
+            if (value != null)
+            {
+                return value;
+            }
+            return string.Empty;
+        }
 
         /// <summary>
         /// String value, or a JSON number's raw text verbatim ("12", "1.50", "1e3"). Bool/null/object/array give null.
@@ -253,8 +264,15 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         /// <summary><see cref="GetStringOrNumberStringOrNull"/> or <see cref="string.Empty"/>.</summary>
-        public static string GetStringOrNumberStringOrEmpty(this JsonElement element, string prop) =>
-            element.GetStringOrNumberStringOrNull(prop) ?? string.Empty;
+        public static string GetStringOrNumberStringOrEmpty(this JsonElement element, string prop)
+        {
+            string? value = element.GetStringOrNumberStringOrNull(prop);
+            if (value != null)
+            {
+                return value;
+            }
+            return string.Empty;
+        }
 
         /// <summary>
         /// Like <see cref="GetStringOrNumberStringOrNull"/> but a blank (null/empty/whitespace) string gives null. Untrimmed.
@@ -335,8 +353,15 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         /// <summary><see cref="GetStringOrToString"/> with missing giving <see cref="string.Empty"/>.</summary>
-        public static string GetToStringOrEmpty(this JsonElement element, string prop) =>
-            element.GetStringOrToString(prop) ?? string.Empty;
+        public static string GetToStringOrEmpty(this JsonElement element, string prop)
+        {
+            string? value = element.GetStringOrToString(prop);
+            if (value != null)
+            {
+                return value;
+            }
+            return string.Empty;
+        }
 
         /// <summary>
         /// The first of <paramref name="props"/> whose <see cref="GetStringOrNull"/> value is not blank, returned
@@ -379,8 +404,19 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         /// <summary>A string's value (null-safe to ""), else <see cref="JsonElement.ToString"/> (JSON null and Undefined give "", booleans "True"/"False").</summary>
-        public static string AsStringOrToString(this JsonElement value) =>
-            value.ValueKind == JsonValueKind.String ? value.GetString() ?? string.Empty : value.ToString();
+        public static string AsStringOrToString(this JsonElement value)
+        {
+            if (value.ValueKind == JsonValueKind.String)
+            {
+                string? text = value.GetString();
+                if (text != null)
+                {
+                    return text;
+                }
+                return string.Empty;
+            }
+            return value.ToString();
+        }
 
         /// <summary>Raw JSON text (a string comes back QUOTED), or null for Undefined or JSON null.</summary>
         public static string? RawTextOrNull(this JsonElement value) =>
@@ -495,8 +531,15 @@ namespace AnointedAutomation.Serialization.Json
                 : (int?)null;
 
         /// <summary><see cref="GetIntOrNull"/> or <paramref name="def"/>.</summary>
-        public static int GetIntOrDefault(this JsonElement element, string prop, int def) =>
-            element.GetIntOrNull(prop) ?? def;
+        public static int GetIntOrDefault(this JsonElement element, string prop, int def)
+        {
+            int? value = element.GetIntOrNull(prop);
+            if (value != null)
+            {
+                return value.Value;
+            }
+            return def;
+        }
 
         /// <summary>
         /// A JSON number, or a string parsed with <see cref="NumberStyles.Integer"/> invariant, that fits <see cref="int"/>;
@@ -679,8 +722,15 @@ namespace AnointedAutomation.Serialization.Json
         }
 
         /// <summary><see cref="GetDoubleCoercedOrNull"/> or <paramref name="fallback"/> (JS <c>parseFloat(x) || 0</c> style when 0).</summary>
-        public static double GetDoubleCoercedOr(this JsonElement element, string prop, double fallback = 0, NumberStyles styles = NumberStyles.Float) =>
-            element.GetDoubleCoercedOrNull(prop, styles) ?? fallback;
+        public static double GetDoubleCoercedOr(this JsonElement element, string prop, double fallback = 0, NumberStyles styles = NumberStyles.Float)
+        {
+            double? value = element.GetDoubleCoercedOrNull(prop, styles);
+            if (value != null)
+            {
+                return value.Value;
+            }
+            return fallback;
+        }
 
         /// <summary>A JSON number as double (strings give null); otherwise null.</summary>
         public static double? GetDoubleOrNull(this JsonElement element, string prop) =>
@@ -691,8 +741,15 @@ namespace AnointedAutomation.Serialization.Json
                 : (double?)null;
 
         /// <summary><see cref="GetDoubleOrNull"/> or <paramref name="fallback"/>.</summary>
-        public static double GetDoubleOr(this JsonElement element, string prop, double fallback) =>
-            element.GetDoubleOrNull(prop) ?? fallback;
+        public static double GetDoubleOr(this JsonElement element, string prop, double fallback)
+        {
+            double? value = element.GetDoubleOrNull(prop);
+            if (value != null)
+            {
+                return value.Value;
+            }
+            return fallback;
+        }
 
         // ------------------------------------------------------------------ decimal
 

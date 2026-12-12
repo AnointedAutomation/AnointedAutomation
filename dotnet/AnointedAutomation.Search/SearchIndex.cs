@@ -220,7 +220,14 @@ namespace AnointedAutomation.Search
                 }
                 result = next;
             }
-            return result ?? new Dictionary<int, decimal>();
+            if (result != null)
+            {
+                return result;
+            }
+
+            // No words means no term can match, so no document scores. An empty map is that answer, and every caller
+            // reads it as "nothing matched".
+            return new Dictionary<int, decimal>();
         }
 
         /// <summary>BM25 of one term in one field (TermQuery), times the field boost and <paramref name="boost"/>.</summary>

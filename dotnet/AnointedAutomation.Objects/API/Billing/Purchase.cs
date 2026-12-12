@@ -50,7 +50,13 @@ namespace AnointedAutomation.Objects.Billing
             PaymentType paymentType, Contact purchaser, string taxLocation, decimal taxPercentage, System.DateTime time, decimal tip)
         {
             AddressBilling = billing ?? throw new System.ArgumentNullException(nameof(billing));
-            AddressShipping = shipping ?? billing;
+            // No shipping address is a legitimate call (see the constructor's doc): the order ships to the billing
+            // address, which is a stated rule and not an invented address.
+            AddressShipping = billing;
+            if (shipping != null)
+            {
+                AddressShipping = shipping;
+            }
             this.Company = company ?? throw new System.ArgumentNullException(nameof(company));
             this.discount = discount;
             this.discountPerc = discountPerc <= 0 ? this.discountPerc = 1 : this.discountPerc = discountPerc;
