@@ -29,6 +29,8 @@
 
   <ItemGroup>
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The rule coverage matrix is the Rules table of the package README, so the tests read the shipped file. -->
+    <None Include="..\AnointedAutomation.AdGrantsCompliance\README.md" Link="README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

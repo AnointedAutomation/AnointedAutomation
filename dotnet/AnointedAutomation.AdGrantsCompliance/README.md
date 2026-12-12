@@ -42,6 +42,9 @@ Console.Write(ComplianceReportWriter.ToText(report));
 | `sitelinks` | Error | The account holds at least 2 unique sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 | `conversion-tracking` | Error, and Warning for an empty month | Conversion tracking is on, the category is `Other`, and each month logs at least 1 conversion | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 
+This table is the rule coverage matrix, and `RuleCoverageTests` holds it to the rule registry: every rule the linter
+runs must have a row here with the policy page that rule cites, and a rule whose wording is unconfirmed must say so.
+
 ### The documented single-word exceptions
 
 `charity`, `charities`, `donate`, `donation`, `ngo`, `ngos`, `nonprofit`, `nonprofits`, `volunteer`, `volunteering`.
