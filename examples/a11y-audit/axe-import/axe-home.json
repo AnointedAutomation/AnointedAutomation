@@ -1,0 +1,36 @@
+{
+  "url": "https://example.org/",
+  "violations": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "tags": ["cat.color", "wcag2aa", "wcag143"],
+      "help": "Ensures the contrast between foreground and background colors meets WCAG 2 AA contrast ratio thresholds",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.8/color-contrast",
+      "nodes": [
+        {
+          "html": "<p>We are a small volunteer group. We meet on the first Tuesday of each month at the community hall.</p>",
+          "target": ["main > p:nth-of-type(1)"],
+          "failureSummary": "Fix any of the following:\n  Element has insufficient color contrast of 2.1 (foreground color: #999999, background color: #ffffff, font size: 16.0pt (21.3333px), font weight: normal). Expected contrast ratio of 4.5:1"
+        }
+      ]
+    }
+  ],
+  "incomplete": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "tags": ["cat.color", "wcag2aa", "wcag143"],
+      "help": "Ensures the contrast between foreground and background colors meets WCAG 2 AA contrast ratio thresholds",
+      "helpUrl": "https://dequeuniversity.com/rules/axe/4.8/color-contrast",
+      "nodes": [
+        {
+          "html": "<p>Example Org, 1 High Street, Exampletown.</p>",
+          "target": ["footer > p"],
+          "failureSummary": "Fix any of the following:\n  Unable to determine contrast ratio because the background color could not be determined."
+        }
+      ]
+    }
+  ],
+  "passes": []
+}
