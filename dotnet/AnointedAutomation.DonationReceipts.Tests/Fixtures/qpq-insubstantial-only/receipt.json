@@ -1,0 +1,17 @@
+{
+  "receiptNumber": "R-000001",
+  "issuedOn": "2027-01-15",
+  "organizationName": "Example Charity",
+  "organizationEin": "12-3456789",
+  "donorId": "donor-1",
+  "donorName": "Example Donor",
+  "giftId": "g0001",
+  "giftDate": "2026-12-01",
+  "amountMinor": 10000,
+  "nonCashDescription": null,
+  "acknowledgment": "recommended",
+  "path": "standard",
+  "statement": "No goods or services were provided in exchange for this contribution.",
+  "quidProQuoResult": null,
+  "findings": []
+}

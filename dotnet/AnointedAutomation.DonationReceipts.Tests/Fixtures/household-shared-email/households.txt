@@ -1,0 +1,2 @@
+hh-donor-a:donor-a|donor-a=Primary|donor-b=SharedEmail
+[Warning] household.shared-email: Donors donor-a and donor-b share the email a@example.com; review the household. (hh-donor-a)

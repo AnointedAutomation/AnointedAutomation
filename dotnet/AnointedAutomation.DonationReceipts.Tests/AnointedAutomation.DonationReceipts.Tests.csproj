@@ -26,4 +26,9 @@
     <ProjectReference Include="..\AnointedAutomation.DonationReceipts\AnointedAutomation.DonationReceipts.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures/**/*.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/**/*.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

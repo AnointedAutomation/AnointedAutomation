@@ -1,0 +1,45 @@
+{
+  "kind": "households",
+  "householdOptions": {
+    "groupByAddress": true,
+    "mergeBySharedEmail": false,
+    "stripPlusTag": false,
+    "doNotMerge": []
+  },
+  "donors": [
+    {
+      "id": "donor-a",
+      "displayName": "Example Donor A",
+      "familyName": "Example",
+      "address": {
+        "line1": "1 Example Way",
+        "line2": null,
+        "city": "Exampleville",
+        "region": "EX",
+        "postalCode": "00000",
+        "countryCode": "US"
+      },
+      "emails": [
+        "a@example.com"
+      ],
+      "householdId": null
+    },
+    {
+      "id": "donor-b",
+      "displayName": "Example Donor B",
+      "familyName": "example",
+      "address": {
+        "line1": " 1   EXAMPLE   Way ",
+        "line2": null,
+        "city": "Exampleville",
+        "region": "EX",
+        "postalCode": "00000",
+        "countryCode": "US"
+      },
+      "emails": [
+        "b@example.com"
+      ],
+      "householdId": null
+    }
+  ]
+}
