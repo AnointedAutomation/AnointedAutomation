@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.Http;
@@ -16,8 +17,9 @@ namespace AnointedAutomation.SEO.Crawling
     /// <summary>
     /// The one guarded GET the Anointed Automation packages share: every hop passes the host guard, redirects are
     /// followed one hop at a time and capped, a body is read only to the byte cap, and a slow answer is cut by the
-    /// timeout. One instance is one run, so answers are cached per URL and Accept value and a page and its link check
-    /// share one request. Dispose it to release the handler it created.
+    /// timeout. Answers are cached per URL, Accept value and byte cap, so a page and its link check share one request
+    /// and a small cap never hands its cut body to a caller that asked for more. Dispose it to release the handler it
+    /// created.
     /// </summary>
     public sealed class GuardedFetcher : IDisposable
     {
@@ -136,26 +138,51 @@ namespace AnointedAutomation.SEO.Crawling
         }
 
         /// <summary>
-        /// One cached single-hop request. The cache is keyed by the exact URL and Accept value, so a URL that a redirect
-        /// chain, the link integrity step and the page crawl all need is requested once.
+        /// One shared single-hop request. The cache key holds the URL, the Accept value and the byte cap, because the
+        /// body depends on all three, so a link check with a small cap cannot replay a cut body to the page crawl. The
+        /// answer is stored with its own URL as the requested URL and each caller gets a copy that names the URL it
+        /// asked for. A redirect, failed or cancelled answer is not kept, so a later caller makes a real request
+        /// instead of inheriting an answer that belongs to another request.
         /// </summary>
         private async Task<FetchAnswer> SingleAsync(string url, string? accept, int maxBytes, string requestedUrl, CancellationToken cancellationToken)
         {
-            string key = (accept == null ? string.Empty : accept) + "\n" + url;
-            Lazy<Task<FetchAnswer>> task = cache.GetOrAdd(
+            string key = (accept == null ? string.Empty : accept)
+                + "\n"
+                + maxBytes.ToString(CultureInfo.InvariantCulture)
+                + "\n"
+                + url;
+            Lazy<Task<FetchAnswer>> entry = cache.GetOrAdd(
                 key,
                 ignored => new Lazy<Task<FetchAnswer>>(
-                    () => SendOnceAsync(url, accept, maxBytes, requestedUrl, cancellationToken),
+                    () => SendOnceAsync(url, accept, maxBytes, cancellationToken),
                     LazyThreadSafetyMode.ExecutionAndPublication));
-            FetchAnswer answer = await task.Value.ConfigureAwait(false);
-            if (answer.Location != null)
+            FetchAnswer answer;
+            try
+            {
+                // A caller that cancels stops waiting; the request it started is shared, so its cancellation reaches
+                // the waiters of that same request, and the entry is dropped below so no later caller inherits it.
+                answer = await entry.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                Drop(key);
+                throw;
+            }
+            if (answer.Location != null || (!answer.blocked && answer.Failure != null))
             {
                 // A redirect hop is asked for again on the next request instead of being replayed from the cache, so a
-                // self-redirect still makes a new request each time and the redirect cap counts real requests.
-                Lazy<Task<FetchAnswer>>? removed;
-                cache.TryRemove(key, out removed);
+                // self-redirect still makes a new request each time and the redirect cap counts real requests. A
+                // failed request is not kept either, because a retry deserves a real attempt.
+                Drop(key);
             }
-            return answer;
+            return answer.WithRequestedUrl(requestedUrl);
+        }
+
+        /// <summary>Drops one cache entry, so the next caller of that URL makes its own request.</summary>
+        private void Drop(string key)
+        {
+            Lazy<Task<FetchAnswer>>? removed;
+            cache.TryRemove(key, out removed);
         }
 
         /// <summary>
@@ -262,14 +289,15 @@ namespace AnointedAutomation.SEO.Crawling
 
         /// <summary>
         /// Sends one GET without following a redirect. The host guard runs first, and a handler that followed a
-        /// redirect itself is caught because its final URI is guarded before the body is trusted.
+        /// redirect itself is caught because its final URI is guarded before the body is trusted. The answer names the
+        /// hop URL as its requested URL; a caller that asked for another URL gets a copy that names its own.
         /// </summary>
-        private async Task<FetchAnswer> SendOnceAsync(string url, string? accept, int maxBytes, string requestedUrl, CancellationToken cancellationToken)
+        private async Task<FetchAnswer> SendOnceAsync(string url, string? accept, int maxBytes, CancellationToken cancellationToken)
         {
             string? reason = await BlockedReasonAsync(url, cancellationToken).ConfigureAwait(false);
             if (reason != null)
             {
-                return FetchAnswer.Blocked(url, reason, requestedUrl);
+                return FetchAnswer.Blocked(url, reason);
             }
             try
             {
@@ -288,7 +316,7 @@ namespace AnointedAutomation.SEO.Crawling
                             string? followedReason = await BlockedReasonAsync(followed, cancellationToken).ConfigureAwait(false);
                             if (followedReason != null)
                             {
-                                return FetchAnswer.Blocked(followed, followedReason, requestedUrl);
+                                return FetchAnswer.Blocked(followed, followedReason);
                             }
                         }
                         int statusCode = (int)response.StatusCode;
@@ -314,21 +342,21 @@ namespace AnointedAutomation.SEO.Crawling
                         string? contentType = mediaType == null ? null : mediaType.ToString();
                         string? vary = response.Headers.TryGetValues("Vary", out IEnumerable<string>? varyValues) ? string.Join(", ", varyValues) : null;
                         string? xRobotsTag = response.Headers.TryGetValues("X-Robots-Tag", out IEnumerable<string>? robotValues) ? string.Join(", ", robotValues) : null;
-                        return FetchAnswer.Once(statusCode, location, body, contentType, vary, xRobotsTag, truncated, bytesRead, url, requestedUrl);
+                        return FetchAnswer.Once(statusCode, location, body, contentType, vary, xRobotsTag, truncated, bytesRead, url, url);
                     }
                 }
             }
             catch (HttpRequestException exception)
             {
-                return FetchAnswer.Failed(requestedUrl, Describe(exception));
+                return FetchAnswer.Failed(url, Describe(exception));
             }
             catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
             {
-                return FetchAnswer.Failed(requestedUrl, "The request timed out: " + Describe(exception));
+                return FetchAnswer.Failed(url, "The request timed out: " + Describe(exception));
             }
             catch (IOException exception)
             {
-                return FetchAnswer.Failed(requestedUrl, Describe(exception));
+                return FetchAnswer.Failed(url, Describe(exception));
             }
         }
 

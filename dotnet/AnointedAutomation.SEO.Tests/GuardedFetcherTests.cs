@@ -154,6 +154,89 @@ namespace AnointedAutomation.SEO.Tests
                 () => new GuardedFetchOptions(0, 5, TimeSpan.FromSeconds(30), "anointed-seo-tests"));
         }
 
+        /// <summary>
+        /// Proves the cache key holds the byte cap: a link check that read only its own cap does not hand its cut body
+        /// to a later page crawl that asked for more.
+        /// </summary>
+        [Fact]
+        public async Task SingleAsync_SecondCallerWithLargerCap_ReadsItsOwnBody()
+        {
+            CountingHandler handler = new CountingHandler(5000);
+
+            using (GuardedFetcher fetcher = new GuardedFetcher(Options(handler, maxBytes: 5000)))
+            {
+                FetchAnswer small = await fetcher.GetOnceAsync("https://example.com/page", null, 1000, CancellationToken.None);
+                FetchAnswer whole = await fetcher.GetAsync("https://example.com/page", null, CancellationToken.None);
+
+                Assert.True(small.truncated);
+                Assert.Equal(1000, small.bytesRead);
+                Assert.False(whole.truncated);
+                Assert.Equal(5000, whole.bytesRead);
+                Assert.Equal(2, handler.Requests);
+            }
+        }
+
+        /// <summary>
+        /// Proves a hop answer shared with a later caller names that caller's URL, not the URL of the call that filled
+        /// the cache.
+        /// </summary>
+        [Fact]
+        public async Task SingleAsync_SharedHop_NamesTheCallersUrl()
+        {
+            RedirectHandler handler = new RedirectHandler("https://example.com/old", "https://example.com/new");
+
+            using (GuardedFetcher fetcher = new GuardedFetcher(Options(handler)))
+            {
+                FetchAnswer followed = await fetcher.GetAsync("https://example.com/old", null, CancellationToken.None);
+                FetchAnswer direct = await fetcher.GetOnceAsync("https://example.com/new", CancellationToken.None);
+
+                Assert.Equal("https://example.com/old", followed.RequestedUrl);
+                Assert.Equal("https://example.com/new", followed.FinalUrl);
+                Assert.Equal("https://example.com/new", direct.RequestedUrl);
+                Assert.Equal(2, handler.Requests);
+            }
+        }
+
+        /// <summary>
+        /// Proves a request cancelled by its first caller is not cached, so the next caller makes a real request
+        /// instead of inheriting the cancellation for the life of the fetcher.
+        /// </summary>
+        [Fact]
+        public async Task SingleAsync_CancelledRequest_IsNotCached()
+        {
+            HangingHandler handler = new HangingHandler();
+
+            using (GuardedFetcher fetcher = new GuardedFetcher(Options(handler)))
+            using (CancellationTokenSource source = new CancellationTokenSource())
+            {
+                Task<FetchAnswer> first = fetcher.GetAsync("https://example.com/slow", null, source.Token);
+                source.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+
+                FetchAnswer second = await fetcher.GetAsync("https://example.com/slow", null, CancellationToken.None);
+
+                Assert.Equal(200, second.statusCode);
+                Assert.Equal(2, handler.Requests);
+            }
+        }
+
+        /// <summary>Proves a failed request is not cached, so the next caller of that URL gets a real attempt.</summary>
+        [Fact]
+        public async Task SingleAsync_FailedRequest_IsNotCached()
+        {
+            FlakyHandler handler = new FlakyHandler();
+
+            using (GuardedFetcher fetcher = new GuardedFetcher(Options(handler)))
+            {
+                FetchAnswer first = await fetcher.GetAsync("https://example.com/flaky", null, CancellationToken.None);
+                FetchAnswer second = await fetcher.GetAsync("https://example.com/flaky", null, CancellationToken.None);
+
+                Assert.NotNull(first.Failure);
+                Assert.Equal(200, second.statusCode);
+                Assert.Equal(2, handler.Requests);
+            }
+        }
+
         private sealed class CountingHandler : HttpMessageHandler
         {
             private readonly int _size;
@@ -201,6 +284,50 @@ namespace AnointedAutomation.SEO.Tests
                     return Task.FromResult(moved);
                 }
                 return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound) { RequestMessage = request });
+            }
+        }
+
+        private sealed class HangingHandler : HttpMessageHandler
+        {
+            private int _requests;
+
+            internal int Requests { get { return Volatile.Read(ref _requests); } }
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                int position = Interlocked.Increment(ref _requests);
+                if (position == 1 && cancellationToken.CanBeCanceled)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
+                }
+                HttpResponseMessage response = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("ok", Encoding.UTF8, "text/plain"),
+                    RequestMessage = request,
+                };
+                return response;
+            }
+        }
+
+        private sealed class FlakyHandler : HttpMessageHandler
+        {
+            private int _requests;
+
+            internal int Requests { get { return Volatile.Read(ref _requests); } }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                int position = Interlocked.Increment(ref _requests);
+                if (position == 1)
+                {
+                    return Task.FromException<HttpResponseMessage>(new HttpRequestException("The connection was refused."));
+                }
+                HttpResponseMessage response = new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent("ok", Encoding.UTF8, "text/plain"),
+                    RequestMessage = request,
+                };
+                return Task.FromResult(response);
             }
         }
 

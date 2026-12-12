@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+
 namespace AnointedAutomation.SEO.Crawling
 {
     /// <summary>
@@ -101,14 +103,32 @@ namespace AnointedAutomation.SEO.Crawling
             return new FetchAnswer(null, null, null, null, null, null, false, 0, url, string.Empty, 0, url, reason);
         }
 
-        /// <summary>An answer for a target the host guard refused during a redirect chain.</summary>
-        /// <param name="url">The refused URL.</param>
-        /// <param name="reason">The guard's reason.</param>
+        /// <summary>
+        /// A copy of this answer that names the URL its caller asked for, so one cached hop can serve every caller of
+        /// that hop instead of carrying the first caller's URL.
+        /// </summary>
         /// <param name="requestedUrl">The URL the caller asked for.</param>
-        /// <returns>The answer.</returns>
-        internal static FetchAnswer Blocked(string url, string reason, string requestedUrl)
+        /// <returns>This answer when it already names that URL; a copy that does otherwise.</returns>
+        internal FetchAnswer WithRequestedUrl(string requestedUrl)
         {
-            return new FetchAnswer(null, null, null, null, null, null, false, 0, requestedUrl, string.Empty, 0, url, reason);
+            if (string.Equals(RequestedUrl, requestedUrl, StringComparison.Ordinal))
+            {
+                return this;
+            }
+            return new FetchAnswer(
+                statusCode,
+                Location,
+                Body,
+                ContentType,
+                Vary,
+                XRobotsTag,
+                truncated,
+                bytesRead,
+                requestedUrl,
+                FinalUrl,
+                redirectCount,
+                BlockedUrl,
+                Failure);
         }
 
         /// <summary>An answer for a request that failed.</summary>

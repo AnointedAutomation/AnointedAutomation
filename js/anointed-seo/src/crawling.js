@@ -164,8 +164,9 @@ function signalFor(timeoutMs) {
  * `maxBytes` (whole number, 1 or more), `maxRedirects` (0 or more), `timeoutMs` (whole number, 1 or more),
  * `allowPrivateHosts` (boolean), `userAgent` (text), `resolveHost` (function) and `fetchImpl` (function).
  *
- * One instance is one run: single-hop answers are cached per URL and Accept value, so a page and its link check share
- * one request. A redirect hop is not kept, so a self-redirect still makes a new request and the cap counts real ones.
+ * Answers are cached per URL, Accept value and byte cap, so a page and its link check share one request and a small
+ * cap never hands its cut body to a caller that asked for more. A redirect hop or a failed request is not kept, so a
+ * self-redirect still makes a new request and the cap counts real ones.
  *
  * @returns {{get: Function, getOnce: Function, getFollowing: Function, getMany: Function, isBlocked: Function}}
  */
@@ -331,7 +332,9 @@ export function createGuardedFetcher(options) {
   }
 
   async function getOnce(url, accept = null, maxBytes = settings.maxBytes) {
-    const key = `${accept ?? ""}\n${url}`;
+    // The key holds the byte cap as well, because the body depends on it: a link check with a small cap must not
+    // hand its cut body to a later caller that asked for more.
+    const key = `${accept ?? ""}\n${maxBytes}\n${url}`;
     let answer;
     if (cache.has(key)) {
       answer = await cache.get(key);
@@ -340,7 +343,9 @@ export function createGuardedFetcher(options) {
       cache.set(key, pending);
       answer = await pending;
     }
-    if (answer.location) {
+    if (answer.location || answer.error) {
+      // A redirect hop is asked for again, so a self-redirect still makes a new request and the cap counts real ones.
+      // A failed request is not kept either, because the next caller deserves a real attempt.
       cache.delete(key);
     }
     return answer;

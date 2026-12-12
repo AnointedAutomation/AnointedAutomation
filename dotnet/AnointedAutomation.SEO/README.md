@@ -295,7 +295,8 @@ The safeguards, in one place:
   its `Location`.
 - `timeout` bounds one request.
 - `GetManyAsync` keeps from 1 to 16 requests in flight and returns its answers in input order.
-- One fetcher is one run: answers are cached per URL and Accept value, so a page and its link check share a request.
+- Answers are cached per URL, Accept value and byte cap, so a page and its link check share one request and a small
+  cap never hands its cut body to a caller that asked for more. A redirect hop or a failed request is not kept.
 - `CrawlPlanner.Plan` keeps the same-origin URLs (scheme, host and port), each URL once, in input order, cut at
   `maxPages` with a hard ceiling of `HardPageCeiling` (500), and lists the foreign-origin URLs separately.
 - A refused or failed request is a value (`FetchAnswer.blocked`, `Failure`), never an exception; only a bad option

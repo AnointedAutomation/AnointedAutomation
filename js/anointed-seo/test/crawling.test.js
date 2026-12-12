@@ -156,6 +156,43 @@ test("GetManyAsync_ConcurrencyZero_Throws", async () => {
   await assert.rejects(() => fetcher.getMany(["https://example.com/"], 0), RangeError);
 });
 
+/** Proves the cache key holds the byte cap, so a small link-check cap never hands its cut body to a later caller. */
+test("GetOnce_SecondCallerWithLargerCap_ReadsItsOwnBody", async () => {
+  const body = "x".repeat(5_000);
+  const handler = fakeFetch({
+    "https://example.com/page": () =>
+      new Response(body, { status: 200, headers: { "content-type": "text/plain" } }),
+  });
+  const fetcher = buildFetcher(handler.fetchImpl, { maxBytes: 5_000 });
+
+  const small = await fetcher.getOnce("https://example.com/page", null, 1_000);
+  const whole = await fetcher.getOnce("https://example.com/page");
+
+  assert.equal(small.body.length, 1_000);
+  assert.equal(whole.body.length, 5_000);
+  assert.equal(handler.requests.length, 2);
+});
+
+/** Proves a failed request is not kept, so the next caller of that URL gets a real attempt. */
+test("GetOnce_FailedRequest_IsNotCached", async () => {
+  let attempts = 0;
+  const fetcher = buildFetcher(async () => {
+    attempts += 1;
+    if (attempts === 1) {
+      throw new Error("the connection was refused");
+    }
+    return new Response("ok", { status: 200, headers: { "content-type": "text/plain" } });
+  });
+
+  const first = await fetcher.getOnce("https://example.com/flaky");
+  const second = await fetcher.getOnce("https://example.com/flaky");
+
+  assert.match(first.error, /the connection was refused/);
+  assert.equal(second.statusCode, 200);
+  assert.equal(second.body, "ok");
+  assert.equal(attempts, 2);
+});
+
 /** Proves a byte cap of zero is refused when the fetcher is built, not silently replaced. */
 test("GuardedFetchOptions_ZeroMaxBytes_Throws", () => {
   assert.throws(
