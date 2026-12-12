@@ -769,8 +769,9 @@ equal the .NET enums, and both stacks read the same fixtures in `test/fixtures/`
 the other side's test. Key exports: `A11yRule`, `A11yFinding`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`,
 `ruleRegistry`, `parseHtml`, `HtmlDocument`, `HtmlElement`, `evaluatePage`, `evaluateSite`, `auditPages`, `auditSite`,
 `crawlSite`, `createGuardedFetch`, `importAxe`, `mergeFindings`, `toText`, `toMarkdown`, `toHtml`, `toJson`,
-`parseBaseline`, `baselineFromSite`, `evaluateGate`. The `anointed-a11y-audit` command exits 0 on a pass, 1 on a gate
-failure and 2 on a bad argument.
+`parseBaseline`, `baselineFromSite`, `evaluateGate`, `setLogger`, `resetLogger`, `logWarning`, `logError`. Every caught
+failure writes one log line at Warning or higher, with the id of the call, before it is handled. The
+`anointed-a11y-audit` command exits 0 on a pass, 1 on a gate failure and 2 on a bad argument.
 
 ### @anointedautomation/sso 0.2.7
 

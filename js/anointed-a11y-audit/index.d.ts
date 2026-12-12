@@ -218,6 +218,20 @@ export function allFindings(site: SiteResult): A11yFinding[];
 export function importAxe(json: string, pageUrl: string): A11yFinding[];
 export function mergeFindings(native: A11yFinding[], imported: A11yFinding[]): A11yFinding[];
 
+/** The level of a log line: Warning or Error, never lower. */
+export type A11yLogLevel = "warning" | "error";
+
+/** The sink of the kit's log lines, called before a caught failure is returned, rethrown or handled. */
+export type A11yLogger = (level: A11yLogLevel, id: string, message: string, cause?: unknown) => void;
+
+export const LOG_PREFIX: string;
+/** Routes the log lines of the kit to another sink. */
+export function setLogger(logger: A11yLogger): void;
+/** Puts the default console logger back. */
+export function resetLogger(): void;
+export function logWarning(id: string, message: string, cause?: unknown): void;
+export function logError(id: string, message: string, cause?: unknown): void;
+
 export function toText(site: SiteResult): string;
 export function toMarkdown(site: SiteResult): string;
 export function toHtml(site: SiteResult): string;
@@ -250,7 +264,10 @@ export function createGuardedFetch(options?: {
   timeoutMs?: number;
 }): (url: string) => Promise<FetchResult>;
 
-/** How far a crawl reads. */
+/**
+ * How far a crawl reads. A pageUrls value that is not a list of URLs throws a TypeError, and so does an importedFindings
+ * value that is not a list of findings; a crawl never reads a malformed option as an empty one.
+ */
 export interface CrawlOptions {
   maxPages?: number;
   respectRobots?: boolean;

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Axe;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests
@@ -79,6 +80,34 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void Import_BlankText_Throws()
         {
             Assert.Throws<ArgumentException>(() => AxeReportImporter.Import("   ", "https://example.com/"));
+        }
+
+        /// <summary>Proves invalid JSON reaches the log at Warning before the import rethrows, so no catch hides the failure.</summary>
+        [Fact]
+        public void Import_InvalidJson_LogsAWarningBeforeItThrows()
+        {
+            List<LogMessage> seen = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                lock (seen)
+                {
+                    seen.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                Assert.Throws<ArgumentException>(() => AxeReportImporter.Import("{ not json", "https://example.com/"));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            LogMessage warning = Assert.Single(seen, log => log.messageType == MessageType.Warning
+                && log.Message != null
+                && log.Message.Contains("AxeReportImporter.Import", StringComparison.Ordinal));
+            Assert.NotNull(warning.Message);
         }
     }
 }

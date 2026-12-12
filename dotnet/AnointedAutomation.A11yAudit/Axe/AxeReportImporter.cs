@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.A11yAudit.Axe
 {
@@ -41,6 +42,7 @@ namespace AnointedAutomation.A11yAudit.Axe
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning("AxeReportImporter.Import: the axe report for " + pageUrl + " is not JSON, so the import stops.", exception);
                 throw new ArgumentException("The axe report is not valid JSON: " + exception.Message, nameof(json), exception);
             }
 

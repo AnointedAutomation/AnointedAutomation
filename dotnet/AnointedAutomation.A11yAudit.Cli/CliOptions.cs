@@ -10,7 +10,7 @@ namespace AnointedAutomation.A11yAudit.Cli
     /// <summary>The report format a call asks for.</summary>
     internal enum ReportFormat
     {
-        /// <summary>Plain text for a terminal or an email.</summary>
+        /// <summary>Plain text for a terminal or a plain file.</summary>
         Text = 1,
 
         /// <summary>Markdown for a pull request or a wiki page.</summary>

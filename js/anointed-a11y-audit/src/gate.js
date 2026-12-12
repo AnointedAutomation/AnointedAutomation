@@ -7,6 +7,7 @@
  */
 
 import { allFindings } from "./engine.js";
+import { logWarning } from "./log.js";
 import { A11yStatus } from "./model.js";
 
 /** The only baseline format this version reads. */
@@ -31,6 +32,7 @@ export function parseBaseline(json) {
   try {
     data = JSON.parse(json);
   } catch (error) {
+    logWarning("gate.parseBaseline", "The baseline text is not valid JSON, so the baseline cannot load.", error);
     throw new TypeError(`The baseline is not valid JSON: ${error.message}`);
   }
   if (data === null || typeof data !== "object" || data.version !== BASELINE_VERSION) {

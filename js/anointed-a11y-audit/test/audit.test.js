@@ -14,6 +14,8 @@ import {
   mergeFindings,
   normalizeUrl,
   parseBaseline,
+  resetLogger,
+  setLogger,
   toHtml,
   toJson,
   toMarkdown,
@@ -214,4 +216,32 @@ test("the gate fails on a new problem and passes with the baseline", () => {
 // Proves a baseline of another version is refused, so an old file cannot silently accept nothing.
 test("a baseline of another version is refused", () => {
   assert.throws(() => parseBaseline("{\"version\": 9, \"findings\": []}"), /version/);
+});
+
+// Proves a transport answer without a body fails fast, instead of reading as an empty page that passes every rule.
+test("a malformed transport answer fails fast", async () => {
+  const fetchOne = createGuardedFetch({
+    timeoutMs: 1000,
+    read: async () => ({ statusCode: 200, contentType: "text/html", location: null }),
+  });
+
+  await assert.rejects(() => fetchOne("https://example.com/"), /malformed answer: body is not a Buffer/);
+});
+
+// Proves a page list that is not a list of URLs is refused, instead of reading as no extra pages.
+test("a page list that is not a list of URLs is refused", async () => {
+  await assert.rejects(() => crawlSite("https://example.com/", { pageUrls: "https://example.com/a" }), /list of URLs/);
+});
+
+// Proves a catch writes its log line at Warning with the id of the call before it handles the failure.
+test("a catch logs at Warning with the id of the call", () => {
+  const lines = [];
+  setLogger((level, id) => lines.push([level, id]));
+  try {
+    assert.throws(() => importAxe("not json", "https://example.com/"), /not valid JSON/);
+  } finally {
+    resetLogger();
+  }
+
+  assert.deepEqual(lines, [["warning", "axe.importAxe"]]);
 });

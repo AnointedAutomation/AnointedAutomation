@@ -9,6 +9,7 @@
 import { evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
 import { A11yImpact, A11ySource, A11yStatus } from "./model.js";
 import { parseHtml } from "./html.js";
+import { logError, logWarning } from "./log.js";
 
 /** The default page cap of one crawl. */
 export const DEFAULT_MAX_PAGES = 50;
@@ -101,7 +102,8 @@ export function resolveLink(baseUrl, href) {
   try {
     base = new URL(baseUrl);
     target = new URL(href.trim(), base);
-  } catch {
+  } catch (error) {
+    logWarning("crawl.resolveLink", `The link '${href}' on ${baseUrl} is not a URL, so the crawler skipped it.`, error);
     return null;
   }
   if (target.protocol !== "http:" && target.protocol !== "https:") {
@@ -149,6 +151,36 @@ async function readOverHttp(url, limits) {
 }
 
 /**
+ * Checks the answer of the transport, so a broken transport fails fast instead of reading as a clean page.
+ * @param {object} answer The answer to check.
+ * @param {string} url The URL the transport answered.
+ * @returns {void}
+ * @throws {TypeError} The answer carries no status code, no content type, no body or no location.
+ */
+function validateAnswer(answer, url) {
+  const problems = [];
+  if (answer === null || typeof answer !== "object") {
+    problems.push("it is not an object");
+  } else {
+    if (!Number.isInteger(answer.statusCode)) {
+      problems.push("statusCode is not a whole number");
+    }
+    if (answer.contentType !== null && typeof answer.contentType !== "string") {
+      problems.push("contentType is not a string or null");
+    }
+    if (!Buffer.isBuffer(answer.body)) {
+      problems.push("body is not a Buffer");
+    }
+    if (answer.location !== null && typeof answer.location !== "string") {
+      problems.push("location is not a string or null");
+    }
+  }
+  if (problems.length > 0) {
+    throw new TypeError(`The transport answered '${url}' with a malformed answer: ${problems.join("; ")}.`);
+  }
+}
+
+/**
  * Builds the guarded fetcher: it refuses a loopback or private host, follows one same-host redirect, caps the body and
  * turns a failure into a typed result instead of a throw.
  * @param {{read?: Function, maxBytes?: number, timeoutMs?: number}} [options] The transport and the limits.
@@ -166,7 +198,8 @@ export function createGuardedFetch(options = {}) {
     let start;
     try {
       start = new URL(normalized);
-    } catch {
+    } catch (error) {
+      logError("crawl.createGuardedFetch", `The URL '${url}' is not an absolute URL, so the read cannot start.`, error);
       throw new TypeError(`The URL '${url}' is not an absolute URL.`);
     }
     if (isBlockedAddress(start.hostname)) {
@@ -177,8 +210,10 @@ export function createGuardedFetch(options = {}) {
     try {
       answer = await read(normalized, limits);
     } catch (error) {
+      logWarning("crawl.createGuardedFetch", `The request for ${normalized} failed, so the page is a typed failure.`, error);
       return failed(normalized, `The request failed: ${error.message}`);
     }
+    validateAnswer(answer, normalized);
 
     let finalUrl = normalized;
     if ([301, 302, 303, 307, 308].includes(answer.statusCode)) {
@@ -188,7 +223,8 @@ export function createGuardedFetch(options = {}) {
       let target;
       try {
         target = new URL(answer.location, start);
-      } catch {
+      } catch (error) {
+        logWarning("crawl.createGuardedFetch", `The redirect target '${answer.location}' of ${normalized} is not a URL, so the crawler stopped.`, error);
         return failed(normalized, `The redirect target '${answer.location}' is not a URL.`);
       }
       if (isBlockedAddress(target.hostname)) {
@@ -200,19 +236,21 @@ export function createGuardedFetch(options = {}) {
       try {
         answer = await read(target.href, limits);
       } catch (error) {
+        logWarning("crawl.createGuardedFetch", `The redirect target ${target.href} of ${normalized} failed, so the page is a typed failure.`, error);
         return failed(normalized, `The redirect target failed: ${error.message}`);
       }
+      validateAnswer(answer, target.href);
       finalUrl = normalizeUrl(target.href);
     }
 
-    const body = answer.body ?? Buffer.alloc(0);
+    const body = answer.body;
     const truncated = body.length > limits.maxBytes;
     const bytes = truncated ? body.subarray(0, limits.maxBytes) : body;
     return {
       url: finalUrl,
       finalUrl,
       statusCode: answer.statusCode,
-      contentType: answer.contentType ?? null,
+      contentType: answer.contentType,
       body: bytes.toString("utf8"),
       bytesRead: bytes.length,
       truncated,
@@ -322,7 +360,12 @@ export async function crawlSite(startUrl, options = {}) {
     }
   };
 
-  for (const named of options.pageUrls ?? []) {
+  const pageUrls = options.pageUrls === undefined ? [] : options.pageUrls;
+  if (!Array.isArray(pageUrls) || pageUrls.some((named) => typeof named !== "string" || named.trim() === "")) {
+    throw new TypeError("The pages to audit are a list of URLs, and each one is a non-empty string.");
+  }
+
+  for (const named of pageUrls) {
     const resolved = resolveLink(start, named) ?? (/^https?:\/\//i.test(named) ? normalizeUrl(named) : null);
     if (resolved !== null) {
       enqueue(resolved);
@@ -341,7 +384,8 @@ export async function crawlSite(startUrl, options = {}) {
             continue;
           }
           enqueue(normalizeUrl(loc));
-        } catch {
+        } catch (error) {
+          logWarning("crawl.crawlSite", `The sitemap entry '${loc}' of ${start} is not a usable URL, so the crawl left it out.`, error);
           continue;
         }
       }
@@ -411,7 +455,10 @@ export async function crawlSite(startUrl, options = {}) {
  */
 export async function auditSite(startUrl, options = {}) {
   const crawl = await crawlSite(startUrl, options);
-  const imported = options.importedFindings ?? [];
+  const imported = options.importedFindings === undefined ? [] : options.importedFindings;
+  if (!Array.isArray(imported)) {
+    throw new TypeError("The imported findings are a list of findings.");
+  }
 
   const results = [];
   const parsedForSite = [];

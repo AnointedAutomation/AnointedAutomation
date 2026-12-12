@@ -52,9 +52,14 @@ console.log(toMarkdown(site));
 | `toText`, `toMarkdown`, `toHtml`, `toJson` | The plain-language report in four formats |
 | `parseBaseline`, `baselineFromSite`, `evaluateGate` | The baseline and the CI gate |
 | `ruleRegistry` | The one list of rules, `find(id)` and `allRules()` |
+| `setLogger`, `resetLogger`, `logWarning`, `logError` | The log sink: every caught failure writes one line at Warning or higher, with the id of the call, before it is handled |
 
 The two stacks share the fixtures and the expected finding sequence in `test/fixtures/`, and both test suites read
 them, so a rule that changes on one side fails the other side's test.
+
+A malformed transport answer, a page list that is not a list of URLs and a malformed imported finding fail fast with a
+`TypeError`; the kit never reads them as an empty page or an empty list. `setLogger` routes the log lines of the kit to
+the logger of the app; the default writes them to the console.
 
 ## Limits
 

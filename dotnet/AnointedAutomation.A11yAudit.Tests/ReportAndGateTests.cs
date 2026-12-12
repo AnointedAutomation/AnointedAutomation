@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Report;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests
@@ -140,6 +141,34 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void Baseline_WrongVersion_Throws()
         {
             Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{\"version\": 9, \"findings\": []}"));
+        }
+
+        /// <summary>Proves invalid baseline JSON reaches the log at Warning before the parse rethrows, so no catch hides the failure.</summary>
+        [Fact]
+        public void Baseline_InvalidJson_LogsAWarningBeforeItThrows()
+        {
+            List<LogMessage> seen = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                lock (seen)
+                {
+                    seen.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{ not json"));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            LogMessage warning = Assert.Single(seen, log => log.messageType == MessageType.Warning
+                && log.Message != null
+                && log.Message.Contains("A11yBaseline.Parse", StringComparison.Ordinal));
+            Assert.NotNull(warning.Message);
         }
 
         /// <summary>Builds the fixed run the tests read: one critical image finding and one needs-review target-size finding.</summary>

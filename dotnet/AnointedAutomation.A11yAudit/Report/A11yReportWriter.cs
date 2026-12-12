@@ -18,7 +18,7 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <summary>How many rule groups "what to fix first" lists.</summary>
         private const int TopRuleCount = 5;
 
-        /// <summary>Writes the report as plain text for a terminal or an email.</summary>
+        /// <summary>Writes the report as plain text for a terminal or a plain file.</summary>
         /// <param name="site">The run to report. Not null.</param>
         /// <returns>The report.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>

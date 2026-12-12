@@ -7,16 +7,24 @@
  */
 
 import { A11yFinding, A11yImpact, A11ySource, A11yStatus } from "./model.js";
+import { logWarning } from "./log.js";
 
 const MAX_SUMMARY_LENGTH = 300;
 
 /**
  * Maps an axe impact name to the kit's impact.
- * @param {string|null} impact critical, serious, moderate, minor or null.
+ * @param {string|null|undefined} impact critical, serious, moderate, minor, null or undefined.
  * @returns {number} The impact; an unknown or missing one is serious.
+ * @throws {TypeError} The impact is not a string when it is present.
  */
 function parseImpact(impact) {
-  switch ((impact ?? "").trim().toLowerCase()) {
+  if (impact === null || impact === undefined) {
+    return A11yImpact.Serious;
+  }
+  if (typeof impact !== "string") {
+    throw new TypeError("An axe violation impact is a string when it is present.");
+  }
+  switch (impact.trim().toLowerCase()) {
     case "critical":
       return A11yImpact.Critical;
     case "moderate":
@@ -55,6 +63,7 @@ export function importAxe(json, pageUrl) {
   try {
     report = JSON.parse(json);
   } catch (error) {
+    logWarning("axe.importAxe", `The axe report for ${pageUrl} is not valid JSON, so the import stops.`, error);
     throw new TypeError(`The axe report is not valid JSON: ${error.message}`);
   }
   if (report === null || typeof report !== "object" || !Array.isArray(report.violations)) {

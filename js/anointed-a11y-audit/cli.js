@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { importAxe } from "./src/axe.js";
 import { auditSite } from "./src/crawl.js";
 import { baselineFromSite, evaluateGate, parseBaseline } from "./src/gate.js";
+import { logError } from "./src/log.js";
 import { ruleRegistry } from "./src/registry.js";
 import { toHtml, toJson, toMarkdown, toText } from "./src/report.js";
 
@@ -201,7 +202,7 @@ async function main() {
   try {
     options = parseArguments(process.argv.slice(2));
   } catch (error) {
-    process.stderr.write(`anointed-a11y-audit: ${error.message}\n`);
+    logError("cli.parseArguments", "The arguments are invalid, so the tool stops with exit code 2.", error);
     process.stderr.write("Run 'anointed-a11y-audit --help' for the options.\n");
     return EXIT_INVALID_ARGUMENTS;
   }
@@ -229,7 +230,7 @@ async function main() {
       baseline = parseBaseline(readFileSync(options.baselinePath, "utf8"));
     }
   } catch (error) {
-    process.stderr.write(`anointed-a11y-audit: ${error.message}\n`);
+    logError("cli.main", "The axe report or the baseline could not be read, so the tool stops with exit code 2.", error);
     return EXIT_INVALID_ARGUMENTS;
   }
 
@@ -241,7 +242,7 @@ async function main() {
       importedFindings: imported,
     });
   } catch (error) {
-    process.stderr.write(`anointed-a11y-audit: ${error.message}\n`);
+    logError("cli.main", "The audit of the site failed, so the tool stops with exit code 2.", error);
     return EXIT_INVALID_ARGUMENTS;
   }
 

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Text.Json;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.A11yAudit
 {
@@ -50,6 +51,7 @@ namespace AnointedAutomation.A11yAudit
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning("A11yBaseline.Parse: the baseline text is not JSON, so the baseline cannot load.", exception);
                 throw new ArgumentException("The baseline is not valid JSON: " + exception.Message, nameof(json), exception);
             }
 
