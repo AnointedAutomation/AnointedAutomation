@@ -13,7 +13,7 @@ namespace AnointedAutomation.Cryptography.Tests
     public class BackupContainerTests
     {
         private static readonly byte[] Key = Fill(0x51, 32);
-        private const string Password = "backup-test-password";
+        private const string Password = TestPassphrases.Backup;
 
         private static byte[] Fill(byte value, int length)
         {

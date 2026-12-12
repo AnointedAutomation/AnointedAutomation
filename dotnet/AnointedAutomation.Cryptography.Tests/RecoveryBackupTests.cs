@@ -22,8 +22,8 @@ namespace AnointedAutomation.Cryptography.Tests
             byte[] content = TestVectors.FromHex("00112233445566778899");
 
             // Act
-            byte[] sealedBackup = RecoveryBackup.Seal("correct horse battery staple", content);
-            bool opened = RecoveryBackup.TryOpen("correct horse battery staple", sealedBackup, out byte[] actual);
+            byte[] sealedBackup = RecoveryBackup.Seal(TestPassphrases.Pbkdf2, content);
+            bool opened = RecoveryBackup.TryOpen(TestPassphrases.Pbkdf2, sealedBackup, out byte[] actual);
 
             // Assert
             Assert.Equal(RecoveryBackup.Format, sealedBackup[0]);
