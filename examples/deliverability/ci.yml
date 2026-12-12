@@ -1,0 +1,18 @@
+# Copy this step into your own workflow. It runs the deliverability check on every push and fails the job when the
+# score drops below 80, so a broken DNS record stops the build instead of a mail campaign.
+name: Deliverability
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  deliverability:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check the sending domain
+        run: npx @anointedautomation/anointed-deliverability check example.org --transactional --fail-under 80
