@@ -26,6 +26,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="TenDlc\tendlc-rules.json" LogicalName="AnointedAutomation.Deliverability.tendlc-rules.json" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="AnointedAutomation.Deliverability.Tests" />
   </ItemGroup>
 

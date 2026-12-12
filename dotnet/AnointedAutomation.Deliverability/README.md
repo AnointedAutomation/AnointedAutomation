@@ -11,9 +11,10 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 ## Status
 
 This release adds the SPF check tracked by #838, the DKIM selector check tracked by #839, the DMARC check
-tracked by #840 and the unsubscribe header check tracked by #841 to the skeleton from #836: the typed finding
-and report, the `DnsResult` contract every check reads DNS through, `SpfChecker`, `DkimChecker`,
-`DmarcChecker` and `UnsubscribeHeaderChecker`. The other checks ship in the epic's child issues:
+tracked by #840, the unsubscribe header check tracked by #841 and the 10DLC campaign preflight tracked by #843 to
+the skeleton from #836: the typed finding and report, the `DnsResult` contract every check reads DNS through,
+`SpfChecker`, `DkimChecker`, `DmarcChecker`, `UnsubscribeHeaderChecker` and `TenDlcPreflight`. The other checks
+ship in the epic's child issues:
 
 | Area | Issue |
 |---|---|
@@ -250,6 +251,70 @@ undetermined value and is rejected.
 | `unsub.not-signed` | Error for marketing, Warning for transactional | No signature lists both headers in `h=` (RFC 8058 section 4) |
 | `unsub.signature-not-verified` | Info | A signature covers both headers; it is not verified here (RFC 8058 section 4) |
 
+## 10DLC preflight
+
+`TenDlcPreflight.Check(registration)` validates a US A2P 10DLC campaign registration draft before it is submitted to a
+registry or carrier, and returns a `TenDlcResult` whose `ReadyToSubmit` is true when no finding is an error. Nothing
+is fetched and no registry is called: the preflight is offline, so it runs in CI and in a test without a network.
+`CampaignRegistrationJson.Load(json)` reads the draft with camelCase names and rejects an unknown field, a missing
+required field and a value that names no use case or opt-in method with `JsonException`.
+
+```csharp
+using AnointedAutomation.Deliverability.TenDlc;
+
+CampaignRegistration draft = CampaignRegistrationJson.Load(File.ReadAllText("campaign.json"));
+TenDlcPreflight preflight = TenDlcPreflight.LoadDefault();
+TenDlcResult result = preflight.Check(draft);
+
+Console.WriteLine(result.ReadyToSubmit);          // false
+Console.WriteLine(result.Findings[0].Code);        // campaign.terms-missing
+```
+
+`CampaignRegistration` carries the brand legal name, the EIN (null when the brand has none), the use case, the
+description, 2 to 5 sample messages, the opt-in method and its written evidence, the opt-out and help keywords, the
+help response, the message frequency, the privacy policy URL and text, the terms URL, and the link, phone number,
+age-gated and prohibited-content flags. `CampaignUseCase` uses The Campaign Registry's names and `OptInMethod` is
+`WebForm`, `Keyword`, `PaperForm`, `Verbal`, `Other` or the undetermined `None`; both `None` values are rejected by the
+check as a finding, never thrown.
+
+The rules are a data table, `TenDlc/tendlc-rules.json`, embedded in this package as
+`AnointedAutomation.Deliverability.tendlc-rules.json`, because carrier requirements change and differ. The table holds
+the parameters (minimum description length, sample limits, shortener hosts, marketing keywords, opt-out pattern) and
+one entry per rule with its `severity`, an `enabled` flag, the `source` that explains it and the `lastVerified` date.
+`TenDlcPreflight.Load(stream)` reads a custom table, so a caller can disable a rule without a release; a table with an
+unknown key, a missing or invalid value, a duplicate code or a code this package has no check for throws
+`InvalidDataException`. Findings use the rule's `source` as their `DocUrl`.
+
+| Code | Severity | Rule |
+|---|---|---|
+| `campaign.use-case-missing` | Error | The draft names no use case |
+| `campaign.description-vague` | Error | The description is shorter than the table's minimum, or it never names the brand |
+| `campaign.samples-too-few` | Error | Fewer sample messages than the table's minimum |
+| `campaign.samples-too-many` | Warning | More sample messages than the table's maximum |
+| `campaign.sample-missing-brand` | Error | A sample message never names the brand; the evidence is `sample[<i>]: <text>` |
+| `campaign.sample-missing-opt-out` | Error | No sample message matches the table's opt-out pattern (`Reply STOP to opt out` style) |
+| `campaign.public-shortener` | Error | A sample message links through a host in the table's shortener list |
+| `campaign.sample-use-case-mismatch` | Warning | A non-marketing use case has a sample with a table marketing keyword |
+| `campaign.links-undeclared` | Error | The draft says its messages contain no links and a sample has a URL |
+| `campaign.links-not-in-samples` | Warning | The draft says its messages contain links and no sample has a URL |
+| `campaign.opt-in-unproven` | Error | Opt-in is verbal or other with no evidence, or no method is named |
+| `campaign.opt-out-keywords` | Error | The opt-out keywords do not include STOP |
+| `campaign.help-missing` | Error | The help keywords lack HELP, or the help response is missing or never names the brand |
+| `campaign.frequency-missing` | Error | The draft states no message frequency |
+| `campaign.privacy-missing` | Error | The draft has no privacy policy URL |
+| `campaign.url-not-https` | Error | The privacy, terms or opt-in URL does not use https |
+| `campaign.privacy-no-sms-statement` | Error | Supplied policy text lacks the SMS data-sharing statement (mobile, phone, sms or text is not shared or sold) |
+| `campaign.privacy-text-not-supplied` | Info | The caller supplied no policy text, so that statement was not checked |
+| `campaign.terms-missing` | Warning | The draft has no terms URL |
+| `campaign.charity-needs-ein` | Error | The Charity use case has no EIN |
+| `campaign.prohibited-content` | Error | The draft flags sex, hate, alcohol, firearms or tobacco content |
+| `campaign.age-gated` | Warning | The draft flags age-gated content |
+
+The rules follow The Campaign Registry's campaign registration requirements and the CTIA Messaging Principles. Both
+change, and carriers add their own conditions, so **re-verify each rule against The Campaign Registry and CTIA
+documents and update its `lastVerified` date** before you rely on the table. The table is the contract the npm port
+must match; the shared fixtures live in `dotnet/AnointedAutomation.Deliverability.Tests/TenDlc/Fixtures/`.
+
 ## DNS
 
 Every network read goes through one interface in `AnointedAutomation.Deliverability.Dns`:
@@ -341,8 +406,13 @@ change, and a newer RFC can obsolete an old one.
 - Yahoo Sender Hub, best practices: https://senders.yahooinc.com/best-practices. SPF and DKIM, DMARC at least
   `p=none` for bulk senders, DKIM keys of at least 1024 bits, `List-Unsubscribe` with the RFC 8058 POST method, spam
   rate below 0.3%, unsubscribe honored within 2 days.
-- 10DLC: US A2P SMS campaign registration through The Campaign Registry and the carriers. Rules differ by carrier and
-  change, so the preflight reads a data table (#843) instead of hard-coding them.
+- The Campaign Registry, campaign registration: https://www.campaignregistry.com/. The use case, description, sample
+  messages, opt-in flow, opt-out and help keywords, privacy policy and terms of service a 10DLC campaign declares.
+- CTIA, Messaging Interoperability and the Messaging Principles and Best Practices:
+  https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms. Brand naming in
+  messages, opt-out and help handling, no public URL shorteners, and the consent record.
+- Rules differ by carrier and change, so the 10DLC preflight reads a data table (#843) instead of hard-coding them.
+  Each rule carries its `source` and `lastVerified` date.
 
 ## License
 

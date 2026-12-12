@@ -1,0 +1,34 @@
+{
+  "parameters": {
+    "minDescriptionLength": 40,
+    "minSamples": 2,
+    "maxSamples": 5,
+    "shortenerHosts": ["bit.ly", "tinyurl.com", "goo.gl", "t.co", "ow.ly", "is.gd", "buff.ly", "rebrand.ly", "cutt.ly", "shorturl.at", "tiny.cc", "rb.gy"],
+    "marketingKeywords": ["sale", "% off", "discount", "promo", "coupon", "deal", "limited time"],
+    "optOutPattern": "\\b(reply|text)\\b.{0,20}\\b(stop|end|cancel|unsubscribe|quit)\\b"
+  },
+  "rules": [
+    { "code": "campaign.use-case-missing", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.description-vague", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.samples-too-few", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.samples-too-many", "severity": "warning", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.sample-missing-brand", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.sample-missing-opt-out", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.public-shortener", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.sample-use-case-mismatch", "severity": "warning", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.links-undeclared", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.links-not-in-samples", "severity": "warning", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.opt-in-unproven", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.opt-out-keywords", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.help-missing", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.frequency-missing", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.privacy-missing", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.url-not-https", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.privacy-no-sms-statement", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.privacy-text-not-supplied", "severity": "info", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.terms-missing", "severity": "warning", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.charity-needs-ein", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" },
+    { "code": "campaign.prohibited-content", "severity": "error", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" },
+    { "code": "campaign.age-gated", "severity": "warning", "enabled": true, "source": "https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms", "lastVerified": "2026-12-10" }
+  ]
+}
