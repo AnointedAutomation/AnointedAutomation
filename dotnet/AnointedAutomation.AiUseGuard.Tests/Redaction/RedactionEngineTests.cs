@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using AnointedAutomation.AiUseGuard;
 using AnointedAutomation.AiUseGuard.Detectors;
 using AnointedAutomation.AiUseGuard.Redaction;
+using EngineRedactionPolicy = AnointedAutomation.AiUseGuard.Redaction.RedactionPolicy;
 using Xunit;
 
 namespace AnointedAutomation.AiUseGuard.Tests.Redaction
@@ -40,7 +41,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
             };
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel);
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel);
 
             RedactionResult result = engine.Redact("Pastoral visit: mary@example.org asked for prayer. Next item.", policy);
 
@@ -55,7 +56,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void Redact_SameEmailTwice_SamePlaceholder()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder);
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder);
 
             RedactionResult result = engine.Redact(
                 "Send to a@b.com, then a@b.com, then c@d.com.",
@@ -72,7 +73,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void RedactThenRestore_ReturnsOriginalByteForByte()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder);
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder);
             string text = "Mail a@b.com, call (555) 234-5678, then mail a@b.com again.";
 
             RedactionResult result = engine.Redact(text, policy);
@@ -118,7 +119,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void Redact_LabelStrategy_WritesRedactedCategory()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(
                 new IPiiDetector[] { new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)) },
                 RedactionMaskStyle.CategoryLabel);
 
@@ -133,7 +134,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void Redact_MaskStrategy_KeepsLength()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(
                 new IPiiDetector[] { new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)) },
                 RedactionMaskStyle.FixedMask);
             string text = "Write to mary@example.org today.";
@@ -156,12 +157,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
                 new NameDetector(Array.Empty<string>(), detectCueNames: true, detectCapitalisedSequences: false)
             };
             string text = "Pastor Anna Hale prayed.";
-            RedactionPolicy strict = new RedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel, 0.90);
+            EngineRedactionPolicy strict = new EngineRedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel, 0.90);
 
             RedactionResult keptOut = engine.Redact(text, strict);
             RedactionResult keptIn = engine.Redact(
                 text,
-                new RedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel, 0.80));
+                new EngineRedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel, 0.80));
 
             Assert.Equal(text, keptOut.RedactedText);
             Assert.Empty(keptOut.Matches);
@@ -178,7 +179,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
                 new string[] { "confession" },
                 1,
                 SensitiveContentAction.Block);
-            RedactionPolicy policy = new RedactionPolicy(
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(
                 new IPiiDetector[] { new SensitiveCategoryDetector(pack) },
                 RedactionMaskStyle.Placeholder);
             RedactionEngine engine = new RedactionEngine();
@@ -204,7 +205,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
             };
             Dictionary<RedactionCategory, RedactionMaskStyle> styles = new Dictionary<RedactionCategory, RedactionMaskStyle>();
             styles.Add(RedactionCategory.Email, RedactionMaskStyle.FixedMask);
-            RedactionPolicy policy = new RedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel, 0.0, styles);
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(detectors, RedactionMaskStyle.CategoryLabel, 0.0, styles);
             RedactionEngine engine = new RedactionEngine();
 
             RedactionResult result = engine.Redact("Mail mary@example.org to Anna Hale.", policy);
@@ -237,7 +238,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
             {
                 RedactionResult result = engine.Redact(
                     text,
-                    new RedactionPolicy(BuiltInDetectors.All(), styles[i]));
+                    new EngineRedactionPolicy(BuiltInDetectors.All(), styles[i]));
 
                 Assert.NotEmpty(result.Matches);
                 Assert.DoesNotContain(value, result.RedactedText);
@@ -249,7 +250,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void Redact_NoDetectors_LeavesTextAlone()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(new IPiiDetector[0], RedactionMaskStyle.Placeholder);
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(new IPiiDetector[0], RedactionMaskStyle.Placeholder);
 
             RedactionResult result = engine.Redact("Mail mary@example.org.", policy);
 
@@ -264,7 +265,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void Redact_EmptyText_ReturnsNoMatch()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel);
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel);
 
             RedactionResult result = engine.Redact(string.Empty, policy);
 
@@ -277,7 +278,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void RedactAndRestore_NullInputs_ThrowArgumentNullException()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel);
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel);
             Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.Ordinal);
 
             Assert.Throws<ArgumentNullException>(() => engine.Redact(null!, policy));
@@ -305,29 +306,29 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void Policy_ValidatesItsInputs()
         {
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.None));
+                () => new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.None));
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(null!, RedactionMaskStyle.CategoryLabel));
+                () => new EngineRedactionPolicy(null!, RedactionMaskStyle.CategoryLabel));
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(new IPiiDetector[] { null! }, RedactionMaskStyle.CategoryLabel));
+                () => new EngineRedactionPolicy(new IPiiDetector[] { null! }, RedactionMaskStyle.CategoryLabel));
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, -0.1));
+                () => new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, -0.1));
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 1.1));
+                () => new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 1.1));
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, double.NaN));
+                () => new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, double.NaN));
 
             Dictionary<RedactionCategory, RedactionMaskStyle> noCategory =
                 new Dictionary<RedactionCategory, RedactionMaskStyle>();
             noCategory.Add(RedactionCategory.None, RedactionMaskStyle.FixedMask);
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.0, noCategory));
+                () => new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.0, noCategory));
 
             Dictionary<RedactionCategory, RedactionMaskStyle> noStyle =
                 new Dictionary<RedactionCategory, RedactionMaskStyle>();
             noStyle.Add(RedactionCategory.Email, RedactionMaskStyle.None);
             Assert.Throws<ArgumentException>(
-                () => new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.0, noStyle));
+                () => new EngineRedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.0, noStyle));
         }
 
         /// <summary>Proves a detector that reports a span outside the prompt fails the call, so no wrong mask is written.</summary>
@@ -335,7 +336,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         public void Redact_BrokenDetector_ThrowsInvalidOperationException()
         {
             RedactionEngine engine = new RedactionEngine();
-            RedactionPolicy policy = new RedactionPolicy(
+            EngineRedactionPolicy policy = new EngineRedactionPolicy(
                 new IPiiDetector[] { new BrokenDetector() },
                 RedactionMaskStyle.CategoryLabel);
 

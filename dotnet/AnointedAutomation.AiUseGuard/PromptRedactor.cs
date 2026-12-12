@@ -16,7 +16,7 @@ namespace AnointedAutomation.AiUseGuard
     public sealed class PromptRedactor
     {
         private readonly RedactionEngine _engine;
-        private readonly RedactionPolicy _policy;
+        private readonly Redaction.RedactionPolicy _policy;
 
         /// <summary>Creates a redactor.</summary>
         /// <param name="options">The detectors and the mask style. Not null.</param>
@@ -29,7 +29,7 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             _engine = new RedactionEngine();
-            _policy = new RedactionPolicy(options.Detectors, options.maskStyle);
+            _policy = new Redaction.RedactionPolicy(options.Detectors, options.maskStyle);
         }
 
         /// <summary>Masks every value the detectors find in one prompt.</summary>

@@ -21,6 +21,8 @@ namespace AnointedAutomation.AiUseGuard
     {
         private readonly List<RedactionMatch> _matches;
         private readonly Dictionary<string, string> _placeholders;
+        private readonly List<Detection> _detections;
+        private readonly string? _blockedCategoryName;
 
         /// <summary>Creates a result for a prompt that was masked.</summary>
         /// <param name="redactedText">The prompt with its values masked. Not null; may be empty.</param>
@@ -65,6 +67,19 @@ namespace AnointedAutomation.AiUseGuard
             IReadOnlyDictionary<string, string> placeholders,
             bool blocked,
             RedactionCategory? blockedCategory)
+            : this(redactedText, matches, placeholders, blocked, blockedCategory, null, null)
+        {
+        }
+
+        /// <summary>Creates a result and stores the detections and the blocked category name of the issue's model.</summary>
+        private RedactionResult(
+            string redactedText,
+            IReadOnlyList<RedactionMatch> matches,
+            IReadOnlyDictionary<string, string> placeholders,
+            bool blocked,
+            RedactionCategory? blockedCategory,
+            IReadOnlyList<Detection>? detections,
+            string? blockedCategoryName)
         {
             if (redactedText == null)
             {
@@ -84,6 +99,77 @@ namespace AnointedAutomation.AiUseGuard
             _placeholders = new Dictionary<string, string>(placeholders, StringComparer.Ordinal);
             this.blocked = blocked;
             this.blockedCategory = blockedCategory;
+            _detections = detections == null ? new List<Detection>() : new List<Detection>(detections);
+            _blockedCategoryName = blockedCategoryName;
+        }
+
+        /// <summary>
+        /// The result of a prompt that was masked, stated with the detections and the token map of the issue's model.
+        /// The detections are separate from <see cref="Matches"/>: they carry a category name and a strictness, so a
+        /// later engine and its tests can read one shape.
+        /// </summary>
+        /// <param name="maskedText">The text with its values masked. Not null.</param>
+        /// <param name="detections">The detections that were masked. Not null; may be empty.</param>
+        /// <param name="tokenMap">The placeholder-to-original map; empty unless the placeholder kind is used. Holds raw values; never log it.</param>
+        /// <returns>The masked result.</returns>
+        /// <exception cref="ArgumentException">The masked text, the detections or the map is null, or a detection is null.</exception>
+        public static RedactionResult Masked(
+            string maskedText,
+            IReadOnlyList<Detection> detections,
+            IReadOnlyDictionary<string, string> tokenMap)
+        {
+            if (maskedText == null)
+            {
+                throw new ArgumentException("A masked result needs its masked text.", nameof(maskedText));
+            }
+            if (detections == null)
+            {
+                throw new ArgumentException("A masked result needs its detections; use an empty one for none.", nameof(detections));
+            }
+            if (tokenMap == null)
+            {
+                throw new ArgumentException("A masked result needs its token map; use an empty one for none.", nameof(tokenMap));
+            }
+
+            List<Detection> detectionCopy = CopyDetections(detections);
+            return new RedactionResult(
+                maskedText,
+                Array.Empty<RedactionMatch>(),
+                tokenMap,
+                false,
+                null,
+                detectionCopy,
+                null);
+        }
+
+        /// <summary>
+        /// The result of a prompt a detector refused, stated with the category name of the issue's model. The masked
+        /// text is null, the token map is empty and <see cref="BlockedCategory"/> names the category.
+        /// </summary>
+        /// <param name="category">The category that refused the prompt, for example <c>pastoral-care</c>. Not blank.</param>
+        /// <param name="detections">The detections that refused the prompt. Not null; may be empty.</param>
+        /// <returns>The blocked result.</returns>
+        /// <exception cref="ArgumentException">The category is blank, the detections are null, or a detection is null.</exception>
+        public static RedactionResult Blocked(string category, IReadOnlyList<Detection> detections)
+        {
+            if (string.IsNullOrWhiteSpace(category))
+            {
+                throw new ArgumentException("A blocked result names the category that refused the prompt.", nameof(category));
+            }
+            if (detections == null)
+            {
+                throw new ArgumentException("A blocked result needs its detections; use an empty one for none.", nameof(detections));
+            }
+
+            List<Detection> detectionCopy = CopyDetections(detections);
+            return new RedactionResult(
+                string.Empty,
+                Array.Empty<RedactionMatch>(),
+                new Dictionary<string, string>(StringComparer.Ordinal),
+                true,
+                null,
+                detectionCopy,
+                category);
         }
 
         /// <summary>
@@ -118,6 +204,59 @@ namespace AnointedAutomation.AiUseGuard
         /// <summary>The prompt with its values masked.</summary>
         public string RedactedText { get; }
 
+        /// <summary>
+        /// The masked text of the issue's model. Null when <see cref="IsBlocked"/> is true, because a blocked call
+        /// has no text to send.
+        /// </summary>
+        public string? MaskedText
+        {
+            get
+            {
+                if (blocked)
+                {
+                    return null;
+                }
+
+                return RedactedText;
+            }
+        }
+
+        /// <summary>
+        /// The detections of the issue's model, empty for a result built by the constructors of the engine. It never
+        /// holds the value itself.
+        /// </summary>
+        public IReadOnlyList<Detection> Detections
+        {
+            get { return _detections.AsReadOnly(); }
+        }
+
+        /// <summary>The placeholder-to-original map; the same map as <see cref="Placeholders"/>. Holds raw values.</summary>
+        public IReadOnlyDictionary<string, string> TokenMap { get { return _placeholders; } }
+
+        /// <summary>True when a detector refused the prompt.</summary>
+        public bool IsBlocked { get { return blocked; } }
+
+        /// <summary>
+        /// The category that refused the prompt, from <c>Blocked</c> or a blocked result of the engine; null
+        /// when the result was not blocked.
+        /// </summary>
+        public string? BlockedCategory
+        {
+            get
+            {
+                if (_blockedCategoryName != null)
+                {
+                    return _blockedCategoryName;
+                }
+                if (blockedCategory.HasValue)
+                {
+                    return blockedCategory.Value.ToString();
+                }
+
+                return null;
+            }
+        }
+
         /// <summary>The matches that were masked, in document order.</summary>
         public IReadOnlyList<RedactionMatch> Matches { get { return _matches.AsReadOnly(); } }
 
@@ -128,7 +267,7 @@ namespace AnointedAutomation.AiUseGuard
         public bool blocked { get; }
 
         /// <summary>
-        /// The category that refused the prompt, from <see cref="Blocked"/>; null when the result was not blocked, and
+        /// The category that refused the prompt, from <c>Blocked</c>; null when the result was not blocked, and
         /// when a caller built a blocked result without naming its category.
         /// </summary>
         public RedactionCategory? blockedCategory { get; }
@@ -162,30 +301,59 @@ namespace AnointedAutomation.AiUseGuard
         {
             using (MemoryStream stream = new MemoryStream())
             {
-                using (Utf8JsonWriter json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = false }))
+                using (Utf8JsonWriter json = new Utf8JsonWriter(stream, AiUseGuardJson.WriterOptions))
                 {
                     json.WriteStartObject();
-                    json.WriteString("redactedText", RedactedText);
-                    json.WriteBoolean("blocked", blocked);
-                    json.WriteStartArray("matches");
-                    for (int i = 0; i < _matches.Count; i++)
+                    if (blocked)
                     {
-                        RedactionMatch match = _matches[i];
-                        json.WriteStartObject();
-                        json.WriteString("detectorId", match.DetectorId);
-                        json.WriteString("category", match.category.ToString());
-                        json.WriteNumber("start", match.start);
-                        json.WriteNumber("length", match.length);
-                        json.WriteEndObject();
+                        json.WriteNull("maskedText");
                     }
-                    json.WriteEndArray();
-
-                    List<string> tokens = new List<string>(_placeholders.Keys);
-                    tokens.Sort(StringComparer.Ordinal);
-                    json.WriteStartArray("placeholderTokens");
-                    for (int i = 0; i < tokens.Count; i++)
+                    else
                     {
-                        json.WriteStringValue(tokens[i]);
+                        json.WriteString("maskedText", RedactedText);
+                    }
+
+                    json.WriteBoolean("isBlocked", blocked);
+                    string? categoryName = BlockedCategory;
+                    if (categoryName == null)
+                    {
+                        json.WriteNull("blockedCategory");
+                    }
+                    else
+                    {
+                        json.WriteString("blockedCategory", categoryName);
+                    }
+
+                    json.WriteStartArray("detections");
+                    if (_detections.Count > 0)
+                    {
+                        for (int i = 0; i < _detections.Count; i++)
+                        {
+                            Detection detection = _detections[i];
+                            json.WriteStartObject();
+                            json.WriteString("category", detection.Category);
+                            json.WriteString("detectorId", detection.DetectorId);
+                            json.WriteNumber("start", detection.Start);
+                            json.WriteNumber("length", detection.Length);
+                            json.WriteNumber("confidence", detection.Confidence);
+                            json.WriteNumber("strictness", detection.Strictness);
+                            json.WriteEndObject();
+                        }
+                    }
+                    else
+                    {
+                        for (int i = 0; i < _matches.Count; i++)
+                        {
+                            RedactionMatch match = _matches[i];
+                            json.WriteStartObject();
+                            json.WriteString("category", match.category.ToString());
+                            json.WriteString("detectorId", match.DetectorId);
+                            json.WriteNumber("start", match.start);
+                            json.WriteNumber("length", match.length);
+                            json.WriteNumber("confidence", match.confidence);
+                            json.WriteNumber("strictness", 0);
+                            json.WriteEndObject();
+                        }
                     }
                     json.WriteEndArray();
                     json.WriteEndObject();
@@ -193,6 +361,27 @@ namespace AnointedAutomation.AiUseGuard
 
                 return Encoding.UTF8.GetString(stream.ToArray());
             }
+        }
+
+        /// <summary>Copies the detections and rejects a null entry, so a result never holds a hole.</summary>
+        /// <param name="detections">The detections to copy. Not null.</param>
+        /// <returns>The copy.</returns>
+        /// <exception cref="ArgumentException">A detection is null.</exception>
+        private static List<Detection> CopyDetections(IReadOnlyList<Detection> detections)
+        {
+            List<Detection> copy = new List<Detection>(detections.Count);
+            for (int i = 0; i < detections.Count; i++)
+            {
+                Detection? detection = detections[i];
+                if (detection == null)
+                {
+                    throw new ArgumentException("A detection entry is null.", nameof(detections));
+                }
+
+                copy.Add(detection);
+            }
+
+            return copy;
         }
     }
 }

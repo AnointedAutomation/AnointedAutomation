@@ -263,6 +263,10 @@
         "AnointedAutomation.AiUseGuard.Redaction"
       ],
       "keyTypes": [
+        "MaskingKind",
+        "IMaskingStrategy",
+        "IDetector",
+        "Detection",
         "RedactionEngine",
         "RedactionPolicy",
         "PromptRedactor",

@@ -232,10 +232,11 @@ namespace AnointedAutomation.AiUseGuard.Tests
             string json = first.ToJson();
 
             Assert.Equal(json, second.ToJson());
-            Assert.Contains("\"redactedText\":\"Mail [EMAIL_1] or call [PHONE_1].\"", json);
-            Assert.Contains("\"blocked\":false", json);
+            Assert.Contains("\"maskedText\":\"Mail [EMAIL_1] or call [PHONE_1].\"", json);
+            Assert.Contains("\"isBlocked\":false", json);
             Assert.Contains("\"detectorId\":\"pii.email\"", json);
-            Assert.Contains("\"placeholderTokens\":[\"[EMAIL_1]\",\"[PHONE_1]\"]", json);
+            Assert.Contains("\"confidence\":", json);
+            Assert.Contains("\"strictness\":0", json);
             Assert.DoesNotContain("mary@example.org", json);
             Assert.DoesNotContain("555-234-5678", json);
         }

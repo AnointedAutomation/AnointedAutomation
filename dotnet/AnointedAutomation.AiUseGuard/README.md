@@ -41,6 +41,20 @@ await auditor.RecordAsync(result, prompt, correlationId: "request-42", Cancellat
 // the log: one detection entry per masked value, then one summary entry
 ```
 
+## The model and the interfaces
+
+These types are the surface every later feature plugs into: `Detection` (category, detector id, start, length,
+confidence and strictness), `RedactionResult` (`MaskedText`, `Detections`, `TokenMap`, `IsBlocked` and
+`BlockedCategory`, with `Masked(...)`, `Blocked(...)` and `ToJson()`), `RedactionPolicy` (`Detectors`,
+`MinConfidence`, `DefaultStrategy`, `CategoryStrategies` and `StrategyFor(category)`), the `IDetector`,
+`IMaskingStrategy` and `IRedactionAuditSink` interfaces, and `InMemoryAuditSink`. The root `RedactionPolicy`
+validates its rules when it is built: no detector, two detectors of the same id, a minimum confidence outside 0 to 1,
+an `Unknown` masking kind, or a strategy for a category no detector reports all throw `ArgumentException`.
+
+The engine's policy is `AnointedAutomation.AiUseGuard.Redaction.RedactionPolicy` (it takes the
+`RedactionMaskStyle` values). A file that imports both the package and its `Redaction` namespace must write
+`Redaction.RedactionPolicy` for the engine policy.
+
 ## Mask styles
 
 `RedactionEngine` masks a prompt with the style its policy picks, and one category can have a style of its own:
@@ -51,7 +65,8 @@ using AnointedAutomation.AiUseGuard.Redaction;
 RedactionEngine engine = new RedactionEngine();
 Dictionary<RedactionCategory, RedactionMaskStyle> styles = new Dictionary<RedactionCategory, RedactionMaskStyle>();
 styles.Add(RedactionCategory.SocialSecurityNumber, RedactionMaskStyle.FixedMask);
-RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.75, styles);
+Redaction.RedactionPolicy policy = new Redaction.RedactionPolicy(
+    BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.75, styles);
 
 RedactionResult result = engine.Redact(prompt, policy);
 ```
@@ -226,9 +241,9 @@ the document is a starting template and not legal advice.
 
 Same prompt and options give the same result: no `DateTime.Now`, no random value and no identifier generated inside the
 guard, which holds no clock and no key. The auditor reads the clock once per call and writes fixed keys in a fixed order,
-so the same result, key, correlation id and clock give byte-identical JSON Lines. `result.ToJson()` writes the redacted
-text, the blocked flag, the spans and the placeholder tokens with fixed keys and order, so two runs give the same bytes;
-it holds no raw value.
+so the same result, key, correlation id and clock give byte-identical JSON Lines. `result.ToJson()` writes
+`maskedText`, `isBlocked`, `blockedCategory` and `detections` (category, detector id, start, length, confidence and
+strictness) with fixed keys and order, so two runs give the same bytes; it holds no raw value and no token map.
 
 ## License
 
