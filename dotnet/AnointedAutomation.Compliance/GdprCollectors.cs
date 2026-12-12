@@ -786,12 +786,24 @@ namespace AnointedAutomation.Compliance
                     return index + 1;
                 }
 
-                if (current == '{' && index + 1 < line.Length && line[index + 1] != '{')
+                if (current == '{')
                 {
+                    if (index + 1 < line.Length && line[index + 1] == '{')
+                    {
+                        index += 2;
+                        continue;
+                    }
+
                     int close = line.IndexOf('}', index);
                     int end = close < 0 ? line.Length : close;
                     values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
                     index = close < 0 ? line.Length : close + 1;
+                    continue;
+                }
+
+                if (current == '}' && index + 1 < line.Length && line[index + 1] == '}')
+                {
+                    index += 2;
                     continue;
                 }
 

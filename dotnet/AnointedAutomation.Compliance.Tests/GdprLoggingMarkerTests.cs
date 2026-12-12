@@ -164,6 +164,27 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// An escaped brace pair is literal text, not a hole, so a message that shows "{{Email}}" to the reader passes.
+        /// This proves the control skips both braces of an escaped pair instead of reading the second one as the start of
+        /// a hole, which would report escaped prose as personal data.
+        /// </summary>
+        [Fact]
+        public void LogPii_ProseWordEmail_InEscapedBraces_IsNotPii()
+        {
+            ControlResult control = LogPiiControlFor(
+                "public class Mail\n"
+                + "{\n"
+                + "    public void Send(AuditLog logger, int count)\n"
+                + "    {\n"
+                + "        logger.LogInformation(\"set the {{Email}} field in {Count} case(s)\", count);\n"
+                + "    }\n"
+                + "}\n");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
         /// A hole that carries a hashed email is not raw personal data, so the control passes. This proves the narrower
         /// value match still honours the pseudonymisation rule for an interpolation hole.
         /// </summary>
