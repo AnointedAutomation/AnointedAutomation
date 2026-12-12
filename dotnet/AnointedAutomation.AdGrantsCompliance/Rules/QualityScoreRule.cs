@@ -24,7 +24,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "Keywords with a Quality Score of 1 or 2 are not permitted",
                 AdGrantSeverity.Error,
                 PolicySources.ComplianceGuide,
-                FindingConfidence.Unconfirmed)
+                FindingConfidence.Unconfirmed,
+                "The guide says a keyword with a Quality Score of 1 or 2 is not permitted.",
+                "A low Quality Score means the ad and the landing page do not answer the search, and the grant buys fewer clicks.")
         {
             if (qualityScoreThreshold < 1 || qualityScoreThreshold > 10)
             {

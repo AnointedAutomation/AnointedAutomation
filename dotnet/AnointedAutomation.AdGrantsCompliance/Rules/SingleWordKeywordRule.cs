@@ -39,7 +39,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "Single-word keywords are not permitted except the documented exceptions",
                 AdGrantSeverity.Error,
                 PolicySources.SingleWordKeywords,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "Keywords need more than one word, except the words the single keyword policy names.",
+                "A one-word keyword is too broad to show the right message, so the grant pays for searches the organization cannot serve.")
         {
             if (brandTerms == null)
             {

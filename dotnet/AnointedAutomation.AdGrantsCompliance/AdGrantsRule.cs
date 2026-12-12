@@ -18,6 +18,8 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="severity">How much a finding of this rule matters. <see cref="AdGrantSeverity.None"/> is rejected.</param>
         /// <param name="source">The policy page the rule cites. Not null.</param>
         /// <param name="confidence">How well the page confirms the rule. <see cref="FindingConfidence.Unknown"/> is rejected.</param>
+        /// <param name="policySummary">What the policy says, in one sentence for a report. Not null or blank.</param>
+        /// <param name="whyItMatters">Why the rule matters to the account, in one sentence for a report. Not null or blank.</param>
         /// <exception cref="ArgumentException">A string is null or blank, or an enum is its undetermined value.</exception>
         /// <exception cref="ArgumentNullException">The source is null.</exception>
         protected AdGrantsRule(
@@ -25,7 +27,9 @@ namespace AnointedAutomation.AdGrantsCompliance
             string title,
             AdGrantSeverity severity,
             PolicySource source,
-            FindingConfidence confidence)
+            FindingConfidence confidence,
+            string policySummary,
+            string whyItMatters)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -47,12 +51,22 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("A rule needs a confidence.", nameof(confidence));
             }
+            if (string.IsNullOrWhiteSpace(policySummary))
+            {
+                throw new ArgumentException("A rule needs what its policy says.", nameof(policySummary));
+            }
+            if (string.IsNullOrWhiteSpace(whyItMatters))
+            {
+                throw new ArgumentException("A rule needs why it matters.", nameof(whyItMatters));
+            }
 
             this.Id = id;
             this.Title = title;
             this.severity = severity;
             this.Source = source;
             this.confidence = confidence;
+            this.PolicySummary = policySummary;
+            this.WhyItMatters = whyItMatters;
         }
 
         /// <summary>Stable kebab-case id, for example <c>account-ctr</c>.</summary>
@@ -69,6 +83,12 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>How well the policy page confirms the rule.</summary>
         public FindingConfidence confidence { get; }
+
+        /// <summary>What the policy says, in one sentence, for the Markdown report.</summary>
+        public string PolicySummary { get; }
+
+        /// <summary>Why the rule matters to the account, in one sentence, for the Markdown report.</summary>
+        public string WhyItMatters { get; }
 
         /// <summary>Runs the rule over a snapshot.</summary>
         /// <param name="snapshot">The exported account. Not null.</param>

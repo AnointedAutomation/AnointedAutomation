@@ -1,0 +1,103 @@
+# Google Ad Grants compliance report
+
+Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
+
+## The account click-through rate is at least 5 percent each month (account-ctr)
+
+**Status:** Pass
+
+**What the policy says:** The account keeps a click-through rate of at least 5 percent each month.
+
+**Why it matters:** A second month below the line can deactivate the account, so the rate is the first number the program checks.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## Conversion tracking is set up and records at least one conversion each month (conversion-tracking)
+
+**Status:** Pass
+
+**What the policy says:** Conversion tracking is on, counts the Other category, and records at least 1 conversion each month.
+
+**Why it matters:** The program asks for measurable results, and a month with no conversion is the first sign the account is not working.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+
+## Campaigns use proper location settings and specific geo-targeting (geo-targeting)
+
+**Status:** Pass
+
+**What the policy says:** Each campaign uses the presence setting and targets the cities or the region the organization serves.
+
+**Why it matters:** A presence or interest setting and a country-wide target spend the grant on people outside the community.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## Keywords with a Quality Score of 1 or 2 are not permitted (quality-score)
+
+**Status:** Pass
+
+**What the policy says:** The guide says a keyword with a Quality Score of 1 or 2 is not permitted.
+
+**Why it matters:** A low Quality Score means the ad and the landing page do not answer the search, and the grant buys fewer clicks.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+
+**Note:** the current policy text does not fully confirm this rule; treat it as a risk.
+
+## Single-word keywords are not permitted except the documented exceptions (single-word-keyword)
+
+**Status:** Pass
+
+**What the policy says:** Keywords need more than one word, except the words the single keyword policy names.
+
+**Why it matters:** A one-word keyword is too broad to show the right message, so the grant pays for searches the organization cannot serve.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/7587473 (verified 2026-12-09)
+
+## The account holds at least two sitelink assets (sitelinks)
+
+**Status:** Pass
+
+**What the policy says:** The account holds at least 2 sitelink assets.
+
+**Why it matters:** Sitelinks take a person to the page they want and make the ad larger, which raises the click-through rate.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## At least 2 ad groups per campaign (structure.ad-groups-per-campaign)
+
+**Status:** Error
+
+**What the policy says:** The compliance guide asks for at least 2 ad groups per campaign.
+
+**Why it matters:** Ad groups keep the keywords and the ads tightly themed, and one group cannot test or divide the message.
+
+- Campaign 'Community Outreach' has 1 enabled ad group(s); the policy requires at least 2. Add a second ad group with its own tightly themed keywords and ads, or merge this campaign into another.
+
+**Source:** https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+
+## At least 2 ads per ad group (structure.ads-per-ad-group)
+
+**Status:** Warning
+
+**What the policy says:** Older program guidance asked for at least 2 ads per ad group; the guide text verified 2026-12-09 does not list this minimum.
+
+**Why it matters:** A second ad lets Google show the message that works better, and a group with one ad has nothing to compare.
+
+- Ad group 'Community Outreach / Mentoring' has 1 enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified 2026-12-09 does not list it, so treat this as a risk, not a confirmed violation. Add a second ad, or a responsive search ad.
+
+**Source:** https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+
+**Note:** the current policy text does not fully confirm this rule; treat it as a risk.

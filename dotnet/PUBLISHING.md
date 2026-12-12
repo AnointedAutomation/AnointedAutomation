@@ -9,7 +9,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.SEO.Cli](https://www.nuget.org/packages/AnointedAutomation.SEO.Cli/) (`anointed-seo` dotnet tool; publish after SEO)
 - [AnointedAutomation.GrantKit](https://www.nuget.org/packages/AnointedAutomation.GrantKit/)
 - [AnointedAutomation.AdGrantsCompliance](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance/)
-- [AnointedAutomation.AdGrantsCompliance.Cli](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli/) (`anointed-adgrants` dotnet tool; publish after AdGrantsCompliance)
+- [AnointedAutomation.AdGrantsCompliance.Cli](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli/) (`adgrants-lint` dotnet tool; publish after AdGrantsCompliance)
 - [AnointedAutomation.A11yAudit](https://www.nuget.org/packages/AnointedAutomation.A11yAudit/)
 - [AnointedAutomation.A11yAudit.Cli](https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli/) (`anointed-a11y-audit` dotnet tool; publish after A11yAudit)
 - [AnointedAutomation.DonationReceipts](https://www.nuget.org/packages/AnointedAutomation.DonationReceipts/)

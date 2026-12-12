@@ -19,7 +19,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "Campaigns use proper location settings and specific geo-targeting",
                 AdGrantSeverity.Error,
                 PolicySources.AccountManagement,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "Each campaign uses the presence setting and targets the cities or the region the organization serves.",
+                "A presence or interest setting and a country-wide target spend the grant on people outside the community.")
         {
         }
 
