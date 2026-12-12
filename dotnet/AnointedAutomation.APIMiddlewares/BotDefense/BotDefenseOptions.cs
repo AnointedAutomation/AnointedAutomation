@@ -364,7 +364,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                         foreach (string origin in crawler.SignatureAgentOrigins)
                         {
                             if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed)
-                                || parsed.Scheme != Uri.UriSchemeHttps
+                                || !string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal)
                                 || parsed.UserInfo.Length != 0
                                 || (parsed.AbsolutePath.Length > 1 && !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
                                 || parsed.Query.Length != 0

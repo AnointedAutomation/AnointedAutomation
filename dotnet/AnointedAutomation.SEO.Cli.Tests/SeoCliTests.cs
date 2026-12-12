@@ -9,7 +9,6 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.SEO.Cli.Tests
@@ -305,14 +304,8 @@ namespace AnointedAutomation.SEO.Cli.Tests
             }
             finally
             {
-                try
-                {
-                    Directory.Delete(root, true);
-                }
-                catch (IOException ex)
-                {
-                    LogMessage.Warning("SEO CLI test cleanup could not delete the temp folder " + root + ".", ex);
-                }
+                // No catch on purpose (AA0006): a cleanup failure in a test is a real failure, not something to hide.
+                Directory.Delete(root, true);
             }
         }
 
