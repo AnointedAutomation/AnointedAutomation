@@ -523,6 +523,21 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A class named <c>DataExporter</c> only starts with the export word, so it is not a portability handler: the name
+        /// ends on a lower-case word, which an order CSV exporter does, and Article 20 still fails.
+        /// </summary>
+        [Fact]
+        public void DsrPortability_DataExporterClass_DoesNotPass()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Services/DataExporter.cs", "public class DataExporter\n{\n    public string Write()\n    {\n        return string.Empty;\n    }\n}\n");
+
+            ControlResult portability = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DSR-PORTABILITY");
+
+            Assert.Equal(ControlStatus.Fail, portability.status);
+        }
+
+        /// <summary>
         /// A write to <c>profile</c> in a controller for another resource, <c>DreamsController</c>, is not rectification of
         /// the data subject's record, so the right still fails. On the API this route made the control pass while the user
         /// endpoint sat elsewhere, which pointed the reader at the wrong file.

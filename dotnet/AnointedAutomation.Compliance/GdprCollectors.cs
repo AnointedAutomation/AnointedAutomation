@@ -545,7 +545,7 @@ namespace AnointedAutomation.Compliance
         /// the export word or continue with a PascalCase word, so an unrelated <c>DataExporter</c> class does not count.
         /// </summary>
         private static readonly Regex ExportHandlerClassPattern = new Regex(
-            @"\bclass\s+\w*(?:GdprExport|DataExport)(?:[A-Z]\w*)?",
+            @"\bclass\s+\w*(?:GdprExport|DataExport)(?:[A-Z]\w*)?\b",
             RegexOptions.CultureInvariant);
 
         /// <summary>
