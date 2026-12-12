@@ -517,6 +517,82 @@
       "notes": "Install with dotnet tool install --global AnointedAutomation.SEO.Cli. A directory argument is scanned offline; a URL is audited over HTTP. Exit codes: 0 passed, 1 failed, 2 invalid arguments. Flags: --json, --fail-under, --timeout, --max-urls, --concurrency, --pages, --page-url, --url-file, --max-pages, --no-links, --no-markdown, --allow-private-hosts, --quiet; --timeout, --max-urls, --concurrency, --pages, --page-url, --url-file, --max-pages, --no-links, --no-markdown and --allow-private-hosts apply only to URL audits. --pages audits the sitemap's pages; repeated --page-url or --url-file audits an explicit list; --fail-under also applies to summary.pageScoreMin. The npm package ships the same command for npx."
     },
     {
+      "id": "AnointedAutomation.AdGrantsCompliance",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Offline Google Ad Grants policy compliance linter: reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the 5 percent account CTR, the Quality Score and single-word keyword rules, geo-targeting, at least 2 ad groups per campaign and 2 ads per ad group, sitelink assets and conversion tracking, each finding citing its policy page and verified date. No Google Ads API, OAuth or network.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AdGrantsCompliance",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.AdGrantsCompliance",
+        "AnointedAutomation.AdGrantsCompliance.Rules"
+      ],
+      "keyTypes": [
+        "AccountSnapshot",
+        "AccountSnapshotBuilder",
+        "CampaignData",
+        "AdGroupData",
+        "AdData",
+        "KeywordData",
+        "GeoTarget",
+        "GeoSpecificity",
+        "GeoSetting",
+        "AdType",
+        "AdStatus",
+        "MonthlyPerformance",
+        "ConversionTracking",
+        "ConversionCategory",
+        "AdGrantsFinding",
+        "AdGrantSeverity",
+        "FindingConfidence",
+        "PolicySource",
+        "PolicySources",
+        "AdGrantsRule",
+        "AdGrantsFormatException",
+        "ComplianceOptions",
+        "ComplianceLinter",
+        "ComplianceReport",
+        "ComplianceReportWriter",
+        "AccountCtrRule",
+        "QualityScoreRule",
+        "SingleWordKeywordRule",
+        "GeoTargetingRule",
+        "AdGroupsPerCampaignRule",
+        "AdsPerAdGroupRule",
+        "SitelinkRule",
+        "ConversionTrackingRule"
+      ],
+      "notes": "The eight rules run in a fixed order: account-ctr (5 percent each month, a warning for one month and an error for two in a row), quality-score, single-word-keyword, geo-targeting (the presence setting and a city or region target), ad-groups-per-campaign (at least 2), ads-per-ad-group (at least 2 enabled), sitelinks (at least 2 assets) and conversion-tracking (tracking on, the Other category, at least 1 conversion a month). The documented single-word exceptions are charity, charities, donate, donation, ngo, ngos, nonprofit, nonprofits, volunteer and volunteering, plus ComplianceOptions.BrandTerms and ComplianceOptions.ApprovedMedicalTerms. Every AdGrantsFinding carries SourceUrl and verifiedOn (2026-12-09 for this release); the quality score rule and the ads per ad group rule are FindingConfidence.Unconfirmed, are warnings, and are tuned or switched off through ComplianceOptions (qualityScoreThreshold 2, requireTwoAdsPerAdGroup, exemptResponsiveSearchAdGroups). AccountSnapshotBuilder reads seven CSV exports (campaigns, ad-groups, ads, keywords, locations, sitelinks and performance), one record per line with columns found by name, and refuses a missing column, a blank value, an unknown value, a duplicate id or month, an unknown campaign or ad group and a campaign with no location row with an AdGrantsFormatException naming the export and the 1-based line. ComplianceReportWriter.ToText and ToJson write LF line endings with one trailing newline and mark an unconfirmed rule as [unconfirmed wording]. Policy pages: https://support.google.com/nonprofits/answer/9314402, https://support.google.com/nonprofits/answer/117827 and https://support.google.com/nonprofits/answer/7587473, all verified on 2026-12-09."
+    },
+    {
+      "id": "AnointedAutomation.AdGrantsCompliance.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "The anointed-adgrants dotnet tool: reads campaigns.csv, ad-groups.csv, ads.csv, keywords.csv, locations.csv, sitelinks.csv and performance.csv from one folder, runs the Google Ad Grants policy rules offline and writes a text or JSON compliance report.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AdGrantsCompliance.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance.Cli/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.AdGrantsCompliance",
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.AdGrantsCompliance.Cli"
+      ],
+      "keyTypes": [
+        "anointed-adgrants"
+      ],
+      "notes": "Install with dotnet tool install --global AnointedAutomation.AdGrantsCompliance.Cli. Flags: --dir (the folder with the seven exports, required), --json, --fail-on (error, the default, warning or none) and --help. Exit codes: 0 the gate passed, 1 the gate failed, 2 invalid arguments or an unreadable export."
+    },
+    {
       "id": "AnointedAutomation.A11yAudit",
       "version": "1.2.0",
       "targetFramework": "net10.0",
