@@ -26,16 +26,17 @@ namespace AnointedAutomation.Compliance
             string[] segments = path.Split('/');
             for (int i = 0; i < segments.Length - 1; i++)
             {
-                string name = segments[i].ToLowerInvariant();
+                string name = segments[i];
                 foreach (string test in TestDirectoryNames)
                 {
-                    if (name == test)
+                    if (string.Equals(name, test, StringComparison.OrdinalIgnoreCase))
                     {
                         return true;
                     }
                 }
 
-                if (name.EndsWith(".tests", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal))
+                if (name.EndsWith(".tests", StringComparison.OrdinalIgnoreCase)
+                    || name.EndsWith(".test", StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }

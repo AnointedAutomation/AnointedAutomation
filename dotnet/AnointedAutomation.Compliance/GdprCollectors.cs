@@ -1162,12 +1162,30 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a privacy setting on the line is assigned true.</returns>
         private static bool IsPrivacySettingDefaultOn(string line)
         {
-            if (!AssignedTruePattern.IsMatch(line))
+            foreach (Match match in AssignedTruePattern.Matches(line))
+            {
+                if (IsPrivacyName(NameBeforeAssignment(line, match.Index)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether a setting name carries a privacy toggle as a whole segment.
+        /// </summary>
+        /// <param name="name">The setting name, or null when no name could be read.</param>
+        /// <returns>True when the name is a privacy setting.</returns>
+        private static bool IsPrivacyName(string? name)
+        {
+            if (name == null)
             {
                 return false;
             }
 
-            List<string> segments = SegmentsOf(line);
+            List<string> segments = SegmentsOf(name);
             for (int i = 0; i < segments.Count; i++)
             {
                 if (PrivacySegments.Contains(segments[i]))
@@ -1182,6 +1200,80 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Reads the name that the assignment operator at <paramref name="index"/> turns on: the identifier or the
+        /// quoted key just before the operator. The privacy word must therefore belong to the setting that is assigned
+        /// true, so a privacy flag set to false on the same line as an operational flag set to true is not read as on.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <param name="index">The index of the assignment operator.</param>
+        /// <returns>The assigned name, or null when the line holds none.</returns>
+        private static string? NameBeforeAssignment(string line, int index)
+        {
+            int end = index - 1;
+            while (end >= 0 && char.IsWhiteSpace(line[end]))
+            {
+                end--;
+            }
+
+            if (end < 0)
+            {
+                return null;
+            }
+
+            // A property declaration puts its accessors between the name and the default.
+            while (end >= 0 && line[end] == '}')
+            {
+                int brace = line.LastIndexOf('{', end);
+                if (brace < 0)
+                {
+                    return null;
+                }
+
+                end = brace - 1;
+                while (end >= 0 && char.IsWhiteSpace(line[end]))
+                {
+                    end--;
+                }
+            }
+
+            if (end < 0)
+            {
+                return null;
+            }
+
+            char last = line[end];
+            if (last == ']')
+            {
+                int bracket = line.LastIndexOf('[', end);
+                return bracket < 0 ? null : line.Substring(bracket + 1, end - bracket - 1);
+            }
+
+            if (last == '"' || last == '\'')
+            {
+                int quote = line.LastIndexOf(last, end - 1);
+                return quote < 0 ? null : line.Substring(quote + 1, end - quote - 1);
+            }
+
+            int start = end;
+            while (start >= 0 && IsNameCharacter(line[start]))
+            {
+                start--;
+            }
+
+            return start == end ? null : line.Substring(start + 1, end - start);
+        }
+
+        /// <summary>
+        /// Tells whether a character can be part of a setting name: a letter, a digit or the punctuation a name may hold.
+        /// </summary>
+        /// <param name="value">The character to read.</param>
+        /// <returns>True when the character can be part of a name.</returns>
+        private static bool IsNameCharacter(char value)
+        {
+            return char.IsLetterOrDigit(value) || value == '_' || value == '.' || value == '$' || value == '@';
         }
 
         /// <summary>

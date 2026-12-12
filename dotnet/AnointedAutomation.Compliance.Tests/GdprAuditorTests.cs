@@ -306,6 +306,26 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A privacy flag set to false on the same line as an operational flag set to true passes, so the control ties
+        /// the privacy word to the value it is assigned: only the setting written before <c>= true</c> counts, in
+        /// either order on the line.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_PrivacyFlagOffNextToOperationalFlagOn_IsNotReported()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "src/FeatureFlags.cs",
+                "public static class FeatureFlags { public static readonly Dictionary<string, bool> Defaults = new() { [\"TRACKING_EMAILS_ENABLED\"] = false, [\"CACHE_ENABLED\"] = true, [\"ANALYTICS_ROLLUP_ENABLED\"] = true, [\"MARKETING_EMAILS_ENABLED\"] = false }; }\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Pass, privacy.status);
+            Assert.Empty(privacy.Findings);
+        }
+
+        /// <summary>
         /// A consent-based inventory entry fails the lawful-basis control until a consent record with a policy version
         /// and a timestamp exists. This proves the check links the declared basis to the evidence rather than accepting
         /// the word "consent" on its own.
