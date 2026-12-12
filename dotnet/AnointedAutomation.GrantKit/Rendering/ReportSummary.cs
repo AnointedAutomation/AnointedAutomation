@@ -22,7 +22,8 @@ namespace AnointedAutomation.GrantKit.Rendering
             IReadOnlyList<string> OverLimitIds,
             IReadOnlyList<SummaryLimitRow> Limits,
             IReadOnlyList<SummaryAnswerUse> AnswersUsed,
-            IReadOnlyList<MappingFinding> Findings)
+            IReadOnlyList<MappingFinding> Findings,
+            IReadOnlyDictionary<string, MappedField> FieldsById)
         {
             this.filled = filled;
             this.missing = missing;
@@ -32,6 +33,7 @@ namespace AnointedAutomation.GrantKit.Rendering
             this.Limits = Limits;
             this.AnswersUsed = AnswersUsed;
             this.Findings = Findings;
+            this.FieldsById = FieldsById;
         }
 
         /// <summary>How many template fields have text.</summary>
@@ -57,6 +59,12 @@ namespace AnointedAutomation.GrantKit.Rendering
 
         /// <summary>Every finding of the run, in the order the run reported them.</summary>
         internal IReadOnlyList<MappingFinding> Findings { get; }
+
+        /// <summary>
+        /// The report fields by field id, so a renderer finds the text of a template field in one lookup instead of
+        /// a scan per field. A template field without a report row is not a key.
+        /// </summary>
+        internal IReadOnlyDictionary<string, MappedField> FieldsById { get; }
 
         /// <summary>Builds the summary, checking that the report belongs to the template.</summary>
         /// <param name="template">The template. Not null.</param>
@@ -132,7 +140,11 @@ namespace AnointedAutomation.GrantKit.Rendering
                 for (int j = 0; j < section.Fields.Count; j++)
                 {
                     TemplateField templateField = section.Fields[j];
-                    MappedField? mappedField = Find(report, templateField.Id);
+                    MappedField? mappedField = null;
+                    if (reportFields.TryGetValue(templateField.Id, out MappedField? reportField))
+                    {
+                        mappedField = reportField;
+                    }
                     if (mappedField != null && mappedField.Text != null)
                     {
                         filled++;
@@ -180,23 +192,8 @@ namespace AnointedAutomation.GrantKit.Rendering
                 overLimitFieldIds.AsReadOnly(),
                 limits.AsReadOnly(),
                 answersUsed.AsReadOnly(),
-                findings.AsReadOnly());
-        }
-
-        /// <summary>Finds the mapped field for a template field id.</summary>
-        /// <param name="report">The report. Not null.</param>
-        /// <param name="fieldId">The template field id. Not null.</param>
-        /// <returns>The mapped field, or null when the report has no row for the id.</returns>
-        internal static MappedField? Find(MappedReport report, string fieldId)
-        {
-            for (int i = 0; i < report.Fields.Count; i++)
-            {
-                if (string.Equals(report.Fields[i].Id, fieldId, StringComparison.Ordinal))
-                {
-                    return report.Fields[i];
-                }
-            }
-            return null;
+                findings.AsReadOnly(),
+                reportFields);
         }
 
         /// <summary>

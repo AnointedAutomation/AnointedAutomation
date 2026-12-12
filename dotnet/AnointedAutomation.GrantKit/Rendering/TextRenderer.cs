@@ -1,6 +1,5 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
-using System.Globalization;
 using System.Text;
 using AnointedAutomation.GrantKit.Mapping;
 using AnointedAutomation.GrantKit.Templates;
@@ -40,14 +39,10 @@ namespace AnointedAutomation.GrantKit.Rendering
                 {
                     TemplateField field = section.Fields[j];
                     builder.Append('\n').Append(field.Label).Append(':').Append('\n');
-                    MappedField? value = ReportSummary.Find(report, field.Id);
-                    if (value == null)
+                    MappedField? value = ReportText.FieldOf(summary, field.Id);
+                    if (value == null || value.Text == null)
                     {
-                        AppendMissing(builder, field);
-                    }
-                    else if (value.Text == null)
-                    {
-                        AppendMissing(builder, field);
+                        ReportText.AppendMissing(builder, field);
                     }
                     else
                     {
@@ -58,17 +53,17 @@ namespace AnointedAutomation.GrantKit.Rendering
 
             builder.Append('\n');
             AppendUnderlined(builder, "Summary", '=');
-            builder.Append("Filled: ").Append(Number(summary.filled)).Append('\n');
-            builder.Append("Missing: ").Append(Number(summary.missing)).Append('\n');
-            builder.Append("Over limit: ").Append(Number(summary.overLimit)).Append('\n');
+            builder.Append("Filled: ").Append(ReportText.Number(summary.filled)).Append('\n');
+            builder.Append("Missing: ").Append(ReportText.Number(summary.missing)).Append('\n');
+            builder.Append("Over limit: ").Append(ReportText.Number(summary.overLimit)).Append('\n');
 
             builder.Append('\n');
             AppendUnderlined(builder, "Missing", '-');
-            AppendIdList(builder, summary.MissingIds);
+            ReportText.AppendIdList(builder, summary.MissingIds, "  ", "  none");
 
             builder.Append('\n');
             AppendUnderlined(builder, "Over limit", '-');
-            AppendIdList(builder, summary.OverLimitIds);
+            ReportText.AppendIdList(builder, summary.OverLimitIds, "  ", "  none");
 
             builder.Append('\n');
             AppendUnderlined(builder, "Limits", '-');
@@ -82,8 +77,8 @@ namespace AnointedAutomation.GrantKit.Rendering
                 {
                     SummaryLimitRow row = summary.Limits[i];
                     builder.Append("  ").Append(row.FieldId)
-                        .Append(": ").Append(Number(row.count))
-                        .Append(" of ").Append(Number(row.max))
+                        .Append(": ").Append(ReportText.Number(row.count))
+                        .Append(" of ").Append(ReportText.Number(row.max))
                         .Append(' ').Append(ReportSummary.UnitName(row.unit))
                         .Append('\n');
                 }
@@ -102,7 +97,7 @@ namespace AnointedAutomation.GrantKit.Rendering
                     SummaryAnswerUse row = summary.AnswersUsed[i];
                     builder.Append("  ").Append(row.FieldId)
                         .Append(": ").Append(row.AnswerId)
-                        .Append(" version ").Append(Number(row.version))
+                        .Append(" version ").Append(ReportText.Number(row.version))
                         .Append('\n');
                 }
             }
@@ -134,11 +129,6 @@ namespace AnointedAutomation.GrantKit.Rendering
             builder.Append('\n');
         }
 
-        private static void AppendMissing(StringBuilder builder, TemplateField field)
-        {
-            builder.Append("Missing: ").Append(field.Label).Append(" (").Append(field.Id).Append(')').Append('\n');
-        }
-
         private static void AppendIndented(StringBuilder builder, string text)
         {
             builder.Append("  ");
@@ -152,24 +142,6 @@ namespace AnointedAutomation.GrantKit.Rendering
                 }
             }
             builder.Append('\n');
-        }
-
-        private static void AppendIdList(StringBuilder builder, System.Collections.Generic.IReadOnlyList<string> ids)
-        {
-            if (ids.Count == 0)
-            {
-                builder.Append("  none").Append('\n');
-                return;
-            }
-            for (int i = 0; i < ids.Count; i++)
-            {
-                builder.Append("  ").Append(ids[i]).Append('\n');
-            }
-        }
-
-        private static string Number(int value)
-        {
-            return value.ToString(CultureInfo.InvariantCulture);
         }
     }
 }
