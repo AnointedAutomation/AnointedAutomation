@@ -149,7 +149,7 @@ foreach (DkimSelectorResult selector in result.Selectors)
 
 | Code | Severity | Rule |
 |---|---|---|
-| `dkim.syntax` | Error | The record is not a valid tag list, repeats a tag, has `v` first or not `DKIM1`, has no `p=`, is not valid base64 or DER, is an ed25519 key that is not 32 bytes, or the name has more than one TXT record (section 3.6.1) |
+| `dkim.syntax` | Error | The record is not a valid tag list, repeats a tag, has `v` not first or not `DKIM1`, has no `p=`, is not valid base64 or DER, is an ed25519 key that is not 32 bytes, or the name has more than one TXT record (section 3.6.1) |
 | `dkim.selector-missing` | Error | A selector the caller asked for has no key record (section 3.6.1) |
 | `dkim.none-found` | Error | No checked selector has a key record (section 3.6.1) |
 | `dkim.cname-chain-too-long` | Error | The CNAME chain is longer than 8 hops, so no key record was read (section 3.6.1) |
