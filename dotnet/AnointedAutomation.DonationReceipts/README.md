@@ -5,9 +5,9 @@ Per-gift receipt rules and household de-duplication for charitable gifts, with n
 written-acknowledgment rule, the exact IRS Publication 1771 "no goods or services" statement, the
 intangible-religious-benefits statement, the goods-and-services statement with a good-faith value, typed compliance
 findings, non-cash acknowledgments that describe property without valuing it, and a deterministic household resolver.
-The model is checked at construction; `ReceiptBuilder` returns a receipt as data. The $75 quid pro quo disclosure and
-the deductible split are computed in integer minor units. HTML and year-end statements land in later issues of the
-epic.
+The model is checked at construction; `ReceiptBuilder` returns a receipt as data and `StatementBuilder` returns one
+year-end statement per household. The $75 quid pro quo disclosure and the deductible split are computed in integer
+minor units. HTML lands in a later issue of the epic.
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.DonationReceipts`.
 
@@ -25,7 +25,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | `ReceiptSeverity` | `None`, `Info`, `Warning`, `Error` | Same shape as `AnointedAutomation.SEO.SeoSeverity`. |
 | `ReceiptFinding` | `Code`, `Severity`, `Message`, `SubjectId` | One machine-readable result. |
 | `Receipt` | `ReceiptNumber`, `IssuedOn`, `OrganizationName`, `OrganizationEin`, `DonorId`, `DonorName`, `GiftId`, `GiftDate`, `AmountMinor`, `NonCashDescription`, `Acknowledgment`, `Path`, `Statement`, `QuidProQuoResult`, `Findings`, `ToJson()` | The acknowledgment as data; a non-cash receipt has a `NonCashDescription` and no amount. |
-| `YearEndStatement` | none yet | Placeholder; its members land in a later issue of the epic. |
+| `YearEndStatement` | `HouseholdId`, `Year`, `IssuedOn`, `OrganizationName`, `OrganizationEin`, `Members`, `Lines`, `CashTotalMinor`, `DeductibleTotalMinor`, `NonCashCount`, `ExcludedGiftCount`, `Findings`, `ToJson()` | One household's year as data; a non-cash gift has no dollar total. |
 | `Household` | `Id`, `Primary`, `Members` | One statement recipient; `Primary` is the ordinal-smallest donor id. |
 | `HouseholdMember` | `Donor`, `Reason` | Why the resolver joined the donor. |
 | `HouseholdJoinReason` | `None`, `Primary`, `HouseholdId`, `SharedEmail`, `AddressAndFamilyName` | Reported per member. |
@@ -220,6 +220,94 @@ foreach (Household household in result.Households)
 |---|---|---|
 | `household.shared-email` | Warning | Two donors were joined because they share an email; confirm they are one household. Subject is the household id. |
 | `household.do-not-merge-honored` | Info | A join was skipped because the pair is listed in `DoNotMerge`. |
+
+## Year-end statements
+
+`StatementBuilder.Build(organization, donors, gifts, year, options)` returns one `YearEndStatement` per household, so a
+couple or a family files one document. `HouseholdResolver` decides the households and the builder fills them. IRS
+Publication 1771 allows one acknowledgment to cover several gifts when it states what each gift needs, and every line
+carries that statement.
+
+| Type | Members | Notes |
+|---|---|---|
+| `StatementBuilder` | `Build(Organization, IEnumerable<Donor>, IEnumerable<Gift>, int, StatementOptions)` | One statement per household, ordered by household id. |
+| `StatementOptions` | `Texts`, `Clock`, `Households`, `DonorFilingDeadline` | Everything is required except the deadline. |
+| `StatementLine` | `DonorId`, `GiftId`, `GiftDate`, `Kind`, `AmountMinor`, `NonCashDescription`, `DeductibleMinor`, `Acknowledgment`, `Statement` | One gift; `DeductibleMinor` is null for a non-cash gift. |
+| `MemberTotals` | `DonorId`, `CashTotalMinor`, `DeductibleTotalMinor`, `NonCashCount` | One donor's part of the statement. |
+| `YearEndStatement` | `HouseholdId`, `Year`, `IssuedOn`, `OrganizationName`, `OrganizationEin`, `Members`, `Lines`, `CashTotalMinor`, `DeductibleTotalMinor`, `NonCashCount`, `ExcludedGiftCount`, `Findings`, `ToJson()` | One household's year as data. |
+
+What the builder encodes:
+
+- **Year choice.** A gift belongs to the calendar year of its own date, so a gift given on 31 December stays in that
+  year. Gifts outside the year are left out and counted in `ExcludedGiftCount`, never moved and never an error.
+- **Order.** Lines are ordered by gift date, then gift id, and statements by household id, so the same inputs always
+  print the same document.
+- **Totals.** `CashTotalMinor` sums the cash-type payments, `DeductibleTotalMinor` sums each line's deductible part
+  (the payment less any goods or services), and `NonCashCount` counts the non-cash gifts. A non-cash gift has no
+  dollar total, because only the donor values the property.
+- **One currency.** The gifts of one household must share one currency, and it must be US dollars. Anything else is an
+  `ArgumentException` that names both currencies, or the gift whose currency is not USD.
+- **Shared rules.** Each line reuses the acknowledgment rules of a receipt, so a gift is judged one way whether it is
+  acknowledged alone or in a year-end statement.
+
+| Code | Severity | When |
+|---|---|---|
+| `statement.gift-missing-statement` | `Error` | A line's goods-or-services statement is empty. |
+| `statement.no-gifts` | `Info` | The household has no gifts in the year; the statement is still issued with no lines. |
+| `statement.over-250-without-acknowledgment` | `Warning` | A required line is issued after `StatementOptions.DonorFilingDeadline`, when the caller sets it (off by default). |
+
+### Statement JSON
+
+The statement serializes with the same settings as a receipt: camelCase names, two-space indentation, enums as
+camelCase strings, dates as `yyyy-MM-dd` and integer minor units.
+
+```json
+{
+  "householdId": "hh-donor-1",
+  "year": 2026,
+  "issuedOn": "2027-01-15",
+  "organizationName": "Example Charity",
+  "organizationEin": "12-3456789",
+  "members": [
+    { "donorId": "donor-1", "cashTotalMinor": 70000, "deductibleTotalMinor": 66000, "nonCashCount": 1 }
+  ],
+  "lines": [
+    {
+      "donorId": "donor-1",
+      "giftId": "g0002",
+      "giftDate": "2026-03-01",
+      "kind": "cash",
+      "amountMinor": 10000,
+      "nonCashDescription": null,
+      "deductibleMinor": 6000,
+      "acknowledgment": "recommended",
+      "statement": "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00."
+    }
+  ],
+  "cashTotalMinor": 70000,
+  "deductibleTotalMinor": 66000,
+  "nonCashCount": 1,
+  "excludedGiftCount": 0,
+  "findings": []
+}
+```
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.DonationReceipts;
+using AnointedAutomation.DonationReceipts.Abstractions;
+using AnointedAutomation.DonationReceipts.Rules;
+using AnointedAutomation.DonationReceipts.Statements;
+
+StatementOptions statementOptions = new StatementOptions(
+    StatementTexts.Pub1771,
+    new FixedClock(new DateOnly(2027, 1, 15)),
+    new HouseholdOptions(false, false, false, new List<(string, string)>()),
+    null);
+
+IReadOnlyList<YearEndStatement> statements = StatementBuilder.Build(organization, donors, gifts, 2026, statementOptions);
+Console.WriteLine(statements[0].ToJson());
+```
 
 ## Legal note
 
