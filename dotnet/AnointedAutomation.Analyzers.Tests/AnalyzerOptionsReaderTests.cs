@@ -186,6 +186,51 @@ namespace AnointedAutomation.Analyzers.Tests
             Assert.True(AnalyzerOptionsReader.IsTestProject(options, CSharpCompilation.Create("Company.Specs")));
         }
 
+        /// <summary>
+        /// Proves a whole number inside its range is read as an int, so a depth or a count is not compared as text.
+        /// </summary>
+        [Fact]
+        public void GetInt_Valid_ReturnsValue()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader(" 3 ");
+
+            Assert.Equal(3, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
+            Assert.Empty(reader.Diagnostics);
+        }
+
+        /// <summary>
+        /// Proves a number outside the declared range is not clamped: the rule keeps its default and AA9000 names the
+        /// key and the value, so a typo cannot silently widen the limit.
+        /// </summary>
+        [Fact]
+        public void GetInt_OutOfRange_ReportsAA9000AndDefault()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("9");
+
+            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
+
+            Diagnostic diagnostic = Assert.Single(reader.Diagnostics);
+            Assert.Equal(DiagnosticIds.InvalidOption, diagnostic.Id);
+            Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+            Assert.Equal("Invalid analyzer option " + Key + ": 9", diagnostic.GetMessage());
+        }
+
+        /// <summary>
+        /// Proves a value that is not a whole number is not parsed as one: the rule keeps its default and AA9000 names
+        /// the key and the value.
+        /// </summary>
+        [Fact]
+        public void GetInt_NotNumber_ReportsAA9000AndDefault()
+        {
+            (AnalyzerOptionsReader reader, SyntaxTree tree) = CreateReader("many");
+
+            Assert.Equal(2, reader.GetInt(tree, Key, defaultValue: 2, minimum: 0, maximum: 5));
+
+            Diagnostic diagnostic = Assert.Single(reader.Diagnostics);
+            Assert.Equal(DiagnosticIds.InvalidOption, diagnostic.Id);
+            Assert.Equal("Invalid analyzer option " + Key + ": many", diagnostic.GetMessage());
+        }
+
         private static (AnalyzerOptionsReader Reader, SyntaxTree Tree) CreateReader(string? configuredValue)
         {
             SyntaxTree tree = CSharpSyntaxTree.ParseText("class C { }", path: "C.cs");

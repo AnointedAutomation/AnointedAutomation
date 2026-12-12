@@ -36,8 +36,15 @@ is not ignored: the rule keeps its default and reports **AA9000** (error) as `In
 |-----|------|-------|
 | `build_property.IsTestProject` | bool, supplied by MSBuild | Read by `AnalyzerOptionsReader.IsTestProject`; true when the assembly name also ends with `.Tests` or `.Test`. |
 | `dotnet_diagnostic.AA0001.severity` … `AA0006.severity` | severity | The standard .editorconfig severity for each rule. |
+| `aa0005.logger_methods` | list | AA0005: the logger methods that count, as `Namespace.Type.Method`. |
+| `aa0005.max_delegation_depth` | int 0-5, default `2` | AA0005: how many same-compilation helpers are followed. |
+| `aa0005.logging_helpers` | list | AA0005: helpers in other assemblies that log or rethrow. |
+| `aa0005.stderr_assemblies` | list of globs | AA0005: assemblies where `Console.Error` counts as logging, for example `*.Cli`. |
+| `aa0005.no_oracle_namespaces` | list of prefixes | AA0005: namespaces where a constant-only catch is compliant. |
+| `aa0005.allow_exception_flow_to_result` | bool, default `true` | AA0005: accept the exception flowing into a result, a member or an `out`/`ref` argument. |
+| `aa0005.ignored_exception_types` | list | AA0005: exception types a catch may handle without logging. |
 
-Rule specific keys are documented on the rule's own page.
+Each rule's page lists the kinds, the defaults and a sample `.editorconfig`.
 
 ## Generated code
 
