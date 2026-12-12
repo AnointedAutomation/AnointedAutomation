@@ -255,6 +255,25 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Null(await store.Find(ConscienceKit.Owner(), ActionKey.For(action), ConscienceKit.ModelName, CancellationToken.None));
         }
 
+        /// <summary>
+        /// A judgment that fails before it yields is not kept in flight, so a transient failure costs one
+        /// check: the next check of the same content calls the model again and settles.
+        /// </summary>
+        [Fact]
+        public async Task Judge_SynchronousFailure_IsNotKeptInFlight_NextCheckCallsAgain()
+        {
+            ConscienceKit.FlakyModel model = new ConscienceKit.FlakyModel(ConscienceKit.Reply());
+            ConscienceJudge judge = new ConscienceJudge(model, new ConscienceReplyParser(), new InMemoryJudgmentStore(), ConscienceKit.Owner());
+            ConscienceAction action = Subject();
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => judge.Judge(action, CancellationToken.None));
+
+            ConscienceResult result = await judge.Judge(action, CancellationToken.None);
+
+            Assert.Equal(ConscienceVerdict.Allow, result.Verdict);
+            Assert.Equal(2, model.Calls);
+        }
+
         /// <summary>The prompt is the composed prompt for the action and carries the reply schema.</summary>
         [Fact]
         public async Task Judge_SendsComposedPrompt_AndSchema()

@@ -110,7 +110,8 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>
         /// Finds the judgment for the action content: from the store, from a call already in flight for the
         /// same content, or from a new call. The wait uses the caller's token, so one caller cancelling
-        /// never cancels the call that the other callers joined.
+        /// never cancels the call that the other callers joined. A started call leaves the in-flight map
+        /// when it finishes, whether it answers or fails, so a failure costs one check and not all of them.
         /// </summary>
         /// <param name="action">The action to judge.</param>
         /// <param name="ct">Cancels this caller's wait.</param>
@@ -125,53 +126,77 @@ namespace AnointedAutomation.Concepts.Conscience
             }
 
             string cacheKey = owner.OwnerId + "|" + actionKey + "|" + model.Name;
-            Task<ConscienceResult> shared = inFlight.GetOrAdd(cacheKey, delegate { return JudgeOnce(action, actionKey, cacheKey); });
+            Task<ConscienceResult>? started = null;
+            Task<ConscienceResult> shared = inFlight.GetOrAdd(cacheKey, delegate
+            {
+                Task<ConscienceResult> task = JudgeOnce(action, actionKey);
+                started = task;
+                return task;
+            });
+
+            if (started != null)
+            {
+                Leave(cacheKey, started);
+            }
+
             return await shared.WaitAsync(ct).ConfigureAwait(false);
+        }
+
+        /// <summary>
+        /// Removes the in-flight entry when the shared call finishes. The removal is attached to the task
+        /// and not run inside it, because a call that never yields would leave the map before
+        /// <see cref="ConcurrentDictionary{TKey,TValue}.GetOrAdd(TKey, Func{TKey,TValue})"/> stored it, and
+        /// the finished task would then stay for good and be answered to every later check. It removes only
+        /// this exact task, so it never removes a newer one for the same content.
+        /// </summary>
+        /// <param name="cacheKey">The in-flight key.</param>
+        /// <param name="task">The shared call.</param>
+        private void Leave(string cacheKey, Task<ConscienceResult> task)
+        {
+            KeyValuePair<string, Task<ConscienceResult>> entry = new KeyValuePair<string, Task<ConscienceResult>>(cacheKey, task);
+            task.ContinueWith(
+                delegate(Task<ConscienceResult> finished) { inFlight.TryRemove(entry); },
+                CancellationToken.None,
+                TaskContinuationOptions.ExecuteSynchronously,
+                TaskScheduler.Default);
         }
 
         /// <summary>
         /// Makes the one paid judgment for an action content when no other check is making it. It reads the
         /// store once more (another judge may have stored the answer after the first miss), then composes,
         /// calls, parses and decides, and keeps whichever record the store holds first. It runs without a
-        /// caller's token, because other checks may have joined it, and it leaves the in-flight map when done.
+        /// caller's token, because other checks may have joined it; <see cref="Leave"/> takes it out of the
+        /// in-flight map, so a failure is retried by the next check and never kept.
         /// </summary>
         /// <param name="action">The action to judge.</param>
         /// <param name="actionKey">The action key.</param>
-        /// <param name="cacheKey">The in-flight key.</param>
         /// <returns>The result.</returns>
-        private async Task<ConscienceResult> JudgeOnce(ConscienceAction action, string actionKey, string cacheKey)
+        private async Task<ConscienceResult> JudgeOnce(ConscienceAction action, string actionKey)
         {
+            JudgmentRecord? stored = await store.Find(owner, actionKey, model.Name, CancellationToken.None).ConfigureAwait(false);
+            if (stored != null)
+            {
+                return stored.Result;
+            }
+
+            ComposedPrompt prompt = ConsciencePromptComposer.Compose(action);
+            string reply;
+            JudgmentReply parsed;
             try
             {
-                JudgmentRecord? stored = await store.Find(owner, actionKey, model.Name, CancellationToken.None).ConfigureAwait(false);
-                if (stored != null)
-                {
-                    return stored.Result;
-                }
-
-                ComposedPrompt prompt = ConsciencePromptComposer.Compose(action);
-                string reply;
-                JudgmentReply parsed;
-                try
-                {
-                    reply = await model.Complete(prompt.Text, ConsciencePromptComposer.ReplySchema, CancellationToken.None).ConfigureAwait(false);
-                    parsed = parser.Parse(reply, action, model.Name);
-                }
-                catch (Exception exception)
-                {
-                    LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
-                    throw;
-                }
-
-                ConscienceResult result = Decide(action, parsed);
-                JudgmentRecord record = new JudgmentRecord(owner, actionKey, model.Name, reply, result, DateTimeOffset.UtcNow);
-                JudgmentRecord kept = await store.AddOrGet(record, CancellationToken.None).ConfigureAwait(false);
-                return kept.Result;
+                reply = await model.Complete(prompt.Text, ConsciencePromptComposer.ReplySchema, CancellationToken.None).ConfigureAwait(false);
+                parsed = parser.Parse(reply, action, model.Name);
             }
-            finally
+            catch (Exception exception)
             {
-                inFlight.TryRemove(cacheKey, out _);
+                LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
+                throw;
             }
+
+            ConscienceResult result = Decide(action, parsed);
+            JudgmentRecord record = new JudgmentRecord(owner, actionKey, model.Name, reply, result, DateTimeOffset.UtcNow);
+            JudgmentRecord kept = await store.AddOrGet(record, CancellationToken.None).ConfigureAwait(false);
+            return kept.Result;
         }
 
         /// <summary>

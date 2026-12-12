@@ -295,6 +295,41 @@ namespace AnointedAutomation.Concepts.Tests
             }
         }
 
+        /// <summary>
+        /// A structured model that throws synchronously on its first call and answers after that, to prove a
+        /// call that fails before it yields does not stay in flight.
+        /// </summary>
+        internal sealed class FlakyModel : IStructuredLanguageModel
+        {
+            private readonly string reply;
+            private int calls;
+
+            public FlakyModel(string reply)
+            {
+                this.reply = reply;
+            }
+
+            public int Calls => calls;
+
+            public string Name => ModelName;
+
+            public Task<string> Complete(string prompt, CancellationToken ct)
+            {
+                return Complete(prompt, ConsciencePromptComposer.ReplySchema, ct);
+            }
+
+            public Task<string> Complete(string prompt, string replySchema, CancellationToken ct)
+            {
+                int call = Interlocked.Increment(ref calls);
+                if (call == 1)
+                {
+                    throw new InvalidOperationException("the model is down");
+                }
+
+                return Task.FromResult(reply);
+            }
+        }
+
         /// <summary>A structured model that fails, to prove a failure never becomes an allow.</summary>
         internal sealed class ThrowingModel : IStructuredLanguageModel
         {
