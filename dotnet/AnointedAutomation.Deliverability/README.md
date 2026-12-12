@@ -315,6 +315,82 @@ change, and carriers add their own conditions, so **re-verify each rule against 
 documents and update its `lastVerified` date** before you rely on the table. The table is the contract the npm port
 must match; the shared fixtures live in `dotnet/AnointedAutomation.Deliverability.Tests/TenDlc/Fixtures/`.
 
+## Reverse DNS (PTR)
+
+`PtrChecker.CheckAsync(sendingIps, resolver)` checks forward-confirmed reverse DNS for each address the caller sends
+from: the address needs a PTR name, and an A or AAAA record of that name must be the address again. Gmail and Yahoo
+ask for both. An empty address list is rejected, because an unchecked list is not a pass.
+
+```csharp
+using System.Net;
+using AnointedAutomation.Deliverability.Ptr;
+
+PtrResult ptr = await PtrChecker.CheckAsync(
+    new IPAddress[] { IPAddress.Parse("192.0.2.10") },
+    resolver);
+
+foreach (PtrIpResult ip in ptr.Ips)
+{
+    Console.WriteLine(ip.Ip);                // 192.0.2.10
+    Console.WriteLine(ip.PtrName);           // mail.example.com
+    Console.WriteLine(ip.ForwardConfirmed);  // true
+}
+```
+
+| Code | Severity | Rule |
+|---|---|---|
+| `ptr.missing` | Error | The address has no PTR record (Google sender guidelines) |
+| `ptr.not-forward-confirmed` | Error | No A or AAAA record of the PTR name is the address again (Google sender guidelines) |
+
+## Readiness score
+
+`ReadinessScorer.Score(input, profile)` turns the SPF, DKIM, DMARC, unsubscribe and PTR results into one score from 0
+to 100 and a ready flag for Gmail and Yahoo, so a sender gets one answer and a short fix list instead of five reports.
+`SenderProfile` states the volume (`Bulk` or `NonBulk`), the message kind (`Marketing` or `Transactional`) and the
+optional spam rate as a percentage; the library never infers the volume, and an undetermined volume or kind is
+rejected. A null unsubscribe or PTR result means the caller did not run that check, so its requirement is
+`NotAssessed`, never a pass.
+
+```csharp
+using AnointedAutomation.Deliverability.Readiness;
+
+ReadinessInput input = new ReadinessInput(spf, dkim, dmarc, unsubscribe, ptr);
+SenderProfile profile = new SenderProfile(SenderVolume.Bulk, MessageKind.Marketing, 0.1m);
+ReadinessReport readiness = ReadinessScorer.LoadDefault().Score(input, profile);
+
+Console.WriteLine(readiness.Providers[0].Score);   // 100
+Console.WriteLine(readiness.Providers[0].Ready);   // true
+```
+
+The requirements live in `Readiness/requirements.json`, embedded in the package, so a weight can change without a
+code change. `ReadinessScorer.LoadDefault()` reads the embedded table and `Load(stream)` reads another one; an unknown
+field or an unknown `check` name throws `InvalidDataException` at load. Each row is
+`{ id, provider, check, hard, bulkOnly, marketingOnly, weight, source }`.
+
+| id | check | hard | bulk only | marketing only | weight |
+|---|---|---|---|---|---|
+| `spf` | `spf-valid` | yes | no | no | 20 |
+| `dkim` | `dkim-valid` | yes | no | no | 20 |
+| `dmarc` | `dmarc-published` | yes | yes | no | 20 |
+| `one-click-unsubscribe` | `unsubscribe-one-click` | yes | yes | yes | 15 |
+| `ptr` | `ptr-forward-confirmed` | yes | no | no | 10 |
+| `spam-rate` | `spam-rate-below-0.30` | yes | yes | no | 10 |
+| `tls` | `tls` | no | no | no | 0 |
+| `message-format` | `rfc5322-format` | no | no | no | 0 |
+
+The score is `round(100 * weight of passed / (weight of passed + weight of failed))`, rounded away from zero, over the
+rows that apply to the profile; a row with no weight in that sum gives a null score. Any failed hard row caps the
+score at 69. `Ready` is true only when no hard row failed or went unassessed. `tls` and `message-format` are always
+`NotAssessed`, because this package does not probe TLS or read a message, and they are listed so nothing is implied to
+pass. `ToJson()` writes the same shape the npm port must return:
+
+```json
+{"providers":[{"provider":"gmail","ready":true,"score":100,"requirements":[{"id":"spf","status":"passed","hard":true,"weight":20}],"failed":[],"notAssessed":["tls","message-format"]}],"findings":[]}
+```
+
+A failed hard row adds one `readiness.requirement-failed` error and an unassessed row adds one `readiness.not-assessed`
+info finding, both with the evidence `<provider>:<id>`.
+
 ## DNS
 
 Every network read goes through one interface in `AnointedAutomation.Deliverability.Dns`:
