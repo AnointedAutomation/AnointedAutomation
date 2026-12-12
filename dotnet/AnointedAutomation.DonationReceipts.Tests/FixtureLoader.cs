@@ -15,40 +15,76 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// </summary>
     internal static class FixtureLoader
     {
-        /// <summary>The expected output file name of a <c>receipt</c> case.</summary>
-        internal const string ReceiptOutput = "receipt.json";
+        /// <summary>The expected receipt JSON file name of a <c>receipt</c> case.</summary>
+        internal const string ReceiptJsonOutput = "receipt.json";
 
-        /// <summary>The expected output file name of a <c>households</c> case.</summary>
-        internal const string HouseholdOutput = "households.txt";
+        /// <summary>The expected receipt HTML file name of a <c>receipt</c> case (#830).</summary>
+        internal const string ReceiptHtmlOutput = "receipt.html";
 
-        /// <summary>The input file name of every case.</summary>
+        /// <summary>The expected receipt plain text file name of a <c>receipt</c> case (#830).</summary>
+        internal const string ReceiptTextOutput = "receipt.txt";
+
+        /// <summary>The expected statement list file name of a <c>statement</c> case (#831).</summary>
+        internal const string StatementsJsonOutput = "statements.json";
+
+        /// <summary>
+        /// The one case whose input is not stored: a 2,000 entry input file would be noise, so a fixed loop in test
+        /// code builds the gifts and only the expected <c>statements.json</c> is a fixture file.
+        /// </summary>
+        internal const string GeneratedCaseName = "statement-2000-gifts";
+
+        /// <summary>The input file name of every stored case.</summary>
         internal const string InputFile = "input.json";
 
         private static readonly string FixturesRoot = Path.Combine(AppContext.BaseDirectory, "Fixtures");
 
-        /// <summary>Every case name, which is one folder name under <c>Fixtures</c>, sorted ordinally.</summary>
+        /// <summary>
+        /// Every case name, which is one folder name under the source <c>Fixtures</c> folder, sorted ordinally. The
+        /// source folder is listed so a case whose folder holds one expected file is found even before a build copies
+        /// it; the expected files themselves are read from the copy next to the tests.
+        /// </summary>
         /// <returns>The case names in a stable order.</returns>
-        /// <exception cref="DirectoryNotFoundException">The fixtures folder was not copied to the test output.</exception>
+        /// <exception cref="DirectoryNotFoundException">The source fixtures folder is missing.</exception>
         internal static IReadOnlyList<string> CaseNames()
         {
-            if (!Directory.Exists(FixturesRoot))
+            string sourceRoot = Path.Combine(
+                RepositoryRoot(),
+                "dotnet",
+                "AnointedAutomation.DonationReceipts.Tests",
+                "Fixtures");
+            if (!Directory.Exists(sourceRoot))
             {
-                throw new DirectoryNotFoundException(
-                    "The fixture folder " + FixturesRoot + " is missing; check the None items of the test project.");
+                throw new DirectoryNotFoundException("The source fixture folder " + sourceRoot + " is missing.");
             }
 
-            string[] folders = Directory.GetDirectories(FixturesRoot);
+            string[] folders = Directory.GetDirectories(sourceRoot);
             List<string> names = new List<string>(folders.Length);
             for (int i = 0; i < folders.Length; i++)
             {
-                names.Add(Path.GetRelativePath(FixturesRoot, folders[i]));
+                names.Add(Path.GetRelativePath(sourceRoot, folders[i]));
             }
 
             names.Sort(StringComparer.Ordinal);
             return names;
         }
 
-        /// <summary>Loads one case from its <c>input.json</c>.</summary>
+        /// <summary>The expected HTML file name of one household's statement (#830).</summary>
+        /// <param name="householdId">The household id from <see cref="HouseholdResolver"/>.</param>
+        /// <returns>The file name <c>statement-{householdId}.html</c>.</returns>
+        internal static string StatementHtmlOutput(string householdId)
+        {
+            return "statement-" + householdId + ".html";
+        }
+
+        /// <summary>The expected plain text file name of one household's statement (#830).</summary>
+        /// <param name="householdId">The household id from <see cref="HouseholdResolver"/>.</param>
+        /// <returns>The file name <c>statement-{householdId}.txt</c>.</returns>
+        internal static string StatementTextOutput(string householdId)
+        {
+            return "statement-" + householdId + ".txt";
+        }
+
+        /// <summary>Loads one case from its <c>input.json</c>, or from the fixed loop for the generated case.</summary>
         /// <param name="caseName">The case folder name.</param>
         /// <returns>The models the case asks the stack to build.</returns>
         /// <exception cref="ArgumentException"><paramref name="caseName"/> is empty.</exception>
@@ -60,6 +96,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
             if (string.IsNullOrWhiteSpace(caseName))
             {
                 throw new ArgumentException("A fixture case name is required.", nameof(caseName));
+            }
+
+            if (string.Equals(caseName, GeneratedCaseName, StringComparison.Ordinal))
+            {
+                return new TwoThousandGiftFixture(caseName);
             }
 
             string folder = Path.Combine(FixturesRoot, caseName);
@@ -147,16 +188,34 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 return new ReceiptFixture(caseName, organization, donors, gifts, clock, prefix, start, donorFilingDeadline);
             }
 
-            if (string.Equals(kind, "households", StringComparison.Ordinal))
+            if (string.Equals(kind, "statement", StringComparison.Ordinal))
             {
+                Organization organization = ParseOrganization(caseName, RequireProperty(root, "organization", caseName));
+                DateOnly clock = RequireDate(root, "clock", caseName);
+                JsonElement numbering = RequireProperty(root, "numbering", caseName);
+                string prefix = RequireString(numbering, "prefix", caseName);
+                long start = RequireLong(numbering, "start", caseName);
+                int year = RequireInt(root, "year", caseName);
+                DateOnly? donorFilingDeadline = OptionalDate(root, "donorFilingDeadline", caseName);
                 HouseholdOptions options = ParseHouseholdOptions(
                     caseName,
                     RequireProperty(root, "householdOptions", caseName));
-                return new HouseholdFixture(caseName, donors, options);
+                IReadOnlyList<Gift> gifts = ParseGifts(caseName, root);
+                return new StatementFixture(
+                    caseName,
+                    organization,
+                    donors,
+                    gifts,
+                    year,
+                    clock,
+                    prefix,
+                    start,
+                    donorFilingDeadline,
+                    options);
             }
 
             throw new InvalidOperationException(
-                "Fixture case " + caseName + " has kind '" + kind + "'; use receipt or households.");
+                "Fixture case " + caseName + " has kind '" + kind + "'; use receipt or statement.");
         }
 
         private static Organization ParseOrganization(string caseName, JsonElement element)
@@ -372,6 +431,17 @@ namespace AnointedAutomation.DonationReceipts.Tests
             }
 
             return number;
+        }
+
+        private static int RequireInt(JsonElement element, string name, string caseName)
+        {
+            long number = RequireLong(element, name, caseName);
+            if (number < int.MinValue || number > int.MaxValue)
+            {
+                throw new InvalidOperationException("Fixture case " + caseName + " needs a 32-bit integer '" + name + "'.");
+            }
+
+            return (int)number;
         }
 
         private static long? OptionalLong(JsonElement element, string name, string caseName)

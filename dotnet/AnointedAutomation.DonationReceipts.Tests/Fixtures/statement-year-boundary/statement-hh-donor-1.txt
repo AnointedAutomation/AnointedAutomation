@@ -1,0 +1,16 @@
+Year-end giving statement 2026
+Organization: Example Charity
+EIN: 12-3456789
+Issued on: 2027-01-15
+Household: hh-donor-1
+Donors: Example Donor
+Gift 1
+Receipt number: R-000001
+Gift date: 2026-01-01
+Gift: g0002
+Donor: donor-1
+Amount: $200.00
+Acknowledgment: recommended
+Goods or services: No goods or services were provided in exchange for this contribution.
+Cash total: $200.00
+Non-cash gifts: 0

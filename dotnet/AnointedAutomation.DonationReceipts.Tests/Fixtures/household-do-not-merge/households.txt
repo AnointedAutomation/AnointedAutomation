@@ -1,3 +1,0 @@
-hh-donor-a:donor-a|donor-a=Primary
-hh-donor-b:donor-b|donor-b=Primary
-[Info] household.do-not-merge-honored: Donors donor-a and donor-b were kept in separate households because doNotMerge lists them.

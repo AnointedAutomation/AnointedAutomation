@@ -35,10 +35,20 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// <summary>The gifts of the case, in the order the file lists them.</summary>
         internal IReadOnlyList<Gift> Gifts { get; }
 
-        /// <summary>The expected output files of the case, in the order they must be produced.</summary>
+        /// <summary>
+        /// The expected output files this stack produces today, in the order they must be produced. A case whose
+        /// expected file lands with a later issue has none here.
+        /// </summary>
         internal abstract IReadOnlyList<string> OutputFileNames { get; }
 
-        /// <summary>Builds one output file of the case.</summary>
+        /// <summary>
+        /// The expected output files that are stored for a later issue and are not produced by this stack yet: the
+        /// template files wait for #830 and the statement files wait for #831. They are checked for presence only until
+        /// the code that produces them lands.
+        /// </summary>
+        internal abstract IReadOnlyList<string> PendingOutputFileNames { get; }
+
+        /// <summary>Builds one output file the stack produces today.</summary>
         /// <param name="fileName">The output file name, one of <see cref="OutputFileNames"/>.</param>
         /// <returns>The exact text the stack must produce.</returns>
         internal abstract string Render(string fileName);
@@ -68,13 +78,18 @@ namespace AnointedAutomation.DonationReceipts.Tests
     }
 
     /// <summary>
-    /// A <c>receipt</c> case: one organization, one donor and one gift become one acknowledgment, and the expected
-    /// output is its JSON. The clock, numbering and filing deadline come from the input file, so no test reads the
-    /// machine clock.
+    /// A <c>receipt</c> case: one organization, one donor and one gift become one acknowledgment. The expected receipt
+    /// JSON is compared byte for byte; the expected HTML and plain text are stored for #830, which renders them.
     /// </summary>
     internal sealed class ReceiptFixture : FixtureInput
     {
-        private static readonly string[] Outputs = { FixtureLoader.ReceiptOutput };
+        private static readonly string[] Outputs = { FixtureLoader.ReceiptJsonOutput };
+
+        private static readonly string[] Pending =
+        {
+            FixtureLoader.ReceiptHtmlOutput,
+            FixtureLoader.ReceiptTextOutput
+        };
 
         private readonly Organization _organization;
         private readonly DateOnly _clock;
@@ -123,29 +138,28 @@ namespace AnointedAutomation.DonationReceipts.Tests
             _donorFilingDeadline = donorFilingDeadline;
         }
 
-        /// <summary>The one expected output file, <c>receipt.json</c>.</summary>
+        /// <summary>The one expected output file this stack produces, <c>receipt.json</c>.</summary>
         internal override IReadOnlyList<string> OutputFileNames { get { return Outputs; } }
 
-        /// <summary>Builds the acknowledgment and returns its JSON plus one line feed.</summary>
+        /// <summary>
+        /// The expected <c>receipt.html</c> and <c>receipt.txt</c>, stored for the template that lands with #830.
+        /// </summary>
+        internal override IReadOnlyList<string> PendingOutputFileNames { get { return Pending; } }
+
+        /// <summary>Builds the expected receipt JSON of the case.</summary>
         /// <param name="fileName">Must be <c>receipt.json</c>.</param>
         /// <returns>The receipt JSON.</returns>
-        /// <exception cref="ArgumentException">The file name is not an output of a receipt case.</exception>
+        /// <exception cref="ArgumentException">The file name is not an output this stack produces yet.</exception>
         internal override string Render(string fileName)
         {
-            if (!string.Equals(fileName, FixtureLoader.ReceiptOutput, StringComparison.Ordinal))
+            if (string.Equals(fileName, FixtureLoader.ReceiptJsonOutput, StringComparison.Ordinal))
             {
-                throw new ArgumentException(
-                    "Receipt case " + CaseName + " has no output file " + fileName + ".",
-                    nameof(fileName));
+                return Build().ToJson() + "\n";
             }
 
-            ReceiptOptions options = new ReceiptOptions(
-                StatementTexts.Pub1771,
-                new FixedClock(_clock),
-                new InMemoryReceiptNumbering(_prefix, _start),
-                _donorFilingDeadline);
-            Receipt receipt = ReceiptBuilder.Build(_organization, Donors[0], Gifts[0], options);
-            return receipt.ToJson() + "\n";
+            throw new ArgumentException(
+                "Receipt case " + CaseName + " has no output file " + fileName + " yet; see PendingOutputFileNames.",
+                nameof(fileName));
         }
 
         /// <summary>Copies the case with its donor and gift lists shuffled; one item in each leaves it unchanged.</summary>
@@ -163,75 +177,192 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 _start,
                 _donorFilingDeadline);
         }
+
+        private Receipt Build()
+        {
+            ReceiptOptions options = new ReceiptOptions(
+                StatementTexts.Pub1771,
+                new FixedClock(_clock),
+                new InMemoryReceiptNumbering(_prefix, _start),
+                _donorFilingDeadline);
+            return ReceiptBuilder.Build(_organization, Donors[0], Gifts[0], options);
+        }
     }
 
     /// <summary>
-    /// A <c>households</c> case: the donor grouping rules run over the input and the expected output is the household
-    /// listing. The listing is one line per household, <c>id:primary|memberId=Reason</c> for each member in order,
-    /// then one line per finding as <c>[Severity] code: message (subjectId)</c>.
+    /// A <c>statement</c> case: one organization, several donors and their gifts become one year-end statement per
+    /// household. The expected list is <c>statements.json</c> plus <c>statement-{householdId}.html</c> and
+    /// <c>statement-{householdId}.txt</c> for every household; all of them wait for #831 and #830, which produce them.
     /// </summary>
-    internal sealed class HouseholdFixture : FixtureInput
+    internal class StatementFixture : FixtureInput
     {
-        private static readonly string[] Outputs = { FixtureLoader.HouseholdOutput };
-        private static readonly Gift[] NoGifts = new Gift[0];
+        private static readonly string[] NoOutputs = new string[0];
 
-        private readonly HouseholdOptions _options;
+        private readonly Organization _organization;
+        private readonly int _year;
+        private readonly DateOnly _clock;
+        private readonly string _prefix;
+        private readonly long _start;
+        private readonly DateOnly? _donorFilingDeadline;
+        private readonly HouseholdOptions _householdOptions;
 
-        /// <summary>Creates a households case.</summary>
+        /// <summary>Creates a statement case.</summary>
         /// <param name="caseName">The case folder name.</param>
-        /// <param name="donors">The donors to group.</param>
-        /// <param name="options">The grouping rules from the input file.</param>
-        internal HouseholdFixture(string caseName, IReadOnlyList<Donor> donors, HouseholdOptions options)
-            : base(caseName, donors, NoGifts)
+        /// <param name="organization">The charity that issues the statements.</param>
+        /// <param name="donors">The donors to group into households.</param>
+        /// <param name="gifts">The gifts to consider; gifts outside the year are left out.</param>
+        /// <param name="year">The calendar year the statements cover.</param>
+        /// <param name="clock">The date the statements are issued on.</param>
+        /// <param name="prefix">The receipt number prefix.</param>
+        /// <param name="start">The first receipt number.</param>
+        /// <param name="donorFilingDeadline">The donor's likely filing deadline, or null to switch the rule off.</param>
+        /// <param name="householdOptions">The grouping rules from the input file.</param>
+        internal StatementFixture(
+            string caseName,
+            Organization organization,
+            IReadOnlyList<Donor> donors,
+            IReadOnlyList<Gift> gifts,
+            int year,
+            DateOnly clock,
+            string prefix,
+            long start,
+            DateOnly? donorFilingDeadline,
+            HouseholdOptions householdOptions)
+            : base(caseName, donors, gifts)
         {
-            _options = options;
+            _organization = organization;
+            _year = year;
+            _clock = clock;
+            _prefix = prefix;
+            _start = start;
+            _donorFilingDeadline = donorFilingDeadline;
+            _householdOptions = householdOptions;
         }
 
-        /// <summary>The one expected output file, <c>households.txt</c>.</summary>
-        internal override IReadOnlyList<string> OutputFileNames { get { return Outputs; } }
+        /// <summary>The statement outputs wait for #831, so this stack produces none of them yet.</summary>
+        internal override IReadOnlyList<string> OutputFileNames { get { return NoOutputs; } }
 
-        /// <summary>Resolves the households and renders the listing.</summary>
-        /// <param name="fileName">Must be <c>households.txt</c>.</param>
-        /// <returns>The household listing.</returns>
-        /// <exception cref="ArgumentException">The file name is not an output of a households case.</exception>
+        /// <summary>
+        /// The expected <c>statements.json</c>, then <c>statement-{householdId}.html</c> and
+        /// <c>statement-{householdId}.txt</c> for every household of the case.
+        /// </summary>
+        internal override IReadOnlyList<string> PendingOutputFileNames { get { return PendingOutputs(); } }
+
+        /// <summary>Builds one expected output file of the case.</summary>
+        /// <param name="fileName">A file name from <see cref="PendingOutputFileNames"/>.</param>
+        /// <returns>The exact text the stack must produce once #831 lands.</returns>
+        /// <exception cref="InvalidOperationException">The statement builder is not in this stack yet.</exception>
         internal override string Render(string fileName)
         {
-            if (!string.Equals(fileName, FixtureLoader.HouseholdOutput, StringComparison.Ordinal))
-            {
-                throw new ArgumentException(
-                    "Households case " + CaseName + " has no output file " + fileName + ".",
-                    nameof(fileName));
-            }
-
-            HouseholdResult result = HouseholdResolver.Resolve(Donors, _options);
-            StringBuilder builder = new StringBuilder();
-            for (int i = 0; i < result.Households.Count; i++)
-            {
-                Household household = result.Households[i];
-                builder.Append(household.Id).Append(':').Append(household.Primary.Id);
-                for (int m = 0; m < household.Members.Count; m++)
-                {
-                    HouseholdMember member = household.Members[m];
-                    builder.Append('|').Append(member.Donor.Id).Append('=').Append(member.Reason);
-                }
-
-                builder.Append('\n');
-            }
-
-            for (int i = 0; i < result.Findings.Count; i++)
-            {
-                builder.Append(result.Findings[i].ToString()).Append('\n');
-            }
-
-            return builder.ToString();
+            throw new InvalidOperationException(
+                "Statement case " + CaseName + " builds its output with #831; file " + fileName + " is stored only.");
         }
 
-        /// <summary>Copies the case with its donors shuffled.</summary>
+        /// <summary>Copies the case with its donor and gift lists shuffled.</summary>
         /// <param name="random">The seeded shuffle source.</param>
         /// <returns>The same case with shuffled input.</returns>
         internal override FixtureInput Shuffled(Random random)
         {
-            return new HouseholdFixture(CaseName, Shuffle(Donors, random), _options);
+            return new StatementFixture(
+                CaseName,
+                _organization,
+                Shuffle(Donors, random),
+                Shuffle(Gifts, random),
+                _year,
+                _clock,
+                _prefix,
+                _start,
+                _donorFilingDeadline,
+                _householdOptions);
+        }
+
+        /// <summary>The expected files of the case, in the order the spec names them.</summary>
+        /// <returns><c>statements.json</c> then each household's HTML and plain text.</returns>
+        protected virtual IReadOnlyList<string> PendingOutputs()
+        {
+            HouseholdResult households = HouseholdResolver.Resolve(Donors, _householdOptions);
+            List<string> outputs = new List<string>(1 + (households.Households.Count * 2));
+            outputs.Add(FixtureLoader.StatementsJsonOutput);
+            for (int i = 0; i < households.Households.Count; i++)
+            {
+                string householdId = households.Households[i].Id;
+                outputs.Add(FixtureLoader.StatementHtmlOutput(householdId));
+                outputs.Add(FixtureLoader.StatementTextOutput(householdId));
+            }
+
+            return outputs;
+        }
+    }
+
+    /// <summary>
+    /// The 2,000 gift year. Its input is a fixed loop in test code, not a 2,000 entry file, and only its expected
+    /// <c>statements.json</c> is stored: the HTML and plain text of a 2,000 line statement are covered by the two
+    /// smaller statement cases.
+    /// </summary>
+    internal sealed class TwoThousandGiftFixture : StatementFixture
+    {
+        private static readonly string[] Outputs = { FixtureLoader.StatementsJsonOutput };
+
+        internal TwoThousandGiftFixture(string caseName)
+            : base(
+                caseName,
+                BuildOrganization(),
+                BuildDonors(),
+                BuildGifts(),
+                2026,
+                new DateOnly(2027, 1, 15),
+                "R-",
+                1L,
+                null,
+                new HouseholdOptions(false, false, false, new List<(string, string)>()))
+        {
+        }
+
+        /// <summary>The expected output files of the case: its JSON only, because the HTML and plain text wait for #830.</summary>
+        internal override IReadOnlyList<string> PendingOutputFileNames { get { return Outputs; } }
+
+        /// <summary>The generated case has no stored input and no produced output until #831.</summary>
+        /// <returns>The one stored expected file name.</returns>
+        protected override IReadOnlyList<string> PendingOutputs()
+        {
+            return Outputs;
+        }
+
+        private static Organization BuildOrganization()
+        {
+            PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
+            return new Organization("Example Charity", "12-3456789", address, false, null, null);
+        }
+
+        private static IReadOnlyList<Donor> BuildDonors()
+        {
+            PostalAddress address = new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
+            return new List<Donor>
+            {
+                new Donor("donor-1", "Example Donor", "Donor", address, new List<string>(), null)
+            };
+        }
+
+        private static IReadOnlyList<Gift> BuildGifts()
+        {
+            DateOnly firstDay = new DateOnly(2026, 1, 1);
+            List<Gift> gifts = new List<Gift>(2000);
+            for (int i = 1; i <= 2000; i++)
+            {
+                gifts.Add(new Gift(
+                    "g" + i.ToString("D4", System.Globalization.CultureInfo.InvariantCulture),
+                    "donor-1",
+                    firstDay.AddDays((i - 1) % 365),
+                    GiftKind.Cash,
+                    1000L + i,
+                    "USD",
+                    null,
+                    NonCashCategory.None,
+                    null,
+                    new List<GiftBenefit>()));
+            }
+
+            return gifts;
         }
     }
 }

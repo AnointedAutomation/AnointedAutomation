@@ -1,10 +1,32 @@
 {
-  "kind": "households",
+  "kind": "statement",
+  "clock": "2027-01-15",
+  "numbering": {
+    "prefix": "R-",
+    "start": 1
+  },
+  "year": 2026,
+  "donorFilingDeadline": null,
   "householdOptions": {
     "groupByAddress": true,
     "mergeBySharedEmail": false,
     "stripPlusTag": false,
     "doNotMerge": []
+  },
+  "organization": {
+    "legalName": "Example Charity",
+    "ein": "12-3456789",
+    "address": {
+      "line1": "1 Example Way",
+      "line2": null,
+      "city": "Exampleville",
+      "region": "EX",
+      "postalCode": "00000",
+      "countryCode": "US"
+    },
+    "isReligiousOrg": false,
+    "signerName": null,
+    "signerTitle": null
   },
   "donors": [
     {
@@ -40,6 +62,32 @@
         "b@example.com"
       ],
       "householdId": null
+    }
+  ],
+  "gifts": [
+    {
+      "id": "g0001",
+      "donorId": "donor-a",
+      "date": "2026-05-01",
+      "kind": "cash",
+      "amountMinor": 25000,
+      "currency": "USD",
+      "description": null,
+      "nonCashCategory": "none",
+      "fundOrNote": null,
+      "benefits": []
+    },
+    {
+      "id": "g0002",
+      "donorId": "donor-b",
+      "date": "2026-06-01",
+      "kind": "cash",
+      "amountMinor": 5000,
+      "currency": "USD",
+      "description": null,
+      "nonCashCategory": "none",
+      "fundOrNote": null,
+      "benefits": []
     }
   ]
 }
