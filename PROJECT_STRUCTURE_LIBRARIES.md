@@ -694,12 +694,12 @@ the household resolver, year-end statements, HTML and text templates and the fix
 - Tests: `test/*.test.js` (node:test). `test/parity.test.js` compares every produced receipt JSON/HTML/text and
   statement list/HTML/text with `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/` byte for byte.
 
-### @anointedautomation/anointed-a11y-audit v1.0.0 (`js/anointed-a11y-audit/`)
+### @anointedautomation/anointed-a11y-audit v1.2.0 (`js/anointed-a11y-audit/`)
 WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies, the JS mirror of AnointedAutomation.A11yAudit.
 
 - `src/model.js`: `A11yRule`, `A11yFinding` (escaped 200-character snippet), `A11yLevel`, `A11yImpact`, `A11yStatus`
   and `A11ySource` (numeric values equal the .NET enums).
-- `src/rules.js` + `src/registry.js`: the nineteen native rules and `ruleRegistry` (`find`, `allRules`).
+- `src/rules.js` + `src/registry.js`: the forty-six native page rules, the site rule and `ruleRegistry` (`find`, `allRules`).
   `src/engine.js`: `evaluatePage`, `evaluateSite`, `auditPages` (offline) and the shared finding order.
 - `src/crawl.js`: `createGuardedFetch` (host guard, one same-host redirect, byte cap, timeout), `crawlSite` (page cap,
   robots.txt, sitemap, same-host, one read per page) and `auditSite`. `src/axe.js`: `parseAxeResults`, `mergeAxeResults`.

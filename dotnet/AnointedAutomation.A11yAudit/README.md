@@ -30,8 +30,8 @@ return gate.passed ? 0 : 1;
 Forty-six native page rules and one site rule, each with its WCAG 2.2 criterion, level, impact, plain-language help
 and W3C Understanding page. `RuleRegistry.AllRules()` lists them; the CLI prints them with `--list-rules`.
 Eleven of them (`area-alt`, `object-alt`, `empty-link`, `html-lang-valid`, the five static `aria-*` rules,
-`autocomplete-valid` and `label-content-name-mismatch`) landed with #852 and are in this package first; the npm kit
-gains them in #857, and `fixtures/a11y-audit/native-only-rules.json` lists them until then.
+`autocomplete-valid` and `label-content-name-mismatch`) landed with #852. The npm kit carries them too since #916, so
+`fixtures/a11y-audit/native-only-rules.json` holds no rule and both stacks read every rule fixture.
 
 | Rule | WCAG | Impact |
 |---|---|---|
