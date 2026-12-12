@@ -726,19 +726,9 @@ namespace AnointedAutomation.Compliance
         {
             foreach (ScannedFile file in Scan.Files)
             {
-                string name = Path.GetFileName(file.Path);
-                if (string.Equals(name, "Dockerfile", StringComparison.OrdinalIgnoreCase))
+                if (IsConfigurationFile(file.Path))
                 {
                     return file;
-                }
-
-                string extension = Path.GetExtension(file.Path);
-                foreach (string candidate in IsoPracticeMarkers.ConfigurationExtensions)
-                {
-                    if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return file;
-                    }
                 }
             }
 
