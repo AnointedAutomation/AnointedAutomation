@@ -192,6 +192,27 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal("value", finding.Path);
         }
 
+        /// <summary>
+        /// Proves a transform with nothing to transform, such as a sum over an empty list, is a missing-required error
+        /// for a required field, not a type error.
+        /// </summary>
+        [Fact]
+        public void Map_TransformNoValue_ReportsMissingRequired()
+        {
+            MappedReport report = ReportMapper.Map(
+                SumTemplate(),
+                Root("{ \"value\": [] }"),
+                null,
+                Options());
+
+            Assert.Null(Field(report, "total").Text);
+            MappingFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(FindingCodes.MissingRequired, finding.Code);
+            Assert.Equal(FindingSeverity.Error, finding.severity);
+            Assert.Equal("total", finding.FieldId);
+            Assert.Equal("value", finding.Path);
+        }
+
         /// <summary>Proves a template with a bank tag is refused up front when the map has no answer bank.</summary>
         [Fact]
         public void Map_BankNullWithBankField_Throws()

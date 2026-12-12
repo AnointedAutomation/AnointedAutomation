@@ -132,7 +132,14 @@ namespace AnointedAutomation.GrantKit.Mapping
             string? text;
             if (field.Transform != null)
             {
-                if (!TransformRegistry.TryApply(field.Transform, node, out text) || text == null)
+                TransformOutcome outcome = TransformRegistry.Apply(field.Transform, node, out text);
+                if (outcome == TransformOutcome.NoValue)
+                {
+                    // A required field with nothing to transform is missing, not mistyped.
+                    AddMissingField(field, sectionId, path, fields, findings);
+                    return;
+                }
+                if (outcome == TransformOutcome.TypeMismatch)
                 {
                     text = null;
                     findings.Add(new MappingFinding(

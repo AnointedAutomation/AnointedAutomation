@@ -31,11 +31,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     "The stale answer window must be positive, not " + StaleAfter.ToString() + ".",
                     nameof(StaleAfter));
             }
-            if (wordCounting == WordCounting.Whitespace || wordCounting == WordCounting.Unicode)
-            {
-                this.wordCounting = wordCounting;
-            }
-            else
+            if (wordCounting != WordCounting.Whitespace && wordCounting != WordCounting.Unicode)
             {
                 throw new ArgumentException(
                     "Mapping needs a word counting mode other than None, not " + wordCounting + ".",
