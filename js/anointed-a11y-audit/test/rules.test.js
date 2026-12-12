@@ -159,3 +159,167 @@ test("auditPages counts the problems of pages in hand", () => {
   assert.equal(site.failedByImpact.critical + site.failedByImpact.serious + site.failedByImpact.moderate + site.failedByImpact.minor,
     site.pages.flatMap((entry) => entry.findings).length + site.siteFindings.length - site.needsReviewCount);
 });
+
+// Proves an image button without alt text fails input-image-alt, because the alt is its only label.
+test("ImageInputWithoutAlt_Fails", () => {
+  assert.equal(findingsOf(evaluate(page("<main><form><input type=\"image\" src=\"go.png\"></form></main>")), "input-image-alt").length, 1);
+});
+
+// Proves an image SVG with no title or aria-label fails svg-name.
+test("SvgWithImageRoleAndNoName_Fails", () => {
+  assert.equal(findingsOf(evaluate(page("<main><svg role=\"img\"><path d=\"M0 0\"></path></svg></main>")), "svg-name").length, 1);
+});
+
+// Proves an iframe with a title passes frame-title and one without fails it.
+test("FrameTitle_ReportsOnlyTheUntitledFrame", () => {
+  const findings = findingsOf(evaluate(page("<main><iframe src=\"a.html\" title=\"Map\"></iframe><iframe src=\"b.html\"></iframe></main>")), "frame-title");
+
+  assert.equal(findings.length, 1);
+  assert.match(findings[0].snippet, /b\.html/);
+});
+
+// Proves a button whose only content is an image with alt text has a name and passes.
+test("ButtonWithImageAlt_HasAName", () => {
+  assert.deepEqual(findingsOf(evaluate(page("<main><button><img src=\"x.png\" alt=\"Search\"></button></main>")), "button-name"), []);
+});
+
+// Proves a value that is not a language tag fails html-lang, so lang="english" is not accepted.
+test("PageWithWrongLang_Fails", () => {
+  assert.equal(findingsOf(evaluate("<html lang=\"english\"><head><title>t</title></head><body><main>x</main></body></html>"), "html-lang").length, 1);
+});
+
+// Proves an empty heading fails empty-heading, because it adds nothing to the outline.
+test("EmptyHeading_Fails", () => {
+  assert.equal(findingsOf(evaluate(page("<main><h1>One</h1><h2></h2></main>")), "empty-heading").length, 1);
+});
+
+// Proves a scope attribute on a data cell fails scope-attr-valid, because HTML allows it on a header only.
+test("ScopeOnADataCell_Fails", () => {
+  const html = page("<main><table><tr><th scope=\"col\">Year</th></tr><tr><td scope=\"col\">2026</td></tr></table></main>");
+
+  assert.equal(findingsOf(evaluate(html), "scope-attr-valid").length, 1);
+});
+
+// Proves a skip link that points at a real id passes bypass.
+test("SkipLinkToRealId_Passes", () => {
+  const html = page("<a href=\"#main\">Skip to content</a><nav><a href=\"/about\">About</a></nav><div id=\"main\">x</div>");
+
+  assert.deepEqual(findingsOf(evaluate(html), "bypass"), []);
+});
+
+// Proves a form that asks for the same detail twice needs a person to look (WCAG 3.3.7).
+test("RepeatedDetail_NeedsReview", () => {
+  const html = page("<main><form><label for=\"a\">Email</label><input id=\"a\" type=\"email\" autocomplete=\"email\">"
+    + "<label for=\"b\">Email again</label><input id=\"b\" type=\"email\" autocomplete=\"email\"></form></main>");
+  const findings = findingsOf(evaluate(html), "redundant-entry");
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].status, A11yStatus.NeedsReview);
+});
+
+// Proves the registry finds every rule by id and returns the same rule object it lists.
+test("Registry_FindsEveryRuleById", () => {
+  for (const rule of ruleRegistry.allRules()) {
+    assert.equal(ruleRegistry.find(rule.id), rule);
+  }
+});
+
+// Proves a finding names the element's source line, so a report can point at the page.
+test("Finding_CarriesTheSourceLine", () => {
+  const html = "<html lang=\"en\"><head><title>t</title></head>\n<body><main>\n<img src=\"x.png\"></main></body></html>";
+  const findings = findingsOf(evaluate(html), "img-alt");
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].line, 3);
+});
+
+// Proves an h4 straight after an h2 is a skipped level, and an h3 after an h2 is not.
+test("H2ToH4_Fails_And_H2ToH3_Passes", () => {
+  const skipped = findingsOf(evaluate(page("<main><h1>One</h1><h2>Two</h2><h4>Four</h4></main>")), "heading-order");
+  const stepped = findingsOf(evaluate(page("<main><h1>One</h1><h2>Two</h2><h3>Three</h3></main>")), "heading-order");
+
+  assert.equal(skipped.length, 1);
+  assert.match(skipped[0].message, /skips a level/);
+  assert.deepEqual(stepped, []);
+});
+
+// Proves an inline width of 20 pixels fails target-size with the measured size in the message.
+test("InlineWidth20px_Fails", () => {
+  const findings = findingsOf(evaluate(page("<main><a href=\"/a\" style=\"width:20px;height:30px\">A</a></main>")), "target-size");
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].status, A11yStatus.Failed);
+  assert.match(findings[0].message, /20 pixels wide/);
+});
+
+// Proves maximum-scale=1 fails meta-viewport with the critical impact WCAG 1.4.4 carries.
+test("MaximumScale1_Fails", () => {
+  const html = "<html lang=\"en\"><head><meta name=\"viewport\" content=\"width=device-width, maximum-scale=1\">"
+    + "<title>t</title></head><body><main>x</main></body></html>";
+  const findings = findingsOf(evaluate(html), "meta-viewport");
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].impact, A11yImpact.Critical);
+});
+
+// Proves autocomplete="off" on a password field fails, and no token only asks a person to look.
+test("PasswordAutocompleteOff_Fails", () => {
+  const off = findingsOf(evaluate(page("<main><label for=\"p\">Password</label><input id=\"p\" type=\"password\" autocomplete=\"off\">")), "accessible-authentication");
+  const missing = findingsOf(evaluate(page("<main><label for=\"p\">Password</label><input id=\"p\" type=\"password\">")), "accessible-authentication");
+
+  assert.equal(off.length, 1);
+  assert.equal(off[0].status, A11yStatus.Failed);
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].status, A11yStatus.NeedsReview);
+});
+
+// Proves a site of one page cannot show a consistent help link, so consistent-help asks a person.
+test("SinglePage_NeedsReview", () => {
+  const findings = evaluateSite([{
+    context: { pageUrl: "https://example.com/", truncated: false },
+    html: page("<main><h1>x</h1><a href=\"/help\">Help</a></main>"),
+  }]).filter((finding) => finding.ruleId === "consistent-help");
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].status, A11yStatus.NeedsReview);
+});
+
+// Proves a site with no help link on any page asks a person to look, because WCAG 3.2.6 then may not apply.
+test("EvaluateSite_NoHelpOnAnyPage_NeedsReview", () => {
+  const home = page("<main><a href=\"/\">Home</a></main>");
+  const findings = evaluateSite([
+    { context: { pageUrl: "https://example.com/", truncated: false }, html: home },
+    { context: { pageUrl: "https://example.com/about", truncated: false }, html: home },
+  ]).filter((finding) => finding.ruleId === "consistent-help");
+
+  assert.equal(findings.length, 1);
+  assert.equal(findings[0].status, A11yStatus.NeedsReview);
+});
+
+// Proves a page entry with no HTML is refused instead of read, so a caller error is not hidden.
+test("EvaluateSite_NullHtml_Throws", () => {
+  assert.throws(() => evaluateSite([
+    { context: { pageUrl: "https://example.com/", truncated: false }, html: null },
+  ]), TypeError);
+});
+
+// Proves a page with two failing images gives two findings, one per element, in document order.
+test("EvaluatePage_ReportsOneFindingPerElement", () => {
+  const html = "<html lang=\"en\"><head><title>t</title></head><body><main><img src=\"a.png\"><img src=\"b.png\"></main></body></html>";
+  const findings = findingsOf(evaluate(html), "img-alt");
+
+  assert.equal(findings.length, 2);
+  assert.ok(findings[0].line <= findings[1].line);
+});
+
+// Proves each needs-review rule reports at least one review finding on its fail page, so the fail half is real.
+test("NeedsReviewRule_FailFixture_AtLeastOneNeedsReview", () => {
+  const reviewOnly = ["region", "table-caption", "link-in-text-block", "redundant-entry", "focus-not-obscured", "dragging-movements"];
+
+  for (const ruleId of reviewOnly) {
+    const html = readFileSync(new URL(`../../../fixtures/a11y-audit/rules/${ruleId}/fail.html`, import.meta.url), "utf8");
+    const reviews = evaluate(html)
+      .filter((finding) => finding.ruleId === ruleId && finding.status === A11yStatus.NeedsReview);
+    assert.ok(reviews.length >= 1, `The rule '${ruleId}' reported no needs-review finding on its fail page.`);
+  }
+});

@@ -201,3 +201,13 @@ test("SameHtmlTwice_SameOrderedFindings", () => {
     assert.equal(first[i].line, second[i].line);
   }
 });
+
+// Proves a whitespace-only alt counts as missing, so a blank alt cannot pass as decoration.
+test("ImgAltRule_WhitespaceAlt_Fails", () => {
+  const html = "<html lang=\"en\"><head><title>T</title></head><body><img src=\"/a.png\" alt=\"   \"></body></html>";
+
+  const found = findings("img-alt", html);
+
+  assert.equal(found.length, 1);
+  assert.equal(found[0].status, A11yStatus.Failed);
+});
