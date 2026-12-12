@@ -69,7 +69,7 @@ namespace AnointedAutomation.Algorithms.Circular
         /// </summary>
         /// <param name="value">The point to walk back from.</param>
         /// <param name="size">How many positions the circle has.</param>
-        /// <returns>A number in (-size, 0] that is congruent to <c>-value</c>.</returns>
+        /// <returns>A number in (-size, size) that is congruent to <c>-value</c>.</returns>
         private static long NegativeRemainder(long value, long size)
         {
             // The negation is taken in Int128 because -long.MinValue does not fit a long.
