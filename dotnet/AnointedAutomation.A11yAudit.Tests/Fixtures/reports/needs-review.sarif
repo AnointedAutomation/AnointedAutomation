@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "AnointedAutomation.A11yAudit",
+          "informationUri": "https://github.com/AnointedAutomation/AnointedAutomation",
+          "semanticVersion": "1.0.0",
+          "rules": [
+            {
+              "id": "aria-hidden-focusable",
+              "shortDescription": {
+                "text": "Imported axe-core rule aria-hidden-focusable"
+              }
+            },
+            {
+              "id": "img-alt",
+              "shortDescription": {
+                "text": "Describe the image in its alt text, or use alt=\u0022\u0022 when it is decoration."
+              },
+              "help": {
+                "text": "Describe the image in its alt text, or use alt=\u0022\u0022 when it is decoration."
+              },
+              "helpUri": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content",
+              "properties": {
+                "wcagLevel": "A",
+                "wcagCriteria": [
+                  "1.1.1"
+                ]
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "img-alt",
+          "level": "note",
+          "message": {
+            "text": "Check the alt text of this image."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://example.com/"
+                },
+                "region": {
+                  "startLine": 12,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "impact": "serious",
+            "status": "NeedsReview",
+            "source": "Native",
+            "elementPath": "html \u003E body \u003E main \u003E img:nth-of-type(1)",
+            "snippet": "\u0026lt;img src=\u0026quot;{{ photo }}\u0026quot;\u0026gt;"
+          }
+        },
+        {
+          "ruleId": "aria-hidden-focusable",
+          "level": "note",
+          "message": {
+            "text": "Check whether this part can be reached with the keyboard."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://example.com/"
+                },
+                "region": {
+                  "startLine": 18,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "impact": "moderate",
+            "status": "NeedsReview",
+            "source": "Native",
+            "elementPath": "html \u003E body \u003E div:nth-of-type(1)",
+            "snippet": "\u0026lt;div aria-hidden=\u0026quot;true\u0026quot;\u0026gt;"
+          }
+        }
+      ]
+    }
+  ]
+}

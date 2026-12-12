@@ -1,9 +1,22 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { SARIF_VERSION, toSarif } from "../src/index.js";
-import { eachImpactSite, onlyNeedsReviewSite, scriptInSnippetSite } from "./report-sites.js";
+import { cleanSite, eachImpactSite, onlyNeedsReviewSite, scriptInSnippetSite } from "./report-sites.js";
+
+/** Reads one SARIF snapshot, written by the .NET writer. */
+function snapshot(name) {
+  return readFileSync(new URL(`./fixtures/reports/${name}`, import.meta.url), "utf8");
+}
+
+// Proves the SARIF bytes of each fixed site equal the document the .NET writer produced for the same site.
+test("Sarif_MatchesDotNetSnapshot", () => {
+  assert.equal(toSarif(cleanSite()), snapshot("clean.sarif"));
+  assert.equal(toSarif(eachImpactSite()), snapshot("each-impact.sarif"));
+  assert.equal(toSarif(onlyNeedsReviewSite()), snapshot("needs-review.sarif"));
+});
 
 // Proves a SARIF document carries every finding once, with the impact mapped to the SARIF level.
 test("Sarif_OneResultPerFindingWithLevel", () => {

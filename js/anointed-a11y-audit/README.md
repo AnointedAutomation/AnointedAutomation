@@ -12,8 +12,11 @@ MIT licensed. Installs with `npm install @anointedautomation/anointed-a11y-audit
 ## Command line
 
 ```bash
-npx @anointedautomation/anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
+npm install --global @anointedautomation/anointed-a11y-audit
+anointed-a11y https://example.com/ --format html --output a11y-report.html
 ```
+
+The package installs the `anointed-a11y` command, and `npx @anointedautomation/anointed-a11y-audit` runs the same tool.
 
 | Option | What it does |
 |---|---|
@@ -96,7 +99,7 @@ Make the file on your side with `@axe-core/cli`:
 
 ```bash
 npx @axe-core/cli https://example.com/ --save axe-home.json
-npx @anointedautomation/anointed-a11y-audit https://example.com/ --axe-results axe-home.json
+anointed-a11y https://example.com/ --axe-results axe-home.json
 ```
 
 or call the library: `parseAxeResults(json, fileName)` returns one result per page and `mergeAxeResults(site, imports)`

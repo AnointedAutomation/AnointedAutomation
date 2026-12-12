@@ -774,7 +774,7 @@ suite and render byte for byte. Key exports: `A11yRule`, `A11yFinding`, `A11yLev
 `renderReportHtml`, `plainText`, `allPlainText`, `hasPlainText`, `FixEase`, `countSyllables`, `countWords`,
 `fleschKincaidGrade`, `parseBaseline`, `baselineFromSite`, `evaluateGate`, `setLogger`, `resetLogger`, `logWarning`,
 `logError`. Every caught failure writes one log line at Warning or higher, with the id of the call, before it is
-handled. The `anointed-a11y-audit` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
+handled. The `anointed-a11y` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
 failure and 2 on a bad argument.
 
 ### @anointedautomation/sso 0.2.7

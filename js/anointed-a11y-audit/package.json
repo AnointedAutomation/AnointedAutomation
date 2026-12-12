@@ -6,7 +6,7 @@
   "main": "./src/index.js",
   "types": "./index.d.ts",
   "bin": {
-    "anointed-a11y-audit": "./cli.js"
+    "anointed-a11y": "./cli.js"
   },
   "exports": {
     ".": {

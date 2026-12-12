@@ -141,7 +141,7 @@ function parseArguments(args) {
 /** Writes the usage text. */
 function usage(writer) {
   writer.write([
-    "Usage: anointed-a11y-audit <url> [--options]",
+    "Usage: anointed-a11y <url> [--options]",
     "",
     "Audits a site against WCAG 2.2 AA, writes a plain-language report and fails the build on new problems.",
     "",
@@ -206,7 +206,7 @@ async function main() {
     options = parseArguments(process.argv.slice(2));
   } catch (error) {
     logError("cli.parseArguments", "The arguments are invalid, so the tool stops with exit code 2.", error);
-    process.stderr.write("Run 'anointed-a11y-audit --help' for the options.\n");
+    process.stderr.write("Run 'anointed-a11y --help' for the options.\n");
     return EXIT_INVALID_ARGUMENTS;
   }
 
@@ -235,7 +235,7 @@ async function main() {
   } catch (error) {
     logError("cli.main", "An axe results file or the baseline could not be read, so the tool stops with exit code 2.", error);
     if (error instanceof AxeImportError) {
-      process.stderr.write(`anointed-a11y-audit: ${error.message}\n`);
+      process.stderr.write(`anointed-a11y: ${error.message}\n`);
     }
     return EXIT_INVALID_ARGUMENTS;
   }
@@ -264,7 +264,7 @@ async function main() {
   }
 
   const gate = evaluateGate(site, options.failUnder, baseline);
-  process.stderr.write(`anointed-a11y-audit: ${gate.newFailed} new problem${gate.newFailed === 1 ? "" : "s"} `
+  process.stderr.write(`anointed-a11y: ${gate.newFailed} new problem${gate.newFailed === 1 ? "" : "s"} `
     + `(${gate.acceptedByBaseline} accepted by the baseline, ${gate.needsReview} to review), `
     + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}.\n`);
 
