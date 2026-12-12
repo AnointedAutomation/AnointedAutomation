@@ -169,6 +169,17 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             int index = SkipSpaces(text, end);
+            if (index < text.Length && text[index] == '#')
+            {
+                int spacedHashValue = MatchUnitValue(text, SkipSpaces(text, index + 1));
+                if (spacedHashValue < 0)
+                {
+                    return end;
+                }
+
+                return spacedHashValue;
+            }
+
             int labelEnd = MatchUnitLabel(text, index);
             if (labelEnd < 0)
             {
