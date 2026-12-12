@@ -72,6 +72,22 @@ namespace AnointedAutomation.AdGrantsCompliance
         Removed = 3
     }
 
+    /// <summary>The kind of campaign, as the export names it.</summary>
+    public enum CampaignType
+    {
+        /// <summary>Not determined: the export did not say.</summary>
+        Unknown = 0,
+
+        /// <summary>A Search campaign.</summary>
+        Search = 1,
+
+        /// <summary>A Smart campaign.</summary>
+        Smart = 2,
+
+        /// <summary>Any other campaign type.</summary>
+        Other = 3
+    }
+
     /// <summary>The conversion action category the account records.</summary>
     public enum ConversionCategory
     {
@@ -158,8 +174,10 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>Creates a keyword.</summary>
         /// <param name="Text">The keyword text. Not null or blank.</param>
         /// <param name="qualityScore">The Quality Score from 1 to 10, or 0 when the export has none. Above 10 is rejected.</param>
-        /// <exception cref="ArgumentException">The text is null or blank, or the score is outside 0 to 10.</exception>
-        public KeywordData(string Text, int qualityScore)
+        /// <param name="impressions">The impressions the export reports, or null when it reports none. Not negative.</param>
+        /// <param name="clicks">The clicks the export reports, or null when it reports none. Not negative, and not above the impressions.</param>
+        /// <exception cref="ArgumentException">The text is null or blank, the score is outside 0 to 10, or a count is negative or above its cap.</exception>
+        public KeywordData(string Text, int qualityScore, long? impressions = null, long? clicks = null)
         {
             if (string.IsNullOrWhiteSpace(Text))
             {
@@ -169,9 +187,23 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("A Quality Score is 1 to 10, or 0 when unknown.", nameof(qualityScore));
             }
+            if (impressions < 0)
+            {
+                throw new ArgumentException("Keyword impressions are not negative.", nameof(impressions));
+            }
+            if (clicks < 0)
+            {
+                throw new ArgumentException("Keyword clicks are not negative.", nameof(clicks));
+            }
+            if (clicks > impressions)
+            {
+                throw new ArgumentException("Keyword clicks cannot exceed its impressions.", nameof(clicks));
+            }
 
             this.Text = Text;
             this.qualityScore = qualityScore;
+            this.impressions = impressions;
+            this.clicks = clicks;
         }
 
         /// <summary>The keyword text.</summary>
@@ -179,6 +211,26 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The Quality Score from 1 to 10, or 0 when the export has none.</summary>
         public int qualityScore { get; }
+
+        /// <summary>The impressions the export reports, or null when it reports none.</summary>
+        public long? impressions { get; }
+
+        /// <summary>The clicks the export reports, or null when it reports none.</summary>
+        public long? clicks { get; }
+
+        /// <summary>The keyword click-through rate as a ratio, or null when the export gives no impressions.</summary>
+        public decimal? ClickThroughRate
+        {
+            get
+            {
+                if (this.impressions == null || this.clicks == null || this.impressions == 0)
+                {
+                    return null;
+                }
+
+                return (decimal)this.clicks.Value / (decimal)this.impressions.Value;
+            }
+        }
     }
 
     /// <summary>One ad group with its ads and keywords.</summary>
@@ -269,6 +321,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="geoSetting">How the campaign targets locations. <see cref="GeoSetting.Unknown"/> is rejected.</param>
         /// <param name="GeoTargets">The location targets. Not null.</param>
         /// <param name="AdGroups">The ad groups. Not null.</param>
+        /// <param name="campaignType">The kind of campaign, or <see cref="CampaignType.Unknown"/> when the export does not say.</param>
         /// <exception cref="ArgumentException">A string is null or blank, or the setting is Unknown.</exception>
         /// <exception cref="ArgumentNullException">A list is null.</exception>
         public CampaignData(
@@ -276,7 +329,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             string Name,
             GeoSetting geoSetting,
             IReadOnlyList<GeoTarget> GeoTargets,
-            IReadOnlyList<AdGroupData> AdGroups)
+            IReadOnlyList<AdGroupData> AdGroups,
+            CampaignType campaignType = CampaignType.Unknown)
         {
             if (string.IsNullOrWhiteSpace(Id))
             {
@@ -304,6 +358,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.geoSetting = geoSetting;
             this.GeoTargets = GeoTargets;
             this.AdGroups = AdGroups;
+            this.campaignType = campaignType;
         }
 
         /// <summary>The campaign id from the export.</summary>
@@ -320,6 +375,9 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The ad groups.</summary>
         public IReadOnlyList<AdGroupData> AdGroups { get; }
+
+        /// <summary>The kind of campaign, or <see cref="CampaignType.Unknown"/> when the export does not say.</summary>
+        public CampaignType campaignType { get; }
     }
 
     /// <summary>One month of account performance.</summary>
