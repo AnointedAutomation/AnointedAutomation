@@ -95,11 +95,12 @@ namespace AnointedAutomation.Compliance
         public static readonly string[] ConfigurationExtensions = { ".json", ".yml", ".yaml", ".toml", ".config", ".properties", ".ini", ".conf" };
 
         /// <summary>
-        /// Matches a log or print call that passes a credential, a secret or a personal identifier, capturing the secret
-        /// word so the caller can tell an argument from message text.
+        /// Matches a call that passes a credential, a secret or a personal identifier, capturing the call name and the
+        /// secret word. The name is checked against the logging markers, so a call whose name only starts with a log word
+        /// is not a log call, and the secret word is kept so the caller can tell an argument from message text.
         /// </summary>
         public static readonly Regex SecretArgumentInLog = new Regex(
-            @"\b(?:log|logger|console|trace|debug|print|audit)[\w.]*\s*\([^;\r\n]*"
+            @"(?<call>\b(?:[A-Za-z_]\w*\s*\.\s*)*[A-Za-z_]\w*)\s*\([^;\r\n]*"
                 + @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
@@ -118,7 +119,9 @@ namespace AnointedAutomation.Compliance
         /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
         /// Message text is stripped first, so <c>"... (wrong current password)"</c> is not an argument. A secret that is
         /// only a parameter of a helper declaration is not a leak either, as <c>LogFingerprint(string? secret) =&gt;</c>
-        /// keeps the value out of the log. An argument wrapped in a hashing, fingerprinting or masking call is safe.
+        /// keeps the value out of the log. The called name itself must be a log call, so a constructor or a verify call whose
+        /// name only starts with a log word is not one. An argument wrapped in a hashing, fingerprinting or masking call is
+        /// safe.
         /// </summary>
         /// <param name="line">The line of code.</param>
         /// <returns>True when the line passes a secret value to a log or print call.</returns>
@@ -152,6 +155,11 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
+                if (!LoggingMarkers.IsLogCallName(CalledName(call.Groups["call"].Value)))
+                {
+                    continue;
+                }
+
                 int openParen = call.Value.IndexOf('(');
                 if (openParen < 0)
                 {
@@ -167,6 +175,18 @@ namespace AnointedAutomation.Compliance
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Takes the name of the called method from a call such as <c>_logger.LogError</c>, so the receiver
+        /// <c>_logger</c> is dropped and the name that writes the line remains.
+        /// </summary>
+        /// <param name="call">The call chain as the matcher captured it.</param>
+        /// <returns>The called name, without its receiver.</returns>
+        private static string CalledName(string call)
+        {
+            int lastDot = call.LastIndexOf('.');
+            return lastDot < 0 ? call.Trim() : call.Substring(lastDot + 1).Trim();
         }
 
         /// <summary>

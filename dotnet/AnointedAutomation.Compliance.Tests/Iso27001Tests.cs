@@ -441,6 +441,62 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a constructor call with a secret argument passes, so <c>new PrintfulWebhookState(secret, ...)</c>
+        /// is not a leak: the name only starts with a log word, it is not a log call. The API reported this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresConstructorCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
+                "public class PrintfulWebhooks\n{\n    public void Track(string secret)\n    {\n        PrintfulWebhookState state = new PrintfulWebhookState(secret, \"issued\");\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a second constructor call with a secret argument passes, so
+        /// <c>new PrintifyWebhookSignature(secret)</c> is not a leak; the API reported this shape as the second of the
+        /// two Printful lines.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSecondConstructorCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
+                "public class PrintfulWebhooks\n{\n    public object Create(string secret)\n    {\n        return new PrintifyWebhookSignature(secret);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a verify call with a secret argument passes, so
+        /// <c>PrintifyWebhookSignature.Verify(rawBody, auth.Signature, secret)</c> is not a leak: the called name is
+        /// <c>Verify</c> and only its receiver starts with a log word. The API reported this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSignatureVerifyCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintifyWebhooks.cs.txt",
+                "public class PrintifyWebhooks\n{\n    public bool Verify(string rawBody, Auth auth, string secret)\n    {\n        return PrintifyWebhookSignature.Verify(rawBody, auth.Signature, secret);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
         /// Proves that an endpoint with no input validation fails application security requirements, because the
         /// application then accepts input it never checked.
         /// </summary>
