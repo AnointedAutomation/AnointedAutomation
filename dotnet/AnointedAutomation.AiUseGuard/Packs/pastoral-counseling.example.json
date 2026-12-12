@@ -1,0 +1,18 @@
+{
+  "category": "pastoral-care",
+  "action": "mask-sentence",
+  "phrases": [
+    "confession",
+    "counseling session",
+    "marriage counseling",
+    "prayer request",
+    "addiction",
+    "affair",
+    "suicidal",
+    "abuse",
+    "divorce",
+    "grief"
+  ],
+  "patterns": [],
+  "minHits": 2
+}

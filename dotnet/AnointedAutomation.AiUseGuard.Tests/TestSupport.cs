@@ -125,5 +125,16 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             return Options(BuiltInDetectors.All(), MaskingKind.Label);
         }
+
+        /// <summary>
+        /// A category detector for the phrase <c>pastoral visit</c> that masks its whole sentence, so the engine tests
+        /// run one decided pack instead of the example packs' wider vocabulary.
+        /// </summary>
+        /// <returns>The detector.</returns>
+        internal static CategoryDetector PastoralVisit()
+        {
+            return new CategoryDetector(CategoryPackLoader.FromJson(
+                "{ \"category\": \"pastoral-care\", \"action\": \"mask-sentence\", \"phrases\": [\"pastoral visit\"], \"patterns\": [], \"minHits\": 1 }"));
+        }
     }
 }

@@ -48,7 +48,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             IDetector[] detectors = new IDetector[]
             {
                 new NameDetector(new string[] { "Mary Johnson" }, detectCueNames: false, detectCapitalisedSequences: false),
-                new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
+                TestGuards.PastoralVisit()
             };
             PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, MaskingKind.Label));
 
@@ -100,11 +100,11 @@ namespace AnointedAutomation.AiUseGuard.Tests
             IDetector[] forward = new IDetector[]
             {
                 new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)),
-                new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
+                TestGuards.PastoralVisit()
             };
             IDetector[] backward = new IDetector[]
             {
-                new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes),
+                TestGuards.PastoralVisit(),
                 new EmailDetector(new EmailDetectorOptions(detectObfuscated: false))
             };
             string text = "Pastoral visit: write to mary@example.org. Next item.";
@@ -204,18 +204,14 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void Redact_ThrowsForABlockPack()
         {
-            SensitiveCategoryPack pack = new SensitiveCategoryPack(
-                "confession-notes",
-                RedactionCategory.CounselingNote,
-                new string[] { "confession" },
-                1,
-                SensitiveContentAction.Block);
-            IDetector[] detectors = new IDetector[] { new SensitiveCategoryDetector(pack) };
+            CategoryPack pack = CategoryPackLoader.FromJson(
+                "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\"], \"patterns\": [], \"minHits\": 1 }");
+            IDetector[] detectors = new IDetector[] { new CategoryDetector(pack) };
             PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, MaskingKind.Label));
 
             PromptBlockedException error = Assert.Throws<PromptBlockedException>(() => redactor.Redact("Her confession was long."));
 
-            Assert.Equal("confession-notes", error.DetectorId);
+            Assert.Equal("category.counseling", error.DetectorId);
             Assert.Equal(RedactionCategory.CounselingNote, error.category);
             Assert.DoesNotContain("Her confession was long", error.Message);
         }

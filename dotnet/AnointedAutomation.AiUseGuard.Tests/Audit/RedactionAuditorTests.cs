@@ -28,8 +28,8 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             "SSN 123-45-6789.",
             "Pastor Anna Hale prayed.",
             "She lives at 12 Chapel Lane, Brookfield, IL 60513 today.",
-            "We had a pastoral visit on Tuesday.",
-            "The confession was long."
+            "The prayer request followed the confession.",
+            "The confession was part of a counseling session."
         };
 
         /// <summary>

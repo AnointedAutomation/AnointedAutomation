@@ -37,7 +37,7 @@ string prompt = "Pastor Anna Hale (anna@example.org) asked for prayer.";
 RedactionResult result = redactor.Redact(prompt);
 await auditor.RecordAsync(result, prompt, correlationId: "request-42", CancellationToken.None);
 
-// result.MaskedText: "[REDACTED:pastoral_note]"
+// result.MaskedText: "Pastor [REDACTED:name] ([REDACTED:email]) asked for prayer."
 // the log: one detection entry per masked value, then one summary entry
 ```
 
@@ -141,7 +141,7 @@ the rule above and reports the detector in the audit log under its `Id`.
 | `SsnDetector` | `123-45-6789` (0.90), `123 45 6789` (0.85), and `123456789` (0.60) when `SsnDetectorOptions.AllowUndashed` is on; the groups the SSA never issues are rejected, and an `SSN` or `social security` cue within 32 characters adds 0.09 | on, `allowUndashed: false`, `useContextKeywords: true` |
 | `NameDetector` | a gazetteer name (`pii.name.gazetteer`, 0.95) and a name after a title or a role cue (`pii.name`, 0.80); a bare capitalised sequence of two or three tokens (`pii.name`, 0.50) only when you turn that pass on | on, with cue names only |
 | `AddressDetector` | `123 Main St Apt 4, Springfield, IL 62704` (0.85), `PO Box 12` (0.90) | on |
-| `SensitiveCategoryDetector` | the whole sentence that holds a pack keyword | on, for `SensitiveCategoryPack.PastoralNotes` and `.CounselingNotes` |
+| `CategoryDetector` | the whole sentence or paragraph that a JSON pack's phrases and patterns mark | on, for the `pastoral-counseling` example pack |
 
 A bare name needs the gazetteer (`new NameDetector(new[] { "Mary Johnson" }, detectCueNames: true, detectCapitalisedSequences: false)`),
 because two capitalized words are also a street or a book title. A sensitive keyword masks its whole sentence, because the
@@ -167,22 +167,40 @@ cost and a name sent to a model is not.
 
 ## Sensitive category packs
 
-A pack carries its phrases, a threshold and an action:
+A sensitive category is data, not code: an organization writes a pack in JSON and the guard masks the whole sentence or
+paragraph that carries it.
 
-```csharp
-SensitiveCategoryPack pack = new SensitiveCategoryPack(
-    "confession-notes",
-    RedactionCategory.CounselingNote,
-    new[] { "confession", "counseling session" },
-    minHits: 2,
-    action: SensitiveContentAction.Block);
-
-detectors.Add(new SensitiveCategoryDetector(pack));
+```json
+{
+  "category": "pastoral-care",
+  "action": "mask-sentence",
+  "phrases": ["confession", "counseling session", "prayer request"],
+  "patterns": [],
+  "minHits": 2
+}
 ```
 
-A phrase must be a whole word, so `confession` does not hit inside `confessional`. A sentence with fewer `minHits` phrases
-is left alone. `Mask` (the default) masks the sentence; `Block` refuses the prompt. A malformed pack throws
-`ArgumentException` with a message that names the pack and the field.
+```csharp
+CategoryPack pack = CategoryPackLoader.FromJson(json);
+detectors.Add(new CategoryDetector(pack));
+
+// Two example packs are embedded in the package. They are examples, not complete vocabularies.
+IDetector medical = new CategoryDetector(CategoryPackLoader.LoadExample(CategoryPackLoader.Medical));
+```
+
+- The JSON has exactly five fields and an unknown property fails, so a misspelled field never falls back to a default.
+  `category` matches `^[a-z][a-z0-9-]{0,47}$` and becomes the detector id `category.<category>`: `pastoral-care` reports
+  `RedactionCategory.PastoralNote`, `counseling` reports `RedactionCategory.CounselingNote` and any other name reports
+  `RedactionCategory.Custom`.
+- `action` is `mask-sentence`, `mask-paragraph` or `block`. `block` refuses the prompt: the engine returns a blocked
+  result that names the category and holds no masked text, so no raw text leaves the guard.
+- `phrases` needs at least one entry, and a phrase counts only as a whole word, in any case, so `confession` does not hit
+  inside `confessional`. `patterns` may be empty and each entry is a non-backtracking .NET regular expression. `minHits`
+  is at least 1, and a unit with fewer hits is left alone.
+- A sentence ends after `.`, `!` or `?` that white space follows, and a paragraph ends at a blank line. The span is the
+  unit without its surrounding white space.
+- A malformed pack throws `ArgumentException` that names the pack and the field, for example
+  `Category pack 'counseling': field 'phrases' needs at least one phrase.`
 
 ## Audit log
 

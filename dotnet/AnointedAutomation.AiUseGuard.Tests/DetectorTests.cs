@@ -126,56 +126,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Equal(RedactionCategory.StreetAddress, matches[0].category);
         }
 
-        /// <summary>Proves the pastoral pack masks the whole sentence that holds the keyword, not only the keyword.</summary>
-        [Fact]
-        public void SensitiveCategoryDetector_MasksWholeSentence()
-        {
-            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes);
-            string text = "We had a pastoral visit on Tuesday. The weather was fine.";
-
-            IReadOnlyList<Detection> matches = detector.Detect(text);
-
-            Assert.Single(matches);
-            Assert.Equal("We had a pastoral visit on Tuesday.", matches[0].Value);
-            Assert.Equal(RedactionCategory.PastoralNote, matches[0].category);
-            Assert.Equal("pastoral-notes", matches[0].DetectorId);
-        }
-
-        /// <summary>Proves two keywords in one sentence give one match, so a sentence is masked once.</summary>
-        [Fact]
-        public void SensitiveCategoryDetector_DeduplicatesOneSentence()
-        {
-            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(SensitiveCategoryPack.CounselingNotes);
-            string text = "A counseling session and a therapy session were booked.";
-
-            Assert.Single(detector.Detect(text));
-        }
-
-        /// <summary>
-        /// Proves a stop inside a word does not end the sentence, so an address in a sensitive sentence stays inside the
-        /// one span the mask covers instead of leaving the rest of the value in the prompt.
-        /// </summary>
-        [Fact]
-        public void SensitiveCategoryDetector_DoesNotEndAtAStopInsideAWord()
-        {
-            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes);
-
-            IReadOnlyList<Detection> matches = detector.Detect("Pastoral visit: mary@example.org asked for prayer. Next item.");
-
-            Detection match = Assert.Single(matches);
-            Assert.Equal("Pastoral visit: mary@example.org asked for prayer.", match.Value);
-        }
-
-        /// <summary>Proves a pack rejects a missing id, category or keyword.</summary>
-        [Fact]
-        public void SensitiveCategoryPack_ValidatesItsInputs()
-        {
-            Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack(" ", RedactionCategory.PastoralNote, new string[] { "visit" }));
-            Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack("pack", RedactionCategory.None, new string[] { "visit" }));
-            Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack("pack", RedactionCategory.Custom, Array.Empty<string>()));
-            Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack("pack", RedactionCategory.Custom, new string[] { " " }));
-        }
-
         /// <summary>Proves the default set covers every built-in category once and runs the name and address detectors.
         /// </summary>
         [Fact]
@@ -183,7 +133,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             IReadOnlyList<IDetector> detectors = BuiltInDetectors.All();
 
-            Assert.Equal(7, detectors.Count);
+            Assert.Equal(6, detectors.Count);
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             Assert.All(detectors, detector => Assert.True(ids.Add(detector.Id)));
             Assert.Contains(detectors, detector => string.Equals(detector.Id, DetectorIds.Name, StringComparison.Ordinal));
@@ -196,7 +146,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.PersonName);
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.StreetAddress);
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.PastoralNote);
-            Assert.Contains(detectors, detector => detector.category == RedactionCategory.CounselingNote);
         }
 
         /// <summary>
@@ -237,47 +186,5 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Empty(undashed.Detect("SSN 666456789."));
         }
 
-        /// <summary>Proves a pack keyword must be a whole word, so a longer word that holds it is not masked.</summary>
-        [Fact]
-        public void SensitiveCategoryDetector_RequiresAWholeWord()
-        {
-            SensitiveCategoryPack pack = new SensitiveCategoryPack("notes", RedactionCategory.CounselingNote, new string[] { "confession" });
-            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(pack);
-
-            Assert.Empty(detector.Detect("The confessional was quiet."));
-            Assert.Empty(detector.Detect("A preconfession chat."));
-            Assert.Single(detector.Detect("The confession was long."));
-        }
-
-        /// <summary>Proves a sentence below the pack's minHits is not masked and one at the threshold is.</summary>
-        [Fact]
-        public void SensitiveCategoryDetector_AppliesMinimumHits()
-        {
-            SensitiveCategoryPack pack = new SensitiveCategoryPack(
-                "notes",
-                RedactionCategory.CounselingNote,
-                new string[] { "counseling session", "therapy session" },
-                2,
-                SensitiveContentAction.Mask);
-            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(pack);
-
-            Assert.Empty(detector.Detect("We booked a counseling session."));
-            Assert.Single(detector.Detect("We booked a counseling session and a therapy session."));
-        }
-
-        /// <summary>Proves a malformed pack names the pack and the field in its error.</summary>
-        [Fact]
-        public void SensitiveCategoryPack_NamesThePackAndFieldInAnError()
-        {
-            ArgumentException threshold = Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack(
-                "notes", RedactionCategory.CounselingNote, new string[] { "confession" }, 0, SensitiveContentAction.Mask));
-            Assert.Contains("notes", threshold.Message);
-            Assert.Contains("minHits", threshold.Message);
-
-            ArgumentException action = Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack(
-                "notes", RedactionCategory.CounselingNote, new string[] { "confession" }, 1, SensitiveContentAction.None));
-            Assert.Contains("notes", action.Message);
-            Assert.Contains("action", action.Message);
-        }
     }
 }

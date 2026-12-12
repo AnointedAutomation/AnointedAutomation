@@ -1,0 +1,16 @@
+{
+  "category": "medical",
+  "action": "mask-sentence",
+  "phrases": [
+    "diagnosis",
+    "prescription",
+    "chemotherapy",
+    "HIV",
+    "pregnancy",
+    "surgery",
+    "mental health",
+    "medication"
+  ],
+  "patterns": [],
+  "minHits": 2
+}
