@@ -72,6 +72,22 @@ namespace AnointedAutomation.AdGrantsCompliance
         Removed = 3
     }
 
+    /// <summary>The served state of a campaign, so the Smart exemption reads only the campaigns that can serve.</summary>
+    public enum CampaignStatus
+    {
+        /// <summary>Not determined: the export did not say. A campaign is never built with it.</summary>
+        Unknown = 0,
+
+        /// <summary>The campaign can serve.</summary>
+        Enabled = 1,
+
+        /// <summary>The campaign is paused.</summary>
+        Paused = 2,
+
+        /// <summary>The campaign is removed.</summary>
+        Removed = 3
+    }
+
     /// <summary>The kind of campaign, as the export names it.</summary>
     public enum CampaignType
     {
@@ -177,7 +193,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="impressions">The impressions the export reports, or null when it reports none. Not negative.</param>
         /// <param name="clicks">The clicks the export reports, or null when it reports none. Not negative, and not above the impressions.</param>
         /// <exception cref="ArgumentException">The text is null or blank, the score is outside 0 to 10, or a count is negative or above its cap.</exception>
-        public KeywordData(string Text, int qualityScore, long? impressions = null, long? clicks = null)
+        public KeywordData(string Text, int qualityScore, long? impressions, long? clicks)
         {
             if (string.IsNullOrWhiteSpace(Text))
             {
@@ -321,8 +337,9 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="geoSetting">How the campaign targets locations. <see cref="GeoSetting.Unknown"/> is rejected.</param>
         /// <param name="GeoTargets">The location targets. Not null.</param>
         /// <param name="AdGroups">The ad groups. Not null.</param>
+        /// <param name="status">The served state. <see cref="CampaignStatus.Unknown"/> is rejected.</param>
         /// <param name="campaignType">The kind of campaign, or <see cref="CampaignType.Unknown"/> when the export does not say.</param>
-        /// <exception cref="ArgumentException">A string is null or blank, or the setting is Unknown.</exception>
+        /// <exception cref="ArgumentException">A string is null or blank, or the setting or the status is Unknown.</exception>
         /// <exception cref="ArgumentNullException">A list is null.</exception>
         public CampaignData(
             string Id,
@@ -330,7 +347,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             GeoSetting geoSetting,
             IReadOnlyList<GeoTarget> GeoTargets,
             IReadOnlyList<AdGroupData> AdGroups,
-            CampaignType campaignType = CampaignType.Unknown)
+            CampaignStatus status,
+            CampaignType campaignType)
         {
             if (string.IsNullOrWhiteSpace(Id))
             {
@@ -343,6 +361,10 @@ namespace AnointedAutomation.AdGrantsCompliance
             if (geoSetting == GeoSetting.Unknown)
             {
                 throw new ArgumentException("A campaign needs a location setting.", nameof(geoSetting));
+            }
+            if (status == CampaignStatus.Unknown)
+            {
+                throw new ArgumentException("A campaign needs a status.", nameof(status));
             }
             if (GeoTargets == null)
             {
@@ -358,6 +380,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.geoSetting = geoSetting;
             this.GeoTargets = GeoTargets;
             this.AdGroups = AdGroups;
+            this.status = status;
             this.campaignType = campaignType;
         }
 
@@ -375,6 +398,9 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The ad groups.</summary>
         public IReadOnlyList<AdGroupData> AdGroups { get; }
+
+        /// <summary>The served state.</summary>
+        public CampaignStatus status { get; }
 
         /// <summary>The kind of campaign, or <see cref="CampaignType.Unknown"/> when the export does not say.</summary>
         public CampaignType campaignType { get; }

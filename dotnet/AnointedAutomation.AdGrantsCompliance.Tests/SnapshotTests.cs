@@ -23,7 +23,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_UnknownCampaign_Throws()
         {
             AccountSnapshotBuilder builder = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n");
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n");
 
             AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
                 () => builder.AddAdGroupsCsv("Campaign ID,Ad group ID,Ad group\n999,200,Mentoring\n"));
@@ -32,12 +32,43 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(2, error.line);
         }
 
+        /// <summary>The campaign export status is read, so the Smart exemption sees which campaigns can serve.</summary>
+        [Fact]
+        public void Builder_CampaignStatus_IsRead()
+        {
+            AccountSnapshot snapshot = new AccountSnapshotBuilder()
+                .AddCampaignsCsv("Campaign ID,Campaign,Status,Campaign type\n100,One,enabled,smart\n101,Two,paused,search\n")
+                .AddLocationsCsv(
+                    "Campaign ID,Location setting,Location,Location type\n"
+                    + "100,presence,Denver,city\n101,presence,Denver,city\n")
+                .AddPerformanceCsv(
+                    "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
+                    + "2026-01,10,1,1,enabled,other\n")
+                .Build();
+
+            Assert.Equal(CampaignStatus.Enabled, snapshot.Campaigns[0].status);
+            Assert.Equal(CampaignType.Smart, snapshot.Campaigns[0].campaignType);
+            Assert.Equal(CampaignStatus.Paused, snapshot.Campaigns[1].status);
+        }
+
+        /// <summary>A campaign status the export does not know is refused with the line, not guessed.</summary>
+        [Fact]
+        public void Builder_UnknownCampaignStatus_Throws()
+        {
+            AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
+                () => new AccountSnapshotBuilder().AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,on\n"));
+
+            Assert.Contains("not enabled, paused or removed", error.Message, StringComparison.Ordinal);
+            Assert.Equal("campaigns", error.Export);
+            Assert.Equal(2, error.line);
+        }
+
         /// <summary>An unclosed quote is refused with the line, so the file can be fixed.</summary>
         [Fact]
         public void Builder_UnclosedQuote_Throws()
         {
             AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
-                () => new AccountSnapshotBuilder().AddCampaignsCsv("Campaign ID,Campaign\n100,\"One\n"));
+                () => new AccountSnapshotBuilder().AddCampaignsCsv("Campaign ID,Campaign,Status\n100,\"One\n"));
 
             Assert.Contains("not closed", error.Message, StringComparison.Ordinal);
             Assert.Equal(2, error.line);
@@ -48,7 +79,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_QuotedFieldWithComma_KeepsTheComma()
         {
             AccountSnapshot snapshot = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,\"Outreach, Denver\"\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,\"Outreach, Denver\",enabled\n")
                 .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")
                 .AddPerformanceCsv(
                     "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
@@ -63,7 +94,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_MonthsInAnyOrder_AreSortedOldestFirst()
         {
             AccountSnapshot snapshot = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
                 .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")
                 .AddPerformanceCsv(
                     "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
@@ -81,7 +112,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
                 () => new AccountSnapshotBuilder()
-                    .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
+                    .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
                     .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")
                     .AddPerformanceCsv(
                         "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
@@ -97,7 +128,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_CampaignWithoutLocationRow_Throws()
         {
             AccountSnapshotBuilder builder = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
                 .AddPerformanceCsv(
                     "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
                     + "2026-01,10,1,1,enabled,other\n");
@@ -112,7 +143,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_DashQualityScore_IsUnknown()
         {
             AccountSnapshot snapshot = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
                 .AddAdGroupsCsv("Campaign ID,Ad group ID,Ad group\n100,200,Mentoring\n")
                 .AddKeywordsCsv("Campaign ID,Ad group ID,Keyword,Quality Score\n100,200,mentoring for teens,--\n")
                 .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")

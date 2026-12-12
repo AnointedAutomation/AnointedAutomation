@@ -23,25 +23,26 @@ namespace AnointedAutomation.AdGrantsCompliance
         private int _sitelinkAssets;
 
         /// <summary>Reads the campaign export.</summary>
-        /// <param name="csv">Columns <c>Campaign ID</c> and <c>Campaign</c>. Not null.</param>
+        /// <param name="csv">Columns <c>Campaign ID</c>, <c>Campaign</c> and <c>Status</c>. Not null.</param>
         /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="AdGrantsFormatException">The export is malformed, or an id or name is missing.</exception>
+        /// <exception cref="AdGrantsFormatException">The export is malformed, or an id, name or status is missing or invalid.</exception>
         public AccountSnapshotBuilder AddCampaignsCsv(string csv)
         {
             IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "campaigns");
-            Dictionary<string, int> columns = Header(rows[0], "campaigns", "Campaign ID", "Campaign");
+            Dictionary<string, int> columns = Header(rows[0], "campaigns", "Campaign ID", "Campaign", "Status");
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
                 string id = Required(row, columns, "Campaign ID", "campaigns");
                 string name = Required(row, columns, "Campaign", "campaigns");
+                CampaignStatus status = ParseCampaignStatus(Required(row, columns, "Status", "campaigns"), row.line);
                 CampaignType type = CampaignTypeOf(row, columns);
                 if (_campaignsById.ContainsKey(id))
                 {
                     throw new AdGrantsFormatException("The campaign id '" + id + "' appears twice.", "campaigns", row.line);
                 }
 
-                CampaignDraft draft = new CampaignDraft(id, name, type);
+                CampaignDraft draft = new CampaignDraft(id, name, status, type);
                 _campaigns.Add(draft);
                 _campaignsById.Add(id, draft);
             }
@@ -298,6 +299,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                     draft.Setting,
                     draft.GeoTargets.AsReadOnly(),
                     adGroups.AsReadOnly(),
+                    draft.Status,
                     draft.Type));
             }
 
@@ -344,6 +346,27 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
 
             return columns;
+        }
+
+        private static CampaignStatus ParseCampaignStatus(string text, int line)
+        {
+            if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignStatus.Enabled;
+            }
+            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignStatus.Paused;
+            }
+            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignStatus.Removed;
+            }
+
+            throw new AdGrantsFormatException(
+                "The campaign status '" + text + "' is not enabled, paused or removed.",
+                "campaigns",
+                line);
         }
 
         private static CampaignType CampaignTypeOf(CsvRow row, Dictionary<string, int> columns)
@@ -645,16 +668,19 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         private sealed class CampaignDraft
         {
-            internal CampaignDraft(string id, string name, CampaignType type)
+            internal CampaignDraft(string id, string name, CampaignStatus status, CampaignType type)
             {
                 this.Id = id;
                 this.Name = name;
+                this.Status = status;
                 this.Type = type;
             }
 
             internal string Id { get; }
 
             internal string Name { get; }
+
+            internal CampaignStatus Status { get; }
 
             internal CampaignType Type { get; }
 

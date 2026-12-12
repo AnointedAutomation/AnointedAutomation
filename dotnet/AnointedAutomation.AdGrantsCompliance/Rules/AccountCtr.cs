@@ -85,11 +85,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         }
 
         /// <summary>
-        /// True when the export names at least one campaign and every campaign is a Smart campaign, the one case the
-        /// account management policy exempts from the 5 percent rule.
+        /// True when the export names at least one enabled campaign and every enabled campaign is a Smart campaign, the one
+        /// case the account management policy exempts from the 5 percent rule. A paused or removed campaign serves no ads,
+        /// so it does not change the kind of account.
         /// </summary>
         /// <param name="snapshot">The exported account. Not null.</param>
-        /// <returns>True when every campaign is a Smart campaign.</returns>
+        /// <returns>True when every enabled campaign is a Smart campaign.</returns>
         /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
         internal static bool IsSmartOnly(AccountSnapshot snapshot)
         {
@@ -97,20 +98,24 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             {
                 throw new ArgumentNullException(nameof(snapshot));
             }
-            if (snapshot.Campaigns.Count == 0)
-            {
-                return false;
-            }
 
+            bool anyEnabled = false;
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
-                if (snapshot.Campaigns[i].campaignType != CampaignType.Smart)
+                CampaignData campaign = snapshot.Campaigns[i];
+                if (campaign.status != CampaignStatus.Enabled)
+                {
+                    continue;
+                }
+                if (campaign.campaignType != CampaignType.Smart)
                 {
                     return false;
                 }
+
+                anyEnabled = true;
             }
 
-            return true;
+            return anyEnabled;
         }
 
         /// <summary>

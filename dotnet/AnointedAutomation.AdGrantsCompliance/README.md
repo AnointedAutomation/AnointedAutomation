@@ -45,8 +45,9 @@ Console.Write(ComplianceReportWriter.ToText(report));
 
 The account CTR is always the month's clicks divided by its impressions, never the average of the campaign rates, because
 the policy measures the account. The floor is the constant `CtrMonthlyBelowFiveRule.MinimumCtr` (0.05), not an option,
-because it is the published policy number. An account whose campaign export names Smart campaigns only is exempt: the
-monthly rule gives one `Info` finding instead of warnings, and the consecutive rule stays quiet.
+because it is the published policy number. An account with at least one enabled campaign whose enabled campaigns are all
+Smart campaigns is exempt: the monthly rule gives one `Info` finding instead of warnings, and the consecutive rule stays
+quiet. Paused and removed campaigns serve no ads, so they do not change the kind of account.
 
 ### The documented single-word exceptions
 
@@ -77,7 +78,7 @@ because each one refers to the one before it.
 
 | Export | Columns |
 |---|---|
-| `campaigns.csv` | `Campaign ID`, `Campaign`; optional `Campaign type` |
+| `campaigns.csv` | `Campaign ID`, `Campaign`, `Status`; optional `Campaign type` |
 | `ad-groups.csv` | `Campaign ID`, `Ad group ID`, `Ad group` |
 | `ads.csv` | `Campaign ID`, `Ad group ID`, `Ad ID`, `Ad type`, `Ad status` |
 | `keywords.csv` | `Campaign ID`, `Ad group ID`, `Keyword`, `Quality Score`; optional `Impressions` and `Clicks` |
@@ -85,6 +86,7 @@ because each one refers to the one before it.
 | `sitelinks.csv` | `Asset` (one row per sitelink asset) |
 | `performance.csv` | `Month`, `Impressions`, `Clicks`, `Conversions`, `Conversion tracking`, `Conversion category` |
 
+- `Status` on a campaign: `enabled`, `paused` or `removed`.
 - `Campaign type`: `smart`, `search` or `other`; a blank cell or no column means the export does not say, and the
   Smart exemption then does not apply.
 - `Ad type`: `text`, `responsive search`, `responsive display` or `other`.

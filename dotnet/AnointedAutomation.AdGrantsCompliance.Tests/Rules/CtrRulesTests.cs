@@ -177,6 +177,51 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>
+        /// A paused Search campaign does not change the kind of account: the only enabled campaign is Smart, so the account
+        /// is exempt, as the issue's Smart-only decision says.
+        /// </summary>
+        [Fact]
+        public void SmartEnabledWithPausedSearchCampaign_IsExempt()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month(2026, 11, 1000, 10, 2),
+                SampleAccount.Month(2026, 12, 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.CampaignOfStatus("Smart one", CampaignStatus.Enabled, CampaignType.Smart, SampleAccount.AdGroup("smart", 2)),
+                SampleAccount.CampaignOfStatus("Search one", CampaignStatus.Paused, CampaignType.Search, SampleAccount.AdGroup("search", 2)));
+
+            IReadOnlyList<AdGrantsFinding> findings = new CtrMonthlyBelowFiveRule().Evaluate(snapshot);
+
+            AdGrantsFinding finding = Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Info, finding.severity);
+            Assert.Empty(new CtrTwoConsecutiveMonthsRule().Evaluate(snapshot));
+        }
+
+        /// <summary>
+        /// An account with no enabled campaign gives no Smart exemption, because the decision needs at least one enabled
+        /// campaign, so the monthly rule goes on and warns.
+        /// </summary>
+        [Fact]
+        public void NoEnabledCampaign_NoExemption()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month(2026, 12, 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.CampaignOfStatus("Smart one", CampaignStatus.Paused, CampaignType.Smart, SampleAccount.AdGroup("smart", 2)));
+
+            AdGrantsFinding finding = Assert.Single(new CtrMonthlyBelowFiveRule().Evaluate(snapshot));
+
+            Assert.Equal(AdGrantSeverity.Warning, finding.severity);
+            Assert.Contains("1.00%", finding.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// The fix lists at most ten keywords, highest impressions first, each line naming the keyword, its campaign and
         /// ad group, and its own rate.
         /// </summary>

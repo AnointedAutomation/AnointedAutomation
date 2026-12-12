@@ -80,7 +80,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Keyword_ScoreAboveTen_Throws()
         {
-            Assert.Throws<ArgumentException>(() => new KeywordData("mentoring", 11));
+            Assert.Throws<ArgumentException>(() => new KeywordData("mentoring", 11, null, null));
+        }
+
+        /// <summary>A campaign with the undetermined status is refused, so no campaign is silently treated as paused.</summary>
+        [Fact]
+        public void Campaign_StatusUnknown_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => SampleAccount.CampaignOfStatus("Community", CampaignStatus.Unknown, CampaignType.Smart));
         }
 
         /// <summary>An account snapshot needs a campaign, so an empty export is never a silent pass.</summary>
