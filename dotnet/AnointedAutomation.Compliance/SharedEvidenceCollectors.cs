@@ -401,7 +401,8 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reports every credential-shaped literal that is not a placeholder or an environment reference.
+        /// Reports every credential-shaped literal that is not a placeholder or an environment reference, in product
+        /// source only: a test fixture may carry the very literal the check prohibits.
         /// </summary>
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
@@ -409,6 +410,11 @@ namespace AnointedAutomation.Compliance
             int reported = 0;
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
             {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
@@ -581,7 +587,8 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reports plaintext endpoints, passes on TLS evidence and is not applicable without network calls.
+        /// Reports plaintext endpoints in product source only, passes on TLS evidence and is not applicable without
+        /// network calls: a test that calls a local stub over http is not a product endpoint.
         /// </summary>
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
@@ -589,6 +596,11 @@ namespace AnointedAutomation.Compliance
             int reported = 0;
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
             {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
@@ -615,7 +627,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string token in TlsTokens)
             {
-                ScannedFile? file = Scan.FirstCodeOrConfigContaining(token);
+                ScannedFile? file = FirstNonTestCodeOrConfigWith(new[] { token }, out _);
                 if (file != null)
                 {
                     Pass(result, "TLS is enforced or used ('" + token + "').", file.Path, file.LineOf(token));
@@ -625,7 +637,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string token in NetworkTokens)
             {
-                ScannedFile? file = Scan.FirstCodeOrConfigContaining(token);
+                ScannedFile? file = FirstNonTestCodeOrConfigWith(new[] { token }, out _);
                 if (file != null)
                 {
                     Fail(result, InFile(
@@ -1372,13 +1384,18 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Finds the first source file that handles data requiring an inventory.
+        /// Finds the first product source file that handles data requiring an inventory.
         /// </summary>
         /// <returns>The file, or null when none does.</returns>
         private ScannedFile? FirstDataFile()
         {
             foreach (ScannedFile file in Scan.CodeFiles())
             {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
                 foreach (string token in DataTokens)
                 {
                     if (file.Contains(token))

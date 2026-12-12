@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Diagnostics;
@@ -173,7 +174,7 @@ namespace AnointedAutomation.Analyzers
                 return true;
             }
 
-            if (IsNoOracleCompliant(clause, settings))
+            if (IsNoOracleCatch(clause, settings))
             {
                 return true;
             }
@@ -190,17 +191,17 @@ namespace AnointedAutomation.Analyzers
                 return true;
             }
 
-            if (settings.AllowExceptionFlowToResult && ExceptionFlows(clause.Handler, local))
+            if (settings.AllowExceptionFlowToResult && FlowsToResult(clause.Handler, local))
             {
                 return true;
             }
 
-            if (IsStderrCompliant(clause.Handler, settings))
+            if (IsStderrWrite(clause.Handler, settings))
             {
                 return true;
             }
 
-            if (DelegatesToCompliant(clause.Handler, local, settings, depth))
+            if (DelegatesToLogger(clause.Handler, local, settings, depth))
             {
                 return true;
             }
@@ -465,7 +466,7 @@ namespace AnointedAutomation.Analyzers
             return IsReferenceTo(operation, local);
         }
 
-        private static bool ExceptionFlows(IOperation handler, ISymbol? local)
+        private static bool FlowsToResult(IOperation handler, ISymbol? local)
         {
             if (local == null)
             {
@@ -531,7 +532,7 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static bool IsStderrCompliant(IOperation handler, Settings settings)
+        private static bool IsStderrWrite(IOperation handler, Settings settings)
         {
             if (settings.StderrAssemblies.IsEmpty || settings.AssemblyName == null)
             {
@@ -590,7 +591,7 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static bool IsNoOracleCompliant(ICatchClauseOperation clause, Settings settings)
+        private static bool IsNoOracleCatch(ICatchClauseOperation clause, Settings settings)
         {
             if (settings.NoOracleNamespaces.IsEmpty || settings.NamespaceName == null)
             {
@@ -664,7 +665,7 @@ namespace AnointedAutomation.Analyzers
             return false;
         }
 
-        private static bool DelegatesToCompliant(IOperation handler, ISymbol? local, Settings settings, int depth)
+        private static bool DelegatesToLogger(IOperation handler, ISymbol? local, Settings settings, int depth)
         {
             if (local == null)
             {
@@ -791,7 +792,7 @@ namespace AnointedAutomation.Analyzers
                     return true;
                 }
 
-                if (depth > 0 && DelegatesToCompliant(body, exceptionSymbol, settings, depth))
+                if (depth > 0 && DelegatesToLogger(body, exceptionSymbol, settings, depth))
                 {
                     return true;
                 }
@@ -866,38 +867,17 @@ namespace AnointedAutomation.Analyzers
             }
         }
 
+        /// <summary>
+        /// Matches an assembly name against a configured glob. <c>*</c> is the only wildcard: a <c>?</c> or any other
+        /// character stands for itself, so a glob cannot match by accident. The comparison ignores case.
+        /// </summary>
+        /// <param name="pattern">The configured glob, for example <c>*.Cli</c>.</param>
+        /// <param name="value">The assembly name to match.</param>
+        /// <returns>True when the whole assembly name matches the glob.</returns>
         private static bool GlobMatches(string pattern, string value)
         {
-            if (pattern.Length == 0)
-            {
-                return value.Length == 0;
-            }
-
-            if (pattern[0] == '*')
-            {
-                string rest = pattern.Substring(1);
-                for (int index = 0; index <= value.Length; index++)
-                {
-                    if (GlobMatches(rest, value.Substring(index)))
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
-            }
-
-            if (value.Length == 0)
-            {
-                return false;
-            }
-
-            if (pattern[0] == '?' || string.Equals(pattern.Substring(0, 1), value.Substring(0, 1), StringComparison.OrdinalIgnoreCase))
-            {
-                return GlobMatches(pattern.Substring(1), value.Substring(1));
-            }
-
-            return false;
+            string expression = "^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$";
+            return Regex.IsMatch(value, expression, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
         private sealed class Settings

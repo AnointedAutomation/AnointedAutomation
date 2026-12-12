@@ -17,9 +17,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(new string[] { "Mary Okafor" }, false, false);
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect("we prayed with MARY OKAFOR today");
+            IReadOnlyList<Detection> matches = detector.Detect("we prayed with MARY OKAFOR today");
 
-            RedactionMatch match = Assert.Single(matches);
+            Detection match = Assert.Single(matches);
             Assert.Equal(DetectorIds.NameGazetteer, match.DetectorId);
             Assert.Equal(RedactionCategory.PersonName, match.category);
             Assert.Equal(15, match.start);
@@ -43,7 +43,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(new string[] { "Mary" }, false, false);
 
-            RedactionMatch match = Assert.Single(detector.Detect("Mary came"));
+            Detection match = Assert.Single(detector.Detect("Mary came"));
             Assert.Equal("Mary", match.Value);
             Assert.Equal(DetectorIds.NameGazetteer, match.DetectorId);
         }
@@ -54,7 +54,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(new string[] { "Mary", "Mary Okafor" }, false, false);
 
-            RedactionMatch match = Assert.Single(detector.Detect("Mary Okafor prayed"));
+            Detection match = Assert.Single(detector.Detect("Mary Okafor prayed"));
             Assert.Equal("Mary Okafor", match.Value);
             Assert.Equal(11, match.length);
         }
@@ -74,7 +74,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(new string[] { "  mary   okafor " }, false, false);
 
-            RedactionMatch match = Assert.Single(detector.Detect("Mary Okafor prayed"));
+            Detection match = Assert.Single(detector.Detect("Mary Okafor prayed"));
             Assert.Equal("Mary Okafor", match.Value);
         }
 
@@ -84,7 +84,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(Array.Empty<string>(), true, false);
 
-            RedactionMatch match = Assert.Single(detector.Detect("Pastor John Mills called"));
+            Detection match = Assert.Single(detector.Detect("Pastor John Mills called"));
             Assert.Equal(DetectorIds.Name, match.DetectorId);
             Assert.Equal(7, match.start);
             Assert.Equal(10, match.length);
@@ -98,7 +98,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(Array.Empty<string>(), true, false);
 
-            RedactionMatch match = Assert.Single(detector.Detect("We asked Dr. Hale to pray."));
+            Detection match = Assert.Single(detector.Detect("We asked Dr. Hale to pray."));
             Assert.Equal("Hale", match.Value);
             Assert.Equal(0.80, match.confidence, 2);
         }
@@ -129,7 +129,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(Array.Empty<string>(), false, true);
 
-            RedactionMatch match = Assert.Single(detector.Detect("We met Mary Okafor today."));
+            Detection match = Assert.Single(detector.Detect("We met Mary Okafor today."));
             Assert.Equal(DetectorIds.Name, match.DetectorId);
             Assert.Equal(7, match.start);
             Assert.Equal(11, match.length);
@@ -142,7 +142,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(Array.Empty<string>(), false, true);
 
-            RedactionMatch match = Assert.Single(detector.Detect("We met Anna Maria Hale today."));
+            Detection match = Assert.Single(detector.Detect("We met Anna Maria Hale today."));
             Assert.Equal("Anna Maria Hale", match.Value);
             Assert.Equal(0.50, match.confidence, 2);
         }
@@ -180,7 +180,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(new string[] { "Mary Okafor" }, false, true);
 
-            RedactionMatch match = Assert.Single(detector.Detect("We met Mary Okafor today."));
+            Detection match = Assert.Single(detector.Detect("We met Mary Okafor today."));
             Assert.Equal(DetectorIds.NameGazetteer, match.DetectorId);
             Assert.Equal(0.95, match.confidence, 2);
         }
@@ -191,7 +191,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             NameDetector detector = new NameDetector(Array.Empty<string>(), true, true);
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect("Pastor John Mills called Mary Okafor.");
+            IReadOnlyList<Detection> matches = detector.Detect("Pastor John Mills called Mary Okafor.");
 
             Assert.Equal(2, matches.Count);
             Assert.Equal("John Mills", matches[0].Value);

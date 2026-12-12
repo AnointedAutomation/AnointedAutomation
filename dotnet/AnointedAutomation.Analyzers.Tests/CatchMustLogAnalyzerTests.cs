@@ -400,7 +400,7 @@ namespace AnointedAutomation.Analyzers.Tests
         /// Proves a typed-result return that carries the exception is compliant.
         /// </summary>
         [Fact]
-        public async Task ReturnResultWithTheException_NoDiagnostic()
+        public async Task ReturnResultFailWithException_NoDiagnostic()
         {
             string source = @"class Result
 {
@@ -429,7 +429,7 @@ class C
         /// Proves a typed-result object initializer that carries the message is compliant.
         /// </summary>
         [Fact]
-        public async Task ReturnObjectWithTheMessage_NoDiagnostic()
+        public async Task ReturnObjectWithMessage_NoDiagnostic()
         {
             string source = @"class Response
 {
@@ -458,7 +458,7 @@ class C
         /// Proves assigning the exception to a field is compliant, because the caller can act on it later.
         /// </summary>
         [Fact]
-        public async Task AssignTheExceptionToAField_NoDiagnostic()
+        public async Task FieldAssignedFromException_NoDiagnostic()
         {
             string source = @"class C
 {
@@ -480,10 +480,39 @@ class C
         }
 
         /// <summary>
+        /// Proves passing the caught exception as a <c>ref</c> argument is compliant, because the callee shares the
+        /// exception with the caller instead of one side keeping it silent.
+        /// </summary>
+        [Fact]
+        public async Task OutParameterGetsException_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            Replace(ref ex);
+        }
+    }
+
+    static void Replace(ref System.Exception ex)
+    {
+        ex = new System.Exception();
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves the exception-flow allowance can be turned off, so the same catch reports.
         /// </summary>
         [Fact]
-        public async Task ExceptionFlowOff_Reports()
+        public async Task AllowFlowToResultFalse_Reports()
         {
             string source = @"class Result
 {
@@ -514,7 +543,7 @@ class C
         /// Proves a delegation to a same-assembly helper two calls deep is compliant at the default depth.
         /// </summary>
         [Fact]
-        public async Task DelegationTwoDeep_NoDiagnostic()
+        public async Task DelegationDepth2_NoDiagnostic()
         {
             string source = Stub + @"class C
 {
@@ -547,7 +576,7 @@ class C
         /// Proves a delegation three calls deep is beyond the default depth and reports.
         /// </summary>
         [Fact]
-        public async Task DelegationThreeDeep_ReportsAtTheDefaultDepth()
+        public async Task DelegationDepth3_DefaultOption_Reports()
         {
             string source = Stub + @"class C
 {
@@ -620,6 +649,73 @@ class C
         }
 
         /// <summary>
+        /// Proves a delegation cycle reports instead of recursing forever: no helper in the cycle logs or rethrows, so
+        /// the catch is silent even though the depth limit stops the walk.
+        /// </summary>
+        [Fact]
+        public async Task DelegationCycle_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            First(ex);
+        }
+    }
+
+    void First(System.Exception ex)
+    {
+        Second(ex);
+    }
+
+    void Second(System.Exception ex)
+    {
+        First(ex);
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a depth of 0 turns delegation off, so a helper chain that is compliant at the default depth reports.
+        /// </summary>
+        [Fact]
+        public async Task MaxDepthZero_Reports()
+        {
+            string source = Stub + @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            First(ex);
+        }
+    }
+
+    void First(System.Exception ex)
+    {
+        Second(ex);
+    }
+
+    void Second(System.Exception ex)
+    {
+        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source, settings: "aa0005.max_delegation_depth = 0");
+        }
+
+        /// <summary>
         /// Proves a helper in another assembly is accepted when it is listed.
         /// </summary>
         [Fact]
@@ -648,7 +744,7 @@ class C
         /// Proves console error output counts in an assembly that matches the configured glob.
         /// </summary>
         [Fact]
-        public async Task StderrInAMatchingAssembly_NoDiagnostic()
+        public async Task ConsoleErrorInCliAssembly_NoDiagnostic()
         {
             string source = @"class C
 {
@@ -674,7 +770,7 @@ class C
         /// Proves the stderr allowance does not apply to an assembly the globs do not match.
         /// </summary>
         [Fact]
-        public async Task StderrInAnotherAssembly_Reports()
+        public async Task ConsoleErrorOutsideCli_Reports()
         {
             string source = @"class C
 {
@@ -697,10 +793,64 @@ class C
         }
 
         /// <summary>
+        /// Proves the assembly glob ignores case, so a repository that spells its assembly name in another case still
+        /// counts its console error output.
+        /// </summary>
+        [Fact]
+        public async Task StderrGlobIsCaseInsensitive_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            System.Console.Error.WriteLine(ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
+                source,
+                settings: "aa0005.stderr_assemblies = *.cli",
+                assemblyName: "Tool.Cli");
+        }
+
+        /// <summary>
+        /// Proves <c>*</c> is the only wildcard: a <c>?</c> in the glob stands for itself, so it does not match another
+        /// character and the catch reports.
+        /// </summary>
+        [Fact]
+        public async Task StderrGlobTreatsQuestionMarkAsLiteral_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            System.Console.Error.WriteLine(ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
+                source,
+                settings: "aa0005.stderr_assemblies = Tool?.Cli",
+                assemblyName: "ToolX.Cli");
+        }
+
+        /// <summary>
         /// Proves a no-oracle catch that returns a constant without touching the exception is compliant.
         /// </summary>
         [Fact]
-        public async Task NoOracleNamespace_NoDiagnostic()
+        public async Task CryptoReturnFalse_NoDiagnostic()
         {
             string source = @"namespace AnointedAutomation.Cryptography
 {
@@ -729,7 +879,7 @@ class C
         /// Proves a no-oracle catch that reads the exception still reports, because the reason would leak.
         /// </summary>
         [Fact]
-        public async Task NoOracleNamespaceUsingTheException_Reports()
+        public async Task CryptoUsesExceptionVariable_Reports()
         {
             string source = @"namespace AnointedAutomation.Cryptography
 {
@@ -753,6 +903,36 @@ class C
             await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
                 source,
                 settings: "aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography");
+        }
+
+        /// <summary>
+        /// Proves the no-oracle allowance applies only to a listed namespace: the same constant-only catch reports when
+        /// the option names another namespace.
+        /// </summary>
+        [Fact]
+        public async Task CryptoNamespaceNotListed_Reports()
+        {
+            string source = @"namespace AnointedAutomation.Cryptography
+{
+    public static class Decryptor
+    {
+        public static bool TryOpen()
+        {
+            try
+            {
+                return true;
+            }
+            {|AA0005:catch|}
+            {
+                return false;
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
+                source,
+                settings: "aa0005.no_oracle_namespaces = AnointedAutomation.Logging");
         }
 
         /// <summary>
@@ -969,7 +1149,7 @@ class C
         /// Proves a delegation one call deep is compliant, the shallow end of the default depth.
         /// </summary>
         [Fact]
-        public async Task DelegationOneDeep_NoDiagnostic()
+        public async Task DelegationDepth1_NoDiagnostic()
         {
             string source = Stub + @"class C
 {

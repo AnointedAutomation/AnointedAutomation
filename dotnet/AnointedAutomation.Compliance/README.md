@@ -89,7 +89,10 @@ control, audit logging, retention and deletion, backups, dependency vulnerabilit
 `Resources/dependency-advisories.json` data, incident-response documents and the data inventory. Dependency advisories
 and logging markers are data files, not lists in C# code, and no check calls a network service. A walk never reads the
 compliance package's own sources, command-line front end or tests, so the tool's detector pattern strings and its test
-fixtures cannot become findings or evidence in its own run.
+fixtures cannot become findings or evidence in its own run. The credential, encryption-in-transit and data-inventory
+checks also skip any test harness in the checkout itself (a `test`, `tests`, `testdata`, `spec`, `specs` or
+`__tests__` directory, or a directory whose name ends in `.test` or `.tests`, such as a `*.Tests` project), so a
+fixture never fails the product.
 
 Controls that code cannot prove (policies, training, risk assessment, change approval, physical security, supplier
 agreements, incident procedures, business associate agreements, the Notice of Privacy Practices and accounting of
@@ -174,6 +177,21 @@ full control catalog is
 [skills/compliance/gdpr/SKILL.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/skills/compliance/gdpr/SKILL.md),
 with [controls.yaml](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/skills/compliance/gdpr/controls.yaml).
 Passing this readiness check is not a certification; certification needs an accredited auditor.
+
+## Release notes
+
+### 1.0.2: test harnesses are not product evidence
+
+The hardcoded-credential, encryption-in-transit and data-inventory checks skipped no test source: they read every code
+and configuration file the walk found, so a consumer repository failed SOC 2 and ISO/IEC 27001 controls on its own test
+fixtures. They now skip any path where the package's `IsTestSource` rule holds (a `test`, `tests`, `testdata`,
+`spec`, `specs` or `__tests__` directory, a directory whose name ends in `.test` or `.tests`, such as
+`AnointedAutomation.API.Tests`).
+A literal or a plaintext http URL in product source still fails, and the checks report the same file and line as before
+for product code. There is no suppression comment: the rule changed, not the finding.
+
+Consumer repositories that pin the CLI or the package should bump the pin to take the fix; the findings under a test
+project then clear without an exemption.
 
 ## Readiness, not certification
 

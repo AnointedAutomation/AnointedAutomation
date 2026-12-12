@@ -12,7 +12,17 @@
             {
               "id": "aria-hidden-focusable",
               "shortDescription": {
-                "text": "Imported axe-core rule aria-hidden-focusable"
+                "text": "Remove aria-hidden from the part that holds controls a keyboard can reach, or take the controls out of the tab order."
+              },
+              "help": {
+                "text": "Remove aria-hidden from the part that holds controls a keyboard can reach, or take the controls out of the tab order."
+              },
+              "helpUri": "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value",
+              "properties": {
+                "wcagLevel": "A",
+                "wcagCriteria": [
+                  "4.1.2"
+                ]
               }
             },
             {

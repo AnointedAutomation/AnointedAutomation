@@ -47,6 +47,11 @@ namespace AnointedAutomation.Analyzers
         public const string Rule6 = "AA0006";
 
         /// <summary>
+        /// The id reserved for the seventh rule.
+        /// </summary>
+        public const string Rule7 = "AA0007";
+
+        /// <summary>
         /// The id of the error a rule reports when an option value cannot be read. It is not a rule: it never fires on
         /// source, only on a malformed .editorconfig value.
         /// </summary>

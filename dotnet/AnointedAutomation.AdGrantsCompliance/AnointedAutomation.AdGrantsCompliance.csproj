@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+    <Title>AnointedAutomation.AdGrantsCompliance</Title>
+    <Company>Anointed Automation Corporation - Alexander Fields</Company>
+    <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+    <Description>Offline Google Ad Grants policy compliance linter for .NET with no runtime dependencies: it reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the 5 percent account CTR, the Quality Score and single-word keyword rules, geo-targeting, at least 2 ad groups per campaign and 2 ads per ad group, sitelink assets and conversion tracking, each finding citing its policy page and the date that page was checked.</Description>
+    <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+    <Version>1.0.0</Version>
+    <PackageTags>google-ad-grants;nonprofit;compliance;policy;linter;csv;ads</PackageTags>
+    <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.AdGrantsCompliance</PackageReleaseNotes>
+    <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="/" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.AdGrantsCompliance.Tests" />
+  </ItemGroup>
+
+</Project>

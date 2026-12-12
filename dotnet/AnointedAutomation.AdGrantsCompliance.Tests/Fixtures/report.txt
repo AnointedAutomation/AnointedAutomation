@@ -1,0 +1,28 @@
+Google Ad Grants compliance report
+==================================
+
+Result: FAIL
+Errors: 4
+Warnings: 2
+Info: 0
+
+Findings
+--------
+[Warning] account-ctr: The account CTR for 2026-10 is 2.00 percent, below 5 percent. A second month in a row below the line can deactivate the account. (2026-10)
+    Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+[Error] account-ctr: The account CTR for 2026-11 is 1.00 percent, below 5 percent. Two months in a row below the line can deactivate the account; raise the ad relevance and pause the keywords with a low click-through rate now. (2026-11)
+    Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+[Error] quality-score: The keyword 'mentor' in campaign 'Community Outreach' has a Quality Score of 2, which Ad Grants does not permit. Rewrite the ad and landing page for it, or pause it. (mentor) [unconfirmed wording]
+    Source: Ad Grants policy compliance guide - https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+[Error] single-word-keyword: The single-word keyword 'mentor' in campaign 'Community Outreach' is not one of the documented exceptions. Make it a phrase of two or more words, or pause it. (mentor)
+    Source: Single keyword policy - https://support.google.com/nonprofits/answer/7587473 (verified 2026-12-09)
+[Error] sitelinks: The account has 1 sitelink asset(s). Add at least 2 unique sitelinks so each ad shows more places to go.
+    Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+[Warning] conversion-tracking: The account recorded no conversion in 2026-11. Ad Grants needs at least one conversion a month. (2026-11)
+    Source: Ad Grants policy compliance guide - https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+
+Policy sources
+--------------
+compliance-guide: Ad Grants policy compliance guide - https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+account-management: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+single-word-keywords: Single keyword policy - https://support.google.com/nonprofits/answer/7587473 (verified 2026-12-09)

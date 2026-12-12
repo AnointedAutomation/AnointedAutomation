@@ -12,12 +12,12 @@ namespace AnointedAutomation.AiUseGuard
 {
     /// <summary>
     /// What one audit entry records: one value that was masked, or the summary of one call to the guard.
-    /// <see cref="None"/> is the undetermined value (the enum convention for value 0); an entry never carries it.
+    /// <see cref="Unknown"/> is the undetermined value (the enum convention for value 0); an entry never carries it.
     /// </summary>
     public enum AuditEntryKind
     {
-        /// <summary>Not determined.</summary>
-        None = 0,
+        /// <summary>Not determined. A constructor rejects it.</summary>
+        Unknown = 0,
 
         /// <summary>One value was masked: its category, detector, span and hash.</summary>
         Detection = 1,
@@ -100,7 +100,8 @@ namespace AnointedAutomation.AiUseGuard
         /// entry leaves <c>blocked</c> out and only a refusal states it.
         /// </param>
         /// <exception cref="ArgumentException">
-        /// The correlation id is blank, the counts are null, or a count is negative.
+        /// The correlation id is blank, the counts are null, a count names <see cref="RedactionCategory.None"/>, or a
+        /// count is negative.
         /// </exception>
         public AuditEntry(
             DateTimeOffset timestamp,

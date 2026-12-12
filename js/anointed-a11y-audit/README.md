@@ -1,11 +1,13 @@
-﻿# @anointedautomation/anointed-a11y-audit
+# @anointedautomation/anointed-a11y-audit
 
 Jesus is King ✝️
 
-A WCAG 2.2 AA site audit for Node 20+ with no runtime dependency: it crawls a site with guarded fetching, applies native
-accessibility rules to each page's HTML, imports axe-core JSON for the checks that need a browser, gates CI on the result
-and writes a plain-language report. It is the npm mirror of `AnointedAutomation.A11yAudit`: the same rule ids, criteria,
-impacts and JSON.
+A WCAG 2.2 AA site audit for Node 20+ with one runtime dependency, `@anointedautomation/anointed-seo`: it crawls a site
+through that package's guarded fetcher and crawl planner, applies native accessibility rules to each page's HTML, imports
+axe-core JSON for the checks that need a browser, gates CI on the result and writes a plain-language report. It is the npm mirror of `AnointedAutomation.A11yAudit`: the same rule ids, criteria,
+impacts and JSON. Eleven rules of the .NET kit (`area-alt`, `object-alt`, `empty-link`, `html-lang-valid`, the five
+static `aria-*` rules, `autocomplete-valid` and `label-content-name-mismatch`) ship here in #857;
+`fixtures/a11y-audit/native-only-rules.json` lists them until then, and the tests skip them.
 
 MIT licensed. Installs with `npm install @anointedautomation/anointed-a11y-audit`.
 
@@ -58,11 +60,41 @@ console.log(toMarkdown(site));
 | `parseAxeResults(json, fileName)`, `mergeAxeResults(site, imports)` | Reads axe-core output and merges it into one report |
 | `toText`, `toMarkdown`, `toHtml`, `toJson` | The run report in four formats |
 | `toSarif(site)` | The run as SARIF 2.1.0, for GitHub code scanning and other SARIF readers |
+| `runA11yCli(argv, io)`, `parseCliArgs(argv)`, `CLI_EXIT`, `CLI_USAGE` | The command itself, callable from a script or a test; `runA11yCli` returns the exit code and never calls `process.exit` |
+| `pageScore(page)`, `siteScore(site)`, `fingerprint(finding)` | The score of a run and the stable identity of one finding |
 | `buildReport(site, date)`, `renderReportText`, `renderReportMarkdown`, `renderReportHtml` | The plain-language report a content owner acts on: verdict, top five fixes, page by page, what the tool cannot check |
 | `plainText`, `allPlainText`, `FixEase`, `countSyllables`, `fleschKincaidGrade` | The words per rule and the reading-level check behind them |
 | `parseBaseline`, `baselineFromSite`, `evaluateGate` | The baseline and the CI gate |
 | `ruleRegistry` | The one list of rules, `find(id)` and `allRules()` |
 | `setLogger`, `resetLogger`, `logWarning`, `logError` | The log sink: every caught failure writes one line at Warning or higher, with the id of the call, before it is handled |
+
+## The command as a module
+
+`cli.js` at the package root is only the `bin`. The command lives in `src/cli.js` in the shape of `anointed-seo`, so a
+build script or a test calls the same code the command runs:
+
+```js
+import { CLI_EXIT, parseCliArgs, runA11yCli } from "@anointedautomation/anointed-a11y-audit";
+
+const options = parseCliArgs(["https://example.com/", "--format", "json"]);
+const status = await runA11yCli(["https://example.com/", "--fail-under", "0"], { stdout: process.stdout, stderr: process.stderr });
+if (status !== CLI_EXIT.Passed) {
+  process.exitCode = status;
+}
+```
+
+A bad option throws `CliArgumentError` with the option's name, the command writes the message and `CLI_USAGE` to stderr
+and returns 2, and `io.fetcher` lets a test run a whole audit without a network read. Exit codes are 0 pass, 1 gate
+failure and 2 invalid arguments, the same as the .NET tool.
+
+## Score and fingerprint
+
+`pageScore(page)` is 100 minus the weight of each failed finding on the page, floored at 0, and `siteScore(site)` is the
+mean of its page scores, rounded; a site with no page scores 0. The weights are `SCORE_WEIGHTS`: critical 10, serious 5,
+moderate 2, minor 1. A finding that needs review never lowers the score, because no rule has called it a failure.
+`fingerprint(finding)` is the SHA-256 of the rule id, page URL, path and snippet, so the same problem has the same
+fingerprint on the next run even when a page edit moved its line. The report formats do not carry the score, so the byte
+parity with the .NET report is unchanged; the .NET score arrives with its own issue.
 
 The two stacks share the fixtures and the expected finding sequence in `test/fixtures/`, and both test suites read
 them, so a rule that changes on one side fails the other side's test. The report snapshots in `test/fixtures/reports/`
@@ -77,14 +109,16 @@ come from the .NET suite, and this kit must render them byte for byte.
 | `A11ySiteAuditor.RunAsync` | `auditSite` |
 | `SiteCrawler` / `GuardedFetcher` | `crawlSite` / `createGuardedFetch` |
 | `AxeResultsImporter.Parse` / `Merge` | `parseAxeResults` / `mergeAxeResults` |
-| `A11yReportWriter.ToText` / `ToMarkdown` / `ToHtml`, `A11yJsonReport.Write` | `toText` / `toMarkdown` / `toHtml` / `toJson` |
+| `A11yReportWriter.ToText` / `ToMarkdown` / `ToHtml`, `A11yJsonReport.Write` | `toText` (`src/report-text.js`) / `toMarkdown` (`src/report-md.js`) / `toHtml` (`src/report-html.js`) / `toJson` (`src/report.js`), over `src/report-common.js` |
 | `A11ySarifExport.Write` | `toSarif` |
 | `A11yReportBuilder.Build` | `buildReport` |
 | `A11yReportRenderer.ToText` / `ToMarkdown` / `ToHtml` | `renderReportText` / `renderReportMarkdown` / `renderReportHtml` |
 | `RulePlainText` | `plainText`, `allPlainText`, `hasPlainText` |
 | `FixEase` | `FixEase` |
 | `ReadingLevel` | `countSyllables`, `countWords`, `fleschKincaidGrade` |
-| `A11yBaseline`, `A11yGate` | `parseBaseline`, `baselineFromSite`, `evaluateGate` |
+| `A11yBaseline`, `A11yGate` | `parseBaseline`, `baselineFromFindings`, `baselineFromSite` (`src/baseline.js`), `evaluateGate` (`src/gate.js`) |
+| the command (`Program` / `SeoCli`) | `parseCliArgs`, `runA11yCli`, `CLI_EXIT`, `CLI_USAGE`, `CliArgumentError` (`src/cli.js`); the root `cli.js` is the `bin` |
+| the #856 score and fingerprint (no .NET class yet) | `pageScore`, `siteScore`, `SCORE_WEIGHTS`, `impactWeight`, `fingerprint` (`src/score.js`) |
 
 The rule ids, the WCAG criteria, the impacts, the messages, the plain-language text, the report layouts and the JSON
 are the same on both sides, and the numeric enum values equal the .NET enums.
@@ -127,7 +161,7 @@ confirm, and `manual` means no static check can decide it. The table is generate
 <!-- coverage:start -->
 | Criterion | Level | Status | Rules | Reason |
 | --- | --- | --- | --- | --- |
-| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name | A native rule decides the whole criterion from the HTML. |
+| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name, area-alt, object-alt | A native rule decides the whole criterion from the HTML. |
 | 1.2.1 | A | manual |  | Needs the media and a person to hear it. |
 | 1.2.2 | A | manual |  | Needs the media and a person to check the captions. |
 | 1.2.3 | A | manual |  | Needs the media and a person. |
@@ -137,7 +171,7 @@ confirm, and `manual` means no static check can decide it. The table is generate
 | 1.3.2 | A | manual |  | The reading order needs a person. |
 | 1.3.3 | A | manual |  | The wording of the instructions needs a person. |
 | 1.3.4 | AA | manual |  | Needs the stylesheet and a browser. |
-| 1.3.5 | AA | manual |  | The purpose of a field needs a person. |
+| 1.3.5 | AA | partly | autocomplete-valid | An autocomplete value that is not an HTML field name is a failure; the purpose of a field with no autocomplete needs a person. |
 | 1.4.1 | A | partly | link-in-text-block | A link inside text with no underline is flagged; the rendered colors need a browser. |
 | 1.4.2 | A | manual |  | Needs the audio and a person. |
 | 1.4.3 | AA | manual |  | Needs the rendered colors, so a browser or axe-core. |
@@ -156,19 +190,19 @@ confirm, and `manual` means no static check can decide it. The table is generate
 | 2.4.1 | A | checked | bypass, skip-link-target | A native rule decides the whole criterion from the HTML. |
 | 2.4.2 | A | checked | page-title | A native rule decides the whole criterion from the HTML. |
 | 2.4.3 | A | checked | tabindex | A native rule decides the whole criterion from the HTML. |
-| 2.4.4 | A | checked | link-name | A native rule decides the whole criterion from the HTML. |
+| 2.4.4 | A | checked | link-name, empty-link | A native rule decides the whole criterion from the HTML. |
 | 2.4.5 | AA | manual |  | Needs the whole site and a person. |
 | 2.4.6 | AA | partly | page-has-heading-one, empty-heading | A page with no h1 and an empty heading are failures; whether the words describe the content needs a person. |
 | 2.4.7 | AA | manual |  | Needs a browser. |
 | 2.4.11 | AA | partly | focus-not-obscured | A fixed or sticky bar is flagged; whether it covers the focus needs a browser. |
 | 2.5.1 | A | manual |  | Needs a pointer and a person. |
 | 2.5.2 | A | manual |  | Needs a pointer. |
-| 2.5.3 | A | manual |  | Compares the visible label with the name, which needs a person. |
+| 2.5.3 | A | partly | label-content-name-mismatch | A name that does not hold the words the control shows is a failure; a name built from an image needs a person. |
 | 2.5.4 | A | manual |  | Needs a device that moves. |
 | 2.5.7 | AA | partly | dragging-movements | A draggable element is flagged; whether an alternative control exists needs a person. |
 | 2.5.8 | AA | partly | target-size | An inline size below 24 by 24 pixels is a failure; the rendered size needs a browser. |
-| 3.1.1 | A | checked | html-lang | A native rule decides the whole criterion from the HTML. |
-| 3.1.2 | AA | manual |  | Needs a person who knows the language. |
+| 3.1.1 | A | checked | html-lang, html-lang-valid | A native rule decides the whole criterion from the HTML. |
+| 3.1.2 | AA | partly | html-lang-valid | A lang value that is not a BCP 47 tag is a failure; whether the right language is set needs a person. |
 | 3.2.1 | A | manual |  | Needs a browser. |
 | 3.2.2 | A | manual |  | Needs a browser. |
 | 3.2.3 | AA | manual |  | Needs a person to compare the pages. |
@@ -180,7 +214,7 @@ confirm, and `manual` means no static check can decide it. The table is generate
 | 3.3.4 | AA | manual |  | Needs a real submission. |
 | 3.3.7 | A | partly | redundant-entry | Two fields that ask for the same detail are flagged; the whole flow needs a person. |
 | 3.3.8 | AA | partly | accessible-authentication | autocomplete="off" and a blocked paste are failures; other sign-in methods need a person. |
-| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label, duplicate-id | A native rule decides the whole criterion from the HTML. |
+| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label, duplicate-id, aria-valid-attr, aria-valid-attr-value, aria-required-attr, aria-allowed-role, aria-hidden-focusable | A native rule decides the whole criterion from the HTML. |
 | 4.1.3 | AA | manual |  | Needs the running page and a screen reader. |
 <!-- coverage:end -->
 

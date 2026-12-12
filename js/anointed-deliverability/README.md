@@ -225,6 +225,31 @@ This release carries the command shape only: `--help` prints the usage and exits
 the usage to standard error and exits 2. The checks are available from the library; the JSON report and `--fail-under`
 need the npm bin, which lands with #981, and the dotnet tool (`anointed-deliverability`) already runs them.
 
+## Unsubscribe headers
+
+`checkUnsubscribeHeaders(headers, kind)` reads a header block (or a list of name and value pairs) offline: the
+`List-Unsubscribe` URIs of RFC 2369 section 3.2, the exact `List-Unsubscribe-Post: List-Unsubscribe=One-Click` token of
+RFC 8058 section 3.1, and whether a `DKIM-Signature` lists both headers in its `h=` tag (section 4). It never sends a
+request and never verifies a signature. A marketing message is one-click ready when no finding is an error; a
+transactional message has its headers checked only when they are present. `parseHeaderBlock(raw)` unfolds the raw
+header block first, so a folded line is read as one value.
+
+## Readiness score
+
+`scoreReadiness(input, profile)` turns the SPF, DKIM, DMARC, unsubscribe and PTR results into a 0 to 100 score and a
+ready flag for Gmail and Yahoo. The score is the weighted share of the requirements that passed, rounded away from
+zero; any failed hard requirement caps it at 69, and a requirement whose input was not supplied is not assessed
+rather than passed. The weights live in `data/readiness-weights.json`, the .NET `requirements.json` copied byte for
+byte, so a weight changes without a code change. `scoreReadinessWithTable(input, profile, json)` reads another table.
+
+## 10DLC preflight
+
+`checkTenDlc(registration)` validates a US A2P campaign registration draft and returns typed findings, never an
+exception for an ordinary audit outcome. The rules, their severities, the shortener hosts, the marketing keywords and
+the opt-out pattern live in `data/tendlc-rules.json`, the .NET `tendlc-rules.json` copied byte for byte, and every rule
+carries the source that explains it and the date a maintainer last checked it. `readyToSubmit` is true when no finding
+is an error. `loadCampaignRegistration(json)` reads a draft from JSON and rejects an unknown field, a missing required field or an unknown enum name, and `loadTenDlcRules(json)` reads an alternative table.
+
 ## Sources
 
 The checks follow these specifications and policies. Re-check each at the source before relying on it; sender rules

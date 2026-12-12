@@ -1,7 +1,7 @@
 {
   "name": "@anointedautomation/anointed-a11y-audit",
-  "version": "1.0.0",
-  "description": "WCAG 2.2 AA site audit for Node 20+, with no runtime dependencies: a shared rule and finding model, a rule registry and a dependency-free HTML parser that native rules read, plus axe-core JSON import, a CI gate and a plain-language report.",
+  "version": "1.1.0",
+  "description": "WCAG 2.2 AA site audit for Node 20+, with one runtime dependency (the guarded crawler of @anointedautomation/anointed-seo): a shared rule and finding model, a rule registry and a dependency-free HTML parser that native rules read, plus axe-core JSON import, a guarded crawler, a CI gate with a baseline, text, Markdown, HTML, JSON and SARIF reports, a score and finding fingerprints, and a callable anointed-a11y command.",
   "type": "module",
   "main": "./src/index.js",
   "types": "./index.d.ts",
@@ -25,7 +25,11 @@
     "node": ">=20"
   },
   "scripts": {
+    "pretest": "node scripts/link-sibling.mjs",
     "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@anointedautomation/anointed-seo": "^1.0.0"
   },
   "keywords": [
     "anointed-automation",

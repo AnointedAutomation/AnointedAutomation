@@ -36,14 +36,17 @@ dotnet_naming_rule.methods_and_events_are_pascal_case.style = pascal_case_style
 dotnet_naming_rule.methods_and_events_are_pascal_case.severity = warning
 
 # Anointed Automation analyzers (dotnet/AnointedAutomation.Analyzers, adopted by #818 in epic #810). Every rule is a
-# warning except AA0006 (no empty catch), which is an error with zero hits in this repository. The per-rule counts and
-# the plan that turns the rest into errors are in dotnet/AnointedAutomation.Analyzers/docs/ADOPTION.md.
+# warning except AA0006 (no empty catch), which is an error with zero hits in this repository. AA0007 (the hybrid member
+# casing) is off here until the adoption issue renames the members that predate it, so this repository still builds.
+# The per-rule counts and the plan that turns the rest into errors are in
+# dotnet/AnointedAutomation.Analyzers/docs/ADOPTION.md.
 dotnet_diagnostic.AA0001.severity = warning
 dotnet_diagnostic.AA0002.severity = warning
 dotnet_diagnostic.AA0003.severity = warning
 dotnet_diagnostic.AA0004.severity = warning
 dotnet_diagnostic.AA0005.severity = warning
 dotnet_diagnostic.AA0006.severity = error
+dotnet_diagnostic.AA0007.severity = none
 
 # This repository's compliant shapes for AA0005: the CLI writes its errors to stderr, and the cryptography library
 # cannot log why a decryption failed without creating an oracle.

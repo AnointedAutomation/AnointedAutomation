@@ -6,88 +6,90 @@ using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using AnointedAutomation.AiUseGuard.Redaction;
 
 namespace AnointedAutomation.AiUseGuard
 {
     /// <summary>
-    /// What one redaction produced: the prompt with its values masked, the matches that were masked and, for the
-    /// placeholder style, the token-to-value map. The map holds raw values and is for the caller only; never log it.
+    /// What one redaction produced: the prompt with its values masked, the detections that were masked and, for the
+    /// placeholder kind, the token-to-value map. The map holds raw values and is for the caller only; never log it.
     /// The result holds no clock reading and no hash: <see cref="Audit.RedactionAuditor"/> writes the audit entries, so
     /// the redactor stays pure and two runs of the same prompt give the same result. <see cref="ToJson"/> writes the
     /// result without a raw value and the same bytes every time.
     /// </summary>
     public sealed class RedactionResult
     {
-        private readonly List<RedactionMatch> _matches;
-        private readonly Dictionary<string, string> _placeholders;
+        private readonly List<Detection> _detections;
+        private readonly Dictionary<string, string> _tokenMap;
 
         /// <summary>Creates a result for a prompt that was masked.</summary>
-        /// <param name="redactedText">The prompt with its values masked. Not null; may be empty.</param>
-        /// <param name="matches">The matches that were masked, in document order. Not null; may be empty.</param>
-        /// <param name="placeholders">The token-to-value map; empty unless the style is <see cref="RedactionMaskStyle.Placeholder"/>. Not null.</param>
-        /// <exception cref="ArgumentException">A list or the map is null.</exception>
+        /// <param name="maskedText">The prompt with its values masked. Not null; may be empty.</param>
+        /// <param name="detections">The detections that were masked, in document order. Not null; may be empty.</param>
+        /// <param name="tokenMap">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
+        /// <exception cref="ArgumentException">The text, a list or the map is null, or a detection is null.</exception>
         public RedactionResult(
-            string redactedText,
-            IReadOnlyList<RedactionMatch> matches,
-            IReadOnlyDictionary<string, string> placeholders)
-            : this(redactedText, matches, placeholders, false, null)
+            string maskedText,
+            IReadOnlyList<Detection> detections,
+            IReadOnlyDictionary<string, string> tokenMap)
+            : this(maskedText, detections, tokenMap, false, null)
         {
         }
 
         /// <summary>Creates a result and states whether the call was blocked.</summary>
-        /// <param name="redactedText">The prompt with its values masked, or the unchanged prompt when the call was blocked. Not null.</param>
-        /// <param name="matches">The matches that were masked, in document order. Not null; may be empty.</param>
-        /// <param name="placeholders">The token-to-value map; empty unless the style is <see cref="RedactionMaskStyle.Placeholder"/>. Not null.</param>
+        /// <param name="maskedText">The prompt with its values masked, or null when the call was blocked.</param>
+        /// <param name="detections">The detections that were masked, in document order. Not null; may be empty.</param>
+        /// <param name="tokenMap">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
         /// <param name="blocked">
-        /// True when a detector refused the prompt, so the text is unchanged and the audit summary records the refusal.
+        /// True when a detector refused the prompt, so <see cref="MaskedText"/> is null and the audit summary records the
+        /// refusal.
         /// </param>
-        /// <exception cref="ArgumentException">A list or the map is null.</exception>
+        /// <exception cref="ArgumentException">The text, a list or the map is null, or a detection is null.</exception>
         public RedactionResult(
-            string redactedText,
-            IReadOnlyList<RedactionMatch> matches,
-            IReadOnlyDictionary<string, string> placeholders,
+            string? maskedText,
+            IReadOnlyList<Detection> detections,
+            IReadOnlyDictionary<string, string> tokenMap,
             bool blocked)
-            : this(redactedText, matches, placeholders, blocked, null)
+            : this(maskedText, detections, tokenMap, blocked, null)
         {
         }
 
         /// <summary>Creates a result and states the category that refused the prompt.</summary>
-        /// <param name="redactedText">The prompt with its values masked, or the empty text when the call was blocked. Not null.</param>
-        /// <param name="matches">The detections that were masked or that refused the prompt. Not null; may be empty.</param>
-        /// <param name="placeholders">The token-to-value map; empty unless the style is <see cref="RedactionMaskStyle.Placeholder"/>. Not null.</param>
+        /// <param name="maskedText">The prompt with its values masked, or null when the call was blocked.</param>
+        /// <param name="detections">The detections that were masked or that refused the prompt. Not null; may be empty.</param>
+        /// <param name="tokenMap">The token-to-value map; empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Not null.</param>
         /// <param name="blocked">True when a detector refused the prompt.</param>
         /// <param name="blockedCategory">The category that refused the prompt, or null when it is not stated.</param>
-        /// <exception cref="ArgumentException">A list or the map is null.</exception>
+        /// <exception cref="ArgumentException">
+        /// The text is null for a result that is not blocked, a list or the map is null, or a detection is null.
+        /// </exception>
         private RedactionResult(
-            string redactedText,
-            IReadOnlyList<RedactionMatch> matches,
-            IReadOnlyDictionary<string, string> placeholders,
+            string? maskedText,
+            IReadOnlyList<Detection> detections,
+            IReadOnlyDictionary<string, string> tokenMap,
             bool blocked,
             RedactionCategory? blockedCategory)
         {
-            if (redactedText == null)
+            if (!blocked && maskedText == null)
             {
-                throw new ArgumentException("A result needs the redacted text.", nameof(redactedText));
+                throw new ArgumentException("A result that is not blocked needs the masked text.", nameof(maskedText));
             }
-            if (matches == null)
+            if (detections == null)
             {
-                throw new ArgumentException("A result needs its matches; use an empty one for none.", nameof(matches));
+                throw new ArgumentException("A result needs its detections; use an empty one for none.", nameof(detections));
             }
-            if (placeholders == null)
+            if (tokenMap == null)
             {
-                throw new ArgumentException("A result needs its placeholder map; use an empty one for none.", nameof(placeholders));
+                throw new ArgumentException("A result needs its token map; use an empty one for none.", nameof(tokenMap));
             }
 
-            RedactedText = redactedText;
-            _matches = new List<RedactionMatch>(matches);
-            _placeholders = new Dictionary<string, string>(placeholders, StringComparer.Ordinal);
-            this.blocked = blocked;
+            MaskedText = blocked ? null : maskedText;
+            _detections = CopyDetections(detections);
+            _tokenMap = new Dictionary<string, string>(tokenMap, StringComparer.Ordinal);
+            this.IsBlocked = blocked;
             this.blockedCategory = blockedCategory;
         }
 
         /// <summary>
-        /// The result of a prompt a blocking detector refused: an empty text, the detections that refused it and a true
+        /// The result of a prompt a blocking detector refused: no masked text, the detections that refused it and a true
         /// blocked flag. The lowest-start detection names the category, so one run always reports one decider.
         /// </summary>
         /// <param name="category">The category that refused the prompt. <see cref="RedactionCategory.None"/> is rejected.</param>
@@ -96,7 +98,7 @@ namespace AnointedAutomation.AiUseGuard
         /// <exception cref="ArgumentException">
         /// The category is <see cref="RedactionCategory.None"/> or the detections are null.
         /// </exception>
-        public static RedactionResult Blocked(RedactionCategory category, IReadOnlyList<RedactionMatch> detections)
+        public static RedactionResult Blocked(RedactionCategory category, IReadOnlyList<Detection> detections)
         {
             if (category == RedactionCategory.None)
             {
@@ -108,35 +110,35 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             return new RedactionResult(
-                string.Empty,
+                null,
                 detections,
                 new Dictionary<string, string>(StringComparer.Ordinal),
                 true,
                 category);
         }
 
-        /// <summary>The prompt with its values masked.</summary>
-        public string RedactedText { get; }
+        /// <summary>The prompt with its values masked; null when <see cref="IsBlocked"/> is true.</summary>
+        public string? MaskedText { get; }
 
-        /// <summary>The matches that were masked, in document order.</summary>
-        public IReadOnlyList<RedactionMatch> Matches { get { return _matches.AsReadOnly(); } }
+        /// <summary>The detections that were masked or that refused the prompt, in document order.</summary>
+        public IReadOnlyList<Detection> Detections { get { return _detections.AsReadOnly(); } }
 
-        /// <summary>The token-to-value map, empty unless the style is <see cref="RedactionMaskStyle.Placeholder"/>.</summary>
-        public IReadOnlyDictionary<string, string> Placeholders { get { return _placeholders; } }
+        /// <summary>The token-to-value map, empty unless the kind is <see cref="MaskingKind.Placeholder"/>. Holds raw values.</summary>
+        public IReadOnlyDictionary<string, string> TokenMap { get { return _tokenMap; } }
 
         /// <summary>True when a detector refused the prompt; the audit summary then records the refusal.</summary>
-        public bool blocked { get; }
+        public bool IsBlocked { get; }
 
         /// <summary>
-        /// The category that refused the prompt, from <see cref="Blocked"/>; null when the result was not blocked, and
+        /// The category that refused the prompt, from <c>Blocked</c>; null when the result was not blocked, and
         /// when a caller built a blocked result without naming its category.
         /// </summary>
         public RedactionCategory? blockedCategory { get; }
 
         /// <summary>
         /// Puts the original values back into text that holds placeholders, for example the reply of a language model.
-        /// With the placeholder style, <c>Restore(result.RedactedText)</c> gives the original prompt byte for byte; with
-        /// any other style the map is empty and the text comes back unchanged. Restoring a reply turns masked values back
+        /// With the placeholder kind, <c>Restore(result.MaskedText!)</c> gives the original prompt byte for byte; with
+        /// any other kind the map is empty and the text comes back unchanged. Restoring a reply turns masked values back
         /// into raw values, so keep the caller in charge of where the restored text goes.
         /// </summary>
         /// <param name="text">The text to restore. Not null.</param>
@@ -149,11 +151,11 @@ namespace AnointedAutomation.AiUseGuard
                 throw new ArgumentNullException(nameof(text));
             }
 
-            return RedactionEngine.RestoreTokens(text, _placeholders);
+            return Redaction.RedactionEngine.RestoreTokens(text, _tokenMap);
         }
 
         /// <summary>
-        /// Writes the result as one JSON object for a log or a report: the redacted text, the spans and the placeholder
+        /// Writes the result as one JSON object for a log or a report: the masked text, the spans and the placeholder
         /// tokens. It holds no raw value and no placeholder value, and the keys, their order and the number format are
         /// fixed, so the same result always gives the same bytes.
         /// </summary>
@@ -162,37 +164,68 @@ namespace AnointedAutomation.AiUseGuard
         {
             using (MemoryStream stream = new MemoryStream())
             {
-                using (Utf8JsonWriter json = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = false }))
+                using (Utf8JsonWriter json = new Utf8JsonWriter(stream, AiUseGuardJson.WriterOptions))
                 {
                     json.WriteStartObject();
-                    json.WriteString("redactedText", RedactedText);
-                    json.WriteBoolean("blocked", blocked);
-                    json.WriteStartArray("matches");
-                    for (int i = 0; i < _matches.Count; i++)
+                    if (MaskedText == null)
                     {
-                        RedactionMatch match = _matches[i];
+                        json.WriteNull("maskedText");
+                    }
+                    else
+                    {
+                        json.WriteString("maskedText", MaskedText);
+                    }
+
+                    json.WriteBoolean("isBlocked", IsBlocked);
+                    if (blockedCategory.HasValue)
+                    {
+                        json.WriteString("blockedCategory", blockedCategory.Value.ToString());
+                    }
+                    else
+                    {
+                        json.WriteNull("blockedCategory");
+                    }
+
+                    json.WriteStartArray("detections");
+                    for (int i = 0; i < _detections.Count; i++)
+                    {
+                        Detection detection = _detections[i];
                         json.WriteStartObject();
-                        json.WriteString("detectorId", match.DetectorId);
-                        json.WriteString("category", match.category.ToString());
-                        json.WriteNumber("start", match.start);
-                        json.WriteNumber("length", match.length);
+                        json.WriteString("category", detection.category.ToString());
+                        json.WriteString("detectorId", detection.DetectorId);
+                        json.WriteNumber("start", detection.start);
+                        json.WriteNumber("length", detection.length);
+                        json.WriteNumber("confidence", detection.confidence);
                         json.WriteEndObject();
                     }
-                    json.WriteEndArray();
 
-                    List<string> tokens = new List<string>(_placeholders.Keys);
-                    tokens.Sort(StringComparer.Ordinal);
-                    json.WriteStartArray("placeholderTokens");
-                    for (int i = 0; i < tokens.Count; i++)
-                    {
-                        json.WriteStringValue(tokens[i]);
-                    }
                     json.WriteEndArray();
                     json.WriteEndObject();
                 }
 
                 return Encoding.UTF8.GetString(stream.ToArray());
             }
+        }
+
+        /// <summary>Copies the detections and rejects a null entry, so a result never holds a hole.</summary>
+        /// <param name="detections">The detections to copy. Not null.</param>
+        /// <returns>The copy.</returns>
+        /// <exception cref="ArgumentException">A detection is null.</exception>
+        private static List<Detection> CopyDetections(IReadOnlyList<Detection> detections)
+        {
+            List<Detection> copy = new List<Detection>(detections.Count);
+            for (int i = 0; i < detections.Count; i++)
+            {
+                Detection? detection = detections[i];
+                if (detection == null)
+                {
+                    throw new ArgumentException("A detection entry is null.", nameof(detections));
+                }
+
+                copy.Add(detection);
+            }
+
+            return copy;
         }
     }
 }

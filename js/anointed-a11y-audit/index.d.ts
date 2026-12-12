@@ -269,9 +269,79 @@ export function jsonReport(site: SiteResult): object;
 
 export const BASELINE_VERSION: number;
 export function parseBaseline(json: string): Baseline;
-export function baselineFromFindings(findings: A11yFinding[], siteUrl: string): Baseline;
+export function baselineFromFindings(findings: A11yFinding[]): Baseline;
 export function baselineFromSite(site: SiteResult): Baseline;
 export function evaluateGate(site: SiteResult, failUnder: number, baseline: Baseline | null): GateResult;
+
+/** The weight one failed finding of each impact subtracts from a page's 100. */
+export const SCORE_WEIGHTS: {
+  readonly critical: number;
+  readonly serious: number;
+  readonly moderate: number;
+  readonly minor: number;
+};
+
+/** The weight of one impact value; an unknown impact weighs as minor. */
+export function impactWeight(impact: A11yImpactValue): number;
+/** The score of one page: 100 minus the weight of its failed findings, never below 0. */
+export function pageScore(page: PageResult): number;
+/** The score of a site: the mean of its page scores, rounded; 0 when it read no page. */
+export function siteScore(site: SiteResult): number;
+/** The SHA-256 of the finding's rule id, page URL, path and snippet, as lower-case hex. */
+export function fingerprint(finding: A11yFinding): string;
+
+/** How many rule groups the report lists as the first fixes. */
+export const TOP_RULE_COUNT: number;
+/** The page a rule without its own help page points at. */
+export const QUICK_REFERENCE: string;
+/** The note every report format ends with, about what a static check cannot see. */
+export const LIMITATION: string;
+/** The one-sentence summary the text, the Markdown and the HTML report share. */
+export function summary(site: SiteResult): string;
+/** Groups the failed findings by rule, most places first, then by rule id. */
+export function ruleGroups(site: SiteResult): { ruleId: string; count: number; help: string; helpUrl: string }[];
+/** The lower-case impact name the JSON, the text, the Markdown and the HTML use. */
+export function impactName(impact: A11yImpactValue): string;
+
+/** The exit codes of the anointed-a11y command. */
+export const CLI_EXIT: {
+  readonly Passed: 0;
+  readonly GateFailed: 1;
+  readonly Usage: 2;
+};
+
+/** The command's help text. */
+export const CLI_USAGE: string;
+
+/** A bad argument: the call cannot run, and the command answers with exit code 2. */
+export class CliArgumentError extends Error {}
+
+/** The options of one call. */
+export interface CliOptions {
+  help: boolean;
+  version: boolean;
+  listRules: boolean;
+  siteUrl: string | null;
+  pageUrls: string[];
+  format: "text" | "markdown" | "html" | "json" | "sarif";
+  outputPath: string | null;
+  failUnder: number;
+  maxPages: number;
+  delayMs: number;
+  axePaths: string[];
+  baselinePath: string | null;
+  writeBaselinePath: string | null;
+}
+
+/** Reads the command line; a bad option throws CliArgumentError with the option's name. */
+export function parseCliArgs(argv: string[]): CliOptions;
+
+/** Runs the command and returns its exit code: 0 pass, 1 gate failure, 2 bad argument or unreadable input. */
+export function runA11yCli(argv: string[], io?: {
+  stdout?: { write: (chunk: string) => unknown };
+  stderr?: { write: (chunk: string) => unknown };
+  fetcher?: (url: string) => Promise<FetchResult>;
+}): Promise<number>;
 
 export const DEFAULT_MAX_PAGES: number;
 export const MAX_PAGE_CEILING: number;
@@ -291,6 +361,10 @@ export function normalizeUrl(url: string): string;
 export function resolveLink(baseUrl: string, href: string): string | null;
 export function createGuardedFetch(options?: {
   read?: ReadFunction;
+  /** The transport below the guarded fetch of anointed-seo; a test injects one, and a run uses fetch. */
+  fetchImpl?: (url: string, init?: object) => Promise<Response>;
+  /** The host resolver of the guarded fetch; a test injects one, and a run uses the system resolver. */
+  resolveHost?: (host: string) => Promise<string[]>;
   maxBytes?: number;
   timeoutMs?: number;
 }): (url: string) => Promise<FetchResult>;

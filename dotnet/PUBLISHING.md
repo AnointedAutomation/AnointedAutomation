@@ -7,6 +7,9 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.SEO](https://www.nuget.org/packages/AnointedAutomation.SEO/)
 - [AnointedAutomation.SEO.AspNetCore](https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore/) (ASP.NET Core middleware; publish after SEO)
 - [AnointedAutomation.SEO.Cli](https://www.nuget.org/packages/AnointedAutomation.SEO.Cli/) (`anointed-seo` dotnet tool; publish after SEO)
+- [AnointedAutomation.GrantKit](https://www.nuget.org/packages/AnointedAutomation.GrantKit/)
+- [AnointedAutomation.AdGrantsCompliance](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance/)
+- [AnointedAutomation.AdGrantsCompliance.Cli](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli/) (`anointed-adgrants` dotnet tool; publish after AdGrantsCompliance)
 - [AnointedAutomation.A11yAudit](https://www.nuget.org/packages/AnointedAutomation.A11yAudit/)
 - [AnointedAutomation.A11yAudit.Cli](https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli/) (`anointed-a11y-audit` dotnet tool; publish after A11yAudit)
 - [AnointedAutomation.DonationReceipts](https://www.nuget.org/packages/AnointedAutomation.DonationReceipts/)
@@ -50,7 +53,7 @@ published from it.
    version on NuGet.org. Unchanged packages are skipped.
 
 Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
-SEO.AspNetCore, SEO.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+SEO.AspNetCore, SEO.Cli, GrantKit, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 

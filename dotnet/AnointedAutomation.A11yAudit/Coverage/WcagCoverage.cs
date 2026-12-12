@@ -22,7 +22,11 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The table row by row, in criterion order.</summary>
         private static readonly WcagCoverageRow[] RowList = new WcagCoverageRow[]
         {
-            Checked("1.1.1", "Non-text Content", A11yLevel.A, "img-alt", "input-image-alt", "svg-name"),
+            Checked(
+                "1.1.1",
+                "Non-text Content",
+                A11yLevel.A,
+                "img-alt", "input-image-alt", "svg-name", "area-alt", "object-alt"),
             Manual("1.2.1", "Audio-only and Video-only (Prerecorded)", A11yLevel.A, "Needs the media and a person to hear it."),
             Manual("1.2.2", "Captions (Prerecorded)", A11yLevel.A, "Needs the media and a person to check the captions."),
             Manual("1.2.3", "Audio Description or Media Alternative (Prerecorded)", A11yLevel.A, "Needs the media and a person."),
@@ -38,7 +42,12 @@ namespace AnointedAutomation.A11yAudit
             Manual("1.3.2", "Meaningful Sequence", A11yLevel.A, "The reading order needs a person."),
             Manual("1.3.3", "Sensory Characteristics", A11yLevel.A, "The wording of the instructions needs a person."),
             Manual("1.3.4", "Orientation", A11yLevel.AA, "Needs the stylesheet and a browser."),
-            Manual("1.3.5", "Identify Input Purpose", A11yLevel.AA, "The purpose of a field needs a person."),
+            Partly(
+                "1.3.5",
+                "Identify Input Purpose",
+                A11yLevel.AA,
+                "An autocomplete value that is not an HTML field name is a failure; the purpose of a field with no autocomplete needs a person.",
+                "autocomplete-valid"),
             Partly(
                 "1.4.1",
                 "Use of Color",
@@ -67,7 +76,7 @@ namespace AnointedAutomation.A11yAudit
             Checked("2.4.1", "Bypass Blocks", A11yLevel.A, "bypass", "skip-link-target"),
             Checked("2.4.2", "Page Titled", A11yLevel.A, "page-title"),
             Checked("2.4.3", "Focus Order", A11yLevel.A, "tabindex"),
-            Checked("2.4.4", "Link Purpose (In Context)", A11yLevel.A, "link-name"),
+            Checked("2.4.4", "Link Purpose (In Context)", A11yLevel.A, "link-name", "empty-link"),
             Manual("2.4.5", "Multiple Ways", A11yLevel.AA, "Needs the whole site and a person."),
             Partly(
                 "2.4.6",
@@ -85,7 +94,12 @@ namespace AnointedAutomation.A11yAudit
                 "focus-not-obscured"),
             Manual("2.5.1", "Pointer Gestures", A11yLevel.A, "Needs a pointer and a person."),
             Manual("2.5.2", "Pointer Cancellation", A11yLevel.A, "Needs a pointer."),
-            Manual("2.5.3", "Label in Name", A11yLevel.A, "Compares the visible label with the name, which needs a person."),
+            Partly(
+                "2.5.3",
+                "Label in Name",
+                A11yLevel.A,
+                "A name that does not hold the words the control shows is a failure; a name built from an image needs a person.",
+                "label-content-name-mismatch"),
             Manual("2.5.4", "Motion Actuation", A11yLevel.A, "Needs a device that moves."),
             Partly(
                 "2.5.7",
@@ -99,8 +113,13 @@ namespace AnointedAutomation.A11yAudit
                 A11yLevel.AA,
                 "An inline size below 24 by 24 pixels is a failure; the rendered size needs a browser.",
                 "target-size"),
-            Checked("3.1.1", "Language of Page", A11yLevel.A, "html-lang"),
-            Manual("3.1.2", "Language of Parts", A11yLevel.AA, "Needs a person who knows the language."),
+            Checked("3.1.1", "Language of Page", A11yLevel.A, "html-lang", "html-lang-valid"),
+            Partly(
+                "3.1.2",
+                "Language of Parts",
+                A11yLevel.AA,
+                "A lang value that is not a BCP 47 tag is a failure; whether the right language is set needs a person.",
+                "html-lang-valid"),
             Manual("3.2.1", "On Focus", A11yLevel.A, "Needs a browser."),
             Manual("3.2.2", "On Input", A11yLevel.A, "Needs a browser."),
             Manual("3.2.3", "Consistent Navigation", A11yLevel.AA, "Needs a person to compare the pages."),
@@ -131,7 +150,9 @@ namespace AnointedAutomation.A11yAudit
                 "4.1.2",
                 "Name, Role, Value",
                 A11yLevel.A,
-                "frame-title", "button-name", "link-name", "form-control-label", "duplicate-id"),
+                "frame-title", "button-name", "link-name", "form-control-label", "duplicate-id",
+                "aria-valid-attr", "aria-valid-attr-value", "aria-required-attr", "aria-allowed-role",
+                "aria-hidden-focusable"),
             Manual("4.1.3", "Status Messages", A11yLevel.AA, "Needs the running page and a screen reader.")
         };
 

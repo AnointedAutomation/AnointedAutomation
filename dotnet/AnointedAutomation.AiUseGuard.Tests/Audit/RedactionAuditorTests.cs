@@ -15,7 +15,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
 {
     public class RedactionAuditorTests
     {
-        private const string Fixture = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-123-4567, mail anna@example.org.";
+        private const string Fixture = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-234-5678, mail anna@example.org.";
 
         /// <summary>
         /// One positive fixture of each built-in detector: the texts the detector tests above prove are found, so the
@@ -24,12 +24,12 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
         private static readonly string[] DetectorPositiveTexts = new string[]
         {
             "Write to mary@example.org today.",
-            "Call (555) 123-4567.",
+            "Call (555) 234-5678.",
             "SSN 123-45-6789.",
             "Pastor Anna Hale prayed.",
             "She lives at 12 Chapel Lane, Brookfield, IL 60513 today.",
-            "We had a pastoral visit on Tuesday.",
-            "The confession was long."
+            "The prayer request followed the confession.",
+            "The confession was part of a counseling session."
         };
 
         /// <summary>
@@ -45,13 +45,13 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             {
                 string text = DetectorPositiveTexts[i];
                 RedactionResult result = new PromptRedactor(TestGuards.Default()).Redact(text);
-                Assert.NotEmpty(result.Matches);
+                Assert.NotEmpty(result.Detections);
 
                 string log = await WriteLogAsync(text, TestGuards.AuditKey, "call-p" + i);
-                for (int m = 0; m < result.Matches.Count; m++)
+                for (int m = 0; m < result.Detections.Count; m++)
                 {
-                    detectors.Add(result.Matches[m].DetectorId);
-                    Assert.DoesNotContain(result.Matches[m].Value, log);
+                    detectors.Add(result.Detections[m].DetectorId);
+                    Assert.DoesNotContain(result.Detections[m].Value, log);
                 }
 
                 Assert.Contains("\"valueHash\":", log);
@@ -59,7 +59,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
                 Assert.Contains("\"correlationId\":\"call-p" + i + "\"", log);
             }
 
-            IReadOnlyList<IPiiDetector> all = BuiltInDetectors.All();
+            IReadOnlyList<IDetector> all = BuiltInDetectors.All();
             for (int i = 0; i < all.Count; i++)
             {
                 Assert.Contains(all[i].Id, detectors);
@@ -140,7 +140,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
         public async Task RecordAsync_TwoDetections_WritesTwoDetectionEntriesAndOneSummary()
         {
             InMemoryAuditSink sink = new InMemoryAuditSink();
-            string text = "Mail a@b.com or call 555-123-4567.";
+            string text = "Mail a@b.com or call 555-234-5678.";
 
             await RecordAsync(sink, text, "call-7");
 
@@ -183,7 +183,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
         {
             InMemoryAuditSink sink = new InMemoryAuditSink();
 
-            await RecordAsync(sink, "Mail a@b.com or call 555-123-4567.", "call-9");
+            await RecordAsync(sink, "Mail a@b.com or call 555-234-5678.", "call-9");
 
             for (int i = 0; i < sink.Entries.Count; i++)
             {
@@ -237,7 +237,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
                 RedactionAuditor auditor = new RedactionAuditor(new JsonLinesAuditSink(stream), TestGuards.AuditKey, new FixedTimeProvider());
                 RedactionResult blocked = new RedactionResult(
                     "Her confession was long.",
-                    Array.Empty<RedactionMatch>(),
+                    Array.Empty<Detection>(),
                     new Dictionary<string, string>(StringComparer.Ordinal),
                     true);
 
@@ -256,7 +256,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             RedactionResult result = new PromptRedactor(TestGuards.Default()).Redact(Fixture);
             RedactionResult outside = new RedactionResult(
                 "abc",
-                new RedactionMatch[] { new RedactionMatch("email", RedactionCategory.Email, 10, 2, "xx") },
+                new Detection[] { new Detection("email", RedactionCategory.Email, 10, 2, "xx") },
                 new Dictionary<string, string>(StringComparer.Ordinal));
 
             await Assert.ThrowsAsync<ArgumentNullException>(
@@ -274,7 +274,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             RedactionAuditor auditor = new RedactionAuditor(new InMemoryAuditSink(), TestGuards.AuditKey, new FixedTimeProvider());
             RedactionResult result = new RedactionResult(
                 "[REDACTED:sensitive]",
-                new RedactionMatch[] { new RedactionMatch("phrase", RedactionCategory.Custom, 0, 3, "abc") },
+                new Detection[] { new Detection("phrase", RedactionCategory.Custom, 0, 3, "abc") },
                 new Dictionary<string, string>(StringComparer.Ordinal));
 
             await Assert.ThrowsAsync<ArgumentException>(

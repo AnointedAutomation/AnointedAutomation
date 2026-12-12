@@ -51,6 +51,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
         public Task<string> Complete(string prompt, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
             LastPrompt = prompt;
             LastToken = ct;
             CallCount++;
@@ -59,7 +60,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
     }
 
     /// <summary>A detector that reports a span outside any short prompt, to prove the guard rejects a broken detector.</summary>
-    internal sealed class BrokenDetector : IPiiDetector
+    internal sealed class BrokenDetector : IDetector
     {
         public string Id { get { return "broken"; } }
 
@@ -67,14 +68,14 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
         public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
-            return new RedactionMatch[] { new RedactionMatch(Id, category, 100, 2, "xx") };
+            return new Detection[] { new Detection(Id, category, 100, 2, "xx") };
         }
     }
 
     /// <summary>A detector for one fixed phrase, the way an application adds its own category.</summary>
-    internal sealed class PhraseDetector : IPiiDetector
+    internal sealed class PhraseDetector : IDetector
     {
         private readonly string _phrase;
 
@@ -89,13 +90,13 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
         public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
-            List<RedactionMatch> matches = new List<RedactionMatch>();
+            List<Detection> matches = new List<Detection>();
             int index = text.IndexOf(_phrase, StringComparison.Ordinal);
             while (index >= 0)
             {
-                matches.Add(new RedactionMatch(Id, category, index, _phrase.Length, _phrase));
+                matches.Add(new Detection(Id, category, index, _phrase.Length, _phrase));
                 index = text.IndexOf(_phrase, index + _phrase.Length, StringComparison.Ordinal);
             }
 
@@ -116,14 +117,25 @@ namespace AnointedAutomation.AiUseGuard.Tests
             0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10
         };
 
-        internal static RedactionOptions Options(IReadOnlyList<IPiiDetector> detectors, RedactionMaskStyle style)
+        internal static RedactionOptions Options(IReadOnlyList<IDetector> detectors, MaskingKind style)
         {
             return new RedactionOptions(detectors, style);
         }
 
         internal static RedactionOptions Default()
         {
-            return Options(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel);
+            return Options(BuiltInDetectors.All(), MaskingKind.Label);
+        }
+
+        /// <summary>
+        /// A category detector for the phrase <c>pastoral visit</c> that masks its whole sentence, so the engine tests
+        /// run one decided pack instead of the example packs' wider vocabulary.
+        /// </summary>
+        /// <returns>The detector.</returns>
+        internal static CategoryDetector PastoralVisit()
+        {
+            return new CategoryDetector(CategoryPackLoader.FromJson(
+                "{ \"category\": \"pastoral-care\", \"action\": \"mask-sentence\", \"phrases\": [\"pastoral visit\"], \"patterns\": [], \"minHits\": 1 }"));
         }
     }
 }

@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using AnointedAutomation.AiUseGuard.Guarding;
 using AnointedAutomation.AiUseGuard.Redaction;
 
 namespace AnointedAutomation.AiUseGuard
@@ -41,17 +42,17 @@ namespace AnointedAutomation.AiUseGuard
         public RedactionResult Redact(string text)
         {
             RedactionResult result = _engine.Redact(text, _policy);
-            if (!result.blocked)
+            if (!result.IsBlocked)
             {
                 return result;
             }
-            if (result.blockedCategory == null || result.Matches.Count == 0)
+            if (result.blockedCategory == null || result.Detections.Count == 0)
             {
                 throw new InvalidOperationException(
                     "A blocked result must name the category that blocked the prompt and its detection.");
             }
 
-            throw new PromptBlockedException(result.Matches[0].DetectorId, result.blockedCategory.Value);
+            throw new PromptBlockedException(result.blockedCategory.Value.ToString());
         }
     }
 }

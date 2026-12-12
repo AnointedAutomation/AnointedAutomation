@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/aria-hidden-focusable/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 209,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "aria-hidden-focusable",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/aria-hidden-focusable/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/help&quot;&gt;",
+      "message": "This control is inside a part of the page marked aria-hidden=\"true\", but a keyboard can still reach it, so focus disappears for a screen reader user. Remove aria-hidden or take the control out of the tab order.",
+      "line": 7,
+      "column": 25,
+      "source": "native"
+    }
+  ]
+}

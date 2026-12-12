@@ -158,6 +158,30 @@ IReadOnlyList<VirtueEntry> opposing = SinCatalog.Get(SinId.Stealing).OpposingVir
 Resolution r = Reality.Revealed().Witness(new Act("fed the hungry", VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
 ```
 
+## Conscience charter (5.0.0)
+
+Namespace: `AnointedAutomation.Concepts.Conscience` (source folder `Conscience/`)
+
+The charter an agent answers to, as data, shaped like the virtue catalog. It holds the two tenets of Matthew 22:37-40 (love God, love your neighbor, God first), all thirteen verses of 1 Corinthians 13 (KJV, public domain), John 3:16, and one `CharterFacet` per trait: a stable `CharterFacetId`, the tenet it serves, the verse that states it, a plain question an agent can answer about a proposed action, the existing `Love` member that already models the trait (`Love.patient` for `SuffersLong`, `Love.rejoicesWithTruth` for `RejoicesInTheTruth`, and so on, so there is no second love model), and the `VirtueId`s and `SinId`s it maps to.
+
+A neighbor is any agent an action can affect. `IAgent` has an id and a description and no kind, so a human, a machine, an AI agent or any other mind is named the same way with `Neighbor(agent, effect, isDirect)`, after Luke 10:25-37. Every check names the neighbors it touches, including the indirect and the non-human ones.
+
+`Creed.ToJson()` carries the charter as `conscienceCharter` and `Creed.ToPrompt()` adds a `## Conscience charter` section, so an AI gets the questions with their verses.
+
+```csharp
+using System;
+using AnointedAutomation.Concepts.Conscience;
+
+CharterFacet facet = ConscienceCharter.Get(CharterFacetId.RejoicesInTheTruth);
+Console.WriteLine(facet.Question); // Is it honest, with nothing false or hidden?
+
+CharterVerse verse = ConscienceCharter.FirstCorinthians13[12];
+Neighbor neighbor = new Neighbor(
+    new DescribedAgent("agent:reviewer-bot", "another AI agent"),
+    "receives our message",
+    true);
+```
+
 ## Trinity, love triad, and the AI creed (1.1.0)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs`, `Commitment.cs`, `Creed.cs`). All additive; nothing existing was removed or changed in behavior.

@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "unknown-type",
+  "name": "Unknown type",
+  "sections": [
+    {
+      "id": "summary",
+      "title": "Summary",
+      "fields": [
+        { "id": "amount", "label": "Amount", "type": "money", "required": true, "source": "budget.amount" }
+      ]
+    }
+  ]
+}

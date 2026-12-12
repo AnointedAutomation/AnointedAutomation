@@ -191,3 +191,159 @@ export declare function checkDmarc(
   organizationalDomain: string,
   resolver: DnsResolver,
 ): Promise<DmarcResult>;
+
+/** The message kind a check reads; `none` is the undetermined value and every check rejects it. */
+export declare const MessageKind: {
+  readonly None: "none";
+  readonly Marketing: "marketing";
+  readonly Transactional: "transactional";
+};
+
+export interface UnsubscribeResult {
+  readonly unsubscribeUris: readonly string[];
+  readonly oneClickReady: boolean;
+  readonly findings: readonly DeliverabilityFinding[];
+}
+
+/** Splits a raw header block into name and value pairs, unfolding folded lines and stopping at the first empty line. */
+export declare function parseHeaderBlock(raw: string): Array<[string, string]>;
+
+/** Checks the List-Unsubscribe headers of one sample message offline, per RFC 2369 and RFC 8058. */
+export declare function checkUnsubscribeHeaders(
+  headers: string | Array<[string, string]>,
+  kind: "marketing" | "transactional",
+): UnsubscribeResult;
+
+/** How much mail the sender sends a day. `none` is rejected by a sender profile. */
+export declare const SenderVolume: {
+  readonly None: "none";
+  readonly Bulk: "bulk";
+  readonly NonBulk: "nonBulk";
+};
+
+/** How one readiness requirement came out. */
+export declare const RequirementStatus: {
+  readonly None: "none";
+  readonly Passed: "passed";
+  readonly Failed: "failed";
+  readonly NotAssessed: "notAssessed";
+  readonly NotApplicable: "notApplicable";
+};
+
+export interface SenderProfile {
+  volume: "bulk" | "nonBulk";
+  kind: "marketing" | "transactional";
+  /** The spam rate as a percentage of up to four decimal places, or null when it is unknown. */
+  spamRatePercent?: string | number | null;
+}
+
+export interface ReadinessInput {
+  spf: { findings: readonly DeliverabilityFinding[] };
+  dkim: { selectors: readonly { found: boolean; revoked: boolean; testMode: boolean; keyType: string | null; keyBits: number | null }[] };
+  dmarc: { effectivePolicy: string; findings: readonly DeliverabilityFinding[] };
+  unsubscribe?: UnsubscribeResult | null;
+  ptr?: { ips: readonly string[]; findings: readonly DeliverabilityFinding[] } | null;
+}
+
+export interface RequirementResultJson {
+  id: string;
+  status: "passed" | "failed" | "notAssessed" | "notApplicable";
+  hard: boolean;
+  weight: number;
+}
+
+export interface ProviderReadiness {
+  provider: "gmail" | "yahoo";
+  ready: boolean;
+  score: number | null;
+  requirements: readonly RequirementResultJson[];
+  failed: readonly string[];
+  notAssessed: readonly string[];
+}
+
+export interface ReadinessReport {
+  providers: readonly ProviderReadiness[];
+  findings: readonly DeliverabilityFinding[];
+}
+
+/** Scores both providers against the readiness weight table this package ships. */
+export declare function scoreReadiness(input: ReadinessInput, profile: SenderProfile): ReadinessReport;
+
+/** Scores both providers against an alternative requirements table. */
+export declare function scoreReadinessWithTable(
+  input: ReadinessInput,
+  profile: SenderProfile,
+  requirementsJson: string,
+): ReadinessReport;
+
+/** Reads the readiness weight table this package ships, the .NET `requirements.json` copied byte for byte. */
+export declare function readDefaultRequirementsJson(): string;
+
+/** The campaign use case a 10DLC registration declares, written with the .NET member names. */
+export declare const CampaignUseCase: {
+  readonly None: "None";
+  readonly TwoFactorAuthentication: "TwoFactorAuthentication";
+  readonly AccountNotification: "AccountNotification";
+  readonly CustomerCare: "CustomerCare";
+  readonly DeliveryNotification: "DeliveryNotification";
+  readonly FraudAlert: "FraudAlert";
+  readonly HigherEducation: "HigherEducation";
+  readonly LowVolumeMixed: "LowVolumeMixed";
+  readonly Marketing: "Marketing";
+  readonly Mixed: "Mixed";
+  readonly PollingVoting: "PollingVoting";
+  readonly PublicServiceAnnouncement: "PublicServiceAnnouncement";
+  readonly SecurityAlert: "SecurityAlert";
+  readonly Charity: "Charity";
+};
+
+/** How a recipient agreed to receive the campaign's text messages. */
+export declare const OptInMethod: {
+  readonly None: "None";
+  readonly WebForm: "WebForm";
+  readonly Keyword: "Keyword";
+  readonly PaperForm: "PaperForm";
+  readonly Verbal: "Verbal";
+  readonly Other: "Other";
+};
+
+export interface CampaignRegistration {
+  brandLegalName: string;
+  ein?: string | null;
+  useCase: string;
+  description: string;
+  sampleMessages: string[];
+  optInMethod: string;
+  optInEvidence?: string | null;
+  optOutKeywords: string[];
+  helpKeywords: string[];
+  helpResponse?: string | null;
+  messageFrequency?: string | null;
+  privacyPolicyUrl?: string | null;
+  privacyPolicyText?: string | null;
+  termsUrl?: string | null;
+  messagesContainLinks: boolean;
+  messagesContainPhoneNumbers: boolean;
+  ageGatedContent: boolean;
+  prohibitedContent: boolean;
+}
+
+export interface TenDlcResult {
+  readyToSubmit: boolean;
+  findings: readonly DeliverabilityFinding[];
+}
+
+/** Reads a campaign registration from JSON, with camelCase field names and no unknown fields. */
+export declare function loadCampaignRegistration(json: string): CampaignRegistration;
+
+/** Checks a 10DLC campaign registration draft against the rules table this package ships. */
+export declare function checkTenDlc(
+  registration: CampaignRegistration,
+  options?: { rulesJson?: string; rules?: object },
+): TenDlcResult;
+
+/** Loads and validates a 10DLC rules table from JSON. */
+export declare function loadTenDlcRules(rulesJson: string): { parameters: object; rules: readonly object[] };
+
+/** Reads the 10DLC rules table this package ships, the .NET `tendlc-rules.json` copied byte for byte. */
+export declare function readDefaultTenDlcRulesJson(): string;

@@ -13,6 +13,7 @@ it stays quiet (generated code, test projects).
 | AA0004 | [AA0004.md](AA0004.md) | Do not hide a missing value with a fallback default | Warning, no fix |
 | AA0005 | [AA0005.md](AA0005.md) | Log the exception at Warning or higher, or rethrow it | Warning, no fix |
 | AA0006 | [AA0006.md](AA0006.md) | No empty catch | Error, no fix |
+| AA0007 | [AA0007.md](AA0007.md) | Use the Anointed hybrid member casing | Warning, code fix |
 
 AA9000 is not a rule: it is the error the analyzer infrastructure reports when an analyzer option cannot be read.
 

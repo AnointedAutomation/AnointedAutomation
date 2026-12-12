@@ -1,0 +1,59 @@
+{
+  "url": "https://example.org/rules/aria-allowed-role/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 157,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "landmark-one-main",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/aria-allowed-role/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1)",
+      "snippet": "&lt;main&gt;",
+      "message": "This page has 2 main landmarks. A screen reader user cannot tell which one holds the content. Keep one.",
+      "line": 5,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "aria-allowed-role",
+      "status": "failed",
+      "impact": "minor",
+      "pageUrl": "https://example.org/rules/aria-allowed-role/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > h1:nth-of-type(1)",
+      "snippet": "&lt;h1 role=&quot;main&quot;&gt;",
+      "message": "The role \"main\" is not allowed on <h1>, so a screen reader may ignore it. Remove the role or use one the element may take.",
+      "line": 6,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "landmark-one-main",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/aria-allowed-role/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > h1:nth-of-type(1)",
+      "snippet": "&lt;h1 role=&quot;main&quot;&gt;",
+      "message": "This page has 2 main landmarks. A screen reader user cannot tell which one holds the content. Keep one.",
+      "line": 6,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "landmark-unique",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/aria-allowed-role/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > h1:nth-of-type(1)",
+      "snippet": "&lt;h1 role=&quot;main&quot;&gt;",
+      "message": "This page has two main landmarks with the same name, so a screen reader cannot tell them apart. Give each one its own name.",
+      "line": 6,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}
