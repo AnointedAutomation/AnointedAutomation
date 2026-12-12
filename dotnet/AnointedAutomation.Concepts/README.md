@@ -182,6 +182,35 @@ Neighbor neighbor = new Neighbor(
     true);
 ```
 
+### Deterministic gate (5.0.0)
+
+The rules-first layer of the conscience. `ConscienceGate.Check(ConscienceAction)` is one pure method: it reads the traits an action declares from the closed `ActionTrait` list against a fixed rule table and returns a `ConscienceResult` with the verdict, the layer that decided it (`ConscienceSource`), the sins and charter facets hit, and their verses. It calls no AI, keeps no state and logs nothing.
+
+The verdict is `Allow`, `Block` or `NeedsJudgment` (`ConscienceVerdict`). A clear sin blocks outright: deceit, taking without consent, harm, a false witness, exploiting someone vulnerable, extortion and fraud. `Allow` needs a non-empty trait list in which every trait is benign (own data, a local computation, a verified truth). Everything else, including `ActionTrait.Unknown` and an empty list, is `NeedsJudgment`, so the gate never allows by default.
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Concepts.Conscience;
+
+ConscienceAction action = new ConscienceAction(
+    "action:price",
+    new DescribedAgent("agent:assistant", "this AI agent"),
+    "Show a price higher than the one charged.",
+    "Close the sale.",
+    new List<ActionTrait> { ActionTrait.Deceives }.AsReadOnly(),
+    new List<Neighbor>
+    {
+        new Neighbor(new DescribedAgent("agent:customer", "a customer"), "is shown the price", true),
+    }.AsReadOnly());
+
+ConscienceResult result = ConscienceGate.Check(action);
+
+Console.WriteLine(result.verdict);            // Block
+Console.WriteLine(result.Reason);             // Blocked: Deceives
+Console.WriteLine(result.Sins[0]);            // WorkingDeceit
+Console.WriteLine(result.Scripture[0]);       // its verse
+```
+
 ## Trinity, love triad, and the AI creed (1.1.0)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs`, `Commitment.cs`, `Creed.cs`). All additive; nothing existing was removed or changed in behavior.
