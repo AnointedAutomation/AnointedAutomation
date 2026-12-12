@@ -49,7 +49,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             IPiiDetector[] detectors = new IPiiDetector[]
             {
-                new PersonNameDetector(new string[] { "Mary Johnson" }),
+                new NameDetector(new string[] { "Mary Johnson" }, detectCueNames: false, detectCapitalisedSequences: false),
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
             };
             PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel, "test-salt"));

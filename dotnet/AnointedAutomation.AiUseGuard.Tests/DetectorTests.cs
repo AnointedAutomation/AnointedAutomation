@@ -62,43 +62,57 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Empty(detector.Detect("SSN 123-45-0000."));
         }
 
-        /// <summary>Proves the name detector finds a gazetteer name in any case and a name after a title.</summary>
+        /// <summary>Proves the name detector finds a gazetteer name in any case and a name after a title.
+        /// </summary>
         [Fact]
-        public void PersonNameDetector_FindsGazetteerAndTitledNames()
+        public void NameDetector_FindsGazetteerAndTitledNames()
         {
-            PersonNameDetector detector = new PersonNameDetector(new string[] { "Mary Johnson" });
+            NameDetector detector = new NameDetector(
+                new string[] { "Mary Johnson" },
+                detectCueNames: true,
+                detectCapitalisedSequences: false);
             string text = "Pastor Anna Hale met mary johnson.";
 
             IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
 
             Assert.Equal(2, matches.Count);
-            Assert.Contains(matches, match => string.Equals(match.Value, "Pastor Anna Hale", StringComparison.Ordinal));
+            Assert.Contains(matches, match => string.Equals(match.Value, "Anna Hale", StringComparison.Ordinal));
             Assert.Contains(matches, match => string.Equals(match.Value, "mary johnson", StringComparison.Ordinal));
             Assert.All(matches, match => Assert.Equal(RedactionCategory.PersonName, match.category));
         }
 
-        /// <summary>Proves a name without a title or a gazetteer entry is not masked, so ordinary capitalized words survive.</summary>
+        /// <summary>Proves a name without a title or a gazetteer entry is not masked, so ordinary capitalized words survive.
+        /// </summary>
         [Fact]
-        public void PersonNameDetector_LeavesBareNamesAlone()
+        public void NameDetector_LeavesBareNamesAlone()
         {
-            PersonNameDetector detector = new PersonNameDetector();
+            NameDetector detector = new NameDetector(
+                Array.Empty<string>(),
+                detectCueNames: true,
+                detectCapitalisedSequences: false);
 
             Assert.Empty(detector.Detect("Grace Church meets on Sunday."));
         }
 
-        /// <summary>Proves the name detector rejects a blank gazetteer entry.</summary>
+        /// <summary>Proves the name detector rejects a blank gazetteer entry and a null gazetteer.</summary>
         [Fact]
-        public void PersonNameDetector_RejectsBlankGazetteerEntry()
+        public void NameDetector_RejectsBlankGazetteerEntry()
         {
-            Assert.Throws<ArgumentException>(() => new PersonNameDetector(new string[] { "Mary Johnson", " " }));
-            Assert.Throws<ArgumentNullException>(() => new PersonNameDetector(null!));
+            Assert.Throws<ArgumentException>(() => new NameDetector(
+                new string[] { "Mary Johnson", " " },
+                detectCueNames: true,
+                detectCapitalisedSequences: false));
+            Assert.Throws<ArgumentNullException>(() => new NameDetector(
+                null!,
+                detectCueNames: true,
+                detectCapitalisedSequences: false));
         }
 
         /// <summary>Proves the address detector finds a house number and street suffix.</summary>
         [Fact]
         public void AddressDetector_FindsStreetAddress()
         {
-            StreetAddressDetector detector = new StreetAddressDetector();
+            AddressDetector detector = new AddressDetector();
             string text = "She lives at 12 Chapel Lane, Brookfield.";
 
             IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
@@ -143,7 +157,8 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack("pack", RedactionCategory.Custom, new string[] { " " }));
         }
 
-        /// <summary>Proves the default set covers every built-in category with a unique detector id.</summary>
+        /// <summary>Proves the default set covers every built-in category once and runs the name and address detectors.
+        /// </summary>
         [Fact]
         public void BuiltInDetectors_CoverEveryCategoryOnce()
         {
@@ -152,6 +167,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Equal(7, detectors.Count);
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             Assert.All(detectors, detector => Assert.True(ids.Add(detector.Id)));
+            Assert.Contains(detectors, detector => string.Equals(detector.Id, DetectorIds.Name, StringComparison.Ordinal));
+            Assert.Contains(detectors, detector => string.Equals(detector.Id, DetectorIds.Address, StringComparison.Ordinal));
+            Assert.DoesNotContain(detectors, detector => string.Equals(detector.Id, "name", StringComparison.Ordinal));
+            Assert.DoesNotContain(detectors, detector => string.Equals(detector.Id, "address", StringComparison.Ordinal));
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.Email);
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.Phone);
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.SocialSecurityNumber);

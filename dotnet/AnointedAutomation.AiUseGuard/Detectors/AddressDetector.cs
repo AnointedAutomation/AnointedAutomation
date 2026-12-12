@@ -86,6 +86,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             List<RedactionMatch> matches = new List<RedactionMatch>();
             foreach (Match match in StreetPattern().Matches(text))
             {
+                if (!IsStartBoundary(text, match.Index))
+                {
+                    continue;
+                }
+
                 int coreEnd = match.Index + match.Length;
                 if (!IsBoundary(text, coreEnd))
                 {
@@ -116,6 +121,15 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
             matches.Sort(CompareMatches);
             return matches.AsReadOnly();
+        }
+
+        /// <summary>Tells whether the character before a house number starts the word.</summary>
+        /// <param name="text">The prompt.</param>
+        /// <param name="start">The offset of the house number.</param>
+        /// <returns>False when a letter or a digit comes before it, as in <c>A12 Main St</c>.</returns>
+        private static bool IsStartBoundary(string text, int start)
+        {
+            return start == 0 || !char.IsLetterOrDigit(text[start - 1]);
         }
 
         /// <summary>Tells whether the character after a street suffix ends the word.</summary>

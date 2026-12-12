@@ -95,19 +95,18 @@ wins) and reports it in the audit log under its `Id`.
 | `EmailDetector` | `name@example.org` | on |
 | `PhoneNumberDetector` | `(555) 123-4567`, `555-123-4567`, `+1 555 123 4567` | on |
 | `SocialSecurityNumberDetector` | `123-45-6789`, `123 45 6789`, and a bare `123456789` after an `SSN` cue; the groups the SSA never issues are rejected | on |
-| `PersonNameDetector` | a name after `Mr`/`Mrs`/`Ms`/`Dr`/`Pastor`/`Rev`, and every name in an optional gazetteer | on, with no gazetteer |
-| `StreetAddressDetector` | `12 Chapel Lane`, `221B Baker Street` | on |
-| `NameDetector` | a gazetteer name (`pii.name.gazetteer`, 0.95), a name after a title or a role cue (`pii.name`, 0.80), or a bare capitalised sequence of two or three tokens (`pii.name`, 0.50) | opt-in |
-| `AddressDetector` | `123 Main St Apt 4, Springfield, IL 62704`, `PO Box 12` | opt-in |
+| `NameDetector` | a gazetteer name (`pii.name.gazetteer`, 0.95) and a name after a title or a role cue (`pii.name`, 0.80); a bare capitalised sequence of two or three tokens (`pii.name`, 0.50) only when you turn that pass on | on, with cue names only |
+| `AddressDetector` | `123 Main St Apt 4, Springfield, IL 62704` (0.85), `PO Box 12` (0.90) | on |
 | `SensitiveCategoryDetector` | the whole sentence that holds a pack keyword | on, for `SensitiveCategoryPack.PastoralNotes` and `.CounselingNotes` |
 
-A bare name needs the gazetteer (`new PersonNameDetector(new[] { "Mary Johnson" })`), because two capitalized words are
-also a street or a book title. A sensitive keyword masks its whole sentence, because the sensitive part is the note, not
-the two words that name it.
+A bare name needs the gazetteer (`new NameDetector(new[] { "Mary Johnson" }, detectCueNames: true, detectCapitalisedSequences: false)`),
+because two capitalized words are also a street or a book title. A sensitive keyword masks its whole sentence, because the
+sensitive part is the note, not the two words that name it.
 
-`NameDetector` and `AddressDetector` are the fuller detectors: they report their own ids, they know a name from a
-capitalised sequence and a guessed name from a listed one, and they carry a confidence on every match. Give the name
-detector the people that matter to your organization, and it finds those names in any case and in any sentence:
+`NameDetector` and `AddressDetector` are the built-in name and address detectors. They report their own ids, they tell a
+listed name from a guessed one, and they carry a confidence on every match. `BuiltInDetectors.All()` runs the name
+detector with no gazetteer, the cue pass on and the capitalised-sequence pass off. Give the name detector the people
+that matter to your organization, and it finds those names in any case and in any sentence:
 
 ```csharp
 NameDetector names = new NameDetector(

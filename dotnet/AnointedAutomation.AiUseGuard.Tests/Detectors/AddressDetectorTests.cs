@@ -93,6 +93,17 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Empty(detector.Detect("123 Main Stand"));
         }
 
+        /// <summary>Proves a house number that starts inside a token is not an address.</summary>
+        [Fact]
+        public void Detect_HouseNumberAfterALetterOrDigit_FindsNothing()
+        {
+            AddressDetector detector = new AddressDetector();
+
+            Assert.Empty(detector.Detect("A12 Main St"));
+            Assert.Empty(detector.Detect("Room101 Oak Ave"));
+            Assert.Single(detector.Detect("Flat 12 Main St"));
+        }
+
         /// <summary>Proves a house number with no street suffix is not an address.</summary>
         [Fact]
         public void Detect_HouseNumberWithoutSuffix_FindsNothing()

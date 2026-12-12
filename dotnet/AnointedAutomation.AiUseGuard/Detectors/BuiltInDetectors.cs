@@ -6,9 +6,9 @@ using System.Collections.Generic;
 namespace AnointedAutomation.AiUseGuard.Detectors
 {
     /// <summary>
-    /// The detectors a guard runs when the application has no opinion: email, phone, Social Security number, a titled or
-    /// gazetteer name, street address, and the pastoral and counseling note packs. Add your own detectors beside them
-    /// with the list you give to <see cref="RedactionOptions"/>.
+    /// The detectors a guard runs when the application has no opinion: email, phone, Social Security number, a name after a
+    /// title or a role cue, a street address or a PO box, and the pastoral and counseling note packs. Add your own
+    /// detectors beside them with the list you give to <see cref="RedactionOptions"/>.
     /// </summary>
     public static class BuiltInDetectors
     {
@@ -21,8 +21,8 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 new EmailDetector(),
                 new PhoneNumberDetector(),
                 new SocialSecurityNumberDetector(),
-                new PersonNameDetector(),
-                new StreetAddressDetector(),
+                new NameDetector(Array.Empty<string>(), detectCueNames: true, detectCapitalisedSequences: false),
+                new AddressDetector(),
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes),
                 new SensitiveCategoryDetector(SensitiveCategoryPack.CounselingNotes)
             });
