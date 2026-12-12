@@ -630,6 +630,42 @@ crawls the site with the guarded fetcher, runs the native rules plus any `--axe-
 argument or unreadable input. A run that read no page fails the gate, and the summary names the pages read. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
 rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
 
+### 22. AnointedAutomation.Cryptography v0.1.0 (`dotnet/AnointedAutomation.Cryptography/`)
+The cryptography behind the chat relay and device linking, with an open security review (#743). Not packable yet:
+`IsPackable=false`, version 0.1.0, `net10.0`, no dependency outside the base class library.
+
+- Primitives: `X25519`, `Ed25519`, `Hkdf` (RFC 5869), `Pbkdf2` (RFC 8018) and `AesGcm256` (NIST SP 800-38D), with the
+  sizes as constants (`AesGcm256.KeyLength` 32, `NonceLength` 12, `TagLength` 16).
+- Identity: `IdentityKeys` with `SignedPrekey`, `OneTimePrekey`, `OneTimePrekeyPublic`, `KeyBundle` and `KeyBundles`,
+  `DeviceProof`, and `IdentityVerification` for safety numbers and contact codes.
+- Device linking: `DeviceLink`, `LinkRequest` and `LinkRequestPublic`, with a six digit approval code shown on both
+  devices.
+- Messages: `MessageEnvelope` for a set of devices, `MessageFranking` and `FrankedContent` for relay reports,
+  `ChannelCrypto` with `ChannelKeyring`, `ChannelHeader`, `ChannelOpenResult`, `ChannelError` and `ReplayLedger` for
+  group channels, and `VoiceKeys` for one voice channel in one epoch.
+- Storage and encoding: `BackupContainer` with `BackupOpenError` (STREAM segments), `BlobCrypto`, `RecoveryBackup`
+  (PBKDF2-HMAC-SHA-512), `WireEncoding` and `CryptographyInfo`.
+- **Dependencies:** **Internal:** none. **External:** none.
+- Tests: `AnointedAutomation.Cryptography.Tests` (Wycheproof and RFC vectors, fuzz, wire encoding).
+- README.md: usage and reference.
+
+### 23. AnointedAutomation.Compliance.Cli v1.0.0 (`dotnet/AnointedAutomation.Compliance.Cli/`)
+The `anointed-compliance` command: it runs the SOC 2, ISO 27001, HIPAA and GDPR readiness auditors over a local checkout,
+writes JSON and SARIF, and exits on a failure rule. Not packable yet (`IsPackable=false`, version 1.0.0). Readiness
+only, never a certification.
+
+- `ComplianceCommand` parses `run --framework <soc2|iso27001|hipaa|gdpr> --path <directory>` plus `--json`, `--sarif`,
+  `--soa` (ISO/IEC 27001 only), `--baseline`, `--update-baseline` and `--fail-on <new|any|none>`. The framework and an
+  existing directory are required, and each option is accepted once.
+- `ComplianceCli` writes the reports, prints the summary and returns 0 (rule met, `none`, or `--help`), 1 (rule not met)
+  or 2 (usage error, unreadable baseline, failed audit or write). `ComplianceBaseline` loads, writes and diffs the
+  baseline.
+- `--fail-on new` compares against `.github/compliance-baselines/<framework>.json`; a missing baseline is exit code 2,
+  never an empty backlog.
+- **Dependencies:** **Internal:** AnointedAutomation.Compliance, AnointedAutomation.Logging. **External:** none.
+- Tests: `AnointedAutomation.Compliance.Tests` (`ComplianceCliTests`).
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
