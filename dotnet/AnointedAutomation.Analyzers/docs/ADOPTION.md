@@ -76,6 +76,10 @@ row 3 [#930](https://github.com/AnointedAutomation/AnointedAutomation/issues/930
 row 4 [#933](https://github.com/AnointedAutomation/AnointedAutomation/issues/933),
 row 5 [#934](https://github.com/AnointedAutomation/AnointedAutomation/issues/934).
 
+Rows 4 and 1 ship together by owner decision, in one pull request that closes both #932 and #933: #933 has no pull
+request of its own, and the flip only makes sense once AA0004 is at zero in the packages and in the test projects. The
+packages land first, so the rule never fails a build on a hit the same change did not fix.
+
 A rule is flipped to `error` and removed from `<WarningsNotAsErrors>` in the same pull request that takes its count to
 zero, and this page and `CONTRIBUTING.md` are updated with it. The final pull request deletes the `<WarningsNotAsErrors>`
 line.
