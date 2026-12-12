@@ -270,10 +270,10 @@ one.
 
 ```js
 import {
-  MessageKind, ReadinessInput, ReadinessScorer, SenderProfile, SenderVolume,
+  MessageKind, ReadinessInput, SenderProfile, SenderVolume, scoreReadiness,
 } from "@anointedautomation/anointed-deliverability";
 
-const report = ReadinessScorer.loadDefault().score(
+const report = scoreReadiness(
   new ReadinessInput(spf, dkim, dmarc, unsubscribe, ptr),
   new SenderProfile(SenderVolume.Bulk, MessageKind.Marketing, 0.1),
 );
@@ -281,6 +281,9 @@ console.log(report.providers[0].provider, report.providers[0].score, report.prov
 console.log(JSON.stringify(report));
 // {"providers":[{"provider":"gmail","ready":true,"score":100,"requirements":[{"id":"spf","status":"passed","hard":true,"weight":20},...],"failed":[],"notAssessed":[]},...],"findings":[...]}
 ```
+
+`scoreReadiness(input, profile)` uses the table the package ships. `ReadinessScorer.loadDefault()` or
+`ReadinessScorer.load(text)` with `score(input, profile)` reads a custom table.
 
 The spam rate is the caller's percentage from the provider's postmaster tools (0 to 100, or `null` when unknown); no
 DNS record carries it. `SenderProfile` rejects the undetermined volume and kind, so the score never guesses.
@@ -297,10 +300,10 @@ offline: nothing is fetched and no registry is called. The rules are the same da
 `TenDlcPreflight.load(text)` reads a custom one.
 
 ```js
-import { parseCampaignRegistration, TenDlcPreflight } from "@anointedautomation/anointed-deliverability";
+import { checkTenDlc, parseCampaignRegistration } from "@anointedautomation/anointed-deliverability";
 
 const draft = parseCampaignRegistration(json);            // strict: unknown field, missing field or bad name throws
-const result = TenDlcPreflight.loadDefault().check(draft);
+const result = checkTenDlc(draft);
 console.log(result.readyToSubmit, result.findings);
 ```
 

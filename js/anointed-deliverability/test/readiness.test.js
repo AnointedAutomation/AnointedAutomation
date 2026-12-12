@@ -15,6 +15,7 @@ import {
   ReadinessInput,
   ReadinessScorer,
   RequirementStatus,
+  scoreReadiness,
   SenderProfile,
   SenderVolume,
   SpfResult,
@@ -40,6 +41,20 @@ test("a fully compliant sender scores 100 and is ready", () => {
   assert.equal(report.providers[1].score, 100);
   assert.equal(report.providers[0].ready, true);
   assert.equal(report.providers[1].ready, true);
+});
+
+// Proves scoreReadiness answers with the table the package ships, so a caller needs no scorer of its own and gets the
+// same result as ReadinessScorer.loadDefault().score.
+test("scoreReadiness scores with the shipped table", () => {
+  const report = scoreReadiness(compliantInput(), profile(0.1));
+
+  assert.equal(report.providers.length, 2);
+  assert.equal(report.providers[0].score, 100);
+  assert.equal(report.providers[0].ready, true);
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(report)),
+    JSON.parse(JSON.stringify(ReadinessScorer.loadDefault().score(compliantInput(), profile(0.1)))),
+  );
 });
 
 // Proves a missing DMARC record fails a hard row, caps the score at 69 and leaves the sender not ready.

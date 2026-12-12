@@ -6,6 +6,7 @@ import test from "node:test";
 import {
   CampaignRegistration,
   CampaignUseCase,
+  checkTenDlc,
   DeliverabilitySeverity,
   OptInMethod,
   parseCampaignRegistration,
@@ -103,6 +104,19 @@ test("the complete charity registration has no finding", () => {
 // test noticing.
 test("the shipped table holds 22 rules", () => {
   assert.equal(DEFAULT.ruleCount, 22);
+});
+
+// Proves checkTenDlc answers with the table the package ships, so a caller needs no preflight of its own and gets the
+// same result as TenDlcPreflight.loadDefault().check.
+test("checkTenDlc checks with the shipped table", () => {
+  const result = checkTenDlc(COMPLETE);
+
+  assert.equal(result.readyToSubmit, true);
+  assert.equal(result.findings.length, 0);
+  assert.equal(
+    JSON.stringify(result.findings),
+    JSON.stringify(DEFAULT.check(COMPLETE).findings),
+  );
 });
 
 // Proves a draft that names no use case is a campaign.use-case-missing error.

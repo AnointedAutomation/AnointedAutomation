@@ -1529,9 +1529,11 @@
         "checkDmarc",
         "checkPtr",
         "checkSpf",
+        "checkTenDlc",
         "checkUnsubscribe",
         "createNodeDnsResolver",
-        "parseCampaignRegistration"
+        "parseCampaignRegistration",
+        "scoreReadiness"
       ]
     },
     {

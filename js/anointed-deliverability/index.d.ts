@@ -315,6 +315,9 @@ export declare class ReadinessScorer {
   score(input: ReadinessInput, profile: SenderProfile): ReadinessReport;
 }
 
+/** Scores Gmail and Yahoo with the requirement table the package ships. */
+export declare function scoreReadiness(input: ReadinessInput, profile: SenderProfile): ReadinessReport;
+
 /** The campaign use case of a 10DLC registration, with The Campaign Registry's member names. */
 export declare const CampaignUseCase: {
   readonly None: "None";
@@ -401,3 +404,6 @@ export declare class TenDlcPreflight {
   static load(rulesJson: string): TenDlcPreflight;
   check(registration: CampaignRegistration): TenDlcResult;
 }
+
+/** Checks a draft with the rules table the package ships. */
+export declare function checkTenDlc(registration: CampaignRegistration): TenDlcResult;

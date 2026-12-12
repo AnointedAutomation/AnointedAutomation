@@ -15,12 +15,14 @@ export {
   ReadinessScorer,
   RequirementResult,
   RequirementStatus,
+  scoreReadiness,
   SenderProfile,
   SenderVolume,
 } from "./readiness.js";
 export {
   CampaignRegistration,
   CampaignUseCase,
+  checkTenDlc,
   OptInMethod,
   parseCampaignRegistration,
   TenDlcPreflight,

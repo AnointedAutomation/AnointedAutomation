@@ -70,7 +70,7 @@ const KNOWN_FIELDS = Object.freeze([
   "optInMethod",
 ]);
 
-const DEFAULT_TABLE = new URL("./data/tendlc-rules.json", import.meta.url);
+const DEFAULT_TABLE = new URL("../data/tendlc-rules.json", import.meta.url);
 
 const MATCH_OPTIONS = "i";
 const SCHEME_URL = /\bhttps?:\/\/[^\s]+/gi;
@@ -318,6 +318,18 @@ export class TenDlcPreflight {
     }
     return new TenDlcResult(report.findings);
   }
+}
+
+/**
+ * Checks a campaign registration draft with the rules table the package ships, so a caller who wants the usual answer
+ * needs no preflight of its own. A custom table goes through `TenDlcPreflight.load(text)` and `check`.
+ *
+ * @param {CampaignRegistration} registration The draft to check.
+ * @returns {TenDlcResult} The findings and whether the draft is ready to submit.
+ * @throws {TypeError} The registration is missing or not a CampaignRegistration.
+ */
+export function checkTenDlc(registration) {
+  return TenDlcPreflight.loadDefault().check(registration);
 }
 
 /**

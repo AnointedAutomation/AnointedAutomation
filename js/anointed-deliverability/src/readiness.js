@@ -59,7 +59,7 @@ const KNOWN_CHECKS = Object.freeze([
 
 const KNOWN_FIELDS = Object.freeze(["id", "provider", "check", "hard", "bulkOnly", "marketingOnly", "weight", "source"]);
 
-const DEFAULT_TABLE = new URL("./data/requirements.json", import.meta.url);
+const DEFAULT_TABLE = new URL("../data/readiness-weights.json", import.meta.url);
 
 /**
  * What the caller sends: the volume, which decides the bulk-sender requirements, the message kind, which decides the
@@ -408,6 +408,19 @@ export class ReadinessScorer {
     const ready = !hardFailed && !hardNotAssessed;
     return new ProviderReadiness(provider, ready, score, results, failed, notAssessed);
   }
+}
+
+/**
+ * Scores Gmail and Yahoo with the requirement table the package ships, so a caller who wants the usual answer needs no
+ * scorer of its own. A custom table goes through `ReadinessScorer.load(text)` and `score`.
+ *
+ * @param {ReadinessInput} input The check results.
+ * @param {SenderProfile} profile The sending volume, the message kind and the optional spam rate.
+ * @returns {ReadinessReport} The provider results and the findings.
+ * @throws {TypeError} The input or the profile is missing or not the right shape.
+ */
+export function scoreReadiness(input, profile) {
+  return ReadinessScorer.loadDefault().score(input, profile);
 }
 
 /**
