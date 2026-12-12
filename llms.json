@@ -354,6 +354,65 @@
       "notes": "Install with dotnet tool install --global AnointedAutomation.SEO.Cli. A directory argument is scanned offline; a URL is audited over HTTP. Exit codes: 0 passed, 1 failed, 2 invalid arguments. Flags: --json, --fail-under, --timeout, --max-urls, --concurrency, --pages, --page-url, --url-file, --max-pages, --no-links, --no-markdown, --allow-private-hosts, --quiet; --timeout, --max-urls, --concurrency, --pages, --page-url, --url-file, --max-pages, --no-links, --no-markdown and --allow-private-hosts apply only to URL audits. --pages audits the sitemap's pages; repeated --page-url or --url-file audits an explicit list; --fail-under also applies to summary.pageScoreMin. The npm package ships the same command for npx."
     },
     {
+      "id": "AnointedAutomation.A11yAudit",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "WCAG 2.2 AA site audit for .NET with no third-party runtime dependency: the rule and finding model (A11yRule, A11yFinding, A11yPageResult, A11ySiteResult), the page and site rule interfaces, the RuleRegistry every rule issue appends to, the A11yEngine and a dependency-free, tolerant HTML parser with parent, children, attributes, line, column and selector path.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.A11yAudit",
+        "AnointedAutomation.A11yAudit.Html"
+      ],
+      "keyTypes": [
+        "A11yRule",
+        "A11yFinding",
+        "A11yPageResult",
+        "A11ySiteResult",
+        "PageContext",
+        "A11yLevel",
+        "A11yImpact",
+        "A11yStatus",
+        "A11ySource",
+        "IA11yRule",
+        "ISiteRule",
+        "RuleRegistry",
+        "A11yEngine",
+        "HtmlDocument",
+        "HtmlElement"
+      ],
+      "notes": "1.0.0 ships the model, the registry, the engine and the parser; the rule issues (#852, #853) add entries to RuleRegistry, whose page and site lists are empty today. A finding snippet is HTML-escaped and cut to 200 characters; the selector path is tag names from html down with #id and 1-based :nth-of-type(n); findings are ordered by line, then column, then rule id. Invalid arguments throw ArgumentException naming the argument."
+    },
+    {
+      "id": "AnointedAutomation.A11yAudit.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "The anointed-a11y-audit dotnet tool for the WCAG 2.2 AA site audit. 1.0.0 is the stub #849 creates: any call prints anointed-a11y-audit: not implemented yet (see #856) on stderr and exits with code 2.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit.Cli/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.A11yAudit"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.A11yAudit.Cli"
+      ],
+      "keyTypes": [
+        "anointed-a11y-audit"
+      ],
+      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. Every call exits with code 2 until #856 adds the argument parsing, the crawl and the report."
+    },
+    {
       "id": "AnointedAutomation.Algorithms",
       "version": "1.1.1",
       "targetFramework": "net10.0",
@@ -1374,6 +1433,29 @@
         "PageAuditEntry",
         "SitePageAuditResult",
         "auditRepository"
+      ]
+    },
+    {
+      "id": "@anointedautomation/anointed-a11y-audit",
+      "version": "1.0.0",
+      "runtime": "Node 20+",
+      "published": false,
+      "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-a11y-audit",
+      "description": "WCAG 2.2 AA audit kit with no runtime dependencies: the rule and finding model (A11yRule, A11yFinding with an escaped 200-character snippet), the rule registry (empty in 1.0.0) and a dependency-free HTML parser (parseHtml) that mirrors the .NET parser of AnointedAutomation.A11yAudit. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums. The anointed-a11y-audit command is a stub until #856.",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-a11y-audit/README.md",
+      "dependencies": [],
+      "keyExports": [
+        "A11yRule",
+        "A11yFinding",
+        "A11yLevel",
+        "A11yImpact",
+        "A11yStatus",
+        "A11ySource",
+        "ruleRegistry",
+        "parseHtml",
+        "HtmlDocument",
+        "HtmlElement"
       ]
     },
     {
