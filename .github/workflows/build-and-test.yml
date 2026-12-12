@@ -115,6 +115,9 @@ jobs:
       - name: Run Concepts Tests
         run: dotnet test AnointedAutomation.Concepts.Tests/AnointedAutomation.Concepts.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run AiUseGuard Tests
+        run: dotnet test AnointedAutomation.AiUseGuard.Tests/AnointedAutomation.AiUseGuard.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run Concepts.Anthropic Tests
         run: dotnet test AnointedAutomation.Concepts.Anthropic.Tests/AnointedAutomation.Concepts.Anthropic.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 

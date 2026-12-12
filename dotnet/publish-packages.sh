@@ -75,6 +75,7 @@ declare -A PACKAGES=(
     ["AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"]="anointedautomation.objects"
     ["AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"]="anointedautomation.objects.api"
     ["AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj"]="anointedautomation.concepts"
+    ["AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"]="anointedautomation.aiuseguard"
     ["AnointedAutomation.Concepts.Anthropic/AnointedAutomation.Concepts.Anthropic.csproj"]="anointedautomation.concepts.anthropic"
     ["AnointedAutomation.Concepts.Gemini/AnointedAutomation.Concepts.Gemini.csproj"]="anointedautomation.concepts.gemini"
     ["AnointedAutomation.Concepts.OpenAI/AnointedAutomation.Concepts.OpenAI.csproj"]="anointedautomation.concepts.openai"
@@ -153,6 +154,7 @@ ORDERED_PROJECTS=(
     "AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"
     "AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"
     "AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"
+    "AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"
 )
 for PROJECT_PATH in "${!PACKAGES[@]}"; do
     case " ${ORDERED_PROJECTS[*]} " in *" $PROJECT_PATH "*) ;; *) ORDERED_PROJECTS+=("$PROJECT_PATH") ;; esac

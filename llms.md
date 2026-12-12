@@ -40,6 +40,36 @@ int size = matrix.Size;
 ```
 
 
+### AnointedAutomation.AiUseGuard 1.0.0
+
+Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and writes a salted-hash audit entry for each one, so raw values never reach the log, the audit record or an exception.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Concepts
+- Namespaces: `AnointedAutomation.AiUseGuard` (results), `.Detectors`, `.Audit`, `.Policy`
+- Key types: `PromptRedactor`, `RedactionOptions`, `RedactionResult`, `RedactionMatch`, `IPiiDetector`, `RedactionCategory`, `RedactionMaskStyle`, `RedactionAuditEntry`, `IRedactionAuditSink`, `RedactionAuditLog`, `JsonLinesRedactionAuditSink`, `RedactingLanguageModel`, `AiUsePolicyTemplate`, `AiUsePolicyOptions`, `BuiltInDetectors`, `EmailDetector`, `PhoneNumberDetector`, `SocialSecurityNumberDetector`, `PersonNameDetector`, `StreetAddressDetector`, `SensitiveCategoryDetector`, `SensitiveCategoryPack`
+- Key members: `RedactionOptions` takes the detectors, mask style, hash salt, `TimeProvider` clock and sinks (all required, no defaults); `RedactionResult.Placeholders` is the token-to-value map for `RedactionMaskStyle.Placeholder` and holds raw values; `RedactingLanguageModel.Name` is the inner model's name and `Complete` masks the prompt before the inner call
+- Notes: detection is heuristic and the mask is not encryption; the longest match wins an overlap and a sensitive keyword masks its whole sentence; a name after `Mr`/`Mrs`/`Ms`/`Dr`/`Pastor`/`Rev` or in the optional gazetteer is masked, a bare name is not; the audit `ValueHash` is SHA-256 of the salt, a newline and the value as lower-case hex; `JsonLinesRedactionAuditSink` writes one JSON object per line; the same prompt, options and clock give the same bytes, and `AiUsePolicyTemplate.Generate` dates only from `effectiveDate`
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AiUseGuard (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AiUseGuard/README.md)
+
+```bash
+dotnet add package AnointedAutomation.AiUseGuard
+```
+
+```csharp
+using AnointedAutomation.AiUseGuard;
+using AnointedAutomation.AiUseGuard.Detectors;
+
+RedactionOptions options = new RedactionOptions(
+    BuiltInDetectors.All(),
+    RedactionMaskStyle.CategoryLabel,
+    hashSalt,
+    TimeProvider.System,
+    Array.Empty<IRedactionAuditSink>());
+
+RedactionResult result = new PromptRedactor(options).Redact("Mail mary@example.org.");
+// result.RedactedText: "Mail [EMAIL]."
+```
+
 ### AnointedAutomation.SEO 1.3.0
 
 Agent and search readiness for .NET with no runtime dependencies. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
