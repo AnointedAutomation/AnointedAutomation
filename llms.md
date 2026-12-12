@@ -218,7 +218,7 @@ IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, page);
 
 ### AnointedAutomation.A11yAudit.Cli 1.0.0
 
-The `anointed-a11y-audit` dotnet tool for the accessibility audit. 1.0.0 is the stub #849 creates: any call prints `anointed-a11y-audit: not implemented yet (see #856)` on stderr and exits with code 2, so CI never reads a stub as a passing audit. #856 owns the argument parsing, the crawl and the report.
+The `anointed-a11y-audit` dotnet tool for the accessibility audit. 1.0.0 is the stub #849 creates: `--help`/`-h` prints the usage and exits 0, `--version` prints the version and exits 0, and any call that would audit prints `anointed-a11y-audit: not implemented yet (see #856)` on stderr and exits with code 2, so CI never reads a stub as a passing audit. #856 owns the argument parsing, the crawl and the report.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.A11yAudit
 - Namespaces: `AnointedAutomation.A11yAudit.Cli`
