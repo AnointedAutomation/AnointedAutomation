@@ -497,6 +497,67 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a log call inside a condition still fails, so <c>if (password.Length &gt; 0) Console.WriteLine(password);</c>
+        /// is not skipped: the walk from the argument finds the log call, not the condition's parenthesis.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideCondition()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/ConditionalLogger.cs.txt",
+                "public class ConditionalLogger\n{\n    public void Report(string password)\n    {\n        if (password.Length > 0) Console.WriteLine(password);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/ConditionalLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a log call inside a lambda passed to another call still fails, so
+        /// <c>await Task.Run(() =&gt; _logger.LogWarning("k {0}", apiKey));</c> is not skipped because the outer call's name
+        /// comes first.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideLambda()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/LambdaLogger.cs.txt",
+                "public class LambdaLogger\n{\n    public async Task Record(string apiKey)\n    {\n        await Task.Run(() => _logger.LogWarning(\"k {0}\", apiKey));\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/LambdaLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a log call nested inside another call still fails, so <c>return Wrap(log.Error(secret));</c> is not
+        /// skipped because only the outer call's name is read.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideAnotherCall()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/WrappedLogger.cs.txt",
+                "public class WrappedLogger\n{\n    public object Report(string secret)\n    {\n        return Wrap(log.Error(secret));\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/WrappedLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
         /// Proves that an endpoint with no input validation fails application security requirements, because the
         /// application then accepts input it never checked.
         /// </summary>

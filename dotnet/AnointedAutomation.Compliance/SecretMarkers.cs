@@ -6,7 +6,6 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
 {
@@ -53,11 +52,6 @@ namespace AnointedAutomation.Compliance
         private static readonly Lazy<SecretSafeCallSet> LoadedMarkers = new Lazy<SecretSafeCallSet>(Load);
 
         /// <summary>
-        /// The wrapper matcher, built once on first use.
-        /// </summary>
-        private static readonly Lazy<Regex> LoadedSafeWrapperPattern = new Lazy<Regex>(BuildSafeWrapperPattern);
-
-        /// <summary>
         /// The calls that remove the value of their argument.
         /// </summary>
         public static IReadOnlyList<string> SafeCalls => LoadedMarkers.Value.SafeCalls;
@@ -68,89 +62,29 @@ namespace AnointedAutomation.Compliance
         public static string Description => LoadedMarkers.Value.Description;
 
         /// <summary>
-        /// Matches a safe call such as <c>Hash(</c> or <c>Fingerprint(</c>, built from the marker data.
+        /// Tells whether the named call hashes, fingerprints or masks its argument, so a secret passed to it never reaches
+        /// the log. The name is the one before the parenthesis, without its receiver, so <c>Hash(secret)</c> is safe while
+        /// <c>secret</c> on its own is not.
         /// </summary>
-        public static Regex SafeWrapperPattern => LoadedSafeWrapperPattern.Value;
-
-        /// <summary>
-        /// Tells whether an argument sits inside one of the safe calls, so <c>Hash(secret)</c> is not a leak but
-        /// <c>secret</c> on its own is.
-        /// </summary>
-        /// <param name="line">The line of code, with its string literals already stripped.</param>
-        /// <param name="openParen">The index of the parenthesis that opens the log call.</param>
-        /// <param name="argumentIndex">The index of the argument to test.</param>
-        /// <returns>True when a safe call encloses the argument.</returns>
-        public static bool IsWrappedInSafeCall(string line, int openParen, int argumentIndex)
+        /// <param name="name">The called name, without its receiver.</param>
+        /// <returns>True when the call removes the value of its argument.</returns>
+        public static bool IsSafeCallName(string name)
         {
-            foreach (Match wrapper in SafeWrapperPattern.Matches(line))
+            if (string.IsNullOrWhiteSpace(name))
             {
-                if (wrapper.Index < openParen || wrapper.Index > argumentIndex)
-                {
-                    continue;
-                }
+                return false;
+            }
 
-                int open = wrapper.Index + wrapper.Value.LastIndexOf('(');
-                if (ClosingParen(line, open) > argumentIndex)
+            string trimmed = name.Trim();
+            foreach (string marker in SafeCalls)
+            {
+                if (string.Equals(trimmed, marker.Trim(), StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// Finds the parenthesis that closes the one at the given index.
-        /// </summary>
-        /// <param name="line">The line to read.</param>
-        /// <param name="open">The index of the opening parenthesis.</param>
-        /// <returns>The index of the closing parenthesis, or the end of the line when the call is not closed.</returns>
-        private static int ClosingParen(string line, int open)
-        {
-            int depth = 0;
-            for (int i = open; i < line.Length; i++)
-            {
-                if (line[i] == '(')
-                {
-                    depth++;
-                }
-                else if (line[i] == ')')
-                {
-                    depth--;
-                    if (depth == 0)
-                    {
-                        return i;
-                    }
-                }
-            }
-
-            return line.Length;
-        }
-
-        /// <summary>
-        /// Builds the safe call matcher from the data markers, so no helper name is written in this file.
-        /// </summary>
-        /// <returns>The matcher.</returns>
-        /// <exception cref="InvalidOperationException">The marker data holds no usable marker.</exception>
-        private static Regex BuildSafeWrapperPattern()
-        {
-            List<string> escaped = new List<string>();
-            foreach (string marker in SafeCalls)
-            {
-                if (!string.IsNullOrWhiteSpace(marker))
-                {
-                    escaped.Add(Regex.Escape(marker.Trim()));
-                }
-            }
-
-            if (escaped.Count == 0)
-            {
-                throw new InvalidOperationException("The safe call marker data must name at least one call.");
-            }
-
-            return new Regex(
-                "\\b(?:" + string.Join("|", escaped) + ")\\s*\\(",
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }
 
         /// <summary>

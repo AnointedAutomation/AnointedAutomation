@@ -95,13 +95,12 @@ namespace AnointedAutomation.Compliance
         public static readonly string[] ConfigurationExtensions = { ".json", ".yml", ".yaml", ".toml", ".config", ".properties", ".ini", ".conf" };
 
         /// <summary>
-        /// Matches a call that passes a credential, a secret or a personal identifier, capturing the call name and the
-        /// secret word. The name is checked against the logging markers, so a call whose name only starts with a log word
-        /// is not a log call, and the secret word is kept so the caller can tell an argument from message text.
+        /// Matches a secret or credential word that is passed as an argument, so the word is followed by an argument
+        /// separator. The call that receives it is found by walking outwards through the parentheses, so a log call that
+        /// sits inside a condition, a lambda or another call is judged by its own argument list.
         /// </summary>
-        public static readonly Regex SecretArgumentInLog = new Regex(
-            @"(?<call>\b(?:[A-Za-z_]\w*\s*\.\s*)*[A-Za-z_]\w*)\s*\([^;\r\n]*"
-                + @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
+        public static readonly Regex SecretArgument = new Regex(
+            @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
@@ -119,9 +118,10 @@ namespace AnointedAutomation.Compliance
         /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
         /// Message text is stripped first, so <c>"... (wrong current password)"</c> is not an argument. A secret that is
         /// only a parameter of a helper declaration is not a leak either, as <c>LogFingerprint(string? secret) =&gt;</c>
-        /// keeps the value out of the log. The called name itself must be a log call, so a constructor or a verify call whose
-        /// name only starts with a log word is not one. An argument wrapped in a hashing, fingerprinting or masking call is
-        /// safe.
+        /// keeps the value out of the log. The call that receives the argument is found by walking the parentheses outwards,
+        /// so a log call nested in a condition, a lambda or another call is found, and each call is judged by its own name:
+        /// a constructor or a verify call whose name only starts with a log word is not a log call, and a call that hashes,
+        /// fingerprints or masks the value keeps it safe.
         /// </summary>
         /// <param name="line">The line of code.</param>
         /// <returns>True when the line passes a secret value to a log or print call.</returns>
@@ -133,8 +133,8 @@ namespace AnointedAutomation.Compliance
             }
 
             string code = StripStringLiterals(line);
-            MatchCollection calls = SecretArgumentInLog.Matches(code);
-            if (calls.Count == 0)
+            MatchCollection arguments = SecretArgument.Matches(code);
+            if (arguments.Count == 0)
             {
                 return false;
             }
@@ -147,34 +147,98 @@ namespace AnointedAutomation.Compliance
                 parametersEnd = parameters.Index + parameters.Length;
             }
 
-            foreach (Match call in calls)
+            foreach (Match argument in arguments)
             {
-                Group secret = call.Groups["secret"];
-                if (secret.Index < parametersEnd)
+                int secretIndex = argument.Groups["secret"].Index;
+                if (secretIndex < parametersEnd)
                 {
                     continue;
                 }
 
-                if (!LoggingMarkers.IsLogCallName(CalledName(call.Groups["call"].Value)))
-                {
-                    continue;
-                }
-
-                int openParen = call.Value.IndexOf('(');
-                if (openParen < 0)
+                if (LeavesThroughLogCall(code, secretIndex))
                 {
                     return true;
                 }
+            }
 
-                if (SecretMarkers.IsWrappedInSafeCall(code, call.Index + openParen, secret.Index))
+            return false;
+        }
+
+        /// <summary>
+        /// Walks the calls that enclose an argument from the innermost outwards and stops at the first call whose name
+        /// decides the answer: a log call writes the value and a safe call removes it. A call whose name is neither is
+        /// passed over, so <c>if (x) Console.WriteLine(password);</c>,
+        /// <c>await Task.Run(() =&gt; _logger.LogWarning("k {0}", apiKey));</c> and <c>return Wrap(log.Error(secret));</c>
+        /// each reach the log call that writes the value.
+        /// </summary>
+        /// <param name="code">The line of code, with its string literals already stripped.</param>
+        /// <param name="argumentIndex">The index of the secret argument.</param>
+        /// <returns>True when the argument reaches a log call before any safe call encloses it.</returns>
+        private static bool LeavesThroughLogCall(string code, int argumentIndex)
+        {
+            int depth = 0;
+            for (int i = argumentIndex - 1; i >= 0; i--)
+            {
+                char current = code[i];
+                if (current == ')')
+                {
+                    depth++;
+                    continue;
+                }
+
+                if (current != '(')
                 {
                     continue;
                 }
 
-                return true;
+                if (depth > 0)
+                {
+                    depth--;
+                    continue;
+                }
+
+                string name = CallNameBefore(code, i);
+                if (name.Length == 0)
+                {
+                    continue;
+                }
+
+                if (SecretMarkers.IsSafeCallName(name))
+                {
+                    return false;
+                }
+
+                if (LoggingMarkers.IsLogCallName(name))
+                {
+                    return true;
+                }
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Reads the name of the call whose parenthesis is at the given index, so <c>_logger.LogError(</c> reads as
+        /// <c>LogError</c>.
+        /// </summary>
+        /// <param name="code">The line of code.</param>
+        /// <param name="openParen">The index of the parenthesis that opens the call.</param>
+        /// <returns>The called name without its receiver, or the empty string when no name precedes the parenthesis.</returns>
+        private static string CallNameBefore(string code, int openParen)
+        {
+            int end = openParen;
+            while (end > 0 && char.IsWhiteSpace(code[end - 1]))
+            {
+                end--;
+            }
+
+            int start = end;
+            while (start > 0 && (char.IsLetterOrDigit(code[start - 1]) || code[start - 1] == '_' || code[start - 1] == '.'))
+            {
+                start--;
+            }
+
+            return start == end ? string.Empty : CalledName(code.Substring(start, end - start));
         }
 
         /// <summary>
