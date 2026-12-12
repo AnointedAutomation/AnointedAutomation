@@ -8,6 +8,26 @@ using AnointedAutomation.GrantKit.Templates;
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
+    /// What one transform did with one program data value. A caller tells a value with nothing to transform apart
+    /// from a value of the wrong shape, so a required field can report <c>missing-required</c> for the first and
+    /// <c>type-mismatch</c> for the second.
+    /// </summary>
+    internal enum TransformOutcome
+    {
+        /// <summary>Not determined; no run has this outcome.</summary>
+        None = 0,
+
+        /// <summary>The transform wrote text.</summary>
+        Wrote = 1,
+
+        /// <summary>There is no value to transform, for example a sum over an empty sequence.</summary>
+        NoValue = 2,
+
+        /// <summary>The value has the wrong shape for this transform.</summary>
+        TypeMismatch = 3,
+    }
+
+    /// <summary>
     /// The names a template field transform can use, and what each one writes. A loader rejects any other name, so a
     /// typo fails before a report is written. Every transform writes invariant text, so the same data gives the same
     /// bytes on every machine.
@@ -101,6 +121,42 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             throw new ArgumentException("Transform '" + transform + "' is not one the kit knows.", nameof(transform));
+        }
+
+        /// <summary>
+        /// Runs one transform and says why it wrote no text: an empty value has nothing to transform, while a value of
+        /// the wrong shape cannot be transformed at all.
+        /// </summary>
+        /// <param name="transform">The transform name. Not null, and one <see cref="IsKnown"/> accepts.</param>
+        /// <param name="value">The program data value. Not null.</param>
+        /// <param name="text">The transformed text, or null when the transform wrote none.</param>
+        /// <returns>Whether the transform wrote text, had no value, or met a value of the wrong shape.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="transform"/> or <paramref name="value"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="transform"/> is not a known name.</exception>
+        internal static TransformOutcome Apply(string transform, TemplateNode value, out string? text)
+        {
+            if (TryApply(transform, value, out text) && text != null && !string.IsNullOrWhiteSpace(text))
+            {
+                return TransformOutcome.Wrote;
+            }
+
+            text = null;
+            if (IsEmptyValue(value))
+            {
+                return TransformOutcome.NoValue;
+            }
+
+            return TransformOutcome.TypeMismatch;
+        }
+
+        private static bool IsEmptyValue(TemplateNode value)
+        {
+            if (value.kind == TemplateNodeKind.Sequence && value.Items.Count == 0)
+            {
+                return true;
+            }
+
+            return value.kind == TemplateNodeKind.Scalar && value.Scalar == null;
         }
 
         private static bool TrySum(TemplateNode value, out string? text)

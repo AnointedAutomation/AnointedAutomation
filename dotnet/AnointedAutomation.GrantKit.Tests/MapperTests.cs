@@ -70,7 +70,7 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(fromJson.Fields.Count, fromYaml.Fields.Count);
             for (int i = 0; i < fromJson.Fields.Count; i++)
             {
-                Assert.Equal(fromJson.Fields[i].Id, fromYaml.Fields[i].Id);
+                Assert.Equal(fromJson.Fields[i].FieldId, fromYaml.Fields[i].FieldId);
                 Assert.Equal(fromJson.Fields[i].Text, fromYaml.Fields[i].Text);
                 Assert.Equal(fromJson.Fields[i].AnswerId, fromYaml.Fields[i].AnswerId);
                 Assert.Equal(fromJson.Fields[i].answerVersion, fromYaml.Fields[i].answerVersion);
@@ -341,9 +341,9 @@ namespace AnointedAutomation.GrantKit.Tests
                 template,
                 ProgramData.FromJson("{ \"c\": \"3\", \"a\": \"1\", \"b\": \"2\" }"), null);
 
-            Assert.Equal("one", report.Fields[0].Id);
-            Assert.Equal("two", report.Fields[1].Id);
-            Assert.Equal("three", report.Fields[2].Id);
+            Assert.Equal("one", report.Fields[0].FieldId);
+            Assert.Equal("two", report.Fields[1].FieldId);
+            Assert.Equal("three", report.Fields[2].FieldId);
         }
 
         /// <summary>Proves a null template or a null program data is refused before any work runs.</summary>

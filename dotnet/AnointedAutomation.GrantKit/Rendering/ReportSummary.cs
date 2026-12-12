@@ -93,7 +93,7 @@ namespace AnointedAutomation.GrantKit.Rendering
             for (int i = 0; i < report.Fields.Count; i++)
             {
                 MappedField field = report.Fields[i];
-                reportFields.Add(field.Id, field);
+                reportFields.Add(field.FieldId, field);
             }
 
             HashSet<string> templateIds = new HashSet<string>(StringComparer.Ordinal);
@@ -108,7 +108,7 @@ namespace AnointedAutomation.GrantKit.Rendering
 
             for (int i = 0; i < report.Fields.Count; i++)
             {
-                string fieldId = report.Fields[i].Id;
+                string fieldId = report.Fields[i].FieldId;
                 if (!templateIds.Contains(fieldId))
                 {
                     throw new ArgumentException(
