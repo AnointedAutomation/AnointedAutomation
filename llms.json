@@ -1766,7 +1766,7 @@
     },
     {
       "id": "@anointedautomation/anointed-a11y-audit",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-a11y-audit",
@@ -1818,7 +1818,17 @@
         "setLogger",
         "resetLogger",
         "logWarning",
-        "logError"
+        "logError",
+        "fingerprint",
+        "impactWeight",
+        "pageScore",
+        "siteScore",
+        "SCORE_WEIGHTS",
+        "CLI_EXIT",
+        "CLI_USAGE",
+        "CliArgumentError",
+        "parseCliArgs",
+        "runA11yCli"
       ]
     },
     {

@@ -11,9 +11,12 @@ export { HtmlDocument, HtmlElement, parseHtml } from "./html.js";
 export { pageRules, siteRules } from "./rules.js";
 export { ruleRegistry } from "./registry.js";
 export { allFindings, auditPages, compareFindings, evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
-export { AxeImportError, mergeAxeResults, parseAxeResults } from "./axe.js";
+export { AxeImportError, mergeAxeResults, parseAxeResults } from "./axe-import.js";
 export { LOG_PREFIX, logError, logWarning, resetLogger, setLogger } from "./log.js";
 export { jsonReport, toHtml, toJson, toMarkdown, toText } from "./report.js";
+export { LIMITATION, QUICK_REFERENCE, TOP_RULE_COUNT, impactName, ruleGroups, summary } from "./report-common.js";
+export { fingerprint, impactWeight, pageScore, siteScore, SCORE_WEIGHTS } from "./score.js";
+export { CLI_EXIT, CLI_USAGE, CliArgumentError, parseCliArgs, runA11yCli } from "./cli.js";
 export { toSarif, SARIF_VERSION } from "./sarif.js";
 export {
   CLEAN_PAGES_PREFIX,

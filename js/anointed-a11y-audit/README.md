@@ -60,11 +60,41 @@ console.log(toMarkdown(site));
 | `parseAxeResults(json, fileName)`, `mergeAxeResults(site, imports)` | Reads axe-core output and merges it into one report |
 | `toText`, `toMarkdown`, `toHtml`, `toJson` | The run report in four formats |
 | `toSarif(site)` | The run as SARIF 2.1.0, for GitHub code scanning and other SARIF readers |
+| `runA11yCli(argv, io)`, `parseCliArgs(argv)`, `CLI_EXIT`, `CLI_USAGE` | The command itself, callable from a script or a test; `runA11yCli` returns the exit code and never calls `process.exit` |
+| `pageScore(page)`, `siteScore(site)`, `fingerprint(finding)` | The score of a run and the stable identity of one finding |
 | `buildReport(site, date)`, `renderReportText`, `renderReportMarkdown`, `renderReportHtml` | The plain-language report a content owner acts on: verdict, top five fixes, page by page, what the tool cannot check |
 | `plainText`, `allPlainText`, `FixEase`, `countSyllables`, `fleschKincaidGrade` | The words per rule and the reading-level check behind them |
 | `parseBaseline`, `baselineFromSite`, `evaluateGate` | The baseline and the CI gate |
 | `ruleRegistry` | The one list of rules, `find(id)` and `allRules()` |
 | `setLogger`, `resetLogger`, `logWarning`, `logError` | The log sink: every caught failure writes one line at Warning or higher, with the id of the call, before it is handled |
+
+## The command as a module
+
+`cli.js` at the package root is only the `bin`. The command lives in `src/cli.js` in the shape of `anointed-seo`, so a
+build script or a test calls the same code the command runs:
+
+```js
+import { CLI_EXIT, parseCliArgs, runA11yCli } from "@anointedautomation/anointed-a11y-audit";
+
+const options = parseCliArgs(["https://example.com/", "--format", "json"]);
+const status = await runA11yCli(["https://example.com/", "--fail-under", "0"], { stdout: process.stdout, stderr: process.stderr });
+if (status !== CLI_EXIT.Passed) {
+  process.exitCode = status;
+}
+```
+
+A bad option throws `CliArgumentError` with the option's name, the command writes the message and `CLI_USAGE` to stderr
+and returns 2, and `io.fetcher` lets a test run a whole audit without a network read. Exit codes are 0 pass, 1 gate
+failure and 2 invalid arguments, the same as the .NET tool.
+
+## Score and fingerprint
+
+`pageScore(page)` is 100 minus the weight of each failed finding on the page, floored at 0, and `siteScore(site)` is the
+mean of its page scores, rounded; a site with no page scores 0. The weights are `SCORE_WEIGHTS`: critical 10, serious 5,
+moderate 2, minor 1. A finding that needs review never lowers the score, because no rule has called it a failure.
+`fingerprint(finding)` is the SHA-256 of the rule id, page URL, path and snippet, so the same problem has the same
+fingerprint on the next run even when a page edit moved its line. The report formats do not carry the score, so the byte
+parity with the .NET report is unchanged; the .NET score arrives with its own issue.
 
 The two stacks share the fixtures and the expected finding sequence in `test/fixtures/`, and both test suites read
 them, so a rule that changes on one side fails the other side's test. The report snapshots in `test/fixtures/reports/`
@@ -79,14 +109,16 @@ come from the .NET suite, and this kit must render them byte for byte.
 | `A11ySiteAuditor.RunAsync` | `auditSite` |
 | `SiteCrawler` / `GuardedFetcher` | `crawlSite` / `createGuardedFetch` |
 | `AxeResultsImporter.Parse` / `Merge` | `parseAxeResults` / `mergeAxeResults` |
-| `A11yReportWriter.ToText` / `ToMarkdown` / `ToHtml`, `A11yJsonReport.Write` | `toText` / `toMarkdown` / `toHtml` / `toJson` |
+| `A11yReportWriter.ToText` / `ToMarkdown` / `ToHtml`, `A11yJsonReport.Write` | `toText` (`src/report-text.js`) / `toMarkdown` (`src/report-md.js`) / `toHtml` (`src/report-html.js`) / `toJson` (`src/report.js`), over `src/report-common.js` |
 | `A11ySarifExport.Write` | `toSarif` |
 | `A11yReportBuilder.Build` | `buildReport` |
 | `A11yReportRenderer.ToText` / `ToMarkdown` / `ToHtml` | `renderReportText` / `renderReportMarkdown` / `renderReportHtml` |
 | `RulePlainText` | `plainText`, `allPlainText`, `hasPlainText` |
 | `FixEase` | `FixEase` |
 | `ReadingLevel` | `countSyllables`, `countWords`, `fleschKincaidGrade` |
-| `A11yBaseline`, `A11yGate` | `parseBaseline`, `baselineFromSite`, `evaluateGate` |
+| `A11yBaseline`, `A11yGate` | `parseBaseline`, `baselineFromFindings`, `baselineFromSite` (`src/baseline.js`), `evaluateGate` (`src/gate.js`) |
+| the command (`Program` / `SeoCli`) | `parseCliArgs`, `runA11yCli`, `CLI_EXIT`, `CLI_USAGE`, `CliArgumentError` (`src/cli.js`); the root `cli.js` is the `bin` |
+| the #856 score and fingerprint (no .NET class yet) | `pageScore`, `siteScore`, `SCORE_WEIGHTS`, `impactWeight`, `fingerprint` (`src/score.js`) |
 
 The rule ids, the WCAG criteria, the impacts, the messages, the plain-language text, the report layouts and the JSON
 are the same on both sides, and the numeric enum values equal the .NET enums.
