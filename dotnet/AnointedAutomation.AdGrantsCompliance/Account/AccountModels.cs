@@ -282,7 +282,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The match type as the export names it, or null when the export does not say.</summary>
         public string? MatchType { get; }
 
-        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>, and the importer sets Enabled, Paused or Removed from the status cell.</summary>
         public EntityStatus status { get; }
 
         /// <summary>True when the export reports the keyword as enabled.</summary>
