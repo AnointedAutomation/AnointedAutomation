@@ -21,8 +21,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 "quality-score",
                 "single-word-keyword",
                 "geo-targeting",
-                "ad-groups-per-campaign",
-                "ads-per-ad-group",
+                "structure.ad-groups-per-campaign",
+                "structure.ads-per-ad-group",
                 "sitelinks",
                 "conversion-tracking",
             };

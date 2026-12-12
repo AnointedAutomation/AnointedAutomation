@@ -41,7 +41,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 new SingleWordKeywordRule(options.BrandTerms, options.ApprovedMedicalTerms),
                 new GeoTargetingRule(),
                 new AdGroupsPerCampaignRule(),
-                new AdsPerAdGroupRule(options.requireTwoAdsPerAdGroup, options.exemptResponsiveSearchAdGroups),
+                new AdsPerAdGroupRule(options.requireTwoAdsPerAdGroup, options.treatRsaAsSatisfying),
                 new SitelinkRule(options.minimumSitelinks),
                 new ConversionTrackingRule(),
             };

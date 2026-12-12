@@ -16,7 +16,7 @@ Findings
     Source: Ad Grants policy compliance guide - https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
 [Error] single-word-keyword: The single-word keyword 'mentor' in campaign 'Community Outreach' is not one of the documented exceptions. Make it a phrase of two or more words, or pause it. (mentor)
     Source: Single keyword policy - https://support.google.com/nonprofits/answer/7587473 (verified 2026-12-09)
-[Warning] ads-per-ad-group: Ad group 'Mentoring' in campaign 'Community Outreach' has 1 enabled ad(s). Add a second ad so the ad group can rotate. (Mentoring) [unconfirmed wording]
+[Warning] structure.ads-per-ad-group: Ad group 'Community Outreach / Mentoring' has 1 enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified 2026-12-09 does not list it, so treat this as a risk, not a confirmed violation. Add a second ad, or a responsive search ad. (Community Outreach / Mentoring) [unconfirmed wording]
     Source: Ad Grants policy compliance guide - https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
 [Error] sitelinks: The account has 1 sitelink asset(s). Add at least 2 unique sitelinks so each ad shows more places to go.
     Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
