@@ -10,6 +10,16 @@ const packageName = "@anointedautomation/anointed-deliverability";
 const packageJson = JSON.parse(readFileSync(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8"));
 const llmsJson = JSON.parse(readFileSync(fileURLToPath(new URL("../../../llms.json", import.meta.url)), "utf8"));
 
+// Proves the npm manifest keeps the skeleton contract: the anointed-deliverability bin, no dependencies, the Node 20
+// floor and the test script the issue fixes.
+test("package.json keeps the skeleton contract", () => {
+  assert.equal(packageJson.bin["anointed-deliverability"], "./cli.js");
+  assert.equal(packageJson.dependencies, undefined);
+  assert.equal(packageJson.engines.node, ">=20");
+  assert.equal(packageJson.scripts.test, "node --test test/*.test.js");
+  assert.equal(packageJson.exports["."].default, "./src/index.js");
+});
+
 // Proves llms.json lists the npm package at the version in package.json, so the AI-facing index cannot name an old
 // skeleton release.
 test("llms.json version matches package.json", () => {

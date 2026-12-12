@@ -32,4 +32,8 @@
     <ProjectReference Include="..\AnointedAutomation.Deliverability\AnointedAutomation.Deliverability.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <InternalsVisibleTo Include="AnointedAutomation.Deliverability.Cli.Tests" />
+  </ItemGroup>
+
 </Project>

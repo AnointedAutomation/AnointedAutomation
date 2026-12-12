@@ -13,6 +13,7 @@
     <Description>Email deliverability preflight for .NET with no runtime dependencies: typed findings, a DNS resolver abstraction for SPF, DKIM and DMARC checks, List-Unsubscribe and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
     <Version>1.0.0</Version>
+    <PackageId>AnointedAutomation.Deliverability</PackageId>
     <PackageTags>deliverability;email;spf;dkim;dmarc;list-unsubscribe;rfc8058;bulk-sender;10dlc;sms</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.Deliverability</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
