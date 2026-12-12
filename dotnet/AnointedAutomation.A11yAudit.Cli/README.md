@@ -17,13 +17,16 @@ anointed-a11y-audit https://example.com/ --pages --max-pages 50 --format json,md
   --respect-robots --delay-ms 250 --user-agent "anointed-a11y-trial/1.0" --out-dir a11y-report
 ```
 
+A run reads the site once and writes every report from that one crawl, so the files in `--out-dir` describe the same
+page set and the site carries one crawl's load, not one per format.
+
 ## Options
 
 | Option | What it does |
 |---|---|
 | `--format <a,b,...>` | The report format: `text`, `markdown` (or `md`), `html`, `json` or `sarif`. Text is the default. A comma list writes one report per format and needs `--out-dir`. |
 | `--output <path>` | Write the one report to a file instead of the terminal. |
-| `--out-dir <dir>` | Write `a11y-report.<ext>` into the directory, one file per format (`.txt`, `.md`, `.html`, `.json`, `.sarif`). |
+| `--out-dir <dir>` | Write `a11y-report.<ext>` into the directory, one file per format from one crawl (`.txt`, `.md`, `.html`, `.json`, `.sarif`). The directory is created when it does not exist. |
 | `--fail-on <new\|any\|none>` | What the gate counts: the problems the baseline does not accept (the default), every problem, or none. |
 | `--fail-under <n>` | How many counted problems still pass. The default is 0. |
 | `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |

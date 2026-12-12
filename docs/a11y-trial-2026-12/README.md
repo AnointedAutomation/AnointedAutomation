@@ -22,18 +22,19 @@ On a machine with internet access, per host, in this order, never in parallel:
 
 ```bash
 # one folder per host, all four names exactly as the issue gives them
+# one crawl writes a11y-report.json, a11y-report.md and a11y-report.html into the folder (#997)
 dotnet run --project dotnet/AnointedAutomation.A11yAudit.Cli -c Release -- \
   https://www.anointedautomation.net/ --max-pages 50 \
-  --format json --output docs/a11y-trial-2026-12/www.anointedautomation.net/a11y-report.json \
+  --format json,md,html --out-dir docs/a11y-trial-2026-12/www.anointedautomation.net \
   2> docs/a11y-trial-2026-12/www.anointedautomation.net/run.log
 ```
 
 Repeat for `https://www.alexanderfields.me/`, `https://www.animaldander.com/` and `https://store.anointed.company/`.
 
-Three points about the command as the CLI exists today (see "Gaps" below):
+Three points about the command (see "Gaps" below):
 
-- `--format` takes one value, so JSON, Markdown and HTML need three runs, and each run crawls the site again. Three
-  crawls per site are three times the load and may read a different page set if the site changes in between.
+- One crawl writes the three reports, so the JSON, the Markdown and the HTML describe the same page set and the site
+  is read once (#997).
 - The second run for the drift check goes to `/tmp/a11y-run2/<host>` and is compared with `diff -r`; drift is recorded
   in this README, not fixed.
 - The gate at serious is not a flag. Count the findings with impact `critical` or `serious` in `a11y-report.json`;
@@ -53,9 +54,8 @@ The per-site fix list, the false-positive list and the drift note come from that
 ## Gaps between the issue's command and the merged CLI
 
 The issue names `--pages --max-pages 50 --format json,md,html --respect-robots --delay-ms 250 --user-agent ... --out-dir`.
-The merged CLI has none of `--pages`, the comma list for `--format`, `--respect-robots`, `--delay-ms`, `--user-agent`
-or `--out-dir` (option switch: `dotnet/AnointedAutomation.A11yAudit.Cli/CliOptions.cs`). A run with that command exits 2,
-"Unknown option", and audits nothing.
+The CLI that attempted the trial took none of those, so the command exited 2, "Unknown option", and audited nothing.
+The CLI now takes every one of them (#996), and one crawl writes one report per format into `--out-dir` (#997).
 
 What the CLI does give the trial:
 
@@ -65,8 +65,8 @@ What the CLI does give the trial:
 | robots.txt | Met, and always on: `CrawlOptions` defaults `respectRobots` to true and the CLI always passes true. |
 | User agent names the tool | Met, fixed at `anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)`. |
 | 250 ms politeness delay | **Met: `--delay-ms` defaults to 250 ms in both stacks and the run log names the pacing (#995).** |
-| Request count per host in the run log | **Not met: stderr carries only the gate summary**, so the acceptance criterion cannot be shown. |
-| JSON, Markdown and HTML in one run | **Not met: one format per run, so three crawls per site.** |
+| Request count per host in the run log | **Met: the run log names the requests per host, the pages read, the paths robots.txt kept out and the delay (#998).** |
+| JSON, Markdown and HTML in one run | **Met: `--format json,md,html --out-dir <host>` crawls once and writes `a11y-report.json`, `.md` and `.html` (#997).** |
 
 ## Defects confirmed while attempting the run
 
@@ -79,7 +79,8 @@ What the CLI does give the trial:
 3. [#996](https://github.com/AnointedAutomation/AnointedAutomation/issues/996) The flags the issue and the #856 flag
    spec name are absent, so the documented command exits 2 and audits nothing. Severity: medium.
 4. [#997](https://github.com/AnointedAutomation/AnointedAutomation/issues/997) One report format per run, with no
-   output folder: the three formats need three crawls of the same site. Severity: low.
+   output folder: the three formats need three crawls of the same site. Severity: low. Fixed: `--format` takes a comma
+   list and `--out-dir` names the folder, so one crawl writes `a11y-report.json`, `.md` and `.html`.
 5. [#998](https://github.com/AnointedAutomation/AnointedAutomation/issues/998) No request log: the run log cannot show
    requests per host, which is an acceptance criterion of #860. Severity: low.
 
