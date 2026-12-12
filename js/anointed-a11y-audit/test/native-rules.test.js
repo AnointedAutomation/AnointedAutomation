@@ -211,3 +211,12 @@ test("ImgAltRule_WhitespaceAlt_Fails", () => {
   assert.equal(found.length, 1);
   assert.equal(found[0].status, A11yStatus.Failed);
 });
+
+// Proves an image with role="presentation" or role="none" is skipped in any case, so a decorative role needs no alt.
+test("ImgAltRule_PresentationRoleWithoutAlt_Passes", () => {
+  const presentation = "<html lang=\"en\"><head><title>T</title></head><body><img src=\"/a.png\" role=\"Presentation\"></body></html>";
+  const none = "<html lang=\"en\"><head><title>T</title></head><body><img src=\"/a.png\" role=\"NONE\"></body></html>";
+
+  assert.deepEqual(findings("img-alt", presentation), []);
+  assert.deepEqual(findings("img-alt", none), []);
+});
