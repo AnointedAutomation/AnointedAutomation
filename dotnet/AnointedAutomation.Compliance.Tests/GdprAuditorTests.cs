@@ -456,6 +456,87 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A portability route written with a hyphen, <c>[HttpGet("export-data")]</c>, passes, because the check compares
+        /// route text after it drops the separators. The API serves portability there, and the old token list only spelled
+        /// <c>gdpr/export</c> and <c>exportmydata</c>, so the control failed a real endpoint.
+        /// </summary>
+        [Fact]
+        public void DsrPortability_HyphenatedExportDataRoute_Passes()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Controllers/UserController.cs", "public class UserController\n{\n    [HttpGet(\"export-data\")]\n    public IActionResult Download()\n    {\n        return Ok();\n    }\n}\n");
+
+            ControlResult portability = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DSR-PORTABILITY");
+
+            Assert.Equal(ControlStatus.Pass, portability.status);
+            Assert.Contains(portability.Evidence, item => string.Equals(item.FilePath, "src/Controllers/UserController.cs", StringComparison.Ordinal) && item.line == 3);
+        }
+
+        /// <summary>
+        /// Rectification served as <c>[HttpPut("profile")]</c> passes. A write to the signed-in user's profile is the
+        /// usual shape of the right on an API, and the token list alone cannot see it.
+        /// </summary>
+        [Fact]
+        public void DsrRectification_HttpPutProfileRoute_Passes()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Controllers/UserController.cs", "public class UserController\n{\n    [HttpPut(\"profile\")]\n    public IActionResult Save()\n    {\n        return Ok();\n    }\n}\n");
+
+            ControlResult rectification = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DSR-RECTIFICATION");
+
+            Assert.Equal(ControlStatus.Pass, rectification.status);
+            Assert.Contains(rectification.Evidence, item => string.Equals(item.FilePath, "src/Controllers/UserController.cs", StringComparison.Ordinal) && item.line == 3);
+        }
+
+        /// <summary>
+        /// A service class named for the export, <c>GdprExportService</c>, counts as portability handler evidence, so a
+        /// checkout whose export lives in a service rather than a route still passes.
+        /// </summary>
+        [Fact]
+        public void DsrPortability_GdprExportServiceClass_Passes()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Services/GdprExportService.cs", "public class GdprExportService\n{\n    public byte[] Build()\n    {\n        return new byte[0];\n    }\n}\n");
+
+            ControlResult portability = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DSR-PORTABILITY");
+
+            Assert.Equal(ControlStatus.Pass, portability.status);
+            Assert.Contains(portability.Evidence, item => string.Equals(item.FilePath, "src/Services/GdprExportService.cs", StringComparison.Ordinal) && item.line == 1);
+        }
+
+        /// <summary>
+        /// A checkout-wide failure points at production source, never at a test project, even when the test project sorts
+        /// first and holds the first personal data field. On the API every data-subject finding pointed at a search test,
+        /// which sent the reader to the wrong file.
+        /// </summary>
+        [Fact]
+        public void CheckoutWideFinding_AnchorsAtProductionSource_NotTestProject()
+        {
+            string root = NewTempRoot();
+            Write(root, "Aaa.SearchEngine.Tests/EndToEndTests.cs", "public class EndToEndTests { public string Email { get; set; } }\n");
+            Write(root, "Zzz.Api/Models/Customer.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ComplianceRun run = GdprAuditor.Audit(new CollectorContext(root), "1.0.0");
+
+            foreach (string controlId in new[]
+            {
+                "GDPR-DATA-INVENTORY", "GDPR-LAWFUL-BASIS", "GDPR-DSR-ACCESS", "GDPR-DSR-RECTIFICATION",
+                "GDPR-DSR-ERASURE", "GDPR-DSR-PORTABILITY", "GDPR-DSR-OBJECTION"
+            })
+            {
+                ControlResult control = FindControl(run, controlId);
+                Assert.Equal(ControlStatus.Fail, control.status);
+                Assert.NotEmpty(control.Findings);
+                foreach (Finding finding in control.Findings)
+                {
+                    Assert.Equal("Zzz.Api/Models/Customer.cs", finding.FilePath);
+                    Assert.DoesNotContain("Tests", finding.FilePath, StringComparison.Ordinal);
+                    Assert.True(finding.line > 0);
+                }
+            }
+        }
+
+        /// <summary>
         /// Finds one control in a run by id.
         /// </summary>
         /// <param name="run">The run to search.</param>

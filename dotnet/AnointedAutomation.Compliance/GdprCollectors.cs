@@ -174,21 +174,65 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Builds a finding at the first personal data field the code handles, so a missing capability still points at
-        /// the code that should have it.
+        /// The directory names that hold test harnesses rather than production source.
+        /// </summary>
+        private static readonly string[] TestDirectoryNames = { "test", "tests", "testdata", "__tests__", "spec", "specs" };
+
+        /// <summary>
+        /// Builds a finding at the first personal data field in production source, so a missing capability still points
+        /// at the code that should have it and never at a test harness.
         /// </summary>
         /// <param name="severity">The severity.</param>
         /// <param name="message">What is wrong.</param>
         /// <returns>The finding.</returns>
         protected Finding AtFirstPersonalData(FindingSeverity severity, string message)
         {
-            if (Scan.DetectedFields.Count > 0)
+            foreach (DetectedField field in Scan.DetectedFields)
             {
-                DetectedField field = Scan.DetectedFields[0];
-                return InFile(field.FilePath, field.line, severity, message);
+                if (!IsTestSource(field.FilePath))
+                {
+                    return InFile(field.FilePath, field.line, severity, message);
+                }
+            }
+
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                if (!IsTestSource(file.Path))
+                {
+                    return InFile(file.Path, 1, severity, message);
+                }
             }
 
             return At(severity, message, null);
+        }
+
+        /// <summary>
+        /// Tells whether a path holds test code, which never anchors a checkout-wide finding: a test harness is not the
+        /// production code that has to gain the missing capability.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when a directory of the path is named for tests or a project ends in <c>.Tests</c>.</returns>
+        private static bool IsTestSource(string path)
+        {
+            string[] segments = path.Split('/');
+            for (int i = 0; i < segments.Length - 1; i++)
+            {
+                string name = segments[i].ToLowerInvariant();
+                foreach (string test in TestDirectoryNames)
+                {
+                    if (string.Equals(name, test, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+
+                if (name.EndsWith(".tests", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -483,6 +527,13 @@ namespace AnointedAutomation.Compliance
         private readonly string[] tokens;
 
         /// <summary>
+        /// Matches a route attribute, capturing its verb and its route.
+        /// </summary>
+        private static readonly Regex RoutePattern = new Regex(
+            @"\[\s*Http(?<verb>Get|Post|Put|Patch|Delete)\s*\(\s*""(?<route>[^""]*)""",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
         /// Creates a collector for one data-subject right.
         /// </summary>
         /// <param name="scan">The checkout scan.</param>
@@ -508,15 +559,28 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            foreach (string token in tokens)
+            foreach (ScannedFile file in Scan.Files)
             {
-                ScannedFile? file = Scan.FirstFileContaining(token);
-                if (file == null)
+                string normalisedText = Normalise(file.Text);
+                foreach (string token in tokens)
                 {
-                    continue;
-                }
+                    string normalisedToken = Normalise(token);
+                    if (normalisedText.IndexOf(normalisedToken, StringComparison.Ordinal) < 0)
+                    {
+                        continue;
+                    }
 
-                Pass(result, "An endpoint or handler for the right of " + rightName + " was found.", file.Path, file.LineOf(token));
+                    Pass(
+                        result,
+                        "An endpoint or handler for the right of " + rightName + " was found.",
+                        file.Path,
+                        LineOf(file, normalisedToken));
+                    return;
+                }
+            }
+
+            if (TryRouteEvidence(result))
+            {
                 return;
             }
 
@@ -524,6 +588,118 @@ namespace AnointedAutomation.Compliance
             result.Findings.Add(AtFirstPersonalData(
                 FindingSeverity.High,
                 "No endpoint or handler for the right of " + rightName + " was found in the checkout."));
+        }
+
+        /// <summary>
+        /// Normalises text for matching: lower case, with hyphens, underscores and slashes dropped, so
+        /// <c>export-data</c>, <c>export_data</c> and <c>exportData</c> compare equal.
+        /// </summary>
+        /// <param name="text">The text to normalise.</param>
+        /// <returns>The normalised text.</returns>
+        private static string Normalise(string text)
+        {
+            return text.ToLowerInvariant().Replace("-", string.Empty).Replace("_", string.Empty).Replace("/", string.Empty);
+        }
+
+        /// <summary>
+        /// Finds the line a normalised token first occurs on, so a finding keeps a real line after matching ignores
+        /// separators.
+        /// </summary>
+        /// <param name="file">The file to search.</param>
+        /// <param name="normalisedToken">The token, already normalised.</param>
+        /// <returns>The one based line, or 1 when the token does not sit on one line.</returns>
+        private static int LineOf(ScannedFile file, string normalisedToken)
+        {
+            string[] lines = file.Text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (Normalise(lines[i]).IndexOf(normalisedToken, StringComparison.Ordinal) >= 0)
+                {
+                    return i + 1;
+                }
+            }
+
+            return 1;
+        }
+
+        /// <summary>
+        /// Passes when a route attribute proves the right, which covers a right served under a route whose words the
+        /// token list cannot spell, for example <c>export-data</c> or a write on <c>profile</c>.
+        /// </summary>
+        /// <param name="result">The result to fill.</param>
+        /// <returns>True when a route proved the right.</returns>
+        private bool TryRouteEvidence(ControlResult result)
+        {
+            foreach (ScannedFile file in Scan.CodeFiles())
+            {
+                foreach (Match match in RoutePattern.Matches(file.Text))
+                {
+                    if (!RouteProvesRight(match.Groups["verb"].Value, match.Groups["route"].Value))
+                    {
+                        continue;
+                    }
+
+                    Pass(
+                        result,
+                        "An endpoint or handler for the right of " + rightName + " was found.",
+                        file.Path,
+                        file.LineOf(match.Value));
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether a route attribute proves the right this collector checks.
+        /// </summary>
+        /// <param name="verb">The HTTP verb of the attribute, for example <c>Put</c>.</param>
+        /// <param name="route">The route text, for example <c>export-data</c>.</param>
+        /// <returns>True when the verb and route prove the right.</returns>
+        private bool RouteProvesRight(string verb, string route)
+        {
+            string[] words = route.ToLowerInvariant().Split(new[] { '-', '_', '/', ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            switch (rightName)
+            {
+                case "portability":
+                    return HasWord(words, "export")
+                        && (HasWord(words, "data") || HasWord(words, "personal") || HasWord(words, "user"));
+                case "rectification":
+                    return IsWriteVerb(verb) && (HasWord(words, "profile") || HasWord(words, "me"));
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Tells whether one of the route words is the given word, so a route never matches inside a longer word.
+        /// </summary>
+        /// <param name="words">The route words.</param>
+        /// <param name="word">The word to look for.</param>
+        /// <returns>True when the word occurs.</returns>
+        private static bool HasWord(string[] words, string word)
+        {
+            foreach (string candidate in words)
+            {
+                if (string.Equals(candidate, word, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether a verb changes the resource, which is the shape of a rectification endpoint.
+        /// </summary>
+        /// <param name="verb">The HTTP verb of the attribute.</param>
+        /// <returns>True for <c>Put</c> and <c>Patch</c>.</returns>
+        private static bool IsWriteVerb(string verb)
+        {
+            return string.Equals(verb, "Put", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(verb, "Patch", StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -1441,7 +1617,7 @@ namespace AnointedAutomation.Compliance
                 new GdprDataSubjectRightCollector(scan, "GDPR-DSR-ACCESS", "access", new[] { "gdpr/access", "datasubjectaccess", "rightofaccess", "requestmydata", "downloadmydata", "accessrequest" }),
                 new GdprDataSubjectRightCollector(scan, "GDPR-DSR-RECTIFICATION", "rectification", new[] { "gdpr/rectify", "rectification", "rectifymydata", "correctmydata", "updatepersonaldata" }),
                 new GdprDataSubjectRightCollector(scan, "GDPR-DSR-ERASURE", "erasure", new[] { "gdpr/erase", "erasure", "righttobeforgotten", "deletemydata", "deletepersonaldata", "erasepersonaldata" }),
-                new GdprDataSubjectRightCollector(scan, "GDPR-DSR-PORTABILITY", "portability", new[] { "gdpr/export", "portability", "dataportability", "exportmydata", "exportpersonaldata", "machinereadable" }),
+                new GdprDataSubjectRightCollector(scan, "GDPR-DSR-PORTABILITY", "portability", new[] { "gdpr/export", "portability", "dataportability", "exportmydata", "exportpersonaldata", "exportdata", "gdprexport", "dataexport", "machinereadable" }),
                 new GdprDataSubjectRightCollector(scan, "GDPR-DSR-OBJECTION", "objection", new[] { "gdpr/object", "objection", "objectprocessing", "restrictprocessing", "optoutofprocessing" }),
                 new GdprRetentionJobCollector(scan),
                 new GdprLogPiiCollector(scan),
