@@ -46,13 +46,20 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             RequireSnapshot(snapshot);
             List<AdGrantsFinding> findings = new List<AdGrantsFinding>();
             bool previousBelow = false;
+            bool hasPrevious = false;
+            DateOnly previousMonth = default;
             for (int i = 0; i < snapshot.Months.Count; i++)
             {
                 MonthlyPerformance month = snapshot.Months[i];
                 string label = month.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-                if (month.ClickThroughRatePercent >= _minimumCtrPercent)
+                bool below = month.ClickThroughRatePercent < _minimumCtrPercent;
+                // Two months in a row means the calendar month before this one, so a gap in the export never counts.
+                bool consecutive = below && previousBelow && hasPrevious && previousMonth.AddMonths(1) == month.Month;
+                previousMonth = month.Month;
+                hasPrevious = true;
+                previousBelow = below;
+                if (!below)
                 {
-                    previousBelow = false;
                     continue;
                 }
 
@@ -60,7 +67,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     + month.ClickThroughRatePercent.ToString("0.00", CultureInfo.InvariantCulture)
                     + " percent, below " + _minimumCtrPercent.ToString("0.##", CultureInfo.InvariantCulture)
                     + " percent.";
-                if (previousBelow)
+                if (consecutive)
                 {
                     message = message
                         + " Two months in a row below the line can deactivate the account; raise the ad relevance and"
@@ -72,8 +79,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     message = message + " A second month in a row below the line can deactivate the account.";
                     findings.Add(Finding(AdGrantSeverity.Warning, message, label));
                 }
-
-                previousBelow = true;
             }
 
             return findings.AsReadOnly();

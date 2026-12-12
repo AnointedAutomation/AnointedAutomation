@@ -106,16 +106,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
                 "sitelinks.csv",
                 "performance.csv",
             };
-            for (int i = 0; i < names.Length; i++)
-            {
-                string path = Path.Combine(directory, names[i]);
-                if (!File.Exists(path))
-                {
-                    error.WriteLine("The file '" + path + "' is missing.");
-                    return 2;
-                }
-            }
-
             AccountSnapshotBuilder builder = new AccountSnapshotBuilder();
             builder
                 .AddCampaignsCsv(File.ReadAllText(Path.Combine(directory, names[0])))

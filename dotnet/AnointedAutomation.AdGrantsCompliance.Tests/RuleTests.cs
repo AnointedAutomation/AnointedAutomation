@@ -48,6 +48,26 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(AdGrantSeverity.Error, findings[1].severity);
         }
 
+        /// <summary>A gap in the export breaks the run, so two low months that are not neighbours stay warnings.</summary>
+        [Fact]
+        public void AccountCtr_MonthMissingBetween_IsNotConsecutive()
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                SampleAccount.Month(2026, 1, 1000, 20, 2),
+                SampleAccount.Month(2026, 3, 1000, 10, 2),
+            };
+            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
+                months.AsReadOnly(),
+                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
+
+            IReadOnlyList<AdGrantsFinding> findings = new AccountCtrRule(5m).Evaluate(snapshot);
+
+            Assert.Equal(2, findings.Count);
+            Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
+            Assert.Equal(AdGrantSeverity.Warning, findings[1].severity);
+        }
+
         /// <summary>A month above the line produces no finding.</summary>
         [Fact]
         public void AccountCtr_CompliantMonth_ProducesNoFinding()

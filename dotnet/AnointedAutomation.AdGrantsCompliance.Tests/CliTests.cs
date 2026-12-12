@@ -73,7 +73,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(1, code);
         }
 
-        /// <summary>A missing folder is invalid input: exit 2 with a message naming the file.</summary>
+        /// <summary>A missing folder is exit 2 through the entry point, not a crash with a stack trace.</summary>
         [Fact]
         public void Cli_MissingFolder_ExitsTwo()
         {
@@ -81,10 +81,46 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             StringWriter error = new StringWriter();
             string missing = Path.Combine(Path.GetTempPath(), "adgrants-no-such-folder");
 
-            int code = AdGrantsCli.Run(new[] { "--dir", missing }, output, error);
+            int code = Program.Run(new[] { "--dir", missing }, output, error);
 
             Assert.Equal(2, code);
-            Assert.Contains("campaigns.csv", error.ToString(), StringComparison.Ordinal);
+        }
+
+        /// <summary>A folder that cannot be read as a file is exit 2, because the export is unreadable.</summary>
+        [Fact]
+        public void Cli_ExportPathIsNotAFile_ExitsTwo()
+        {
+            StringWriter output = new StringWriter();
+            StringWriter error = new StringWriter();
+            string folder = Path.Combine(Path.GetTempPath(), "adgrants-read-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                string[] names =
+                {
+                    "campaigns.csv",
+                    "ad-groups.csv",
+                    "ads.csv",
+                    "keywords.csv",
+                    "locations.csv",
+                    "sitelinks.csv",
+                };
+                for (int i = 0; i < names.Length; i++)
+                {
+                    File.Copy(Path.Combine(Fixtures.ExportDirectory, names[i]), Path.Combine(folder, names[i]));
+                }
+
+                // A directory named performance.csv cannot be read as a file; the tool must report it, not crash.
+                Directory.CreateDirectory(Path.Combine(folder, "performance.csv"));
+
+                int code = Program.Run(new[] { "--dir", folder }, output, error);
+
+                Assert.Equal(2, code);
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
         }
 
         /// <summary>--help writes the usage and exits 0.</summary>

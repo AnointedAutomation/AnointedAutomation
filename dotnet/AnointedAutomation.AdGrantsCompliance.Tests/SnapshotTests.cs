@@ -89,6 +89,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                         + "2026-01-01,10,1,1,enabled,other\n"));
 
             Assert.Contains("twice", error.Message, StringComparison.Ordinal);
+            Assert.Equal(3, error.line);
         }
 
         /// <summary>A campaign with no location row is refused, because the geo rule would have nothing to read.</summary>
