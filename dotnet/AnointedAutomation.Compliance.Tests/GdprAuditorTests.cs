@@ -245,6 +245,67 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A marketing flag set to true inside a test project is a fixture and not a runtime default, so the control
+        /// passes: a catalog guard that names the flags of the service must not be reported as shipping privacy on.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_TestProjectFixture_IsIgnored()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "AnointedAutomation.API.Tests/Architecture/FeatureFlagCatalogGuardTests.cs",
+                "public class FeatureFlagCatalogGuardTests { private static readonly Dictionary<string, bool> Flags = new() { [\"MARKETING_EMAILS_ENABLED\"] = true }; }\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Pass, privacy.status);
+            Assert.Empty(privacy.Findings);
+        }
+
+        /// <summary>
+        /// An analytics rollup job that is enabled by default is an internal operational flag, not a user privacy
+        /// toggle, so the control passes: the privacy words must be whole segments of the setting name, which is why
+        /// <c>analytics</c> alone no longer counts and <c>share</c> never matches <c>shared</c>.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_OperationalAnalyticsJobFlag_IsNotAPrivacySetting()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "src/FeatureFlags.cs",
+                "public static class FeatureFlags { public static readonly Dictionary<string, bool> Defaults = new() { [\"ANALYTICS_ROLLUP_ENABLED\"] = true, [\"AMAZON_SHIPMENT_CONFIRM_ENABLED\"] = true, [\"SHARED_CACHE_ENABLED\"] = true, [\"OPTIONAL_TELEMETRY_ENABLED\"] = true }; }\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Pass, privacy.status);
+            Assert.Empty(privacy.Findings);
+        }
+
+        /// <summary>
+        /// A marketing email toggle that defaults to true in production source still fails, so skipping test fixtures
+        /// and operational flags does not weaken the control: <c>marketing</c> is a whole segment of the setting name.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_MarketingEmailsDefaultTrue_StillFails()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "src/FeatureFlags.cs",
+                "public static class Options { public static readonly Dictionary<string, bool> Defaults = new() { [\"MARKETING_EMAILS_ENABLED\"] = true }; }\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Fail, privacy.status);
+            Assert.Contains(privacy.Findings, item =>
+                item.FilePath != null
+                && item.FilePath.EndsWith("src/FeatureFlags.cs", StringComparison.Ordinal)
+                && item.line == 1);
+        }
+
+        /// <summary>
         /// A consent-based inventory entry fails the lawful-basis control until a consent record with a policy version
         /// and a timestamp exists. This proves the check links the declared basis to the evidence rather than accepting
         /// the word "consent" on its own.

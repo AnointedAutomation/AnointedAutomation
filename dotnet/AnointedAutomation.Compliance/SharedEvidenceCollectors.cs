@@ -102,11 +102,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// The directory names that hold test harnesses rather than product source.
-        /// </summary>
-        private static readonly string[] TestDirectoryNames = { "test", "tests", "testdata", "__tests__", "spec", "specs" };
-
-        /// <summary>
         /// Tells whether a path holds test code, which is a harness rather than product behaviour: a test that asserts a
         /// throw should never have to write the product log, and a test fixture may write the very pattern the check
         /// prohibits. A directory named for tests, or a project whose name ends in <c>.Tests</c>, is one.
@@ -115,25 +110,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when the path is test code.</returns>
         protected static bool IsTestSource(string path)
         {
-            string[] segments = path.Split('/');
-            for (int i = 0; i < segments.Length - 1; i++)
-            {
-                string name = segments[i].ToLowerInvariant();
-                foreach (string test in TestDirectoryNames)
-                {
-                    if (name == test)
-                    {
-                        return true;
-                    }
-                }
-
-                if (name.EndsWith(".tests", StringComparison.Ordinal) || name.EndsWith(".test", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            return TestSourcePath.IsTestSource(path);
         }
 
         /// <summary>
