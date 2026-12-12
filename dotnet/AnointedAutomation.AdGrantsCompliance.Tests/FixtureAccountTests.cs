@@ -32,8 +32,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>
-        /// Proves that each single-violation account fails only through its own rule: every warning or error names the
-        /// rule id of the folder, so a fixture cannot hide a second problem.
+        /// Proves that each single-violation account fails with exactly one warning or error, and that finding names the
+        /// rule id of the folder, so a fixture cannot hide a second problem and the spec's one-finding rule holds.
         /// </summary>
         /// <param name="scenario">The fixture folder.</param>
         /// <param name="ruleId">The rule id the folder violates.</param>
@@ -53,11 +53,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             ComplianceReport report = Run(scenario);
             List<AdGrantsFinding> failing = Failing(report);
 
-            Assert.NotEmpty(failing);
-            for (int i = 0; i < failing.Count; i++)
-            {
-                Assert.Equal(ruleId, failing[i].RuleId);
-            }
+            Assert.Single(failing);
+            Assert.Equal(ruleId, failing[0].RuleId);
         }
 
         /// <summary>

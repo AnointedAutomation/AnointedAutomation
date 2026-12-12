@@ -11,8 +11,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 {
     /// <summary>
     /// Reads the rule coverage matrix of the package README and holds it to the code: every built-in rule appears once,
-    /// and every test the matrix names exists. The matrix is the one place a reader sees where a rule comes from and how
-    /// it is tested, so a test keeps it true.
+    /// and every test and fixture the matrix names exists. The matrix is the one place a reader sees where a rule comes
+    /// from and how it is tested, so a test keeps it true.
     /// </summary>
     public class CoverageMatrixTests
     {
@@ -63,13 +63,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>
-        /// Proves that every test method the matrix names exists in this assembly, so the matrix cannot point at a test
-        /// that was renamed or removed.
+        /// Proves that every test method the matrix names exists in this assembly and that every fixture it names in
+        /// parentheses is both a folder under <c>Fixtures/Accounts</c> and a value the named test's [InlineData] holds,
+        /// so the matrix cannot point at a renamed test, a missing folder or a scenario no test runs.
         /// </summary>
         [Fact]
         public void EveryListedTestExists()
         {
             HashSet<string> names = TestMethodNames();
+            Dictionary<string, HashSet<string>> scenarios = InlineDataScenarios();
             List<string[]> rows = Rows();
 
             for (int j = 0; j < rows.Count; j++)
@@ -77,10 +79,29 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 Assert.True(rows[j].Length > FirstTestColumn + 2, "A coverage row is too short: " + rows[j].Length);
                 for (int column = FirstTestColumn; column < rows[j].Length; column++)
                 {
-                    string method = TestMethodName(rows[j][column]);
+                    string method;
+                    string scenario;
+                    TestCell(rows[j][column], out method, out scenario);
+
                     Assert.True(
                         names.Contains(method),
                         "The coverage matrix names the test '" + method + "', which no test class has.");
+
+                    if (scenario.Length == 0)
+                    {
+                        continue;
+                    }
+
+                    HashSet<string>? values;
+                    bool inlined = scenarios.TryGetValue(method, out values) && values.Contains(scenario);
+                    Assert.True(
+                        inlined,
+                        "The coverage matrix names the fixture '" + scenario + "' for '" + method
+                        + "', which no [InlineData] of that test has.");
+                    Assert.True(
+                        Directory.Exists(FixtureFolder(scenario)),
+                        "The coverage matrix names the fixture '" + scenario
+                        + "', which is not a folder under Fixtures/Accounts.");
                 }
             }
         }
@@ -102,7 +123,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// <returns>One cell array per data row, trimmed and without the pipe cells or the markdown ticks.</returns>
         private static List<string[]> Rows()
         {
-            string readme = File.ReadAllText(ReadmePath());
+            string readme = File.ReadAllText(PackageFiles.ReadmePath());
             string[] lines = readme.Split('\n');
             List<string[]> rows = new List<string[]>();
             bool inSection = false;
@@ -151,18 +172,24 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return cells.ToArray();
         }
 
-        /// <summary>Reads the method name from a test cell, which may name the fixture in parentheses.</summary>
+        /// <summary>Reads a test cell into the method name and the fixture folder it names in parentheses, if any.</summary>
         /// <param name="cell">The cell text.</param>
-        /// <returns>The method name.</returns>
-        private static string TestMethodName(string cell)
+        /// <param name="method">The method name.</param>
+        /// <param name="scenario">The fixture folder, or an empty string when the cell names none.</param>
+        private static void TestCell(string cell, out string method, out string scenario)
         {
-            int bracket = cell.IndexOf('(');
-            if (bracket < 0)
+            int open = cell.IndexOf('(');
+            if (open < 0)
             {
-                return cell.Trim();
+                method = cell.Trim();
+                scenario = string.Empty;
+                return;
             }
 
-            return cell.Substring(0, bracket).Trim();
+            int close = cell.IndexOf(')');
+            Assert.True(close > open, "A coverage cell has no closing bracket: " + cell);
+            method = cell.Substring(0, open).Trim();
+            scenario = cell.Substring(open + 1, close - open - 1).Trim();
         }
 
         /// <summary>Collects the name of every method this test assembly declares.</summary>
@@ -185,94 +212,58 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return names;
         }
 
-        /// <summary>The package README in the source tree, which the test run reads from the output folder.</summary>
-        /// <returns>The absolute path.</returns>
-        private static string ReadmePath()
-        {
-            string path = Path.GetFullPath(Path.Combine(
-                AppContext.BaseDirectory,
-                "..",
-                "..",
-                "..",
-                "..",
-                "AnointedAutomation.AdGrantsCompliance",
-                "README.md"));
-            Assert.True(File.Exists(path), "The package README was not found at " + path + ".");
-            return path;
-        }
-    }
-
-    /// <summary>
-    /// Holds the package README to the policy pages it must cite and to the two rules the policy wording does not
-    /// confirm, so a reader always finds the citations and the caveat.
-    /// </summary>
-    public class ReadmeTests
-    {
-        /// <summary>The two rule ids whose policy wording is not confirmed.</summary>
-        private static readonly string[] UnconfirmedRules = new string[] { "quality-score", "structure.ads-per-ad-group" };
-
         /// <summary>
-        /// Proves that the README cites all three policy pages with their URLs, so every rule source is one click away.
+        /// Collects the string values of every [InlineData] of every test method, so a fixture the matrix names must be
+        /// one the named test really runs.
         /// </summary>
-        [Fact]
-        public void CitesThreePolicyUrls()
+        /// <returns>The values by method name.</returns>
+        private static Dictionary<string, HashSet<string>> InlineDataScenarios()
         {
-            string readme = File.ReadAllText(ReadmePath());
-
-            Assert.Equal(3, PolicySources.All.Count);
-            for (int i = 0; i < PolicySources.All.Count; i++)
+            Dictionary<string, HashSet<string>> scenarios = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            Type[] types = typeof(CoverageMatrixTests).Assembly.GetTypes();
+            for (int i = 0; i < types.Length; i++)
             {
-                Assert.Contains(PolicySources.All[i].Url, readme, StringComparison.Ordinal);
-            }
-        }
+                MethodInfo[] methods = types[i].GetMethods(
+                    BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
+                    | BindingFlags.DeclaredOnly);
+                for (int j = 0; j < methods.Length; j++)
+                {
+                    object[] attributes = methods[j].GetCustomAttributes(typeof(InlineDataAttribute), false);
+                    if (attributes.Length == 0)
+                    {
+                        continue;
+                    }
 
-        /// <summary>
-        /// Proves that the README states the two unconfirmed rules in its open questions section, so a reader is never
-        /// told the policy text says more than it does.
-        /// </summary>
-        [Fact]
-        public void StatesUnconfirmedRules()
-        {
-            string readme = File.ReadAllText(ReadmePath());
-            string section = Section(readme, "## Open questions in the policy text");
+                    HashSet<string> values = new HashSet<string>(StringComparer.Ordinal);
+                    for (int k = 0; k < attributes.Length; k++)
+                    {
+                        InlineDataAttribute inline = (InlineDataAttribute)attributes[k];
+                        foreach (object[] row in inline.GetData(methods[j]))
+                        {
+                            for (int m = 0; m < row.Length; m++)
+                            {
+                                string? text = row[m] as string;
+                                if (text != null)
+                                {
+                                    values.Add(text);
+                                }
+                            }
+                        }
+                    }
 
-            for (int i = 0; i < UnconfirmedRules.Length; i++)
-            {
-                Assert.Contains(UnconfirmedRules[i], section, StringComparison.Ordinal);
-            }
-        }
-
-        /// <summary>Reads one level two section of the README.</summary>
-        /// <param name="readme">The README text.</param>
-        /// <param name="heading">The heading line.</param>
-        /// <returns>The section text, from the heading to the next heading of the same level.</returns>
-        private static string Section(string readme, string heading)
-        {
-            int start = readme.IndexOf(heading, StringComparison.Ordinal);
-            Assert.True(start >= 0, "The README has no section '" + heading + "'.");
-            int next = readme.IndexOf("\n## ", start + heading.Length, StringComparison.Ordinal);
-            if (next < 0)
-            {
-                return readme.Substring(start);
+                    scenarios[methods[j].Name] = values;
+                }
             }
 
-            return readme.Substring(start, next - start);
+            return scenarios;
         }
 
-        /// <summary>The package README in the source tree, which the test run reads from the output folder.</summary>
+        /// <summary>The folder of one fixture account in the test output.</summary>
+        /// <param name="scenario">The fixture folder name.</param>
         /// <returns>The absolute path.</returns>
-        private static string ReadmePath()
+        private static string FixtureFolder(string scenario)
         {
-            string path = Path.GetFullPath(Path.Combine(
-                AppContext.BaseDirectory,
-                "..",
-                "..",
-                "..",
-                "..",
-                "AnointedAutomation.AdGrantsCompliance",
-                "README.md"));
-            Assert.True(File.Exists(path), "The package README was not found at " + path + ".");
-            return path;
+            return Path.Combine(AppContext.BaseDirectory, "Fixtures", "Accounts", scenario);
         }
     }
 }
