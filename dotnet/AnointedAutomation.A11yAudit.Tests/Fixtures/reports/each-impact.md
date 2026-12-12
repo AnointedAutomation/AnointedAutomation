@@ -29,7 +29,7 @@ Your site has 4 problems that make it hard for some visitors to use; 2 are urgen
   Where: Our team
   Who it affects: A person using a screen reader hears only "image", so they miss what the photo shows.
   How to fix: In your page editor, click the photo, open its settings and type a short description in the Alt text box.
-  For your developer: img-alt, html \> body \> main \> img:nth-of-type(1)
+  For your developer: img-alt, WCAG 1.1.1 (A), html \> body \> main \> img:nth-of-type(1)
 
 - A form field has no label.
   Where: Sign up
@@ -41,7 +41,7 @@ Your site has 4 problems that make it hard for some visitors to use; 2 are urgen
   Where: Directions
   Who it affects: A person who moves by heading hears a list with gaps, so the page is hard to follow.
   How to fix: In your page editor, change the level so each heading is one step below the one above it.
-  For your developer: heading-order, html \> body \> main \> h4:nth-of-type(1)
+  For your developer: heading-order, WCAG 1.3.1 (A), html \> body \> main \> h4:nth-of-type(1)
 
 - A link inside a sentence looks like the text around it.
   Where: Give
