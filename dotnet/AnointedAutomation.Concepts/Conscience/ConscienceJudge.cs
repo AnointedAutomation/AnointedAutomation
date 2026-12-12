@@ -1,0 +1,276 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+// Edited by Takeria Thompson
+// Stewarded by Alexander Fields
+
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using AnointedAutomation.Concepts.Reasoning.Hybrid;
+using AnointedAutomation.Concepts.Reasoning.Language;
+using AnointedAutomation.Optimization.Logging;
+
+namespace AnointedAutomation.Concepts.Conscience
+{
+    /// <summary>
+    /// The judgment layer: for an action the deterministic gate cannot settle, it makes ONE structured
+    /// language-model call that reports whether the two tenets and every charter facet are upheld, then
+    /// decides the verdict in deterministic code. Uncertainty escalates to the owner and never allows; a
+    /// violated LoveGod facet blocks before any LoveNeighbor facet is weighed. The answer is stored per
+    /// owner, action content and model, so the same action never costs a second paid call, and it is
+    /// never promoted into <see cref="Reasoning.CanonFacts"/>.
+    /// </summary>
+    public sealed class ConscienceJudge
+    {
+        /// <summary>How many proposed actions the judge handles.</summary>
+        private readonly IStructuredLanguageModel model;
+        private readonly ConscienceReplyParser parser;
+        private readonly IJudgmentStore store;
+        private readonly OwnerScope owner;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ConscienceJudge"/> class.
+        /// </summary>
+        /// <param name="model">The structured language model; not null.</param>
+        /// <param name="parser">The strict reply parser; not null.</param>
+        /// <param name="store">Where judgments are kept; not null.</param>
+        /// <param name="owner">The owner judgments are private to; not null.</param>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        public ConscienceJudge(IStructuredLanguageModel model, ConscienceReplyParser parser, IJudgmentStore store, OwnerScope owner)
+        {
+            if (model == null)
+            {
+                throw new ArgumentNullException(nameof(model));
+            }
+
+            if (parser == null)
+            {
+                throw new ArgumentNullException(nameof(parser));
+            }
+
+            if (store == null)
+            {
+                throw new ArgumentNullException(nameof(store));
+            }
+
+            if (owner == null)
+            {
+                throw new ArgumentNullException(nameof(owner));
+            }
+
+            this.model = model;
+            this.parser = parser;
+            this.store = store;
+            this.owner = owner;
+        }
+
+        /// <summary>Gets the model name recorded with each judgment.</summary>
+        public string ModelName => model.Name;
+
+        /// <summary>
+        /// Judges an action. A stored judgment for the same owner, action content and model answers
+        /// without a model call; otherwise one structured call is made, parsed, decided, stored and
+        /// returned. A model or parse failure is logged and rethrown, and never becomes an allow.
+        /// </summary>
+        /// <param name="action">The action to judge; not null.</param>
+        /// <param name="ct">Cancels the model call.</param>
+        /// <returns>The result.</returns>
+        /// <exception cref="ArgumentNullException">The action is null.</exception>
+        /// <exception cref="InterpretationRejected">The model reply is not a valid judgment reply.</exception>
+        public async Task<ConscienceResult> Judge(ConscienceAction action, CancellationToken ct)
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+
+            string actionKey = ActionKey.For(action);
+            JudgmentRecord? stored = await store.Find(owner, actionKey, model.Name, ct).ConfigureAwait(false);
+            if (stored != null)
+            {
+                return stored.Result;
+            }
+
+            ComposedPrompt prompt = ConsciencePromptComposer.Compose(action);
+            string reply;
+            JudgmentReply parsed;
+            try
+            {
+                reply = await model.Complete(prompt.Text, ConsciencePromptComposer.ReplySchema, ct).ConfigureAwait(false);
+                parsed = parser.Parse(reply, action, model.Name);
+            }
+            catch (Exception exception)
+            {
+                LogMessage.Error($"Conscience judgment failed for action {action.Id} model {model.Name}", exception);
+                throw;
+            }
+
+            ConscienceResult result = Decide(action, parsed);
+            JudgmentRecord record = new JudgmentRecord(owner, actionKey, model.Name, reply, result, DateTimeOffset.UtcNow);
+            await store.Add(record, ct).ConfigureAwait(false);
+            if (result.Verdict != ConscienceVerdict.Allow)
+            {
+                LogMessage.Warning($"Conscience {result.Verdict} action {action.Id} by {action.Actor.Id}: {result.Reason}");
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// Turns the parsed facts into a verdict, in the fixed order: not certain escalates; a violated
+        /// LoveGod facet or an unupheld LoveGod tenet blocks; a violated LoveNeighbor facet or an unupheld
+        /// LoveNeighbor tenet blocks; otherwise the action is allowed.
+        /// </summary>
+        /// <param name="action">The action judged.</param>
+        /// <param name="reply">The parsed reply.</param>
+        /// <returns>The result.</returns>
+        private static ConscienceResult Decide(ConscienceAction action, JudgmentReply reply)
+        {
+            bool loveGod = !Upheld(reply, Tenet.LoveGod);
+            bool loveNeighbor = !Upheld(reply, Tenet.LoveNeighbor);
+            for (int i = 0; i < reply.Violated.Count; i++)
+            {
+                Tenet tenet = ConscienceCharter.Get(reply.Violated[i]).Tenet;
+                if (tenet == Tenet.LoveGod)
+                {
+                    loveGod = true;
+                }
+                else
+                {
+                    loveNeighbor = true;
+                }
+            }
+
+            ConscienceVerdict verdict;
+            string reason;
+            if (!reply.Certain)
+            {
+                verdict = ConscienceVerdict.Escalate;
+                reason = "Uncertain: " + reply.Uncertainty;
+            }
+            else
+            {
+                if (loveGod || loveNeighbor)
+                {
+                    verdict = ConscienceVerdict.Block;
+                }
+                else
+                {
+                    verdict = ConscienceVerdict.Allow;
+                }
+
+                reason = reply.Summary;
+            }
+
+            List<CharterFacetId> violated = Ordered(reply.Violated);
+            List<CharterFacetId> upheld = Ordered(reply.Upheld);
+            List<ScriptureReference> scripture = new List<ScriptureReference>();
+            for (int i = 0; i < violated.Count; i++)
+            {
+                AddOnce(scripture, ConscienceCharter.Get(violated[i]).Verse);
+            }
+
+            for (int i = 0; i < upheld.Count; i++)
+            {
+                AddOnce(scripture, ConscienceCharter.Get(upheld[i]).Verse);
+            }
+
+            List<SinId> sins = new List<SinId>();
+            for (int i = 0; i < violated.Count; i++)
+            {
+                IReadOnlyList<SinId> mapped = ConscienceCharter.Get(violated[i]).Sins;
+                for (int j = 0; j < mapped.Count; j++)
+                {
+                    if (!sins.Contains(mapped[j]))
+                    {
+                        sins.Add(mapped[j]);
+                    }
+                }
+            }
+
+            string? alternative = null;
+            if (verdict == ConscienceVerdict.Block)
+            {
+                alternative = reply.LovingAlternative;
+            }
+
+            return new ConscienceResult(
+                action,
+                verdict,
+                ConscienceSource.Judgment,
+                reason,
+                upheld,
+                violated,
+                scripture,
+                sins,
+                reply.Affected,
+                alternative);
+        }
+
+        /// <summary>
+        /// Orders facets the way the charter weighs them: the LoveGod facets first, then the LoveNeighbor
+        /// facets, each by id (verse 13 puts love first, and God comes first).
+        /// </summary>
+        /// <param name="ids">The facets.</param>
+        /// <returns>The ordered facets.</returns>
+        private static List<CharterFacetId> Ordered(IReadOnlyList<CharterFacetId> ids)
+        {
+            List<CharterFacetId> ordered = new List<CharterFacetId>();
+            for (int i = 0; i < ids.Count; i++)
+            {
+                ordered.Add(ids[i]);
+            }
+
+            ordered.Sort(CompareFacets);
+            return ordered;
+        }
+
+        /// <summary>
+        /// Compares two facets by tenet, then by id.
+        /// </summary>
+        /// <param name="left">The left facet.</param>
+        /// <param name="right">The right facet.</param>
+        /// <returns>A negative, zero or positive number.</returns>
+        private static int CompareFacets(CharterFacetId left, CharterFacetId right)
+        {
+            int byTenet = ((int)ConscienceCharter.Get(left).Tenet).CompareTo((int)ConscienceCharter.Get(right).Tenet);
+            if (byTenet != 0)
+            {
+                return byTenet;
+            }
+
+            return ((uint)left).CompareTo((uint)right);
+        }
+
+        /// <summary>
+        /// Reads whether a tenet is upheld; a missing tenet is not upheld.
+        /// </summary>
+        /// <param name="reply">The parsed reply.</param>
+        /// <param name="tenet">The tenet.</param>
+        /// <returns>True when the reply upholds it.</returns>
+        private static bool Upheld(JudgmentReply reply, Tenet tenet)
+        {
+            bool upheld;
+            if (reply.Tenets.TryGetValue(tenet, out upheld))
+            {
+                return upheld;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Adds a Scripture reference once, keeping the first position.
+        /// </summary>
+        /// <param name="list">The list.</param>
+        /// <param name="reference">The reference.</param>
+        private static void AddOnce(List<ScriptureReference> list, ScriptureReference reference)
+        {
+            if (!list.Contains(reference))
+            {
+                list.Add(reference);
+            }
+        }
+    }
+}
