@@ -1,8 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { isCalendarDate } from "./dates.js";
+
 /**
  * Gift kinds, matching AnointedAutomation.DonationReceipts.GiftKind. "none" is the undetermined value and is rejected
- * by Gift; cash, check, card and ach are the cash-type kinds.
+ * by Gift; cash, check, card and ach are the cash-type kinds. Each value is the camelCase form the .NET JSON uses.
  */
 export const GiftKind = Object.freeze({
   None: "none",
@@ -10,7 +12,7 @@ export const GiftKind = Object.freeze({
   Check: "check",
   Card: "card",
   Ach: "ach",
-  NonCash: "noncash",
+  NonCash: "nonCash",
 });
 
 /**
@@ -38,26 +40,18 @@ export const ReceiptSeverity = Object.freeze({
 
 const EIN_PATTERN = /^\d{2}-\d{7}$/;
 const CURRENCY_PATTERN = /^[A-Z]{3}$/;
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 const GIFT_KINDS = Object.values(GiftKind);
 const SEVERITIES = Object.values(ReceiptSeverity);
 
 /**
- * True when value is a YYYY-MM-DD string that names a real calendar date (2026-02-30 is not one).
+ * True when the gift kind is a cash-type kind: cash, check, card or ach. Every other kind is property or undetermined.
  *
- * @param {unknown} value The value to check.
- * @returns {boolean} True for a real calendar date in YYYY-MM-DD form.
+ * @param {string} kind The gift kind.
+ * @returns {boolean} True for a cash-type kind.
  */
-function isCalendarDate(value) {
-  if (typeof value !== "string" || !ISO_DATE_PATTERN.test(value)) {
-    return false;
-  }
-  const parts = value.split("-").map(Number);
-  const date = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
-  return date.getUTCFullYear() === parts[0]
-    && date.getUTCMonth() === parts[1] - 1
-    && date.getUTCDate() === parts[2];
+export function isCashType(kind) {
+  return kind === GiftKind.Cash || kind === GiftKind.Check || kind === GiftKind.Card || kind === GiftKind.Ach;
 }
 
 /**
@@ -116,11 +110,7 @@ function validateGift(gift) {
     throw new TypeError(`Gift ${gift.id} amountMinor must not be negative.`);
   }
 
-  const isCashType = gift.kind === GiftKind.Cash
-    || gift.kind === GiftKind.Check
-    || gift.kind === GiftKind.Card
-    || gift.kind === GiftKind.Ach;
-  if (isCashType && !hasAmount) {
+  if (isCashType(gift.kind) && !hasAmount) {
     throw new TypeError(`Gift ${gift.id} is a cash-type gift and needs amountMinor.`);
   }
   if (gift.kind === GiftKind.NonCash && hasAmount) {
@@ -272,6 +262,18 @@ export class ReceiptFinding {
     this.severity = fields.severity;
     this.message = fields.message;
     this.subjectId = fields.subjectId;
+  }
+
+  /**
+   * @returns {object} The finding in the member order the .NET serializer writes.
+   */
+  toJSON() {
+    return {
+      code: this.code,
+      severity: this.severity,
+      message: this.message,
+      subjectId: this.subjectId,
+    };
   }
 
   /**

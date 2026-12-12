@@ -41,5 +41,8 @@ jobs:
         with:
           node-version: ${{ matrix.node-version }}
 
+      - name: Type-check the declarations
+        run: npx --yes --package typescript@5 tsc --noEmit --strict --target es2022 --module nodenext --moduleResolution nodenext test/types/usage.ts
+
       - name: Run tests
         run: npm test
