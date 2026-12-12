@@ -1,0 +1,26 @@
+ACCESSIBILITY REPORT
+====================
+Site: https://example.com/
+Checked on: 2026-12-10
+
+WHAT WE FOUND
+-------------
+We checked 2 pages and found no problems we can test for. A person should still check the items listed under What this tool cannot check.
+
+HOW MUCH IT MATTERS
+-------------------
+Urgent: 0
+Important: 0
+Should fix: 0
+Nice to fix: 0
+
+PAGES WITH NO PROBLEMS
+----------------------
+No problems found on: https://example.com/, https://example.com/about.
+
+WHAT THIS TOOL CANNOT CHECK
+---------------------------
+- Colors and contrast: we cannot see the page, so a person must check each text color against its background.
+- Keyboard use: we cannot send key presses, so a person must tab through each page.
+- Focus and motion: a browser is needed to see where the focus goes and how things move.
+- Video and audio: a person must check the captions and the transcripts.
