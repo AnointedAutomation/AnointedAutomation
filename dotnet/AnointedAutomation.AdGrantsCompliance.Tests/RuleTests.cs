@@ -322,7 +322,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 "second",
                 "Second",
                 ads.AsReadOnly(),
-                new List<KeywordData>().AsReadOnly());
+                new List<KeywordData>().AsReadOnly(),
+                EntityStatus.Enabled);
             AccountSnapshot snapshot = SampleAccount.Snapshot(
                 SampleAccount.CampaignOf(
                     GeoSetting.Presence,

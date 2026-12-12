@@ -7,37 +7,39 @@ using System.Globalization;
 namespace AnointedAutomation.AdGrantsCompliance.Rules
 {
     /// <summary>
-    /// Each ad group should hold at least two enabled ads. The current compliance guide does not state this minimum, and
-    /// a third-party summary says ad groups with an active responsive search ad were exempted, so the rule is a
-    /// warning, it can be switched off, and it is marked unconfirmed.
+    /// An enabled ad group should hold at least two enabled ads. The compliance guide text verified 2026-12-09 does not
+    /// list this minimum, and older program guidance asked for it, so the rule is a warning and is marked unconfirmed. A
+    /// group with one enabled responsive search ad is satisfied when the option is on, which is the default. Only a
+    /// campaign, ad group and ad the export reports as enabled are counted, and a Smart or Performance Max campaign is
+    /// not checked.
     /// </summary>
     public sealed class AdsPerAdGroupRule : AdGrantsRule
     {
         private readonly bool _required;
-        private readonly bool _exemptResponsiveSearch;
+        private readonly bool _treatRsaAsSatisfying;
 
         /// <summary>Creates the rule.</summary>
         /// <param name="required">True to report an ad group with fewer than two enabled ads.</param>
-        /// <param name="exemptResponsiveSearch">True to skip an ad group that holds an enabled responsive search ad.</param>
-        public AdsPerAdGroupRule(bool required, bool exemptResponsiveSearch)
+        /// <param name="treatRsaAsSatisfying">True to treat one enabled responsive search ad as satisfying the rule.</param>
+        public AdsPerAdGroupRule(bool required, bool treatRsaAsSatisfying)
             : base(
-                "ads-per-ad-group",
-                "Each ad group holds at least two ads",
+                "structure.ads-per-ad-group",
+                "At least 2 ads per ad group",
                 AdGrantSeverity.Warning,
                 PolicySources.ComplianceGuide,
                 FindingConfidence.Unconfirmed)
         {
             _required = required;
-            _exemptResponsiveSearch = exemptResponsiveSearch;
+            _treatRsaAsSatisfying = treatRsaAsSatisfying;
         }
 
         /// <summary>True when the rule reports an ad group with fewer than two enabled ads.</summary>
         public bool required { get { return _required; } }
 
-        /// <summary>True when an ad group with an enabled responsive search ad is skipped.</summary>
-        public bool exemptResponsiveSearch { get { return _exemptResponsiveSearch; } }
+        /// <summary>True when one enabled responsive search ad satisfies the rule.</summary>
+        public bool treatRsaAsSatisfying { get { return _treatRsaAsSatisfying; } }
 
-        /// <summary>Reports every ad group with fewer than two enabled ads.</summary>
+        /// <summary>Reports every enabled ad group with fewer than two enabled ads.</summary>
         /// <param name="snapshot">The exported account. Not null.</param>
         /// <returns>One finding per ad group, in export order.</returns>
         /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
@@ -50,26 +52,44 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 return findings.AsReadOnly();
             }
 
+            string verifiedOn = PolicySources.VerifiedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
                 CampaignData campaign = snapshot.Campaigns[i];
+                if (!campaign.isEnabled)
+                {
+                    continue;
+                }
+                if (campaign.type == CampaignType.Smart || campaign.type == CampaignType.PerformanceMax)
+                {
+                    continue;
+                }
+
                 for (int j = 0; j < campaign.AdGroups.Count; j++)
                 {
                     AdGroupData adGroup = campaign.AdGroups[j];
+                    if (!adGroup.isEnabled)
+                    {
+                        continue;
+                    }
+
                     int enabled = adGroup.EnabledAdCount();
                     if (enabled >= 2)
                     {
                         continue;
                     }
-                    if (_exemptResponsiveSearch && adGroup.HasEnabledResponsiveSearchAd)
+                    if (_treatRsaAsSatisfying && adGroup.HasEnabledResponsiveSearchAd)
                     {
                         continue;
                     }
 
-                    string message = "Ad group '" + adGroup.Name + "' in campaign '" + campaign.Name + "' has "
+                    string subject = campaign.Name + " / " + adGroup.Name;
+                    string message = "Ad group '" + subject + "' has "
                         + enabled.ToString(CultureInfo.InvariantCulture)
-                        + " enabled ad(s). Add a second ad so the ad group can rotate.";
-                    findings.Add(Finding(AdGrantSeverity.Warning, message, adGroup.Name));
+                        + " enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified "
+                        + verifiedOn + " does not list it, so treat this as a risk, not a confirmed violation. Add a second"
+                        + " ad, or a responsive search ad.";
+                    findings.Add(Finding(AdGrantSeverity.Warning, message, subject));
                 }
             }
 

@@ -28,8 +28,11 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>True to report an ad group with fewer than two enabled ads.</summary>
         public bool requireTwoAdsPerAdGroup { get; set; } = true;
 
-        /// <summary>True to skip an ad group that holds an enabled responsive search ad.</summary>
-        public bool exemptResponsiveSearchAdGroups { get; set; } = true;
+        /// <summary>
+        /// True to treat one enabled responsive search ad as satisfying the two ads rule. Older program guidance asked
+        /// for two ads; the compliance guide text does not list the minimum, so the rule is a warning.
+        /// </summary>
+        public bool treatRsaAsSatisfying { get; set; } = true;
 
         /// <summary>The organization's own brand terms, allowed as single-word keywords.</summary>
         public System.Collections.Generic.IReadOnlyList<string> BrandTerms { get; set; } = Array.Empty<string>();

@@ -37,8 +37,8 @@ Console.Write(ComplianceReportWriter.ToText(report));
 | `quality-score` | Error, unconfirmed | No keyword has a Quality Score of 1 or 2 (the threshold is an option) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 | `single-word-keyword` | Error | No single-word keyword, except the documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) |
 | `geo-targeting` | Error, and Warning for a broad target | Each campaign uses the presence setting and targets cities or a region | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `ad-groups-per-campaign` | Error | Each campaign holds at least 2 ad groups | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
-| `ads-per-ad-group` | Warning, unconfirmed | Each ad group holds at least 2 enabled ads (the rule can be switched off, and an ad group with an enabled responsive search ad can be exempt) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
+| `structure.ad-groups-per-campaign` | Error | Each enabled campaign holds at least 2 enabled ad groups; a Smart or Performance Max campaign is not checked | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
+| `structure.ads-per-ad-group` | Warning, unconfirmed | Each enabled ad group holds at least 2 enabled ads (the rule can be switched off, and one enabled responsive search ad satisfies it by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 | `sitelinks` | Error | The account holds at least 2 unique sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 | `conversion-tracking` | Error, and Warning for an empty month | Conversion tracking is on, the category is `Other`, and each month logs at least 1 conversion | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 
@@ -57,7 +57,9 @@ pages do not fully state is marked `FindingConfidence.Unconfirmed`, appears in t
 - **Two ads per ad group.** The compliance guide states the 2 ad groups per campaign minimum but not a 2 ads minimum; a
   Google FAQ and third-party summaries mention it, and a third-party summary says ad groups with an active responsive
   search ad were exempted after 2022. `ComplianceOptions.requireTwoAdsPerAdGroup` and
-  `ComplianceOptions.exemptResponsiveSearchAdGroups` control it.
+  `ComplianceOptions.treatRsaAsSatisfying` (default true) control it.
+- **Ad group structure.** Both structure rules count only enabled campaigns, ad groups and ads, and both skip Smart and
+  Performance Max campaigns, which have no ad groups the account builds.
 - **Quality Score threshold.** The guide's prose says Quality Score 1 and 2 are not permitted, while its automated-rule
   text says "above 3". The rule reports 1 and 2 by default; `ComplianceOptions.qualityScoreThreshold` changes the line.
 
