@@ -136,6 +136,60 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Tells whether the name that a line calls is a log call, so a name that only starts with a log word, such as
+        /// <c>PrintfulWebhookState</c> or <c>PrintifyWebhookSignature.Verify</c>, is not taken for one. The name is the
+        /// one before the parenthesis, never a prefix of it.
+        /// </summary>
+        /// <param name="name">The name of the call, without its receiver.</param>
+        /// <returns>True when the call writes a log line.</returns>
+        public static bool IsLogCallName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return false;
+            }
+
+            string lowered = name.Trim().ToLowerInvariant();
+            foreach (string prefix in LogPrefixes)
+            {
+                if (string.Equals(lowered, prefix.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            foreach (string method in LogMethods)
+            {
+                if (string.Equals(lowered, method.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            // A qualified log method carries the log prefix in its own name, as LogError and LogInformation do.
+            foreach (string prefix in LogPrefixes)
+            {
+                string trimmed = prefix.Trim();
+                if (trimmed.Length == 0 || !lowered.StartsWith(trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string rest = lowered.Substring(trimmed.Length);
+                foreach (string method in LogMethods)
+                {
+                    string trimmedMethod = method.Trim();
+                    if (trimmedMethod.Length > 0 && rest.StartsWith(trimmedMethod, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Builds the logging call matcher from the data markers, so no logging-library name is written in this file.
         /// </summary>
         /// <returns>The matcher.</returns>

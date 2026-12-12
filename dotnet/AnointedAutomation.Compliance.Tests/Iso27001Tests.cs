@@ -385,6 +385,179 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that secret words inside log message text are not arguments, so a message such as "(wrong current
+        /// password) for user ..." passes; the API reported six false leaks of this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSecretWordInsideLogMessageText()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/PasswordResetService.cs.txt",
+                "public class PasswordResetService\n{\n    public void Refuse(User user)\n    {\n        _logger.LogWarning(\"Reset refused (wrong current password) for user {UserId}\", user.UserId);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a helper declaration with a secret parameter is not a leak, so a method such as
+        /// <c>LogFingerprint(string? secret) =&gt; Hash(secret);</c> passes: it hashes the value before it can reach a log.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresMethodDeclarationWithSecretParameter()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Utilities/HashUtil.cs.txt",
+                "public class HashUtil\n{\n    private static string LogFingerprint(string? secret) => Hash(secret);\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that an interpolated secret variable still fails, at the call's line, because stripping the message text
+        /// keeps the interpolation hole: <c>$\"... {password}\"</c> is still an argument that reaches the log.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnInterpolatedPasswordVariable()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/SessionService.cs.txt",
+                "public class SessionService\n{\n    public void Record(string password)\n    {\n        _logger.LogWarning($\"Session could not be renewed with {password}\");\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/SessionService.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a constructor call with a secret argument passes, so <c>new PrintfulWebhookState(secret, ...)</c>
+        /// is not a leak: the name only starts with a log word, it is not a log call. The API reported this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresConstructorCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
+                "public class PrintfulWebhooks\n{\n    public void Track(string secret)\n    {\n        PrintfulWebhookState state = new PrintfulWebhookState(secret, \"issued\");\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a second constructor call with a secret argument passes, so
+        /// <c>new PrintifyWebhookSignature(secret)</c> is not a leak; the API reported this shape as the second of the
+        /// two Printful lines.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSecondConstructorCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
+                "public class PrintfulWebhooks\n{\n    public object Create(string secret)\n    {\n        return new PrintifyWebhookSignature(secret);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a verify call with a secret argument passes, so
+        /// <c>PrintifyWebhookSignature.Verify(rawBody, auth.Signature, secret)</c> is not a leak: the called name is
+        /// <c>Verify</c> and only its receiver starts with a log word. The API reported this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSignatureVerifyCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintifyWebhooks.cs.txt",
+                "public class PrintifyWebhooks\n{\n    public bool Verify(string rawBody, Auth auth, string secret)\n    {\n        return PrintifyWebhookSignature.Verify(rawBody, auth.Signature, secret);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a log call inside a condition still fails, so <c>if (password.Length &gt; 0) Console.WriteLine(password);</c>
+        /// is not skipped: the walk from the argument finds the log call, not the condition's parenthesis.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideCondition()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/ConditionalLogger.cs.txt",
+                "public class ConditionalLogger\n{\n    public void Report(string password)\n    {\n        if (password.Length > 0) Console.WriteLine(password);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/ConditionalLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a log call inside a lambda passed to another call still fails, so
+        /// <c>await Task.Run(() =&gt; _logger.LogWarning("k {0}", apiKey));</c> is not skipped because the outer call's name
+        /// comes first.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideLambda()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/LambdaLogger.cs.txt",
+                "public class LambdaLogger\n{\n    public async Task Record(string apiKey)\n    {\n        await Task.Run(() => _logger.LogWarning(\"k {0}\", apiKey));\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/LambdaLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a log call nested inside another call still fails, so <c>return Wrap(log.Error(secret));</c> is not
+        /// skipped because only the outer call's name is read.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideAnotherCall()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/WrappedLogger.cs.txt",
+                "public class WrappedLogger\n{\n    public object Report(string secret)\n    {\n        return Wrap(log.Error(secret));\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/WrappedLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
         /// Proves that an endpoint with no input validation fails application security requirements, because the
         /// application then accepts input it never checked.
         /// </summary>
