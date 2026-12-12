@@ -14,7 +14,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Linter_Rules_AreInPolicyOrder()
         {
-            ComplianceLinter linter = new ComplianceLinter(new ComplianceOptions());
+            ComplianceLinter linter = new ComplianceLinter(Options());
             string[] expected =
             {
                 "account-ctr",
@@ -24,7 +24,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 "structure.ad-groups-per-campaign",
                 "structure.ads-per-ad-group",
                 "sitelinks",
-                "conversion-tracking",
+                "conversion.none",
+                "conversion.zero-month",
+                "conversion.non-qualifying",
             };
 
             Assert.Equal(expected.Length, linter.Rules.Count);
@@ -38,7 +40,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Linter_EveryRule_CitesAPolicyPageAndDate()
         {
-            ComplianceLinter linter = new ComplianceLinter(new ComplianceOptions());
+            ComplianceLinter linter = new ComplianceLinter(Options());
 
             for (int i = 0; i < linter.Rules.Count; i++)
             {
@@ -57,21 +59,21 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             AccountSnapshot snapshot = SampleAccount.Snapshot(
                 SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
 
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(snapshot);
+            ComplianceReport report = new ComplianceLinter(Options()).Run(snapshot);
 
             Assert.True(report.Passed);
             Assert.Empty(report.Findings);
         }
 
-        /// <summary>The committed fixture account fails with four errors and two warnings.</summary>
+        /// <summary>The committed fixture account fails with five errors and one warning.</summary>
         [Fact]
         public void Linter_FixtureAccount_FailsWithTheExpectedCounts()
         {
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(Fixtures.Snapshot());
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
 
             Assert.False(report.Passed);
-            Assert.Equal(4, report.errorCount);
-            Assert.Equal(2, report.warningCount);
+            Assert.Equal(5, report.errorCount);
+            Assert.Equal(1, report.warningCount);
             Assert.Equal(0, report.infoCount);
         }
 
@@ -79,7 +81,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Writer_Text_MatchesGolden()
         {
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(Fixtures.Snapshot());
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
             string expected = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "report.txt"));
 
             Assert.Equal(expected, ComplianceReportWriter.ToText(report));
@@ -89,7 +91,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Writer_Text_TwoRuns_AreIdentical()
         {
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(Fixtures.Snapshot());
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
             string first = ComplianceReportWriter.ToText(report);
             string second = ComplianceReportWriter.ToText(report);
 
@@ -102,7 +104,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Writer_Text_MarksTheUnconfirmedRules()
         {
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(Fixtures.Snapshot());
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
             string text = ComplianceReportWriter.ToText(report);
 
             Assert.Contains("[unconfirmed wording]", text, StringComparison.Ordinal);
@@ -113,14 +115,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Writer_Json_ParsesWithCountsAndVerifiedDate()
         {
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(Fixtures.Snapshot());
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
             string json = ComplianceReportWriter.ToJson(report);
 
             using (JsonDocument document = JsonDocument.Parse(json))
             {
                 JsonElement root = document.RootElement;
                 Assert.False(root.GetProperty("passed").GetBoolean());
-                Assert.Equal(4, root.GetProperty("counts").GetProperty("error").GetInt32());
+                Assert.Equal(5, root.GetProperty("counts").GetProperty("error").GetInt32());
                 JsonElement firstFinding = root.GetProperty("findings")[0];
                 Assert.Equal("account-ctr", firstFinding.GetProperty("ruleId").GetString());
                 Assert.Equal(
@@ -135,7 +137,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Writer_Json_TwoRuns_AreIdentical()
         {
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(Fixtures.Snapshot());
+            ComplianceReport report = new ComplianceLinter(Options()).Run(Fixtures.Snapshot());
             string first = ComplianceReportWriter.ToJson(report);
 
             Assert.Equal(first, ComplianceReportWriter.ToJson(report));
@@ -147,7 +149,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Linter_ThresholdOutsideItsRange_Throws()
         {
-            ComplianceOptions options = new ComplianceOptions();
+            ComplianceOptions options = Options();
             options.qualityScoreThreshold = 11;
 
             Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
@@ -157,8 +159,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Linter_NullBrandTerms_Throws()
         {
-            ComplianceOptions options = new ComplianceOptions();
+            ComplianceOptions options = Options();
             options.BrandTerms = null!;
+
+            Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
+        }
+
+        /// <summary>A run with no clock is refused, because the current month comes only from the clock the caller supplies.</summary>
+        [Fact]
+        public void Linter_NullClock_Throws()
+        {
+            ComplianceOptions options = new ComplianceOptions();
 
             Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
         }
@@ -167,7 +178,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Linter_TwoRuns_SameFindingOrder()
         {
-            ComplianceLinter linter = new ComplianceLinter(new ComplianceOptions());
+            ComplianceLinter linter = new ComplianceLinter(Options());
             ComplianceReport first = linter.Run(Fixtures.Snapshot());
             ComplianceReport second = linter.Run(Fixtures.Snapshot());
 
@@ -184,6 +195,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             Assert.Equal(firstLines, secondLines);
+        }
+
+        private static ComplianceOptions Options()
+        {
+            return new ComplianceOptions { clock = new FixedClock(2026, 12, 10) };
         }
     }
 }
