@@ -281,7 +281,7 @@ namespace AnointedAutomation.Compliance
 
                     // The control asks for a log line in the catch itself: rethrowing the exception or handing it to a
                     // handler is better than losing it, but nothing records the failure where it happened, so it is Partial.
-                    if (LoggingMarkers.LogCallPattern.IsMatch(body))
+                    if (LoggingMarkers.LogCallPattern.IsMatch(body) || LogsCaughtException(body, CaughtVariable(clause)))
                     {
                         continue;
                     }
@@ -334,6 +334,117 @@ namespace AnointedAutomation.Compliance
                 "Every catch block writes the caught exception to the log.",
                 firstCatch.Path,
                 firstCatchLine);
+        }
+
+        /// <summary>
+        /// Tells whether a catch body hands the caught exception to a project log helper, so a wrapper that persists the
+        /// exception through the logging library counts as a log line where the failure happened.
+        /// </summary>
+        /// <param name="body">The catch body.</param>
+        /// <param name="variable">The name the catch clause gives the caught exception, or null when it names none.</param>
+        /// <returns>True when a log helper is called with the caught exception.</returns>
+        private static bool LogsCaughtException(string body, string? variable)
+        {
+            if (variable == null)
+            {
+                return false;
+            }
+
+            foreach (Match match in LoggingMarkers.LogHelperCallPattern.Matches(body))
+            {
+                int open = match.Index + match.Length - 1;
+                int close = MatchingClose(body, open, '(', ')');
+                string arguments = close < 0
+                    ? body.Substring(open + 1)
+                    : body.Substring(open + 1, close - open - 1);
+                if (NamesVariable(arguments, variable))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether a piece of code names a variable as a whole word, so <c>ex</c> is found in <c>LogFailure(why, ex)</c>
+        /// and not in <c>Expected</c>.
+        /// </summary>
+        /// <param name="text">The code to read.</param>
+        /// <param name="name">The variable name.</param>
+        /// <returns>True when the name appears as a whole word.</returns>
+        private static bool NamesVariable(string text, string name)
+        {
+            int index = text.IndexOf(name, StringComparison.Ordinal);
+            while (index >= 0)
+            {
+                bool before = index == 0 || !IsNameCharacter(text[index - 1]);
+                int after = index + name.Length;
+                bool afterOk = after >= text.Length || !IsNameCharacter(text[after]);
+                if (before && afterOk)
+                {
+                    return true;
+                }
+
+                index = text.IndexOf(name, index + 1, StringComparison.Ordinal);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Reads the name a catch clause gives the caught exception: <c>ex</c> in <c>(Exception ex)</c>, <c>e</c> in
+        /// <c>(e: Exception)</c> and <c>err</c> in <c>.catch(err =&gt; ...)</c>. A clause that names only a type has no name,
+        /// because nothing holds the exception to pass on.
+        /// </summary>
+        /// <param name="clause">The catch clause without its parentheses, or null.</param>
+        /// <returns>The variable name, or null when the clause declares none.</returns>
+        private static string? CaughtVariable(string? clause)
+        {
+            if (clause == null)
+            {
+                return null;
+            }
+
+            string declared = clause;
+            int arrow = declared.IndexOf("=>", StringComparison.Ordinal);
+            if (arrow >= 0)
+            {
+                declared = declared.Substring(0, arrow);
+            }
+
+            declared = declared.Trim();
+            if (declared.StartsWith("(", StringComparison.Ordinal))
+            {
+                int close = MatchingClose(declared, 0, '(', ')');
+                declared = close > 0 ? declared.Substring(1, close - 1) : declared.Substring(1);
+            }
+
+            int colon = declared.IndexOf(':', StringComparison.Ordinal);
+            if (colon >= 0)
+            {
+                declared = declared.Substring(0, colon);
+            }
+
+            string[] parts = declared.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 0)
+            {
+                return null;
+            }
+
+            string name = parts[parts.Length - 1].TrimEnd('?');
+            if (name.Length == 0 || !char.IsLetter(name[0]))
+            {
+                return null;
+            }
+
+            // A clause that names only a type, as catch (Exception) does, holds no variable to pass on.
+            if (parts.Length == 1 && !char.IsLower(name[0]))
+            {
+                return null;
+            }
+
+            return name;
         }
 
         /// <summary>
