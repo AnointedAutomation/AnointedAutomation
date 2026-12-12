@@ -33,7 +33,8 @@ Console.Write(ComplianceReportWriter.ToText(report));
 
 | Rule id | Severity | What it checks | Policy page |
 |---|---|---|---|
-| `account-ctr` | Warning, then Error on the second month in a row | The account CTR is at least 5 percent each month; two consecutive months below the line can deactivate the account | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `ctr.monthly-below-5` | Warning | The account CTR is at least 5 percent each month, from that month's own clicks and impressions; a month without impressions has no rate and is skipped | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `ctr.two-consecutive-months` | Error | No two calendar months in a row under 5 percent CTR, which can deactivate the grant | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 | `quality-score` | Error, unconfirmed | No keyword has a Quality Score of 1 or 2 (the threshold is an option) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 | `single-word-keyword` | Error | No single-word keyword, except the documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) |
 | `geo-targeting` | Error, and Warning for a broad target | Each campaign uses the presence setting and targets cities or a region | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
@@ -41,6 +42,11 @@ Console.Write(ComplianceReportWriter.ToText(report));
 | `ads-per-ad-group` | Warning, unconfirmed | Each ad group holds at least 2 enabled ads (the rule can be switched off, and an ad group with an enabled responsive search ad can be exempt) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 | `sitelinks` | Error | The account holds at least 2 unique sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 | `conversion-tracking` | Error, and Warning for an empty month | Conversion tracking is on, the category is `Other`, and each month logs at least 1 conversion | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
+
+The account CTR is always the month's clicks divided by its impressions, never the average of the campaign rates, because
+the policy measures the account. The floor is the constant `CtrMonthlyBelowFiveRule.MinimumCtr` (0.05), not an option,
+because it is the published policy number. An account whose campaign export names Smart campaigns only is exempt: the
+monthly rule gives one `Info` finding instead of warnings, and the consecutive rule stays quiet.
 
 ### The documented single-word exceptions
 
@@ -71,17 +77,21 @@ because each one refers to the one before it.
 
 | Export | Columns |
 |---|---|
-| `campaigns.csv` | `Campaign ID`, `Campaign` |
+| `campaigns.csv` | `Campaign ID`, `Campaign`; optional `Campaign type` |
 | `ad-groups.csv` | `Campaign ID`, `Ad group ID`, `Ad group` |
 | `ads.csv` | `Campaign ID`, `Ad group ID`, `Ad ID`, `Ad type`, `Ad status` |
-| `keywords.csv` | `Campaign ID`, `Ad group ID`, `Keyword`, `Quality Score` |
+| `keywords.csv` | `Campaign ID`, `Ad group ID`, `Keyword`, `Quality Score`; optional `Impressions` and `Clicks` |
 | `locations.csv` | `Campaign ID`, `Location setting`, `Location`, `Location type` |
 | `sitelinks.csv` | `Asset` (one row per sitelink asset) |
 | `performance.csv` | `Month`, `Impressions`, `Clicks`, `Conversions`, `Conversion tracking`, `Conversion category` |
 
+- `Campaign type`: `smart`, `search` or `other`; a blank cell or no column means the export does not say, and the
+  Smart exemption then does not apply.
 - `Ad type`: `text`, `responsive search`, `responsive display` or `other`.
 - `Ad status`: `enabled`, `paused` or `removed`.
 - `Quality Score`: 1 to 10, or `--` when the export has none (such a keyword is not reported).
+- `Impressions` and `Clicks` on a keyword feed the CTR fix text only; a blank cell means the export does not say, and the
+  fix then gives the policy guide's advice.
 - `Location setting`: `presence` or `presence or interest`.
 - `Location type`: `worldwide`, `country`, `region` (or `state`, `province`), `city` (or `postal code`).
 - `Month`: `yyyy-MM` or `yyyy-MM-dd`.

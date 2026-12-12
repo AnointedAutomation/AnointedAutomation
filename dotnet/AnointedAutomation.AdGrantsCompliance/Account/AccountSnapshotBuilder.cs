@@ -35,12 +35,13 @@ namespace AnointedAutomation.AdGrantsCompliance
                 CsvRow row = rows[i];
                 string id = Required(row, columns, "Campaign ID", "campaigns");
                 string name = Required(row, columns, "Campaign", "campaigns");
+                CampaignType type = CampaignTypeOf(row, columns);
                 if (_campaignsById.ContainsKey(id))
                 {
                     throw new AdGrantsFormatException("The campaign id '" + id + "' appears twice.", "campaigns", row.line);
                 }
 
-                CampaignDraft draft = new CampaignDraft(id, name);
+                CampaignDraft draft = new CampaignDraft(id, name, type);
                 _campaigns.Add(draft);
                 _campaignsById.Add(id, draft);
             }
@@ -120,8 +121,10 @@ namespace AnointedAutomation.AdGrantsCompliance
                 string text = Required(row, columns, "Keyword", "keywords");
                 string scoreText = Required(row, columns, "Quality Score", "keywords");
                 int score = ParseQualityScore(scoreText, row.line);
+                long? impressions = OptionalCount(row, columns, "Impressions", "keywords");
+                long? clicks = OptionalCount(row, columns, "Clicks", "keywords");
                 AdGroupDraft adGroup = AdGroup(adGroupId, campaignId, row.line, "keywords");
-                adGroup.Keywords.Add(new KeywordData(text, score));
+                adGroup.Keywords.Add(new KeywordData(text, score, impressions, clicks));
             }
 
             return this;
@@ -294,7 +297,8 @@ namespace AnointedAutomation.AdGrantsCompliance
                     draft.Name,
                     draft.Setting,
                     draft.GeoTargets.AsReadOnly(),
-                    adGroups.AsReadOnly()));
+                    adGroups.AsReadOnly(),
+                    draft.Type));
             }
 
             List<MonthlyPerformance> months = new List<MonthlyPerformance>(_months);
@@ -340,6 +344,74 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
 
             return columns;
+        }
+
+        private static CampaignType CampaignTypeOf(CsvRow row, Dictionary<string, int> columns)
+        {
+            string? text = Optional(row, columns, "Campaign type");
+            if (text == null)
+            {
+                return CampaignType.Unknown;
+            }
+            if (string.Equals(text, "smart", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Smart;
+            }
+            if (string.Equals(text, "search", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Search;
+            }
+            if (string.Equals(text, "other", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignType.Other;
+            }
+
+            throw new AdGrantsFormatException(
+                "The campaign type '" + text + "' is not smart, search or other.",
+                "campaigns",
+                row.line);
+        }
+
+        private static string? Optional(CsvRow row, Dictionary<string, int> columns, string column)
+        {
+            int index;
+            if (!columns.TryGetValue(column, out index))
+            {
+                return null;
+            }
+            if (index >= row.Fields.Count)
+            {
+                return null;
+            }
+
+            string value = row.Fields[index].Trim();
+            if (value.Length == 0)
+            {
+                return null;
+            }
+
+            return value;
+        }
+
+        private static long? OptionalCount(CsvRow row, Dictionary<string, int> columns, string column, string export)
+        {
+            string? text = Optional(row, columns, column);
+            if (text == null)
+            {
+                return null;
+            }
+
+            string digits = text.Replace(",", string.Empty);
+            long value;
+            if (!long.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out value))
+            {
+                throw new AdGrantsFormatException(
+                    "The column '" + column + "' has the value '" + text + "', which is not a whole number.",
+                    export,
+                    row.line);
+            }
+
+            return value;
         }
 
         private static string Required(CsvRow row, Dictionary<string, int> columns, string column, string export)
@@ -573,15 +645,18 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         private sealed class CampaignDraft
         {
-            internal CampaignDraft(string id, string name)
+            internal CampaignDraft(string id, string name, CampaignType type)
             {
                 this.Id = id;
                 this.Name = name;
+                this.Type = type;
             }
 
             internal string Id { get; }
 
             internal string Name { get; }
+
+            internal CampaignType Type { get; }
 
             internal bool HasSetting { get; set; }
 

@@ -33,6 +33,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return new KeywordData(text, score);
         }
 
+        /// <summary>A keyword with a Quality Score and the impressions and clicks the export reports.</summary>
+        /// <param name="text">The keyword text.</param>
+        /// <param name="score">The Quality Score, 0 for none.</param>
+        /// <param name="impressions">The impressions, or null when the export reports none.</param>
+        /// <param name="clicks">The clicks, or null when the export reports none.</param>
+        /// <returns>The keyword.</returns>
+        internal static KeywordData Keyword(string text, int score, long? impressions, long? clicks)
+        {
+            return new KeywordData(text, score, impressions, clicks);
+        }
+
         /// <summary>An ad group with a number of enabled text ads.</summary>
         /// <param name="id">The ad group id.</param>
         /// <param name="enabledAds">How many enabled text ads to add.</param>
@@ -88,6 +99,22 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         internal static AccountSnapshot Snapshot(params CampaignData[] campaigns)
         {
             return Snapshot(new ConversionTracking(true, ConversionCategory.Other), campaigns);
+        }
+
+        /// <summary>A campaign of one type with the presence setting, a city target and the given ad groups.</summary>
+        /// <param name="Id">The campaign id.</param>
+        /// <param name="type">The kind of campaign.</param>
+        /// <param name="adGroups">The ad groups.</param>
+        /// <returns>The campaign.</returns>
+        internal static CampaignData CampaignOfType(string Id, CampaignType type, params AdGroupData[] adGroups)
+        {
+            return new CampaignData(
+                Id,
+                Id,
+                GeoSetting.Presence,
+                new List<GeoTarget> { City("Denver") }.AsReadOnly(),
+                new List<AdGroupData>(adGroups).AsReadOnly(),
+                type);
         }
 
         /// <summary>A campaign with the given setting, targets and ad groups.</summary>

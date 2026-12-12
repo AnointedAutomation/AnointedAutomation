@@ -23,7 +23,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             Assert.Equal(1, code);
             Assert.Contains("Result: FAIL", output.ToString(), StringComparison.Ordinal);
-            Assert.Contains("account-ctr", output.ToString(), StringComparison.Ordinal);
+            Assert.Contains("ctr.monthly-below-5", output.ToString(), StringComparison.Ordinal);
             Assert.Equal(string.Empty, error.ToString());
         }
 
