@@ -294,6 +294,6 @@ text, and `node examples/statement.mjs` prints year-end statements for the house
 This library formats acknowledgments; it is not tax or legal advice. Check your own wording and thresholds against the
 IRS guidance:
 
-- [IRS Publication 1771, Charitable Contributions: Substantiation and Disclosure Requirements](https://www.irs.gov/publications/p1771)
+- [IRS Publication 1771, Charitable Contributions: Substantiation and Disclosure Requirements](https://www.irs.gov/pub/irs-pdf/p1771.pdf)
 - [IRS Publication 526, Charitable Contributions](https://www.irs.gov/publications/p526)
 - [IRS Form 8283, Noncash Charitable Contributions](https://www.irs.gov/forms-pubs/about-form-8283)
