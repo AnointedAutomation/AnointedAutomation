@@ -226,6 +226,38 @@ dotnet tool install --global AnointedAutomation.SEO.Cli
 anointed-seo https://example.com --json --fail-under 80
 ```
 
+### AnointedAutomation.GrantKit 1.0.0
+
+Reusable grant answers for .NET with no runtime dependencies. `AnswerBank` keeps answers to common grant questions (mission, need, outcomes, evaluation, sustainability, board) as numbered versions with an author label, a date, a word count and a free-text note of where the wording was used, plus case-insensitive topic tags with all/any search, tag rename and merge, a rollback that keeps every version, retire and unretire, and a lossless schema-versioned JSON import and export.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.GrantKit.Bank`
+- Key types: `AnswerBank`, `Answer`, `AnswerVersion`, `TagMatch`, `IAnswerBankStore`, `InMemoryAnswerBankStore`, `IGrantClock`, `FixedGrantClock`, `AnswerBankJson`, `GrantKitFormatException`
+- Key members: `AnswerBank.SchemaVersion` (1), `AnswerBank.Add`, `AnswerBank.AddVersion`, `AnswerBank.Get`, `AnswerBank.Latest`, `AnswerBank.Rollback`, `AnswerBank.Retire`, `AnswerBank.Unretire`, `AnswerBank.FindByTags`, `AnswerBank.RenameTag`, `AnswerBank.MergeTags`, `AnswerBank.ToJson`, `Answer.latestVersion`, `Answer.retired`, `Answer.Versions`, `AnswerVersion.version`, `AnswerVersion.createdDate`, `AnswerVersion.wordCount`, `AnswerVersion.UsedForNote`, `GrantKitFormatException.Path`, `GrantKitFormatException.Line`, `GrantKitFormatException.Column`
+- Notes: a version number starts at 1 and increases by one, and the caller never supplies it; `Add` creates version 1, `AddVersion` creates the highest number plus one and makes it latest, and `Rollback` moves the latest pointer to an earlier number without deleting a version, so a version added after a rollback takes the highest number plus one. A tag is trimmed and lower-cased with the invariant culture, so `Mission` and ` MISSION ` are one tag; `FindByTags` returns answers in id order with the ordinal rule and never a retired one, and `Retire` keeps the answer in `Get` and in the JSON while `Unretire` brings it back. A retired answer takes no new version (`InvalidOperationException`), an unknown id or version is a `KeyNotFoundException`, and a rollback that does not go back is an `ArgumentException`. The JSON is schema version 1 (`schemaVersion`, `answers[]` with `id`, `title`, `tags`, `latestVersion`, `retired`, `versions[]` of `version`, `text`, `authorLabel`, `createdAt`, `wordCount`, `usedForNote`); `AnswerBankJson.Import` needs an empty store, refuses an unknown property, another schema version and a `wordCount` that does not match its text with a `GrantKitFormatException` naming the JSON path and its line and column, and lets the parser's `JsonException` through for malformed text. Export, import, export gives byte-identical JSON: answers are written in id order, time comes only from `IGrantClock`, and nothing reads the machine clock or a random value.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md)
+
+```bash
+dotnet add package AnointedAutomation.GrantKit
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.GrantKit.Bank;
+
+AnswerBank bank = new AnswerBank(
+    new InMemoryAnswerBankStore(),
+    new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)));
+
+bank.Add("mission", "Mission statement", new List<string> { "mission", "board" }, "We help people in need.", "AF", null);
+bank.AddVersion("mission", "We help neighbours in need.", "AF", "Example Trust");
+
+IReadOnlyList<Answer> found = bank.FindByTags(new List<string> { "mission" }, TagMatch.All);
+Console.WriteLine(bank.Latest("mission").Text);   // We help neighbours in need.
+Console.WriteLine(bank.ToJson());               // the whole bank, schema version 1
+```
+
 ### AnointedAutomation.A11yAudit 1.0.0
 
 WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. It crawls a site with guarded fetching, runs thirty-five native page rules on each page's HTML and one site rule, imports axe-core JSON for the rendered-only checks, gates CI on the result and writes a plain-language report.

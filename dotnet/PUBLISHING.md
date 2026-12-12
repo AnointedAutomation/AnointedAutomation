@@ -10,6 +10,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.A11yAudit](https://www.nuget.org/packages/AnointedAutomation.A11yAudit/)
 - [AnointedAutomation.A11yAudit.Cli](https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli/) (`anointed-a11y-audit` dotnet tool; publish after A11yAudit)
 - [AnointedAutomation.DonationReceipts](https://www.nuget.org/packages/AnointedAutomation.DonationReceipts/)
+- [AnointedAutomation.GrantKit](https://www.nuget.org/packages/AnointedAutomation.GrantKit/) (reusable grant answer bank with versions and topic tags)
 - [AnointedAutomation.Deliverability](https://www.nuget.org/packages/AnointedAutomation.Deliverability/)
 - [AnointedAutomation.Deliverability.Cli](https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli/) (`anointed-deliverability` dotnet tool; publish after Deliverability)
 - [AnointedAutomation.Search](https://www.nuget.org/packages/AnointedAutomation.Search/)
