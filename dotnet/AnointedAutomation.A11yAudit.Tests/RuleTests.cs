@@ -18,7 +18,7 @@ namespace AnointedAutomation.A11yAudit.Tests
             + "<body><a href=\"#main\">Skip to content</a><nav><a href=\"/about\" title=\"About\">About</a></nav>"
             + "<main id=\"main\"><h1>Welcome</h1><h2>Our work</h2><img src=\"logo.png\" alt=\"The church logo\">"
             + "<table><tr><th scope=\"col\">Year</th></tr><tr><td>2026</td></tr></table>"
-            + "<form><label for=\"email\">Email</label><input id=\"email\" name=\"email\" type=\"email\" autocomplete=\"email\"></form>"
+            + "<form><label for=\"guest\">Your name</label><input id=\"guest\" name=\"guestName\" autocomplete=\"name\"></form>"
             + "<a href=\"/help\">Help</a></main></body></html>";
 
         /// <summary>Proves the good page fails no rule and only asks a person to check the target size, so a rule that fails here is a false positive.</summary>
@@ -112,7 +112,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         [Fact]
         public void InputWithoutLabel_Fails()
         {
-            IReadOnlyList<A11yFinding> findings = Evaluate(Page("<main><form><input type=\"text\" name=\"firstName\"></form></main>"));
+            IReadOnlyList<A11yFinding> findings = Evaluate(Page("<main><form><input type=\"text\" name=\"query\"></form></main>"));
 
             Assert.Single(Findings(findings, "form-control-label"));
         }
@@ -122,7 +122,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void WrappingLabel_Passes()
         {
             IReadOnlyList<A11yFinding> findings = Evaluate(
-                Page("<main><form><label>First name <input type=\"text\"></label></form></main>"));
+                Page("<main><form><label>Search term <input type=\"text\"></label></form></main>"));
 
             Assert.Empty(Findings(findings, "form-control-label"));
         }
@@ -236,7 +236,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void PersonalFieldWithoutAutocomplete_NeedsReview()
         {
             IReadOnlyList<A11yFinding> findings = Evaluate(
-                Page("<main><form><label for=\"e\">Email</label><input id=\"e\" name=\"email\" type=\"email\"></form></main>"));
+                Page("<main><form><label for=\"n\">Your name</label><input id=\"n\" name=\"guestName\"></form></main>"));
 
             A11yFinding finding = Assert.Single(Findings(findings, "redundant-entry"));
             Assert.Equal(A11yStatus.NeedsReview, finding.status);
