@@ -545,9 +545,12 @@
         "AccountSnapshot",
         "AccountSnapshotBuilder",
         "CampaignData",
+        "CampaignStatus",
         "AdGroupData",
         "AdData",
         "KeywordData",
+        "SitelinkAsset",
+        "AssetStatus",
         "GeoTarget",
         "GeoSpecificity",
         "GeoSetting",
@@ -573,10 +576,12 @@
         "GeoTargetingRule",
         "AdGroupsPerCampaignRule",
         "AdsPerAdGroupRule",
-        "SitelinkRule",
+        "GeoMissingRule",
+        "GeoServiceAreaRule",
+        "SitelinksMinimumRule",
         "ConversionTrackingRule"
       ],
-      "notes": "The eight rules run in a fixed order: account-ctr (5 percent each month, a warning for one month and an error for two in a row), quality-score, single-word-keyword, geo-targeting (the presence setting and a city or region target), ad-groups-per-campaign (at least 2), ads-per-ad-group (at least 2 enabled), sitelinks (at least 2 assets) and conversion-tracking (tracking on, the Other category, at least 1 conversion a month). The documented single-word exceptions are charity, charities, donate, donation, ngo, ngos, nonprofit, nonprofits, volunteer and volunteering, plus ComplianceOptions.BrandTerms and ComplianceOptions.ApprovedMedicalTerms. Every AdGrantsFinding carries SourceUrl and verifiedOn (2026-12-09 for this release); the quality score rule and the ads per ad group rule are FindingConfidence.Unconfirmed, are warnings, and are tuned or switched off through ComplianceOptions (qualityScoreThreshold 2, requireTwoAdsPerAdGroup, exemptResponsiveSearchAdGroups). AccountSnapshotBuilder reads seven CSV exports (campaigns, ad-groups, ads, keywords, locations, sitelinks and performance), one record per line with columns found by name, and refuses a missing column, a blank value, an unknown value, a duplicate id or month, an unknown campaign or ad group and a campaign with no location row with an AdGrantsFormatException naming the export and the 1-based line. ComplianceReportWriter.ToText and ToJson write LF line endings with one trailing newline and mark an unconfirmed rule as [unconfirmed wording]. Policy pages: https://support.google.com/nonprofits/answer/9314402, https://support.google.com/nonprofits/answer/117827 and https://support.google.com/nonprofits/answer/7587473, all verified on 2026-12-09."
+      "notes": "The ten rules run in a fixed order: account-ctr (5 percent each month, a warning for one month and an error for two in a row), quality-score, single-word-keyword, geo-targeting (the presence setting), geo.missing (an enabled campaign needs a location that is targeted, not excluded, and no All countries and territories target), geo.broader-than-service-area (a warning per target outside ComplianceOptions.ServiceAreaLocations; with no service area the rule gives one Info skip and judges nothing), ad-groups-per-campaign (at least 2), ads-per-ad-group (at least 2 enabled), sitelinks.minimum (at least 2 unique enabled assets, by trimmed lowercase text and trimmed final URL, for the account or with ComplianceOptions.SitelinksPerCampaign for each enabled campaign) and conversion-tracking (tracking on, the Other category, at least 1 conversion a month). The documented single-word exceptions are charity, charities, donate, donation, ngo, ngos, nonprofit, nonprofits, volunteer and volunteering, plus ComplianceOptions.BrandTerms and ComplianceOptions.ApprovedMedicalTerms. Every AdGrantsFinding carries SourceUrl and verifiedOn (2026-12-09 for this release); the quality score rule and the ads per ad group rule are FindingConfidence.Unconfirmed, are warnings, and are tuned or switched off through ComplianceOptions (qualityScoreThreshold 2, SitelinksPerCampaign, ServiceAreaLocations, requireTwoAdsPerAdGroup, exemptResponsiveSearchAdGroups). The campaigns export carries a required Status column (enabled, paused or removed), the locations export a required Excluded column (true or false), and the sitelinks export Asset, Final URL, Status and an optional Campaign where a blank campaign means an account level asset. AccountSnapshotBuilder reads seven CSV exports (campaigns, ad-groups, ads, keywords, locations, sitelinks and performance), one record per line with columns found by name, and refuses a missing column, a blank value, an unknown value, a duplicate id or month, an unknown campaign or ad group and a campaign with no location row with an AdGrantsFormatException naming the export and the 1-based line. ComplianceReportWriter.ToText and ToJson write LF line endings with one trailing newline and mark an unconfirmed rule as [unconfirmed wording]. Policy pages: https://support.google.com/nonprofits/answer/9314402, https://support.google.com/nonprofits/answer/117827 and https://support.google.com/nonprofits/answer/7587473, all verified on 2026-12-09."
     },
     {
       "id": "AnointedAutomation.AdGrantsCompliance.Cli",

@@ -72,6 +72,38 @@ namespace AnointedAutomation.AdGrantsCompliance
         Removed = 3
     }
 
+    /// <summary>The served state of a campaign, so a rule reads only the campaigns that can serve.</summary>
+    public enum CampaignStatus
+    {
+        /// <summary>Not determined: the export did not say. A campaign is never built with it.</summary>
+        Unknown = 0,
+
+        /// <summary>The campaign can serve.</summary>
+        Enabled = 1,
+
+        /// <summary>The campaign is paused.</summary>
+        Paused = 2,
+
+        /// <summary>The campaign is removed.</summary>
+        Removed = 3
+    }
+
+    /// <summary>The served state of a sitelink asset.</summary>
+    public enum AssetStatus
+    {
+        /// <summary>Not determined: the export did not say. An asset is never built with it.</summary>
+        Unknown = 0,
+
+        /// <summary>The asset can serve.</summary>
+        Enabled = 1,
+
+        /// <summary>The asset is paused.</summary>
+        Paused = 2,
+
+        /// <summary>The asset is removed.</summary>
+        Removed = 3
+    }
+
     /// <summary>The conversion action category the account records.</summary>
     public enum ConversionCategory
     {
@@ -91,8 +123,9 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>Creates a location target.</summary>
         /// <param name="Name">The target as the export names it, for example <c>Denver</c>. Not null or blank.</param>
         /// <param name="specificity">How specific the target is. <see cref="GeoSpecificity.Unknown"/> is rejected.</param>
+        /// <param name="excluded">True when the row excludes the location instead of targeting it.</param>
         /// <exception cref="ArgumentException">The name is null or blank, or the specificity is Unknown.</exception>
-        public GeoTarget(string Name, GeoSpecificity specificity)
+        public GeoTarget(string Name, GeoSpecificity specificity, bool excluded)
         {
             if (string.IsNullOrWhiteSpace(Name))
             {
@@ -105,6 +138,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             this.Name = Name;
             this.specificity = specificity;
+            this.excluded = excluded;
         }
 
         /// <summary>The target as the export names it.</summary>
@@ -112,6 +146,9 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>How specific the target is.</summary>
         public GeoSpecificity specificity { get; }
+
+        /// <summary>True when the row excludes the location instead of targeting it.</summary>
+        public bool excluded { get; }
     }
 
     /// <summary>One ad of an ad group.</summary>
@@ -269,14 +306,16 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="geoSetting">How the campaign targets locations. <see cref="GeoSetting.Unknown"/> is rejected.</param>
         /// <param name="GeoTargets">The location targets. Not null.</param>
         /// <param name="AdGroups">The ad groups. Not null.</param>
-        /// <exception cref="ArgumentException">A string is null or blank, or the setting is Unknown.</exception>
+        /// <param name="status">The served state. <see cref="CampaignStatus.Unknown"/> is rejected.</param>
+        /// <exception cref="ArgumentException">A string is null or blank, or the setting or the status is Unknown.</exception>
         /// <exception cref="ArgumentNullException">A list is null.</exception>
         public CampaignData(
             string Id,
             string Name,
             GeoSetting geoSetting,
             IReadOnlyList<GeoTarget> GeoTargets,
-            IReadOnlyList<AdGroupData> AdGroups)
+            IReadOnlyList<AdGroupData> AdGroups,
+            CampaignStatus status)
         {
             if (string.IsNullOrWhiteSpace(Id))
             {
@@ -289,6 +328,10 @@ namespace AnointedAutomation.AdGrantsCompliance
             if (geoSetting == GeoSetting.Unknown)
             {
                 throw new ArgumentException("A campaign needs a location setting.", nameof(geoSetting));
+            }
+            if (status == CampaignStatus.Unknown)
+            {
+                throw new ArgumentException("A campaign needs a status.", nameof(status));
             }
             if (GeoTargets == null)
             {
@@ -304,6 +347,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.geoSetting = geoSetting;
             this.GeoTargets = GeoTargets;
             this.AdGroups = AdGroups;
+            this.status = status;
         }
 
         /// <summary>The campaign id from the export.</summary>
@@ -320,6 +364,60 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The ad groups.</summary>
         public IReadOnlyList<AdGroupData> AdGroups { get; }
+
+        /// <summary>The served state.</summary>
+        public CampaignStatus status { get; }
+    }
+
+    /// <summary>
+    /// One sitelink asset, at account level or in one campaign. Two assets are the same when their text and their final
+    /// URL match after the text is trimmed and lowercased and the URL is trimmed.
+    /// </summary>
+    public sealed class SitelinkAsset
+    {
+        /// <summary>Creates a sitelink asset.</summary>
+        /// <param name="Text">The asset text, for example <c>Donate today</c>. Not null or blank.</param>
+        /// <param name="FinalUrl">The landing page, starting with <c>http://</c> or <c>https://</c>. Not null or blank.</param>
+        /// <param name="status">The served state. <see cref="AssetStatus.Unknown"/> is rejected.</param>
+        /// <param name="campaignName">The campaign the asset belongs to, or null for an account level asset.</param>
+        /// <exception cref="ArgumentException">A string is null or blank, the URL is not http, or the status is Unknown.</exception>
+        public SitelinkAsset(string Text, string FinalUrl, AssetStatus status, string? campaignName)
+        {
+            if (string.IsNullOrWhiteSpace(Text))
+            {
+                throw new ArgumentException("A sitelink asset needs text.", nameof(Text));
+            }
+            if (string.IsNullOrWhiteSpace(FinalUrl))
+            {
+                throw new ArgumentException("A sitelink asset needs a final URL.", nameof(FinalUrl));
+            }
+            if (!FinalUrl.StartsWith("https://", StringComparison.Ordinal)
+                && !FinalUrl.StartsWith("http://", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A sitelink final URL starts with http:// or https://.", nameof(FinalUrl));
+            }
+            if (status == AssetStatus.Unknown)
+            {
+                throw new ArgumentException("A sitelink asset needs a status.", nameof(status));
+            }
+
+            this.Text = Text;
+            this.FinalUrl = FinalUrl;
+            this.status = status;
+            this.campaignName = string.IsNullOrWhiteSpace(campaignName) ? null : campaignName;
+        }
+
+        /// <summary>The asset text.</summary>
+        public string Text { get; }
+
+        /// <summary>The landing page.</summary>
+        public string FinalUrl { get; }
+
+        /// <summary>The served state.</summary>
+        public AssetStatus status { get; }
+
+        /// <summary>The campaign the asset belongs to, or null for an account level asset.</summary>
+        public string? campaignName { get; }
     }
 
     /// <summary>One month of account performance.</summary>
@@ -413,21 +511,21 @@ namespace AnointedAutomation.AdGrantsCompliance
 
     /// <summary>
     /// The exported account at one point in time: its campaigns with ad groups, ads and keywords, the monthly account
-    /// performance, the sitelink asset count and the conversion tracking setup. The rules read only this.
+    /// performance, the sitelink assets and the conversion tracking setup. The rules read only this.
     /// </summary>
     public sealed class AccountSnapshot
     {
         /// <summary>Creates a snapshot.</summary>
         /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
         /// <param name="Months">The monthly performance, oldest first. Not null.</param>
-        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Sitelinks">The sitelink assets, account level and campaign level. Not null.</param>
         /// <param name="Conversion">The conversion tracking setup. Not null.</param>
-        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentException">The campaign list is empty.</exception>
         /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
         public AccountSnapshot(
             IReadOnlyList<CampaignData> Campaigns,
             IReadOnlyList<MonthlyPerformance> Months,
-            int sitelinkAssets,
+            IReadOnlyList<SitelinkAsset> Sitelinks,
             ConversionTracking Conversion)
         {
             if (Campaigns == null)
@@ -442,9 +540,9 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentNullException(nameof(Months));
             }
-            if (sitelinkAssets < 0)
+            if (Sitelinks == null)
             {
-                throw new ArgumentException("The sitelink count is not negative.", nameof(sitelinkAssets));
+                throw new ArgumentNullException(nameof(Sitelinks));
             }
             if (Conversion == null)
             {
@@ -453,7 +551,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             this.Campaigns = Campaigns;
             this.Months = Months;
-            this.sitelinkAssets = sitelinkAssets;
+            this.Sitelinks = Sitelinks;
             this.Conversion = Conversion;
         }
 
@@ -463,8 +561,8 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The monthly performance, oldest first.</summary>
         public IReadOnlyList<MonthlyPerformance> Months { get; }
 
-        /// <summary>The number of account and campaign sitelink assets.</summary>
-        public int sitelinkAssets { get; }
+        /// <summary>The sitelink assets, account level and campaign level.</summary>
+        public IReadOnlyList<SitelinkAsset> Sitelinks { get; }
 
         /// <summary>The conversion tracking setup.</summary>
         public ConversionTracking Conversion { get; }

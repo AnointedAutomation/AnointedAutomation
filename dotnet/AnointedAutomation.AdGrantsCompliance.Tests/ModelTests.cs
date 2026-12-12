@@ -91,7 +91,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 () => new AccountSnapshot(
                     new List<CampaignData>().AsReadOnly(),
                     new List<MonthlyPerformance>().AsReadOnly(),
-                    2,
+                    new List<SitelinkAsset>().AsReadOnly(),
                     new ConversionTracking(true, ConversionCategory.Other)));
         }
 

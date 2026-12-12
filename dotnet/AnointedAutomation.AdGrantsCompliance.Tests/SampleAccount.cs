@@ -13,7 +13,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// <returns>The target.</returns>
         internal static GeoTarget City(string name)
         {
-            return new GeoTarget(name, GeoSpecificity.City);
+            return new GeoTarget(name, GeoSpecificity.City, false);
         }
 
         /// <summary>A country target.</summary>
@@ -21,7 +21,22 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// <returns>The target.</returns>
         internal static GeoTarget Country(string name)
         {
-            return new GeoTarget(name, GeoSpecificity.Country);
+            return new GeoTarget(name, GeoSpecificity.Country, false);
+        }
+
+        /// <summary>A city the campaign excludes instead of targeting.</summary>
+        /// <param name="name">The city name.</param>
+        /// <returns>The excluded row.</returns>
+        internal static GeoTarget ExcludedCity(string name)
+        {
+            return new GeoTarget(name, GeoSpecificity.City, true);
+        }
+
+        /// <summary>The row Google Ads writes for a campaign that targets every country.</summary>
+        /// <returns>The all-countries target.</returns>
+        internal static GeoTarget AllCountries()
+        {
+            return new GeoTarget("All countries and territories", GeoSpecificity.Worldwide, false);
         }
 
         /// <summary>A keyword with a Quality Score.</summary>
@@ -49,7 +64,40 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return new AdGroupData(id, id, ads.AsReadOnly(), new List<KeywordData>(keywords).AsReadOnly());
         }
 
-        /// <summary>A compliant campaign with two ad groups and a city target.</summary>
+        /// <summary>An enabled account level sitelink asset.</summary>
+        /// <param name="text">The asset text.</param>
+        /// <param name="url">The landing page.</param>
+        /// <returns>The asset.</returns>
+        internal static SitelinkAsset Sitelink(string text, string url)
+        {
+            return new SitelinkAsset(text, url, AssetStatus.Enabled, null);
+        }
+
+        /// <summary>A sitelink asset with a state and a campaign.</summary>
+        /// <param name="text">The asset text.</param>
+        /// <param name="url">The landing page.</param>
+        /// <param name="status">The served state.</param>
+        /// <param name="campaignName">The campaign name, or null for an account level asset.</param>
+        /// <returns>The asset.</returns>
+        internal static SitelinkAsset Sitelink(string text, string url, AssetStatus status, string? campaignName)
+        {
+            return new SitelinkAsset(text, url, status, campaignName);
+        }
+
+        /// <summary>Two different account level sitelink assets, so a compliant snapshot holds the policy minimum.</summary>
+        /// <returns>The assets.</returns>
+        internal static IReadOnlyList<SitelinkAsset> TwoSitelinks()
+        {
+            List<SitelinkAsset> assets = new List<SitelinkAsset>
+            {
+                Sitelink("Donate", "https://example.org/donate"),
+                Sitelink("Volunteer", "https://example.org/volunteer"),
+            };
+
+            return assets.AsReadOnly();
+        }
+
+        /// <summary>A compliant enabled campaign with two ad groups and a city target.</summary>
         /// <param name="name">The campaign name.</param>
         /// <param name="setting">The location setting.</param>
         /// <param name="target">The location target.</param>
@@ -67,7 +115,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 name,
                 setting,
                 new List<GeoTarget> { target }.AsReadOnly(),
-                adGroups.AsReadOnly());
+                adGroups.AsReadOnly(),
+                CampaignStatus.Enabled);
         }
 
         /// <summary>One month of performance.</summary>
@@ -90,19 +139,37 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return Snapshot(new ConversionTracking(true, ConversionCategory.Other), campaigns);
         }
 
-        /// <summary>A campaign with the given setting, targets and ad groups.</summary>
+        /// <summary>An enabled campaign with the given setting, targets and ad groups.</summary>
         /// <param name="setting">The location setting.</param>
         /// <param name="targets">The location targets.</param>
         /// <param name="adGroups">The ad groups.</param>
         /// <returns>The campaign.</returns>
         internal static CampaignData CampaignOf(GeoSetting setting, IReadOnlyList<GeoTarget> targets, params AdGroupData[] adGroups)
         {
+            return CampaignOfStatus("Community Outreach", CampaignStatus.Enabled, setting, targets, adGroups);
+        }
+
+        /// <summary>A campaign with the given name, state, setting, targets and ad groups.</summary>
+        /// <param name="name">The campaign name.</param>
+        /// <param name="status">The served state.</param>
+        /// <param name="setting">The location setting.</param>
+        /// <param name="targets">The location targets.</param>
+        /// <param name="adGroups">The ad groups.</param>
+        /// <returns>The campaign.</returns>
+        internal static CampaignData CampaignOfStatus(
+            string name,
+            CampaignStatus status,
+            GeoSetting setting,
+            IReadOnlyList<GeoTarget> targets,
+            params AdGroupData[] adGroups)
+        {
             return new CampaignData(
-                "community",
-                "Community Outreach",
+                name,
+                name,
                 setting,
                 targets,
-                new List<AdGroupData>(adGroups).AsReadOnly());
+                new List<AdGroupData>(adGroups).AsReadOnly(),
+                status);
         }
 
         /// <summary>A snapshot with the given months and campaigns.</summary>
@@ -114,15 +181,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return new AccountSnapshot(
                 new List<CampaignData>(campaigns).AsReadOnly(),
                 months,
-                2,
+                TwoSitelinks(),
                 new ConversionTracking(true, ConversionCategory.Other));
         }
 
-        /// <summary>A snapshot with the given sitelink count and campaigns.</summary>
-        /// <param name="sitelinkAssets">The sitelink asset count.</param>
+        /// <summary>A snapshot with the given sitelink assets and campaigns.</summary>
+        /// <param name="sitelinks">The sitelink assets.</param>
         /// <param name="campaigns">The campaigns.</param>
         /// <returns>The snapshot.</returns>
-        internal static AccountSnapshot SnapshotWithSitelinks(int sitelinkAssets, params CampaignData[] campaigns)
+        internal static AccountSnapshot SnapshotWithSitelinks(IReadOnlyList<SitelinkAsset> sitelinks, params CampaignData[] campaigns)
         {
             List<MonthlyPerformance> months = new List<MonthlyPerformance>
             {
@@ -132,7 +199,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return new AccountSnapshot(
                 new List<CampaignData>(campaigns).AsReadOnly(),
                 months.AsReadOnly(),
-                sitelinkAssets,
+                sitelinks,
                 new ConversionTracking(true, ConversionCategory.Other));
         }
 
@@ -150,7 +217,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return new AccountSnapshot(
                 new List<CampaignData>(campaigns).AsReadOnly(),
                 months.AsReadOnly(),
-                2,
+                TwoSitelinks(),
                 conversion);
         }
     }

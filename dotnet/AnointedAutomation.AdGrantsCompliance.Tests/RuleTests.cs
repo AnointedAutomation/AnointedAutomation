@@ -190,35 +190,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
         }
 
-        /// <summary>A country target is too broad, so the rule warns.</summary>
-        [Fact]
-        public void GeoTargeting_CountryTarget_IsAWarning()
-        {
-            AccountSnapshot snapshot = SampleAccount.Snapshot(
-                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.Country("United States")));
-
-            IReadOnlyList<AdGrantsFinding> findings = new GeoTargetingRule().Evaluate(snapshot);
-
-            Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
-        }
-
-        /// <summary>A campaign with no target at all is an error.</summary>
-        [Fact]
-        public void GeoTargeting_NoTarget_IsAnError()
-        {
-            AccountSnapshot snapshot = SampleAccount.Snapshot(
-                SampleAccount.CampaignOf(
-                    GeoSetting.Presence,
-                    new List<GeoTarget>().AsReadOnly(),
-                    SampleAccount.AdGroup("mentoring", 2)));
-
-            IReadOnlyList<AdGrantsFinding> findings = new GeoTargetingRule().Evaluate(snapshot);
-
-            Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
-        }
-
         /// <summary>One ad group in a campaign is an error.</summary>
         [Fact]
         public void AdGroupsPerCampaign_OneAdGroup_IsAnError()
@@ -276,20 +247,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Empty(new AdsPerAdGroupRule(true, true).Evaluate(snapshot));
             Assert.Single(new AdsPerAdGroupRule(true, false).Evaluate(snapshot));
             Assert.Empty(new AdsPerAdGroupRule(false, true).Evaluate(snapshot));
-        }
-
-        /// <summary>One sitelink asset is an error, because the policy asks for two.</summary>
-        [Fact]
-        public void Sitelink_OneAsset_IsAnError()
-        {
-            AccountSnapshot snapshot = SampleAccount.SnapshotWithSitelinks(
-                1,
-                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
-
-            IReadOnlyList<AdGrantsFinding> findings = new SitelinkRule(2).Evaluate(snapshot);
-
-            Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
         }
 
         /// <summary>An account without conversion tracking is an error.</summary>
