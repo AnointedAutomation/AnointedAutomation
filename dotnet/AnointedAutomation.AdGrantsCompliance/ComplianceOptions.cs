@@ -11,13 +11,10 @@ namespace AnointedAutomation.AdGrantsCompliance
     /// </summary>
     public sealed class ComplianceOptions
     {
-        /// <summary>Creates the default options: 5 percent CTR, Quality Score 2, two sitelinks, two ads, and no extra terms.</summary>
+        /// <summary>Creates the default options: Quality Score 2, two sitelinks, two ads, and no extra terms.</summary>
         public ComplianceOptions()
         {
         }
-
-        /// <summary>The monthly account CTR floor in percent, from 0 to 100. The policy value is 5.</summary>
-        public decimal minimumCtrPercent { get; set; } = 5m;
 
         /// <summary>The highest Quality Score the quality score rule reports, from 1 to 10. The policy default is 2.</summary>
         public int qualityScoreThreshold { get; set; } = 2;
