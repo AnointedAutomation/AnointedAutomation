@@ -43,12 +43,14 @@ export function ruleGroups(site) {
     if (finding.status !== 1) {
       continue;
     }
-    counts.set(finding.ruleId, (counts.get(finding.ruleId) ?? 0) + 1);
+    const seen = counts.get(finding.ruleId);
+    counts.set(finding.ruleId, seen === undefined ? 1 : seen + 1);
   }
 
   return [...counts.entries()]
     .map(([ruleId, count]) => {
-      const rule = ruleRegistry.allRules().find((entry) => entry.id === ruleId) ?? null;
+      const found = ruleRegistry.allRules().find((entry) => entry.id === ruleId);
+      const rule = found === undefined ? null : found;
       return {
         ruleId,
         count,

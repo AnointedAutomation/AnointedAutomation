@@ -19,6 +19,25 @@ function key(ruleId, pageUrl, path) {
 }
 
 /**
+ * The key of a finding from a run. Every part is required: a finding without a page URL is refused instead of quietly
+ * taking the site URL, so the key a baseline writes and the key `contains` looks up are always the same.
+ * @param {import("./model.js").A11yFinding} finding The finding.
+ * @returns {string} The key.
+ * @throws {TypeError} The finding is null, or its rule id, page URL or path is missing.
+ */
+function keyOf(finding) {
+  if (finding === null || typeof finding !== "object") {
+    throw new TypeError("A baseline needs the findings.");
+  }
+  for (const name of ["ruleId", "pageUrl", "path"]) {
+    if (typeof finding[name] !== "string" || finding[name].trim() === "") {
+      throw new TypeError(`A baseline finding needs a ${name}.`);
+    }
+  }
+  return key(finding.ruleId, finding.pageUrl, finding.path);
+}
+
+/**
  * Reads a baseline file.
  * @param {string} json The file text.
  * @returns {{count: number, keys: Set<string>, contains: (finding: import("./model.js").A11yFinding) => boolean}} The baseline.
@@ -55,25 +74,26 @@ export function parseBaseline(json) {
   return {
     count: keys.size,
     keys,
-    contains: (finding) => keys.has(key(finding.ruleId, finding.pageUrl, finding.path)),
+    contains: (finding) => keys.has(keyOf(finding)),
   };
 }
 
 /**
- * Builds a baseline from a run's findings.
+ * Builds a baseline from a run's findings. Each finding carries its own page URL, so the key it is written with is the key
+ * `contains` looks up; a finding without one is refused.
  * @param {import("./model.js").A11yFinding[]} findings The accepted findings.
- * @param {string} siteUrl The site the findings belong to.
  * @returns {{count: number, keys: Set<string>, contains: (finding: import("./model.js").A11yFinding) => boolean, toJson: () => string}} The baseline.
+ * @throws {TypeError} The findings are not a list, or one has no rule id, page URL or path.
  */
-export function baselineFromFindings(findings, siteUrl) {
+export function baselineFromFindings(findings) {
   if (!Array.isArray(findings)) {
     throw new TypeError("A baseline needs the findings.");
   }
-  const keys = new Set(findings.map((finding) => key(finding.ruleId, finding.pageUrl ?? siteUrl, finding.path)));
+  const keys = new Set(findings.map((finding) => keyOf(finding)));
   return {
     count: keys.size,
     keys,
-    contains: (finding) => keys.has(key(finding.ruleId, finding.pageUrl, finding.path)),
+    contains: (finding) => keys.has(keyOf(finding)),
     toJson: () => baselineJson(keys),
   };
 }
@@ -98,5 +118,5 @@ function baselineJson(keys) {
  * @returns {object} The baseline, with its JSON text.
  */
 export function baselineFromSite(site) {
-  return baselineFromFindings(allFindings(site).filter((finding) => finding.status === A11yStatus.Failed), site.siteUrl);
+  return baselineFromFindings(allFindings(site).filter((finding) => finding.status === A11yStatus.Failed));
 }

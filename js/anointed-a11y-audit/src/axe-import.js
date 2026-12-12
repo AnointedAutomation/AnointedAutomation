@@ -233,6 +233,7 @@ function readResult(result, index, sourceName) {
   try {
     parsed = new URL(url);
   } catch (error) {
+    logWarning("axe.parseAxeResults", `The URL '${url}' in ${sourceName} result ${index} is not an absolute URL, so the import stops.`, error);
     throw new AxeImportError(`${sourceName}: result ${index} has the URL '${url}', which is not an absolute URL.`);
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

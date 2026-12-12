@@ -269,7 +269,7 @@ export function jsonReport(site: SiteResult): object;
 
 export const BASELINE_VERSION: number;
 export function parseBaseline(json: string): Baseline;
-export function baselineFromFindings(findings: A11yFinding[], siteUrl: string): Baseline;
+export function baselineFromFindings(findings: A11yFinding[]): Baseline;
 export function baselineFromSite(site: SiteResult): Baseline;
 export function evaluateGate(site: SiteResult, failUnder: number, baseline: Baseline | null): GateResult;
 

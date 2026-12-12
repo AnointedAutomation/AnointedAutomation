@@ -41,8 +41,8 @@ test("BaselineFromSite_CountsOnlyFailedFindings", () => {
 // Proves the baseline JSON is sorted and stable, so a commit diff shows only a real change.
 test("BaselineFromFindings_IsSortedAndStable", () => {
   const findings = [...eachImpactSite().pages[0].findings].reverse();
-  const first = baselineFromFindings(findings, "https://example.com/").toJson();
-  const second = baselineFromFindings(findings, "https://example.com/").toJson();
+  const first = baselineFromFindings(findings).toJson();
+  const second = baselineFromFindings(findings).toJson();
   const entries = JSON.parse(first).findings;
 
   assert.equal(first, second);
@@ -68,6 +68,16 @@ test("ParseBaseline_NotJson_Throws", () => {
 // Proves a baseline entry without a page URL is refused and names the missing field.
 test("ParseBaseline_MissingField_Throws", () => {
   assert.throws(() => parseBaseline('{"version":1,"findings":[{"ruleId":"img-alt","path":"html"}]}'), /pageUrl/);
+});
+
+// Proves a finding without its own page URL is refused instead of borrowing the site URL, so the written key and the
+// looked-up key can never differ.
+test("BaselineFromFindings_MissingPageUrl_Throws", () => {
+  const finding = eachImpactSite().pages[0].findings[0];
+  const { pageUrl, ...withoutPageUrl } = finding;
+
+  assert.equal(pageUrl, "https://example.com/");
+  assert.throws(() => baselineFromFindings([withoutPageUrl]), /pageUrl/);
 });
 
 // Proves a baseline of a clean site accepts nothing, so it cannot hide a later problem.
