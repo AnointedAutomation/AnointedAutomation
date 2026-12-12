@@ -505,6 +505,59 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A field whose type mentions the export, <c>private readonly DataExporter _exporter;</c>, is not a portability
+        /// handler, so an order CSV exporter field does not pass Article 20. Only a class named for the export counts.
+        /// </summary>
+        [Fact]
+        public void DsrPortability_UnrelatedDataExporterField_DoesNotPass()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "src/Services/OrderCsvExporter.cs",
+                "public class OrderCsvExporter\n{\n    private readonly DataExporter _exporter;\n\n    public string Build()\n    {\n        return _exporter.Write();\n    }\n}\n");
+
+            ControlResult portability = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DSR-PORTABILITY");
+
+            Assert.Equal(ControlStatus.Fail, portability.status);
+        }
+
+        /// <summary>
+        /// A write to <c>profile</c> in a controller for another resource, <c>DreamsController</c>, is not rectification of
+        /// the data subject's record, so the right still fails. On the API this route made the control pass while the user
+        /// endpoint sat elsewhere, which pointed the reader at the wrong file.
+        /// </summary>
+        [Fact]
+        public void DsrRectification_UnrelatedProfileWrite_DoesNotPass()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Controllers/DreamsController.cs", "public class DreamsController\n{\n    [HttpPut(\"profile\")]\n    public IActionResult Save()\n    {\n        return Ok();\n    }\n}\n");
+
+            ControlResult rectification = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DSR-RECTIFICATION");
+
+            Assert.Equal(ControlStatus.Fail, rectification.status);
+        }
+
+        /// <summary>
+        /// A write to <c>profile</c> under a class route that names the account, <c>[Route("api/account")]</c>, is
+        /// rectification of the data subject's record even when the class name does not say so.
+        /// </summary>
+        [Fact]
+        public void DsrRectification_AccountRouteScope_Passes()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "src/Controllers/SettingsController.cs",
+                "[Route(\"api/account\")]\npublic class SettingsController\n{\n    [HttpPut(\"profile\")]\n    public IActionResult Save()\n    {\n        return Ok();\n    }\n}\n");
+
+            ControlResult rectification = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-DSR-RECTIFICATION");
+
+            Assert.Equal(ControlStatus.Pass, rectification.status);
+            Assert.Contains(rectification.Evidence, item => string.Equals(item.FilePath, "src/Controllers/SettingsController.cs", StringComparison.Ordinal) && item.line == 4);
+        }
+
+        /// <summary>
         /// A checkout-wide failure points at production source, never at a test project, even when the test project sorts
         /// first and holds the first personal data field. On the API every data-subject finding pointed at a search test,
         /// which sent the reader to the wrong file.

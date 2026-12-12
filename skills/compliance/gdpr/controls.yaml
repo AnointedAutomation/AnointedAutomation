@@ -91,7 +91,7 @@ controls:
   - id: GDPR-DSR-RECTIFICATION
     title: A rectification endpoint or handler exists
     requirement: Article 16 right to rectification
-    check: Find a route, endpoint or handler whose name carries one of the rectification tokens (gdpr/rectify, rectification, correctmydata, updatepersonaldata), compared after hyphens, underscores and slashes are dropped, or an HTTP PUT or PATCH route on profile or me.
+    check: Find a route, endpoint or handler whose name carries one of the rectification tokens (gdpr/rectify, rectification, correctmydata, updatepersonaldata), compared after hyphens, underscores and slashes are dropped, or an HTTP PUT or PATCH route on profile or me in a class whose name or class route names the user or the account.
     remediation: Add an endpoint or handler that lets a data subject correct inaccurate personal data.
     human-evidence: false
 
@@ -105,7 +105,7 @@ controls:
   - id: GDPR-DSR-PORTABILITY
     title: A portability endpoint or handler exists
     requirement: Article 20 right to data portability
-    check: Find a route, endpoint or handler whose name carries one of the portability tokens (gdpr/export, portability, dataportability, exportmydata, exportdata, machinereadable), compared after hyphens, underscores and slashes are dropped, an export route that also names data, personal or user, or a GdprExport or DataExport service class.
+    check: Find a route, endpoint or handler whose name carries one of the portability tokens (gdpr/export, portability, dataportability, exportmydata, exportdata, machinereadable), compared after hyphens, underscores and slashes are dropped, an export route that also names data, personal or user, or a class declaration whose name is GdprExport or DataExport, with no PascalCase suffix or a PascalCase one such as Service.
     remediation: Add an endpoint or handler that exports a data subject's data in a structured, machine-readable format.
     human-evidence: false
 
