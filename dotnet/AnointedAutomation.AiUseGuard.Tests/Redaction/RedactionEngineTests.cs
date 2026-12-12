@@ -37,7 +37,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
             IDetector[] detectors = new IDetector[]
             {
                 new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)),
-                new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
+                TestGuards.PastoralVisit()
             };
             RedactionEngine engine = new RedactionEngine();
             RedactionPolicy policy = new RedactionPolicy(detectors, MaskingKind.Label);
@@ -172,14 +172,10 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         [Fact]
         public void Redact_BlockPack_ReturnsBlockedWithCategoryAndNoText()
         {
-            SensitiveCategoryPack pack = new SensitiveCategoryPack(
-                "confession-notes",
-                RedactionCategory.CounselingNote,
-                new string[] { "confession" },
-                1,
-                SensitiveContentAction.Block);
+            CategoryPack pack = CategoryPackLoader.FromJson(
+                "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\"], \"patterns\": [], \"minHits\": 1 }");
             RedactionPolicy policy = new RedactionPolicy(
-                new IDetector[] { new SensitiveCategoryDetector(pack) },
+                new IDetector[] { new CategoryDetector(pack) },
                 MaskingKind.Placeholder);
             RedactionEngine engine = new RedactionEngine();
 
@@ -190,7 +186,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
             Assert.Null(result.MaskedText);
             Assert.Empty(result.TokenMap);
             Detection match = Assert.Single(result.Detections);
-            Assert.Equal("confession-notes", match.DetectorId);
+            Assert.Equal("category.counseling", match.DetectorId);
         }
 
         /// <summary>Proves a category with its own style uses it while every other category keeps the default.</summary>

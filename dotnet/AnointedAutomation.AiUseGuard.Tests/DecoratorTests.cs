@@ -90,13 +90,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public async Task Complete_DoesNotCallTheInnerModelForABlockedPrompt()
         {
             RecordingLanguageModel inner = new RecordingLanguageModel("claude-test");
-            SensitiveCategoryPack pack = new SensitiveCategoryPack(
-                "confession-notes",
-                RedactionCategory.CounselingNote,
-                new string[] { "confession" },
-                1,
-                SensitiveContentAction.Block);
-            IDetector[] detectors = new IDetector[] { new SensitiveCategoryDetector(pack) };
+            CategoryPack pack = CategoryPackLoader.FromJson(
+                "{ \"category\": \"counseling\", \"action\": \"block\", \"phrases\": [\"confession\"], \"patterns\": [], \"minHits\": 1 }");
+            IDetector[] detectors = new IDetector[] { new CategoryDetector(pack) };
             RedactingLanguageModel model = new RedactingLanguageModel(
                 inner,
                 new PromptRedactor(TestGuards.Options(detectors, MaskingKind.Placeholder)));
