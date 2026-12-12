@@ -86,14 +86,14 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Contains("no traits declared", result.Reason, StringComparison.Ordinal);
         }
 
-        /// <summary>Proves an action whose trait is Unknown needs judgment, not an allow.</summary>
+        /// <summary>Proves an action whose trait is Unknown needs judgment, not an allow, and the gate is credited as the source of the deferral.</summary>
         [Fact]
         public void Check_UnknownTrait_NeedsJudgment()
         {
             ConscienceResult result = ConscienceGate.Check(Action(ActionTrait.Unknown));
 
             Assert.Equal(ConscienceVerdict.NeedsJudgment, result.verdict);
-            Assert.Equal(ConscienceSource.Judgment, result.source);
+            Assert.Equal(ConscienceSource.Gate, result.source);
             Assert.Contains("Unknown", result.Reason, StringComparison.Ordinal);
         }
 

@@ -14,7 +14,11 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>Not determined: no layer reached the verdict.</summary>
         Unknown = 0,
 
-        /// <summary>The deterministic rules decided it, with no AI.</summary>
+        /// <summary>
+        /// The deterministic rules decided it, with no AI. The gate stamps this source on every result it
+        /// returns, including a <see cref="ConscienceVerdict.NeedsJudgment"/> deferral, so a deferral is
+        /// never mistaken for a verdict that judgment reached.
+        /// </summary>
         Gate = 1,
 
         /// <summary>Judgment decided it, either a person's or the language layer's.</summary>

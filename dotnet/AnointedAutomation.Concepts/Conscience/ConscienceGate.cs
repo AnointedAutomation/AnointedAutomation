@@ -274,7 +274,7 @@ namespace AnointedAutomation.Concepts.Conscience
             return new ConscienceResult(
                 action.Id,
                 ConscienceVerdict.NeedsJudgment,
-                ConscienceSource.Judgment,
+                ConscienceSource.Gate,
                 NoFacets,
                 NoFacets,
                 NoSins,
