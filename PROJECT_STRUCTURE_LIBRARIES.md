@@ -545,7 +545,12 @@ outcomes are statuses, never exceptions. `UdpTcpDnsResolver` is the default reso
 then TCP client (`System.Net.Sockets`) with an EDNS0 record, a TCP retry on the truncation bit, a 4096 byte UDP and
 65535 byte TCP cap, backwards-only compression pointers, a per-run cache by type and name and a `SemaphoreSlim`
 concurrency limit; `DnsResolverOptions(Nameservers, QueryTimeout, Retries, MaxConcurrency)` is explicit,
-`Recommended(nameservers)` is 5 s / 1 / 8 and `FromSystem()` reads the operating system's DNS addresses. Tests
+`Recommended(nameservers)` is 5 s / 1 / 8 and `FromSystem()` reads the operating system's DNS addresses.
+`DmarcChecker.CheckAsync(domain, organizationalDomain, resolver, ct)` reads `_dmarc.<domain>`, falls back to
+`_dmarc.<organizationalDomain>` for a subdomain (RFC 7489 section 6.6.3), validates the `v`, `p`, `sp`, `pct`, `adkim`,
+`aspf`, `rua` and `ruf` tags (section 6.3) and the external report destination authorization (section 7.1), and returns
+a `DmarcResult` with the effective `DmarcPolicy` (`None` undetermined, `Missing`, `NoneMonitor`, `Quarantine`, `Reject`)
+and the typed findings; the organizational domain is a required argument, so no Public Suffix List is bundled. Tests
 (`AnointedAutomation.Deliverability.Tests`, xunit) use `FakeDnsResolver` (`Set`, `QueryCount`, `NxDomain` for an unset
 name) and captured response fixtures under `Dns/Fixtures`; the only test that touches the network is skipped by
 default. No `PackageReference`; the checks land in #838-#847.
