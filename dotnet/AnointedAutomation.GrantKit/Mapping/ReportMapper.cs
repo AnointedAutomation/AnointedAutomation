@@ -5,20 +5,20 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text.Json;
 using AnointedAutomation.GrantKit.Bank;
-using AnointedAutomation.GrantKit.ProgramData;
 using AnointedAutomation.GrantKit.Templates;
-using AnointedAutomation.GrantKit.Text;
+using AnointedAutomation.GrantKit.Trimming;
 
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
-    /// Maps one organization's program data into one funder report template: it resolves each field's path, applies the
-    /// field's transform, fills a bank field from the newest answer that carries its tag, trims the text to the field's
-    /// limit and records what is missing, mistyped, over the limit or stale.
+    /// Maps one organization's program data into one funder report template: it resolves each field's source path,
+    /// applies the field's transform, fills a bank field from an answer that carries its tag, trims a bank answer to the
+    /// field's limit and records what is missing, mistyped, over the limit or stale.
     /// <para>
     /// A map is pure: it reads the program data and the bank, writes nothing, and takes time only from
-    /// <see cref="MappingOptions.Clock"/>. Every field of the template appears in the report, in form order, whether or
-    /// not its value was found, so the rest of the report still renders when one path is missing.
+    /// <see cref="MappingOptions.Clock"/>. Every field of the template appears in the report, in template order, whether
+    /// or not its value was found, so the rest of the report still renders when one field is missing. Program-data text
+    /// is never cut, because a number or a name must not lose characters; only a bank answer is trimmed.
     /// </para>
     /// </summary>
     public static class ReportMapper
@@ -26,11 +26,12 @@ namespace AnointedAutomation.GrantKit.Mapping
         /// <summary>Maps program data into a template.</summary>
         /// <param name="template">The report template to fill.</param>
         /// <param name="programData">The organization's program data; one JSON object.</param>
-        /// <param name="bank">The answer bank for the fields that carry a tag, or null when there is no bank.</param>
-        /// <param name="options">The clock and the stale-answer age.</param>
-        /// <returns>The filled fields, in form order, and the findings, in field order.</returns>
+        /// <param name="bank">The answer bank, or null when no field carries a bank tag.</param>
+        /// <param name="options">The clock, the stale-answer age and the word-counting rule.</param>
+        /// <returns>The filled fields, in template order, and the findings, in template order and then code order.</returns>
         /// <exception cref="ArgumentNullException">The template or the options is null.</exception>
-        /// <exception cref="ArgumentException">The program data is not a JSON object.</exception>
+        /// <exception cref="ArgumentException">The program data is not a JSON object, or the bank is null while a field
+        /// carries a bank tag.</exception>
         public static MappedReport Map(
             ReportTemplate template,
             JsonElement programData,
@@ -47,297 +48,392 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (programData.ValueKind != JsonValueKind.Object)
             {
-                throw new ArgumentException(
-                    "Program data is one JSON object.",
-                    nameof(programData));
+                throw new ArgumentException("Program data is one JSON object.", nameof(programData));
+            }
+            if (bank == null)
+            {
+                for (int i = 0; i < template.Fields.Count; i++)
+                {
+                    ReportField check = template.Fields[i];
+                    if (check.BankTag != null)
+                    {
+                        throw new ArgumentException(
+                            "The field '" + check.Id + "' takes its text from the bank tag '"
+                            + check.BankTag + "', so the map needs a bank.",
+                            nameof(bank));
+                    }
+                }
             }
             List<MappedField> fields = new List<MappedField>();
-            List<Finding> findings = new List<Finding>();
+            List<MappingFinding> findings = new List<MappingFinding>();
             for (int i = 0; i < template.Fields.Count; i++)
             {
                 ReportField field = template.Fields[i];
+                List<MappingFinding> fieldFindings = new List<MappingFinding>();
+                MappedField mapped;
                 if (field.BankTag != null)
                 {
-                    MapBankField(field, bank, options, fields, findings);
+                    mapped = MapBankField(field, RequireBank(bank), options, fieldFindings);
                 }
                 else
                 {
-                    MapPathField(field, programData, fields, findings);
+                    mapped = MapSourceField(field, programData, options, fieldFindings);
                 }
+                fields.Add(mapped);
+                AppendInCodeOrder(findings, fieldFindings);
             }
-            return new MappedReport(template.Id, fields, findings);
+            return new MappedReport(template.Id, options.Clock.utcNow, fields, findings);
         }
 
-        private static void MapPathField(
+        private static MappedField MapSourceField(
             ReportField field,
             JsonElement programData,
-            List<MappedField> fields,
-            List<Finding> findings)
+            MappingOptions options,
+            List<MappingFinding> fieldFindings)
         {
-            string? pathText = field.Path;
-            ProgramDataPath? path = field.ParsedPath;
-            if (pathText == null || path == null)
+            string? source = field.SourcePath;
+            DataPath? path = field.ParsedPath;
+            if (source == null || path == null)
             {
-                throw new InvalidOperationException("A path field carries its parsed path.");
+                throw new InvalidOperationException("A source field carries its parsed path.");
             }
-            JsonElement value;
-            PathStatus status = path.Resolve(programData, out value);
-            if (status != PathStatus.Found)
+            PathResult resolved = PathResolver.Resolve(path, programData);
+            if (!resolved.found)
             {
-                FindingCode code;
-                string message;
-                if (status == PathStatus.TypeMismatch)
-                {
-                    code = FindingCode.TypeMismatch;
-                    message = "The field '"
-                        + field.Id
-                        + "' at '"
-                        + pathText
-                        + "' meets a value that is not an object or an array on the way.";
-                }
-                else if (field.required)
-                {
-                    code = FindingCode.MissingRequired;
-                    message = "The required field '" + field.Id + "' has no value at '" + pathText + "'.";
-                }
-                else
-                {
-                    code = FindingCode.PathNotFound;
-                    message = "The field '" + field.Id + "' has no value at '" + pathText + "'.";
-                }
-                fields.Add(new MappedField(field.Id, field.Label, string.Empty, null));
-                findings.Add(new Finding(code, field.Id, pathText, message, null));
-                return;
+                fieldFindings.Add(new MappingFinding(
+                    RequiredOrOptionalCode(field),
+                    RequiredOrOptionalSeverity(field),
+                    "The " + RequiredText(field) + "field '" + field.Id + "' has no value at '" + source + "'.",
+                    field.Id,
+                    source));
+                return Empty(field, source, null, null);
             }
             string text;
-            if (field.Transform == null)
+            if (field.ParsedTransform != null)
             {
-                if (!TryReadText(value, out text))
+                TransformOutcome outcome = TransformRegistry.Apply(field.ParsedTransform, resolved.Values, programData);
+                if (outcome.status == TransformStatus.NoValue)
                 {
-                    fields.Add(new MappedField(field.Id, field.Label, string.Empty, null));
-                    findings.Add(new Finding(
-                        FindingCode.TypeMismatch,
+                    string message = "The field '" + field.Id + "' has no value from its transform.";
+                    if (outcome.Message != null)
+                    {
+                        message = message + " " + outcome.Message;
+                    }
+                    fieldFindings.Add(new MappingFinding(
+                        FindingCodes.MissingRequired,
+                        FindingSeverity.Error,
+                        message,
                         field.Id,
-                        pathText,
-                        "The field '" + field.Id + "' at '" + pathText + "' holds " + Describe(value) + ", not a text value.",
-                        null));
-                    return;
+                        source));
+                    return Empty(field, source, null, null);
                 }
+                if (outcome.status != TransformStatus.Value)
+                {
+                    string message = "The field '" + field.Id + "' cannot read its value at '" + source + "'.";
+                    if (outcome.Message != null)
+                    {
+                        message = message + " " + outcome.Message;
+                    }
+                    fieldFindings.Add(new MappingFinding(
+                        FindingCodes.TypeMismatch,
+                        FindingSeverity.Error,
+                        message,
+                        field.Id,
+                        source));
+                    return Empty(field, source, null, null);
+                }
+                string? written = outcome.Text;
+                if (written == null)
+                {
+                    fieldFindings.Add(new MappingFinding(
+                        FindingCodes.TypeMismatch,
+                        FindingSeverity.Error,
+                        "The field '" + field.Id + "' has a transform that wrote no text.",
+                        field.Id,
+                        source));
+                    return Empty(field, source, null, null);
+                }
+                text = written;
             }
             else
             {
-                TransformStatus applied = Transforms.Apply(field.Transform, value, field.TransformArgument, out text);
-                if (applied != TransformStatus.Ok)
+                string? joined = JoinValues(resolved.Values);
+                if (joined == null)
                 {
-                    fields.Add(new MappedField(field.Id, field.Label, string.Empty, null));
-                    findings.Add(new Finding(
-                        FindingCode.TypeMismatch,
+                    fieldFindings.Add(new MappingFinding(
+                        FindingCodes.TypeMismatch,
+                        FindingSeverity.Error,
+                        "The field '" + field.Id + "' at '" + source
+                        + "' holds an object or an array, not a text value.",
                         field.Id,
-                        pathText,
-                        "The transform '" + field.Transform + "' of the field '" + field.Id + "' at '" + pathText + "' cannot read this value.",
-                        null));
-                    return;
+                        source));
+                    return Empty(field, source, null, null);
+                }
+                text = joined;
+            }
+            Limit? limit = field.Limit;
+            int? count = null;
+            if (limit != null)
+            {
+                count = CountText(text, limit.unit, options.wordCounting);
+                if (count.Value > limit.count)
+                {
+                    fieldFindings.Add(new MappingFinding(
+                        FindingCodes.OverLimit,
+                        FindingSeverity.Warning,
+                        "The field '"
+                        + field.Id
+                        + "' holds "
+                        + count.Value.ToString(CultureInfo.InvariantCulture)
+                        + " "
+                        + UnitText(limit.unit)
+                        + " and the limit is "
+                        + limit.count.ToString(CultureInfo.InvariantCulture)
+                        + "; program data is never cut, so the funder needs a shorter value.",
+                        field.Id,
+                        source));
                 }
             }
-            string limited = ApplyLimit(field, pathText, text, findings);
-            fields.Add(new MappedField(field.Id, field.Label, limited, null));
+            return new MappedField(field.Id, field.SectionId, text, source, null, null, count, limit);
         }
 
-        private static void MapBankField(
+        private static MappedField MapBankField(
             ReportField field,
-            AnswerBank? bank,
+            AnswerBank bank,
             MappingOptions options,
-            List<MappedField> fields,
-            List<Finding> findings)
+            List<MappingFinding> fieldFindings)
         {
             string? tag = field.BankTag;
             if (tag == null)
             {
                 throw new InvalidOperationException("A bank field carries its tag.");
             }
-            string pathText = "tag:" + tag;
-            Answer? chosen = null;
-            if (bank != null)
-            {
-                chosen = Newest(bank, tag);
-            }
-            if (bank == null || chosen == null)
-            {
-                FindingCode code;
-                string message;
-                if (field.required)
-                {
-                    code = FindingCode.MissingRequired;
-                    message = "The required field '"
-                        + field.Id
-                        + "' needs an answer with the tag '"
-                        + tag
-                        + "', and no answer in the bank carries it.";
-                }
-                else
-                {
-                    code = FindingCode.PathNotFound;
-                    message = "The field '"
-                        + field.Id
-                        + "' needs an answer with the tag '"
-                        + tag
-                        + "', and no answer in the bank carries it.";
-                }
-                fields.Add(new MappedField(field.Id, field.Label, string.Empty, null));
-                findings.Add(new Finding(code, field.Id, pathText, message, null));
-                return;
-            }
-            AnswerVersion version = bank.Latest(chosen.Id);
-            TimeSpan? stale = options.staleAnswerAfter;
-            if (stale != null)
-            {
-                DateTimeOffset now = options.Clock.utcNow;
-                TimeSpan used = now - version.createdDate;
-                if (used > stale.Value)
-                {
-                    findings.Add(new Finding(
-                        FindingCode.StaleAnswer,
-                        field.Id,
-                        pathText,
-                        "The answer version "
-                        + version.version.ToString(CultureInfo.InvariantCulture)
-                        + " that fills the field '"
-                        + field.Id
-                        + "' was written on "
-                        + version.createdDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
-                        + ", which is older than "
-                        + stale.Value.TotalDays.ToString("0.###", CultureInfo.InvariantCulture)
-                        + " days.",
-                        null));
-                }
-            }
-            string limited = ApplyLimit(field, pathText, version.Text, findings);
-            fields.Add(new MappedField(field.Id, field.Label, limited, version.version));
-        }
-
-        private static string ApplyLimit(
-            ReportField field,
-            string pathText,
-            string text,
-            List<Finding> findings)
-        {
-            if (field.limit == 0)
-            {
-                return text;
-            }
-            TrimResult result = TextTrimmer.Trim(text, field.limit, field.limitUnit);
-            if (!result.trimmed)
-            {
-                return result.Text;
-            }
-            string removed = string.Empty;
-            if (result.RemovedText != null)
-            {
-                removed = result.RemovedText;
-            }
-            string counted;
-            string unit;
-            if (field.limitUnit == LimitUnit.Words)
-            {
-                counted = TextTrimmer.CountWords(text).ToString(CultureInfo.InvariantCulture);
-                unit = "words";
-            }
-            else
-            {
-                counted = text.Length.ToString(CultureInfo.InvariantCulture);
-                unit = "characters";
-            }
-            findings.Add(new Finding(
-                FindingCode.OverLimit,
-                field.Id,
-                pathText,
-                "The field '"
-                + field.Id
-                + "' holds "
-                + counted
-                + " "
-                + unit
-                + " and the limit is "
-                + field.limit.ToString(CultureInfo.InvariantCulture)
-                + ", so the rest was removed.",
-                removed));
-            return result.Text;
-        }
-
-        private static Answer? Newest(AnswerBank bank, string tag)
-        {
+            string path = "tag:" + tag;
             IReadOnlyList<Answer> matches = bank.FindByTags(new List<string> { tag }, TagMatch.Any);
             if (matches.Count == 0)
             {
-                return null;
+                fieldFindings.Add(new MappingFinding(
+                    RequiredOrOptionalCode(field),
+                    RequiredOrOptionalSeverity(field),
+                    "The " + RequiredText(field) + "field '" + field.Id + "' needs an answer with the tag '"
+                    + tag + "', and no answer in the bank carries it.",
+                    field.Id,
+                    path));
+                return Empty(field, path, null, null);
             }
             Answer chosen = matches[0];
-            AnswerVersion chosenVersion = chosen.Versions[chosen.latestVersion - 1];
-            for (int i = 1; i < matches.Count; i++)
+            if (matches.Count > 1)
             {
-                Answer candidate = matches[i];
-                AnswerVersion candidateVersion = candidate.Versions[candidate.latestVersion - 1];
-                if (candidateVersion.createdDate > chosenVersion.createdDate)
+                fieldFindings.Add(new MappingFinding(
+                    FindingCodes.AmbiguousBankTag,
+                    FindingSeverity.Info,
+                    "The tag '"
+                    + tag
+                    + "' is on "
+                    + matches.Count.ToString(CultureInfo.InvariantCulture)
+                    + " answers; the map used the answer with the lowest id, '"
+                    + chosen.Id
+                    + "'.",
+                    field.Id,
+                    path));
+            }
+            AnswerVersion version = bank.Latest(chosen.Id);
+            DateTimeOffset now = options.Clock.utcNow;
+            if (version.createdDate < now.Subtract(options.staleAfter))
+            {
+                fieldFindings.Add(new MappingFinding(
+                    FindingCodes.StaleAnswer,
+                    FindingSeverity.Warning,
+                    "The answer version "
+                    + version.version.ToString(CultureInfo.InvariantCulture)
+                    + " that fills the field '"
+                    + field.Id
+                    + "' was written on "
+                    + version.createdDate.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
+                    + ", older than "
+                    + options.staleAfter.TotalDays.ToString("0.###", CultureInfo.InvariantCulture)
+                    + " days.",
+                    field.Id,
+                    path));
+            }
+            string text = version.Text;
+            Limit? limit = field.Limit;
+            int? count = null;
+            if (limit != null)
+            {
+                TrimResult trimmed = AnswerTrimmer.Trim(text, new TrimOptions(limit, options.wordCounting));
+                text = trimmed.Text;
+                count = trimmed.finalCount;
+                if (!trimmed.fits)
                 {
-                    chosen = candidate;
-                    chosenVersion = candidateVersion;
+                    fieldFindings.Add(new MappingFinding(
+                        FindingCodes.OverLimit,
+                        FindingSeverity.Error,
+                        "The field '"
+                        + field.Id
+                        + "' cannot be cut to "
+                        + limit.count.ToString(CultureInfo.InvariantCulture)
+                        + " "
+                        + UnitText(limit.unit)
+                        + " without cutting its first sentence, so the answer is not filled.",
+                        field.Id,
+                        path,
+                        trimmed.RemovedSegments));
+                }
+                else if (trimmed.trimmed)
+                {
+                    fieldFindings.Add(new MappingFinding(
+                        FindingCodes.OverLimit,
+                        FindingSeverity.Warning,
+                        "The field '"
+                        + field.Id
+                        + "' holds "
+                        + trimmed.originalCount.ToString(CultureInfo.InvariantCulture)
+                        + " "
+                        + UnitText(limit.unit)
+                        + " and the limit is "
+                        + limit.count.ToString(CultureInfo.InvariantCulture)
+                        + ", so the rest was removed: "
+                        + RemovedText(trimmed.RemovedSegments),
+                        field.Id,
+                        path,
+                        trimmed.RemovedSegments));
                 }
             }
-            return chosen;
+            return new MappedField(
+                field.Id,
+                field.SectionId,
+                text,
+                path,
+                chosen.Id,
+                version.version,
+                count,
+                limit);
         }
 
-        private static bool TryReadText(JsonElement value, out string text)
+        private static AnswerBank RequireBank(AnswerBank? bank)
         {
-            text = string.Empty;
-            if (value.ValueKind == JsonValueKind.String)
+            if (bank == null)
             {
-                string? read = value.GetString();
-                if (read == null)
-                {
-                    return false;
-                }
-                text = read;
-                return true;
+                throw new InvalidOperationException(
+                    "A bank field is mapped only when the map has a bank; the up-front check refuses a null one.");
             }
-            if (value.ValueKind == JsonValueKind.Number)
-            {
-                decimal number;
-                if (value.TryGetDecimal(out number))
-                {
-                    text = number.ToString(CultureInfo.InvariantCulture);
-                    return true;
-                }
-                text = value.GetRawText();
-                return true;
-            }
-            if (value.ValueKind == JsonValueKind.True)
-            {
-                text = "true";
-                return true;
-            }
-            if (value.ValueKind == JsonValueKind.False)
-            {
-                text = "false";
-                return true;
-            }
-            return false;
+            return bank;
         }
 
-        private static string Describe(JsonElement value)
+        private static MappedField Empty(ReportField field, string sourcePath, string? answerId, int? answerVersion)
         {
-            if (value.ValueKind == JsonValueKind.Array)
+            return new MappedField(
+                field.Id,
+                field.SectionId,
+                null,
+                sourcePath,
+                answerId,
+                answerVersion,
+                null,
+                field.Limit);
+        }
+
+        private static string RequiredOrOptionalCode(ReportField field)
+        {
+            if (field.required)
             {
-                return "an array";
+                return FindingCodes.MissingRequired;
             }
-            if (value.ValueKind == JsonValueKind.Object)
+            return FindingCodes.PathNotFound;
+        }
+
+        private static FindingSeverity RequiredOrOptionalSeverity(ReportField field)
+        {
+            if (field.required)
             {
-                return "an object";
+                return FindingSeverity.Error;
             }
-            if (value.ValueKind == JsonValueKind.Null)
+            return FindingSeverity.Warning;
+        }
+
+        private static string RequiredText(ReportField field)
+        {
+            if (field.required)
             {
-                return "null";
+                return "required ";
             }
-            return "a value of another shape";
+            return string.Empty;
+        }
+
+        private static string? JoinValues(IReadOnlyList<JsonElement> values)
+        {
+            if (values.Count == 0)
+            {
+                return string.Empty;
+            }
+            if (values.Count == 1)
+            {
+                return PathResolver.StringForm(values[0]);
+            }
+            List<string> parts = new List<string>();
+            for (int i = 0; i < values.Count; i++)
+            {
+                string? part = PathResolver.StringForm(values[i]);
+                if (part == null)
+                {
+                    return null;
+                }
+                parts.Add(part);
+            }
+            return string.Join(", ", parts);
+        }
+
+        private static int CountText(string text, LimitUnit unit, WordCounting wordCounting)
+        {
+            if (unit == LimitUnit.Words)
+            {
+                return WordCounter.Count(text, wordCounting);
+            }
+            return new System.Globalization.StringInfo(text).LengthInTextElements;
+        }
+
+        private static string UnitText(LimitUnit unit)
+        {
+            if (unit == LimitUnit.Words)
+            {
+                return "words";
+            }
+            return "characters";
+        }
+
+        private static string RemovedText(IReadOnlyList<string> removedSegments)
+        {
+            if (removedSegments.Count == 0)
+            {
+                return "nothing was cut.";
+            }
+            List<string> quoted = new List<string>();
+            for (int i = 0; i < removedSegments.Count; i++)
+            {
+                quoted.Add("'" + removedSegments[i] + "'");
+            }
+            return string.Join(" ", quoted);
+        }
+
+        private static void AppendInCodeOrder(List<MappingFinding> findings, List<MappingFinding> fieldFindings)
+        {
+            List<MappingFinding> ordered = new List<MappingFinding>(fieldFindings);
+            for (int i = 1; i < ordered.Count; i++)
+            {
+                MappingFinding current = ordered[i];
+                int k = i - 1;
+                while (k >= 0 && string.CompareOrdinal(ordered[k].code, current.code) > 0)
+                {
+                    ordered[k + 1] = ordered[k];
+                    k--;
+                }
+                ordered[k + 1] = current;
+            }
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                findings.Add(ordered[i]);
+            }
         }
     }
 }

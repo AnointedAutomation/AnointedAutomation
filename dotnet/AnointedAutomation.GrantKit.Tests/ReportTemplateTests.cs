@@ -7,31 +7,42 @@ using Xunit;
 
 namespace AnointedAutomation.GrantKit.Tests
 {
-    /// <summary>Covers #875: a template and its fields refuse every broken shape when they are made, so a map never
-    /// meets an unknown transform or a path that cannot be parsed.</summary>
+    /// <summary>Covers #875: a template, its sections and its fields refuse every broken shape when they are made, so
+    /// a map never meets an unknown transform or a path that cannot be parsed.</summary>
     public class ReportTemplateTests
     {
-        /// <summary>Proves a path field keeps its id, label, path and limit.</summary>
+        /// <summary>Proves a source field keeps its section, id, label, path and limit.</summary>
         [Fact]
-        public void ReportField_PathField_KeepsValues()
+        public void ReportField_SourceField_KeepsValues()
         {
-            ReportField field = new ReportField("participants", "Participants served", "programs[0].participants", null, "sum", null, true, 20, LimitUnit.Words);
+            Limit limit = new Limit(20, LimitUnit.Words);
 
+            ReportField field = new ReportField(
+                "main",
+                "participants",
+                "Participants served",
+                "programs[0].participants",
+                null,
+                "sum",
+                true,
+                limit);
+
+            Assert.Equal("main", field.SectionId);
             Assert.Equal("participants", field.Id);
             Assert.Equal("Participants served", field.Label);
-            Assert.Equal("programs[0].participants", field.Path);
+            Assert.Equal("programs[0].participants", field.SourcePath);
             Assert.Null(field.BankTag);
             Assert.Equal("sum", field.Transform);
             Assert.True(field.required);
-            Assert.Equal(20, field.limit);
-            Assert.Equal(LimitUnit.Words, field.limitUnit);
+            Assert.Equal(20, field.Limit!.count);
+            Assert.Equal(LimitUnit.Words, field.Limit.unit);
         }
 
         /// <summary>Proves a tag is stored trimmed and lower-case, so a tag search matches however the template spells it.</summary>
         [Fact]
         public void ReportField_Tag_Normalized()
         {
-            ReportField field = new ReportField("mission", "Mission", null, " Mission ", null, null, true, 0, LimitUnit.None);
+            ReportField field = new ReportField("main", "mission", "Mission", null, " Mission ", null, true, null);
 
             Assert.Equal("mission", field.BankTag);
         }
@@ -41,34 +52,26 @@ namespace AnointedAutomation.GrantKit.Tests
         public void ReportField_UnknownTransform_Throws()
         {
             ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new ReportField("total", "Total", "programs", null, "total", null, false, 0, LimitUnit.None));
+                () => new ReportField("main", "total", "Total", "programs", null, "total", false, null));
 
             Assert.Contains("total", error.Message);
             Assert.Contains("sum", error.Message);
         }
 
-        /// <summary>Proves a transform argument that the transform cannot read is refused at load.</summary>
+        /// <summary>Proves a transform argument that no transform can read is refused at load.</summary>
         [Fact]
         public void ReportField_UnreadableArgument_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new ReportField("start", "Start", "startDate", null, "date-format", "hh:mm", false, 0, LimitUnit.None));
+                () => new ReportField("main", "start", "Start", "startDate", null, "round:x", false, null));
         }
 
-        /// <summary>Proves a transform argument with no transform is refused.</summary>
-        [Fact]
-        public void ReportField_ArgumentWithoutTransform_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new ReportField("total", "Total", "programs", null, null, "2", false, 0, LimitUnit.None));
-        }
-
-        /// <summary>Proves a field with both a path and a tag is refused, so a field has one source.</summary>
+        /// <summary>Proves a field with both a source and a tag is refused, so a field has one source.</summary>
         [Fact]
         public void ReportField_BothSources_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new ReportField("mission", "Mission", "organization.name", "mission", null, null, false, 0, LimitUnit.None));
+                () => new ReportField("main", "mission", "Mission", "organization.name", "mission", null, false, null));
         }
 
         /// <summary>Proves a field with no source is refused, because nothing could fill it.</summary>
@@ -76,7 +79,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void ReportField_NoSource_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new ReportField("mission", "Mission", null, null, null, null, false, 0, LimitUnit.None));
+                () => new ReportField("main", "mission", "Mission", null, null, null, false, null));
         }
 
         /// <summary>Proves a transform on a bank tag is refused, because a transform reads program data.</summary>
@@ -84,31 +87,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void ReportField_TransformOnTag_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new ReportField("mission", "Mission", null, "mission", "sum", null, false, 0, LimitUnit.None));
-        }
-
-        /// <summary>Proves a limit with no unit is refused, so a limit always says what it counts.</summary>
-        [Fact]
-        public void ReportField_LimitWithoutUnit_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new ReportField("mission", "Mission", null, "mission", null, null, false, 10, LimitUnit.None));
-        }
-
-        /// <summary>Proves a unit with no limit is refused, so a template does not hint at a trim it never does.</summary>
-        [Fact]
-        public void ReportField_UnitWithoutLimit_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new ReportField("mission", "Mission", null, "mission", null, null, false, 0, LimitUnit.Words));
-        }
-
-        /// <summary>Proves a negative limit is refused.</summary>
-        [Fact]
-        public void ReportField_NegativeLimit_Throws()
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(
-                () => new ReportField("mission", "Mission", null, "mission", null, null, false, -1, LimitUnit.Words));
+                () => new ReportField("main", "mission", "Mission", null, "mission", "sum", false, null));
         }
 
         /// <summary>Proves a path that does not follow the grammar is refused at load.</summary>
@@ -116,7 +95,7 @@ namespace AnointedAutomation.GrantKit.Tests
         public void ReportField_BrokenPath_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new ReportField("total", "Total", "programs[0", null, null, null, false, 0, LimitUnit.None));
+                () => new ReportField("main", "total", "Total", "programs[0", null, null, false, null));
         }
 
         /// <summary>Proves a blank id is refused.</summary>
@@ -124,60 +103,107 @@ namespace AnointedAutomation.GrantKit.Tests
         public void ReportField_BlankId_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new ReportField(" ", "Total", "programs", null, null, null, false, 0, LimitUnit.None));
+                () => new ReportField("main", " ", "Total", "programs", null, null, false, null));
         }
 
-        /// <summary>Proves a template keeps its fields in form order.</summary>
+        /// <summary>Proves a limit below one is refused, because a limit always allows something.</summary>
         [Fact]
-        public void ReportTemplate_KeepsFormOrder()
+        public void Limit_NonPositive_Throws()
         {
-            List<ReportField> fields = new List<ReportField>
+            Assert.Throws<ArgumentOutOfRangeException>(() => new Limit(0, LimitUnit.Words));
+        }
+
+        /// <summary>Proves a limit without a unit is refused.</summary>
+        [Fact]
+        public void Limit_NoneUnit_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new Limit(10, LimitUnit.None));
+        }
+
+        /// <summary>Proves a section refuses a field that belongs to another section.</summary>
+        [Fact]
+        public void ReportSection_FieldFromOtherSection_Throws()
+        {
+            ReportField field = new ReportField("other", "total", "Total", "programs", null, null, false, null);
+
+            Assert.Throws<ArgumentException>(
+                () => new ReportSection("main", "Main", new List<ReportField> { field }));
+        }
+
+        /// <summary>Proves a template keeps its sections and fields in form order.</summary>
+        [Fact]
+        public void ReportTemplate_KeepsTemplateOrder()
+        {
+            List<ReportSection> sections = new List<ReportSection>
             {
-                new ReportField("first", "First", "org.name", null, null, null, false, 0, LimitUnit.None),
-                new ReportField("second", "Second", "org.city", null, null, null, false, 0, LimitUnit.None)
+                new ReportSection("first-section", "First", Fields("first-section", "first")),
+                new ReportSection("second-section", "Second", Fields("second-section", "second"))
             };
-            ReportTemplate template = new ReportTemplate("example", "Example Trust", fields);
+            ReportTemplate template = new ReportTemplate("example", "Example Trust", sections);
 
             Assert.Equal("example", template.Id);
             Assert.Equal("Example Trust", template.Name);
+            Assert.Equal("first-section", template.Sections[0].Id);
             Assert.Equal("first", template.Fields[0].Id);
             Assert.Equal("second", template.Fields[1].Id);
         }
 
-        /// <summary>Proves two fields with one id are refused, so a mapped report has one place per field.</summary>
+        /// <summary>Proves two fields with one id are refused, even in different sections.</summary>
         [Fact]
         public void ReportTemplate_DuplicateFieldId_Throws()
         {
-            List<ReportField> fields = new List<ReportField>
+            List<ReportSection> sections = new List<ReportSection>
             {
-                new ReportField("total", "Total", "org.one", null, null, null, false, 0, LimitUnit.None),
-                new ReportField("total", "Total again", "org.two", null, null, null, false, 0, LimitUnit.None)
+                new ReportSection("one", "One", Fields("one", "total")),
+                new ReportSection("two", "Two", Fields("two", "total"))
             };
 
             ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new ReportTemplate("example", "Example Trust", fields));
+                () => new ReportTemplate("example", "Example Trust", sections));
 
             Assert.Contains("total", error.Message);
         }
 
-        /// <summary>Proves a template with no fields is refused.</summary>
+        /// <summary>Proves two sections with one id are refused.</summary>
         [Fact]
-        public void ReportTemplate_NoFields_Throws()
+        public void ReportTemplate_DuplicateSectionId_Throws()
+        {
+            List<ReportSection> sections = new List<ReportSection>
+            {
+                new ReportSection("main", "One", Fields("main", "one")),
+                new ReportSection("main", "Two", Fields("main", "two"))
+            };
+
+            Assert.Throws<ArgumentException>(
+                () => new ReportTemplate("example", "Example Trust", sections));
+        }
+
+        /// <summary>Proves a template with no sections is refused.</summary>
+        [Fact]
+        public void ReportTemplate_NoSections_Throws()
         {
             Assert.Throws<ArgumentException>(
-                () => new ReportTemplate("example", "Example Trust", new List<ReportField>()));
+                () => new ReportTemplate("example", "Example Trust", new List<ReportSection>()));
         }
 
         /// <summary>Proves a blank template id is refused.</summary>
         [Fact]
         public void ReportTemplate_BlankId_Throws()
         {
-            List<ReportField> fields = new List<ReportField>
+            List<ReportSection> sections = new List<ReportSection>
             {
-                new ReportField("total", "Total", "org.one", null, null, null, false, 0, LimitUnit.None)
+                new ReportSection("main", "Main", Fields("main", "total"))
             };
 
-            Assert.Throws<ArgumentException>(() => new ReportTemplate(" ", "Example Trust", fields));
+            Assert.Throws<ArgumentException>(
+                () => new ReportTemplate(" ", "Example Trust", sections));
+        }
+
+        private static List<ReportField> Fields(string sectionId, string id)
+        {
+            List<ReportField> fields = new List<ReportField>();
+            fields.Add(new ReportField(sectionId, id, "Label", "organization.name", null, null, false, null));
+            return fields;
         }
     }
 }

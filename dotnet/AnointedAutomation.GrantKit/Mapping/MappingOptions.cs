@@ -2,53 +2,52 @@
 
 using System;
 using AnointedAutomation.GrantKit.Bank;
+using AnointedAutomation.GrantKit.Trimming;
 
 namespace AnointedAutomation.GrantKit.Mapping
 {
     /// <summary>
-    /// What a map needs besides its template and its program data: the clock that tells how old a bank answer is, and
-    /// the age at which an answer counts as stale. The clock is injected, so the same inputs and the same clock always
-    /// give the same report.
+    /// What a map needs besides its template and its program data: the clock, the age at which a bank answer counts as
+    /// stale, and the rule that counts words. Every value is passed by the caller, so the same inputs and the same clock
+    /// always give the same report.
     /// </summary>
     public sealed class MappingOptions
     {
-        /// <summary>Creates options with no stale-answer age, so no answer is ever stale.</summary>
-        /// <param name="clock">The only source of time for the stale check.</param>
+        /// <summary>Creates mapping options.</summary>
+        /// <param name="clock">The only source of time for the stale check and the map date. Not null.</param>
+        /// <param name="staleAfter">The age at which an answer counts as stale. Above zero.</param>
+        /// <param name="wordCounting">The rule that counts the words of a limit. Not <see cref="WordCounting.None"/>.</param>
         /// <exception cref="ArgumentNullException">The clock is null.</exception>
-        public MappingOptions(IGrantClock clock)
+        /// <exception cref="ArgumentOutOfRangeException">The stale age is zero or below.</exception>
+        /// <exception cref="ArgumentException">The word-counting rule is <see cref="WordCounting.None"/>.</exception>
+        public MappingOptions(IGrantClock clock, TimeSpan staleAfter, WordCounting wordCounting)
         {
             if (clock == null)
             {
                 throw new ArgumentNullException(nameof(clock));
             }
-            Clock = clock;
-        }
-
-        /// <summary>Creates options that report an answer older than an age.</summary>
-        /// <param name="clock">The only source of time for the stale check.</param>
-        /// <param name="staleAnswerAfter">The age at which an answer counts as stale. Above zero.</param>
-        /// <exception cref="ArgumentNullException">The clock is null.</exception>
-        /// <exception cref="ArgumentOutOfRangeException">The age is zero or below.</exception>
-        public MappingOptions(IGrantClock clock, TimeSpan staleAnswerAfter)
-        {
-            if (clock == null)
-            {
-                throw new ArgumentNullException(nameof(clock));
-            }
-            if (staleAnswerAfter <= TimeSpan.Zero)
+            if (staleAfter <= TimeSpan.Zero)
             {
                 throw new ArgumentOutOfRangeException(
-                    nameof(staleAnswerAfter),
+                    nameof(staleAfter),
                     "A stale age is above zero.");
             }
+            if (wordCounting == WordCounting.None)
+            {
+                throw new ArgumentException("A map needs a word count rule: Whitespace or Unicode.", nameof(wordCounting));
+            }
             Clock = clock;
-            this.staleAnswerAfter = staleAnswerAfter;
+            this.staleAfter = staleAfter;
+            this.wordCounting = wordCounting;
         }
 
-        /// <summary>The only source of time for the stale check.</summary>
+        /// <summary>The only source of time for the stale check and the map date.</summary>
         public IGrantClock Clock { get; }
 
-        /// <summary>The age at which an answer counts as stale, or null when no answer is ever stale.</summary>
-        public TimeSpan? staleAnswerAfter { get; }
+        /// <summary>The age at which a bank answer counts as stale.</summary>
+        public TimeSpan staleAfter { get; }
+
+        /// <summary>The rule that counts the words of a limit.</summary>
+        public WordCounting wordCounting { get; }
     }
 }

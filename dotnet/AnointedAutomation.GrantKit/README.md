@@ -8,8 +8,9 @@ can search by tag, rename a tag, merge two tags, pin an earlier wording with a r
 losing its history. The whole bank imports and exports as schema-versioned JSON, byte for byte the same on every run.
 
 `ReportMapper.Map` puts that bank to work: it fills a funder report template from one set of program data, resolves each
-field's path, applies its named transform, fills a tagged field from the newest answer, trims the text to the field's
-limit and says exactly what is still missing, mistyped, over the limit or stale.
+field's data path to every value it reaches, applies its named transform, fills a tagged field from an answer in the bank,
+trims that answer to the field's limit and says exactly what is still missing, mistyped, over the limit or stale.
+Program-data text is never cut, because a number or a name must not lose characters.
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.GrantKit`.
 
@@ -23,18 +24,23 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | `TagMatch` | `None`, `All`, `Any` | How a tag search combines its tags; `None` is the undetermined value and a search rejects it. |
 | `IAnswerBankStore` | `All()`, `Find(id)`, `Save(answer)` | Where the answers are kept. |
 | `InMemoryAnswerBankStore` | `All()`, `Find(id)`, `Save(answer)` | A store for tests and one run; it answers in id order. |
-| `IGrantClock` / `FixedGrantClock` | `utcNow` | The only source of time for a version date. |
+| `IGrantClock` / `FixedGrantClock` | `utcNow` | The only source of time for a version date and a map date. |
 | `AnswerBankJson` | `Export(bank)`, `Import(json, store, clock)` | The whole bank as JSON, with a position for every format error. |
-| `GrantKitFormatException` | `Path`, `Line`, `Column` | A bank file that is valid JSON but breaks the bank format. |
-| `ReportTemplate` / `ReportField` | `Id`, `Name`, `Fields`; `Id`, `Label`, `Path`, `BankTag`, `Transform`, `TransformArgument`, `required`, `limit`, `limitUnit` | One funder form and its fields, in form order. |
-| `ProgramDataPath` | `Parse`, `Resolve`, `Text` | A path into the program data, parsed once. |
-| `Transforms` | `Names`, `IsKnown`, `IsArgumentValid`, `Apply` | The named transforms, and whether a name or an argument is valid. |
-| `TextTrimmer` / `TrimResult` | `Trim`, `CountWords`; `Text`, `RemovedText`, `trimmed` | Cuts text to a field limit and names what it removed. |
+| `GrantKitFormatException` | `Path`, `Line`, `Column` | A file that is valid JSON but breaks the kit's format. |
+| `ReportTemplate` / `ReportSection` / `ReportField` | `Id`, `Name`, `Sections`, `Fields`; `Id`, `Title`, `Fields`; `SectionId`, `Id`, `Label`, `SourcePath`, `BankTag`, `Transform`, `required`, `Limit` | One funder form, its sections and its fields, in form order. |
+| `TemplateLoader` | `FromJson(json)` | Reads a template file, validating every path and transform with the file position. |
+| `Limit` / `LimitUnit` | `count`, `unit`; `None`, `Characters`, `Words` | The most a field takes; `None` is the undetermined unit. |
+| `DataPath` / `DataPathSegment` | `Parse`, `Root`, `Segments`, `ToString`; `Name`, `selector`, `index`, `FilterName`, `FilterValue` | A path into the program data, parsed once. |
+| `SelectorKind` | `None`, `NoSelector`, `Index`, `All`, `Filter` | What a segment takes from the value its name reached. |
+| `PathResolver` / `PathResult` | `Resolve(path, programData)`; `found`, `Values`, `FailedAt` | Every matching value, flattened in document order. |
+| `TransformRegistry` / `TransformSpec` / `TransformOutcome` | `Names`, `IsKnown`, `Parse`, `Apply`; `Name`, `Argument`, `ArgumentPath`; `status`, `Text`, `Message` | The named transforms and what one did. |
+| `TransformStatus` | `None`, `Value`, `NoValue`, `TypeMismatch` | The result of a transform. |
+| `AnswerTrimmer` / `TrimOptions` / `TrimResult` | `Trim(text, options)`; `Limit`, `wordCounting`; `Text`, `fits`, `trimmed`, `originalCount`, `finalCount`, `RemovedSegments`, `Finding` | Cuts an answer at sentence and clause boundaries and names what it removed. |
+| `WordCounter` / `WordCounting` | `Count(text, wordCounting)`; `None`, `Whitespace`, `Unicode` | The one word-count rule the kit uses. |
 | `ReportMapper` | `Map(template, programData, bank, options)` | Fills a template and returns the findings. |
-| `MappedReport` / `MappedField` | `TemplateId`, `Fields`, `Findings`, `IsComplete`, `ToJson`; `Id`, `Label`, `Text`, `answerVersion` | The filled report and one field of it. |
-| `Finding` / `FindingCode` | `code`, `FieldId`, `Path`, `Message`, `RemovedText`, `WireName`; `MissingRequired`, `PathNotFound`, `TypeMismatch`, `OverLimit`, `StaleAnswer` | One thing a map found. |
-| `MappingOptions` | `Clock`, `staleAnswerAfter` | The clock for the stale check and the age that makes an answer stale. |
-| `LimitUnit` | `None`, `Characters`, `Words` | What a field limit counts; `None` is the undetermined value. |
+| `MappingOptions` | `Clock`, `staleAfter`, `wordCounting` | The clock, the age that makes an answer stale and the word-count rule. |
+| `MappedReport` / `MappedField` | `TemplateId`, `mappedAt`, `Fields`, `Findings`, `IsComplete`, `ToJson`; `FieldId`, `SectionId`, `Text`, `SourcePath`, `AnswerId`, `answerVersion`, `count`, `Limit` | The filled report and one field of it. |
+| `MappingFinding` / `FindingCodes` / `FindingSeverity` | `code`, `severity`, `FieldId`, `Path`, `Message`, `RemovedSegments`, `WireName`; the code constants; `Info`, `Warning`, `Error` | One thing a map or a trim found. |
 
 ## Versions
 
@@ -87,66 +93,95 @@ version until `Unretire`.
 
 ## Report templates
 
-A `ReportTemplate` is a funder form: an id, a name and its `ReportField`s in form order. A field takes its text from
-exactly one source, a program-data `Path` or an answer-bank `BankTag`, and a field that carries a limit names its unit.
-A field refuses an unknown transform, a transform argument the transform cannot read, a broken path, a limit without a
-unit and a unit without a limit when it is made, so a bad template fails at load and never in the middle of a report.
+A `ReportTemplate` is a funder form: an id, a name and its `ReportSection`s in form order, each with its
+`ReportField`s. A field takes its text from exactly one source, a program-data `SourcePath` or an answer-bank
+`BankTag`. A field refuses an unknown transform, a transform argument the transform cannot read, a broken path and a
+second source when it is made, so a bad template fails at load and never in the middle of a report.
+
+`TemplateLoader.FromJson` reads the same model from a file:
+
+```json
+{
+  "id": "mapper-template",
+  "name": "Example Foundation annual report",
+  "sections": [
+    {
+      "id": "summary",
+      "title": "Summary",
+      "fields": [
+        { "id": "total-participants", "label": "Total participants", "source": "programs[*].participants", "transform": "sum", "required": true },
+        { "id": "mission", "label": "Mission statement", "bankTag": "mission", "required": true, "limit": { "words": 50 } }
+      ]
+    }
+  ]
+}
+```
+
+The loader refuses an unknown property, a missing or blank name, an empty section and a limit that is not words or
+characters. A bad source path or transform is a `GrantKitFormatException` that names the field and the file position.
 
 ## Paths
 
-Program data is plain JSON supplied by the caller. A path is a dotted list of names, and a name may take one selector:
-an array index or an equality filter on the items of an array.
+Program data is plain JSON supplied by the caller. A path is a dotted list of segments, and a segment may take one
+selector: an array index, every item, or an equality filter.
 
 ```
-path     := step ('.' step)*
-step     := name selector?
-name     := (letter | digit | '_' | '-')+
-selector := '[' (digits | name '=' value) ']'
-value    := any character except '[' , ']' and '.'
+path     := segment ('.' segment)*
+segment  := name selector?
+name     := [A-Za-z_][A-Za-z0-9_-]*
+selector := '[' (digits | '*' | name '=' value) ']'
+value    := any characters except ']'
 ```
 
-So `programs[name=Youth].participants` is the `participants` of the first program whose `name` is exactly `Youth`, and
-`programs[0].budget.lines[1].amount` is the second budget line's amount of the first program. A filter compares with the
-ordinal rule. `Resolve` returns `Found` with the value, `Missing` when a name, an index or a filter match is absent, or
-`TypeMismatch` when the path meets a value of another shape.
+So `programs[name=Youth].participants` is the participants of every program named exactly `Youth`,
+`programs[*].budget` is the budget of every program in document order, and `programs[0].name` is the name of the first
+program. The first segment is a property of the document root. A filter compares with the ordinal rule against the
+element property's string form: its JSON string, or the raw text of a number or a boolean.
+
+`PathResolver.Resolve` returns every matching value, flattened in document order, with `found` false and `FailedAt`
+naming the canonical prefix where resolution stopped. A selector on a value of another shape reaches nothing; it is not
+an exception. A root of `profile` reaches nothing until #877 adds the organization profile.
 
 ## Transforms
 
-A transform is a pure named function from a value to text. Numbers are `decimal`, and every number is written with the
-invariant culture.
+A transform is a pure named function from the values a path reached to text. A template writes it as `name` or
+`name:argument`. Numbers are `decimal`, and every number is written with the invariant culture.
 
 | Transform | Reads | Argument | Example |
 |---|---|---|---|
-| `sum` | an array of numbers | none | `[30, 40, 50]` gives `120` |
-| `count` | an array | none | `[30, 40, 50]` gives `3` |
-| `average` | a non-empty array of numbers | decimals, 0 to 6, default 2 | `[1, 2, 2]` gives `1.67` |
-| `percent` | a number, read as a ratio | decimals, 0 to 6, default 1 | `0.425` gives `42.5%` |
-| `join` | an array of strings | separator, default `, ` | `["a", "b"]` gives `a, b` |
-| `date-format` | an ISO 8601 date | format, default `yyyy-MM-dd` | `2026-01-15T00:00:00Z` gives `15/01/2026` |
-| `round` | a number | decimals, 0 to 6, default 0 | `2.5` gives `3` |
-| `currency` | a number | a code, for example `USD` | `25000.5` gives `25,000.50 USD` |
+| `sum` | numbers | none | `[40, 25]` gives `65` |
+| `average` | numbers | none | `[12000.50, 8000.25]` gives `10000.375` |
+| `count` | any values; an array counts its items | none | `programs` gives `2` |
+| `percent` | numbers | the path of the denominator | `40` of `[40, 25]` gives `61.5` |
+| `join` | text, numbers and booleans | separator, default `, ` | `["a", "b"]` gives `a, b` |
+| `date-format` | one ISO date, `yyyy-MM-dd` | a date format | `2026-01-15` gives `15/01/2026` at `dd/MM/yyyy` |
+| `round` | one number | decimals, 0 to 6 | `12.345` at `2` gives `12.35` |
+| `currency` | one number | three-letter upper-case code | `12000.5` gives `12,000.50 USD` |
 
 A date format holds the tokens `yyyy`, `yy`, `MMM`, `MM`, `M`, `dd`, `d`, `HH`, `H`, `mm`, `m`, `ss`, `s` and the
-literal characters `-`, `/`, `.`, `:`, `,`, `T`, ` ` and `_`; any other format is refused at load. An input date is read
-with the exact patterns `O`, `yyyy-MM-dd'T'HH:mm:ssK`, `yyyy-MM-dd'T'HH:mm:ss.FFFFFFFK` and `yyyy-MM-dd`, so the same
-data always gives the same text.
+literal characters `-`, `/`, `.`, `:`, `,`, `T`, ` ` and `_`; any other format is refused at load. A transform that
+meets values of another shape returns `TypeMismatch` with a message, never an exception: the mapper turns it into a
+finding. With no transform, one value renders as its string form and several values join with `, `.
 
 ## Limits and findings
 
-`ReportMapper.Map(template, programData, bank, options)` returns a `MappedReport` with every field of the template in form
-order, filled or not, and a `Finding` for each problem, in field order:
+`ReportMapper.Map(template, programData, bank, options)` returns a `MappedReport` with every field of the template in
+template order, filled or not, and every finding in template order and then code order:
 
-| Code | When |
-|---|---|
-| `missing-required` | A required field has no value, from its path or from the bank. |
-| `path-not-found` | An optional field has no value. |
-| `type-mismatch` | The value is not the shape the field or its transform reads. |
-| `over-limit` | The text was longer than the field's limit; the finding's `RemovedText` holds the rest. |
-| `stale-answer` | The answer version used is older than `MappingOptions.staleAnswerAfter`. |
+| Code | Severity | When |
+|---|---|---|
+| `missing-required` | Error | A required field has no value, from its path, its transform or the bank. |
+| `path-not-found` | Warning | An optional field has no value. |
+| `type-mismatch` | Error | The value is not the shape the field or its transform reads. |
+| `over-limit` | Warning, or Error when the answer cannot be cut | The text is longer than the field's limit. |
+| `stale-answer` | Warning | The answer version used is older than `MappingOptions.staleAfter`. |
+| `ambiguous-bank-tag` | Info | Several answers carry the tag; the map used the lowest id. |
 
-A field that carries a bank tag takes the newest answer that carries the tag (in `createdDate` order, then id order),
-never a retired one, and the report records the version that filled it. The report JSON is byte-identical for the same
-inputs and clock.
+A field that carries a bank tag uses the answer with the lowest id among those that carry the tag, never a retired one,
+and records the answer id and version in the report. A bank answer over the limit is trimmed at a sentence boundary
+first and a clause boundary second, and the finding lists every removed segment; an answer whose first sentence alone
+is too long keeps its text and gets an Error finding. Program-data text is never cut. A null bank is refused up front
+when any field carries a tag. The report JSON is byte-identical for the same inputs and clock.
 
 ```csharp
 using System;
@@ -155,28 +190,26 @@ using System.Text.Json;
 using AnointedAutomation.GrantKit.Bank;
 using AnointedAutomation.GrantKit.Mapping;
 using AnointedAutomation.GrantKit.Templates;
+using AnointedAutomation.GrantKit.Trimming;
 
 AnswerBank bank = new AnswerBank(
     new InMemoryAnswerBankStore(),
     new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)));
 bank.Add("mission", "Mission statement", new List<string> { "mission" }, "We help people in need.", "AF", null);
 
-List<ReportField> fields = new List<ReportField>
-{
-    new ReportField("participants", "Participants served", "programs[name=Youth].monthlyParticipants", null, "sum", null, true, 0, LimitUnit.None),
-    new ReportField("mission", "Mission statement", null, "mission", null, null, true, 20, LimitUnit.Words)
-};
-ReportTemplate template = new ReportTemplate("example", "Example Trust", fields);
+ReportTemplate template = TemplateLoader.FromJson(templateJson);
 
-string programDataJson = "{\"programs\":[{\"name\":\"Youth\",\"monthlyParticipants\":[30,40,50]}]}";
 using JsonDocument data = JsonDocument.Parse(programDataJson);
 MappedReport report = ReportMapper.Map(
     template,
     data.RootElement,
     bank,
-    new MappingOptions(new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero))));
+    new MappingOptions(
+        new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)),
+        TimeSpan.FromDays(365),
+        WordCounting.Whitespace));
 
-Console.WriteLine(report.Fields[0].Text);   // 120
+Console.WriteLine(report.Fields[0].Text);   // 65
 Console.WriteLine(report.ToJson());          // the fields and the findings
 ```
 

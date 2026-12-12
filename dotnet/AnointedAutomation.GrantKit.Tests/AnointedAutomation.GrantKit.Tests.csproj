@@ -26,4 +26,8 @@
     <ProjectReference Include="..\AnointedAutomation.GrantKit\AnointedAutomation.GrantKit.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

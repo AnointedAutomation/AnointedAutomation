@@ -6,21 +6,23 @@ using System.Collections.Generic;
 namespace AnointedAutomation.GrantKit.Templates
 {
     /// <summary>
-    /// A funder report template: an id, a name and its fields in the order the funder form asks for them. The type is
-    /// immutable, and it refuses a duplicate field id at the moment it is made, so the mapper always has one place to
-    /// put each field's text.
+    /// A funder report template: an id, a name and its sections in the order the funder form asks for them. The type is
+    /// immutable, and it refuses a duplicate section or field id at the moment it is made, so the mapper always has one
+    /// place to put each field's text.
     /// </summary>
     public sealed class ReportTemplate
     {
+        private readonly List<ReportSection> _sections;
         private readonly List<ReportField> _fields;
 
         /// <summary>Creates a template.</summary>
         /// <param name="id">The template's id, for example <c>example-trust-2026</c>. Not blank.</param>
         /// <param name="name">The template's name, for example <c>Example Trust general fund</c>. Not blank.</param>
-        /// <param name="fields">The fields, in form order. At least one, and no id twice.</param>
-        /// <exception cref="ArgumentNullException">The id, the name or the field list is null.</exception>
-        /// <exception cref="ArgumentException">The id or the name is blank, the field list is empty or holds a null, or two fields share an id.</exception>
-        public ReportTemplate(string id, string name, IReadOnlyList<ReportField> fields)
+        /// <param name="sections">The sections, in form order. At least one, and no section or field id twice.</param>
+        /// <exception cref="ArgumentNullException">The id, the name or the section list is null.</exception>
+        /// <exception cref="ArgumentException">The id or the name is blank, the section list is empty or holds a null,
+        /// or two sections or fields share an id.</exception>
+        public ReportTemplate(string id, string name, IReadOnlyList<ReportSection> sections)
         {
             if (id == null)
             {
@@ -30,9 +32,9 @@ namespace AnointedAutomation.GrantKit.Templates
             {
                 throw new ArgumentNullException(nameof(name));
             }
-            if (fields == null)
+            if (sections == null)
             {
-                throw new ArgumentNullException(nameof(fields));
+                throw new ArgumentNullException(nameof(sections));
             }
             if (string.IsNullOrWhiteSpace(id))
             {
@@ -42,32 +44,45 @@ namespace AnointedAutomation.GrantKit.Templates
             {
                 throw new ArgumentException("A report template needs a name.", nameof(name));
             }
-            if (fields.Count == 0)
+            if (sections.Count == 0)
             {
-                throw new ArgumentException("A report template needs at least one field.", nameof(fields));
+                throw new ArgumentException("A report template needs at least one section.", nameof(sections));
             }
-            List<string> ids = new List<string>();
-            for (int i = 0; i < fields.Count; i++)
+            _sections = new List<ReportSection>(sections);
+            _fields = new List<ReportField>();
+            for (int i = 0; i < _sections.Count; i++)
             {
-                ReportField field = fields[i];
-                if (field == null)
+                ReportSection section = _sections[i];
+                if (section == null)
                 {
-                    throw new ArgumentException("A field list holds no null.", nameof(fields));
+                    throw new ArgumentException("A section list holds no null.", nameof(sections));
                 }
-                for (int k = 0; k < ids.Count; k++)
+                for (int k = 0; k < i; k++)
                 {
-                    if (string.Equals(ids[k], field.Id, StringComparison.Ordinal))
+                    if (string.Equals(_sections[k].Id, section.Id, StringComparison.Ordinal))
                     {
                         throw new ArgumentException(
-                            "The field id '" + field.Id + "' appears twice in the template.",
-                            nameof(fields));
+                            "The section id '" + section.Id + "' appears twice in the template.",
+                            nameof(sections));
                     }
                 }
-                ids.Add(field.Id);
+                for (int f = 0; f < section.Fields.Count; f++)
+                {
+                    ReportField field = section.Fields[f];
+                    for (int k = 0; k < _fields.Count; k++)
+                    {
+                        if (string.Equals(_fields[k].Id, field.Id, StringComparison.Ordinal))
+                        {
+                            throw new ArgumentException(
+                                "The field id '" + field.Id + "' appears twice in the template.",
+                                nameof(sections));
+                        }
+                    }
+                    _fields.Add(field);
+                }
             }
             Id = id;
             Name = name;
-            _fields = new List<ReportField>(fields);
         }
 
         /// <summary>The template's id.</summary>
@@ -76,7 +91,10 @@ namespace AnointedAutomation.GrantKit.Templates
         /// <summary>The template's name.</summary>
         public string Name { get; }
 
-        /// <summary>The fields, in form order.</summary>
+        /// <summary>The sections, in form order.</summary>
+        public IReadOnlyList<ReportSection> Sections { get { return _sections.AsReadOnly(); } }
+
+        /// <summary>Every field, in section order and then form order.</summary>
         public IReadOnlyList<ReportField> Fields { get { return _fields.AsReadOnly(); } }
     }
 }
