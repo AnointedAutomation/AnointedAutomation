@@ -37,7 +37,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 "We help rural families learn together after school and in the summer.",
                 Field(report, "mission").Text);
             Assert.Equal("After-school reading circle", Field(report, "first-program").Text);
-            Assert.Equal("812,345.67", Field(report, "revenue").Text);
+            Assert.Equal("812,345.67 USD", Field(report, "revenue").Text);
         }
 
         /// <summary>An employer identification number that is not nine digits is a warning finding naming the field.</summary>

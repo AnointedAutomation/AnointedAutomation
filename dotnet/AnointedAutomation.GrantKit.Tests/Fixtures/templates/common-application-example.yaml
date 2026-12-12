@@ -32,7 +32,7 @@ sections:
         type: number
         required: false
         source: profile.total_revenue
-        transform: currency
+        transform: currency:USD
   - id: narrative
     title: Narrative
     fields:

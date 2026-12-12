@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using AnointedAutomation.GrantKit.Mapping;
 
 namespace AnointedAutomation.GrantKit.Templates
 {
@@ -30,18 +31,9 @@ namespace AnointedAutomation.GrantKit.Templates
 
         private static readonly string[] LimitKeys = { "max", "unit" };
 
-        private readonly Func<string, bool> isKnownTransform;
-
         /// <summary>Creates a builder.</summary>
-        /// <param name="isKnownTransform">Tells whether a transform name is known. Not null.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="isKnownTransform"/> is null.</exception>
-        internal TemplateBuilder(Func<string, bool> isKnownTransform)
+        internal TemplateBuilder()
         {
-            if (isKnownTransform == null)
-            {
-                throw new ArgumentNullException(nameof(isKnownTransform));
-            }
-            this.isKnownTransform = isKnownTransform;
         }
 
         /// <summary>Validates a template tree and builds the model.</summary>
@@ -153,6 +145,15 @@ namespace AnointedAutomation.GrantKit.Templates
             if (sourceNode != null)
             {
                 sourcePath = Text(sourceNode, "Field '" + id + "' source");
+                DataPath? path;
+                string? pathError;
+                if (!DataPath.TryParse(sourcePath, out path, out pathError))
+                {
+                    throw Fail(
+                        sourceNode,
+                        "Field '" + id + "' source '" + sourcePath + "' is not a program data path: "
+                            + pathError);
+                }
             }
 
             string? bankTag = null;
@@ -184,9 +185,13 @@ namespace AnointedAutomation.GrantKit.Templates
                         transformNode,
                         "Field '" + id + "' has a transform with bankTag; a transform needs a source.");
                 }
-                if (!isKnownTransform(transform))
+                TransformSpec? spec;
+                string? transformError;
+                if (!TransformRegistry.TryParse(transform, out spec, out transformError))
                 {
-                    throw Fail(transformNode, "Field '" + id + "' has an unknown transform '" + transform + "'.");
+                    throw Fail(
+                        transformNode,
+                        "Field '" + id + "' has transform '" + transform + "': " + transformError);
                 }
             }
 
