@@ -11,6 +11,7 @@ import {
   parseCampaignRegistration,
   TenDlcPreflight,
 } from "../src/index.js";
+import { resetLogger, setLogger } from "../src/log.js";
 
 // Covers #843: the 10DLC campaign-registration preflight. Every test reads the rules table the package ships or an
 // in-memory one, and every draft comes from the complete charity fixture with one field changed, so no test touches
@@ -57,6 +58,20 @@ const UNKNOWN_RULE_TABLE = `{
   },
   "rules": [
     { "code": "campaign.not-a-rule", "severity": "error", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" }
+  ]
+}`;
+
+const BROKEN_PATTERN_TABLE = `{
+  "parameters": {
+    "minDescriptionLength": 40,
+    "minSamples": 2,
+    "maxSamples": 5,
+    "shortenerHosts": ["bit.ly"],
+    "marketingKeywords": ["sale"],
+    "optOutPattern": "[unclosed"
+  },
+  "rules": [
+    { "code": "campaign.terms-missing", "severity": "warning", "enabled": true, "source": "https://www.campaignregistry.com/", "lastVerified": "2026-12-10" }
   ]
 }`;
 
@@ -322,6 +337,66 @@ test("the same draft gives the same findings twice", () => {
     assert.equal(finding.severity, second.findings[index].severity);
   });
 });
+
+// Proves an optional text field the draft leaves out becomes null, the value a draft with an explicit null holds, so
+// absence is not guessed at from an empty string or another value.
+test("an absent optional text is null like an explicit null", () => {
+  const absent = baseDraft();
+  delete absent.ein;
+  delete absent.termsUrl;
+
+  const registration = new CampaignRegistration(absent);
+
+  assert.equal(registration.ein, null);
+  assert.equal(registration.termsUrl, null);
+  assert.equal(new CampaignRegistration(baseDraft()).ein, COMPLETE.ein);
+});
+
+// Proves an optional text of the wrong type is refused instead of coalesced to null, so a number never passes as a
+// missing value.
+test("an optional text of the wrong type is refused", () => {
+  assert.throws(
+    () => new CampaignRegistration({ ...baseDraft(), ein: 42 }),
+    /ein must be a string or null/,
+  );
+});
+
+// Proves a table whose pattern does not compile logs at error before it throws, so no failure is handled silently.
+test("a broken pattern is logged before it throws", () => {
+  const logged = [];
+  setLogger((level, id, message) => logged.push(`${level} ${id}: ${message}`));
+
+  try {
+    assert.throws(() => TenDlcPreflight.load(BROKEN_PATTERN_TABLE), /not a valid regular expression/);
+  } finally {
+    resetLogger();
+  }
+
+  assert.ok(logged.some((line) => line.includes("tendlc.load")), logged.join("\n"));
+});
+
+function baseDraft() {
+  return {
+    brandLegalName: COMPLETE.brandLegalName,
+    ein: COMPLETE.ein,
+    useCase: COMPLETE.useCase,
+    description: COMPLETE.description,
+    sampleMessages: [...COMPLETE.sampleMessages],
+    optInMethod: COMPLETE.optInMethod,
+    optInEvidence: COMPLETE.optInEvidence,
+    optOutKeywords: [...COMPLETE.optOutKeywords],
+    helpKeywords: [...COMPLETE.helpKeywords],
+    helpResponse: COMPLETE.helpResponse,
+    messageFrequency: COMPLETE.messageFrequency,
+    privacyPolicyUrl: COMPLETE.privacyPolicyUrl,
+    privacyPolicyText: COMPLETE.privacyPolicyText,
+    termsUrl: COMPLETE.termsUrl,
+    messagesContainLinks: COMPLETE.messagesContainLinks,
+    messagesContainPhoneNumbers: COMPLETE.messagesContainPhoneNumbers,
+    ageGatedContent: COMPLETE.ageGatedContent,
+    prohibitedContent: COMPLETE.prohibitedContent,
+  };
+}
 
 function defect(change) {
   return new CampaignRegistration({

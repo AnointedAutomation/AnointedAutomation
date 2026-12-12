@@ -20,6 +20,7 @@ import {
   SpfResult,
   UnsubscribeResult,
 } from "../src/index.js";
+import { resetLogger, setLogger } from "../src/log.js";
 
 // Covers #842: the Gmail and Yahoo bulk-sender readiness score, built from typed results and the requirement table the
 // package ships, with no network read. The cases are the .NET ReadinessScorerTests, and the table is the same JSON
@@ -148,6 +149,20 @@ test("an unknown check name in a table is rejected", () => {
   ]`;
 
   assert.throws(() => ReadinessScorer.load(table), /unknown check/);
+});
+
+// Proves a table that is not JSON logs at error before it throws, so no failure is handled silently.
+test("a table that is not JSON is logged before it throws", () => {
+  const logged = [];
+  setLogger((level, id, message) => logged.push(`${level} ${id}: ${message}`));
+
+  try {
+    assert.throws(() => ReadinessScorer.load("not json"), /not valid JSON/);
+  } finally {
+    resetLogger();
+  }
+
+  assert.ok(logged.some((line) => line.includes("readiness.load")), logged.join("\n"));
 });
 
 // Proves an undetermined sender volume fails fast when the profile is built.

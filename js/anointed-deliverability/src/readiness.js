@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
+import { logError } from "./log.js";
 import { MessageKind } from "./unsubscribe.js";
 
 /**
@@ -291,6 +292,7 @@ export class ReadinessScorer {
     try {
       root = JSON.parse(requirementsJson);
     } catch (error) {
+      logError("readiness.load", "The readiness table is not valid JSON, so no score can be made from it.", error);
       throw new Error(`The readiness table is not valid JSON: ${error.message}`);
     }
     if (!Array.isArray(root)) {

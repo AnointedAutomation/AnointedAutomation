@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
+import { logError, logWarning } from "./log.js";
 
 /**
  * The campaign use case a US A2P 10DLC registration declares, using The Campaign Registry's standard names. `None` is
@@ -105,11 +106,6 @@ export class CampaignRegistration {
         throw new TypeError(`The campaign registration needs ${field}.`);
       }
     }
-    for (const field of OPTIONAL_TEXT_FIELDS) {
-      if (draft[field] !== undefined && draft[field] !== null && typeof draft[field] !== "string") {
-        throw new TypeError(`The campaign registration ${field} must be a string or null.`);
-      }
-    }
     for (const field of REQUIRED_LISTS) {
       if (!Array.isArray(draft[field]) || draft[field].some((entry) => typeof entry !== "string")) {
         throw new TypeError(`The campaign registration needs ${field} as a list of strings.`);
@@ -128,25 +124,47 @@ export class CampaignRegistration {
     }
 
     this.brandLegalName = draft.brandLegalName;
-    this.ein = draft.ein ?? null;
+    this.ein = readOptionalText(draft, "ein");
     this.useCase = draft.useCase;
     this.description = draft.description;
     this.sampleMessages = Object.freeze([...draft.sampleMessages]);
     this.optInMethod = draft.optInMethod;
-    this.optInEvidence = draft.optInEvidence ?? null;
+    this.optInEvidence = readOptionalText(draft, "optInEvidence");
     this.optOutKeywords = Object.freeze([...draft.optOutKeywords]);
     this.helpKeywords = Object.freeze([...draft.helpKeywords]);
-    this.helpResponse = draft.helpResponse ?? null;
-    this.messageFrequency = draft.messageFrequency ?? null;
-    this.privacyPolicyUrl = draft.privacyPolicyUrl ?? null;
-    this.privacyPolicyText = draft.privacyPolicyText ?? null;
-    this.termsUrl = draft.termsUrl ?? null;
+    this.helpResponse = readOptionalText(draft, "helpResponse");
+    this.messageFrequency = readOptionalText(draft, "messageFrequency");
+    this.privacyPolicyUrl = readOptionalText(draft, "privacyPolicyUrl");
+    this.privacyPolicyText = readOptionalText(draft, "privacyPolicyText");
+    this.termsUrl = readOptionalText(draft, "termsUrl");
     this.messagesContainLinks = draft.messagesContainLinks;
     this.messagesContainPhoneNumbers = draft.messagesContainPhoneNumbers;
     this.ageGatedContent = draft.ageGatedContent;
     this.prohibitedContent = draft.prohibitedContent;
     Object.freeze(this);
   }
+}
+
+/**
+ * Reads one optional text field. Absence is not a value: a key the draft leaves out means "not supplied" and becomes
+ * null, the same as an explicit null, and any other value must be a string. Nothing is coalesced from an empty string,
+ * a zero or a false, so a wrong value is never hidden behind a default.
+ *
+ * @param {object} draft The draft object.
+ * @param {string} field The field name.
+ * @returns {string|null} The text, or null when the field is absent or null.
+ * @throws {TypeError} The field is present and is neither a string nor null.
+ */
+function readOptionalText(draft, field) {
+  if (!Object.hasOwn(draft, field)) {
+    return null;
+  }
+
+  const value = draft[field];
+  if (value !== null && typeof value !== "string") {
+    throw new TypeError(`The campaign registration ${field} must be a string or null.`);
+  }
+  return value;
 }
 
 /**
@@ -171,6 +189,7 @@ export function parseCampaignRegistration(json) {
   try {
     draft = JSON.parse(json);
   } catch (error) {
+    logError("tendlc.parseCampaignRegistration", "The campaign registration JSON is not valid.", error);
     throw new TypeError(`The campaign registration JSON is not valid: ${error.message}`);
   }
   if (draft === null || typeof draft !== "object" || Array.isArray(draft)) {
@@ -266,6 +285,7 @@ export class TenDlcPreflight {
     try {
       table = JSON.parse(rulesJson);
     } catch (error) {
+      logError("tendlc.load", "The 10DLC rules table is not valid JSON for this package.", error);
       throw new Error(`The 10DLC rules table is not valid JSON for this package: ${error.message}`);
     }
     if (table === null || typeof table !== "object" || Array.isArray(table)) {
@@ -445,6 +465,7 @@ function compile(pattern, name) {
   try {
     return new RegExp(pattern, MATCH_OPTIONS);
   } catch (error) {
+    logError("tendlc.load", `The 10DLC rules table has a ${name} that is not a valid regular expression.`, error);
     throw new Error(`The 10DLC rules table has a ${name} that is not a valid regular expression: ${error.message}`);
   }
 }
@@ -569,12 +590,18 @@ function urlsIn(text) {
     return urls;
   }
 
-  for (const match of text.match(SCHEME_URL) ?? []) {
-    addUrl(urls, match);
+  const schemeUrls = text.match(SCHEME_URL);
+  if (schemeUrls !== null) {
+    for (const match of schemeUrls) {
+      addUrl(urls, match);
+    }
   }
   const rest = text.replace(SCHEME_URL, " ");
-  for (const match of rest.match(BARE_HOST) ?? []) {
-    addUrl(urls, match);
+  const bareHosts = rest.match(BARE_HOST);
+  if (bareHosts !== null) {
+    for (const match of bareHosts) {
+      addUrl(urls, match);
+    }
   }
   return urls;
 }
@@ -652,6 +679,7 @@ function isHttp(url) {
   try {
     return new URL(url.trim()).protocol === "http:";
   } catch (error) {
+    logWarning("tendlc.isHttp", `The URL '${url}' is not an absolute URL, so it is not treated as plaintext HTTP.`, error);
     return false;
   }
 }
