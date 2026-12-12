@@ -152,9 +152,9 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 }
             }
 
-            RobotsText robots = options.respectRobots
+            RobotsRules robots = options.respectRobots
                 ? await ReadRobotsAsync(startUri, cancellationToken).ConfigureAwait(false)
-                : RobotsText.AllowAll;
+                : RobotsRules.AllowAll();
 
             List<GuardedFetchResult> pages = new List<GuardedFetchResult>();
             int skippedByCap = 0;
@@ -297,136 +297,16 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <param name="start">The start URL, whose origin holds robots.txt.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
         /// <returns>The site's rules.</returns>
-        private async Task<RobotsText> ReadRobotsAsync(Uri start, CancellationToken cancellationToken)
+        private async Task<RobotsRules> ReadRobotsAsync(Uri start, CancellationToken cancellationToken)
         {
             string robotsUrl = start.GetLeftPart(UriPartial.Authority) + "/robots.txt";
             GuardedFetchResult robots = await _fetcher.FetchAsync(robotsUrl, cancellationToken).ConfigureAwait(false);
             if (robots.Failure != null || robots.Body.Length == 0)
             {
-                return RobotsText.AllowAll;
+                return RobotsRules.AllowAll();
             }
 
-            return RobotsText.Parse(robots.Body);
-        }
-    }
-
-    /// <summary>
-    /// The part of robots.txt the crawler obeys: the <c>Disallow</c> and <c>Allow</c> rules of the <c>*</c> group and
-    /// of our own user agent group, with the longest match winning, so a site that lets a path back in is respected.
-    /// </summary>
-    internal sealed class RobotsText
-    {
-        /// <summary>The agent token the crawler names itself with.</summary>
-        internal const string AgentName = "anointed-a11y-audit";
-
-        /// <summary>The rules of a site that has no robots.txt, which allow everything.</summary>
-        internal static readonly RobotsText AllowAll = new RobotsText(new List<KeyValuePair<bool, string>>());
-
-        private readonly List<KeyValuePair<bool, string>> _rules;
-
-        private RobotsText(List<KeyValuePair<bool, string>> rules)
-        {
-            _rules = rules;
-        }
-
-        /// <summary>Parses robots.txt.</summary>
-        /// <param name="text">The file's text.</param>
-        /// <returns>The rules of the <c>*</c> and our own agent groups.</returns>
-        internal static RobotsText Parse(string text)
-        {
-            List<KeyValuePair<bool, string>> rules = new List<KeyValuePair<bool, string>>();
-            string[] lines = text.Replace("\r\n", "\n").Replace('\r', '\n').Split('\n');
-            bool applies = false;
-            bool inAgentBlock = false;
-            bool lastLineWasAgent = false;
-
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string line = lines[i];
-                int comment = line.IndexOf('#');
-                if (comment >= 0)
-                {
-                    line = line.Substring(0, comment);
-                }
-                line = line.Trim();
-                if (line.Length == 0)
-                {
-                    continue;
-                }
-
-                int colon = line.IndexOf(':');
-                if (colon <= 0)
-                {
-                    continue;
-                }
-
-                string key = line.Substring(0, colon).Trim().ToLowerInvariant();
-                string value = line.Substring(colon + 1).Trim();
-
-                if (string.Equals(key, "user-agent", StringComparison.Ordinal))
-                {
-                    // Consecutive user-agent lines name one group, so the group applies when any of them is ours.
-                    if (!lastLineWasAgent)
-                    {
-                        applies = false;
-                    }
-
-                    applies = applies
-                        || string.Equals(value, "*", StringComparison.Ordinal)
-                        || value.ToLowerInvariant().Contains(AgentName, StringComparison.Ordinal);
-                    inAgentBlock = true;
-                    lastLineWasAgent = true;
-                    continue;
-                }
-
-                lastLineWasAgent = false;
-
-                if (!inAgentBlock || !applies)
-                {
-                    continue;
-                }
-
-                if (string.Equals(key, "disallow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(false, value));
-                }
-                else if (string.Equals(key, "allow", StringComparison.Ordinal) && value.Length > 0)
-                {
-                    rules.Add(new KeyValuePair<bool, string>(true, value));
-                }
-            }
-
-            return new RobotsText(rules);
-        }
-
-        /// <summary>Tells whether the crawler may read a path.</summary>
-        /// <param name="pathAndQuery">The path and query of the URL, for example <c>/about?x=1</c>.</param>
-        /// <returns>True when no rule, or a longer Allow rule, covers the path.</returns>
-        internal bool IsAllowed(string pathAndQuery)
-        {
-            int bestLength = -1;
-            bool allowed = true;
-            for (int i = 0; i < _rules.Count; i++)
-            {
-                KeyValuePair<bool, string> rule = _rules[i];
-                if (rule.Value.Length == 0)
-                {
-                    continue;
-                }
-
-                if (!pathAndQuery.StartsWith(rule.Value, StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                if (rule.Value.Length > bestLength)
-                {
-                    bestLength = rule.Value.Length;
-                    allowed = rule.Key;
-                }
-            }
-
-            return allowed;
+            return RobotsRules.Parse(robots.Body, RobotsRules.DefaultAgentToken);
         }
     }
 }

@@ -24,6 +24,17 @@ export {
   crawlSite,
   createGuardedFetch,
   isBlockedAddress,
+  isHtmlPage,
   normalizeUrl,
   resolveLink,
 } from "./crawl.js";
+export {
+  CRAWLER_FINDING_IDS,
+  DEFAULT_SITE_PAGES,
+  MAX_CONCURRENCY,
+  MAX_DELAY_MS,
+  MAX_SITE_PAGES,
+  crawlPlanned,
+  crawlerFinding,
+} from "./crawler.js";
+export { DEFAULT_AGENT_TOKEN, allowAllRobots, disallowAllRobots, parseRobots } from "./robots.js";

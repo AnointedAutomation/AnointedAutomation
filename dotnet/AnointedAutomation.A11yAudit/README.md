@@ -54,8 +54,9 @@ say so, so a person looks at them instead of the gate failing on them.
 | `A11yRule` | A stable kebab-case id (`img-alt`), the WCAG 2.2 criteria (`1.1.1`), level A or AA, impact (`critical` to `minor`), help text and the W3C Understanding page |
 | `A11yFinding` | Rule id, status, impact, page URL, selector path, escaped HTML snippet of at most 200 characters, message, source line and column, and source (native, axe or both) |
 | `A11yPageResult` | The page URL, final URL, status, content type, bytes read, truncation flag, failure reason and findings |
-| `A11ySiteResult` | The site URL, page results, audited and failed counts, pages the cap and robots.txt kept out, failures per impact, needs-review count and site findings |
+| `A11ySiteResult` | The site URL, page results, audited and failed counts, pages the cap and robots.txt kept out, failures per impact, needs-review count, site findings, `TopRules`, `WorstPages` and `ToJson()` |
 | `A11ySiteAuditor` | `RunAsync` crawls, runs the rules, merges imported axe findings and returns one result |
+| `A11yCrawler` | `RunAsync` reads only the pages a sitemap or a list names, obeys robots.txt and runs the rules on each |
 | `RuleRegistry` | The one list of page and site rules, `Find(id)` and `AllRules()` |
 
 A normal audit outcome is a typed result, never an exception: a failed rule is a finding, a failed page is an
@@ -64,13 +65,71 @@ source line, then column, then rule id ordinal, so the same bytes always give th
 
 ## Crawler
 
-`SiteCrawler` reads the start page, the pages the caller names, the same-host pages of `/sitemap.xml` and every
-same-host link in document order, breadth first.
+`A11yCrawler.RunAsync(options, cancellationToken)` collects only the pages the site owner asked for, from a sitemap or an
+explicit list, reads each one through `GuardedFetcher`, runs the page rules on every HTML page, runs the site rules over
+the pages and returns one `A11ySiteResult` in plan order. It never follows a link in a page body, so two runs over one
+site read the same pages in the same order and give byte-identical JSON (`A11ySiteResult.ToJson()`).
+
+```csharp
+using AnointedAutomation.A11yAudit;
+using AnointedAutomation.A11yAudit.Crawl;
+
+A11yCrawlOptions options = new A11yCrawlOptions();
+options.SiteUrl = "https://example.com/";
+options.sourceKind = A11ySourceKind.Sitemap;
+options.SitemapUrl = "https://example.com/sitemap.xml";
+options.maxPages = 25;
+
+A11ySiteResult site = await A11yCrawler.RunAsync(options, CancellationToken.None);
+```
+
+| Option | Default | Range | What it does |
+|---|---|---|---|
+| `SiteUrl` | — | absolute http or https | The site the crawl stays on |
+| `sourceKind` | — | `Sitemap` or `UrlList` | Where the page URLs come from; `None` is refused |
+| `SitemapUrl` | — | absolute http or https, same host | The sitemap `Sitemap` mode reads |
+| `Urls` | — | one or more absolute URLs | The pages `UrlList` mode reads, in order |
+| `maxPages` | 25 | 1 to 500 | How many pages are read at most |
+| `concurrency` | 4 | 1 to 16 | How many page requests are in flight at once |
+| `respectRobots` | true | — | Keep out the paths robots.txt disallows |
+| `delayBetweenRequestsMs` | 0 | 0 to 60000 | Wait between two requests; above 0 reads one page at a time and ignores `concurrency` |
+| `maxPageBytes` | 2000000 | more than 0 | The byte cap of one page body |
+| `maxRedirects` | 5 | 0 to 10 | How many redirects one page may take |
+| `timeoutSeconds` | 20 | 1 to 120 | How long one read may take |
+| `allowPrivateHosts` | false | — | Let the crawl read a loopback or private host |
+| `UserAgent` | `anointed-a11y-audit/1.0 (...)` | not blank | The agent the request sends and the robots.txt product token |
+| `Handler` | null | — | The transport a test replaces, so a crawl runs offline |
+| `ResolveHost` | null | — | Resolves a host before the read; a private address it returns refuses the page |
+
+A value outside its range throws `ArgumentOutOfRangeException` naming the option and a missing or wrong value throws
+`ArgumentException`; nothing is clamped. Every page goes only through `GuardedFetcher`, so the crawl adds no HTTP code
+of its own.
+
+The crawl reports what it did not read, in `A11ySiteResult.SiteFindings`:
+
+| Finding | Status | Impact | Why |
+|---|---|---|---|
+| `foreign-host` | NeedsReview | Minor | The URL is on another host, so it was never requested |
+| `page.not-html` | NeedsReview | Minor | The content type is not `text/html` or `application/xhtml+xml`, so no rule read it |
+| `page.failed` | Failed | Serious | The page answered 400 or more, or the request failed or was blocked |
+| `page.truncated` | NeedsReview | Moderate | The body was cut at `maxPageBytes`, so problems past the cut are unknown |
+| `robots.disallowed` | NeedsReview | Minor | robots.txt keeps the page out of the crawl |
+| `robots.unavailable` | NeedsReview | Serious | robots.txt answered 5xx or could not be read, so no page was read (RFC 9309) |
+
+robots.txt is fetched once per run from `<origin>/robots.txt` and matched per RFC 9309: the group of the most specific
+product token, the longest path match and an `Allow` that wins a tie, with `*` and `$` supported. A 404 or 410 allows
+everything; a 5xx, a blocked host or a failed read skips every page, because RFC 9309 treats an unreachable robots.txt
+as a full disallow.
+
+The summary also carries `TopRules` (ten rules with the most failed findings) and `WorstPages` (ten pages with the most),
+both ordered, so a dashboard does not recompute them differently.
+
+`SiteCrawler` and `A11ySiteAuditor` remain for a crawl that starts at one page and then follows the same-host links of
+every page it reads, breadth first, plus the same-host pages of `/sitemap.xml`.
 
 - `GuardedFetcher` refuses a loopback or private host on every hop, follows at most one redirect (same host only), caps
   the body at 2 MB, times out after 10 seconds and returns a typed failure instead of an exception.
 - The page cap is 1 to 500 (`CrawlOptions.MaxPageCeiling`) and the default is 50.
-- robots.txt is obeyed for the `*` group and for `anointed-a11y-audit`, with the longest `Allow`/`Disallow` match winning.
 - Two spellings of one page fetch once: the fragment is dropped, the host is lower case and a default port is removed.
 
 ## axe-core import

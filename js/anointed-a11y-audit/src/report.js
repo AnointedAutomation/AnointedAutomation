@@ -220,6 +220,8 @@ export function jsonReport(site) {
     pagesSkippedByRobots: site.pagesSkippedByRobots,
     needsReviewCount: site.needsReviewCount,
     failedByImpact: site.failedByImpact,
+    topRules: (site.topRules ?? []).map((rule) => ({ ruleId: rule.ruleId, count: rule.count })),
+    worstPages: (site.worstPages ?? []).map((page) => ({ url: page.url, count: page.count })),
     pages: site.pages.map((page) => ({
       url: page.url,
       finalUrl: page.finalUrl,

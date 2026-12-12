@@ -48,6 +48,8 @@ console.log(toMarkdown(site));
 | `auditPages(siteUrl, pages)` | Audits pages in hand, offline, and returns the site result |
 | `auditSite(startUrl, options)` | Crawls, runs the rules, merges imported axe findings and returns the site result |
 | `crawlSite(startUrl, options)` | Crawls only, with the page cap, robots.txt, the sitemap and the same-host rule |
+| `crawlPlanned(startUrl, options)` | Reads only the pages a sitemap or a list names, in order, with robots.txt and the page cap |
+| `parseRobots(text, agentToken)` | Reads robots.txt per RFC 9309 and answers `isAllowed(path)` |
 | `importAxe(json, pageUrl)`, `mergeFindings(native, imported)` | Reads axe-core output and merges it into one report |
 | `toText`, `toMarkdown`, `toHtml`, `toJson` | The plain-language report in four formats |
 | `parseBaseline`, `baselineFromSite`, `evaluateGate` | The baseline and the CI gate |
@@ -60,6 +62,46 @@ them, so a rule that changes on one side fails the other side's test.
 A malformed transport answer, a page list that is not a list of URLs and a malformed imported finding fail fast with a
 `TypeError`; the kit never reads them as an empty page or an empty list. `setLogger` routes the log lines of the kit to
 the logger of the app; the default writes them to the console.
+
+## Crawling
+
+`auditSite(startUrl, options)` reads only the pages the owner asked for when the options name a source:
+
+```js
+import { auditSite } from "@anointedautomation/anointed-a11y-audit";
+
+const site = await auditSite("https://example.com/", {
+  sourceKind: "sitemap",
+  sitemapUrl: "https://example.com/sitemap.xml",
+  maxPages: 25,
+});
+```
+
+| Option | Default | Range | What it does |
+|---|---|---|---|
+| `sourceKind` | — | `"sitemap"` or `"list"` | Where the page URLs come from |
+| `sitemapUrl` | — | absolute http or https, same host | The sitemap the `sitemap` source reads |
+| `urls` | — | one or more absolute URLs | The pages the `list` source reads, in order |
+| `maxPages` | 25 | 1 to 500 | How many pages are read at most |
+| `concurrency` | 4 | 1 to 16 | How many page requests are in flight at once |
+| `respectRobots` | true | — | Keep out the paths robots.txt disallows |
+| `delayBetweenRequestsMs` | 0 | 0 to 60000 | Wait between two requests; above 0 reads one page at a time |
+| `maxPageBytes` | 2000000 | more than 0 | The byte cap of one page body |
+| `maxRedirects` | 5 | 0 to 10 | How many redirects one page may take |
+| `timeoutSeconds` | 20 | 1 to 120 | How long one read may take |
+| `allowPrivateHosts` | false | — | Let the crawl read a loopback or private host |
+| `userAgent` | `anointed-a11y-audit/1.0 (...)` | not blank | The agent the request sends and the robots.txt product token |
+| `fetchImpl` | the real fetch | — | The transport a test replaces, so a crawl runs offline |
+| `resolveHost` | null | — | Resolves a host before the read; a private address it returns refuses the page |
+
+A value outside its range throws a `RangeError` naming the option; nothing is clamped. Without `sourceKind`, `auditSite`
+keeps the link-following crawl of `crawlSite`. With `sourceKind`, it never follows a link, stays on the site host, reads
+each exact URL once and returns the pages in plan order, so two runs give byte-identical JSON through `toJson(site)`.
+
+The crawl reports what it did not read in `site.siteFindings`: `foreign-host`, `page.not-html`, `page.failed`,
+`page.truncated`, `robots.disallowed` and `robots.unavailable`. robots.txt is read per RFC 9309: a 404 or 410 allows
+everything, and a 5xx or an unreadable file skips every page. `site.topRules` names the ten rules with the most failed
+findings and `site.worstPages` the ten pages with the most.
 
 ## Limits
 

@@ -174,6 +174,10 @@ export interface SiteResult {
   pagesSkippedByRobots: number;
   needsReviewCount: number;
   failedByImpact: ImpactCounts;
+  /** Up to ten rules with the most failed findings, most places first, then rule id. */
+  topRules: { ruleId: string; count: number }[];
+  /** Up to ten pages with the most failed findings, most problems first, then URL. */
+  worstPages: { url: string; count: number }[];
   pages: PageResult[];
   siteFindings: A11yFinding[];
 }
@@ -252,16 +256,22 @@ export const DEFAULT_TIMEOUT_MS: number;
 /** The transport a test can replace, so a crawl runs offline. */
 export type ReadFunction = (
   url: string,
-  limits: { maxBytes: number; timeoutMs: number },
+  limits: { maxBytes: number; timeoutMs: number; userAgent: string; maxRedirects: number },
 ) => Promise<{ statusCode: number; contentType: string | null; body: Buffer; location: string | null }>;
 
 export function isBlockedAddress(host: string): boolean;
+export function isHtmlPage(page: FetchResult): boolean;
 export function normalizeUrl(url: string): string;
 export function resolveLink(baseUrl: string, href: string): string | null;
 export function createGuardedFetch(options?: {
   read?: ReadFunction;
   maxBytes?: number;
   timeoutMs?: number;
+  userAgent?: string;
+  maxRedirects?: number;
+  allowPrivateHosts?: boolean;
+  /** Resolves a host before the read; a private address it returns refuses the page. */
+  resolveHost?: (url: string) => Promise<string[]>;
 }): (url: string) => Promise<FetchResult>;
 
 /**
@@ -282,4 +292,83 @@ export function crawlSite(
   options?: CrawlOptions,
 ): Promise<{ pages: FetchResult[]; pagesSkippedByCap: number; pagesSkippedByRobots: number }>;
 
-export function auditSite(startUrl: string, options?: CrawlOptions): Promise<SiteResult>;
+export function auditSite(startUrl: string, options?: CrawlOptions | PlannedCrawlOptions): Promise<SiteResult>;
+
+/** The crawler finding ids of #851, which are not WCAG rules. */
+export const CRAWLER_FINDING_IDS: {
+  readonly ForeignHost: "foreign-host";
+  readonly PageNotHtml: "page.not-html";
+  readonly PageFailed: "page.failed";
+  readonly PageTruncated: "page.truncated";
+  readonly RobotsDisallowed: "robots.disallowed";
+  readonly RobotsUnavailable: "robots.unavailable";
+};
+
+export const DEFAULT_SITE_PAGES: number;
+export const MAX_SITE_PAGES: number;
+export const MAX_CONCURRENCY: number;
+export const MAX_DELAY_MS: number;
+
+/**
+ * A crawl that reads only the pages the site owner asked for: a sitemap or an explicit list, in order, with the page
+ * cap, robots.txt, the same-host rule and the concurrency limit the .NET A11yCrawlOptions uses. A value outside its
+ * range throws a RangeError; it is never clamped.
+ */
+export interface PlannedCrawlOptions {
+  /** Where the URLs come from. Required for a planned crawl. */
+  sourceKind?: "sitemap" | "list";
+  /** The absolute http or https sitemap URL, on the site host. Required when sourceKind is "sitemap". */
+  sitemapUrl?: string;
+  /** The pages to read, in order. Required when sourceKind is "list". */
+  urls?: string[];
+  /** How many pages to read at most, 1 to 500. Default 25. */
+  maxPages?: number;
+  /** How many requests are in flight at once, 1 to 16. Default 4. */
+  concurrency?: number;
+  /** True to obey robots.txt. Default true. */
+  respectRobots?: boolean;
+  /** Milliseconds between two requests, 0 to 60000. A value above 0 reads one page at a time. Default 0. */
+  delayBetweenRequestsMs?: number;
+  /** The byte cap of one page body. Default 2000000. */
+  maxPageBytes?: number;
+  /** How many redirects one page may take, 0 to 10. Default 5. */
+  maxRedirects?: number;
+  /** How long one read may take, 1 to 120. Default 20. */
+  timeoutSeconds?: number;
+  /** True to let the crawl read a private address. Default false. */
+  allowPrivateHosts?: boolean;
+  /** The agent the crawl names itself with, and the robots.txt product token. */
+  userAgent?: string;
+  /** A ready guarded fetcher, or null to build one from the other options. */
+  fetcher?: (url: string) => Promise<FetchResult>;
+  /** The transport a test can replace, so the crawl runs offline. */
+  fetchImpl?: ReadFunction;
+  /** Resolves a host before the read; a private address it returns refuses the page. */
+  resolveHost?: (url: string) => Promise<string[]>;
+  importedFindings?: A11yFinding[];
+}
+
+export function crawlPlanned(
+  startUrl: string,
+  options?: PlannedCrawlOptions,
+): Promise<{ pages: FetchResult[]; pagesSkippedByCap: number; pagesSkippedByRobots: number; siteFindings: A11yFinding[] }>;
+
+/** Builds a crawler finding, which is not a WCAG rule and carries no selector of a page element. */
+export function crawlerFinding(
+  ruleId: string,
+  status: A11yStatusValue,
+  impact: A11yImpactValue,
+  url: string,
+  message: string,
+): A11yFinding;
+
+/** The part of robots.txt the crawl obeys, per RFC 9309. */
+export interface RobotsRules {
+  readonly disallowAll: boolean;
+  isAllowed(pathAndQuery: string): boolean;
+}
+
+export const DEFAULT_AGENT_TOKEN: string;
+export function allowAllRobots(): RobotsRules;
+export function disallowAllRobots(): RobotsRules;
+export function parseRobots(text: string, agentToken?: string): RobotsRules;

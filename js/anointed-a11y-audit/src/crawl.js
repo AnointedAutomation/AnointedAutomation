@@ -6,8 +6,9 @@
  * same-host sitemap or page list, a page cap and one read per page, so two runs read the same pages in the same order.
  */
 
-import { evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
+import { allFindings, evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
 import { A11yImpact, A11ySource, A11yStatus } from "./model.js";
+import { CRAWLER_FINDING_IDS, crawlPlanned, crawlerFinding } from "./crawler.js";
 import { parseHtml } from "./html.js";
 import { logError, logWarning } from "./log.js";
 
@@ -136,7 +137,7 @@ async function readOverHttp(url, limits) {
     const response = await fetch(url, {
       redirect: "manual",
       signal: controller.signal,
-      headers: { "user-agent": `${AGENT_NAME}/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)` },
+      headers: { "user-agent": limits.userAgent },
     });
     const buffer = Buffer.from(await response.arrayBuffer());
     return {
@@ -190,7 +191,11 @@ export function createGuardedFetch(options = {}) {
   const limits = {
     maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
+    userAgent: options.userAgent ?? `${AGENT_NAME}/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)`,
+    maxRedirects: options.maxRedirects ?? 1,
   };
+  const allowPrivateHosts = options.allowPrivateHosts === true;
+  const resolveHost = options.resolveHost ?? null;
   const read = options.read ?? ((url, caps) => readOverHttp(url, caps));
 
   return async function fetchOne(url) {
@@ -202,8 +207,12 @@ export function createGuardedFetch(options = {}) {
       logError("crawl.createGuardedFetch", `The URL '${url}' is not an absolute URL, so the read cannot start.`, error);
       throw new TypeError(`The URL '${url}' is not an absolute URL.`);
     }
-    if (isBlockedAddress(start.hostname)) {
+    if (!allowPrivateHosts && isBlockedAddress(start.hostname)) {
       return failed(normalized, `The host ${start.hostname} is a loopback or private address, so the crawler will not read it.`);
+    }
+    const refused = await resolveRefused(normalized, resolveHost, allowPrivateHosts);
+    if (refused !== null) {
+      return failed(normalized, refused);
     }
 
     let answer;
@@ -216,7 +225,11 @@ export function createGuardedFetch(options = {}) {
     validateAnswer(answer, normalized);
 
     let finalUrl = normalized;
-    if ([301, 302, 303, 307, 308].includes(answer.statusCode)) {
+    let hops = 0;
+    while ([301, 302, 303, 307, 308].includes(answer.statusCode)) {
+      if (hops >= limits.maxRedirects) {
+        return failed(normalized, `The page redirected more than ${limits.maxRedirects} times, so the crawler stopped.`);
+      }
       if (answer.location === null || answer.location === undefined) {
         return failed(normalized, `The page redirected (HTTP ${answer.statusCode}) without a Location header.`);
       }
@@ -227,7 +240,7 @@ export function createGuardedFetch(options = {}) {
         logWarning("crawl.createGuardedFetch", `The redirect target '${answer.location}' of ${normalized} is not a URL, so the crawler stopped.`, error);
         return failed(normalized, `The redirect target '${answer.location}' is not a URL.`);
       }
-      if (isBlockedAddress(target.hostname)) {
+      if (!allowPrivateHosts && isBlockedAddress(target.hostname)) {
         return failed(normalized, `The redirect goes to the loopback or private host ${target.hostname}, so the crawler stopped.`);
       }
       if (target.hostname.toLowerCase() !== start.hostname.toLowerCase()) {
@@ -241,6 +254,7 @@ export function createGuardedFetch(options = {}) {
       }
       validateAnswer(answer, target.href);
       finalUrl = normalizeUrl(target.href);
+      hops += 1;
     }
 
     const body = answer.body;
@@ -259,13 +273,50 @@ export function createGuardedFetch(options = {}) {
   };
 }
 
+/**
+ * Asks the caller's resolver whether a URL's host is a private address, and returns why it is refused, or null when the
+ * read may go ahead. A resolver that throws refuses the page, so a lookup failure cannot open a hole in the guard.
+ * @param {string} url The URL about to be read.
+ * @param {Function|null} resolveHost The resolver, or null to skip the lookup.
+ * @param {boolean} allowPrivateHosts True when the caller allowed a private host.
+ * @returns {Promise<string|null>} Why the page is refused, or null.
+ */
+async function resolveRefused(url, resolveHost, allowPrivateHosts) {
+  if (resolveHost === null || allowPrivateHosts) {
+    return null;
+  }
+
+  let addresses;
+  try {
+    addresses = await resolveHost(url);
+  } catch (error) {
+    logWarning("crawl.createGuardedFetch", `The host of ${url} could not be resolved, so the page is a typed failure.`, error);
+    return `The host of ${url} could not be resolved, so the crawler will not read it.`;
+  }
+  if (!Array.isArray(addresses)) {
+    return null;
+  }
+
+  for (const address of addresses) {
+    if (isBlockedAddress(String(address))) {
+      return `The host of ${url} resolves to the private address ${address}, so the crawler will not read it.`;
+    }
+  }
+
+  return null;
+}
+
 /** A typed failure with no answer. */
 function failed(url, failure) {
   return { url, finalUrl: null, statusCode: null, contentType: null, body: "", bytesRead: 0, truncated: false, failure };
 }
 
-/** Tells whether a fetch result carries an HTML page. */
-function isHtml(page) {
+/**
+ * Tells whether a fetch result carries an HTML page.
+ * @param {object} page The fetch result.
+ * @returns {boolean} True for a text/html or application/xhtml+xml answer, or an HTML body when no type is given.
+ */
+export function isHtmlPage(page) {
   if (page.failure !== null || page.statusCode === null || page.statusCode < 200 || page.statusCode > 299) {
     return false;
   }
@@ -424,7 +475,7 @@ export async function crawlSite(startUrl, options = {}) {
 
     const page = await fetchOne(url);
     pages.push(page);
-    if (!isHtml(page) || page.body.length === 0) {
+    if (!isHtmlPage(page) || page.body.length === 0) {
       continue;
     }
 
@@ -449,12 +500,19 @@ export async function crawlSite(startUrl, options = {}) {
 
 /**
  * Runs a whole site audit: crawl, then the page rules on every page, the site rules over the site and one result.
+ *
+ * When `sourceKind` is set, the pages come only from that source: `"sitemap"` reads `sitemapUrl` and `"list"` reads
+ * `urls`, each in order, with the page cap, robots.txt, the same-host rule and the concurrency of the .NET
+ * A11yCrawler. Without `sourceKind` the crawl reads the start page, the listed pages, the sitemap and then follows
+ * same-host links, as it always did.
  * @param {string} startUrl The absolute http or https URL to start from.
- * @param {{maxPages?: number, respectRobots?: boolean, useSitemap?: boolean, pageUrls?: string[], fetcher?: Function, importedFindings?: object[]}} [options] The crawl and the import.
+ * @param {object} [options] The crawl and the import.
  * @returns {Promise<object>} The site result, in the shape the report writes.
  */
 export async function auditSite(startUrl, options = {}) {
-  const crawl = await crawlSite(startUrl, options);
+  const crawl = options.sourceKind === undefined
+    ? await crawlSite(startUrl, options)
+    : await crawlPlanned(startUrl, options);
   const imported = options.importedFindings === undefined ? [] : options.importedFindings;
   if (!Array.isArray(imported)) {
     throw new TypeError("The imported findings are a list of findings.");
@@ -462,24 +520,34 @@ export async function auditSite(startUrl, options = {}) {
 
   const results = [];
   const parsedForSite = [];
-  const siteFindings = [];
+  const siteFindings = crawl.siteFindings === undefined ? [] : [...crawl.siteFindings];
 
   for (const page of crawl.pages) {
-    if (!isHtml(page)) {
-      results.push({
-        url: page.url,
-        finalUrl: page.finalUrl,
-        statusCode: page.statusCode,
-        contentType: page.contentType,
-        bytesRead: page.bytesRead,
-        truncated: page.truncated,
-        failure: page.failure ?? "The page is not HTML, so no rule could read it.",
-        findings: [],
-      });
+    if (page.failure !== null) {
+      siteFindings.push(crawlerFinding(
+        CRAWLER_FINDING_IDS.PageFailed,
+        A11yStatus.Failed,
+        A11yImpact.Serious,
+        page.url,
+        `The page could not be read: ${page.failure}`,
+      ));
+      results.push(pageResult(page, [], page.failure));
       continue;
     }
 
-    const context = { pageUrl: page.finalUrl ?? page.url, truncated: page.truncated };
+    if (!isHtmlPage(page)) {
+      siteFindings.push(crawlerFinding(
+        CRAWLER_FINDING_IDS.PageNotHtml,
+        A11yStatus.NeedsReview,
+        A11yImpact.Minor,
+        page.url,
+        "The page is not HTML, so the rules left it out. Check the file yourself.",
+      ));
+      results.push(pageResult(page, [], "The page is not HTML, so no rule could read it."));
+      continue;
+    }
+
+    const context = { pageUrl: page.finalUrl === null ? page.url : page.finalUrl, truncated: page.truncated };
     let findings = evaluatePage(page.body, context);
     const forPage = imported.filter((finding) => finding.pageUrl === context.pageUrl || finding.pageUrl === page.url);
     if (forPage.length > 0) {
@@ -487,31 +555,17 @@ export async function auditSite(startUrl, options = {}) {
       findings = mergeFindings(findings, forPage);
     }
 
-    results.push({
-      url: page.url,
-      finalUrl: page.finalUrl,
-      statusCode: page.statusCode,
-      contentType: page.contentType,
-      bytesRead: page.bytesRead,
-      truncated: page.truncated,
-      failure: null,
-      findings,
-    });
+    results.push(pageResult(page, findings, null));
     parsedForSite.push({ context, html: page.body });
 
     if (page.truncated) {
-      siteFindings.push({
-        ruleId: "page-truncated",
-        status: A11yStatus.NeedsReview,
-        impact: A11yImpact.Minor,
-        pageUrl: context.pageUrl,
-        path: "html > body",
-        snippet: "&lt;body&gt;",
-        message: "The page was longer than the byte cap, so the rules read only its first part. Raise the byte cap to check the rest.",
-        line: 1,
-        column: 1,
-        source: A11ySource.Native,
-      });
+      siteFindings.push(crawlerFinding(
+        CRAWLER_FINDING_IDS.PageTruncated,
+        A11yStatus.NeedsReview,
+        A11yImpact.Moderate,
+        context.pageUrl,
+        "The page was longer than the byte cap, so the rules read only its first part. Raise the byte cap to check the rest, or expect problems past the cut.",
+      ));
     }
   }
 
@@ -520,7 +574,7 @@ export async function auditSite(startUrl, options = {}) {
   }
 
   const all = [...results.flatMap((page) => page.findings), ...siteFindings];
-  return {
+  const site = {
     siteUrl: startUrl,
     pagesAudited: results.length,
     pagesFailed: results.filter((page) => page.failure !== null).length,
@@ -531,4 +585,61 @@ export async function auditSite(startUrl, options = {}) {
     pages: results,
     siteFindings,
   };
+  site.topRules = topRules(site);
+  site.worstPages = worstPages(site);
+  return site;
+}
+
+/**
+ * Builds one page result in the shape the report writes.
+ * @param {object} page The fetch result.
+ * @param {object[]} findings The findings of the page.
+ * @param {string|null} failure Why the page could not be read, or null.
+ * @returns {object} The page result.
+ */
+function pageResult(page, findings, failure) {
+  return {
+    url: page.url,
+    finalUrl: page.finalUrl,
+    statusCode: page.statusCode,
+    contentType: page.contentType,
+    bytesRead: page.bytesRead,
+    truncated: page.truncated,
+    failure,
+    findings,
+  };
+}
+
+/**
+ * Counts the failed findings of every rule, most places first and then rule id.
+ * @param {object} site The site result.
+ * @returns {{ruleId: string, count: number}[]} Up to ten rules.
+ */
+function topRules(site) {
+  const counts = new Map();
+  for (const finding of allFindings(site)) {
+    if (finding.status !== A11yStatus.Failed) {
+      continue;
+    }
+    counts.set(finding.ruleId, (counts.get(finding.ruleId) ?? 0) + 1);
+  }
+
+  return [...counts.entries()]
+    .map(([ruleId, count]) => ({ ruleId, count }))
+    .sort((left, right) => (right.count - left.count)
+      || (left.ruleId < right.ruleId ? -1 : left.ruleId > right.ruleId ? 1 : 0))
+    .slice(0, 10);
+}
+
+/**
+ * Counts the failed findings of every page, most problems first and then URL. A page with no failed finding is left out.
+ * @param {object} site The site result.
+ * @returns {{url: string, count: number}[]} Up to ten pages.
+ */
+function worstPages(site) {
+  return site.pages
+    .map((page) => ({ url: page.url, count: page.findings.filter((finding) => finding.status === A11yStatus.Failed).length }))
+    .filter((page) => page.count > 0)
+    .sort((left, right) => (right.count - left.count) || (left.url < right.url ? -1 : left.url > right.url ? 1 : 0))
+    .slice(0, 10);
 }

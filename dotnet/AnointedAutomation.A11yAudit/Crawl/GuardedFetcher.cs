@@ -134,8 +134,9 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
     /// <summary>
     /// Reads one page at a time with the crawler's safeguards: an absolute http or https URL, a host that is not
-    /// loopback or private, at most one redirect on the same host, a byte cap, a timeout, and a typed failure instead of
-    /// an exception. The transport is injected, so a test runs offline and every run over the same answers is identical.
+    /// loopback or private, a limited number of redirects on the same host, a byte cap, a timeout, and a typed failure
+    /// instead of an exception. The transport is injected, so a test runs offline and every run over the same answers is
+    /// identical.
     /// </summary>
     public sealed class GuardedFetcher
     {
@@ -145,26 +146,60 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The default byte cap for one page.</summary>
         public const int DefaultMaxBytes = 2 * 1024 * 1024;
 
+        /// <summary>The user agent the default transport names the kit with.</summary>
+        public const string DefaultUserAgent = "anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)";
+
         /// <summary>The one client the default transport uses; it never follows a redirect itself, so the guard sees it.</summary>
         private static readonly HttpClient Client = CreateClient();
 
         private readonly CrawlHttpHandler _handler;
         private readonly TimeSpan _timeout;
         private readonly int _maxBytes;
+        private readonly int _maxRedirects;
+        private readonly bool _allowPrivateHosts;
 
         /// <summary>Creates a fetcher over a real HTTP client.</summary>
         public GuardedFetcher()
-            : this(ReadOverHttpAsync, DefaultTimeout, DefaultMaxBytes)
+            : this(
+                (uri, cancellationToken) => ReadOverHttpAsync(uri, DefaultUserAgent, cancellationToken),
+                DefaultTimeout,
+                DefaultMaxBytes,
+                1,
+                false,
+                DefaultUserAgent)
         {
         }
 
-        /// <summary>Creates a fetcher over an injected transport.</summary>
+        /// <summary>Creates a fetcher over an injected transport, with one redirect and the private-host guard.</summary>
         /// <param name="handler">The transport. Not null.</param>
         /// <param name="timeout">The timeout for one read. More than zero.</param>
         /// <param name="maxBytes">The byte cap for one body. More than zero.</param>
         /// <exception cref="ArgumentNullException"><paramref name="handler"/> is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The timeout or the cap is not positive.</exception>
         public GuardedFetcher(CrawlHttpHandler handler, TimeSpan timeout, int maxBytes)
+            : this(handler, timeout, maxBytes, 1, false, DefaultUserAgent)
+        {
+        }
+
+        /// <summary>Creates a fetcher with its own agent, redirect count and private-host choice.</summary>
+        /// <param name="handler">The transport. Not null.</param>
+        /// <param name="timeout">The timeout for one read. More than zero.</param>
+        /// <param name="maxBytes">The byte cap for one body. More than zero.</param>
+        /// <param name="maxRedirects">How many redirects one page may take, 0 to 10.</param>
+        /// <param name="allowPrivateHosts">True to read a loopback, private or link-local host.</param>
+        /// <param name="userAgent">The agent the real transport names itself with. Not null or blank.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="handler"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="userAgent"/> is null or blank.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">
+        /// The timeout or the byte cap is not positive, or the redirect count is outside 0 to 10.
+        /// </exception>
+        internal GuardedFetcher(
+            CrawlHttpHandler handler,
+            TimeSpan timeout,
+            int maxBytes,
+            int maxRedirects,
+            bool allowPrivateHosts,
+            string userAgent)
         {
             if (handler == null)
             {
@@ -178,10 +213,44 @@ namespace AnointedAutomation.A11yAudit.Crawl
             {
                 throw new ArgumentOutOfRangeException(nameof(maxBytes), "The byte cap must be positive.");
             }
+            if (maxRedirects < 0 || maxRedirects > 10)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxRedirects), "The redirect count must be from 0 to 10.");
+            }
+            if (string.IsNullOrWhiteSpace(userAgent))
+            {
+                throw new ArgumentException("A fetcher needs the user agent it names itself with.", nameof(userAgent));
+            }
 
             _handler = handler;
             _timeout = timeout;
             _maxBytes = maxBytes;
+            _maxRedirects = maxRedirects;
+            _allowPrivateHosts = allowPrivateHosts;
+            UserAgent = userAgent;
+        }
+
+        /// <summary>Creates a fetcher over the real HTTP client with a chosen agent and limits.</summary>
+        /// <param name="userAgent">The agent the requests name themselves with. Not null or blank.</param>
+        /// <param name="timeout">The timeout for one read. More than zero.</param>
+        /// <param name="maxBytes">The byte cap for one body. More than zero.</param>
+        /// <param name="maxRedirects">How many redirects one page may take, 0 to 10.</param>
+        /// <param name="allowPrivateHosts">True to read a loopback, private or link-local host.</param>
+        /// <returns>The fetcher.</returns>
+        internal static GuardedFetcher Create(
+            string userAgent,
+            TimeSpan timeout,
+            int maxBytes,
+            int maxRedirects,
+            bool allowPrivateHosts)
+        {
+            return new GuardedFetcher(
+                (uri, cancellationToken) => ReadOverHttpAsync(uri, userAgent, cancellationToken),
+                timeout,
+                maxBytes,
+                maxRedirects,
+                allowPrivateHosts,
+                userAgent);
         }
 
         /// <summary>The timeout for one read.</summary>
@@ -189,6 +258,12 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
         /// <summary>The byte cap for one body.</summary>
         public int maxBytes { get { return _maxBytes; } }
+
+        /// <summary>The agent the requests name themselves with.</summary>
+        public string UserAgent { get; }
+
+        /// <summary>How many redirects one page may take.</summary>
+        internal int maxRedirects { get { return _maxRedirects; } }
 
         /// <summary>Reads one page.</summary>
         /// <param name="url">The absolute http or https URL.</param>
@@ -215,7 +290,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             }
             normalized = UrlGuard.Normalize(url);
 
-            if (UrlGuard.IsBlockedAddress(start.Host))
+            if (!_allowPrivateHosts && UrlGuard.IsBlockedAddress(start.Host))
             {
                 return Failed(normalized, "The host " + start.Host + " is a loopback or private address, so the crawler will not read it.");
             }
@@ -245,8 +320,13 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 return Failed(normalized, "The transport returned no answer.");
             }
 
-            if (IsRedirect(answer.statusCode))
+            int hops = 0;
+            while (IsRedirect(answer.statusCode))
             {
+                if (hops >= _maxRedirects)
+                {
+                    return Failed(normalized, "The page redirected more than " + _maxRedirects + " times, so the crawler stopped.");
+                }
                 if (string.IsNullOrWhiteSpace(answer.Location))
                 {
                     return Failed(normalized, "The page redirected (HTTP " + answer.statusCode + ") without a Location header.");
@@ -257,7 +337,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 {
                     return Failed(normalized, "The redirect target '" + answer.Location + "' is not a URL.");
                 }
-                if (UrlGuard.IsBlockedAddress(target.Host))
+                if (!_allowPrivateHosts && UrlGuard.IsBlockedAddress(target.Host))
                 {
                     return Failed(normalized, "The redirect goes to the loopback or private host " + target.Host + ", so the crawler stopped.");
                 }
@@ -285,7 +365,13 @@ namespace AnointedAutomation.A11yAudit.Crawl
                     return Failed(normalized, "The redirect target failed: " + exception.Message);
                 }
 
+                if (answer == null)
+                {
+                    return Failed(normalized, "The transport returned no answer.");
+                }
+
                 normalized = UrlGuard.Normalize(target.AbsoluteUri);
+                hops++;
             }
 
             byte[] body = answer.Body;
@@ -332,25 +418,25 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 AllowAutoRedirect = false,
                 AutomaticDecompression = DecompressionMethods.All
             };
-            HttpClient client = new HttpClient(handler)
+            return new HttpClient(handler)
             {
                 Timeout = System.Threading.Timeout.InfiniteTimeSpan
             };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)");
-            return client;
         }
 
         /// <summary>Reads one answer over HTTP with the guard's own cap and timeout.</summary>
         /// <param name="uri">The absolute URL to read.</param>
+        /// <param name="userAgent">The agent the request names itself with.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
         /// <returns>The answer.</returns>
-        private static async Task<CrawlHttpResponse> ReadOverHttpAsync(Uri uri, CancellationToken cancellationToken)
+        private static async Task<CrawlHttpResponse> ReadOverHttpAsync(Uri uri, string userAgent, CancellationToken cancellationToken)
         {
             using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri))
             using (HttpResponseMessage response = await Client
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false))
             {
+                request.Headers.TryAddWithoutValidation("User-Agent", userAgent);
                 string? location = response.Headers.Location == null ? null : response.Headers.Location.ToString();
                 byte[] body = Array.Empty<byte>();
                 if (response.Content != null)

@@ -42,6 +42,26 @@ namespace AnointedAutomation.A11yAudit.Report
                     json.WriteNumber("minor", Count(site, A11yImpact.Minor));
                     json.WriteEndObject();
 
+                    json.WriteStartArray("topRules");
+                    for (int i = 0; i < site.TopRules.Count; i++)
+                    {
+                        json.WriteStartObject();
+                        json.WriteString("ruleId", site.TopRules[i].RuleId);
+                        json.WriteNumber("count", site.TopRules[i].count);
+                        json.WriteEndObject();
+                    }
+                    json.WriteEndArray();
+
+                    json.WriteStartArray("worstPages");
+                    for (int i = 0; i < site.WorstPages.Count; i++)
+                    {
+                        json.WriteStartObject();
+                        json.WriteString("url", site.WorstPages[i].Url);
+                        json.WriteNumber("count", site.WorstPages[i].count);
+                        json.WriteEndObject();
+                    }
+                    json.WriteEndArray();
+
                     json.WriteStartArray("pages");
                     for (int i = 0; i < site.Pages.Count; i++)
                     {

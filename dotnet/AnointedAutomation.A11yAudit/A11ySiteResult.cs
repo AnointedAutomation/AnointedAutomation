@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using AnointedAutomation.A11yAudit.Report;
 
 namespace AnointedAutomation.A11yAudit
 {
@@ -12,6 +13,9 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public sealed class A11ySiteResult
     {
+        /// <summary>The largest number of rules and pages a summary lists.</summary>
+        private const int SummaryLength = 10;
+
         private readonly List<A11yPageResult> _pages;
         private readonly List<A11yFinding> _siteFindings;
         private readonly Dictionary<A11yImpact, int> _failedByImpact;
@@ -77,6 +81,8 @@ namespace AnointedAutomation.A11yAudit
             SiteUrl = siteUrl;
             this.pagesSkippedByCap = pagesSkippedByCap;
             this.pagesSkippedByRobots = pagesSkippedByRobots;
+            TopRules = BuildTopRules();
+            WorstPages = BuildWorstPages();
         }
 
         /// <summary>The absolute URL the audit started from.</summary>
@@ -105,6 +111,142 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The site-level and crawler findings, in document order then rule id.</summary>
         public IReadOnlyList<A11yFinding> SiteFindings { get { return _siteFindings.AsReadOnly(); } }
+
+        /// <summary>
+        /// Up to ten rules with the most failed findings, most places first and then rule id, so a summary can name what
+        /// to fix first.
+        /// </summary>
+        public IReadOnlyList<(string RuleId, int count)> TopRules { get; }
+
+        /// <summary>
+        /// Up to ten pages with the most failed findings, most problems first and then URL. A page with no failed finding
+        /// is not a worst page and is left out.
+        /// </summary>
+        public IReadOnlyList<(string Url, int count)> WorstPages { get; }
+
+        /// <summary>Writes the run as the JSON the npm kit writes, with no timestamp, so two runs are byte-identical.</summary>
+        /// <returns>The JSON text.</returns>
+        public string ToJson()
+        {
+            return A11yJsonReport.Write(this);
+        }
+
+        /// <summary>Counts the failed findings of every rule over the pages and the site.</summary>
+        /// <returns>Up to ten rules, most failed findings first, then rule id ordinal.</returns>
+        private IReadOnlyList<(string RuleId, int count)> BuildTopRules()
+        {
+            Dictionary<string, int> counts = new Dictionary<string, int>(StringComparer.Ordinal);
+            CountByRule(_siteFindings, counts);
+            for (int i = 0; i < _pages.Count; i++)
+            {
+                CountByRule(_pages[i].Findings, counts);
+            }
+
+            List<(string RuleId, int count)> rules = new List<(string RuleId, int count)>(counts.Count);
+            foreach (KeyValuePair<string, int> entry in counts)
+            {
+                rules.Add((entry.Key, entry.Value));
+            }
+            rules.Sort(CompareRuleCounts);
+            if (rules.Count > SummaryLength)
+            {
+                rules.RemoveRange(SummaryLength, rules.Count - SummaryLength);
+            }
+
+            return rules.AsReadOnly();
+        }
+
+        /// <summary>Counts the failed findings of every page.</summary>
+        /// <returns>Up to ten pages, most failed findings first, then URL ordinal.</returns>
+        private IReadOnlyList<(string Url, int count)> BuildWorstPages()
+        {
+            List<(string Url, int count)> pages = new List<(string Url, int count)>();
+            for (int i = 0; i < _pages.Count; i++)
+            {
+                int count = CountFailed(_pages[i].Findings);
+                if (count > 0)
+                {
+                    pages.Add((_pages[i].Url, count));
+                }
+            }
+
+            pages.Sort(ComparePageCounts);
+            if (pages.Count > SummaryLength)
+            {
+                pages.RemoveRange(SummaryLength, pages.Count - SummaryLength);
+            }
+
+            return pages.AsReadOnly();
+        }
+
+        /// <summary>Adds the failed findings of one list to the per-rule counts.</summary>
+        /// <param name="findings">The findings to read.</param>
+        /// <param name="counts">The counts to add to.</param>
+        private static void CountByRule(IReadOnlyList<A11yFinding> findings, Dictionary<string, int> counts)
+        {
+            for (int i = 0; i < findings.Count; i++)
+            {
+                A11yFinding finding = findings[i];
+                if (finding.status != A11yStatus.Failed)
+                {
+                    continue;
+                }
+
+                int count;
+                if (!counts.TryGetValue(finding.RuleId, out count))
+                {
+                    count = 0;
+                }
+                counts[finding.RuleId] = count + 1;
+            }
+        }
+
+        /// <summary>Counts the failed findings of one list.</summary>
+        /// <param name="findings">The findings to read.</param>
+        /// <returns>The number of failed findings.</returns>
+        private static int CountFailed(IReadOnlyList<A11yFinding> findings)
+        {
+            int count = 0;
+            for (int i = 0; i < findings.Count; i++)
+            {
+                if (findings[i].status == A11yStatus.Failed)
+                {
+                    count++;
+                }
+            }
+
+            return count;
+        }
+
+        /// <summary>Orders two rules by failed count, then by rule id.</summary>
+        /// <param name="left">The first rule.</param>
+        /// <param name="right">The second rule.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareRuleCounts((string RuleId, int count) left, (string RuleId, int count) right)
+        {
+            int byCount = right.count.CompareTo(left.count);
+            if (byCount != 0)
+            {
+                return byCount;
+            }
+
+            return string.CompareOrdinal(left.RuleId, right.RuleId);
+        }
+
+        /// <summary>Orders two pages by failed count, then by URL.</summary>
+        /// <param name="left">The first page.</param>
+        /// <param name="right">The second page.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int ComparePageCounts((string Url, int count) left, (string Url, int count) right)
+        {
+            int byCount = right.count.CompareTo(left.count);
+            if (byCount != 0)
+            {
+                return byCount;
+            }
+
+            return string.CompareOrdinal(left.Url, right.Url);
+        }
 
         /// <summary>Counts findings of one status.</summary>
         /// <param name="findings">The findings to read.</param>

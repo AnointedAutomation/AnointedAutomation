@@ -17,8 +17,8 @@ namespace AnointedAutomation.A11yAudit
     /// </summary>
     public static class A11ySiteAuditor
     {
-        /// <summary>The rule id of the finding that says a page was cut at the byte cap.</summary>
-        public const string TruncatedPageRuleId = "page-truncated";
+        /// <summary>The rule id of the finding that says a page was cut at the byte cap, shared with the crawler.</summary>
+        public const string TruncatedPageRuleId = CrawlerFindingIds.PageTruncated;
 
         /// <summary>Runs a site audit with the default crawl options.</summary>
         /// <param name="startUrl">The absolute http or https URL to start from.</param>

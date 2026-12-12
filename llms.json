@@ -357,7 +357,7 @@
       "id": "AnointedAutomation.A11yAudit",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "WCAG 2.2 AA site audit for .NET with no third-party runtime dependency: nineteen native rules with their WCAG criteria and impact, the rule and finding model (A11yRule, A11yFinding, A11yPageResult, A11ySiteResult), a guarded fetcher and same-host crawler, an axe-core JSON import, plain-language text, Markdown and HTML reports, JSON and SARIF export, a baseline and a CI gate.",
+      "description": "WCAG 2.2 AA site audit for .NET with no third-party runtime dependency: nineteen native rules with their WCAG criteria and impact, the rule and finding model (A11yRule, A11yFinding, A11yPageResult, A11ySiteResult), a guarded fetcher, a planned crawler that reads only the sitemap or list the owner named, a same-host link crawler, an axe-core JSON import, plain-language text, Markdown and HTML reports, JSON and SARIF export, a baseline and a CI gate.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit/README.md",
@@ -396,6 +396,10 @@
         "GuardedFetcher",
         "CrawlOptions",
         "SiteCrawler",
+        "A11yCrawler",
+        "A11yCrawlOptions",
+        "A11ySourceKind",
+        "CrawlerFindingIds",
         "AxeReportImporter",
         "A11yReportWriter",
         "A11yJsonReport",
@@ -408,7 +412,7 @@
         "HtmlDocument",
         "HtmlElement"
       ],
-      "notes": "1.0.0 ships the model, the rules, the crawler, the axe import, the reports and the gate. A finding snippet is HTML-escaped and cut to 200 characters; the selector path is tag names from html down with #id and 1-based :nth-of-type(n); a finding also carries the element's own text and the text of the heading above it, which give the plain-language report its place; findings are ordered by line, then column, then rule id. target-size, redundant-entry, accessible-authentication and consistent-help report NeedsReview, never Failed, because HTML alone cannot decide them. GuardedFetcher refuses loopback and private hosts, follows at most one same-host redirect, caps a body at 2 MB and times out after 10 seconds; the page cap is 1 to 500 and robots.txt is obeyed. Axe-core JSON is read, never bundled: axe-core is MPL-2.0 and this package is MIT. A11yReportBuilder.Build(site, generatedOn) builds the plain-language report for non-technical staff and A11yReportRenderer.ToHtml, ToMarkdown and ToText write it three ways from one model; RulePlainText holds the words per rule and targets about grade 8 on the Flesch-Kincaid scale. Invalid arguments throw ArgumentException naming the argument."
+      "notes": "1.0.0 ships the model, the rules, the crawler, the axe import, the reports and the gate. A finding snippet is HTML-escaped and cut to 200 characters; the selector path is tag names from html down with #id and 1-based :nth-of-type(n); a finding also carries the element's own text and the text of the heading above it, which give the plain-language report its place; findings are ordered by line, then column, then rule id. target-size, redundant-entry, accessible-authentication and consistent-help report NeedsReview, never Failed, because HTML alone cannot decide them. GuardedFetcher refuses loopback and private hosts, follows at most one same-host redirect, caps a body at 2 MB and times out after 10 seconds; the page cap is 1 to 500 and robots.txt is obeyed. Axe-core JSON is read, never bundled: axe-core is MPL-2.0 and this package is MIT. A11yReportBuilder.Build(site, generatedOn) builds the plain-language report for non-technical staff and A11yReportRenderer.ToHtml, ToMarkdown and ToText write it three ways from one model; RulePlainText holds the words per rule and targets about grade 8 on the Flesch-Kincaid scale. Invalid arguments throw ArgumentException naming the argument. #851 adds A11yCrawler.RunAsync: it reads only the pages a sitemap (SitemapUrl) or a list (Urls) names, in order, through GuardedFetcher, with maxPages 25 to 500, concurrency 1 to 16, an optional delay, RFC 9309 robots.txt, the same-host rule, a page cap and A11ySiteResult.ToJson; a URL on another host is foreign-host and is never requested, a private address is never requested, a non-HTML page is page.not-html, a page above 400 is page.failed, a body over maxPageBytes is page.truncated, and robots.txt keeps a page out as robots.disallowed or, when it cannot be read, stops the run with robots.unavailable. TopRules and WorstPages summarize the run. The npm kit mirrors it in crawlPlanned and parseRobots."
     },
     {
       "id": "AnointedAutomation.A11yAudit.Cli",
@@ -1461,7 +1465,7 @@
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-a11y-audit",
-      "description": "WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies and the npm mirror of AnointedAutomation.A11yAudit: the same nineteen native rules, the rule and finding model, the dependency-free HTML parser, the guarded crawler, the axe-core JSON import, the text, Markdown, HTML and JSON reports, a baseline and a CI gate. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums, and both stacks read the same fixtures.",
+      "description": "WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies and the npm mirror of AnointedAutomation.A11yAudit: the same nineteen native rules, the rule and finding model, the dependency-free HTML parser, the guarded crawler and planned crawler, the RFC 9309 robots.txt matcher, the axe-core JSON import, the text, Markdown, HTML and JSON reports, a baseline and a CI gate. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums, and both stacks read the same fixtures.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-a11y-audit/README.md",
       "dependencies": [],
@@ -1494,7 +1498,10 @@
         "setLogger",
         "resetLogger",
         "logWarning",
-        "logError"
+        "logError",
+        "crawlPlanned",
+        "parseRobots",
+        "CRAWLER_FINDING_IDS"
       ]
     },
     {
