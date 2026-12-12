@@ -25,8 +25,30 @@ namespace AnointedAutomation.Compliance
         public ScannedFile(string path, string text)
         {
             Path = path;
-            Text = text;
+            fixedText = text ?? throw new ArgumentNullException(nameof(text));
         }
+
+        /// <summary>
+        /// Creates a scanned file whose text is read on demand through the checkout's bounded text cache, so a scan of
+        /// a large checkout holds paths, not every file, in memory.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <param name="context">The checkout the file is read from.</param>
+        public ScannedFile(string path, CollectorContext context)
+        {
+            Path = path;
+            this.context = context ?? throw new ArgumentNullException(nameof(context));
+        }
+
+        /// <summary>
+        /// The text given at creation, or null when it is read on demand.
+        /// </summary>
+        private readonly string? fixedText;
+
+        /// <summary>
+        /// The checkout the text is read from on demand, or null when the text was given.
+        /// </summary>
+        private readonly CollectorContext? context;
 
         /// <summary>
         /// The repository relative path of the file.
@@ -34,9 +56,10 @@ namespace AnointedAutomation.Compliance
         public string Path { get; }
 
         /// <summary>
-        /// The text of the file.
+        /// The text of the file, read on demand when it was not given; an empty string when a read fails (the reader
+        /// logs why).
         /// </summary>
-        public string Text { get; }
+        public string Text => fixedText ?? context!.ReadScannedText(Path);
 
         /// <summary>
         /// Tells whether the text contains a token, ignoring case.
@@ -55,7 +78,8 @@ namespace AnointedAutomation.Compliance
         /// <returns>The one based line, or 0 when the token is absent.</returns>
         public int LineOf(string token)
         {
-            int index = Text.IndexOf(token, StringComparison.OrdinalIgnoreCase);
+            string text = Text;
+            int index = text.IndexOf(token, StringComparison.OrdinalIgnoreCase);
             if (index < 0)
             {
                 return 0;
@@ -64,7 +88,7 @@ namespace AnointedAutomation.Compliance
             int line = 1;
             for (int i = 0; i < index; i++)
             {
-                if (Text[i] == '\n')
+                if (text[i] == '\n')
                 {
                     line++;
                 }
@@ -532,12 +556,6 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
-        /// The maximum number of files read from one checkout. A checkout over the limit fails the run: a partial read would
-        /// report Pass, Fail or NotApplicable on evidence that was never looked at.
-        /// </summary>
-        private const int MaxScannedFiles = 4000;
-
-        /// <summary>
         /// Creates a scan.
         /// </summary>
         /// <param name="context">The checkout the files were read from.</param>
@@ -600,7 +618,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="context">The checkout to scan.</param>
         /// <returns>The scan.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The checkout has more files than the scan reads.</exception>
+        /// <exception cref="InvalidOperationException">The checkout has more files than <see cref="ScanOptions.MaxScannedFiles"/> allows.</exception>
         public static MobileProjectScan Load(CollectorContext context)
         {
             if (context == null)
@@ -621,17 +639,14 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                if (seen.Count > MaxScannedFiles)
+                if (seen.Count > context.Options.MaxScannedFiles)
                 {
-                    throw new InvalidOperationException(
-                        "The checkout has more than " + MaxScannedFiles + " files to scan, so an audit would rest on partial evidence. "
-                        + "Point --path at a smaller directory, or exclude generated and vendored folders.");
+                    throw ScanLimit.Exceeded(context);
                 }
 
-                string text;
-                if (context.TryReadTextFile(path, out text))
+                if (context.IsScannable(path))
                 {
-                    files.Add(new ScannedFile(path, text));
+                    files.Add(new ScannedFile(path, context));
                 }
             }
 

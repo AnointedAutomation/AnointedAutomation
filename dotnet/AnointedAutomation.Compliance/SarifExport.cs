@@ -100,12 +100,35 @@ namespace AnointedAutomation.Compliance
                         {
                             ["driver"] = driver
                         },
-                        ["results"] = results
+                        ["results"] = results,
+                        ["properties"] = ScopeProperties(run.Scope)
                     }
                 }
             };
 
             return log.ToString(Formatting.Indented);
+        }
+
+        /// <summary>
+        /// Builds the run property bag that lists what the audit skipped, so a SARIF reader sees partial evidence.
+        /// </summary>
+        /// <param name="scope">The scan scope, or null for a run that recorded none.</param>
+        /// <returns>The property bag.</returns>
+        private static JObject ScopeProperties(ScanScope? scope)
+        {
+            if (scope == null)
+            {
+                return new JObject { ["scanScopeRecorded"] = false };
+            }
+
+            return new JObject
+            {
+                ["scanScopeRecorded"] = true,
+                ["excludePatterns"] = new JArray(scope.ExcludePatterns),
+                ["excludedPaths"] = new JArray(scope.ExcludedPaths),
+                ["oversizedFiles"] = new JArray(scope.OversizedFiles),
+                ["maxScannedFiles"] = scope.maxScannedFiles
+            };
         }
 
         /// <summary>

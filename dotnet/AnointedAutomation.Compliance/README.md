@@ -45,7 +45,7 @@ Namespace: `AnointedAutomation.Compliance`
 | `Finding.Validate()` | Rejects a finding with no rule id, an undefined or unknown severity, or a negative line |
 | `EvidenceItem.Validate()` | Rejects evidence with a negative line |
 | `ControlResult` | `ControlId`, `Title`, `status`, `Findings`, `Evidence`, `HumanEvidenceChecklist`, `Validate()` |
-| `ComplianceRun` | `Id`, `framework`, `startedAt`, `finishedAt`, `RootPath`, `ToolVersion`, `Controls`, `Disclaimer` (get-only, always `DisclaimerText`), `CountWithStatus()`, `Validate()` |
+| `ComplianceRun` | `Id`, `framework`, `startedAt`, `finishedAt`, `RootPath`, `ToolVersion`, `Controls`, `Scope` (`ScanScope`: `ExcludePatterns`, `ExcludedPaths`, `OversizedFiles`, `maxScannedFiles`), `Disclaimer` (get-only, always `DisclaimerText`), `CountWithStatus()`, `Validate()` |
 | `ComplianceJson` | `Serialize(ComplianceRun)`, `Deserialize(string)` |
 | `SarifExport` | `ToSarif(ComplianceRun)`, writes the run as a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) log |
 | `AppStoreProfile` | `Unknown`, `Apple`, `Google` |
@@ -129,6 +129,8 @@ dotnet run --project dotnet/AnointedAutomation.Compliance.Cli --configuration Re
 `--update-baseline` records the current failures. `--soa <file>` writes the ISO/IEC 27001 Statement of Applicability
 draft and needs `--framework iso27001`. `.github/workflows/compliance-audit.yml` runs the four frameworks on
 pull requests against `.github/compliance-baselines/`, so a new `Fail` blocks the change while existing debt does not.
+
+`--exclude <glob>` (repeatable) skips more paths on top of the defaults, which skip only generated and vendored content (`.git`, `node_modules`, `bin`, `obj`, `vendor`, `bower_components`, `Pods`, `Carthage`, `.gradle`, `.venv`, `venv`, `__pycache__`, `.next`, `.nuxt`, `.svelte-kit`, `*.min.js`, `*.min.css`, `*.g.cs`, `*.generated.cs`, `*.Designer.cs`). A bare name matches at any depth, `*` stays within a folder, `**` spans folders and a trailing `/` matches folders only. `--max-files <n>` (default 100000) is the most files one scan reads; a checkout over it fails the run with an error naming both options, never a partial report. File text is read on demand through a bounded cache (256 MiB), so a large checkout is not held in memory. Every run carries `scanScope` in the JSON and the same lists in the SARIF run `properties`: the globs, every excluded path (a folder once, ending in `/`), files too large to read and the file limit.
 The skills that document the controls and conventions are in
 [`skills/compliance/`](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/skills/compliance).
 
