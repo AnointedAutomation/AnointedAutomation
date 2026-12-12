@@ -23,7 +23,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_UnknownCampaign_Throws()
         {
             AccountSnapshotBuilder builder = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n");
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n");
 
             AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
                 () => builder.AddAdGroupsCsv("Campaign ID,Ad group ID,Ad group\n999,200,Mentoring\n"));
@@ -37,7 +37,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_UnclosedQuote_Throws()
         {
             AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
-                () => new AccountSnapshotBuilder().AddCampaignsCsv("Campaign ID,Campaign\n100,\"One\n"));
+                () => new AccountSnapshotBuilder().AddCampaignsCsv("Campaign ID,Campaign,Status\n100,\"One\n"));
 
             Assert.Contains("not closed", error.Message, StringComparison.Ordinal);
             Assert.Equal(2, error.line);
@@ -48,8 +48,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_QuotedFieldWithComma_KeepsTheComma()
         {
             AccountSnapshot snapshot = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,\"Outreach, Denver\"\n")
-                .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,\"Outreach, Denver\",enabled\n")
+                .AddLocationsCsv("Campaign ID,Location setting,Location,Location type,Excluded\n100,presence,Denver,city,false\n")
                 .AddPerformanceCsv(
                     "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
                     + "2026-01,10,1,1,enabled,other\n")
@@ -63,8 +63,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_MonthsInAnyOrder_AreSortedOldestFirst()
         {
             AccountSnapshot snapshot = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
-                .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
+                .AddLocationsCsv("Campaign ID,Location setting,Location,Location type,Excluded\n100,presence,Denver,city,false\n")
                 .AddPerformanceCsv(
                     "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
                     + "2026-03,10,1,1,enabled,other\n"
@@ -81,8 +81,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
                 () => new AccountSnapshotBuilder()
-                    .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
-                    .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")
+                    .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
+                    .AddLocationsCsv("Campaign ID,Location setting,Location,Location type,Excluded\n100,presence,Denver,city,false\n")
                     .AddPerformanceCsv(
                         "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
                         + "2026-01,10,1,1,enabled,other\n"
@@ -97,7 +97,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_CampaignWithoutLocationRow_Throws()
         {
             AccountSnapshotBuilder builder = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
                 .AddPerformanceCsv(
                     "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
                     + "2026-01,10,1,1,enabled,other\n");
@@ -112,16 +112,81 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         public void Builder_DashQualityScore_IsUnknown()
         {
             AccountSnapshot snapshot = new AccountSnapshotBuilder()
-                .AddCampaignsCsv("Campaign ID,Campaign\n100,One\n")
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
                 .AddAdGroupsCsv("Campaign ID,Ad group ID,Ad group\n100,200,Mentoring\n")
                 .AddKeywordsCsv("Campaign ID,Ad group ID,Keyword,Quality Score\n100,200,mentoring for teens,--\n")
-                .AddLocationsCsv("Campaign ID,Location setting,Location,Location type\n100,presence,Denver,city\n")
+                .AddLocationsCsv("Campaign ID,Location setting,Location,Location type,Excluded\n100,presence,Denver,city,false\n")
                 .AddPerformanceCsv(
                     "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
                     + "2026-01,10,1,1,enabled,other\n")
                 .Build();
 
             Assert.Equal(0, snapshot.Campaigns[0].AdGroups[0].Keywords[0].qualityScore);
+        }
+
+        /// <summary>A status the export does not know is refused with the line, so no campaign is guessed to be enabled.</summary>
+        [Fact]
+        public void Builder_UnknownCampaignStatus_Throws()
+        {
+            AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
+                () => new AccountSnapshotBuilder().AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,on\n"));
+
+            Assert.Contains("not enabled, paused or removed", error.Message, StringComparison.Ordinal);
+            Assert.Equal("campaigns", error.Export);
+            Assert.Equal(2, error.line);
+        }
+
+        /// <summary>An <c>Excluded</c> value other than true or false is refused with the line.</summary>
+        [Fact]
+        public void Builder_UnknownExcludedValue_Throws()
+        {
+            AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
+                () => new AccountSnapshotBuilder()
+                    .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
+                    .AddLocationsCsv("Campaign ID,Location setting,Location,Location type,Excluded\n100,presence,Denver,city,no\n"));
+
+            Assert.Contains("is not true or false", error.Message, StringComparison.Ordinal);
+            Assert.Equal("locations", error.Export);
+            Assert.Equal(2, error.line);
+        }
+
+        /// <summary>A sitelink row that names a campaign the export does not hold is refused.</summary>
+        [Fact]
+        public void Builder_SitelinkOfUnknownCampaign_Throws()
+        {
+            AdGrantsFormatException error = Assert.Throws<AdGrantsFormatException>(
+                () => new AccountSnapshotBuilder()
+                    .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,enabled\n")
+                    .AddSitelinksCsv(
+                        "Asset,Final URL,Status,Campaign\nDonate,https://example.org/donate,enabled,Missing\n"));
+
+            Assert.Contains("Missing", error.Message, StringComparison.Ordinal);
+            Assert.Equal("sitelinks", error.Export);
+            Assert.Equal(2, error.line);
+        }
+
+        /// <summary>A campaign status, an excluded location and a campaign level sitelink reach the snapshot as written.</summary>
+        [Fact]
+        public void Builder_StatusExcludedAndSitelinks_AreRead()
+        {
+            AccountSnapshot snapshot = new AccountSnapshotBuilder()
+                .AddCampaignsCsv("Campaign ID,Campaign,Status\n100,One,paused\n")
+                .AddLocationsCsv("Campaign ID,Location setting,Location,Location type,Excluded\n100,presence,Denver,city,true\n")
+                .AddSitelinksCsv(
+                    "Asset,Final URL,Status,Campaign\n"
+                    + "Donate,https://example.org/donate,enabled,One\n"
+                    + "Volunteer,https://example.org/volunteer,paused,\n")
+                .AddPerformanceCsv(
+                    "Month,Impressions,Clicks,Conversions,Conversion tracking,Conversion category\n"
+                    + "2026-01,10,1,1,enabled,other\n")
+                .Build();
+
+            Assert.Equal(CampaignStatus.Paused, snapshot.Campaigns[0].status);
+            Assert.True(snapshot.Campaigns[0].GeoTargets[0].excluded);
+            Assert.Equal(2, snapshot.Sitelinks.Count);
+            Assert.Equal("One", snapshot.Sitelinks[0].campaignName);
+            Assert.Null(snapshot.Sitelinks[1].campaignName);
+            Assert.Equal(AssetStatus.Paused, snapshot.Sitelinks[1].status);
         }
 
         /// <summary>The committed fixture folder reads into one campaign, two ad groups, one sitelink and two months.</summary>
@@ -132,7 +197,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             Assert.Single(snapshot.Campaigns);
             Assert.Equal(2, snapshot.Campaigns[0].AdGroups.Count);
-            Assert.Equal(1, snapshot.sitelinkAssets);
+            Assert.Single(snapshot.Sitelinks);
             Assert.Equal(2, snapshot.Months.Count);
             Assert.Equal(GeoSpecificity.Region, snapshot.Campaigns[0].GeoTargets[0].specificity);
         }

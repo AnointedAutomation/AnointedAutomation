@@ -1,2 +1,2 @@
-Campaign ID,Location setting,Location,Location type
-100,presence,Colorado,region
+Campaign ID,Location setting,Location,Location type,Excluded
+100,presence,Colorado,region,false

@@ -21,9 +21,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 "quality-score",
                 "single-word-keyword",
                 "geo-targeting",
+                "geo.missing",
+                "geo.broader-than-service-area",
                 "ad-groups-per-campaign",
                 "ads-per-ad-group",
-                "sitelinks",
+                "sitelinks.minimum",
                 "conversion-tracking",
             };
 
@@ -47,10 +49,13 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[1].confidence);
-            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[5].confidence);
+            Assert.Equal(FindingConfidence.Unconfirmed, linter.Rules[7].confidence);
         }
 
-        /// <summary>A compliant account passes with no findings.</summary>
+        /// <summary>
+        /// A compliant account passes: its only finding is the Info skip of the breadth rule, because no service area is
+        /// declared, so nothing fails the gate.
+        /// </summary>
         [Fact]
         public void Linter_CompliantAccount_Passes()
         {
@@ -60,10 +65,22 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(snapshot);
 
             Assert.True(report.Passed);
-            Assert.Empty(report.Findings);
+            AdGrantsFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(AdGrantSeverity.Info, finding.severity);
+            Assert.Equal("geo.broader-than-service-area", finding.RuleId);
         }
 
-        /// <summary>The committed fixture account fails with four errors and three warnings.</summary>
+        /// <summary>A declared service area that holds a blank entry is refused before a run starts.</summary>
+        [Fact]
+        public void Linter_BlankServiceAreaLocation_Throws()
+        {
+            ComplianceOptions options = new ComplianceOptions();
+            options.ServiceAreaLocations = new List<string> { "Denver", " " }.AsReadOnly();
+
+            Assert.Throws<ArgumentException>(() => new ComplianceLinter(options));
+        }
+
+        /// <summary>The committed fixture account fails with four errors and three warnings, plus the breadth skip notice.</summary>
         [Fact]
         public void Linter_FixtureAccount_FailsWithTheExpectedCounts()
         {
@@ -72,7 +89,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.False(report.Passed);
             Assert.Equal(4, report.errorCount);
             Assert.Equal(3, report.warningCount);
-            Assert.Equal(0, report.infoCount);
+            Assert.Equal(1, report.infoCount);
         }
 
         /// <summary>The text report is exactly the committed golden file.</summary>

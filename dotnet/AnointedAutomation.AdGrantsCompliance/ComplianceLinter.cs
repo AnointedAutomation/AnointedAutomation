@@ -8,8 +8,8 @@ namespace AnointedAutomation.AdGrantsCompliance
 {
     /// <summary>
     /// Runs every Google Ad Grants policy rule over one exported account and returns the findings. The rule order is
-    /// fixed (CTR, Quality Score, single-word keywords, geo-targeting, ad groups, ads, sitelinks, conversions), so two
-    /// runs of the same snapshot give the same findings in the same order.
+    /// fixed (CTR, Quality Score, single-word keywords, the three geo-targeting rules, ad groups, ads, sitelinks,
+    /// conversions), so two runs of the same snapshot give the same findings in the same order.
     /// </summary>
     public sealed class ComplianceLinter
     {
@@ -33,6 +33,17 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("The approved medical term list is not null.", nameof(options));
             }
+            if (options.ServiceAreaLocations == null)
+            {
+                throw new ArgumentException("The service area location list is not null.", nameof(options));
+            }
+            for (int i = 0; i < options.ServiceAreaLocations.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(options.ServiceAreaLocations[i]))
+                {
+                    throw new ArgumentException("A service area location is not blank.", nameof(options));
+                }
+            }
 
             _rules = new AdGrantsRule[]
             {
@@ -40,9 +51,11 @@ namespace AnointedAutomation.AdGrantsCompliance
                 new QualityScoreRule(options.qualityScoreThreshold),
                 new SingleWordKeywordRule(options.BrandTerms, options.ApprovedMedicalTerms),
                 new GeoTargetingRule(),
+                new GeoMissingRule(),
+                new GeoServiceAreaRule(options.ServiceAreaLocations),
                 new AdGroupsPerCampaignRule(),
                 new AdsPerAdGroupRule(options.requireTwoAdsPerAdGroup, options.exemptResponsiveSearchAdGroups),
-                new SitelinkRule(options.minimumSitelinks),
+                new SitelinksMinimumRule(options.SitelinksPerCampaign),
                 new ConversionTrackingRule(),
             };
         }

@@ -20,29 +20,32 @@ namespace AnointedAutomation.AdGrantsCompliance
         private readonly HashSet<string> _adIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<MonthlyPerformance> _months = new List<MonthlyPerformance>();
         private readonly HashSet<DateOnly> _monthKeys = new HashSet<DateOnly>();
-        private int _sitelinkAssets;
+        private readonly HashSet<string> _campaignNames = new HashSet<string>(StringComparer.Ordinal);
+        private readonly List<SitelinkAsset> _sitelinks = new List<SitelinkAsset>();
 
         /// <summary>Reads the campaign export.</summary>
-        /// <param name="csv">Columns <c>Campaign ID</c> and <c>Campaign</c>. Not null.</param>
+        /// <param name="csv">Columns <c>Campaign ID</c>, <c>Campaign</c> and <c>Status</c>. Not null.</param>
         /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="AdGrantsFormatException">The export is malformed, or an id or name is missing.</exception>
+        /// <exception cref="AdGrantsFormatException">The export is malformed, or an id, name or status is missing or invalid.</exception>
         public AccountSnapshotBuilder AddCampaignsCsv(string csv)
         {
             IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "campaigns");
-            Dictionary<string, int> columns = Header(rows[0], "campaigns", "Campaign ID", "Campaign");
+            Dictionary<string, int> columns = Header(rows[0], "campaigns", "Campaign ID", "Campaign", "Status");
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
                 string id = Required(row, columns, "Campaign ID", "campaigns");
                 string name = Required(row, columns, "Campaign", "campaigns");
+                CampaignStatus status = ParseCampaignStatus(Required(row, columns, "Status", "campaigns"), row.line);
                 if (_campaignsById.ContainsKey(id))
                 {
                     throw new AdGrantsFormatException("The campaign id '" + id + "' appears twice.", "campaigns", row.line);
                 }
 
-                CampaignDraft draft = new CampaignDraft(id, name);
+                CampaignDraft draft = new CampaignDraft(id, name, status);
                 _campaigns.Add(draft);
                 _campaignsById.Add(id, draft);
+                _campaignNames.Add(name);
             }
 
             return this;
@@ -128,35 +131,55 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>Reads the sitelink asset export.</summary>
-        /// <param name="csv">Column <c>Asset</c>, one row per sitelink asset. Not null.</param>
+        /// <param name="csv">
+        /// Columns <c>Asset</c>, <c>Final URL</c> and <c>Status</c>, one row per sitelink asset, and an optional
+        /// <c>Campaign</c> that names the campaign of a campaign level asset. Not null.
+        /// </param>
         /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="AdGrantsFormatException">A row has no asset text, or the column is missing.</exception>
+        /// <exception cref="AdGrantsFormatException">A value is missing or invalid, or the campaign is not in the campaigns export.</exception>
         public AccountSnapshotBuilder AddSitelinksCsv(string csv)
         {
             IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "sitelinks");
-            Dictionary<string, int> columns = Header(rows[0], "sitelinks", "Asset");
-            int count = 0;
+            Dictionary<string, int> columns = Header(rows[0], "sitelinks", "Asset", "Final URL", "Status");
             for (int i = 1; i < rows.Count; i++)
             {
-                Required(rows[i], columns, "Asset", "sitelinks");
-                count++;
+                CsvRow row = rows[i];
+                string text = Required(row, columns, "Asset", "sitelinks");
+                string url = Required(row, columns, "Final URL", "sitelinks");
+                AssetStatus status = ParseAssetStatus(Required(row, columns, "Status", "sitelinks"), row.line);
+                string? campaign = Optional(row, columns, "Campaign");
+                if (campaign != null && !_campaignNames.Contains(campaign))
+                {
+                    throw new AdGrantsFormatException(
+                        "The campaign '" + campaign + "' is not in the campaigns export.",
+                        "sitelinks",
+                        row.line);
+                }
+
+                _sitelinks.Add(new SitelinkAsset(text, url, status, campaign));
             }
 
-            _sitelinkAssets = count;
             return this;
         }
 
         /// <summary>Reads the campaign location export.</summary>
         /// <param name="csv">
-        /// Columns <c>Campaign ID</c>, <c>Location setting</c>, <c>Location</c> and <c>Location type</c>, one row per
-        /// target. Not null.
+        /// Columns <c>Campaign ID</c>, <c>Location setting</c>, <c>Location</c>, <c>Location type</c> and
+        /// <c>Excluded</c>, one row per target or exclusion. Not null.
         /// </param>
         /// <returns>This builder, for chaining.</returns>
         /// <exception cref="AdGrantsFormatException">A row names an unknown campaign, or a value is not recognized.</exception>
         public AccountSnapshotBuilder AddLocationsCsv(string csv)
         {
             IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "locations");
-            Dictionary<string, int> columns = Header(rows[0], "locations", "Campaign ID", "Location setting", "Location", "Location type");
+            Dictionary<string, int> columns = Header(
+                rows[0],
+                "locations",
+                "Campaign ID",
+                "Location setting",
+                "Location",
+                "Location type",
+                "Excluded");
             for (int i = 1; i < rows.Count; i++)
             {
                 CsvRow row = rows[i];
@@ -164,6 +187,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 string settingText = Required(row, columns, "Location setting", "locations");
                 string location = Required(row, columns, "Location", "locations");
                 string typeText = Required(row, columns, "Location type", "locations");
+                bool excluded = ParseExcluded(Required(row, columns, "Excluded", "locations"), row.line);
                 CampaignDraft campaign = Campaign(campaignId, row.line, "locations");
                 GeoSetting setting = ParseGeoSetting(settingText, row.line);
                 GeoSpecificity specificity = ParseGeoSpecificity(typeText, row.line);
@@ -181,7 +205,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                         row.line);
                 }
 
-                campaign.GeoTargets.Add(new GeoTarget(location, specificity));
+                campaign.GeoTargets.Add(new GeoTarget(location, specificity, excluded));
             }
 
             return this;
@@ -294,13 +318,14 @@ namespace AnointedAutomation.AdGrantsCompliance
                     draft.Name,
                     draft.Setting,
                     draft.GeoTargets.AsReadOnly(),
-                    adGroups.AsReadOnly()));
+                    adGroups.AsReadOnly(),
+                    draft.Status));
             }
 
             List<MonthlyPerformance> months = new List<MonthlyPerformance>(_months);
             months.Sort(CompareMonths);
 
-            return new AccountSnapshot(campaigns.AsReadOnly(), months.AsReadOnly(), _sitelinkAssets, this.Conversion);
+            return new AccountSnapshot(campaigns.AsReadOnly(), months.AsReadOnly(), _sitelinks.AsReadOnly(), this.Conversion);
         }
 
         private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
@@ -411,6 +436,86 @@ namespace AnointedAutomation.AdGrantsCompliance
             }
 
             return score;
+        }
+
+        private static CampaignStatus ParseCampaignStatus(string text, int line)
+        {
+            if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignStatus.Enabled;
+            }
+            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignStatus.Paused;
+            }
+            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return CampaignStatus.Removed;
+            }
+
+            throw new AdGrantsFormatException(
+                "The campaign status '" + text + "' is not enabled, paused or removed.",
+                "campaigns",
+                line);
+        }
+
+        private static AssetStatus ParseAssetStatus(string text, int line)
+        {
+            if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
+            {
+                return AssetStatus.Enabled;
+            }
+            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
+            {
+                return AssetStatus.Paused;
+            }
+            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return AssetStatus.Removed;
+            }
+
+            throw new AdGrantsFormatException(
+                "The sitelink status '" + text + "' is not enabled, paused or removed.",
+                "sitelinks",
+                line);
+        }
+
+        private static bool ParseExcluded(string text, int line)
+        {
+            if (string.Equals(text, "true", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+            if (string.Equals(text, "false", StringComparison.OrdinalIgnoreCase))
+            {
+                return false;
+            }
+
+            throw new AdGrantsFormatException(
+                "The Excluded value '" + text + "' is not true or false.",
+                "locations",
+                line);
+        }
+
+        private static string? Optional(CsvRow row, Dictionary<string, int> columns, string column)
+        {
+            int index;
+            if (!columns.TryGetValue(column, out index))
+            {
+                return null;
+            }
+            if (index >= row.Fields.Count)
+            {
+                return null;
+            }
+
+            string value = row.Fields[index].Trim();
+            if (value.Length == 0)
+            {
+                return null;
+            }
+
+            return value;
         }
 
         private static long ParseCount(string text, string column, int line)
@@ -573,15 +678,18 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         private sealed class CampaignDraft
         {
-            internal CampaignDraft(string id, string name)
+            internal CampaignDraft(string id, string name, CampaignStatus status)
             {
                 this.Id = id;
                 this.Name = name;
+                this.Status = status;
             }
 
             internal string Id { get; }
 
             internal string Name { get; }
+
+            internal CampaignStatus Status { get; }
 
             internal bool HasSetting { get; set; }
 
