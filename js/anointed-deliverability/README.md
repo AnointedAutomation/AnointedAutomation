@@ -2,9 +2,9 @@
 Jesus is King ✝️
 
 
-Email deliverability preflight for Node.js, with no runtime dependencies. It checks a sending domain's SPF, DKIM and
-DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses, Gmail
-and Yahoo bulk-sender readiness, and a 10DLC SMS campaign before anything is sent.
+Email deliverability preflight for Node.js, with no runtime dependencies. This release checks a sending domain's SPF,
+DKIM and DMARC records. The `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses,
+the Gmail and Yahoo bulk-sender readiness score, and the 10DLC SMS campaign arrive with #845 part 2.
 
 The checks are a port of the .NET package `AnointedAutomation.Deliverability`: the same finding codes, severities,
 messages and JSON, so a team can run the same preflight from Node or .NET and get the same answers.
@@ -13,7 +13,8 @@ MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointed
 
 ## Status
 
-Every check ships. The command-line report lands with #844.
+The npm package ships the SPF, DKIM and DMARC checks. The header, reverse DNS, readiness and 10DLC checks arrive with
+#845 part 2. The command-line report lands with #844.
 
 | Area | Issue |
 |---|---|
