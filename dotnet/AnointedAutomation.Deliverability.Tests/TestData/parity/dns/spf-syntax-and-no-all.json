@@ -1,0 +1,13 @@
+{
+  "check": "spf",
+  "domain": "spf-syntax.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-syntax.example.com": {
+      "TXT": [
+        "v=spf1 ip4:999.0.0.1/33"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":1,"infoCount":0,"findings":[{"code":"spf.syntax","severity":"error","message":"The SPF record at spf-syntax.example.com has a token that is not valid SPF: ip4:999.0.0.1/33.","evidence":"ip4:999.0.0.1/33","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.6"},{"code":"spf.no-all","severity":"warning","message":"The SPF record at spf-syntax.example.com has no all mechanism and no redirect, so receivers get no verdict for a sender the record does not name.","evidence":"v=spf1 ip4:999.0.0.1/33","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.7"}]}
+}

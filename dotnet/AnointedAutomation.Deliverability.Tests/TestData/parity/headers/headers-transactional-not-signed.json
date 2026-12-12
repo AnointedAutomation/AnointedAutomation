@@ -1,0 +1,6 @@
+{
+  "check": "headers",
+  "kind": "transactional",
+  "headers": "From: receipts@example.com\nList-Unsubscribe: <mailto:unsubscribe@example.com>\nDKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=s1; h=from; bh=abc; b=def\n",
+  "expected": {"passed":false,"errorCount":1,"warningCount":1,"infoCount":0,"findings":[{"code":"unsub.no-https","severity":"error","message":"The List-Unsubscribe header has no https URI, so a mail client cannot offer one-click unsubscribe.","evidence":"mailto:unsubscribe@example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc8058#section-3.1"},{"code":"unsub.not-signed","severity":"warning","message":"No DKIM-Signature header lists both List-Unsubscribe headers in its h= tag, so a mail client cannot trust that the unsubscribe link came from the sender.","evidence":"v=1; a=rsa-sha256; d=example.com; s=s1; h=from; bh=abc; b=def","docUrl":"https://www.rfc-editor.org/rfc/rfc8058#section-4"}]}
+}

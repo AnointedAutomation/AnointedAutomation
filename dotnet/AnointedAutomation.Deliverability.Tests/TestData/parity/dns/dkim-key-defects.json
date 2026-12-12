@@ -1,0 +1,39 @@
+{
+  "check": "dkim",
+  "domain": "dkim-keys.example.com",
+  "selectors": ["multi", "dsa", "test", "sha1", "revoked", "short512", "short1024", "bad", "good"],
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "multi._domainkey.dkim-keys.example.com": {
+      "TXT": [
+        "v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug+OhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd+SIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7+BLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/+lDpy3CuC8/aS71HjliQIDAQAB",
+        "v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug+OhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd+SIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7+BLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/+lDpy3CuC8/aS71HjliQIDAQAB"
+      ]
+    },
+    "dsa._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; k=dsa; p=Zm9v"]
+    },
+    "test._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; t=y; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug+OhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd+SIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7+BLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/+lDpy3CuC8/aS71HjliQIDAQAB"]
+    },
+    "sha1._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; h=sha1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug+OhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd+SIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7+BLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/+lDpy3CuC8/aS71HjliQIDAQAB"]
+    },
+    "revoked._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; p="]
+    },
+    "short512._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; p=MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAMeCmTmBhCH15KKmCt7qXsxw/rI74gh+1QiSofWCH9vLzsjaqPH08BfCrE2tn8YeKIzqLB1q1lWJ4Ipd5PN/B1UCAwEAAQ=="]
+    },
+    "short1024._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDYa96FnWIjga+lUSLftK9LAHcMDBk1VNjN90BNm5DsX+QpKgw+7X9FBrfaYcB5P/EIrBbyz/YlfLeU5gE1kAsvUI/bL9Vg296IXX4YxvWKv9b0MTyg94b/I+vacJIVj60q03hKIc1T6NcJjHGozGZyNH0FSUUS0ar9grj6gyOzOwIDAQAB"]
+    },
+    "bad._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; p=@@not base64@@"]
+    },
+    "good._domainkey.dkim-keys.example.com": {
+      "TXT": ["v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug+OhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd+SIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7+BLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/+lDpy3CuC8/aS71HjliQIDAQAB"]
+    }
+  },
+  "expected": {"passed":false,"errorCount":4,"warningCount":3,"infoCount":1,"findings":[{"code":"dkim.key-too-short","severity":"error","message":"The RSA key of short512 is 512 bits, under the 1024-bit minimum receivers accept.","evidence":"v=DKIM1; p=MFwwDQYJKoZIhvcNAQEBBQADSwAwSAJBAMeCmTmBhCH15KKmCt7qXsxw/rI74gh\u002B1QiSofWCH9vLzsjaqPH08BfCrE2tn8YeKIzqLB1q1lWJ4Ipd5PN/B1UCAwEAAQ==","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.key-type","severity":"error","message":"The selector dsa states k=dsa, and RFC 6376 defines rsa and ed25519.","evidence":"v=DKIM1; k=dsa; p=Zm9v","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.syntax","severity":"error","message":"The p= of bad is not valid base64.","evidence":"v=DKIM1; p=@@not base64@@","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.syntax","severity":"error","message":"The selector multi publishes 2 TXT records, and RFC 6376 allows one key record per selector.","evidence":"v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug\u002BOhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd\u002BSIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7\u002BBLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/\u002BlDpy3CuC8/aS71HjliQIDAQAB | v=DKIM1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug\u002BOhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd\u002BSIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7\u002BBLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/\u002BlDpy3CuC8/aS71HjliQIDAQAB","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.key-revoked","severity":"warning","message":"The selector revoked publishes an empty p=, which revokes the key.","evidence":"v=DKIM1; p=","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.sha1-only","severity":"warning","message":"The selector sha1 allows only the sha1 hash in h=, which RFC 8301 deprecates.","evidence":"v=DKIM1; h=sha1; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug\u002BOhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd\u002BSIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7\u002BBLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/\u002BlDpy3CuC8/aS71HjliQIDAQAB","docUrl":"https://www.rfc-editor.org/rfc/rfc8301#section-3.1"},{"code":"dkim.test-mode","severity":"warning","message":"The selector test sets t=y, so receivers may treat the key as a test key and ignore its signatures.","evidence":"v=DKIM1; t=y; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug\u002BOhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd\u002BSIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7\u002BBLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/\u002BlDpy3CuC8/aS71HjliQIDAQAB","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"},{"code":"dkim.key-short","severity":"info","message":"The RSA key of short1024 is 1024 bits, and 2048 is the recommended size.","evidence":"v=DKIM1; p=MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDYa96FnWIjga\u002BlUSLftK9LAHcMDBk1VNjN90BNm5DsX\u002BQpKgw\u002B7X9FBrfaYcB5P/EIrBbyz/YlfLeU5gE1kAsvUI/bL9Vg296IXX4YxvWKv9b0MTyg94b/I\u002BvacJIVj60q03hKIc1T6NcJjHGozGZyNH0FSUUS0ar9grj6gyOzOwIDAQAB","docUrl":"https://www.rfc-editor.org/rfc/rfc6376#section-3.6.1"}]}
+}

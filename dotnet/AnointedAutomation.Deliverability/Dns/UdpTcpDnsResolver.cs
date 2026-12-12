@@ -24,6 +24,13 @@ namespace AnointedAutomation.Deliverability.Dns
         private const int MaxUdpResponseSize = 4096;
         private const int MaxTcpResponseSize = 65535;
 
+        /// <summary>
+        /// How many resolvers this process has constructed. The parity fixture tests (#846) read it before and after
+        /// their run to prove no fixture built a real resolver, so every DNS read there goes through
+        /// <c>FakeDnsResolver</c>.
+        /// </summary>
+        internal static int InstanceCount { get; private set; }
+
         private readonly DnsResolverOptions _options;
         private readonly IDnsTransport _transport;
         private readonly Func<ushort> _idSource;
@@ -60,6 +67,7 @@ namespace AnointedAutomation.Deliverability.Dns
                 throw new ArgumentNullException(nameof(idSource));
             }
 
+            InstanceCount++;
             _options = options;
             _transport = transport;
             _idSource = idSource;

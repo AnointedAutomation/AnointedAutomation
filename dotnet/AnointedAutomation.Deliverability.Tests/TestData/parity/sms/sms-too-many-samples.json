@@ -1,0 +1,31 @@
+{
+  "check": "sms",
+  "registration": {
+    "brandLegalName": "Grace Community Church",
+    "ein": "12-3456789",
+    "useCase": "Charity",
+    "description": "Weekly service reminders and giving updates for the members of Grace Community Church who asked for texts.",
+    "sampleMessages": [
+      "Grace Community Church: Sunday service starts at 9:00 AM. Reply STOP to opt out.",
+      "Grace Community Church: the pantry opens at 10 AM. Reply STOP to opt out.",
+      "Grace Community Church: giving statements are ready. Reply STOP to opt out.",
+      "Grace Community Church: the youth group meets tonight. Reply STOP to opt out.",
+      "Grace Community Church: prayer night is at 7 PM. Reply STOP to opt out.",
+      "Grace Community Church: the choir practice moved to 6 PM. Reply STOP to opt out."
+    ],
+    "optInMethod": "WebForm",
+    "optInEvidence": "Members tick the SMS box on https://grace.example.org/sms.",
+    "optOutKeywords": ["END"],
+    "helpKeywords": ["HELP"],
+    "helpResponse": "Grace Community Church help: call the office at 555-0100.",
+    "messageFrequency": "2 to 4 messages per month.",
+    "privacyPolicyUrl": "https://grace.example.org/privacy",
+    "privacyPolicyText": "Mobile information will not be shared with third parties for marketing or promotional purposes.",
+    "termsUrl": "https://grace.example.org/terms",
+    "messagesContainLinks": false,
+    "messagesContainPhoneNumbers": false,
+    "ageGatedContent": false,
+    "prohibitedContent": false
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":1,"infoCount":0,"findings":[{"code":"campaign.opt-out-keywords","severity":"error","message":"The opt-out keywords do not include STOP, and carriers require STOP for every campaign.","evidence":"END","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.samples-too-many","severity":"warning","message":"The registration supplies 6 sample messages and a registry asks for no more than 5.","evidence":"sample messages: 6","docUrl":"https://www.campaignregistry.com/"}]}
+}

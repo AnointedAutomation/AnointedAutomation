@@ -155,12 +155,15 @@ namespace AnointedAutomation.Deliverability.Spf
         /// <returns>The error finding.</returns>
         private static DeliverabilityFinding MultipleRecords(string domain, List<string> records)
         {
+            // The evidence sorts the records, so the answer order a resolver returns never changes the finding.
+            List<string> ordered = new List<string>(records);
+            ordered.Sort(StringComparer.Ordinal);
             return Finding(
                 "spf.multiple-records",
                 DeliverabilitySeverity.Error,
                 "The domain " + domain + " publishes " + records.Count.ToString(CultureInfo.InvariantCulture)
                 + " SPF records, and RFC 7208 allows one, so receivers return permerror.",
-                string.Join(" | ", records),
+                string.Join(" | ", ordered),
                 "4.5");
         }
 

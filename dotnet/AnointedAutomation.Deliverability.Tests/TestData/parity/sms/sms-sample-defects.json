@@ -1,0 +1,27 @@
+{
+  "check": "sms",
+  "registration": {
+    "brandLegalName": "Harvest Market",
+    "ein": "98-7654321",
+    "useCase": "Marketing",
+    "description": "Weekly offers and store news for Harvest Market customers who asked for text messages.",
+    "sampleMessages": [
+      "Fresh produce is in this week.",
+      "See the deals at https://bit.ly/harvest this week."
+    ],
+    "optInMethod": "Keyword",
+    "optInEvidence": "Customers text HARVEST to 555-0100 and agree to the terms on the sign in the store.",
+    "optOutKeywords": ["STOP"],
+    "helpKeywords": ["HELP"],
+    "helpResponse": "Harvest Market help: reply STOP to opt out.",
+    "messageFrequency": "4 messages per month.",
+    "privacyPolicyUrl": "https://harvest.example.org/privacy",
+    "privacyPolicyText": "Mobile information will not be shared with third parties for marketing or promotional purposes.",
+    "termsUrl": "https://harvest.example.org/terms",
+    "messagesContainLinks": false,
+    "messagesContainPhoneNumbers": false,
+    "ageGatedContent": true,
+    "prohibitedContent": true
+  },
+  "expected": {"passed":false,"errorCount":6,"warningCount":1,"infoCount":0,"findings":[{"code":"campaign.links-undeclared","severity":"error","message":"Sample message 1 contains the URL https://bit.ly/harvest and the registration says its messages contain no links.","evidence":"sample[1]: https://bit.ly/harvest","docUrl":"https://www.campaignregistry.com/"},{"code":"campaign.prohibited-content","severity":"error","message":"The registration flags prohibited content: sex, hate, alcohol, firearms or tobacco, which carriers do not allow in A2P messages.","evidence":"prohibited content flag: true","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.public-shortener","severity":"error","message":"Sample message 1 links through the public URL shortener bit.ly, which carriers and registries treat as a link they cannot inspect.","evidence":"sample[1]: https://bit.ly/harvest","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.sample-missing-brand","severity":"error","message":"Sample message 0 never names the brand Harvest Market.","evidence":"sample[0]: Fresh produce is in this week.","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.sample-missing-brand","severity":"error","message":"Sample message 1 never names the brand Harvest Market.","evidence":"sample[1]: See the deals at https://bit.ly/harvest this week.","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.sample-missing-opt-out","severity":"error","message":"No sample message tells the recipient how to opt out, and carriers require opt-out wording in every sample.","evidence":"sample[0]: Fresh produce is in this week. | sample[1]: See the deals at https://bit.ly/harvest this week.","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.age-gated","severity":"warning","message":"The registration flags age-gated content, which a carrier reviews by hand and may refuse for an A2P campaign.","evidence":"age-gated content flag: true","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"}]}
+}

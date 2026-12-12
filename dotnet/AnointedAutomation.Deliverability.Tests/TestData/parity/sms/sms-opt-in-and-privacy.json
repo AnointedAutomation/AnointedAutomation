@@ -1,0 +1,26 @@
+{
+  "check": "sms",
+  "registration": {
+    "brandLegalName": "Grace Community Church",
+    "ein": "12-3456789",
+    "useCase": "Charity",
+    "description": "Weekly service reminders and giving updates for the members of Grace Community Church who asked for texts.",
+    "sampleMessages": [
+      "Grace Community Church: Sunday service starts at 9:00 AM. Reply STOP to opt out.",
+      "Grace Community Church reminder: the food pantry opens at 10 AM today. Reply STOP to opt out."
+    ],
+    "optInMethod": "Verbal",
+    "optOutKeywords": ["STOP"],
+    "helpKeywords": ["HELP"],
+    "helpResponse": "Grace Community Church help: call the office at 555-0100.",
+    "messageFrequency": "2 messages per month.",
+    "privacyPolicyUrl": "http://grace.example.org/privacy",
+    "privacyPolicyText": "We respect your privacy and keep your details safe.",
+    "termsUrl": "https://grace.example.org/terms",
+    "messagesContainLinks": false,
+    "messagesContainPhoneNumbers": false,
+    "ageGatedContent": false,
+    "prohibitedContent": false
+  },
+  "expected": {"passed":false,"errorCount":3,"warningCount":0,"infoCount":0,"findings":[{"code":"campaign.opt-in-unproven","severity":"error","message":"The registration describes opt-in as Verbal and supplies no written evidence, which a carrier cannot audit.","evidence":"opt-in method: Verbal","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.privacy-no-sms-statement","severity":"error","message":"The privacy policy text does not state that mobile information is not shared with third parties for marketing, which a carrier asks for.","evidence":"We respect your privacy and keep your details safe.","docUrl":"https://www.ctia.org/the-wireless-industry/industry-commitments/messaging-interoperability-sms-mms"},{"code":"campaign.url-not-https","severity":"error","message":"The privacy policy URL http://grace.example.org/privacy does not use https.","evidence":"http://grace.example.org/privacy","docUrl":"https://www.campaignregistry.com/"}]}
+}

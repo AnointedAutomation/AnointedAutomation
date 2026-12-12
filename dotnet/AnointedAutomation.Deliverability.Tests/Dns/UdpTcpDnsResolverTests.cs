@@ -192,6 +192,22 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
                 name);
         }
 
+        /// <summary>
+        /// Proves constructing a resolver counts it, which is how the parity fixtures prove they never build the
+        /// production resolver.
+        /// </summary>
+        [Fact]
+        public void Constructor_CountsInstances()
+        {
+            int before = UdpTcpDnsResolver.InstanceCount;
+            FixtureTransport transport = new FixtureTransport();
+
+            UdpTcpDnsResolver resolver = Resolver(transport, 1, 1);
+
+            Assert.Equal(before + 1, UdpTcpDnsResolver.InstanceCount);
+            Assert.NotNull(resolver);
+        }
+
         private static UdpTcpDnsResolver Resolver(FixtureTransport transport, int retries, int nameservers)
         {
             List<IPAddress> servers = new List<IPAddress>();

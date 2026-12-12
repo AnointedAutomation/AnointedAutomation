@@ -1,0 +1,13 @@
+{
+  "check": "spf",
+  "domain": "spf-all-neutral.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-all-neutral.example.com": {
+      "TXT": [
+        "v=spf1 ?all"
+      ]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":1,"infoCount":0,"findings":[{"code":"spf.all-neutral","severity":"warning","message":"The SPF record at spf-all-neutral.example.com ends with ?all, so receivers get no verdict about unlisted senders.","evidence":"v=spf1 ?all","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-5.1"}]}
+}

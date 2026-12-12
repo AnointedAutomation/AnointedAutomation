@@ -1,0 +1,13 @@
+{
+  "check": "spf",
+  "domain": "spf-all-pass.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-all-pass.example.com": {
+      "TXT": [
+        "v=spf1 ip4:192.0.2.0/24 +all"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.all-pass","severity":"error","message":"The SPF record at spf-all-pass.example.com ends with \u002Ball or a bare all, which authorizes every sender in the world to send as the domain.","evidence":"v=spf1 ip4:192.0.2.0/24 \u002Ball","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-5.1"}]}
+}

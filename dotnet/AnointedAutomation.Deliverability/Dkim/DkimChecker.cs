@@ -224,11 +224,14 @@ namespace AnointedAutomation.Deliverability.Dkim
 
             if (answer.Records.Count > 1)
             {
+                // The evidence sorts the records, so the answer order a resolver returns never changes the finding.
+                List<string> ordered = new List<string>(answer.Records);
+                ordered.Sort(StringComparer.Ordinal);
                 report.Add(Finding(
                     "dkim.syntax",
                     DeliverabilitySeverity.Error,
                     "The selector " + selector + " publishes " + answer.Records.Count.ToString(CultureInfo.InvariantCulture) + " TXT records, and RFC 6376 allows one key record per selector.",
-                    string.Join(" | ", answer.Records),
+                    string.Join(" | ", ordered),
                     KeyRecordDocUrl));
                 return new DkimSelectorResult(selector, true, null, null, false, false);
             }

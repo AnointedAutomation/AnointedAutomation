@@ -1,0 +1,18 @@
+{
+  "check": "spf",
+  "domain": "spf-loop-a.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-loop-a.example.com": {
+      "TXT": [
+        "v=spf1 include:spf-loop-b.example.com -all"
+      ]
+    },
+    "spf-loop-b.example.com": {
+      "TXT": [
+        "v=spf1 include:spf-loop-a.example.com -all"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.include-loop","severity":"error","message":"The include of spf-loop-a.example.com closes a loop in the SPF tree (spf-loop-a.example.com -\u003E spf-loop-b.example.com -\u003E spf-loop-a.example.com), so evaluation would never end.","evidence":"include:spf-loop-a.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4"}]}
+}
