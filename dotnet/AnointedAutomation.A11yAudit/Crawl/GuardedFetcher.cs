@@ -163,14 +163,14 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The one client the default transport uses; it never follows a redirect itself, so the guard sees it.</summary>
         private static readonly HttpClient Client = CreateClient();
 
-        private readonly CrawlHttpHandler _handler;
+        private readonly CrawlHttpHandler? _handler;
         private readonly TimeSpan _timeout;
         private readonly int _maxBytes;
         private readonly string _userAgent;
 
         /// <summary>Creates a fetcher over a real HTTP client with the tool's own user agent.</summary>
         public GuardedFetcher()
-            : this(DefaultUserAgent)
+            : this(null, null, DefaultTimeout, DefaultMaxBytes)
         {
         }
 
@@ -180,26 +180,18 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// </param>
         /// <exception cref="ArgumentException"><paramref name="userAgent"/> is blank.</exception>
         public GuardedFetcher(string userAgent)
+            : this(null, userAgent, DefaultTimeout, DefaultMaxBytes)
         {
-            if (string.IsNullOrWhiteSpace(userAgent))
-            {
-                throw new ArgumentException("A fetcher needs a user agent that is not blank.", nameof(userAgent));
-            }
-
-            _handler = ReadOverHttpAsync;
-            _timeout = DefaultTimeout;
-            _maxBytes = DefaultMaxBytes;
-            _userAgent = userAgent;
         }
 
-        /// <summary>Creates a fetcher over an injected transport.</summary>
+        /// <summary>Creates a fetcher over an injected transport, with the agent the default transport sends.</summary>
         /// <param name="handler">The transport. Not null.</param>
         /// <param name="timeout">The timeout for one read. More than zero.</param>
         /// <param name="maxBytes">The byte cap for one body. More than zero.</param>
         /// <exception cref="ArgumentNullException"><paramref name="handler"/> is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The timeout or the cap is not positive.</exception>
         public GuardedFetcher(CrawlHttpHandler handler, TimeSpan timeout, int maxBytes)
-            : this(handler, timeout, maxBytes, DefaultUserAgent)
+            : this(RequireHandler(handler), null, timeout, maxBytes)
         {
         }
 
@@ -212,10 +204,22 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <exception cref="ArgumentOutOfRangeException">The timeout or the cap is not positive.</exception>
         /// <exception cref="ArgumentException"><paramref name="userAgent"/> is blank.</exception>
         public GuardedFetcher(CrawlHttpHandler handler, TimeSpan timeout, int maxBytes, string userAgent)
+            : this(RequireHandler(handler), userAgent, timeout, maxBytes)
         {
-            if (handler == null)
+        }
+
+        /// <summary>Creates a fetcher over an injected transport, with the agent the default transport sends.</summary>
+        /// <param name="handler">The transport, or null for a real HTTP client.</param>
+        /// <param name="userAgent">The user agent, or null for <see cref="DefaultUserAgent"/>.</param>
+        /// <param name="timeout">The timeout for one read. More than zero.</param>
+        /// <param name="maxBytes">The byte cap for one body. More than zero.</param>
+        /// <exception cref="ArgumentException">The user agent is blank.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The timeout or the cap is not positive.</exception>
+        private GuardedFetcher(CrawlHttpHandler? handler, string? userAgent, TimeSpan timeout, int maxBytes)
+        {
+            if (userAgent != null && userAgent.Trim().Length == 0)
             {
-                throw new ArgumentNullException(nameof(handler));
+                throw new ArgumentException("The user agent cannot be blank.", nameof(userAgent));
             }
             if (timeout <= TimeSpan.Zero)
             {
@@ -225,15 +229,11 @@ namespace AnointedAutomation.A11yAudit.Crawl
             {
                 throw new ArgumentOutOfRangeException(nameof(maxBytes), "The byte cap must be positive.");
             }
-            if (string.IsNullOrWhiteSpace(userAgent))
-            {
-                throw new ArgumentException("A fetcher needs a user agent that is not blank.", nameof(userAgent));
-            }
 
             _handler = handler;
+            _userAgent = userAgent == null ? DefaultUserAgent : userAgent;
             _timeout = timeout;
             _maxBytes = maxBytes;
-            _userAgent = userAgent;
         }
 
         /// <summary>The timeout for one read.</summary>
@@ -281,7 +281,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 using (CancellationTokenSource timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                 {
                     timeoutSource.CancelAfter(_timeout);
-                    answer = await _handler(start, timeoutSource.Token).ConfigureAwait(false);
+                    answer = await SendAsync(start, timeoutSource.Token).ConfigureAwait(false);
                 }
             }
             catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -326,7 +326,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
                     using (CancellationTokenSource hopTimeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken))
                     {
                         hopTimeout.CancelAfter(_timeout);
-                        answer = await _handler(target, hopTimeout.Token).ConfigureAwait(false);
+                        answer = await SendAsync(target, hopTimeout.Token).ConfigureAwait(false);
                     }
                 }
                 catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
@@ -394,6 +394,46 @@ namespace AnointedAutomation.A11yAudit.Crawl
             return client;
         }
 
+        /// <summary>Refuses a null transport, so a caller's mistake is not read as "use the network".</summary>
+        /// <param name="handler">The transport.</param>
+        /// <returns>The transport.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="handler"/> is null.</exception>
+        private static CrawlHttpHandler RequireHandler(CrawlHttpHandler? handler)
+        {
+            if (handler == null)
+            {
+                throw new ArgumentNullException(nameof(handler));
+            }
+
+            return handler;
+        }
+
+
+        /// <summary>Reads one URL through the transport the caller gave, or over the real HTTP client.</summary>
+        /// <param name="uri">The absolute URL to read.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>The answer.</returns>
+        private Task<CrawlHttpResponse> SendAsync(Uri uri, CancellationToken cancellationToken)
+        {
+            if (_handler != null)
+            {
+                return _handler(uri, cancellationToken);
+            }
+
+            return ReadOverHttpAsync(uri, cancellationToken);
+        }
+
+        /// <summary>Sends one request with the agent the caller chose.</summary>
+        /// <param name="request">The request. Not null.</param>
+        /// <param name="cancellationToken">Cancels the read.</param>
+        /// <returns>The answer.</returns>
+        private async Task<HttpResponseMessage> SendOverHttpAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            return await Client
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         /// <summary>Reads one answer over HTTP with the guard's own cap, timeout and user agent.</summary>
         /// <param name="uri">The absolute URL to read.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
@@ -401,9 +441,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
         private async Task<CrawlHttpResponse> ReadOverHttpAsync(Uri uri, CancellationToken cancellationToken)
         {
             using (HttpRequestMessage request = CreateRequest(uri))
-            using (HttpResponseMessage response = await Client
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                .ConfigureAwait(false))
+            using (HttpResponseMessage response = await SendOverHttpAsync(request, cancellationToken).ConfigureAwait(false))
             {
                 string? location = response.Headers.Location == null ? null : response.Headers.Location.ToString();
                 byte[] body = Array.Empty<byte>();

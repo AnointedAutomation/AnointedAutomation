@@ -7,7 +7,7 @@
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PackAsTool>True</PackAsTool>
-    <ToolCommandName>anointed-a11y-audit</ToolCommandName>
+    <ToolCommandName>anointed-a11y</ToolCommandName>
     <PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
     <Title>AnointedAutomation.A11yAudit.Cli</Title>
     <Company>Anointed Automation Corporation - Alexander Fields</Company>

@@ -619,16 +619,22 @@ and the CI gate, so a site gets one deterministic report whichever stack runs it
 - `Axe`: `AxeResultsImporter.Parse` and `AxeResultsImporter.Merge` read axe-core JSON text and merge it into a site result (no bundling; axe-core stays MPL-2.0 and this package
   stays MIT) and `Merge` turns one problem from both stacks into one finding with source `Both`.
 - `Report`: `A11yReportWriter` (text, Markdown, HTML, plain words and the note about the limits), `A11yJsonReport`,
-  `A11ySarifExport` (SARIF 2.1.0), `A11yBaseline` and `A11yGate` (`fail-under`, accepted problems, pass or fail;
-  `A11yGateResult.pagesRead` and `readNothing`, and a run that read no page fails the gate).
+  `A11ySarifExport` (SARIF 2.1.0, `Write` and `ToSarif`), `A11yBaseline` (one SHA-256 fingerprint per accepted finding),
+  `A11yGate` (`fail-on` impact, `fail-under` count, accepted problems, pass or fail; `A11yGateResult.pagesRead`,
+  `readNothing` and `score`, and a run that read no page fails the gate) and `A11yScore` for the weighted 0 to 100 page
+  and site score (critical 10, serious 5, moderate 2, minor 1).
 - **Dependencies:** **Internal:** AnointedAutomation.Logging. **External:** none. The CLI is the gate command.
 
 ### 21. AnointedAutomation.A11yAudit.Cli v1.0.0 (`dotnet/AnointedAutomation.A11yAudit.Cli/`)
-The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). It parses the arguments,
-crawls the site with the guarded fetcher, runs the native rules plus any `--axe-results` import, writes the report
-(`--format text|markdown|html|json|sarif`, `--output`) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
-argument or unreadable input. A run that read no page fails the gate, and the summary names the pages read. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
-rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
+The `anointed-a11y` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y`). It parses the arguments, crawls the
+site with the guarded fetcher, runs the native rules plus any `--axe-results` import, writes one report or one file per
+format (`--format text|json|html|md|sarif`, `--out-dir`, `--output`) and exits on the gate: 0 pass, 1 gate failure, 2
+invalid argument or unreadable input. The crawl takes `<url>`, `--pages`/`--no-pages`, `--page-url`, `--url-file`,
+`--max-pages`, `--concurrency`, `--delay-ms`, `--respect-robots`/`--no-respect-robots` and `--user-agent`; the gate takes
+`--fail-on` (new, any, none, or an impact name) and `--fail-under` (how many counted problems still pass), and
+`--baseline` and `--write-baseline` accept known problems by fingerprint. A run that read no page fails the gate, and
+the summary names the pages read and the score. `--list-rules` prints every rule with its WCAG criterion.
+Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
 
 ## JavaScript Packages (`js/`)
 

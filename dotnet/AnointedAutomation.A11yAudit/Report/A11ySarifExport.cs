@@ -17,7 +17,7 @@ namespace AnointedAutomation.A11yAudit.Report
         /// <summary>The SARIF version this writer produces.</summary>
         public const string SarifVersion = "2.1.0";
 
-        /// <summary>Writes a run as SARIF JSON.</summary>
+        /// <summary>Writes a run as SARIF JSON, with one rule entry per rule the run used.</summary>
         /// <param name="site">The run to write. Not null.</param>
         /// <returns>The SARIF document.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
@@ -29,13 +29,69 @@ namespace AnointedAutomation.A11yAudit.Report
             }
 
             IReadOnlyList<A11yFinding> findings = A11yFindings.All(site);
-            SortedDictionary<string, A11yRule?> rules = new SortedDictionary<string, A11yRule?>(StringComparer.Ordinal);
+            SortedSet<string> used = new SortedSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < findings.Count; i++)
             {
-                string ruleId = findings[i].RuleId;
-                if (!rules.ContainsKey(ruleId))
+                used.Add(findings[i].RuleId);
+            }
+
+            List<A11yRule> catalog = new List<A11yRule>();
+            IReadOnlyList<A11yRule> known = RuleRegistry.AllRules();
+            foreach (string ruleId in used)
+            {
+                A11yRule? rule = Find(known, ruleId);
+                if (rule == null)
                 {
-                    rules.Add(ruleId, TryFindRule(ruleId));
+                    rule = Find(site.ImportedRules, ruleId);
+                }
+                if (rule != null)
+                {
+                    catalog.Add(rule);
+                }
+            }
+
+            return ToSarif(site, catalog.AsReadOnly());
+        }
+
+        /// <summary>
+        /// Writes a run as SARIF JSON with the given rules, ordered by rule id: one entry per rule of the list, then an
+        /// entry for each rule a finding names that the list does not hold, so no result points at an undescribed rule.
+        /// </summary>
+        /// <param name="result">The run to write. Not null.</param>
+        /// <param name="rules">The rules to describe. Not null.</param>
+        /// <returns>The SARIF document.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="result"/> or <paramref name="rules"/> is null.</exception>
+        public static string ToSarif(A11ySiteResult result, IReadOnlyList<A11yRule> rules)
+        {
+            if (result == null)
+            {
+                throw new ArgumentNullException(nameof(result));
+            }
+            if (rules == null)
+            {
+                throw new ArgumentNullException(nameof(rules));
+            }
+
+            A11ySiteResult site = result;
+            IReadOnlyList<A11yFinding> findings = A11yFindings.All(site);
+            SortedDictionary<string, A11yRule?> described = new SortedDictionary<string, A11yRule?>(StringComparer.Ordinal);
+            for (int i = 0; i < rules.Count; i++)
+            {
+                if (rules[i] == null)
+                {
+                    throw new ArgumentException("A SARIF rule list cannot hold a null entry.", nameof(rules));
+                }
+                if (!described.ContainsKey(rules[i].Id))
+                {
+                    described.Add(rules[i].Id, rules[i]);
+                }
+            }
+
+            for (int i = 0; i < findings.Count; i++)
+            {
+                if (!described.ContainsKey(findings[i].RuleId))
+                {
+                    described.Add(findings[i].RuleId, null);
                 }
             }
 
@@ -55,7 +111,7 @@ namespace AnointedAutomation.A11yAudit.Report
                     json.WriteString("informationUri", "https://github.com/AnointedAutomation/AnointedAutomation");
                     json.WriteString("semanticVersion", "1.0.0");
                     json.WriteStartArray("rules");
-                    foreach (KeyValuePair<string, A11yRule?> entry in rules)
+                    foreach (KeyValuePair<string, A11yRule?> entry in described)
                     {
                         WriteRule(json, entry.Key, entry.Value);
                     }
@@ -167,12 +223,12 @@ namespace AnointedAutomation.A11yAudit.Report
             }
         }
 
-        /// <summary>Finds a rule of the kit by id, or null for an imported axe rule.</summary>
+        /// <summary>Finds a rule of a list by id, or null when the list does not hold it.</summary>
+        /// <param name="rules">The rules to search.</param>
         /// <param name="ruleId">The rule id.</param>
         /// <returns>The rule, or null.</returns>
-        private static A11yRule? TryFindRule(string ruleId)
+        private static A11yRule? Find(IReadOnlyList<A11yRule> rules, string ruleId)
         {
-            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
             for (int i = 0; i < rules.Count; i++)
             {
                 if (string.Equals(rules[i].Id, ruleId, StringComparison.Ordinal))

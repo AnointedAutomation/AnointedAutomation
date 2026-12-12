@@ -51,6 +51,9 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>The largest fail-under value a call may pass.</summary>
         internal const int MaxFailUnder = 100000;
 
+        /// <summary>The most page reads a call may ask to run at once.</summary>
+        internal const int MaxConcurrency = 16;
+
         private readonly List<string> _pageUrls = new List<string>();
         private readonly List<string> _axePaths = new List<string>();
         private readonly List<ReportFormat> _formats = new List<ReportFormat> { ReportFormat.Text };
@@ -64,8 +67,11 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>True when the call asks for the rule list.</summary>
         internal bool listRules { get; private set; }
 
-        /// <summary>The site URL to audit, or null when the call does not audit.</summary>
+        /// <summary>The site URL to audit, or null when the call names its pages another way.</summary>
         internal string? siteUrl { get; private set; }
+
+        /// <summary>The file of page URLs to add, or null.</summary>
+        internal string? urlFile { get; private set; }
 
         /// <summary>The extra pages to audit, in the order given.</summary>
         internal IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
@@ -82,6 +88,9 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>What the gate counts.</summary>
         internal FailOn failOn { get; private set; } = FailOn.New;
 
+        /// <summary>The smallest impact that fails the gate, or null when the call gives none.</summary>
+        internal A11yImpact? failOnImpact { get; private set; }
+
         /// <summary>How many counted findings still pass.</summary>
         internal int failUnder { get; private set; }
 
@@ -93,6 +102,12 @@ namespace AnointedAutomation.A11yAudit.Cli
 
         /// <summary>True to add the pages of the sitemap to the crawl. The default.</summary>
         internal bool useSitemap { get; private set; } = true;
+
+        /// <summary>True to add every same-host link of a page to the crawl. The default.</summary>
+        internal bool followLinks { get; private set; } = true;
+
+        /// <summary>How many page reads a call may run at once, 1 to 16.</summary>
+        internal int concurrency { get; private set; } = 1;
 
         /// <summary>How long to wait between two page reads, in milliseconds. 0 by default.</summary>
         internal int delayMs { get; private set; }
@@ -147,7 +162,7 @@ namespace AnointedAutomation.A11yAudit.Cli
                         options.outDirPath = Next(args, ref i, argument);
                         break;
                     case "--fail-on":
-                        options.failOn = ParseFailOn(Next(args, ref i, argument));
+                        options.ReadFailOn(Next(args, ref i, argument));
                         break;
                     case "--fail-under":
                         options.failUnder = ParseNumber(Next(args, ref i, argument), argument, 0, MaxFailUnder);
@@ -157,9 +172,11 @@ namespace AnointedAutomation.A11yAudit.Cli
                         break;
                     case "--pages":
                         options.useSitemap = true;
+                        options.followLinks = true;
                         break;
                     case "--no-pages":
                         options.useSitemap = false;
+                        options.followLinks = false;
                         break;
                     case "--respect-robots":
                         options.respectRobots = true;
@@ -169,6 +186,12 @@ namespace AnointedAutomation.A11yAudit.Cli
                         break;
                     case "--delay-ms":
                         options.delayMs = ParseNumber(Next(args, ref i, argument), argument, 0, CrawlOptions.MaxDelayMs);
+                        break;
+                    case "--concurrency":
+                        options.concurrency = ParseNumber(Next(args, ref i, argument), argument, 1, MaxConcurrency);
+                        break;
+                    case "--url-file":
+                        options.urlFile = Next(args, ref i, argument);
                         break;
                     case "--user-agent":
                         options.userAgent = ParseUserAgent(Next(args, ref i, argument));
@@ -182,6 +205,7 @@ namespace AnointedAutomation.A11yAudit.Cli
                     case "--write-baseline":
                         options.writeBaselinePath = Next(args, ref i, argument);
                         break;
+                    case "--page-url":
                     case "--url":
                         options._pageUrls.Add(Next(args, ref i, argument));
                         break;
@@ -193,7 +217,7 @@ namespace AnointedAutomation.A11yAudit.Cli
                         if (options.siteUrl != null)
                         {
                             throw new CliArgumentException(
-                                "The call names two sites ('" + options.siteUrl + "' and '" + argument + "'). Name one, and put extra pages after --url.");
+                                "The call names two sites ('" + options.siteUrl + "' and '" + argument + "'). Name one, and put extra pages after --url or --page-url.");
                         }
                         options.siteUrl = argument;
                         break;
@@ -209,9 +233,11 @@ namespace AnointedAutomation.A11yAudit.Cli
                 throw new CliArgumentException(
                     "The option --format with a comma list needs --out-dir, so each report has its own file.");
             }
-            if (!options.help && !options.version && !options.listRules && options.siteUrl == null)
+            if (!options.help && !options.version && !options.listRules
+                && options.siteUrl == null && options.urlFile == null && options._pageUrls.Count == 0)
             {
-                throw new CliArgumentException("Name the site to audit, or ask for --help.");
+                throw new CliArgumentException(
+                    "Name the site to audit, or give the pages with --url, --page-url or --url-file, or ask for --help.");
             }
 
             return options;
@@ -289,23 +315,44 @@ namespace AnointedAutomation.A11yAudit.Cli
             _formats.AddRange(parsed);
         }
 
-        /// <summary>Reads what the gate counts.</summary>
+        /// <summary>
+        /// Reads what the gate fails on: a mode that says what to count, or an impact that fails on its own.
+        /// </summary>
         /// <param name="value">The name.</param>
-        /// <returns>The mode.</returns>
-        /// <exception cref="CliArgumentException">The name is not a mode.</exception>
-        private static FailOn ParseFailOn(string value)
+        /// <exception cref="CliArgumentException">The name is not a mode or an impact.</exception>
+        private void ReadFailOn(string value)
         {
             switch (value.ToLowerInvariant())
             {
                 case "new":
-                    return FailOn.New;
+                    failOn = FailOn.New;
+                    return;
                 case "any":
-                    return FailOn.Any;
+                    failOn = FailOn.Any;
+                    return;
                 case "none":
-                    return FailOn.Never;
+                    failOn = FailOn.Never;
+                    return;
+                case "critical":
+                    failOnImpact = A11yImpact.Critical;
+                    failOn = FailOn.Never;
+                    return;
+                case "serious":
+                    failOnImpact = A11yImpact.Serious;
+                    failOn = FailOn.Never;
+                    return;
+                case "moderate":
+                    failOnImpact = A11yImpact.Moderate;
+                    failOn = FailOn.Never;
+                    return;
+                case "minor":
+                    failOnImpact = A11yImpact.Minor;
+                    failOn = FailOn.Never;
+                    return;
                 default:
                     throw new CliArgumentException(
-                        "The option --fail-on takes new, any or none, not '" + value + "'.");
+                        "The option --fail-on takes new, any or none, or an impact name critical, serious, moderate or "
+                        + "minor, not '" + value + "'.");
             }
         }
 

@@ -37,7 +37,7 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             int exitCode = Program.Run(new[] { "--help" }, output, error);
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("Usage: anointed-a11y-audit", output.ToString());
+            Assert.Contains("Usage: anointed-a11y", output.ToString());
             Assert.Contains("Exit codes:", output.ToString());
             Assert.Equal(string.Empty, error.ToString());
         }
@@ -51,7 +51,7 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             int exitCode = Program.Run(new[] { "-h" }, output, new StringWriter());
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("Usage: anointed-a11y-audit", output.ToString());
+            Assert.Contains("Usage: anointed-a11y", output.ToString());
         }
 
         /// <summary>Proves <c>--version</c> prints a dotted version and returns 0, so a pipeline can record it.</summary>
@@ -147,32 +147,48 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains("pass", error.ToString());
         }
 
-        /// <summary>Proves a site with problems fails the gate with exit code 1, so CI stops on a real accessibility failure.</summary>
+        /// <summary>Proves a call with no gate flag fails on the new problems, so a broken site never passes by default.</summary>
         [Fact]
-        public void BrokenSite_FailsWithOne()
+        public void BrokenSite_WithoutAGateFlag_CountsNewProblems()
         {
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(new[] { "https://example.com/" }, new StringWriter(), error, Handler(BrokenPage));
 
             Assert.Equal(1, exitCode);
-            Assert.Contains("fail-under 0: fail", error.ToString());
+            Assert.Contains("fail-on new", error.ToString());
         }
 
-        /// <summary>Proves a fail-under threshold of 3 lets the same run pass, so a team can start where it is.</summary>
+        /// <summary>Proves the gate fails the build on a new serious problem, so CI stops on a real accessibility failure.</summary>
         [Fact]
-        public void BrokenSite_WithAThreshold_Passes()
+        public void BrokenSite_WithFailOnSerious_FailsWithOne()
         {
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--fail-under", "3" },
+                new[] { "https://example.com/", "--fail-on", "serious" },
+                new StringWriter(),
+                error,
+                Handler(BrokenPage));
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("fail-on serious", error.ToString());
+        }
+
+        /// <summary>Proves a count threshold above the run's problems lets the same run pass, so a team can start where it is.</summary>
+        [Fact]
+        public void BrokenSite_WithACountThreshold_Passes()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--fail-under", "5" },
                 new StringWriter(),
                 error,
                 Handler(BrokenPage));
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("fail-under 3: pass", error.ToString());
+            Assert.Contains("fail-under 5: pass", error.ToString());
         }
 
         /// <summary>Proves a written baseline makes the next run pass, which is how a team accepts today's problems.</summary>

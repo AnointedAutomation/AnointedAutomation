@@ -94,7 +94,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void Baseline_RoundTrips()
         {
             A11yFinding finding = Site.Pages[0].Findings[0];
-            A11yBaseline baseline = A11yBaseline.FromFindings(new[] { finding });
+            A11yBaseline baseline = A11yBaseline.FromResult(Site);
 
             A11yBaseline reloaded = A11yBaseline.Parse(baseline.ToJson());
 
@@ -106,11 +106,12 @@ namespace AnointedAutomation.A11yAudit.Tests
         [Fact]
         public void Gate_FailsOnANewProblemAndPassesWithTheBaseline()
         {
-            A11yGateResult withoutBaseline = A11yGate.Evaluate(Site, 0, null);
+            A11yGateResult withoutBaseline = A11yGate.Evaluate(Site, A11yImpact.Serious, 0, null);
             A11yGateResult withBaseline = A11yGate.Evaluate(
                 Site,
+                A11yImpact.Serious,
                 0,
-                A11yBaseline.FromFindings(Site.Pages[0].Findings));
+                A11yBaseline.FromResult(Site));
 
             Assert.False(withoutBaseline.passed);
             Assert.Equal(1, withoutBaseline.newFailed);
@@ -118,22 +119,38 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(1, withBaseline.acceptedByBaseline);
         }
 
-        /// <summary>Proves a fail-under threshold is a ceiling, so one known problem passes at 1 and fails at 0.</summary>
+        /// <summary>
+        /// Proves the gate reports the score and a count threshold is a floor: this run has one problem, so a threshold
+        /// of 1 passes it and a threshold of 0 fails it.
+        /// </summary>
         [Fact]
         public void Gate_HonoursTheThreshold()
         {
-            Assert.True(A11yGate.Evaluate(Site, 1, null).passed);
-            Assert.False(A11yGate.Evaluate(Site, 0, null).passed);
+            Assert.Equal(95, A11yGate.Evaluate(Site, null, 0, null).score);
+            Assert.True(A11yGate.Evaluate(Site, null, 1, null).passed);
+            Assert.False(A11yGate.Evaluate(Site, null, 0, null).passed);
         }
 
         /// <summary>Proves a needs-review finding never fails the gate, because only a person can decide it.</summary>
         [Fact]
         public void Gate_IgnoresNeedsReview()
         {
-            A11yGateResult gate = A11yGate.Evaluate(Site, 0, null);
+            A11yGateResult gate = A11yGate.Evaluate(Site, A11yImpact.Minor, 0, null);
 
             Assert.Equal(1, gate.needsReview);
             Assert.Equal(1, gate.failed);
+            Assert.False(gate.passed);
+        }
+
+        /// <summary>Proves a call that gives no impact threshold passes when its count threshold allows the problems.</summary>
+        [Fact]
+        public void Gate_WithoutAnImpactThreshold_Passes()
+        {
+            A11yGateResult gate = A11yGate.Evaluate(Site, null, 1, null);
+
+            Assert.True(gate.passed);
+            Assert.Null(gate.failOn);
+            Assert.Equal(1, gate.failUnder);
         }
 
         /// <summary>
@@ -161,7 +178,7 @@ namespace AnointedAutomation.A11yAudit.Tests
                 0,
                 0);
 
-            A11yGateResult gate = A11yGate.Evaluate(unread, 100, null);
+            A11yGateResult gate = A11yGate.Evaluate(unread, null, 100, null);
 
             Assert.True(gate.readNothing);
             Assert.Equal(0, gate.pagesRead);
@@ -172,7 +189,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         [Fact]
         public void Gate_CountsThePagesItRead()
         {
-            A11yGateResult gate = A11yGate.Evaluate(Site, 1, null);
+            A11yGateResult gate = A11yGate.Evaluate(Site, null, 1, null);
 
             Assert.Equal(2, gate.pagesRead);
             Assert.False(gate.readNothing);
@@ -183,7 +200,7 @@ namespace AnointedAutomation.A11yAudit.Tests
         [Fact]
         public void Baseline_WrongVersion_Throws()
         {
-            Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{\"version\": 9, \"findings\": []}"));
+            Assert.Throws<ArgumentException>(() => A11yBaseline.Parse("{\"version\": 9, \"fingerprints\": []}"));
         }
 
         /// <summary>Proves invalid baseline JSON reaches the log at Warning before the parse rethrows, so no catch hides the failure.</summary>

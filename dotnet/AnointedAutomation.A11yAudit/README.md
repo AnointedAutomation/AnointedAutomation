@@ -21,7 +21,8 @@ A11ySiteResult site = await A11ySiteAuditor.RunAsync(
     CancellationToken.None);
 
 File.WriteAllText("a11y-report.html", A11yReportWriter.ToHtml(site));
-A11yGateResult gate = A11yGate.Evaluate(site, A11yGate.DefaultFailUnder, null);
+A11yBaseline baseline = A11yBaseline.Load("a11y-baseline.json");
+A11yGateResult gate = A11yGate.Evaluate(site, A11yImpact.Serious, 90, baseline);
 return gate.passed ? 0 : 1;
 ```
 
@@ -103,7 +104,7 @@ npx @axe-core/cli https://example.com/ --save axe-home.json
 or from a script with the axe API, one result object per page. Then give the files to the tool, one option per file:
 
 ```bash
-anointed-a11y-audit https://example.com/ --axe-results axe-home.json --axe-results axe-about.json
+anointed-a11y https://example.com/ --axe-results axe-home.json --axe-results axe-about.json
 ```
 
 `AxeResultsImporter.Parse(json, fileName)` returns one `AxePageResults` per page, and
@@ -121,12 +122,17 @@ repository.
 
 - `A11yReportWriter.ToText`, `ToMarkdown` and `ToHtml` write the same numbers in plain words, and every report ends with
   the note that a static check finds many but not all problems.
-- `A11yJsonReport.Write` and `A11ySarifExport.Write` write the run for a pipeline and for code scanning.
-- `A11yBaseline` accepts the problems a team will fix later, and `A11yGate.Evaluate(site, failUnder, baseline)` says
-  whether the run passes on its new failures.
-- A run that read no page fails the gate, whatever `failUnder` says, because a site the audit could not reach is not a
+- `A11yJsonReport.Write` and `A11ySarifExport.Write` write the run for a pipeline and for code scanning;
+  `A11ySarifExport.ToSarif(site, rules)` writes the same document with a rule list the caller chooses.
+- `A11yScore` turns the failed findings into a 0 to 100 score: 100 minus 10 per critical, 5 per serious, 2 per moderate
+  and 1 per minor failure, with a page floor of 0 and the site score as the whole-number mean of its pages.
+- `A11yBaseline` accepts the problems a team will fix later, one SHA-256 fingerprint per accepted finding (rule id, page
+  path without the host, selector and snippet hash), and `A11yGate.Evaluate(site, failOn, failUnder, baseline)` says
+  whether the run passes on its new failures: more than `failUnder` of them fails, and so does a counted finding as
+  serious as `failOn`. A call that gives no threshold passes unless it read no page.
+- A run that read no page fails the gate, whatever the thresholds say, because a site the audit could not reach is not a
   clean site. `A11yGateResult.pagesRead` is the pages whose fetch did not fail, and `readNothing` is true when there are
-  none.
+  none. `A11yGateResult.score` is the score of the counted findings.
 
 ## Reports
 

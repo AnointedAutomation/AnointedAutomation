@@ -122,6 +122,18 @@ namespace AnointedAutomation.A11yAudit.Cli
                 error.WriteLine("anointed-a11y-audit: " + exception.Message);
                 return ExitInvalidArguments;
             }
+            catch (UnauthorizedAccessException exception)
+            {
+                LogMessage.Error("anointed-a11y-audit could not write or read a file.", exception);
+                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                return ExitInvalidArguments;
+            }
+            catch (IOException exception)
+            {
+                LogMessage.Error("anointed-a11y-audit could not write or read a file.", exception);
+                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                return ExitInvalidArguments;
+            }
         }
 
         /// <summary>Audits the site, writes the report and judges the gate.</summary>
@@ -166,14 +178,36 @@ namespace AnointedAutomation.A11yAudit.Cli
                 baseline = A11yBaseline.Parse(File.ReadAllText(options.baselinePath));
             }
 
+            List<string> pageUrls = new List<string>(options.PageUrls);
+            if (options.urlFile != null)
+            {
+                pageUrls.AddRange(ReadUrlFile(options.urlFile));
+            }
+
+            string start;
+            if (options.siteUrl != null)
+            {
+                start = options.siteUrl;
+            }
+            else if (pageUrls.Count > 0)
+            {
+                start = pageUrls[0];
+            }
+            else
+            {
+                throw new ArgumentException("The call names no page to audit.");
+            }
+
             CrawlOptions crawl = new CrawlOptions(
                 options.maxPages,
                 options.respectRobots,
                 options.useSitemap,
-                options.PageUrls,
-                options.delayMs);
+                pageUrls,
+                options.delayMs,
+                options.concurrency,
+                options.followLinks);
             A11ySiteResult site = A11ySiteAuditor
-                .RunAsync(options.siteUrl!, crawl, fetcher, null, CancellationToken.None)
+                .RunAsync(start, crawl, fetcher, null, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
             if (imports.Count > 0)
@@ -185,38 +219,40 @@ namespace AnointedAutomation.A11yAudit.Cli
 
             if (options.writeBaselinePath != null)
             {
-                List<A11yFinding> failed = new List<A11yFinding>();
-                IReadOnlyList<A11yFinding> all = A11yFindings.All(site);
-                for (int i = 0; i < all.Count; i++)
-                {
-                    if (all[i].status == A11yStatus.Failed)
-                    {
-                        failed.Add(all[i]);
-                    }
-                }
-
-                File.WriteAllText(options.writeBaselinePath, A11yBaseline.FromFindings(failed).ToJson());
+                A11yBaseline written = A11yBaseline.FromResult(site);
+                A11yBaseline.Write(options.writeBaselinePath, site);
+                error.WriteLine(
+                    "anointed-a11y-audit: wrote the baseline of " + written.Count.ToString(CultureInfo.InvariantCulture)
+                    + " problem" + (written.Count == 1 ? string.Empty : "s") + " to "
+                    + options.writeBaselinePath + ".");
             }
 
             requests.Write(error, site, options.delayMs);
 
-            A11yGateResult gate = A11yGate.Evaluate(site, options.failUnder, baseline);
+            A11yGateResult gate = A11yGate.Evaluate(site, options.failOnImpact, options.failUnder, baseline);
+            // An impact threshold judges its own count, so the summary still names the new problems it looked at.
             int counted = gate.newFailed;
             string countedLabel = "new problem";
-            if (options.failOn == FailOn.Any)
+            if (options.failOnImpact == null && options.failOn == FailOn.Any)
             {
                 counted = gate.failed;
                 countedLabel = "problem";
             }
-            else if (options.failOn == FailOn.Never)
+            else if (options.failOnImpact == null && options.failOn == FailOn.Never)
             {
                 counted = 0;
                 countedLabel = "problem";
             }
 
+            // An impact threshold fails on its own, so the count threshold only judges the modes that count.
+            bool countPassed = options.failOnImpact != null || counted <= options.failUnder;
+
             // A site the audit could not reach is not a clean site, whatever --fail-on and --fail-under say.
-            bool passed = counted <= options.failUnder && !gate.readNothing;
-            error.WriteLine(Summary(gate, site, options.failOn, counted, countedLabel, passed));
+            bool passed = countPassed && !gate.readNothing && !gate.failOnReached;
+            string failOnName = options.failOnImpact == null
+                ? FailOnName(options.failOn)
+                : options.failOnImpact.Value.ToString().ToLowerInvariant();
+            error.WriteLine(Summary(gate, site, failOnName, counted, countedLabel, passed));
 
             return passed ? ExitPass : ExitGateFailed;
         }
@@ -294,7 +330,7 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>Writes the one line a pipeline reads: the pages read, the counts, the mode and the verdict.</summary>
         /// <param name="gate">The gate decision. Not null.</param>
         /// <param name="site">The run the gate judged. Not null.</param>
-        /// <param name="failOn">What the gate counted.</param>
+        /// <param name="failOnName">What the gate failed on, for example <c>new</c> or <c>serious</c>.</param>
         /// <param name="counted">How many problems the mode counted.</param>
         /// <param name="countedLabel">What one counted problem is called, for example <c>new problem</c>.</param>
         /// <param name="passed">True when the run passes the gate.</param>
@@ -302,7 +338,7 @@ namespace AnointedAutomation.A11yAudit.Cli
         private static string Summary(
             A11yGateResult gate,
             A11ySiteResult site,
-            FailOn failOn,
+            string failOnName,
             int counted,
             string countedLabel,
             bool passed)
@@ -315,13 +351,35 @@ namespace AnointedAutomation.A11yAudit.Cli
                 + gate.acceptedByBaseline.ToString(CultureInfo.InvariantCulture) + " accepted by the baseline, "
                 + gate.needsReview.ToString(CultureInfo.InvariantCulture) + " to review), fail-under "
                 + gate.failUnder.ToString(CultureInfo.InvariantCulture) + ": "
-                + (passed ? "pass" : "fail") + " (fail-on " + FailOnName(failOn) + ").";
+                + (passed ? "pass" : "fail") + " (fail-on " + failOnName + "), score "
+                + gate.score.ToString(CultureInfo.InvariantCulture) + ".";
             if (gate.readNothing)
             {
                 line += " No page could be read, so the gate fails.";
             }
 
             return line;
+        }
+
+        /// <summary>Reads the pages a URL file names, one per line, ignoring blank lines and comments.</summary>
+        /// <param name="path">The file path.</param>
+        /// <returns>The page URLs, in file order.</returns>
+        private static IReadOnlyList<string> ReadUrlFile(string path)
+        {
+            List<string> pages = new List<string>();
+            string[] lines = File.ReadAllLines(path);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0 || line.StartsWith("#", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                pages.Add(line);
+            }
+
+            return pages.AsReadOnly();
         }
 
         /// <summary>Writes the report in the format the call asked for.</summary>
@@ -388,16 +446,19 @@ namespace AnointedAutomation.A11yAudit.Cli
             writer.WriteLine("                        A comma list writes one report per format and needs --out-dir.");
             writer.WriteLine("  --output <path>       Write the report to a file instead of the terminal.");
             writer.WriteLine("  --out-dir <dir>       Write a11y-report.<ext> into the directory, one file per format.");
-            writer.WriteLine("  --fail-on <mode>      Count new problems (default), any problem, or none.");
+            writer.WriteLine("  --fail-on <what>      Count new problems (default), any problem or none, or name an impact");
+            writer.WriteLine("                        (critical, serious, moderate, minor) that fails the gate on its own.");
             writer.WriteLine("  --fail-under <n>      How many counted problems still pass (default 0).");
             writer.WriteLine("  --max-pages <n>       How many pages to audit, 1 to 500 (default 50).");
-            writer.WriteLine("  --pages               Audit the sitemap's pages (default).");
-            writer.WriteLine("  --no-pages            Keep the crawl to the start page and the links it reads.");
+            writer.WriteLine("  --pages               Crawl the whole site from <url> (default).");
+            writer.WriteLine("  --no-pages            Keep the crawl to the start page and the pages the call names.");
             writer.WriteLine("  --respect-robots      Obey robots.txt (default).");
             writer.WriteLine("  --no-respect-robots   Read every page the crawl finds, even where robots.txt says no.");
-            writer.WriteLine("  --delay-ms <n>        Milliseconds to wait between two reads, 0 to 600000 (default 0).");
+            writer.WriteLine("  --concurrency <n>     How many page reads may run at once, 1 to 16 (default 1).");
+            writer.WriteLine("  --delay-ms <n>        Milliseconds to wait before each read starts after the first, 0 to 600000 (default 0).");
             writer.WriteLine("  --user-agent <value>  Send this User-Agent with every read instead of the tool's own.");
-            writer.WriteLine("  --url <page>          Audit one more page; repeat the option for more.");
+            writer.WriteLine("  --url <page>          Audit one more page; repeat the option for more. --page-url is the same.");
+            writer.WriteLine("  --url-file <path>     Read one page URL per line; blank lines and # comments are ignored.");
             writer.WriteLine("  --axe-results <path>  Merge an axe-core JSON result; repeat the option for more pages.");
             writer.WriteLine("  --baseline <path>     Do not count the problems this baseline accepts.");
             writer.WriteLine("  --write-baseline <path>  Write this run's problems as a baseline file.");

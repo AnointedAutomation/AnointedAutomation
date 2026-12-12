@@ -1,7 +1,10 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -170,6 +173,116 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void CrawlOptions_RefuseAPageCapAboveTheCeiling()
         {
             Assert.Throws<ArgumentOutOfRangeException>(() => new CrawlOptions(CrawlOptions.MaxPageCeiling + 1));
+        }
+
+        /// <summary>Proves a concurrency outside 1 to 16 is refused, so a typo cannot flood a site with reads.</summary>
+        /// <param name="concurrency">The refused value.</param>
+        [Theory]
+        [InlineData(0)]
+        [InlineData(CrawlOptions.MaxConcurrency + 1)]
+        public void CrawlOptions_RefuseAConcurrencyOutsideTheRange(int concurrency)
+        {
+            Assert.Throws<ArgumentOutOfRangeException>(() => new CrawlOptions(concurrency: concurrency));
+        }
+
+        /// <summary>Proves a crawl with a concurrency of 2 has both page reads open at once, so the option is used.</summary>
+        [Fact]
+        public async Task Crawl_ReadsMoreThanOnePageAtOnce()
+        {
+            TaskCompletionSource<bool> bothOpen = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int open = 0;
+            string home = "<html lang=\"en\"><head><title>home</title></head><body><main><a href=\"/a\">A</a><a href=\"/b\">B</a></main></body></html>";
+            string page = Page("p");
+            CrawlHttpHandler handler = async (Uri uri, CancellationToken cancellationToken) =>
+            {
+                string path = uri.AbsolutePath;
+                if (string.Equals(path, "/robots.txt", StringComparison.Ordinal)
+                    || string.Equals(path, "/sitemap.xml", StringComparison.Ordinal))
+                {
+                    return new CrawlHttpResponse(404, "text/plain", Array.Empty<byte>(), null);
+                }
+                if (string.Equals(path, "/", StringComparison.Ordinal))
+                {
+                    return new CrawlHttpResponse(200, "text/html", Encoding.UTF8.GetBytes(home), null);
+                }
+
+                // Each page answers only when the other read is also open, so one read at a time would run the clock out.
+                if (Interlocked.Increment(ref open) == 2)
+                {
+                    bothOpen.TrySetResult(true);
+                }
+
+                await bothOpen.Task.WaitAsync(TimeSpan.FromSeconds(5), cancellationToken).ConfigureAwait(false);
+                return new CrawlHttpResponse(200, "text/html", Encoding.UTF8.GetBytes(page), null);
+            };
+            SiteCrawler crawler = new SiteCrawler(
+                new GuardedFetcher(handler, TimeSpan.FromSeconds(5), GuardedFetcher.DefaultMaxBytes));
+
+            CrawlOutcome outcome = await crawler.CrawlAsync(
+                "https://example.com/",
+                new CrawlOptions(useSitemap: false, concurrency: 2),
+                CancellationToken.None);
+
+            Assert.Equal(new[] { "/", "/a", "/b" }, outcome.Pages.Select(p => new Uri(p.Url).AbsolutePath));
+            Assert.Equal(2, open);
+        }
+
+        /// <summary>
+        /// Proves the delay waits before each read start, not once per batch: with a concurrency of 2 the second read of a
+        /// batch starts only after its own wait, so the crawl is spaced out as the help and the README say.
+        /// </summary>
+        [Fact]
+        public async Task Crawl_WaitsBeforeEachReadStart()
+        {
+            string home = "<html lang=\"en\"><head><title>home</title></head><body><main><a href=\"/a\">A</a><a href=\"/b\">B</a></main></body></html>";
+            string page = Page("p");
+            Stopwatch clock = Stopwatch.StartNew();
+            ConcurrentDictionary<string, long> startedAt = new ConcurrentDictionary<string, long>(StringComparer.Ordinal);
+            CrawlHttpHandler handler = (Uri uri, CancellationToken cancellationToken) =>
+            {
+                string path = uri.AbsolutePath;
+                if (string.Equals(path, "/robots.txt", StringComparison.Ordinal)
+                    || string.Equals(path, "/sitemap.xml", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(new CrawlHttpResponse(404, "text/plain", Array.Empty<byte>(), null));
+                }
+
+                startedAt[path] = clock.ElapsedMilliseconds;
+                string body = string.Equals(path, "/", StringComparison.Ordinal) ? home : page;
+                return Task.FromResult(new CrawlHttpResponse(200, "text/html", Encoding.UTF8.GetBytes(body), null));
+            };
+            SiteCrawler crawler = new SiteCrawler(
+                new GuardedFetcher(handler, TimeSpan.FromSeconds(5), GuardedFetcher.DefaultMaxBytes));
+
+            CrawlOutcome outcome = await crawler.CrawlAsync(
+                "https://example.com/",
+                new CrawlOptions(useSitemap: false, concurrency: 2, delayMs: 250),
+                CancellationToken.None);
+
+            Assert.Equal(new[] { "/", "/a", "/b" }, outcome.Pages.Select(p => new Uri(p.Url).AbsolutePath));
+            Assert.True(startedAt.ContainsKey("/a"));
+            Assert.True(startedAt.ContainsKey("/b"));
+
+            // The two reads of one batch start 250 ms apart; the slack keeps a slow clock from failing the test.
+            Assert.True(
+                Math.Abs(startedAt["/b"] - startedAt["/a"]) >= 150,
+                "The reads of one batch started " + (startedAt["/b"] - startedAt["/a"]).ToString(CultureInfo.InvariantCulture) + " ms apart.");
+        }
+
+        /// <summary>Proves a crawl that follows no link reads only the start page, so a limited audit stays small.</summary>
+        [Fact]
+        public async Task Crawl_WithoutFollowLinks_ReadsOnlyTheStartPage()
+        {
+            FakeSite site = new FakeSite();
+            site.Add("/", Links("/b"));
+            site.Add("/b", Page("b"));
+
+            CrawlOutcome outcome = await Crawler(site).CrawlAsync(
+                "https://example.com/",
+                new CrawlOptions(followLinks: false),
+                CancellationToken.None);
+
+            Assert.Equal(new[] { "/" }, outcome.Pages.Select(p => new Uri(p.Url).AbsolutePath));
         }
 
         /// <summary>Proves a full audit runs the rules on each page, merges nothing it was not given and reports the site rule.</summary>
