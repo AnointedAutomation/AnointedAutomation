@@ -30,9 +30,9 @@ Every check ships. The command-line report lands with #844.
 
 ### Parity fixtures
 
-`test/fixtures/parity/cases.json` holds the shared cases and `test/fixtures/parity/expected/` holds the JSON the .NET
-package writes for each one. `test/parity.test.js` runs the same cases here and fails when a code, severity, message,
-evidence or docUrl differs. The expected files were written by the .NET package itself, so regenerate them with the .NET
+The cases live with the .NET package, in `dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/dns/`: each
+file holds the records and the `expected` JSON the .NET package writes for them. `test/parity.test.js` runs every case
+here and fails when a code, severity, message, evidence or docUrl differs. The expected files were written by the .NET package itself, so regenerate them with the .NET
 checkers when a case changes. The shared fixture folder belongs to #846.
 
 ## Findings
