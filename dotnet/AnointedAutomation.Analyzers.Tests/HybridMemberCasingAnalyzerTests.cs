@@ -251,6 +251,46 @@ class C
         }
 
         /// <summary>
+        /// Proves a private field of a type that implements an interface is not checked, because it is often the state
+        /// behind that implementation.
+        /// </summary>
+        [Fact]
+        public async Task PrivateFieldOfInterfaceImplementation_NoDiagnostic()
+        {
+            string source = @"interface I
+{
+    int Read();
+}
+
+class C : I
+{
+    private int Count;
+
+    public int Read()
+    {
+        return Count;
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<HybridMemberCasingAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a private field of a class with no interface is still checked, so the skip does not hide a plain
+        /// field.
+        /// </summary>
+        [Fact]
+        public async Task PrivateFieldOfClassWithoutInterface_Reports()
+        {
+            string source = @"class C
+{
+    private int {|AA0007:Count|};
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<HybridMemberCasingAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves a member that mirrors a JSON name through <c>[JsonProperty]</c> keeps its own name.
         /// </summary>
         [Fact]

@@ -94,6 +94,52 @@ namespace AnointedAutomation.Analyzers.Tests
     public int count;
 }";
 
+            await AssertNoFixOfferedAsync(source, "count");
+        }
+
+        /// <summary>
+        /// Proves the fix offers nothing when a base type already has a member with the new name, so the rename cannot
+        /// hide an inherited member.
+        /// </summary>
+        [Fact]
+        public async Task InheritedMemberCollision_NoFixOffered()
+        {
+            string source = @"class Base
+{
+    public int count;
+}
+
+class C : Base
+{
+    public int Count { get; set; }
+}";
+
+            await AssertNoFixOfferedAsync(source, "count");
+        }
+
+        /// <summary>
+        /// Proves the fix offers nothing when a local in the scope of a reference already has the new name, so the
+        /// rename cannot shadow it.
+        /// </summary>
+        [Fact]
+        public async Task LocalInScopeCollision_NoFixOffered()
+        {
+            string source = @"class C
+{
+    public int Count { get; set; }
+
+    public int Read()
+    {
+        int count = 1;
+        return Count + count;
+    }
+}";
+
+            await AssertNoFixOfferedAsync(source, "count");
+        }
+
+        private static async Task AssertNoFixOfferedAsync(string source, string expected)
+        {
             using AdhocWorkspace workspace = new AdhocWorkspace();
             Project project = workspace.AddProject("Test", LanguageNames.CSharp)
                 .AddMetadataReference(MetadataReference.CreateFromFile(typeof(object).Assembly.Location));
@@ -110,7 +156,7 @@ namespace AnointedAutomation.Analyzers.Tests
             await provider.RegisterCodeFixesAsync(
                 new CodeFixContext(
                     document,
-                    DiagnosticFor(symbol, "count"),
+                    DiagnosticFor(symbol, expected),
                     (action, _) => actions.Add(action),
                     CancellationToken.None));
 

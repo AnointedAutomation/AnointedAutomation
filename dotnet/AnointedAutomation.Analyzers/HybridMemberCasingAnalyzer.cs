@@ -136,11 +136,19 @@ namespace AnointedAutomation.Analyzers
             }
 
             // A private field whose name starts with '_' is the backing-field convention, not a member a caller sees.
-            if (member is IFieldSymbol privateField
-                && privateField.DeclaredAccessibility == Accessibility.Private
-                && member.Name.StartsWith("_", StringComparison.Ordinal))
+            // A private field of a type that implements an interface is often the state behind that implementation,
+            // so it keeps its own name as well.
+            if (member is IFieldSymbol privateField && privateField.DeclaredAccessibility == Accessibility.Private)
             {
-                return;
+                if (member.Name.StartsWith("_", StringComparison.Ordinal))
+                {
+                    return;
+                }
+
+                if (containing.AllInterfaces.Length > 0)
+                {
+                    return;
+                }
             }
 
             string name = member.Name;

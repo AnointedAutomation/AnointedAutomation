@@ -10,13 +10,15 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CodeActions;
 using Microsoft.CodeAnalysis.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
+using Microsoft.CodeAnalysis.FindSymbols;
 using Microsoft.CodeAnalysis.Rename;
 
 namespace AnointedAutomation.Analyzers.CodeFixes
 {
     /// <summary>
     /// The AA0007 code fix: renames the member to its expected casing with <see cref="Renamer"/>, so every reference
-    /// across the solution follows. It offers nothing when the new name is already taken in the containing type.
+    /// across the solution follows. It offers nothing when the new name is already taken by a member of the containing
+    /// type or of a base type, a method parameter, or a local or range variable in scope at a reference.
     /// </summary>
     /// <remarks>
     /// A rename of a persisted member can change its MongoDB element name, so the fix says so in its title and never
@@ -61,7 +63,12 @@ namespace AnointedAutomation.Analyzers.CodeFixes
 
             SyntaxNode node = root.FindNode(context.Span, getInnermostNodeForTie: true);
             ISymbol? symbol = MemberSymbol(model, node, expected);
-            if (symbol == null || HasCollision(symbol, expected))
+            if (symbol == null)
+            {
+                return;
+            }
+
+            if (await HasCollisionAsync(context.Document, symbol, expected, context.CancellationToken).ConfigureAwait(false))
             {
                 return;
             }
@@ -107,33 +114,96 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             return null;
         }
 
-        private static bool HasCollision(ISymbol symbol, string newName)
+        /// <summary>
+        /// Finds out whether the new name is taken where the rename would land: a member of the type or of a base type,
+        /// a parameter of one of its methods, or a local or range variable in scope at a reference.
+        /// </summary>
+        /// <param name="document">The document that holds the diagnostic.</param>
+        /// <param name="symbol">The member to rename.</param>
+        /// <param name="newName">The name the fix would use.</param>
+        /// <param name="cancellationToken">The cancellation token.</param>
+        /// <returns>True when a collision is found, so no fix is offered.</returns>
+        private static async Task<bool> HasCollisionAsync(Document document, ISymbol symbol, string newName, CancellationToken cancellationToken)
         {
-            INamedTypeSymbol? containing = symbol.ContainingType;
-            if (containing == null)
+            if (HasTypeCollision(symbol, newName))
             {
                 return true;
             }
 
-            foreach (ISymbol candidate in containing.GetMembers(newName))
+            IEnumerable<ReferencedSymbol> references = await SymbolFinder.FindReferencesAsync(
+                symbol,
+                document.Project.Solution,
+                cancellationToken).ConfigureAwait(false);
+
+            foreach (ReferencedSymbol reference in references)
             {
-                if (!SymbolEqualityComparer.Default.Equals(candidate, symbol))
+                foreach (ReferenceLocation location in reference.Locations)
                 {
-                    return true;
+                    if (!location.Location.IsInSource)
+                    {
+                        continue;
+                    }
+
+                    Document? referenceDocument = document.Project.Solution.GetDocument(location.Document.Id);
+                    if (referenceDocument == null)
+                    {
+                        continue;
+                    }
+
+                    SemanticModel? referenceModel = await referenceDocument.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
+                    if (referenceModel != null
+                        && HasLocalCollision(referenceModel, location.Location.SourceSpan.Start, symbol, newName))
+                    {
+                        return true;
+                    }
                 }
             }
 
-            foreach (ISymbol candidate in containing.GetMembers())
+            return false;
+        }
+
+        private static bool HasTypeCollision(ISymbol symbol, string newName)
+        {
+            for (INamedTypeSymbol? current = symbol.ContainingType; current != null; current = current.BaseType)
             {
-                if (candidate is IMethodSymbol method)
+                foreach (ISymbol candidate in current.GetMembers(newName))
                 {
-                    foreach (IParameterSymbol parameter in method.Parameters)
+                    if (!SymbolEqualityComparer.Default.Equals(candidate, symbol))
                     {
-                        if (string.Equals(parameter.Name, newName, StringComparison.Ordinal))
+                        return true;
+                    }
+                }
+
+                foreach (ISymbol candidate in current.GetMembers())
+                {
+                    if (candidate is IMethodSymbol method)
+                    {
+                        foreach (IParameterSymbol parameter in method.Parameters)
                         {
-                            return true;
+                            if (string.Equals(parameter.Name, newName, StringComparison.Ordinal))
+                            {
+                                return true;
+                            }
                         }
                     }
+                }
+            }
+
+            return false;
+        }
+
+        private static bool HasLocalCollision(SemanticModel model, int position, ISymbol symbol, string newName)
+        {
+            foreach (ISymbol candidate in model.LookupSymbols(position, name: newName))
+            {
+                if (SymbolEqualityComparer.Default.Equals(candidate, symbol))
+                {
+                    continue;
+                }
+
+                if (candidate is ILocalSymbol || candidate is IParameterSymbol || candidate is IRangeVariableSymbol)
+                {
+                    return true;
                 }
             }
 
