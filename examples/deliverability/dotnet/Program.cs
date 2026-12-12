@@ -43,11 +43,22 @@ namespace DeliverabilityExample
             foreach (DeliverabilityFinding finding in report.Findings)
             {
                 Console.WriteLine("[" + finding.Severity + "] " + finding.Code + ": " + finding.Message);
-                Console.WriteLine("  Fix: see docs/deliverability/fix-guide.md#" + finding.Code);
+                Console.WriteLine("  Fix: see docs/deliverability/fix-guide.md#" + GuideAnchor(finding.Code));
             }
 
             Console.WriteLine("Errors: " + report.ErrorCount + ", warnings: " + report.WarningCount + ".");
             return report.Passed ? 0 : 1;
+        }
+
+        /// <summary>
+        /// Builds the anchor GitHub gives a guide heading: the code in lower case with the dots removed, so
+        /// <c>spf.include-missing</c> becomes <c>#spfinclude-missing</c>. A dotted anchor matches no heading.
+        /// </summary>
+        /// <param name="code">The finding code.</param>
+        /// <returns>The anchor text without the leading <c>#</c>.</returns>
+        private static string GuideAnchor(string code)
+        {
+            return code.ToLowerInvariant().Replace(".", string.Empty, StringComparison.Ordinal);
         }
     }
 

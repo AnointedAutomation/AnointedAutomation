@@ -60,24 +60,11 @@ Send that page to the person who owns DNS, not the RFC.
 
 ## Status
 
-This release adds the SPF check tracked by #838, the DKIM selector check tracked by #839, the DMARC check
-tracked by #840, the unsubscribe header check tracked by #841 and the 10DLC campaign preflight tracked by #843 to
-the skeleton from #836: the typed finding and report, the `DnsResult` contract every check reads DNS through,
-`SpfChecker`, `DkimChecker`, `DmarcChecker`, `UnsubscribeHeaderChecker` and `TenDlcPreflight`. The other checks
-ship in the epic's child issues:
-
-| Area | Issue |
-|---|---|
-| DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| Gmail and Yahoo bulk-sender readiness score | #842 |
-| 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes | #844 |
-| npm port of the checks and scorer with identical findings | #845 |
-| Deterministic fake-resolver suite and cross-stack fixtures | #846 |
-
-Until #837 lands there is no default resolver in this package; a check cannot touch the network, so every test and
-every caller supplies an `IDnsResolver`.
+The package ships every check in the coverage table above: the SPF, DKIM and DMARC checks, the unsubscribe header
+check, the reverse DNS check, the Gmail and Yahoo readiness score and the 10DLC preflight. A check runs over the default
+`UdpTcpDnsResolver` and takes any other `IDnsResolver`, so a test needs no network. The command-line report ships as
+the `AnointedAutomation.Deliverability.Cli` dotnet tool, and the npm package `@anointedautomation/anointed-deliverability`
+returns the same codes, messages and JSON.
 
 ## Findings
 

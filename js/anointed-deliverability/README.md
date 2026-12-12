@@ -2,9 +2,9 @@
 Jesus is King ✝️
 
 
-Email deliverability preflight for Node.js, with no runtime dependencies. This release checks a sending domain's SPF,
-DKIM and DMARC records. The `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses,
-the Gmail and Yahoo bulk-sender readiness score, and the 10DLC SMS campaign arrive with #845 part 2.
+Email deliverability preflight for Node.js, with no runtime dependencies. It checks a sending domain's SPF, DKIM and
+DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses, the
+Gmail and Yahoo bulk-sender readiness score, and a 10DLC SMS campaign before anything is sent.
 
 The checks are a port of the [.NET package](../../dotnet/AnointedAutomation.Deliverability/README.md)
 `AnointedAutomation.Deliverability`: the same finding codes, severities, messages and JSON, so a team can run the same
@@ -59,21 +59,9 @@ Send that page to the person who owns DNS, not the RFC.
 
 ## Status
 
-The npm package ships the SPF, DKIM and DMARC checks. The header, reverse DNS, readiness and 10DLC checks arrive with
-#845 part 2. The command-line report lands with #844.
-
-| Area | Issue |
-|---|---|
-| DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| SPF per RFC 7208 (record syntax, lookup limit, includes and redirects) | #838 |
-| DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
-| DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
-| Forward-confirmed reverse DNS and the Gmail and Yahoo bulk-sender readiness score | #842 |
-| 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes (the dotnet tool; the npm bin is #981) | #844 |
-| npm port of the checks and scorer with identical findings | #845 |
-| Deterministic fake-resolver suite and cross-stack fixtures | #846 |
+The npm package ships every check in the coverage table above. The command-line report is the dotnet tool
+`AnointedAutomation.Deliverability.Cli`, which runs the same command today; the npm bin runs it once #981 lands, so a CI
+job uses the dotnet tool (see [the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)).
 
 ### Parity fixtures
 

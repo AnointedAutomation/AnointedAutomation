@@ -1,5 +1,9 @@
 # Copy this step into your own workflow. It runs the deliverability check on every push and fails the job when the
-# score drops below 80, so a broken DNS record stops the build instead of a mail campaign.
+# score drops below 80, so a broken DNS record stops the build instead of a mail campaign. Replace example.org with the
+# domain you send from.
+#
+# The step uses the dotnet tool: the npm bin prints the usage only until #981 ships the checks, so an npx call here
+# would exit 2 on every build.
 name: Deliverability
 
 on:
@@ -11,8 +15,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-dotnet@v4
         with:
-          node-version: 20
+          dotnet-version: '10.x'
+      - name: Install the deliverability tool
+        run: dotnet tool install --global AnointedAutomation.Deliverability.Cli
       - name: Check the sending domain
-        run: npx @anointedautomation/anointed-deliverability check example.org --transactional --fail-under 80
+        run: anointed-deliverability check example.org --transactional --discover-selectors --fail-under 80

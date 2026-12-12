@@ -52,9 +52,15 @@ console.log("Domain: example.org");
 console.log(`SPF record: ${String(spf.record)}`);
 console.log(`DMARC policy: ${dmarc.effectivePolicy}`);
 
+// GitHub gives a heading the code in lower case with the dots removed, so spf.include-missing becomes
+// #spfinclude-missing. A dotted anchor matches no heading.
+function guideAnchor(code) {
+  return code.toLowerCase().replaceAll(".", "");
+}
+
 for (const finding of report.findings) {
   console.log(`[${finding.severity}] ${finding.code}: ${finding.message}`);
-  console.log(`  Fix: see docs/deliverability/fix-guide.md#${finding.code}`);
+  console.log(`  Fix: see docs/deliverability/fix-guide.md#${guideAnchor(finding.code)}`);
 }
 
 console.log(`Errors: ${report.errorCount}, warnings: ${report.warningCount}.`);
