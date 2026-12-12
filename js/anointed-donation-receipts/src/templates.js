@@ -33,12 +33,13 @@ const STYLE = [
 /**
  * Encodes text for HTML the way `System.Net.WebUtility.HtmlEncode` does: the five HTML-sensitive characters, and
  * every character from code point 160 to 255 as a numeric entity, so an accented name survives any encoding and a
- * character above that range stays as it is.
+ * character above that range stays as it is. This is the `htmlEncode` of the .NET template stack, and `escapeHtml` is
+ * the name #924 already shipped for it.
  *
  * @param {string} text The text to encode.
  * @returns {string} The encoded text.
  */
-export function escapeHtml(text) {
+export function htmlEncode(text) {
   let encoded = "";
   for (let i = 0; i < text.length; i += 1) {
     const code = text.charCodeAt(i);
@@ -52,6 +53,9 @@ export function escapeHtml(text) {
   }
   return encoded;
 }
+
+/** The #924 name for {@link htmlEncode}, kept so an existing consumer does not change. */
+export const escapeHtml = htmlEncode;
 
 /**
  * Builds the head every document shares.

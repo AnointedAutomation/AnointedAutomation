@@ -482,7 +482,15 @@ export const StatementBuilder: {
 };
 
 /** Encodes text for HTML the way System.Net.WebUtility.HtmlEncode does. */
-export function escapeHtml(text: string): string;
+export function htmlEncode(text: string): string;
+
+/** The #924 name for htmlEncode, kept so an existing consumer does not change. */
+export const escapeHtml: typeof htmlEncode;
+
+/** Encodes an already rendered HTML document as UTF-8 bytes, unchanged. */
+export class PassThroughHtmlRenderer {
+  render(html: string): Uint8Array;
+}
 
 /** Renders one receipt as HTML and plain text. */
 export class ReceiptTemplate {

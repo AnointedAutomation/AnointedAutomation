@@ -19,6 +19,7 @@ import {
   MoneyFormat,
   NonCashCategory,
   Organization,
+  PassThroughHtmlRenderer,
   PostalAddress,
   QuidProQuo,
   ReceiptBuilder,
@@ -33,9 +34,10 @@ import {
   StatementTexts,
   YearEndStatement,
   escapeHtml,
+  htmlEncode,
   toJsonText,
   usd,
-} from "../../index.js";
+} from "../index.js";
 
 const address = new PostalAddress({
   line1: "1 Example Way",
@@ -128,7 +130,8 @@ const policy = new InsubstantialPolicy({ lowCostArticleMaxMinor: 1500, maxBenefi
 const insubstantial: boolean = policy.isInsubstantial(10000, 500);
 const households = HouseholdResolver.resolve([donor], statementOptions.households);
 const finding = new ReceiptFinding({ code: "receipt.timing", severity: ReceiptSeverity.Warning, message: "Late.", subjectId: gift.id });
-const money: string = usd(10000) + MoneyFormat.usd(10000) + escapeHtml("a & b");
+const money: string = usd(10000) + MoneyFormat.usd(10000) + escapeHtml("a & b") + htmlEncode("a & b");
+const htmlBytes: Uint8Array = new PassThroughHtmlRenderer().render(html);
 const jsonText: string = toJsonText({ findings: [finding] });
 const threshold: number = IrsRules.acknowledgmentThresholdMinor;
 
@@ -147,6 +150,7 @@ export const sample = {
   insubstantial,
   households,
   money,
+  htmlBytes,
   jsonText,
   threshold,
 };

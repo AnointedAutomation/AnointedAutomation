@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import * as packageExports from "../src/index.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../", import.meta.url));
-const USAGE_FILE = "test/types/usage.ts";
+const USAGE_FILE = "test/types-usage.ts";
 const TSC_ARGS = Object.freeze([
   "--noEmit",
   "--strict",
@@ -63,7 +63,7 @@ function typeCheck() {
 test("index.d.ts type-checks against the usage file", () => {
   const declarations = readFileSync(new URL("../index.d.ts", import.meta.url), "utf8");
   const usage = readFileSync(new URL(`../${USAGE_FILE}`, import.meta.url), "utf8");
-  const importBlock = usage.match(/import \{([\s\S]*?)\} from "\.\.\/\.\.\/index\.js";/u);
+  const importBlock = usage.match(/import \{([\s\S]*?)\} from "\.\.\/index\.js";/u);
   assert.notEqual(importBlock, null, "The usage file must import the package.");
   const imported = importBlock[1].split(",").map((name) => name.trim()).filter((name) => name.length > 0);
 

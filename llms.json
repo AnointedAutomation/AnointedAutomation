@@ -1783,6 +1783,8 @@
         "YearEndStatement",
         "StatementLine",
         "StatementTemplate",
+        "PassThroughHtmlRenderer",
+        "htmlEncode",
         "MoneyFormat",
         "usd",
         "escapeHtml",

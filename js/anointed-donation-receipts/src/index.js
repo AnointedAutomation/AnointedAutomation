@@ -12,6 +12,7 @@ export * from "./json.js";
 export * from "./models.js";
 export * from "./money.js";
 export * from "./receipts.js";
+export * from "./rendering.js";
 export * from "./rules.js";
 export * from "./statements.js";
 export * from "./templates.js";
