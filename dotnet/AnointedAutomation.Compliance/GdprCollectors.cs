@@ -644,10 +644,12 @@ namespace AnointedAutomation.Compliance
         private static readonly Regex LogCallPattern = LoggingMarkers.LogCallPattern;
 
         /// <summary>
-        /// Matches a personal data word.
+        /// Matches a personal data identifier in a logged value, such as an interpolation hole or a format argument. The
+        /// prose of the message is not a logged value, so the word <c>email</c> in "the alert email was NOT sent" is not
+        /// personal data; the value <c>{Email}</c> and the argument <c>user.Email</c> are.
         /// </summary>
         private static readonly Regex PiiTokenPattern = new Regex(
-            @"\b(email|emailaddress|phone|phonenumber|ssn|socialsecuritynumber|dateofbirth|dob|fullname|firstname|lastname|address|ipaddress|passport|iban|nationalid)\b",
+            @"\b(email|emailaddress|phone|phonenumber|ssn|socialsecuritynumber|dateofbirth|dob|fullname|firstname|lastname|address|ipaddress|remoteip|ip|passport|iban|nationalid)\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
@@ -684,7 +686,12 @@ namespace AnointedAutomation.Compliance
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string line = lines[i];
-                    if (!LogCallPattern.IsMatch(line) || !PiiTokenPattern.IsMatch(line) || PseudonymisationPattern.IsMatch(line))
+                    if (!LogCallPattern.IsMatch(line) || PseudonymisationPattern.IsMatch(line))
+                    {
+                        continue;
+                    }
+
+                    if (!PiiTokenPattern.IsMatch(LoggedValues(line)))
                     {
                         continue;
                     }
@@ -716,6 +723,82 @@ namespace AnointedAutomation.Compliance
             }
 
             Pass(result, "No log call in the " + CountCodeFiles() + " source file(s) writes raw personal data.");
+        }
+
+        /// <summary>
+        /// Takes the logged values out of a line: every interpolation hole, which holds the value the message writes, and
+        /// the code outside the literal text, which holds a format argument or a concatenated identifier. The prose of the
+        /// message is left out, so the word <c>email</c> in a sentence such as "the alert email was NOT sent" is not a
+        /// logged value.
+        /// </summary>
+        /// <param name="line">The source line.</param>
+        /// <returns>The logged values, separated by spaces.</returns>
+        private static string LoggedValues(string line)
+        {
+            StringBuilder values = new StringBuilder(line.Length);
+            int index = 0;
+            while (index < line.Length)
+            {
+                char current = line[index];
+                if (current == '"' || current == '\'')
+                {
+                    bool verbatim = current == '"' && index > 0 && line[index - 1] == '@';
+                    index = CopyHolesAndSkipProse(line, index, verbatim, current, values);
+                    continue;
+                }
+
+                values.Append(current);
+                index++;
+            }
+
+            return values.ToString();
+        }
+
+        /// <summary>
+        /// Copies the interpolation holes of one literal into the logged values and skips its prose.
+        /// </summary>
+        /// <param name="line">The source line.</param>
+        /// <param name="index">The index of the opening quote.</param>
+        /// <param name="verbatim">Whether the literal is verbatim, where a doubled quote is escaped and a backslash is not.</param>
+        /// <param name="quote">The quote character of the literal.</param>
+        /// <param name="values">The logged values to append to.</param>
+        /// <returns>The index just past the closing quote, or the line length when the literal does not close.</returns>
+        private static int CopyHolesAndSkipProse(string line, int index, bool verbatim, char quote, StringBuilder values)
+        {
+            index++;
+            while (index < line.Length)
+            {
+                char current = line[index];
+                if (!verbatim && current == '\\')
+                {
+                    index += 2;
+                    continue;
+                }
+
+                if (current == quote)
+                {
+                    if (verbatim && index + 1 < line.Length && line[index + 1] == quote)
+                    {
+                        index += 2;
+                        continue;
+                    }
+
+                    return index + 1;
+                }
+
+                if (current == '{' && index + 1 < line.Length && line[index + 1] != '{')
+                {
+                    int close = line.IndexOf('}', index);
+                    int end = close < 0 ? line.Length : close;
+                    values.Append(' ').Append(line, index + 1, end - index - 1).Append(' ');
+                    index = close < 0 ? line.Length : close + 1;
+                    continue;
+                }
+
+                index++;
+            }
+
+            return index;
         }
 
         /// <summary>
