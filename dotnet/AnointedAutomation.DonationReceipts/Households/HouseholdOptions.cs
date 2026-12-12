@@ -17,7 +17,7 @@ namespace AnointedAutomation.DonationReceipts
         /// <param name="groupByAddress">
         /// True to group donors with the same normalized postal address and the same family name.
         /// </param>
-        /// <param name="mergeBySameEmail">True to group donors that share an email address.</param>
+        /// <param name="mergeBySharedEmail">True to group donors that share an email address.</param>
         /// <param name="stripPlusTag">
         /// True to ignore a plus tag in the local part of an email address, so <c>a+x@example.com</c> matches
         /// <c>a@example.com</c>.
@@ -25,7 +25,7 @@ namespace AnointedAutomation.DonationReceipts
         /// <param name="doNotMerge">Pairs of donor ids that must stay in separate households. The list is copied.</param>
         /// <exception cref="ArgumentNullException"><paramref name="doNotMerge"/> is null.</exception>
         /// <exception cref="ArgumentException">A pair is missing an id, or names the same donor twice.</exception>
-        public HouseholdOptions(bool groupByAddress, bool mergeBySameEmail, bool stripPlusTag, IReadOnlyList<(string, string)> doNotMerge)
+        public HouseholdOptions(bool groupByAddress, bool mergeBySharedEmail, bool stripPlusTag, IReadOnlyList<(string, string)> doNotMerge)
         {
             if (doNotMerge == null)
             {
@@ -49,7 +49,7 @@ namespace AnointedAutomation.DonationReceipts
             }
 
             GroupByAddress = groupByAddress;
-            MergeBySameEmail = mergeBySameEmail;
+            MergeBySharedEmail = mergeBySharedEmail;
             StripPlusTag = stripPlusTag;
             _doNotMerge = Array.AsReadOnly(copy);
         }
@@ -58,7 +58,7 @@ namespace AnointedAutomation.DonationReceipts
         public bool GroupByAddress { get; }
 
         /// <summary>True to group donors that share an email address.</summary>
-        public bool MergeBySameEmail { get; }
+        public bool MergeBySharedEmail { get; }
 
         /// <summary>True to ignore a plus tag in the local part of an email address.</summary>
         public bool StripPlusTag { get; }

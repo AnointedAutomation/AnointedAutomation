@@ -31,7 +31,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | `Household` | `Id`, `Primary`, `Members` | One statement recipient; `Primary` is the ordinal-smallest donor id. |
 | `HouseholdMember` | `Donor`, `Reason` | Why the resolver joined the donor. |
 | `HouseholdJoinReason` | `None`, `Primary`, `HouseholdId`, `SharedEmail`, `AddressAndFamilyName` | Reported per member. |
-| `HouseholdOptions` | `GroupByAddress`, `MergeBySameEmail`, `StripPlusTag`, `DoNotMerge` | Every setting is a required constructor argument. |
+| `HouseholdOptions` | `GroupByAddress`, `MergeBySharedEmail`, `StripPlusTag`, `DoNotMerge` | Every setting is a required constructor argument. |
 | `HouseholdResult` | `Households`, `Findings` | What `HouseholdResolver.Resolve` returns. |
 
 Money is always integer minor units (`long AmountMinor`, USD cents when the currency is USD), never a floating point
@@ -293,7 +293,7 @@ options produce the same households, members and findings in the same order, wha
 Grouping runs over donor ids sorted ordinally, in this order:
 
 1. The same explicit `Donor.HouseholdId`.
-2. The same email address, when `MergeBySameEmail` is true (trimmed, case-insensitive; a plus tag in the local part
+2. The same email address, when `MergeBySharedEmail` is true (trimmed, case-insensitive; a plus tag in the local part
    is ignored only when `StripPlusTag` is true, so `a+x@example.com` matches `a@example.com`).
 3. The same normalized postal address and the same family name, when `GroupByAddress` is true (each address field is
    trimmed, upper-cased and its runs of whitespace collapsed; a name alone never merges donors).
@@ -304,7 +304,7 @@ that match:
 ```csharp
 HouseholdOptions options = new HouseholdOptions(
     groupByAddress: false,
-    mergeBySameEmail: true,
+    mergeBySharedEmail: true,
     stripPlusTag: false,
     doNotMerge: new List<(string, string)> { ("donor-1", "donor-2") });
 

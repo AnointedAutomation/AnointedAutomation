@@ -480,7 +480,7 @@ export class Household {
 
 export interface HouseholdOptionsFields {
   groupByAddress: boolean;
-  mergeBySameEmail: boolean;
+  mergeBySharedEmail: boolean;
   stripPlusTag: boolean;
   doNotMerge: Array<[string, string]>;
 }
@@ -489,7 +489,7 @@ export interface HouseholdOptionsFields {
 export class HouseholdOptions {
   constructor(fields: HouseholdOptionsFields);
   readonly groupByAddress: boolean;
-  readonly mergeBySameEmail: boolean;
+  readonly mergeBySharedEmail: boolean;
   readonly stripPlusTag: boolean;
   readonly doNotMerge: Array<[string, string]>;
 }

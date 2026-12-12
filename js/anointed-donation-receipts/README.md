@@ -186,7 +186,7 @@ contains no dollar sign.
 
 `HouseholdResolver.resolve(donors, options)` groups donors so a couple, a family or a shared email receives one
 statement. Grouping runs over donor ids sorted ordinally: the same explicit `householdId`, then the same email when
-`mergeBySameEmail` is true (trimmed, case-insensitive; a plus tag is ignored only when `stripPlusTag` is true), then
+`mergeBySharedEmail` is true (trimmed, case-insensitive; a plus tag is ignored only when `stripPlusTag` is true), then
 the same normalized address and family name when `groupByAddress` is true. A name alone never merges donors, and a
 `doNotMerge` pair is always kept apart.
 
@@ -195,7 +195,7 @@ import { HouseholdOptions, HouseholdResolver } from "@anointedautomation/anointe
 
 const result = HouseholdResolver.resolve([donor, spouse], new HouseholdOptions({
   groupByAddress: false,
-  mergeBySameEmail: true,
+  mergeBySharedEmail: true,
   stripPlusTag: false,
   doNotMerge: [],
 }));

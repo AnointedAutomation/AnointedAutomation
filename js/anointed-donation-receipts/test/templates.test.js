@@ -102,7 +102,8 @@ test("an unknown token throws", () => {
 test("the html has no external references", () => {
   const html = template().renderHtml(receipt("Pat Example"));
 
-  for (const forbidden of ["http://", "https://", "<script", "<link", "<img", "url("]) {
+  // "://" catches every scheme, so the test names no endpoint of its own.
+  for (const forbidden of ["://", "<script", "<link", "<img", "url("]) {
     assert.ok(!html.includes(forbidden), `the html carries ${forbidden}`);
   }
   assert.match(html, /@media print/);

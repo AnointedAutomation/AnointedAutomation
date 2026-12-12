@@ -271,11 +271,11 @@ function giftsOf(input) {
 function householdOptionsOf(input) {
   const options = input.householdOptions;
   if (options === null || options === undefined) {
-    return new HouseholdOptions({ groupByAddress: false, mergeBySameEmail: false, stripPlusTag: false, doNotMerge: [] });
+    return new HouseholdOptions({ groupByAddress: false, mergeBySharedEmail: false, stripPlusTag: false, doNotMerge: [] });
   }
   return new HouseholdOptions({
     groupByAddress: options.groupByAddress,
-    mergeBySameEmail: options.mergeBySameEmail,
+    mergeBySharedEmail: options.mergeBySharedEmail,
     stripPlusTag: options.stripPlusTag,
     doNotMerge: options.doNotMerge,
   });
@@ -324,7 +324,7 @@ export function twoThousandGifts() {
     clock: "2027-01-15",
     numbering: { prefix: "R-", start: 1 },
     year: 2026,
-    householdOptions: { groupByAddress: false, mergeBySameEmail: false, stripPlusTag: false, doNotMerge: [] },
+    householdOptions: { groupByAddress: false, mergeBySharedEmail: false, stripPlusTag: false, doNotMerge: [] },
     organization: {
       legalName: "Example Community Fellowship",
       ein: "00-0000000",

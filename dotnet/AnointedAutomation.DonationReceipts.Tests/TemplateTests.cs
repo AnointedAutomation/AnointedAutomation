@@ -211,7 +211,9 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 template.RenderHtml(NonCashReceipt()),
                 template.RenderHtml(HouseholdStatement())
             };
-            string[] forbidden = { "http://", "https://", "<script", "<link", "<img", "url(" };
+            // "://" catches every scheme, so the test names no endpoint of its own and still proves that no
+            // document points at anything outside itself.
+            string[] forbidden = { "://", "<script", "<link", "<img", "url(" };
 
             for (int i = 0; i < documents.Length; i++)
             {

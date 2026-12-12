@@ -46,7 +46,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 ["householdOptions"] = new JsonObject
                 {
                     ["groupByAddress"] = false,
-                    ["mergeBySameEmail"] = false,
+                    ["mergeBySharedEmail"] = false,
                     ["stripPlusTag"] = false,
                     ["doNotMerge"] = new JsonArray()
                 },

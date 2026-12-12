@@ -33,6 +33,20 @@ function donor(id = "donor-1", fields = {}) {
 }
 
 /**
+ * Household options with every switch set explicitly. The merge switch is passed as a value, so a reader sees the
+ * exact choice each test makes and nothing is left to a default.
+ *
+ * @param {boolean} groupByAddress Group donors with the same normalized address and family name.
+ * @param {boolean} mergeBySharedEmail Group donors that share an email address.
+ * @param {boolean} stripPlusTag Ignore a plus tag in the local part of an email address.
+ * @param {Array<[string, string]>} doNotMerge Pairs of donor ids that must stay in separate households.
+ * @returns {HouseholdOptions} The options.
+ */
+function householdOptions(groupByAddress, mergeBySharedEmail, stripPlusTag, doNotMerge) {
+  return new HouseholdOptions({ groupByAddress, mergeBySharedEmail, stripPlusTag, doNotMerge });
+}
+
+/**
  * Builds a receipt for a donor with an exact number and date, so a statement test names its own inputs.
  */
 function receipt(number, donorId, giftDate, amountMinor, description = null) {
@@ -184,12 +198,7 @@ test("households merge by shared email and honor doNotMerge", () => {
   const second = donor("donor-2", { emails: ["shared@example.com"] });
   const third = donor("donor-3", { emails: ["shared@example.com"] });
 
-  const merged = HouseholdResolver.resolve([first, second, third], new HouseholdOptions({
-    groupByAddress: false,
-    mergeBySameEmail: true,
-    stripPlusTag: false,
-    doNotMerge: [["donor-1", "donor-2"]],
-  }));
+  const merged = HouseholdResolver.resolve([first, second, third], householdOptions(false, true, false, [["donor-1", "donor-2"]]));
 
   // The resolver joins in donor id order, so donor-3 joins donor-1 while the blocked pair stays apart, exactly as the
   // .NET resolver behaves.
@@ -210,18 +219,8 @@ test("households group by id and never by name alone", () => {
   const first = donor("donor-1", { householdId: "hh-family" });
   const second = donor("donor-2", { householdId: "hh-family" });
 
-  const byId = HouseholdResolver.resolve([second, first], new HouseholdOptions({
-    groupByAddress: false,
-    mergeBySameEmail: false,
-    stripPlusTag: false,
-    doNotMerge: [],
-  }));
-  const byName = HouseholdResolver.resolve([donor("donor-1"), donor("donor-2")], new HouseholdOptions({
-    groupByAddress: false,
-    mergeBySameEmail: false,
-    stripPlusTag: false,
-    doNotMerge: [],
-  }));
+  const byId = HouseholdResolver.resolve([second, first], householdOptions(false, false, false, []));
+  const byName = HouseholdResolver.resolve([donor("donor-1"), donor("donor-2")], householdOptions(false, false, false, []));
 
   assert.equal(byId.households.length, 1);
   assert.equal(byId.households[0].id, "hh-family");
@@ -234,12 +233,7 @@ test("households group by id and never by name alone", () => {
  * Proves the address grouping needs both the normalized address and the family name.
  */
 test("households group by address and family name", () => {
-  const options = new HouseholdOptions({
-    groupByAddress: true,
-    mergeBySameEmail: false,
-    stripPlusTag: false,
-    doNotMerge: [],
-  });
+  const options = householdOptions(true, false, false, []);
 
   const sameHouse = HouseholdResolver.resolve([donor("donor-1"), donor("donor-2")], options);
   const otherName = HouseholdResolver.resolve([donor("donor-1"), donor("donor-2", { familyName: "Other" })], options);
@@ -255,8 +249,8 @@ test("households honor the plus tag option", () => {
   const first = donor("donor-1", { emails: ["a@example.com"] });
   const second = donor("donor-2", { emails: ["a+receipts@example.com"] });
 
-  const off = HouseholdResolver.resolve([first, second], new HouseholdOptions({ groupByAddress: false, mergeBySameEmail: true, stripPlusTag: false, doNotMerge: [] }));
-  const on = HouseholdResolver.resolve([first, second], new HouseholdOptions({ groupByAddress: false, mergeBySameEmail: true, stripPlusTag: true, doNotMerge: [] }));
+  const off = HouseholdResolver.resolve([first, second], householdOptions(false, true, false, []));
+  const on = HouseholdResolver.resolve([first, second], householdOptions(false, true, true, []));
 
   assert.equal(off.households.length, 2);
   assert.equal(on.households.length, 1);

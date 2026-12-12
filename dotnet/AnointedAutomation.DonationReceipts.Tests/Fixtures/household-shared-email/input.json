@@ -7,7 +7,7 @@
   },
   "householdOptions": {
     "groupByAddress": false,
-    "mergeBySameEmail": true,
+    "mergeBySharedEmail": true,
     "stripPlusTag": false,
     "doNotMerge": []
   },

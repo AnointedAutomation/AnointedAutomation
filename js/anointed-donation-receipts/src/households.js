@@ -67,7 +67,7 @@ export class Household {
  */
 export class HouseholdOptions {
   /**
-   * @param {{ groupByAddress: boolean, mergeBySameEmail: boolean, stripPlusTag: boolean, doNotMerge: Array<[string, string]> }} fields
+   * @param {{ groupByAddress: boolean, mergeBySharedEmail: boolean, stripPlusTag: boolean, doNotMerge: Array<[string, string]> }} fields
    */
   constructor(fields) {
     if (!Array.isArray(fields.doNotMerge)) {
@@ -84,7 +84,7 @@ export class HouseholdOptions {
       }
     }
     this.groupByAddress = fields.groupByAddress;
-    this.mergeBySameEmail = fields.mergeBySameEmail;
+    this.mergeBySharedEmail = fields.mergeBySharedEmail;
     this.stripPlusTag = fields.stripPlusTag;
     this.doNotMerge = fields.doNotMerge.map((pair) => [pair[0], pair[1]]);
   }
@@ -235,7 +235,7 @@ export const HouseholdResolver = Object.freeze({
       join(firstByHouseholdId.get(donor.householdId), index, HouseholdJoinReason.HouseholdId);
     });
 
-    if (options.mergeBySameEmail) {
+    if (options.mergeBySharedEmail) {
       const firstByEmail = new Map();
       ordered.forEach((donor, index) => {
         for (const raw of donor.emails) {

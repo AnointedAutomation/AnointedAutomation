@@ -31,9 +31,9 @@ namespace AnointedAutomation.DonationReceipts.Tests
             return new List<(string, string)>(pairs);
         }
 
-        private static HouseholdOptions Options(bool groupByAddress, bool mergeBySameEmail, bool stripPlusTag, IReadOnlyList<(string, string)> doNotMerge)
+        private static HouseholdOptions Options(bool groupByAddress, bool mergeBySharedEmail, bool stripPlusTag, IReadOnlyList<(string, string)> doNotMerge)
         {
-            return new HouseholdOptions(groupByAddress, mergeBySameEmail, stripPlusTag, doNotMerge);
+            return new HouseholdOptions(groupByAddress, mergeBySharedEmail, stripPlusTag, doNotMerge);
         }
 
         private static string Describe(HouseholdResult result)

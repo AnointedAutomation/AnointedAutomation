@@ -244,7 +244,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
                 options = new HouseholdOptions(
                     Flag(householdOptions, "groupByAddress"),
-                    Flag(householdOptions, "mergeBySameEmail"),
+                    Flag(householdOptions, "mergeBySharedEmail"),
                     Flag(householdOptions, "stripPlusTag"),
                     doNotMerge);
             }
