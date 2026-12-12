@@ -5,6 +5,25 @@ import assert from "node:assert/strict";
 import { MoneyFormat, usd } from "../src/index.js";
 
 /**
+ * Proves the dollars, cents and grouping commas of a US dollar amount for every row of the .NET theory, so the two
+ * stacks print the same text. The name is the .NET twin's, in lower-case words.
+ */
+test("usd formats", () => {
+  const cases = [
+    [0, "$0.00"],
+    [5, "$0.05"],
+    [25000, "$250.00"],
+    [123456, "$1,234.56"],
+    [100000000, "$1,000,000.00"],
+    [-123, "-$1.23"],
+  ];
+
+  for (const [minor, expected] of cases) {
+    assert.equal(usd(minor), expected, `The text for ${minor} minor units is wrong.`);
+  }
+});
+
+/**
  * Proves zero minor units print as zero dollars, not as an empty amount.
  */
 test("usd formats zero", () => {

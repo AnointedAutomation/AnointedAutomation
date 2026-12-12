@@ -461,6 +461,22 @@ test("next starts at given number and advances", () => {
 });
 
 /**
+ * Proves one numbering under many callers at once hands out every number exactly once, in order, with no gap and no
+ * repeat, so two receipts can never share a number however the calls are scheduled.
+ */
+test("next is thread safe", async () => {
+  const sequence = numbering();
+  const callers = 500;
+
+  const taken = await Promise.all(
+    Array.from({ length: callers }, () => Promise.resolve().then(() => sequence.next())),
+  );
+
+  assert.equal(new Set(taken).size, callers);
+  assert.deepEqual(taken, Array.from({ length: callers }, (_, index) => `R-${String(index + 1).padStart(6, "0")}`));
+});
+
+/**
  * Proves the numbering refuses a missing first number, so a receipt can never start at an assumed zero.
  */
 test("numbering needs its first number", () => {
