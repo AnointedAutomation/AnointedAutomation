@@ -89,7 +89,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
 
         /// <summary>Proves an empty guarded list writes the sentence that no guard is configured, so the section is never blank.</summary>
         [Fact]
-        public void Generate_EmptyGuardedCategories_WritesNoGuardSentence()
+        public void Generate_GuardedCategories_Empty_WritesNoGuardSentence()
         {
             PolicyOptions options = new PolicyOptions(
                 "Grace Church",
