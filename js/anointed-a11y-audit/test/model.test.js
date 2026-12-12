@@ -9,6 +9,7 @@ import {
   A11yRule,
   A11ySource,
   A11yStatus,
+  compareFindings,
   ruleRegistry,
 } from "../src/index.js";
 
@@ -81,4 +82,37 @@ test("enum values equal the .NET values", () => {
   assert.equal(A11yImpact.Critical, 4);
   assert.equal(A11yStatus.NeedsReview, 2);
   assert.equal(A11ySource.Both, 3);
+});
+
+// Proves the finding order is line, then column, then rule id ordinal, so a page result never depends on rule order.
+test("A11yPageResult_UnsortedFindings_SortedByLineThenColumnThenRuleId", () => {
+  function finding(ruleId, line, column) {
+    return new A11yFinding(
+      ruleId,
+      A11yStatus.Failed,
+      A11yImpact.Serious,
+      "https://example.com/",
+      "html > body > img:nth-of-type(1)",
+      "<img src=\"x\">",
+      "Give the image a short alt text.",
+      line,
+      column,
+      A11ySource.Native,
+    );
+  }
+
+  const late = finding("img-alt", 5, 1);
+  const sameLineLaterId = finding("label-for", 2, 4);
+  const sameLineEarlierId = finding("color-contrast", 2, 4);
+  const firstColumn = finding("color-contrast", 2, 1);
+
+  const sorted = [late, sameLineLaterId, firstColumn, sameLineEarlierId].sort(compareFindings);
+
+  assert.equal(sorted.length, 4);
+  assert.equal(sorted[0].ruleId, "color-contrast");
+  assert.equal(sorted[0].column, 1);
+  assert.equal(sorted[1].ruleId, "color-contrast");
+  assert.equal(sorted[1].column, 4);
+  assert.equal(sorted[2].ruleId, "label-for");
+  assert.equal(sorted[3].ruleId, "img-alt");
 });

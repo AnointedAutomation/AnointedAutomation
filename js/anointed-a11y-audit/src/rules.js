@@ -1357,7 +1357,18 @@ export const pageRules = Object.freeze([
     })),
 
   pageRule(imgAlt, (document, context) => elements(document, "img")
-    .filter((image) => !image.hasAttribute("alt"))
+    .filter((image) => {
+      const role = image.getAttribute("role");
+      if (role === null) {
+        return true;
+      }
+      const trimmed = role.trim().toLowerCase();
+      return trimmed !== "presentation" && trimmed !== "none";
+    })
+    .filter((image) => {
+      const alt = image.getAttribute("alt");
+      return alt === null || (alt.length > 0 && alt.trim().length === 0);
+    })
     .map((image) => {
       const src = image.getAttribute("src");
       const named = src === null || src.trim() === "" ? "" : ` (${src.trim().slice(0, 80)})`;
