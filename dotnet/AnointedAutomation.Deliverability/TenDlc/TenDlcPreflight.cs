@@ -480,12 +480,17 @@ namespace AnointedAutomation.Deliverability.TenDlc
             return url.Trim().StartsWith("https://", StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>Tells whether a text starts with the http scheme.</summary>
+        /// <summary>Tells whether a text names a plaintext HTTP endpoint.</summary>
         /// <param name="url">The URL.</param>
-        /// <returns>True when the trimmed URL starts with <c>http://</c>, ignoring case.</returns>
+        /// <returns>True when the trimmed URL parses and its scheme is <see cref="Uri.UriSchemeHttp"/>, ignoring case.</returns>
         private static bool IsHttp(string url)
         {
-            return url.Trim().StartsWith("http://", StringComparison.OrdinalIgnoreCase);
+            Uri? parsed;
+            if (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out parsed))
+            {
+                return false;
+            }
+            return string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>Parses a table severity: <c>error</c>, <c>warning</c> or <c>info</c>.</summary>
