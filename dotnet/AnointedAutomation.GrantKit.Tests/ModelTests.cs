@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using AnointedAutomation.GrantKit.Bank;
 using AnointedAutomation.GrantKit.Mapping;
 using AnointedAutomation.GrantKit.Templates;
@@ -28,6 +29,19 @@ namespace AnointedAutomation.GrantKit.Tests
                 false));
 
             Assert.Contains("Bad Id", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>An id with a trailing newline is rejected, so a line break cannot reach the bank or the JSON.</summary>
+        [Fact]
+        public void Answer_IdWithTrailingNewline_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => new Answer(
+                "abc\n",
+                "Mission",
+                new List<string>(),
+                new List<AnswerVersion> { Version(1, "We serve.") },
+                1,
+                false));
         }
 
         /// <summary>Versions that skip a number are rejected, so the history cannot have a gap.</summary>
@@ -299,6 +313,36 @@ namespace AnointedAutomation.GrantKit.Tests
                 + "  ]\n"
                 + "}",
                 first);
+        }
+
+        /// <summary>The bank JSON does not change with the current culture, so a Gregorian year is always written.</summary>
+        [Fact]
+        public void AnswerBank_ToJson_IgnoresCurrentCulture()
+        {
+            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+            store.Save(new Answer(
+                "a",
+                "Mission",
+                new List<string>(),
+                new List<AnswerVersion> { Version(1, "We serve.") },
+                1,
+                false));
+            AnswerBank bank = new AnswerBank(store, new FixedGrantClock(Written));
+            string expected = bank.ToJson();
+
+            CultureInfo original = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("th-TH");
+                string underThai = bank.ToJson();
+
+                Assert.Equal(expected, underThai, new OrdinalComparer());
+                Assert.Contains("\"createdAt\": \"2026-01-02T03:04:05Z\"", underThai, StringComparison.Ordinal);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = original;
+            }
         }
 
         /// <summary>The template JSON is identical on every call and writes every field property.</summary>

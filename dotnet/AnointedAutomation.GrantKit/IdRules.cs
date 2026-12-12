@@ -11,7 +11,7 @@ namespace AnointedAutomation.GrantKit
     internal static class IdRules
     {
         /// <summary>The pattern every answer, template, section and field id must match.</summary>
-        internal const string Pattern = "^[a-z0-9][a-z0-9-]{0,63}$";
+        internal const string Pattern = "^[a-z0-9][a-z0-9-]{0,63}\\z";
 
         private static readonly Regex IdPattern = new Regex(Pattern, RegexOptions.CultureInvariant);
 

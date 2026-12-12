@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -99,7 +100,7 @@ namespace AnointedAutomation.GrantKit.Bank
             writer.WriteNumber("version", version.version);
             writer.WriteString("text", version.Text);
             writer.WriteString("authorLabel", version.AuthorLabel);
-            writer.WriteString("createdAt", version.createdAt.ToString("yyyy-MM-ddTHH:mm:ssZ"));
+            writer.WriteString("createdAt", version.createdAt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
             if (version.UsedForNote == null)
             {
                 writer.WriteNull("usedForNote");
