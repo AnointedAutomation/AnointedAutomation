@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -1063,11 +1064,28 @@ namespace AnointedAutomation.Compliance
         private const int MaxFindings = 25;
 
         /// <summary>
-        /// Matches a privacy-related setting that defaults to true.
+        /// Matches a line that turns something on, so only a line that assigns true is split into the segments of the
+        /// names it holds.
         /// </summary>
-        private static readonly Regex DefaultOnPattern = new Regex(
-            @"\b\w*(?:marketing|tracking|analytics|advertising|profiling|newsletter|share|optional|consent)\w*\b[^=:\n]*(?:=|:)\s*true\b",
+        private static readonly Regex AssignedTruePattern = new Regex(
+            @"(?:=|:)\s*true\b",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The privacy toggles a setting name can carry, matched only as a whole segment of the name.
+        /// </summary>
+        private static readonly HashSet<string> PrivacySegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "marketing", "tracking", "advertising", "profiling", "newsletter", "consent"
+        };
+
+        /// <summary>
+        /// The privacy toggles that are written as two adjacent segments of a setting name.
+        /// </summary>
+        private static readonly HashSet<string> PrivacySegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "sharedata", "analyticsconsent"
+        };
 
         /// <summary>
         /// Creates the collector.
@@ -1092,10 +1110,17 @@ namespace AnointedAutomation.Compliance
             int total = 0;
             foreach (ScannedFile file in Scan.CodeFiles())
             {
+                // A test fixture is not a runtime default: a flag catalog guard names marketing flags to prove the
+                // catalog, so the path rule the other framework collectors use also applies here.
+                if (TestSourcePath.IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
-                    if (!DefaultOnPattern.IsMatch(lines[i]))
+                    if (!IsPrivacySettingDefaultOn(lines[i]))
                     {
                         continue;
                     }
@@ -1126,7 +1151,182 @@ namespace AnointedAutomation.Compliance
                 return;
             }
 
-            Pass(result, "No marketing, tracking, analytics, sharing or consent setting defaults to true.");
+            Pass(result, "No marketing, tracking, advertising, profiling, newsletter, sharing or consent setting defaults to true.");
+        }
+
+        /// <summary>
+        /// Tells whether a line turns on a setting whose name carries a privacy toggle as a whole segment, so an
+        /// internal operational flag such as an analytics rollup job is not read as a user privacy setting.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <returns>True when a privacy setting on the line is assigned true.</returns>
+        private static bool IsPrivacySettingDefaultOn(string line)
+        {
+            foreach (Match match in AssignedTruePattern.Matches(line))
+            {
+                if (IsPrivacyName(NameBeforeAssignment(line, match.Index)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether a setting name carries a privacy toggle as a whole segment.
+        /// </summary>
+        /// <param name="name">The setting name, or null when no name could be read.</param>
+        /// <returns>True when the name is a privacy setting.</returns>
+        private static bool IsPrivacyName(string? name)
+        {
+            if (name == null)
+            {
+                return false;
+            }
+
+            List<string> segments = SegmentsOf(name);
+            for (int i = 0; i < segments.Count; i++)
+            {
+                if (PrivacySegments.Contains(segments[i]))
+                {
+                    return true;
+                }
+
+                if (i + 1 < segments.Count && PrivacySegmentPairs.Contains(segments[i] + segments[i + 1]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Reads the name that the assignment operator at <paramref name="index"/> turns on: the identifier or the
+        /// quoted key just before the operator. The privacy word must therefore belong to the setting that is assigned
+        /// true, so a privacy flag set to false on the same line as an operational flag set to true is not read as on.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <param name="index">The index of the assignment operator.</param>
+        /// <returns>The assigned name, or null when the line holds none.</returns>
+        private static string? NameBeforeAssignment(string line, int index)
+        {
+            int end = index - 1;
+            while (end >= 0 && char.IsWhiteSpace(line[end]))
+            {
+                end--;
+            }
+
+            if (end < 0)
+            {
+                return null;
+            }
+
+            // A property declaration puts its accessors between the name and the default.
+            while (end >= 0 && line[end] == '}')
+            {
+                int brace = line.LastIndexOf('{', end);
+                if (brace < 0)
+                {
+                    return null;
+                }
+
+                end = brace - 1;
+                while (end >= 0 && char.IsWhiteSpace(line[end]))
+                {
+                    end--;
+                }
+            }
+
+            if (end < 0)
+            {
+                return null;
+            }
+
+            char last = line[end];
+            if (last == ']')
+            {
+                int bracket = line.LastIndexOf('[', end);
+                return bracket < 0 ? null : line.Substring(bracket + 1, end - bracket - 1);
+            }
+
+            if (last == '"' || last == '\'')
+            {
+                int quote = line.LastIndexOf(last, end - 1);
+                return quote < 0 ? null : line.Substring(quote + 1, end - quote - 1);
+            }
+
+            int start = end;
+            while (start >= 0 && IsNameCharacter(line[start]))
+            {
+                start--;
+            }
+
+            return start == end ? null : line.Substring(start + 1, end - start);
+        }
+
+        /// <summary>
+        /// Tells whether a character can be part of a setting name: a letter, a digit or the punctuation a name may hold.
+        /// </summary>
+        /// <param name="value">The character to read.</param>
+        /// <returns>True when the character can be part of a name.</returns>
+        private static bool IsNameCharacter(char value)
+        {
+            return char.IsLetterOrDigit(value) || value == '_' || value == '.' || value == '$' || value == '@';
+        }
+
+        /// <summary>
+        /// Splits a line into the word segments of the names it holds, so a toggle is matched as a whole segment and not
+        /// as a substring: <c>ANALYTICS_ROLLUP_ENABLED</c> holds <c>analytics</c> and <c>rollup</c> but no privacy
+        /// toggle, while <c>AnalyticsConsent</c> holds <c>consent</c>.
+        /// </summary>
+        /// <param name="line">The line to split.</param>
+        /// <returns>The segments, in the order they appear.</returns>
+        private static List<string> SegmentsOf(string line)
+        {
+            List<string> segments = new List<string>();
+            StringBuilder current = new StringBuilder();
+            for (int i = 0; i < line.Length; i++)
+            {
+                char value = line[i];
+                if (!char.IsLetterOrDigit(value))
+                {
+                    Flush(segments, current);
+                    continue;
+                }
+
+                if (current.Length > 0)
+                {
+                    char previous = line[i - 1];
+                    bool startsSegment = char.IsUpper(value)
+                        && (char.IsLower(previous) || char.IsDigit(previous)
+                            || (char.IsUpper(previous) && i + 1 < line.Length && char.IsLower(line[i + 1])));
+                    if (startsSegment)
+                    {
+                        Flush(segments, current);
+                    }
+                }
+
+                current.Append(value);
+            }
+
+            Flush(segments, current);
+            return segments;
+        }
+
+        /// <summary>
+        /// Adds the segment being read to the list and starts a new one.
+        /// </summary>
+        /// <param name="segments">The segments read so far.</param>
+        /// <param name="current">The segment being read.</param>
+        private static void Flush(List<string> segments, StringBuilder current)
+        {
+            if (current.Length > 0)
+            {
+                segments.Add(current.ToString());
+                current.Clear();
+            }
         }
     }
 
