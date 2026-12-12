@@ -25,6 +25,7 @@ namespace AnointedAutomation.GrantKit.Templates
                 throw new ArgumentNullException(nameof(json));
             }
             byte[] bytes = Encoding.UTF8.GetBytes(json);
+            LineMap lineMap = new LineMap(bytes);
             JsonReaderOptions options = new JsonReaderOptions
             {
                 CommentHandling = JsonCommentHandling.Disallow,
@@ -37,28 +38,28 @@ namespace AnointedAutomation.GrantKit.Templates
             {
                 throw new GrantKitFormatException("The JSON template holds no value.", 1, 1);
             }
-            TemplateNode root = ReadValue(ref reader, bytes);
+            TemplateNode root = ReadValue(ref reader, lineMap);
             if (reader.Read())
             {
                 throw new GrantKitFormatException(
                     "A JSON template holds one value; text follows it.",
-                    LineOf(bytes, reader.TokenStartIndex),
-                    ColumnOf(bytes, reader.TokenStartIndex));
+                    lineMap.LineOf(reader.TokenStartIndex),
+                    lineMap.ColumnOf(reader.TokenStartIndex));
             }
             return root;
         }
 
-        private static TemplateNode ReadValue(ref Utf8JsonReader reader, byte[] bytes)
+        private static TemplateNode ReadValue(ref Utf8JsonReader reader, LineMap lineMap)
         {
-            int line = LineOf(bytes, reader.TokenStartIndex);
-            int column = ColumnOf(bytes, reader.TokenStartIndex);
+            int line = lineMap.LineOf(reader.TokenStartIndex);
+            int column = lineMap.ColumnOf(reader.TokenStartIndex);
             if (reader.TokenType == JsonTokenType.StartObject)
             {
-                return ReadObject(ref reader, bytes, line, column);
+                return ReadObject(ref reader, lineMap, line, column);
             }
             if (reader.TokenType == JsonTokenType.StartArray)
             {
-                return ReadArray(ref reader, bytes, line, column);
+                return ReadArray(ref reader, lineMap, line, column);
             }
             if (reader.TokenType == JsonTokenType.True)
             {
@@ -89,7 +90,7 @@ namespace AnointedAutomation.GrantKit.Templates
                 column);
         }
 
-        private static TemplateNode ReadObject(ref Utf8JsonReader reader, byte[] bytes, int line, int column)
+        private static TemplateNode ReadObject(ref Utf8JsonReader reader, LineMap lineMap, int line, int column)
         {
             List<KeyValuePair<string, TemplateNode>> entries = new List<KeyValuePair<string, TemplateNode>>();
             HashSet<string> keys = new HashSet<string>(StringComparer.Ordinal);
@@ -99,8 +100,8 @@ namespace AnointedAutomation.GrantKit.Templates
                 {
                     break;
                 }
-                int keyLine = LineOf(bytes, reader.TokenStartIndex);
-                int keyColumn = ColumnOf(bytes, reader.TokenStartIndex);
+                int keyLine = lineMap.LineOf(reader.TokenStartIndex);
+                int keyColumn = lineMap.ColumnOf(reader.TokenStartIndex);
                 if (reader.TokenType != JsonTokenType.PropertyName)
                 {
                     throw new GrantKitFormatException(
@@ -131,12 +132,12 @@ namespace AnointedAutomation.GrantKit.Templates
                         keyLine,
                         keyColumn);
                 }
-                entries.Add(new KeyValuePair<string, TemplateNode>(key, ReadValue(ref reader, bytes)));
+                entries.Add(new KeyValuePair<string, TemplateNode>(key, ReadValue(ref reader, lineMap)));
             }
             return TemplateNode.CreateMapping(entries, line, column);
         }
 
-        private static TemplateNode ReadArray(ref Utf8JsonReader reader, byte[] bytes, int line, int column)
+        private static TemplateNode ReadArray(ref Utf8JsonReader reader, LineMap lineMap, int line, int column)
         {
             List<TemplateNode> items = new List<TemplateNode>();
             while (reader.Read())
@@ -145,41 +146,91 @@ namespace AnointedAutomation.GrantKit.Templates
                 {
                     break;
                 }
-                items.Add(ReadValue(ref reader, bytes));
+                items.Add(ReadValue(ref reader, lineMap));
             }
             return TemplateNode.CreateSequence(items, line, column);
         }
 
-        private static int LineOf(byte[] bytes, long index)
+        /// <summary>
+        /// Holds the newline positions of one UTF-8 text, found in one pass, so a line and column cost one binary
+        /// search instead of a rescan per node.
+        /// </summary>
+        private sealed class LineMap
         {
-            int line = 1;
-            long limit = index;
-            if (limit > bytes.Length)
-            {
-                limit = bytes.Length;
-            }
-            for (long i = 0; i < limit; i++)
-            {
-                if (bytes[i] == (byte)'\n')
-                {
-                    line++;
-                }
-            }
-            return line;
-        }
+            private readonly int[] newlineOffsets;
+            private readonly int length;
 
-        private static int ColumnOf(byte[] bytes, long index)
-        {
-            long start = index;
-            while (start > 0)
+            /// <summary>Finds every newline position once.</summary>
+            /// <param name="bytes">The UTF-8 text.</param>
+            internal LineMap(byte[] bytes)
             {
-                if (bytes[start - 1] == (byte)'\n')
+                List<int> offsets = new List<int>();
+                for (int i = 0; i < bytes.Length; i++)
                 {
-                    break;
+                    if (bytes[i] == (byte)'\n')
+                    {
+                        offsets.Add(i);
+                    }
                 }
-                start--;
+                newlineOffsets = offsets.ToArray();
+                length = bytes.Length;
             }
-            return (int)(index - start) + 1;
+
+            /// <summary>Finds the one-based line of a byte offset.</summary>
+            /// <param name="index">The byte offset.</param>
+            /// <returns>The line number.</returns>
+            internal int LineOf(long index)
+            {
+                return CountNewlinesBefore(index) + 1;
+            }
+
+            /// <summary>Finds the one-based column of a byte offset, counted in bytes from the start of its line.</summary>
+            /// <param name="index">The byte offset.</param>
+            /// <returns>The column number.</returns>
+            internal int ColumnOf(long index)
+            {
+                long position = Clamp(index);
+                int count = CountNewlinesBefore(index);
+                long lineStart = 0;
+                if (count > 0)
+                {
+                    lineStart = (long)newlineOffsets[count - 1] + 1;
+                }
+                return (int)(position - lineStart) + 1;
+            }
+
+            private int CountNewlinesBefore(long index)
+            {
+                long limit = Clamp(index);
+                int low = 0;
+                int high = newlineOffsets.Length;
+                while (low < high)
+                {
+                    int middle = low + ((high - low) / 2);
+                    if (newlineOffsets[middle] < limit)
+                    {
+                        low = middle + 1;
+                    }
+                    else
+                    {
+                        high = middle;
+                    }
+                }
+                return low;
+            }
+
+            private long Clamp(long index)
+            {
+                if (index < 0)
+                {
+                    return 0;
+                }
+                if (index > length)
+                {
+                    return length;
+                }
+                return index;
+            }
         }
     }
 }
