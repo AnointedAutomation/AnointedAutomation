@@ -26,4 +26,9 @@
     <ProjectReference Include="..\AnointedAutomation.A11yAudit.Cli\AnointedAutomation.A11yAudit.Cli.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The axe fixtures live with the library tests, so both test projects read one copy. -->
+    <None Include="..\AnointedAutomation.A11yAudit.Tests\Fixtures\axe\*" Link="fixtures\axe\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

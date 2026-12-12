@@ -7,7 +7,7 @@
  */
 
 import { readFileSync, writeFileSync } from "node:fs";
-import { importAxe } from "./src/axe.js";
+import { AxeImportError, parseAxeResults } from "./src/axe.js";
 import { auditSite } from "./src/crawl.js";
 import { baselineFromSite, evaluateGate, parseBaseline } from "./src/gate.js";
 import { logError } from "./src/log.js";
@@ -56,7 +56,7 @@ function parseArguments(args) {
     outputPath: null,
     failUnder: 0,
     maxPages: 50,
-    axePath: null,
+    axePaths: [],
     baselinePath: null,
     writeBaselinePath: null,
   };
@@ -106,8 +106,8 @@ function parseArguments(args) {
         options.pageUrls.push(next(index, argument));
         index++;
         break;
-      case "--axe":
-        options.axePath = next(index, argument);
+      case "--axe-results":
+        options.axePaths.push(next(index, argument));
         index++;
         break;
       case "--baseline":
@@ -150,7 +150,7 @@ function usage(writer) {
     "  --fail-under <n>      How many new problems still pass (default 0).",
     "  --max-pages <n>       How many pages to audit, 1 to 500 (default 50).",
     "  --url <page>          Audit one more page; repeat the option for more.",
-    "  --axe <path>          Merge the violations of an axe-core JSON report.",
+    "  --axe-results <path>  Merge an axe-core JSON result; repeat the option for more pages.",
     "  --baseline <path>     Do not count the problems this baseline accepts.",
     "  --write-baseline <path>  Write this run's problems as a baseline file.",
     "  --list-rules          List every rule, its WCAG criterion and its impact.",
@@ -163,7 +163,7 @@ function usage(writer) {
     "  2  an argument or an input file was invalid",
     "",
     "The tool reads HTML only. Color contrast, focus order, keyboard traps, target size and content on hover need a",
-    "browser and a person, and axe-core JSON covers them when you merge it with --axe.",
+    "browser and a person, and axe-core JSON covers them when you merge it with --axe-results.",
     "",
   ].join("\n"));
 }
@@ -220,17 +220,20 @@ async function main() {
     return EXIT_PASS;
   }
 
-  let imported = [];
+  let imports = [];
   let baseline = null;
   try {
-    if (options.axePath !== null) {
-      imported = importAxe(readFileSync(options.axePath, "utf8"), options.siteUrl);
+    for (const path of options.axePaths) {
+      imports = imports.concat(parseAxeResults(readFileSync(path, "utf8"), path));
     }
     if (options.baselinePath !== null) {
       baseline = parseBaseline(readFileSync(options.baselinePath, "utf8"));
     }
   } catch (error) {
-    logError("cli.main", "The axe report or the baseline could not be read, so the tool stops with exit code 2.", error);
+    logError("cli.main", "An axe results file or the baseline could not be read, so the tool stops with exit code 2.", error);
+    if (error instanceof AxeImportError) {
+      process.stderr.write(`anointed-a11y-audit: ${error.message}\n`);
+    }
     return EXIT_INVALID_ARGUMENTS;
   }
 
@@ -239,7 +242,7 @@ async function main() {
     site = await auditSite(options.siteUrl, {
       maxPages: options.maxPages,
       pageUrls: options.pageUrls,
-      importedFindings: imported,
+      axeImports: imports,
     });
   } catch (error) {
     logError("cli.main", "The audit of the site failed, so the tool stops with exit code 2.", error);

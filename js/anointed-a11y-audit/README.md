@@ -22,7 +22,7 @@ npx @anointedautomation/anointed-a11y-audit https://example.com/ --format html -
 | `--fail-under <n>` | How many new problems still pass. The default is 0. |
 | `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |
 | `--url <page>` | Audit one more page. Repeat the option for more. |
-| `--axe <path>` | Merge the violations of an axe-core JSON report. |
+| `--axe-results <path>` | Merge an axe-core JSON result. Repeat the option for one file per page. |
 | `--baseline <path>` | Do not count the problems this baseline accepts. |
 | `--write-baseline <path>` | Write this run's problems as a baseline file. |
 | `--list-rules` | List every rule, its WCAG criterion and its impact. |
@@ -46,9 +46,9 @@ console.log(toMarkdown(site));
 | `evaluatePage(html, context)` | Runs every page rule on one page |
 | `evaluateSite(pages)` | Runs the site rules over every page |
 | `auditPages(siteUrl, pages)` | Audits pages in hand, offline, and returns the site result |
-| `auditSite(startUrl, options)` | Crawls, runs the rules, merges imported axe findings and returns the site result |
+| `auditSite(startUrl, options)` | Crawls, runs the rules, merges `options.axeImports` and returns the site result |
 | `crawlSite(startUrl, options)` | Crawls only, with the page cap, robots.txt, the sitemap and the same-host rule |
-| `importAxe(json, pageUrl)`, `mergeFindings(native, imported)` | Reads axe-core output and merges it into one report |
+| `parseAxeResults(json, fileName)`, `mergeAxeResults(site, imports)` | Reads axe-core output and merges it into one report |
 | `toText`, `toMarkdown`, `toHtml`, `toJson` | The plain-language report in four formats |
 | `parseBaseline`, `baselineFromSite`, `evaluateGate` | The baseline and the CI gate |
 | `ruleRegistry` | The one list of rules, `find(id)` and `allRules()` |
@@ -57,9 +57,33 @@ console.log(toMarkdown(site));
 The two stacks share the fixtures and the expected finding sequence in `test/fixtures/`, and both test suites read
 them, so a rule that changes on one side fails the other side's test.
 
-A malformed transport answer, a page list that is not a list of URLs and a malformed imported finding fail fast with a
-`TypeError`; the kit never reads them as an empty page or an empty list. `setLogger` routes the log lines of the kit to
-the logger of the app; the default writes them to the console.
+A malformed transport answer, a page list that is not a list of URLs and a malformed axe results file fail fast with a
+`TypeError` or an `AxeImportError`; the kit never reads them as an empty page or an empty list. `setLogger` routes the log
+lines of the kit to the logger of the app; the default writes them to the console.
+
+## Adding axe-core results
+
+The kit does not bundle or wrap axe-core. It reads the JSON a run of axe-core on your machine wrote and merges its
+violations and incomplete items into the same report, so a rendered-only failure such as color contrast appears next to
+the native findings.
+
+Make the file on your side with `@axe-core/cli`:
+
+```bash
+npx @axe-core/cli https://example.com/ --save axe-home.json
+npx @anointedautomation/anointed-a11y-audit https://example.com/ --axe-results axe-home.json
+```
+
+or call the library: `parseAxeResults(json, fileName)` returns one result per page and `mergeAxeResults(site, imports)`
+matches a page by URL. An axe finding that duplicates a native finding on the same element (same WCAG criterion, same
+start tag) becomes one finding with source `Both`; a violation is `Failed` and an incomplete item is `NeedsReview`. A
+known axe id gets our own plain-language text and default impact, an unknown id gets axe's `help` with "(from
+axe-core)", and a rule with no WCAG tag stays as a best-practice finding with no criterion and no level. The rule id of
+an imported finding is `axe/<axe id>`.
+
+axe-core is MPL-2.0; this package only reads JSON that axe produced on your machine and contains no axe-core code. The
+help text of a known id is ours, written independently, and no axe rule text or test data is copied into this
+repository.
 
 ## WCAG 2.2 coverage
 

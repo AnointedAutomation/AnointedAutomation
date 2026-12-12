@@ -28,6 +28,8 @@
 
   <ItemGroup>
     <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The axe fixtures sit under a lower-case folder in the output, the path the tests and the crate README name. -->
+    <None Update="Fixtures/axe/*" Link="fixtures/axe/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../fixtures/a11y-audit/**" LinkBase="fixtures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

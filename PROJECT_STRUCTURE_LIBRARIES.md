@@ -608,7 +608,7 @@ and the CI gate, so a site gets one deterministic report whichever stack runs it
 - `Crawl`: `GuardedFetcher` (loopback and private host guard on every hop, one same-host redirect, 2 MB cap, 10 s
   timeout, typed failure), `CrawlOptions` (page cap 1 to 500, robots.txt, sitemap, extra page list), `SiteCrawler`
   (same-host, breadth first, one read per page) and `A11ySiteAuditor.RunAsync` (crawl, rules, axe merge, one result).
-- `Axe`: `AxeReportImporter.Import` reads axe-core JSON text (no bundling; axe-core stays MPL-2.0 and this package
+- `Axe`: `AxeResultsImporter.Parse` and `AxeResultsImporter.Merge` read axe-core JSON text and merge it into a site result (no bundling; axe-core stays MPL-2.0 and this package
   stays MIT) and `Merge` turns one problem from both stacks into one finding with source `Both`.
 - `Report`: `A11yReportWriter` (text, Markdown, HTML, plain words and the note about the limits), `A11yJsonReport`,
   `A11ySarifExport` (SARIF 2.1.0), `A11yBaseline` and `A11yGate` (`fail-under`, accepted problems, pass or fail).
@@ -616,7 +616,7 @@ and the CI gate, so a site gets one deterministic report whichever stack runs it
 
 ### 21. AnointedAutomation.A11yAudit.Cli v1.0.0 (`dotnet/AnointedAutomation.A11yAudit.Cli/`)
 The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). It parses the arguments,
-crawls the site with the guarded fetcher, runs the native rules plus any `--axe` import, writes the report
+crawls the site with the guarded fetcher, runs the native rules plus any `--axe-results` import, writes the report
 (`--format text|markdown|html|json|sarif`, `--output`) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
 argument or unreadable input. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
 rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
@@ -683,7 +683,7 @@ WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies, the JS mirror o
 - `src/rules.js` + `src/registry.js`: the nineteen native rules and `ruleRegistry` (`find`, `allRules`).
   `src/engine.js`: `evaluatePage`, `evaluateSite`, `auditPages` (offline) and the shared finding order.
 - `src/crawl.js`: `createGuardedFetch` (host guard, one same-host redirect, byte cap, timeout), `crawlSite` (page cap,
-  robots.txt, sitemap, same-host, one read per page) and `auditSite`. `src/axe.js`: `importAxe`, `mergeFindings`.
+  robots.txt, sitemap, same-host, one read per page) and `auditSite`. `src/axe.js`: `parseAxeResults`, `mergeAxeResults`.
 - `src/report.js` + `src/gate.js`: `toText`, `toMarkdown`, `toHtml`, `toJson`, `parseBaseline`, `baselineFromSite` and
   `evaluateGate`. `src/html.js`: `parseHtml` / `HtmlDocument` / `HtmlElement`.
 - `cli.js`: the `anointed-a11y-audit` command with the same exit codes as the .NET tool. `index.d.ts`: TypeScript

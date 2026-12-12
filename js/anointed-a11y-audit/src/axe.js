@@ -1,138 +1,424 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 /**
- * Reads the JSON that axe-core writes, so the rendered-only checks a person runs in a browser land in the same report
- * as the native rules. The kit reads axe's JSON text only and ships no axe-core file, so this MIT package carries no
- * MPL-2.0 code.
+ * Reads the JSON an axe-core run wrote on the user's machine and merges its violations and incomplete items into a site
+ * result, so the checks that need a browser (color contrast, focus order) land in the same report as the native rules.
+ * The kit contains no axe-core code and copies none of its rule text: it reads the JSON text only, a known id gets our
+ * own sentence, and an unknown id gets axe's help, credited to axe-core.
  */
 
-import { A11yFinding, A11yImpact, A11ySource, A11yStatus } from "./model.js";
+import { failedByImpact } from "./engine.js";
 import { logWarning } from "./log.js";
+import { A11yFinding, A11yImpact, A11yLevel, A11yRule, A11ySource, A11yStatus } from "./model.js";
+import { ruleRegistry } from "./registry.js";
 
-const MAX_SUMMARY_LENGTH = 300;
+const HELP_URL_PREFIX = "https://www.w3.org/WAI/WCAG22/Understanding/";
+const WCAG_TAG = /^wcag\d{3,4}$/;
+const LEVEL_A_TAGS = new Set(["wcag2a", "wcag21a", "wcag22a"]);
+const LEVEL_AA_TAGS = new Set(["wcag2aa", "wcag21aa", "wcag22aa"]);
 
-/**
- * Maps an axe impact name to the kit's impact.
- * @param {string|null|undefined} impact critical, serious, moderate, minor, null or undefined.
- * @returns {number} The impact; an unknown or missing one is serious.
- * @throws {TypeError} The impact is not a string when it is present.
- */
-function parseImpact(impact) {
-  if (impact === null || impact === undefined) {
-    return A11yImpact.Serious;
+/** Our own text and default impact for the axe ids a rendered-only check reports. */
+const RULE_TEXTS = new Map([
+  ["color-contrast", ["The text and its background are too close in color, so many people cannot read it. Make the colors further apart.", A11yImpact.Serious]],
+  ["focus-order-semantics", ["This element takes focus in an order a person cannot follow. Put the page in a reading order a keyboard follows.", A11yImpact.Minor]],
+  ["scrollable-region-focusable", ["A scrolling area cannot be reached or scrolled with a keyboard. Make the area focusable and let the arrow keys scroll it.", A11yImpact.Serious]],
+  ["nested-interactive", ["One interactive element sits inside another, so a person cannot use both. Make one element do the job.", A11yImpact.Serious]],
+  ["target-size", ["A control is too small to tap or click reliably. Make the target at least 24 by 24 pixels.", A11yImpact.Serious]],
+  ["frame-focusable-content", ["Content inside a frame cannot take focus, so a keyboard cannot reach it. Remove the frame or let its content take focus.", A11yImpact.Serious]],
+  ["aria-dialog-name", ["A dialog has no name, so a screen reader cannot say what it is. Give the dialog a label.", A11yImpact.Serious]],
+  ["video-caption", ["A video has no captions, so a deaf person misses its sound. Add captions to the video.", A11yImpact.Critical]],
+  ["audio-caption", ["An audio file has no transcript, so a deaf person misses it. Add a transcript next to the player.", A11yImpact.Critical]],
+  ["css-orientation-lock", ["The page blocks one screen orientation, so a person who cannot turn the device cannot read it. Let the page work in both orientations.", A11yImpact.Serious]],
+  ["avoid-inline-spacing", ["The page sets text spacing so that a person cannot change it. Remove the inline text spacing that blocks the setting.", A11yImpact.Serious]],
+  ["link-in-text-block", ["A link inside a paragraph is not underlined, so a person cannot tell it from the words around it. Underline the link or make it clearly different.", A11yImpact.Serious]],
+]);
+
+/** An axe results file this kit cannot read. */
+export class AxeImportError extends Error {
+  /** @param {string} message What is wrong with the file, for the user. */
+  constructor(message) {
+    super(message);
+    this.name = "AxeImportError";
   }
+}
+
+/** Reads a string property, or null when it is missing or not a string. */
+function readString(value, name) {
+  return value !== null && typeof value === "object" && typeof value[name] === "string" ? value[name] : null;
+}
+
+/** Reads the tags of an axe rule. */
+function readTags(rule) {
+  return Array.isArray(rule.tags) ? rule.tags.filter((tag) => typeof tag === "string") : [];
+}
+
+/** Maps the WCAG tags of an axe rule to criteria, in tag order and without a duplicate. */
+function readCriteria(tags) {
+  const criteria = [];
+  const seen = new Set();
+  for (const tag of tags) {
+    if (!WCAG_TAG.test(tag)) {
+      continue;
+    }
+    const digits = tag.slice(4);
+    const criterion = `${digits.slice(0, 1)}.${digits.slice(1, 2)}.${digits.slice(2)}`;
+    if (!seen.has(criterion)) {
+      seen.add(criterion);
+      criteria.push(criterion);
+    }
+  }
+  return criteria;
+}
+
+/** Reads the conformance level of an axe rule from its tags. */
+function readLevel(tags) {
+  if (tags.some((tag) => LEVEL_AA_TAGS.has(tag))) {
+    return A11yLevel.AA;
+  }
+  return tags.some((tag) => LEVEL_A_TAGS.has(tag)) ? A11yLevel.A : A11yLevel.None;
+}
+
+/** Maps an axe impact name to the kit's impact, or None when the text names none. */
+function parseImpact(impact) {
   if (typeof impact !== "string") {
-    throw new TypeError("An axe violation impact is a string when it is present.");
+    return A11yImpact.None;
   }
   switch (impact.trim().toLowerCase()) {
     case "critical":
       return A11yImpact.Critical;
+    case "serious":
+      return A11yImpact.Serious;
     case "moderate":
       return A11yImpact.Moderate;
     case "minor":
       return A11yImpact.Minor;
     default:
-      return A11yImpact.Serious;
+      return A11yImpact.None;
   }
 }
 
-/** The first line of a failure summary, cut to a readable length. */
+/** Reads the selector path of a node, joining an iframe step with >>>. */
+function readTarget(node) {
+  if (!Array.isArray(node.target)) {
+    return "";
+  }
+  const selectors = [];
+  for (const part of node.target) {
+    if (typeof part === "string" && part.trim() !== "") {
+      selectors.push(part.trim());
+      continue;
+    }
+    if (!Array.isArray(part)) {
+      continue;
+    }
+    const inner = part.filter((entry) => typeof entry === "string" && entry.trim() !== "").map((entry) => entry.trim());
+    if (inner.length > 0) {
+      selectors.push(inner.join(" > "));
+    }
+  }
+  return selectors.join(" >>> ");
+}
+
+/** Reads the first line of a failure summary. */
 function firstLine(summary) {
   if (typeof summary !== "string") {
     return "";
   }
-  const text = summary.trim().split(/[\r\n]/)[0].trim();
-  return text.length <= MAX_SUMMARY_LENGTH ? text : text.slice(0, MAX_SUMMARY_LENGTH);
+  return summary.trim().split(/[\r\n]/)[0].trim();
 }
 
-/**
- * Imports the violations of an axe-core JSON report.
- * @param {string} json The report text.
- * @param {string} pageUrl The absolute URL of the page the report was run on.
- * @returns {import("./model.js").A11yFinding[]} One finding per violation node, in report order.
- */
-export function importAxe(json, pageUrl) {
-  if (typeof json !== "string" || json.trim() === "") {
-    throw new TypeError("An axe import needs the report text.");
+/** Builds the rule of an imported axe id; a best-practice rule has no criterion and no level. */
+function importedRule(id, criteria, level, impact, help, helpUrl) {
+  if (criteria.length > 0 && level !== A11yLevel.None) {
+    return new A11yRule(id, criteria, level, impact, help, helpUrl);
   }
-  if (typeof pageUrl !== "string" || pageUrl.trim() === "") {
-    throw new TypeError("An axe import needs the page URL the report was run on.");
+  return Object.freeze({
+    id,
+    criteria: [...criteria],
+    level,
+    impact,
+    help,
+    helpUrl,
+    toString() {
+      return `${id} (${criteria.join(", ")}, ${level})`;
+    },
+  });
+}
+
+/** Reads the help URL of an imported rule: its first criterion, else the page axe gave. */
+function helpUrl(rule, criteria) {
+  if (criteria.length > 0) {
+    return `${HELP_URL_PREFIX}#${criteria[0]}`;
+  }
+  const axeHelpUrl = readString(rule, "helpUrl");
+  if (axeHelpUrl !== null && (axeHelpUrl.startsWith("https://") || axeHelpUrl.startsWith("http://"))) {
+    return axeHelpUrl;
+  }
+  return `${HELP_URL_PREFIX}#best-practice`;
+}
+
+/** Reads one violations or incomplete array and turns its nodes into findings. */
+function readRules(rules, status, url, index, sourceName, findings, importedRules, rulesById) {
+  for (const rule of rules) {
+    if (rule === null || typeof rule !== "object" || Array.isArray(rule)) {
+      throw new AxeImportError(`${sourceName}: result ${index} holds a rule that is not a JSON object.`);
+    }
+    const id = readString(rule, "id");
+    if (id === null || id.trim() === "") {
+      throw new AxeImportError(`${sourceName}: result ${index} has a rule with no 'id' string.`);
+    }
+
+    const tags = readTags(rule);
+    const criteria = readCriteria(tags);
+    const level = readLevel(tags);
+    let impact = parseImpact(rule.impact);
+    let noImpact = false;
+    if (impact === A11yImpact.None) {
+      const known = RULE_TEXTS.get(id);
+      if (known !== undefined) {
+        impact = known[1];
+      } else {
+        impact = A11yImpact.Minor;
+        noImpact = true;
+      }
+    }
+
+    let help;
+    const known = RULE_TEXTS.get(id);
+    if (known !== undefined) {
+      help = known[0];
+    } else if (typeof rule.help === "string" && rule.help.trim() !== "") {
+      help = `${rule.help} (from axe-core)`;
+    } else {
+      help = `The axe rule '${id}' reported a problem on this element.`;
+    }
+
+    const ruleId = `axe/${id}`;
+    if (!rulesById.has(ruleId)) {
+      const registered = importedRule(ruleId, criteria, level, impact, help, helpUrl(rule, criteria));
+      rulesById.set(ruleId, registered);
+      importedRules.push(registered);
+    }
+
+    for (const node of Array.isArray(rule.nodes) ? rule.nodes : []) {
+      if (node === null || typeof node !== "object" || Array.isArray(node)) {
+        throw new AxeImportError(`${sourceName}: result ${index} holds a node that is not a JSON object.`);
+      }
+      if (typeof node.html !== "string" || node.html.trim() === "") {
+        throw new AxeImportError(`${sourceName}: the axe node of '${id}' in result ${index} has no 'html' string.`);
+      }
+      const path = readTarget(node);
+      if (path === "") {
+        throw new AxeImportError(`${sourceName}: the axe node of '${id}' in result ${index} has no 'target' selector.`);
+      }
+
+      const summary = firstLine(node.failureSummary);
+      const message = (summary === "" ? help : summary) + (noImpact ? " (axe gave no impact)" : "");
+      findings.push(new A11yFinding(ruleId, status, impact, url, path, node.html, message, 1, 1, A11ySource.Axe));
+    }
+  }
+}
+
+/** Reads one result object of the file. */
+function readResult(result, index, sourceName) {
+  if (result === null || typeof result !== "object" || Array.isArray(result)) {
+    throw new AxeImportError(`${sourceName}: result ${index} is not a JSON object.`);
   }
 
-  let report;
-  try {
-    report = JSON.parse(json);
-  } catch (error) {
-    logWarning("axe.importAxe", `The axe report for ${pageUrl} is not valid JSON, so the import stops.`, error);
-    throw new TypeError(`The axe report is not valid JSON: ${error.message}`);
+  const url = readString(result, "url");
+  if (url === null || url.trim() === "") {
+    throw new AxeImportError(`${sourceName}: result ${index} has no 'url' string.`);
   }
-  if (report === null || typeof report !== "object" || !Array.isArray(report.violations)) {
-    throw new TypeError("The JSON is not an axe-core report: it has no violations array.");
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch (error) {
+    throw new AxeImportError(`${sourceName}: result ${index} has the URL '${url}', which is not an absolute URL.`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new AxeImportError(`${sourceName}: result ${index} has the URL '${url}', which is not an http or https URL.`);
+  }
+
+  for (const name of ["violations", "incomplete"]) {
+    if (!Array.isArray(result[name])) {
+      throw new AxeImportError(`${sourceName}: result ${index} has no '${name}' array.`);
+    }
   }
 
   const findings = [];
-  for (const violation of report.violations) {
-    const id = typeof violation.id === "string" ? violation.id : "";
-    if (id.trim() === "") {
-      throw new TypeError("An axe violation has no rule id.");
-    }
-    const help = typeof violation.help === "string" && violation.help.trim() !== ""
-      ? violation.help
-      : typeof violation.description === "string" && violation.description.trim() !== ""
-        ? violation.description
-        : null;
-    if (help === null) {
-      throw new TypeError(`The axe violation '${id}' has no help text.`);
-    }
-
-    for (const node of Array.isArray(violation.nodes) ? violation.nodes : []) {
-      const target = Array.isArray(node.target) ? node.target.filter((part) => typeof part === "string") : [];
-      if (target.length === 0) {
-        throw new TypeError(`An axe node of '${id}' has no target element.`);
-      }
-      const summary = firstLine(node.failureSummary);
-      findings.push(new A11yFinding(
-        id,
-        A11yStatus.Failed,
-        parseImpact(violation.impact),
-        pageUrl,
-        target.join(" > "),
-        typeof node.html === "string" && node.html.trim() !== "" ? node.html : `<${id}>`,
-        summary.length === 0 ? help : `${help} ${summary}`,
-        Number.isInteger(node.line) && node.line >= 1 ? node.line : 1,
-        Number.isInteger(node.column) && node.column >= 1 ? node.column : 1,
-        A11ySource.Axe,
-      ));
-    }
-  }
-
-  return findings;
+  const importedRules = [];
+  const rulesById = new Map();
+  readRules(result.violations, A11yStatus.Failed, url, index, sourceName, findings, importedRules, rulesById);
+  readRules(result.incomplete, A11yStatus.NeedsReview, url, index, sourceName, findings, importedRules, rulesById);
+  return { url, findings, importedRules };
 }
 
 /**
- * Merges imported findings into the native ones: one problem on one element becomes one finding with source Both.
- * @param {import("./model.js").A11yFinding[]} native The native findings of one page.
- * @param {import("./model.js").A11yFinding[]} imported The imported axe findings of the same page.
- * @returns {import("./model.js").A11yFinding[]} The merged findings, native order first.
+ * Reads one axe-core result object or an array of them, one per page.
+ * @param {string} json The results text axe wrote.
+ * @param {string} sourceName The file name, for the messages.
+ * @returns {{url: string, findings: A11yFinding[], importedRules: object[]}[]} One page result per page, in file order.
+ * @throws {AxeImportError} The text is not JSON, or not a result object or array of them with the fields the import needs.
  */
-export function mergeFindings(native, imported) {
-  if (!Array.isArray(native) || !Array.isArray(imported)) {
-    throw new TypeError("A merge needs two findings lists.");
+export function parseAxeResults(json, sourceName) {
+  if (typeof json !== "string" || json.trim() === "") {
+    throw new TypeError("An axe import needs the results text.");
+  }
+  if (typeof sourceName !== "string" || sourceName.trim() === "") {
+    throw new TypeError("An axe import needs the name of the file, for its messages.");
   }
 
-  const merged = [...native];
-  const indexes = new Map(merged.map((finding, index) => [`${finding.ruleId}|${finding.path}`, index]));
-  for (const finding of imported) {
-    const key = `${finding.ruleId}|${finding.path}`;
-    const index = indexes.get(key);
-    if (index === undefined) {
-      merged.push(finding);
+  let root;
+  try {
+    root = JSON.parse(json);
+  } catch (error) {
+    logWarning("axe.parseAxeResults", `The axe results in ${sourceName} are not valid JSON, so the import stops.`, error);
+    let where = "";
+    const position = /at position (\d+)/.exec(error.message);
+    if (position !== null) {
+      const offset = Number(position[1]);
+      const before = json.slice(0, offset);
+      where = ` at line ${before.split("\n").length}, byte ${offset - before.lastIndexOf("\n")}`;
+    }
+    throw new AxeImportError(`${sourceName}: the axe results are not valid JSON${where}: ${error.message}`);
+  }
+
+  if (root === null || typeof root !== "object") {
+    throw new AxeImportError(`${sourceName}: the axe results must be one result object or an array of result objects.`);
+  }
+  if (Array.isArray(root)) {
+    return root.map((result, index) => readResult(result, index, sourceName));
+  }
+  return [readResult(root, 0, sourceName)];
+}
+
+/** Removes the fragment and a trailing slash from a page URL, so two spellings match. */
+function pageKey(url) {
+  let value = url.trim();
+  const fragment = value.indexOf("#");
+  if (fragment >= 0) {
+    value = value.slice(0, fragment);
+  }
+  return value.endsWith("/") ? value.slice(0, -1) : value;
+}
+
+/** Decodes the entities escapeHtml writes, so a native snippet and an axe snippet compare as text. */
+function decodeHtml(value) {
+  return value
+    .replaceAll("&#39;", "'")
+    .replaceAll("&quot;", "\"")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&lt;", "<")
+    .replaceAll("&amp;", "&");
+}
+
+/** The start tag of a snippet, decoded and with its whitespace collapsed. */
+function startTag(snippet) {
+  const decoded = decodeHtml(snippet);
+  const end = decoded.indexOf(">");
+  const tag = end < 0 ? decoded : decoded.slice(0, end + 1);
+  return tag.replace(/\s+/g, " ").trim();
+}
+
+/** Copies a finding with another source. */
+function withSource(finding, source) {
+  return new A11yFinding(finding.ruleId, finding.status, finding.impact, finding.pageUrl, finding.path,
+    decodeHtml(finding.snippet), finding.message, finding.line, finding.column, source);
+}
+
+/** Finds the native finding an axe finding duplicates: same criteria and same element start tag. */
+function findMatch(findings, axeFinding, axeCriteria, nativeCriteria) {
+  const imported = axeCriteria.get(axeFinding.ruleId) ?? [];
+  for (let index = 0; index < findings.length; index++) {
+    const native = findings[index];
+    if (native.source !== A11ySource.Native && native.source !== A11ySource.Both) {
       continue;
     }
-    const existing = merged[index];
-    merged[index] = new A11yFinding(existing.ruleId, existing.status, existing.impact, existing.pageUrl, existing.path,
-      existing.snippet, existing.message, existing.line, existing.column, A11ySource.Both);
+    const tested = nativeCriteria.get(native.ruleId);
+    if (tested === undefined) {
+      continue;
+    }
+    if (!tested.some((criterion) => imported.includes(criterion))) {
+      continue;
+    }
+    if (startTag(native.snippet) === startTag(axeFinding.snippet)) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+/**
+ * Merges imported axe findings into a site result. A page is matched by URL after the fragment and a trailing slash are
+ * removed; an import for a page the audit did not read is added as a new page. An axe finding and a native finding are
+ * one finding when their criteria intersect and their element start tags are equal, so the report lists a problem once
+ * with source Both. Native and both findings keep document order, then the axe-only findings follow in file order.
+ * @param {object} site The audited site.
+ * @param {{url: string, findings: A11yFinding[], importedRules: object[]}[]} imports The parsed axe results, in file order.
+ * @returns {object} A new site result with the merged pages and the imported rules.
+ */
+export function mergeAxeResults(site, imports) {
+  if (site === null || typeof site !== "object" || !Array.isArray(site.pages)) {
+    throw new TypeError("A merge needs a site result.");
+  }
+  if (!Array.isArray(imports)) {
+    throw new TypeError("A merge needs a list of axe page results.");
   }
 
-  return merged;
+  const nativeCriteria = new Map();
+  for (const rule of ruleRegistry.allRules()) {
+    nativeCriteria.set(rule.id, rule.criteria);
+  }
+
+  const importedRules = Array.isArray(site.importedRules) ? [...site.importedRules] : [];
+  const importedIds = new Set(importedRules.map((rule) => rule.id));
+  const pages = site.pages.map((page) => ({ ...page, findings: [...page.findings] }));
+
+  for (const axePage of imports) {
+    const axeCriteria = new Map(axePage.importedRules.map((rule) => [rule.id, rule.criteria]));
+    for (const rule of axePage.importedRules) {
+      if (!importedIds.has(rule.id)) {
+        importedIds.add(rule.id);
+        importedRules.push(rule);
+      }
+    }
+
+    const key = pageKey(axePage.url);
+    const pageIndex = pages.findIndex((page) => pageKey(page.url) === key);
+    if (pageIndex < 0) {
+      pages.push({
+        url: axePage.url,
+        finalUrl: axePage.url,
+        statusCode: null,
+        contentType: null,
+        bytesRead: 0,
+        truncated: false,
+        failure: null,
+        findings: [...axePage.findings],
+      });
+      continue;
+    }
+
+    const findings = pages[pageIndex].findings;
+    for (const axeFinding of axePage.findings) {
+      const match = findMatch(findings, axeFinding, axeCriteria, nativeCriteria);
+      if (match < 0) {
+        findings.push(axeFinding);
+      } else if (findings[match].source !== A11ySource.Both) {
+        findings[match] = withSource(findings[match], A11ySource.Both);
+      }
+    }
+  }
+
+  const siteFindings = Array.isArray(site.siteFindings) ? site.siteFindings : [];
+  const all = [...pages.flatMap((page) => page.findings), ...siteFindings];
+  return {
+    ...site,
+    pages,
+    pagesAudited: pages.length,
+    pagesFailed: pages.filter((page) => page.failure !== null && page.failure !== undefined).length,
+    needsReviewCount: all.filter((finding) => finding.status === A11yStatus.NeedsReview).length,
+    failedByImpact: failedByImpact(all),
+    importedRules,
+  };
 }

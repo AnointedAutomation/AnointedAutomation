@@ -396,7 +396,9 @@
         "GuardedFetcher",
         "CrawlOptions",
         "SiteCrawler",
-        "AxeReportImporter",
+        "AxeResultsImporter",
+        "AxePageResults",
+        "AxeImportException",
         "A11yReportWriter",
         "A11yJsonReport",
         "A11ySarifExport",
@@ -430,7 +432,7 @@
       "keyTypes": [
         "anointed-a11y-audit"
       ],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. Options: --format, --output, --fail-under, --max-pages, --url, --axe, --baseline, --write-baseline, --list-rules, --help and --version. A call that cannot audit exits 2, never 0."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. Options: --format, --output, --fail-under, --max-pages, --url, --axe-results, --baseline, --write-baseline, --list-rules, --help and --version. A call that cannot audit exits 2, never 0."
     },
     {
       "id": "AnointedAutomation.Algorithms",
@@ -1482,8 +1484,9 @@
         "auditSite",
         "crawlSite",
         "createGuardedFetch",
-        "importAxe",
-        "mergeFindings",
+        "parseAxeResults",
+        "mergeAxeResults",
+        "AxeImportError",
         "toText",
         "toMarkdown",
         "toHtml",

@@ -36,6 +36,7 @@ namespace AnointedAutomation.A11yAudit.Cli
         internal const int MaxFailUnder = 100000;
 
         private readonly List<string> _pageUrls = new List<string>();
+        private readonly List<string> _axePaths = new List<string>();
 
         /// <summary>True when the call asks for help.</summary>
         internal bool help { get; private set; }
@@ -64,8 +65,8 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>How many pages to audit at most.</summary>
         internal int maxPages { get; private set; } = CrawlOptions.DefaultMaxPages;
 
-        /// <summary>The axe-core JSON report to import, or null.</summary>
-        internal string? axePath { get; private set; }
+        /// <summary>The axe-core results files to import, in the order given.</summary>
+        internal IReadOnlyList<string> AxePaths { get { return _axePaths.AsReadOnly(); } }
 
         /// <summary>The baseline file to read, or null.</summary>
         internal string? baselinePath { get; private set; }
@@ -113,8 +114,8 @@ namespace AnointedAutomation.A11yAudit.Cli
                     case "--max-pages":
                         options.maxPages = ParseNumber(Next(args, ref i, argument), argument, 1, CrawlOptions.MaxPageCeiling);
                         break;
-                    case "--axe":
-                        options.axePath = Next(args, ref i, argument);
+                    case "--axe-results":
+                        options._axePaths.Add(Next(args, ref i, argument));
                         break;
                     case "--baseline":
                         options.baselinePath = Next(args, ref i, argument);

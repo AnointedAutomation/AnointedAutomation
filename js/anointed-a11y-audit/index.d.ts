@@ -176,6 +176,15 @@ export interface SiteResult {
   failedByImpact: ImpactCounts;
   pages: PageResult[];
   siteFindings: A11yFinding[];
+  /** The rules an axe-core import registered, one per axe id; empty when no axe results were merged. */
+  importedRules?: A11yRule[];
+}
+
+/** The findings one page of an axe-core results file holds. */
+export interface AxePageResults {
+  url: string;
+  findings: A11yFinding[];
+  importedRules: A11yRule[];
 }
 
 /** One baseline of accepted problems. */
@@ -215,8 +224,17 @@ export function auditPages(siteUrl: string, pages: { url: string; html: string; 
 export function failedByImpact(findings: A11yFinding[]): ImpactCounts;
 export function allFindings(site: SiteResult): A11yFinding[];
 
-export function importAxe(json: string, pageUrl: string): A11yFinding[];
-export function mergeFindings(native: A11yFinding[], imported: A11yFinding[]): A11yFinding[];
+/** An axe results file this kit cannot read: bad text, or JSON that is not a result shape the import needs. */
+export class AxeImportError extends Error {}
+
+/** Reads one axe-core result object or an array of them, one per page, in file order. */
+export function parseAxeResults(json: string, sourceName: string): AxePageResults[];
+
+/**
+ * Merges imported axe findings into a site result: a page is matched by URL, and a finding that duplicates a native one
+ * becomes one finding with source Both. Native and both findings keep document order, then the axe-only ones follow.
+ */
+export function mergeAxeResults(site: SiteResult, imports: AxePageResults[]): SiteResult;
 
 /** The level of a log line: Warning or Error, never lower. */
 export type A11yLogLevel = "warning" | "error";
@@ -265,8 +283,8 @@ export function createGuardedFetch(options?: {
 }): (url: string) => Promise<FetchResult>;
 
 /**
- * How far a crawl reads. A pageUrls value that is not a list of URLs throws a TypeError, and so does an importedFindings
- * value that is not a list of findings; a crawl never reads a malformed option as an empty one.
+ * How far a crawl reads. A pageUrls value that is not a list of URLs throws a TypeError, and so does an axeImports
+ * value that is not a list of axe page results; a crawl never reads a malformed option as an empty one.
  */
 export interface CrawlOptions {
   maxPages?: number;
@@ -274,7 +292,7 @@ export interface CrawlOptions {
   useSitemap?: boolean;
   pageUrls?: string[];
   fetcher?: (url: string) => Promise<FetchResult>;
-  importedFindings?: A11yFinding[];
+  axeImports?: AxePageResults[];
 }
 
 export function crawlSite(

@@ -6,6 +6,7 @@
  * same-host sitemap or page list, a page cap and one read per page, so two runs read the same pages in the same order.
  */
 
+import { mergeAxeResults } from "./axe.js";
 import { evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
 import { A11yImpact, A11ySource, A11yStatus } from "./model.js";
 import { parseHtml } from "./html.js";
@@ -450,14 +451,14 @@ export async function crawlSite(startUrl, options = {}) {
 /**
  * Runs a whole site audit: crawl, then the page rules on every page, the site rules over the site and one result.
  * @param {string} startUrl The absolute http or https URL to start from.
- * @param {{maxPages?: number, respectRobots?: boolean, useSitemap?: boolean, pageUrls?: string[], fetcher?: Function, importedFindings?: object[]}} [options] The crawl and the import.
+ * @param {{maxPages?: number, respectRobots?: boolean, useSitemap?: boolean, pageUrls?: string[], fetcher?: Function, axeImports?: object[]}} [options] The crawl and the axe import.
  * @returns {Promise<object>} The site result, in the shape the report writes.
  */
 export async function auditSite(startUrl, options = {}) {
   const crawl = await crawlSite(startUrl, options);
-  const imported = options.importedFindings === undefined ? [] : options.importedFindings;
-  if (!Array.isArray(imported)) {
-    throw new TypeError("The imported findings are a list of findings.");
+  const imports = options.axeImports === undefined ? [] : options.axeImports;
+  if (!Array.isArray(imports)) {
+    throw new TypeError("The axe imports are a list of axe page results.");
   }
 
   const results = [];
@@ -480,12 +481,7 @@ export async function auditSite(startUrl, options = {}) {
     }
 
     const context = { pageUrl: page.finalUrl ?? page.url, truncated: page.truncated };
-    let findings = evaluatePage(page.body, context);
-    const forPage = imported.filter((finding) => finding.pageUrl === context.pageUrl || finding.pageUrl === page.url);
-    if (forPage.length > 0) {
-      const { mergeFindings } = await import("./axe.js");
-      findings = mergeFindings(findings, forPage);
-    }
+    const findings = evaluatePage(page.body, context);
 
     results.push({
       url: page.url,
@@ -520,7 +516,7 @@ export async function auditSite(startUrl, options = {}) {
   }
 
   const all = [...results.flatMap((page) => page.findings), ...siteFindings];
-  return {
+  const site = {
     siteUrl: startUrl,
     pagesAudited: results.length,
     pagesFailed: results.filter((page) => page.failure !== null).length,
@@ -530,5 +526,8 @@ export async function auditSite(startUrl, options = {}) {
     failedByImpact: failedByImpact(all),
     pages: results,
     siteFindings,
+    importedRules: [],
   };
+
+  return imports.length === 0 ? site : mergeAxeResults(site, imports);
 }

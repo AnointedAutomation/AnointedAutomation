@@ -14,6 +14,7 @@ namespace AnointedAutomation.A11yAudit
     {
         private readonly List<A11yPageResult> _pages;
         private readonly List<A11yFinding> _siteFindings;
+        private readonly List<A11yRule> _importedRules;
         private readonly Dictionary<A11yImpact, int> _failedByImpact;
 
         /// <summary>Creates a site result and computes its counts.</summary>
@@ -33,6 +34,29 @@ namespace AnointedAutomation.A11yAudit
             IReadOnlyList<A11yFinding> siteFindings,
             int pagesSkippedByCap,
             int pagesSkippedByRobots)
+            : this(siteUrl, pages, siteFindings, pagesSkippedByCap, pagesSkippedByRobots, Array.Empty<A11yRule>())
+        {
+        }
+
+        /// <summary>Creates a site result with the imported rules of an axe-core merge, and computes its counts.</summary>
+        /// <param name="siteUrl">The absolute URL the audit started from. Not null or blank.</param>
+        /// <param name="pages">The audited pages, in crawl order, then any page an axe import added. Not null.</param>
+        /// <param name="siteFindings">
+        /// The site-level and crawler findings, in document order then rule id. Not null; use an empty list for none.
+        /// </param>
+        /// <param name="pagesSkippedByCap">How many pages the crawl stopped before because of its page cap. Not negative.</param>
+        /// <param name="pagesSkippedByRobots">How many pages robots.txt kept out of the crawl. Not negative.</param>
+        /// <param name="importedRules">The rules an axe-core import registered; empty for a native-only run. Not null.</param>
+        /// <exception cref="ArgumentException">
+        /// The URL is blank, a list is null, or a skipped count is negative.
+        /// </exception>
+        public A11ySiteResult(
+            string siteUrl,
+            IReadOnlyList<A11yPageResult> pages,
+            IReadOnlyList<A11yFinding> siteFindings,
+            int pagesSkippedByCap,
+            int pagesSkippedByRobots,
+            IReadOnlyList<A11yRule> importedRules)
         {
             if (string.IsNullOrWhiteSpace(siteUrl))
             {
@@ -54,9 +78,14 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A skipped count cannot be negative.", nameof(pagesSkippedByRobots));
             }
+            if (importedRules == null)
+            {
+                throw new ArgumentException("A site result needs an imported rule list; use an empty one for none.", nameof(importedRules));
+            }
 
             _pages = new List<A11yPageResult>(pages);
             _siteFindings = new List<A11yFinding>(siteFindings);
+            _importedRules = new List<A11yRule>(importedRules);
             _failedByImpact = new Dictionary<A11yImpact, int>();
 
             int needsReview = 0;
@@ -105,6 +134,9 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>The site-level and crawler findings, in document order then rule id.</summary>
         public IReadOnlyList<A11yFinding> SiteFindings { get { return _siteFindings.AsReadOnly(); } }
+
+        /// <summary>The rules an axe-core import registered, one per axe id; empty when no axe results were merged.</summary>
+        public IReadOnlyList<A11yRule> ImportedRules { get { return _importedRules.AsReadOnly(); } }
 
         /// <summary>Counts findings of one status.</summary>
         /// <param name="findings">The findings to read.</param>
