@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/page-title/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 166,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "page-title",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/page-title/fail",
+      "path": "html:nth-of-type(1)",
+      "snippet": "&lt;html lang=&quot;en&quot;&gt;",
+      "message": "The page has no <title>. Screen readers and browser tabs show nothing for it.",
+      "line": 2,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

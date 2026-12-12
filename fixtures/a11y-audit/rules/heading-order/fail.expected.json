@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/heading-order/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 200,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "heading-order",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/heading-order/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > h3:nth-of-type(1)",
+      "snippet": "&lt;h3&gt;",
+      "message": "This h3 comes after an h1, so it skips a level. Use h2 instead, or move the heading.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

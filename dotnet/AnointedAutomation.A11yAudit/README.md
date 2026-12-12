@@ -122,6 +122,72 @@ plain-language row and every fixed report sentence at 9.0 or below.
 The report is deterministic: the only date is the `generatedOn` the caller passes, the order of every section is fixed,
 and user text is escaped for HTML and for Markdown.
 
+## WCAG 2.2 coverage
+
+The table lists every WCAG 2.2 A and AA success criterion; 4.1.1 is absent because WCAG 2.2 removed it. `checked`
+means a native rule decides the criterion from the HTML, `partly` means a rule tests part of it or asks a person to
+confirm, and `manual` means no static check can decide it. The table is generated from
+`fixtures/a11y-audit/coverage.json`, and `Coverage_ReadmeTableMatchesJson` fails when the two differ.
+
+<!-- coverage:start -->
+| Criterion | Level | Status | Rules |
+| --- | --- | --- | --- |
+| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name |
+| 1.2.1 | A | manual |  |
+| 1.2.2 | A | manual |  |
+| 1.2.3 | A | manual |  |
+| 1.2.4 | AA | manual |  |
+| 1.2.5 | AA | manual |  |
+| 1.3.1 | A | checked | heading-order, empty-heading, landmark-main, duplicate-id, table-header-scope, form-control-label |
+| 1.3.2 | A | manual |  |
+| 1.3.3 | A | manual |  |
+| 1.3.4 | AA | manual |  |
+| 1.3.5 | AA | manual |  |
+| 1.4.3 | AA | manual |  |
+| 1.4.4 | AA | manual |  |
+| 1.4.5 | AA | manual |  |
+| 1.4.10 | AA | manual |  |
+| 1.4.11 | AA | manual |  |
+| 1.4.12 | AA | manual |  |
+| 1.4.13 | AA | manual |  |
+| 2.1.1 | A | manual |  |
+| 2.1.2 | A | manual |  |
+| 2.1.4 | A | manual |  |
+| 2.2.1 | A | manual |  |
+| 2.2.2 | A | manual |  |
+| 2.3.1 | A | manual |  |
+| 2.4.1 | A | checked | bypass-blocks |
+| 2.4.2 | A | checked | page-title |
+| 2.4.3 | A | manual |  |
+| 2.4.4 | A | checked | link-name |
+| 2.4.5 | AA | manual |  |
+| 2.4.6 | AA | manual |  |
+| 2.4.7 | AA | manual |  |
+| 2.4.11 | AA | manual |  |
+| 2.4.12 | AA | manual |  |
+| 2.5.1 | A | manual |  |
+| 2.5.2 | A | manual |  |
+| 2.5.3 | A | manual |  |
+| 2.5.4 | A | manual |  |
+| 2.5.7 | AA | manual |  |
+| 2.5.8 | AA | partly | target-size |
+| 3.1.1 | A | checked | html-lang |
+| 3.1.2 | AA | manual |  |
+| 3.2.1 | A | manual |  |
+| 3.2.2 | A | manual |  |
+| 3.2.3 | AA | manual |  |
+| 3.2.4 | AA | manual |  |
+| 3.2.6 | A | checked | consistent-help |
+| 3.3.1 | A | manual |  |
+| 3.3.2 | A | partly | form-control-label |
+| 3.3.3 | AA | manual |  |
+| 3.3.4 | AA | manual |  |
+| 3.3.7 | A | partly | redundant-entry |
+| 3.3.8 | AA | partly | accessible-authentication |
+| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label |
+| 4.1.3 | AA | manual |  |
+<!-- coverage:end -->
+
 ## HTML parser
 
 `HtmlDocument.Parse(html)` builds the tree every rule reads: tolerant of invalid markup, no package, and the same tree

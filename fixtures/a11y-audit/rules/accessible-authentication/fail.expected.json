@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/accessible-authentication/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 265,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "accessible-authentication",
+      "status": "needsReview",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/accessible-authentication/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > input#password:nth-of-type(1)",
+      "snippet": "&lt;input id=&quot;password&quot; type=&quot;password&quot; name=&quot;password&quot;&gt;",
+      "message": "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\".",
+      "line": 11,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

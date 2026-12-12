@@ -1,0 +1,35 @@
+{
+  "url": "https://example.org/rules/duplicate-id/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 216,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "duplicate-id",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/duplicate-id/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p#note:nth-of-type(1)",
+      "snippet": "&lt;p id=&quot;note&quot;&gt;",
+      "message": "The id \"note\" is used 2 times on this page. A label or a skip link that points at it reaches the first one only.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "duplicate-id",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/duplicate-id/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p#note:nth-of-type(2)",
+      "snippet": "&lt;p id=&quot;note&quot;&gt;",
+      "message": "The id \"note\" is used 2 times on this page. A label or a skip link that points at it reaches the first one only.",
+      "line": 11,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

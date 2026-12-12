@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/redundant-entry/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 243,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "redundant-entry",
+      "status": "needsReview",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/redundant-entry/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > input#email:nth-of-type(1)",
+      "snippet": "&lt;input id=&quot;email&quot; type=&quot;email&quot; name=&quot;email&quot;&gt;",
+      "message": "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\".",
+      "line": 11,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

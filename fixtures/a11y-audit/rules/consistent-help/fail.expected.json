@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/consistent-help/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 199,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "consistent-help",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/consistent-help/fail",
+      "path": "html:nth-of-type(1)",
+      "snippet": "&lt;html lang=&quot;en&quot;&gt;",
+      "message": "Other pages of this site offer a help or contact link and this page does not. Add the same help link in the same place.",
+      "line": 2,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/img-alt/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 181,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "img-alt",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/rules/img-alt/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > img:nth-of-type(1)",
+      "snippet": "&lt;img src=&quot;photo.jpg&quot;&gt;",
+      "message": "This image has no alt text (photo.jpg). Screen readers announce the file name or nothing at all.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

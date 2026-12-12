@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/landmark-main/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 200,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "landmark-main",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/landmark-main/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1)",
+      "snippet": "&lt;body&gt;",
+      "message": "This page has no main landmark. A screen reader user cannot jump past the menu to the content.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}
