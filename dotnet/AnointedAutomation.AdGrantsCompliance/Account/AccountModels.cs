@@ -231,7 +231,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         public AdStatus status { get; }
     }
 
-    /// <summary>One keyword of an ad group, with the Quality Score the export reports.</summary>
+    /// <summary>One keyword of an ad group, with the Quality Score the export reports and how it matches.</summary>
     public sealed class KeywordData
     {
         /// <summary>Creates a keyword.</summary>
@@ -239,8 +239,16 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="qualityScore">The Quality Score from 1 to 10, or 0 when the export has none. Above 10 is rejected.</param>
         /// <param name="impressions">The impressions of the keyword, or null when the export has none.</param>
         /// <param name="clicks">The clicks of the keyword, or null when the export has none.</param>
+        /// <param name="MatchType">The match type as the export names it, or null when the export does not say.</param>
+        /// <param name="status">The served state. A keyword the export reports as enabled is the default.</param>
         /// <exception cref="ArgumentException">The text is null or blank, or the score is outside 0 to 10.</exception>
-        public KeywordData(string Text, int qualityScore, long? impressions = null, long? clicks = null)
+        public KeywordData(
+            string Text,
+            int qualityScore,
+            long? impressions = null,
+            long? clicks = null,
+            string? MatchType = null,
+            EntityStatus status = EntityStatus.Enabled)
         {
             if (string.IsNullOrWhiteSpace(Text))
             {
@@ -255,6 +263,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.qualityScore = qualityScore;
             this.impressions = impressions;
             this.clicks = clicks;
+            this.MatchType = string.IsNullOrWhiteSpace(MatchType) ? null : MatchType.Trim();
+            this.status = status;
         }
 
         /// <summary>The keyword text.</summary>
@@ -268,6 +278,29 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The clicks of the keyword, or null when the export has none.</summary>
         public long? clicks { get; }
+
+        /// <summary>The match type as the export names it, or null when the export does not say.</summary>
+        public string? MatchType { get; }
+
+        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>True when the export reports the keyword as enabled.</summary>
+        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
+
+        /// <summary>True when the match type names a negative keyword, which serves no ad.</summary>
+        public bool IsNegativeMatchType
+        {
+            get
+            {
+                if (this.MatchType == null)
+                {
+                    return false;
+                }
+
+                return this.MatchType.IndexOf("Negative", StringComparison.OrdinalIgnoreCase) >= 0;
+            }
+        }
     }
 
     /// <summary>One ad group with its ads and keywords.</summary>
