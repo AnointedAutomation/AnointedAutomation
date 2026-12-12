@@ -182,6 +182,61 @@ Neighbor neighbor = new Neighbor(
     true);
 ```
 
+## Conscience gate and judgment layer (5.0.0)
+
+Namespace: `AnointedAutomation.Concepts.Conscience` (source folder `Conscience/`)
+
+`Conscience.Check` answers one proposed action. The deterministic `ConscienceGate` runs first, with no model and no network: a trait that names a catalogued sin blocks the action, an action whose every trait names a catalogued virtue is allowed, and anything else is `NeedsJudgment`. Only a `NeedsJudgment` action reaches `ConscienceJudge`, which makes ONE structured `IStructuredLanguageModel` call and lets deterministic code decide the verdict, in this order:
+
+1. `certain == false` escalates to the owner, never allows (1 Corinthians 13:9-12).
+2. A violated LoveGod facet or an unupheld LoveGod tenet blocks (God first).
+3. A violated LoveNeighbor facet or an unupheld LoveNeighbor tenet blocks.
+4. Otherwise the action is allowed. A correct but loveless action fails through `LovelessGiftsAreNothing`.
+
+The violated list puts LoveGod facets first, then LoveNeighbor, by id; verse 13 puts love first. The result carries the Scripture of the violated and upheld facets, the catalogued sins of the violated facets, the neighbors the judgment weighed, and the model's more loving alternative for a block. A bad reply is rejected with `InterpretationRejected` (logged at Error, no retry) and a model failure is logged and rethrown, so a failure never becomes an allow. Every `Block` and `Escalate` is logged at Warning with the action id, the actor id and the reason.
+
+The answer is stored per owner, action content and model in an `IJudgmentStore`, so the same action never costs a second paid call. The action key is the SHA-256 of the action's content without its id. Judgments never enter `CanonFacts`, and an uncertain or blocked action is never promoted by the engine.
+
+```csharp
+using System;
+using System.Net.Http;
+using System.Threading;
+using AnointedAutomation.Concepts.Anthropic;
+using AnointedAutomation.Concepts.Conscience;
+using AnointedAutomation.Concepts.Reasoning.Hybrid;
+
+// AnthropicLanguageModel implements IStructuredLanguageModel, so the judge is model-agnostic.
+IStructuredLanguageModel model = new AnthropicLanguageModel(
+    new HttpClientHandler(),
+    new AnthropicLanguageModelOptions
+    {
+        ApiKey = apiKey,
+        Model = "claude-opus-5-5",
+        MaxTokens = 4000,
+        TimeoutSeconds = 60,
+        MaxAttempts = 3,
+        RetryBaseDelayMilliseconds = 500,
+    });
+
+ConscienceJudge judge = new ConscienceJudge(
+    model, new ConscienceReplyParser(), new InMemoryJudgmentStore(), new OwnerScope("user:42"));
+Conscience conscience = new Conscience(judge);
+
+ConscienceAction action = new ConscienceAction(
+    "refund:1",
+    new DescribedAgent("agent:support", "the support agent"),
+    "Refund the customer's order after the item arrived broken",
+    "Make the customer whole",
+    new[] { "SpendsMoney" },
+    new[] { new Neighbor(new DescribedAgent("customer:1", "the customer"), "gets the money back", true) });
+
+ConscienceResult result = await conscience.Check(action, CancellationToken.None);
+if (!result.IsAllowed)
+{
+    Console.WriteLine(result.Verdict + ": " + result.Reason); // Block or Escalate goes to the owner
+}
+```
+
 ## Trinity, love triad, and the AI creed (1.1.0)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs`, `Commitment.cs`, `Creed.cs`). All additive; nothing existing was removed or changed in behavior.
