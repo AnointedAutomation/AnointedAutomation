@@ -44,9 +44,9 @@ worked off; each one becomes an error in the pull request that takes its count t
 
 ## Adding an algorithm
 
-Algorithms live in `AnointedAutomation.Algorithms` as plain public static methods, so any .NET code calls one directly. To add one:
+Algorithms live in `AnointedAutomation.Algorithms` as plain public static methods, so any .NET code calls one directly. Anyone may open a pull request that adds or improves an algorithm. To add one:
 
-1. Write the method in a class of its library area (`Circular`, `QrCode`, and so on) and give it the `[Algorithm]` attribute:
+1. Write one `public static` method per algorithm in a class of its library area, in a pattern-named folder and namespace (`Circular`, `QrCode`, and so on), and give it a complete `[Algorithm]` attribute with a `Pattern` in plain words:
 
 ```csharp
 [Algorithm(
@@ -58,12 +58,14 @@ Algorithms live in `AnointedAutomation.Algorithms` as plain public static method
 public static long WrapAdd(long value, long step, long size)
 ```
 
-2. Use a kebab-case name that is unique in the assembly. Every parameter and the return value must be `long`, `int`, `double`, `decimal`, `bool` or `string`, because those six types cross a command line; `AlgorithmCatalog` refuses any other type when it builds.
-3. Add unit tests next to the existing ones in `AnointedAutomation.Algorithms.Tests`.
-4. Bump the patch version in `AnointedAutomation.Algorithms.csproj` (for example 1.1.2 to 1.1.3), because a new algorithm is a feature in a library consumers pin.
-5. Update `dotnet/AnointedAutomation.Algorithms/README.md` and the root `llms.txt`, `llms.md` and `llms.json`.
+2. Use a kebab-case name that is unique in the assembly. Every parameter and the return value must be `long`, `int`, `double`, `decimal`, `bool` or `string`, because those six types cross a command line; `AlgorithmCatalog` refuses any other type when it builds. Invalid input throws; never return a fallback value.
+3. Add XML doc comments to the method, including its parameters, result and exception.
+4. Add xunit tests next to the existing ones in `AnointedAutomation.Algorithms.Tests`, for normal, edge and invalid input. Each test carries a doc comment that says what it proves.
+5. Improve an existing algorithm in place instead of adding a near-duplicate, and never use `V2`, `New` or `Legacy` in a name.
+6. Bump the patch version in `AnointedAutomation.Algorithms.csproj` (for example 1.1.2 to 1.1.3), because a new or improved algorithm is a feature in a library consumers pin. Adding or improving an algorithm bumps only the patch number, never the minor or major one.
+7. Update `dotnet/AnointedAutomation.Algorithms/README.md` and the root `llms.txt`, `llms.md` and `llms.json`.
 
-The `anointed-algo` tool reads the same attribute, so a new algorithm answers `anointed-algo list`, `describe` and a direct call without any code change in the tool.
+The `anointed-algo` tool reads the same attribute, so a new algorithm answers `anointed-algo list`, `describe` and a direct call without any code change in the tool (the calculator reads the catalog).
 
 ## Keep llms.* in sync
 

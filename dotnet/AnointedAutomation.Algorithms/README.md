@@ -35,9 +35,15 @@ for (int y = 0; y < matrix.Size; y++)
 
 To turn the matrix into an SVG or PNG, add [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging).
 
-## Circles and the catalog
+## Algorithm catalog
 
 Anything that wraps around is a circle: clocks, compass headings, weekdays, months, ring buffers and rotating schedules. Learn it once, then recognize it everywhere.
+
+Every algorithm stays a plain `public static` method, so any .NET code calls it directly. The catalog is an optional discovery layer on top, never required:
+
+```bash
+dotnet add package AnointedAutomation.Algorithms
+```
 
 ```csharp
 using AnointedAutomation.Algorithms.Circular;
@@ -63,6 +69,25 @@ if (AlgorithmCatalog.TryFind("wrap-add", out info))
 
 The [anointed-algo](https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli) dotnet tool is the same catalog on a command line.
 
+## Run it from one file
+
+.NET 10 runs a single C# file, so you can try an algorithm without a project. Create `calc.cs`:
+
+```csharp
+#:package AnointedAutomation.Algorithms@*
+using AnointedAutomation.Algorithms;
+using AnointedAutomation.Algorithms.Circular;
+
+Console.WriteLine(CircularArithmetic.WrapAdd(11, 3, 12)); // 2
+
+foreach (AlgorithmInfo a in AlgorithmCatalog.All)
+{
+    Console.WriteLine($"{a.Name}\t{a.Pattern}");
+}
+```
+
+Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
+
 ## API overview
 
 Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular` and `AnointedAutomation.Algorithms`.
@@ -74,6 +99,7 @@ Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorith
 | `QrErrorCorrectionLevel` | enum | `L` (~7% recovery), `M` (~15%), `Q` (~25%), `H` (~30%). |
 | `CircularArithmetic` | static class | `long WrapAdd(long value, long step, long size)` and `long WrapDistance(long from, long to, long size)` do modular arithmetic on any circle. |
 | `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
+| `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
 | `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
 
 What `Encode` does for you:

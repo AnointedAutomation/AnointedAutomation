@@ -707,7 +707,7 @@
       "id": "AnointedAutomation.Algorithms",
       "version": "1.1.2",
       "targetFramework": "net10.0",
-      "description": "Algorithms for .NET with no dependencies, starting with a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection.",
+      "description": "Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, and circle arithmetic for anything that wraps around. Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms/README.md",
