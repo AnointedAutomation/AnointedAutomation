@@ -20,9 +20,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             EmailDetector detector = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
-            RedactionMatch match = Assert.Single(matches);
+            Detection match = Assert.Single(matches);
             Assert.Equal(expected, text.Substring(match.start, match.length));
             Assert.Equal(DetectorIds.Email, match.DetectorId);
             Assert.Equal(RedactionCategory.Email, match.category);
@@ -87,7 +87,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             EmailDetector detector = new EmailDetector(new EmailDetectorOptions(detectObfuscated: true));
             string text = "Write to mary [at] example dot org.";
 
-            RedactionMatch match = Assert.Single(detector.Detect(text));
+            Detection match = Assert.Single(detector.Detect(text));
 
             Assert.Equal("mary [at] example dot org", text.Substring(match.start, match.length));
             Assert.Equal(DetectorIds.Email, match.DetectorId);

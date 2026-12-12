@@ -19,7 +19,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// can drop the weaker ones, and the policy's <c>MinConfidence</c> setting does the same for a whole guard.
     /// </para>
     /// </summary>
-    public sealed partial class AddressDetector : IPiiDetector
+    public sealed partial class AddressDetector : IDetector
     {
         /// <summary>The confidence of a street address.</summary>
         private const double StreetConfidence = 0.85;
@@ -76,14 +76,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="text">The prompt. Not null; a blank prompt gives no match.</param>
         /// <returns>One match per address, ordered by start, and by length descending at the same start.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
             if (text == null)
             {
                 throw new ArgumentNullException(nameof(text));
             }
 
-            List<RedactionMatch> matches = new List<RedactionMatch>();
+            List<Detection> matches = new List<Detection>();
             foreach (Match match in StreetPattern().Matches(text))
             {
                 if (!IsStartBoundary(text, match.Index))
@@ -99,7 +99,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
                 int end = ExtendUnit(text, coreEnd);
                 end = ExtendCityStateZip(text, end);
-                matches.Add(new RedactionMatch(
+                matches.Add(new Detection(
                     DetectorIds.Address,
                     category,
                     match.Index,
@@ -110,7 +110,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
             foreach (Match match in PoBoxPattern().Matches(text))
             {
-                matches.Add(new RedactionMatch(
+                matches.Add(new Detection(
                     DetectorIds.Address,
                     category,
                     match.Index,
@@ -418,7 +418,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="left">The first match.</param>
         /// <param name="right">The second match.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(RedactionMatch left, RedactionMatch right)
+        private static int CompareMatches(Detection left, Detection right)
         {
             int result = left.start.CompareTo(right.start);
             if (result != 0)

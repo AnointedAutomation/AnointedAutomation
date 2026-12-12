@@ -20,9 +20,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true));
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
-            RedactionMatch match = Assert.Single(matches);
+            Detection match = Assert.Single(matches);
             Assert.Equal(expected, text.Substring(match.start, match.length));
             Assert.Equal(DetectorIds.Ssn, match.DetectorId);
             Assert.Equal(RedactionCategory.SocialSecurityNumber, match.category);
@@ -54,7 +54,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: false));
 
-            RedactionMatch match = Assert.Single(detector.Detect("Order 123456789 shipped."));
+            Detection match = Assert.Single(detector.Detect("Order 123456789 shipped."));
 
             Assert.Equal(0.60, match.confidence, 2);
         }
@@ -66,8 +66,8 @@ namespace AnointedAutomation.AiUseGuard.Tests
             SsnDetector withCue = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
             SsnDetector withoutCue = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: false));
 
-            RedactionMatch raised = Assert.Single(withCue.Detect("SSN: 123-45-6789"));
-            RedactionMatch plain = Assert.Single(withoutCue.Detect("SSN: 123-45-6789"));
+            Detection raised = Assert.Single(withCue.Detect("SSN: 123-45-6789"));
+            Detection plain = Assert.Single(withoutCue.Detect("SSN: 123-45-6789"));
 
             Assert.Equal(0.99, raised.confidence, 2);
             Assert.Equal(0.90, plain.confidence, 2);

@@ -13,26 +13,26 @@ namespace AnointedAutomation.AiUseGuard
     /// </summary>
     public sealed class RedactionOptions
     {
-        private readonly List<IPiiDetector> _detectors;
+        private readonly List<IDetector> _detectors;
 
         /// <summary>Creates an option set.</summary>
         /// <param name="detectors">The detectors to run, in order. Not null; may be empty.</param>
-        /// <param name="maskStyle">How a detected value is replaced. <see cref="RedactionMaskStyle.None"/> is rejected.</param>
+        /// <param name="maskStyle">How a detected value is replaced. <see cref="MaskingKind.Unknown"/> is rejected.</param>
         /// <exception cref="ArgumentException">
-        /// The detectors are null, the mask style is <see cref="RedactionMaskStyle.None"/>, or a detector entry is null.
+        /// The detectors are null, the mask style is <see cref="MaskingKind.Unknown"/>, or a detector entry is null.
         /// </exception>
-        public RedactionOptions(IReadOnlyList<IPiiDetector> detectors, RedactionMaskStyle maskStyle)
+        public RedactionOptions(IReadOnlyList<IDetector> detectors, MaskingKind maskStyle)
         {
             if (detectors == null)
             {
                 throw new ArgumentException("An option set needs its detectors; use an empty one for none.", nameof(detectors));
             }
-            if (maskStyle == RedactionMaskStyle.None)
+            if (maskStyle == MaskingKind.Unknown)
             {
                 throw new ArgumentException("An option set needs a mask style of CategoryLabel or Placeholder.", nameof(maskStyle));
             }
 
-            List<IPiiDetector> detectorCopy = new List<IPiiDetector>(detectors.Count);
+            List<IDetector> detectorCopy = new List<IDetector>(detectors.Count);
             for (int i = 0; i < detectors.Count; i++)
             {
                 if (detectors[i] == null)
@@ -48,9 +48,9 @@ namespace AnointedAutomation.AiUseGuard
         }
 
         /// <summary>The detectors to run, in order.</summary>
-        public IReadOnlyList<IPiiDetector> Detectors { get { return _detectors.AsReadOnly(); } }
+        public IReadOnlyList<IDetector> Detectors { get { return _detectors.AsReadOnly(); } }
 
         /// <summary>How a detected value is replaced.</summary>
-        public RedactionMaskStyle maskStyle { get; }
+        public MaskingKind maskStyle { get; }
     }
 }

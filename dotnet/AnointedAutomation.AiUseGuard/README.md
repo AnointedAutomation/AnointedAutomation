@@ -26,7 +26,7 @@ using AnointedAutomation.AiUseGuard.Audit;
 using AnointedAutomation.AiUseGuard.Detectors;
 
 PromptRedactor redactor = new PromptRedactor(
-    new RedactionOptions(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel));
+    new RedactionOptions(BuiltInDetectors.All(), MaskingKind.Label));
 
 // At least 32 bytes, from a key store. There is no default key.
 byte[] auditKey = Convert.FromBase64String(Environment.GetEnvironmentVariable("AI_GUARD_AUDIT_KEY")!);
@@ -43,43 +43,40 @@ await auditor.RecordAsync(result, prompt, correlationId: "request-42", Cancellat
 
 ## The model and the interfaces
 
-These types are the surface every later feature plugs into: `Detection` (category, detector id, start, length,
-confidence and strictness), `RedactionResult` (`MaskedText`, `Detections`, `TokenMap`, `IsBlocked` and
-`BlockedCategory`, with `Masked(...)`, `Blocked(...)` and `ToJson()`), `RedactionPolicy` (`Detectors`,
-`MinConfidence`, `DefaultStrategy`, `CategoryStrategies` and `StrategyFor(category)`), the `IDetector`,
-`IMaskingStrategy` and `IRedactionAuditSink` interfaces, and `InMemoryAuditSink`. The root `RedactionPolicy`
-validates its rules when it is built: no detector, two detectors of the same id, a minimum confidence outside 0 to 1,
-an `Unknown` masking kind, or a strategy for a category no detector reports all throw `ArgumentException`.
+The package has one model. `Detection` is what a detector reports: category, detector id, start, length, the value and
+confidence. `IDetector` is the contract a detector implements, `IMaskingStrategy` is the contract a mask writes and
+`IRedactionAuditSink` is where an audit entry goes. `RedactionResult` reports `RedactedText`, `Detections`,
+`Placeholders`, `blocked`, `blockedCategory` and `ToJson()`, and `InMemoryAuditSink` keeps entries in memory.
 
-The engine's policy is `AnointedAutomation.AiUseGuard.Redaction.RedactionPolicy` (it takes the
-`RedactionMaskStyle` values). A file that imports both the package and its `Redaction` namespace must write
-`Redaction.RedactionPolicy` for the engine policy.
+`RedactionPolicy` is what one run uses: the detectors, the minimum confidence, the masking kind of every category and
+the kinds that differ from the default. It validates its rules when it is built: no detector, two detectors of the same
+id, a minimum confidence outside 0 to 1, an `Unknown` masking kind, or a kind for a category no detector reports all
+throw `ArgumentException`.
 
 ## Mask styles
 
-`RedactionEngine` masks a prompt with the style its policy picks, and one category can have a style of its own:
+`RedactionEngine` masks a prompt with the kind its policy picks, and one category can have a kind of its own:
 
 ```csharp
 using AnointedAutomation.AiUseGuard.Redaction;
 
 RedactionEngine engine = new RedactionEngine();
-Dictionary<RedactionCategory, RedactionMaskStyle> styles = new Dictionary<RedactionCategory, RedactionMaskStyle>();
-styles.Add(RedactionCategory.SocialSecurityNumber, RedactionMaskStyle.FixedMask);
-Redaction.RedactionPolicy policy = new Redaction.RedactionPolicy(
-    BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, 0.75, styles);
+Dictionary<RedactionCategory, MaskingKind> kinds = new Dictionary<RedactionCategory, MaskingKind>();
+kinds.Add(RedactionCategory.SocialSecurityNumber, MaskingKind.Mask);
+RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Label, 0.75, kinds);
 
 RedactionResult result = engine.Redact(prompt, policy);
 ```
 
-- `CategoryLabel` (the default) writes `[REDACTED:email]`, `[REDACTED:phone]`, `[REDACTED:ssn]`, `[REDACTED:name]`,
+- `Label` (the default) writes `[REDACTED:email]`, `[REDACTED:phone]`, `[REDACTED:ssn]`, `[REDACTED:name]`,
   `[REDACTED:address]`, `[REDACTED:pastoral_note]`, `[REDACTED:counseling_note]`, and `[REDACTED:sensitive]` for a
   category the application defines.
 - `Placeholder` writes `[EMAIL_1]`, `[EMAIL_2]` and keeps `result.Placeholders` as the placeholder-to-value map. One
   value gets one placeholder in its category, so a repeated value reuses it, and `engine.Restore(text,
   result.Placeholders)` or `result.Restore(text)` puts the values back: restoring `result.RedactedText` gives the
   original prompt byte for byte. The map holds raw values: keep it out of logs and out of the prompt.
-- `FixedMask` writes one full block (`█`) per character, so the masked text keeps the length and the shape of the prompt.
-  Nothing can be restored from this style.
+- `Mask` writes one full block (`█`) per character, so the masked text keeps the length and the shape of the prompt.
+  Nothing can be restored from this kind.
 
 The policy also carries a minimum confidence: a detection below it is neither masked nor reported. A detection whose
 pack has the `Block` action refuses the prompt instead: the result is blocked, its text is empty and its
@@ -118,15 +115,15 @@ entry then says `"blocked": true`.
 ## Adding your own detector
 
 ```csharp
-public sealed class StaffDirectoryDetector : IPiiDetector
+public sealed class StaffDirectoryDetector : IDetector
 {
     public string Id => "staff-directory";
     public RedactionCategory category => RedactionCategory.PersonName;
     public SensitiveContentAction action => SensitiveContentAction.Mask;
 
-    public IReadOnlyList<RedactionMatch> Detect(string text)
+    public IReadOnlyList<Detection> Detect(string text)
     {
-        // Return a RedactionMatch per hit: detector id, category, start, length and the exact value.
+        // Return a Detection per hit: detector id, category, start, length and the exact value.
     }
 }
 ```
@@ -163,7 +160,7 @@ NameDetector names = new NameDetector(
 AddressDetector addresses = new AddressDetector();
 ```
 
-A match's `confidence` runs from 0 to 1, so a caller can drop the weaker guesses. Detection stays heuristic and
+A detection's `confidence` runs from 0 to 1, so a caller can drop the weaker guesses. Detection stays heuristic and
 English-centric: it prefers a false positive to a missed name or address, because a masked ordinary word is a small
 cost and a name sent to a model is not.
 
@@ -242,8 +239,8 @@ the document is a starting template and not legal advice.
 Same prompt and options give the same result: no `DateTime.Now`, no random value and no identifier generated inside the
 guard, which holds no clock and no key. The auditor reads the clock once per call and writes fixed keys in a fixed order,
 so the same result, key, correlation id and clock give byte-identical JSON Lines. `result.ToJson()` writes
-`maskedText`, `isBlocked`, `blockedCategory` and `detections` (category, detector id, start, length, confidence and
-strictness) with fixed keys and order, so two runs give the same bytes; it holds no raw value and no token map.
+`maskedText`, `isBlocked`, `blockedCategory` and `detections` (category, detector id, start, length and confidence)
+with fixed keys and order, so two runs give the same bytes; it holds no raw value and no token map.
 
 ## License
 

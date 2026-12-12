@@ -16,7 +16,7 @@ namespace AnointedAutomation.AiUseGuard
     public sealed class PromptRedactor
     {
         private readonly RedactionEngine _engine;
-        private readonly Redaction.RedactionPolicy _policy;
+        private readonly RedactionPolicy _policy;
 
         /// <summary>Creates a redactor.</summary>
         /// <param name="options">The detectors and the mask style. Not null.</param>
@@ -29,7 +29,7 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             _engine = new RedactionEngine();
-            _policy = new Redaction.RedactionPolicy(options.Detectors, options.maskStyle);
+            _policy = new RedactionPolicy(options.Detectors, options.maskStyle);
         }
 
         /// <summary>Masks every value the detectors find in one prompt.</summary>
@@ -45,13 +45,13 @@ namespace AnointedAutomation.AiUseGuard
             {
                 return result;
             }
-            if (result.blockedCategory == null || result.Matches.Count == 0)
+            if (result.blockedCategory == null || result.Detections.Count == 0)
             {
                 throw new InvalidOperationException(
                     "A blocked result must name the category that blocked the prompt and its detection.");
             }
 
-            throw new PromptBlockedException(result.Matches[0].DetectorId, result.blockedCategory.Value);
+            throw new PromptBlockedException(result.Detections[0].DetectorId, result.blockedCategory.Value);
         }
     }
 }

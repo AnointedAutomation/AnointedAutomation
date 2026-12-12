@@ -11,7 +11,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// becomes one masked sentence, and the name inside it goes with it. A phrase must be a whole word, and a pack with
     /// a threshold above one masks only a sentence that holds that many phrases.
     /// </summary>
-    public sealed class SensitiveCategoryDetector : IPiiDetector
+    public sealed class SensitiveCategoryDetector : IDetector
     {
         private readonly SensitiveCategoryPack _pack;
 
@@ -41,7 +41,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="text">The prompt. Not null.</param>
         /// <returns>One match per distinct sentence that meets the threshold, in document order.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
             if (text == null)
             {
@@ -79,7 +79,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             }
 
             spans.Sort(CompareSpans);
-            List<RedactionMatch> matches = new List<RedactionMatch>();
+            List<Detection> matches = new List<Detection>();
             for (int i = 0; i < spans.Count; i++)
             {
                 SentenceSpan span = spans[i];
@@ -88,7 +88,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                     continue;
                 }
 
-                matches.Add(new RedactionMatch(
+                matches.Add(new Detection(
                     Id,
                     category,
                     span.start,

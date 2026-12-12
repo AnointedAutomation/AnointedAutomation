@@ -86,10 +86,10 @@ namespace AnointedAutomation.AiUseGuard.Audit
 
             DateTimeOffset timestamp = _clock.GetUtcNow();
             Dictionary<RedactionCategory, int> counts = new Dictionary<RedactionCategory, int>();
-            IReadOnlyList<RedactionMatch> matches = result.Matches;
+            IReadOnlyList<Detection> matches = result.Detections;
             for (int i = 0; i < matches.Count; i++)
             {
-                RedactionMatch match = matches[i];
+                Detection match = matches[i];
                 if (match.start > originalText.Length || match.length > originalText.Length - match.start)
                 {
                     throw new ArgumentException("The audit result spans a value outside the original text.", nameof(result));

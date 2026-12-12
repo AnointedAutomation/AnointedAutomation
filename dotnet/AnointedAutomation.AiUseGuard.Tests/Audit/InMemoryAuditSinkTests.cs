@@ -27,38 +27,24 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             Assert.Same(second, sink.Entries[1]);
         }
 
-        /// <summary>Proves the sink keeps two entries built with the issue's named-category constructor.</summary>
+        /// <summary>Proves the sink keeps a detection entry and a summary entry of one call.</summary>
         [Fact]
         public async Task WriteAsync_TwoEntries_EntriesHasBoth()
         {
             InMemoryAuditSink sink = new InMemoryAuditSink();
-            AuditEntry detection = new AuditEntry(
-                TestGuards.Now,
-                "call-1",
-                AuditEntryKind.Detection,
-                "email",
-                "pii.email",
-                0,
-                7,
-                "aa",
-                null);
+            AuditEntry detection = new AuditEntry(TestGuards.Now, "call-1", RedactionCategory.Email, "pii.email", 0, 7, "aa");
             AuditEntry summary = new AuditEntry(
                 TestGuards.Now,
                 "call-1",
-                AuditEntryKind.Summary,
-                null,
-                null,
-                null,
-                null,
-                null,
-                new System.Collections.Generic.Dictionary<string, int>(StringComparer.Ordinal) { { "email", 1 } });
+                new System.Collections.Generic.Dictionary<RedactionCategory, int> { { RedactionCategory.Email, 1 } },
+                false);
 
             await sink.WriteAsync(detection, CancellationToken.None);
             await sink.WriteAsync(summary, CancellationToken.None);
 
             Assert.Equal(2, sink.Entries.Count);
-            Assert.Equal("email", sink.Entries[0].Category);
-            Assert.Equal(AuditEntryKind.Summary, sink.Entries[1].Kind);
+            Assert.Equal(RedactionCategory.Email, sink.Entries[0].category);
+            Assert.Equal(AuditEntryKind.Summary, sink.Entries[1].kind);
         }
 
         /// <summary>Proves the in-memory sink rejects a null entry instead of storing it.</summary>

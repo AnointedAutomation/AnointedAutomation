@@ -17,7 +17,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             EmailDetector detector = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
             string text = "Write to mary@example.org today.";
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
             Assert.Single(matches);
             Assert.Equal(DetectorIds.Email, matches[0].DetectorId);
@@ -77,7 +77,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
                 detectCapitalisedSequences: false);
             string text = "Pastor Anna Hale met mary johnson.";
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
             Assert.Equal(2, matches.Count);
             Assert.Contains(matches, match => string.Equals(match.Value, "Anna Hale", StringComparison.Ordinal));
@@ -119,7 +119,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             AddressDetector detector = new AddressDetector();
             string text = "She lives at 12 Chapel Lane, Brookfield.";
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
             Assert.Single(matches);
             Assert.Equal("12 Chapel Lane", matches[0].Value);
@@ -133,7 +133,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             SensitiveCategoryDetector detector = new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes);
             string text = "We had a pastoral visit on Tuesday. The weather was fine.";
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
             Assert.Single(matches);
             Assert.Equal("We had a pastoral visit on Tuesday.", matches[0].Value);
@@ -160,9 +160,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             SensitiveCategoryDetector detector = new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes);
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect("Pastoral visit: mary@example.org asked for prayer. Next item.");
+            IReadOnlyList<Detection> matches = detector.Detect("Pastoral visit: mary@example.org asked for prayer. Next item.");
 
-            RedactionMatch match = Assert.Single(matches);
+            Detection match = Assert.Single(matches);
             Assert.Equal("Pastoral visit: mary@example.org asked for prayer.", match.Value);
         }
 
@@ -181,7 +181,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void BuiltInDetectors_CoverEveryCategoryOnce()
         {
-            IReadOnlyList<IPiiDetector> detectors = BuiltInDetectors.All();
+            IReadOnlyList<IDetector> detectors = BuiltInDetectors.All();
 
             Assert.Equal(7, detectors.Count);
             HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
@@ -208,19 +208,19 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
 
-            Assert.Empty(redactor.Redact("Order 123456789 shipped to ZIP 62704-1234.").Matches);
-            Assert.Single(new PromptRedactor(TestGuards.Default()).Redact("SSN 123-45-6789 on file.").Matches);
+            Assert.Empty(redactor.Redact("Order 123456789 shipped to ZIP 62704-1234.").Detections);
+            Assert.Single(new PromptRedactor(TestGuards.Default()).Redact("SSN 123-45-6789 on file.").Detections);
         }
 
         /// <summary>Proves a match rejects a category of None, a negative start, a non-positive length and a wrong value length.</summary>
         [Fact]
-        public void RedactionMatch_ValidatesItsSpan()
+        public void Detection_ValidatesItsSpan()
         {
-            Assert.Throws<ArgumentException>(() => new RedactionMatch("email", RedactionCategory.None, 0, 5, "a@b.c"));
-            Assert.Throws<ArgumentException>(() => new RedactionMatch("email", RedactionCategory.Email, -1, 5, "a@b.c"));
-            Assert.Throws<ArgumentException>(() => new RedactionMatch("email", RedactionCategory.Email, 0, 0, "a@b.c"));
-            Assert.Throws<ArgumentException>(() => new RedactionMatch("email", RedactionCategory.Email, 0, 5, "a@b.cc"));
-            Assert.Throws<ArgumentException>(() => new RedactionMatch(" ", RedactionCategory.Email, 0, 5, "a@b.c"));
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.None, 0, 5, "a@b.c"));
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.Email, -1, 5, "a@b.c"));
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.Email, 0, 0, "a@b.c"));
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.Email, 0, 5, "a@b.cc"));
+            Assert.Throws<ArgumentException>(() => new Detection(" ", RedactionCategory.Email, 0, 5, "a@b.c"));
         }
 
         /// <summary>Proves the Social Security detector finds the spaced form and a bare number that follows an SSN cue.</summary>

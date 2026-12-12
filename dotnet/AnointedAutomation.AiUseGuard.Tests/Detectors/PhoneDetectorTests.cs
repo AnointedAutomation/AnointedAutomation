@@ -23,9 +23,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             PhoneDetector detector = new PhoneDetector();
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
-            RedactionMatch match = Assert.Single(matches);
+            Detection match = Assert.Single(matches);
             Assert.Equal(expected, text.Substring(match.start, match.length));
             Assert.Equal(DetectorIds.Phone, match.DetectorId);
             Assert.Equal(RedactionCategory.Phone, match.category);
