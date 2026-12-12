@@ -2,9 +2,9 @@
 
 // Audits the home page of the example site from the file on disk, merges the checked-in axe-core result and prints the
 // plain-language text report, so a rendered-only failure such as color contrast sits next to the native findings. The
-// run needs no server and no network.
+// run needs no server and no network. `run.sh` shows the same import through the CLI.
 //
-// Run it with: node examples/a11y-audit/axe-import/check.mjs
+// Run it with: node examples/a11y-audit/axe-import/merge-report.mjs
 
 import { readFileSync } from "node:fs";
 import {
@@ -21,7 +21,7 @@ const here = new URL("./", import.meta.url);
 const home = readFileSync(new URL("../static-site/index.html", here), "utf8");
 const axeJson = readFileSync(new URL("axe-home.json", here), "utf8");
 
-const native = auditPages("https://example.org/", [{ url: "https://example.org/", html: home }]);
+const native = auditPages("http://localhost:8080/", [{ url: "http://localhost:8080/", html: home }]);
 const imports = parseAxeResults(axeJson, "axe-home.json");
 const site = mergeAxeResults(native, imports);
 

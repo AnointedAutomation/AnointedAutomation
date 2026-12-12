@@ -20,6 +20,8 @@ The audit returns one typed result. A page the fetch could not read is a result 
 outcome is never an exception. Run this from a console project, a test or a checkout:
 
 ```csharp
+using System.IO;
+using System.Threading;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Crawl;
 using AnointedAutomation.A11yAudit.Report;

@@ -1,5 +1,5 @@
 {
-  "url": "https://example.org/",
+  "url": "http://localhost:8080/",
   "violations": [
     {
       "id": "color-contrast",
