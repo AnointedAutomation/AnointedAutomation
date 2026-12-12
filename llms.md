@@ -100,8 +100,8 @@ Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF
 
 The `anointed-deliverability` dotnet tool for the email deliverability preflight.
 
-- Depends on: NuGet none; AnointedAutomation `AnointedAutomation.Deliverability`
-- Notes: `--help` prints the usage to stdout and exits `0`; no arguments or any other argument prints the usage to stderr and exits `2`. The full command, the JSON report and `--fail-under` ship with #844.
+- Depends on: NuGet none; AnointedAutomation `AnointedAutomation.Deliverability`, `AnointedAutomation.Logging`
+- Notes: `check <domain>` runs SPF, DKIM, DMARC, the reverse DNS of `--sender-ip` and the readiness score through the library's `UdpTcpDnsResolver`, and prints `Sender profile: bulk=<true|false>, <marketing|transactional>` then `Score: <n>/100`; `headers <file|->` and `sms <registration.json>` print findings only, and `-` reads stdin. `--json` prints `{"command","target","score","passed","errorCount","warningCount","infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}`. Exit codes: `0` passed, `1` any error finding or a score below `--fail-under`, `2` a usage error (the message and the usage go to stderr). The score is 100 less 20 per error and 5 per warning, never below zero. `check` passes the checked domain as the DMARC organizational domain, because the tool bundles no Public Suffix List, and every handled error is logged at Warning through `AnointedAutomation.Logging`.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli
 
 ```bash

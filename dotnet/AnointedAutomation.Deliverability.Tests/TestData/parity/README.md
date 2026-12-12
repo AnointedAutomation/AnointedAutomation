@@ -13,6 +13,7 @@ in both languages. No test sends a packet, opens a socket or calls a registry.
 | `dns/` | `check` (`spf`, `dkim` or `dmarc`), `domain`, `organizationalDomain` for DMARC, `selectors` for DKIM, `profile`, `records` and `expected` | `SpfChecker`, `DkimChecker`, `DmarcChecker` |
 | `headers/` | `check` (`headers`), `kind` (`marketing` or `transactional`), `headers` and `expected` | `UnsubscribeHeaderChecker` |
 | `sms/` | `check` (`sms`), `registration` and `expected` | `CampaignRegistrationJson` and `TenDlcPreflight` |
+| `cli/` | the goldens a CLI run prints (`check-compliant.txt`, `check-compliant.json`) and the registration its `sms` command reads (`sms-vague.json`) | `DeliverabilityCliTests` |
 
 `expected` is the exact text of `DeliverabilityReport.ToJson()` for the check's findings, written on one line. The test
 compares it byte for byte, so keep it compact: a reformatted `expected` block fails the test. Generate it by running the
