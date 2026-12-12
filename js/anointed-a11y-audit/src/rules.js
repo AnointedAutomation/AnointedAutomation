@@ -80,28 +80,7 @@ function labelledByText(document, labelledBy) {
 
 /** The accessible name of an element, from aria-labelledby, aria-label, its text, a nested img alt or its title. */
 function accessibleName(document, element) {
-  const labelledBy = labelledByText(document, element.getAttribute("aria-labelledby"));
-  if (labelledBy.length > 0) {
-    return labelledBy;
-  }
-  const ariaLabel = element.getAttribute("aria-label");
-  if (ariaLabel !== null && ariaLabel.trim().length > 0) {
-    return ariaLabel.trim();
-  }
-  const text = element.textContent();
-  if (text.length > 0) {
-    return text;
-  }
-  for (const child of element.children) {
-    if (child.tagName === "img") {
-      const alt = child.getAttribute("alt");
-      if (alt !== null && alt.trim().length > 0) {
-        return alt.trim();
-      }
-    }
-  }
-  const title = element.getAttribute("title");
-  return title === null ? "" : title.trim();
+  return computedName(document, element).name;
 }
 
 /** Tells whether an element carries a name, from a label or a title. */
@@ -296,10 +275,567 @@ function subtree(element) {
   return all;
 }
 
+/** The value shape WAI-ARIA 1.2 gives every state and property, as the .NET AriaTables lists it. */
+const ARIA_KINDS = new Map([
+  ...["aria-atomic", "aria-busy", "aria-disabled", "aria-modal", "aria-multiline", "aria-multiselectable",
+    "aria-readonly", "aria-required"].map((name) => [name, "boolean"]),
+  ...["aria-checked", "aria-pressed"].map((name) => [name, "tristate"]),
+  ...["aria-expanded", "aria-grabbed", "aria-hidden", "aria-selected"].map((name) => [name, "boolean-undefined"]),
+  ...["aria-activedescendant", "aria-details", "aria-errormessage"].map((name) => [name, "id-reference"]),
+  ...["aria-controls", "aria-describedby", "aria-flowto", "aria-labelledby", "aria-owns"]
+    .map((name) => [name, "id-reference-list"]),
+  ...["aria-colcount", "aria-colindex", "aria-colspan", "aria-level", "aria-posinset", "aria-rowcount",
+    "aria-rowindex", "aria-rowspan", "aria-setsize"].map((name) => [name, "integer"]),
+  ...["aria-valuemax", "aria-valuemin", "aria-valuenow"].map((name) => [name, "number"]),
+  ...["aria-braillelabel", "aria-brailleroledescription", "aria-colindextext", "aria-description",
+    "aria-keyshortcuts", "aria-label", "aria-placeholder", "aria-roledescription", "aria-rowindextext",
+    "aria-valuetext"].map((name) => [name, "string"]),
+  ...["aria-autocomplete", "aria-current", "aria-dropeffect", "aria-haspopup", "aria-invalid", "aria-live",
+    "aria-orientation", "aria-sort"].map((name) => [name, "token"]),
+  ...["aria-relevant"].map((name) => [name, "token-list"]),
+]);
+
+/** The tokens a token-typed state or property allows, from WAI-ARIA 1.2. */
+const ARIA_TOKENS = new Map([
+  ["aria-autocomplete", ["none", "inline", "list", "both"]],
+  ["aria-current", ["page", "step", "location", "date", "time", "true", "false"]],
+  ["aria-dropeffect", ["none", "copy", "execute", "link", "move", "popup"]],
+  ["aria-haspopup", ["false", "true", "menu", "listbox", "tree", "grid", "dialog"]],
+  ["aria-invalid", ["false", "true", "grammar", "spelling"]],
+  ["aria-live", ["off", "assertive", "polite"]],
+  ["aria-orientation", ["horizontal", "vertical", "undefined"]],
+  ["aria-sort", ["none", "ascending", "descending", "other"]],
+  ["aria-relevant", ["additions", "removals", "text", "all"]],
+]);
+
+/** The attributes a role requires, as WAI-ARIA 1.2 lists them; a role absent here requires none. */
+const ARIA_REQUIRED = new Map([
+  ["checkbox", ["aria-checked"]],
+  ["combobox", ["aria-expanded"]],
+  ["heading", ["aria-level"]],
+  ["menuitemcheckbox", ["aria-checked"]],
+  ["menuitemradio", ["aria-checked"]],
+  ["meter", ["aria-valuenow"]],
+  ["radio", ["aria-checked"]],
+  ["scrollbar", ["aria-controls", "aria-valuenow"]],
+  ["slider", ["aria-valuenow"]],
+  ["switch", ["aria-checked"]],
+]);
+
+/** The HTML autofill field names of the HTML Living Standard, so an autocomplete value is checked offline. */
+const AUTOFILL_FIELD_NAMES = new Set([
+  "name", "honorific-prefix", "given-name", "additional-name", "family-name", "honorific-suffix", "nickname",
+  "username", "new-password", "current-password", "one-time-code", "organization-title", "organization",
+  "street-address", "address-line1", "address-line2", "address-line3", "address-level4", "address-level3",
+  "address-level2", "address-level1", "country", "country-name", "postal-code", "cc-name", "cc-given-name",
+  "cc-additional-name", "cc-family-name", "cc-number", "cc-exp", "cc-exp-month", "cc-exp-year", "cc-csc",
+  "cc-type", "transaction-currency", "transaction-amount", "language", "bday", "bday-day", "bday-month",
+  "bday-year", "sex", "url", "photo", "tel", "tel-country-code", "tel-national", "tel-area-code", "tel-local",
+  "tel-local-prefix", "tel-local-suffix", "tel-extension", "email", "impp", "webauthn",
+]);
+
+/** The field names a home, work, mobile, fax or pager token may precede: the phone and email family. */
+const CONTACT_FIELD_NAMES = new Set([
+  "tel", "tel-country-code", "tel-national", "tel-area-code", "tel-local", "tel-local-prefix",
+  "tel-local-suffix", "tel-extension", "email", "impp",
+]);
+
+/** The contact tokens a tel or an email field may carry. */
+const CONTACT_TOKENS = new Set(["home", "work", "mobile", "fax", "pager"]);
+
+/** The BCP 47 syntax of the .NET html-lang-valid rule: language, optional script, optional region and variants. */
+const LANGUAGE_TAG = /^[A-Za-z]{2,3}(-[A-Za-z]{4})?(-([A-Za-z]{2}|[0-9]{3}))?(-([A-Za-z0-9]{5,8}|[0-9][A-Za-z0-9]{3}))*$/;
+
+/** One id, label and script index per page, built once so a form with many fields costs one pass. */
+const DOCUMENT_INDEXES = new WeakMap();
+
+/** The role an element names, lower-cased and cut to its first token, or "". */
+function roleOf(element) {
+  const role = element.getAttribute("role");
+  if (role === null) {
+    return "";
+  }
+  const trimmed = role.trim();
+  const space = trimmed.indexOf(" ");
+  const first = space > 0 ? trimmed.slice(0, space) : trimmed;
+  return first.toLowerCase();
+}
+
+/** Builds the id, for-label and script index of a page. */
+function buildIndex(document) {
+  const byId = new Map();
+  const labelsByFor = new Map();
+  let hasScript = false;
+  for (const element of document.allElements) {
+    if (element.tagName === "script") {
+      hasScript = true;
+    }
+    const id = element.getAttribute("id");
+    if (id !== null && id.length > 0 && !byId.has(id)) {
+      byId.set(id, element);
+    }
+    if (element.tagName === "label") {
+      const target = element.getAttribute("for");
+      if (target !== null) {
+        const trimmed = target.trim();
+        if (trimmed.length > 0 && !labelsByFor.has(trimmed)) {
+          labelsByFor.set(trimmed, element);
+        }
+      }
+    }
+  }
+  return { byId, labelsByFor, hasScript };
+}
+
+/** The index of a page, built on first use. */
+function documentIndex(document) {
+  if (!DOCUMENT_INDEXES.has(document)) {
+    DOCUMENT_INDEXES.set(document, buildIndex(document));
+  }
+  return DOCUMENT_INDEXES.get(document);
+}
+
+/** Tells whether an element looks like a page template a browser would fill in later. */
+function isTemplate(element) {
+  for (const attribute of element.attributes) {
+    if (attribute.value.includes("{{") || attribute.value.includes("${")) {
+      return true;
+    }
+    const name = attribute.name;
+    if (name.startsWith("v-") || name.startsWith("x-") || name.startsWith(":")) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Tells whether an element is a form control, whose own content is not its name. */
+function isFormControl(element) {
+  return ["input", "select", "textarea", "meter", "progress", "output"].includes(element.tagName);
+}
+
+/** Reads an attribute trimmed, or "" when it is absent or blank. */
+function attributeText(element, name) {
+  const value = element.getAttribute(name);
+  return value === null ? "" : value.trim();
+}
+
+/** The text of the first child with the given tag name, or "". */
+function childText(element, tagName) {
+  for (const child of element.children) {
+    if (child.tagName === tagName) {
+      return child.textContent();
+    }
+  }
+  return "";
+}
+
+/** The alt text of the first nested image, so an image link is named by its alt. */
+function childImageAlt(element) {
+  for (const child of element.children) {
+    if (child.tagName === "img") {
+      const alt = attributeText(child, "alt");
+      if (alt.length > 0) {
+        return alt;
+      }
+    }
+  }
+  return "";
+}
+
+/** The text a label gives a form control: one whose for names its id, else the wrapping one. */
+function labelName(index, control) {
+  const id = control.getAttribute("id");
+  if (id !== null && id.length > 0 && index.labelsByFor.has(id)) {
+    const labelText = index.labelsByFor.get(id).textContent();
+    if (labelText.length > 0) {
+      return labelText;
+    }
+  }
+  for (let parent = control.parent; parent !== null; parent = parent.parent) {
+    if (parent.tagName === "label") {
+      const text = parent.textContent();
+      if (text.length > 0) {
+        return text;
+      }
+    }
+  }
+  return "";
+}
+
+/** The name a native HTML attribute gives an element, or "". */
+function nativeName(index, element) {
+  const tag = element.tagName;
+  if (tag === "img" || tag === "area") {
+    return attributeText(element, "alt");
+  }
+  if (tag === "input") {
+    const type = element.getAttribute("type");
+    const kind = type === null ? "text" : type.trim().toLowerCase();
+    if (kind === "image") {
+      return attributeText(element, "alt");
+    }
+    if (kind === "submit" || kind === "reset" || kind === "button") {
+      return attributeText(element, "value");
+    }
+  }
+  if (isFormControl(element)) {
+    return labelName(index, element);
+  }
+  if (tag === "svg") {
+    return childText(element, "title");
+  }
+  if (tag === "table") {
+    return childText(element, "caption");
+  }
+  if (tag === "fieldset") {
+    return childText(element, "legend");
+  }
+  return "";
+}
+
+/**
+ * The accessible name of an element and whether a template may still fill it in, in the order the .NET AccessibleName
+ * computation reads the sources; a rule asks for a review instead of failing when the name may come from a script.
+ * @param {object} document The parsed page.
+ * @param {object} element The element to name.
+ * @returns {{name: string, dynamic: boolean}} The name and the template flag.
+ */
+function computedName(document, element) {
+  const index = documentIndex(document);
+  let dynamic = isTemplate(element);
+  const labelledBy = element.getAttribute("aria-labelledby");
+  if (labelledBy !== null && labelledBy.trim().length > 0) {
+    let missing = false;
+    const parts = [];
+    for (const id of labelledBy.split(/\s+/).filter((part) => part.length > 0)) {
+      const target = index.byId.has(id) ? index.byId.get(id) : null;
+      if (target === null) {
+        missing = true;
+        continue;
+      }
+      if (isTemplate(target)) {
+        dynamic = true;
+      }
+      const part = target.textContent();
+      if (part.length > 0) {
+        parts.push(part);
+      }
+    }
+    const named = parts.join(" ");
+    if (named.length > 0) {
+      return { name: named, dynamic };
+    }
+    if (missing && index.hasScript) {
+      dynamic = true;
+    }
+  }
+
+  const ariaLabel = element.getAttribute("aria-label");
+  if (ariaLabel !== null && ariaLabel.trim().length > 0) {
+    return { name: ariaLabel.trim(), dynamic };
+  }
+
+  const native = nativeName(index, element);
+  if (native.length > 0) {
+    return { name: native, dynamic };
+  }
+
+  if (!isFormControl(element)) {
+    const text = element.textContent();
+    if (text.length > 0) {
+      return { name: text, dynamic };
+    }
+  }
+
+  const imageAlt = childImageAlt(element);
+  if (imageAlt.length > 0) {
+    return { name: imageAlt, dynamic };
+  }
+
+  const title = element.getAttribute("title");
+  if (title !== null && title.trim().length > 0) {
+    return { name: title.trim(), dynamic };
+  }
+
+  return { name: "", dynamic };
+}
+
+/** The roles an element may take, or null when the element accepts any role. */
+function allowedRoles(element) {
+  const tag = element.tagName;
+  if (tag === "a") {
+    if (!element.hasAttribute("href")) {
+      return null;
+    }
+    return ["link", "button", "checkbox", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio",
+      "switch", "tab", "treeitem", "none", "presentation"];
+  }
+  if (tag === "button") {
+    return ["button", "checkbox", "combobox", "link", "menuitem", "menuitemcheckbox", "menuitemradio", "option",
+      "radio", "slider", "switch", "tab"];
+  }
+  if (tag === "img") {
+    const alt = element.getAttribute("alt");
+    if (alt === null || alt.trim().length === 0) {
+      return ["img", "none", "presentation"];
+    }
+    return ["img"];
+  }
+  if (tag === "input") {
+    return inputRoles(element);
+  }
+  if (tag === "ul" || tag === "ol") {
+    return ["list", "group", "listbox", "menu", "menubar", "none", "presentation", "radiogroup", "tablist",
+      "toolbar", "tree"];
+  }
+  if (tag === "li") {
+    return ["listitem", "menuitem", "menuitemcheckbox", "menuitemradio", "option", "radio", "tab", "treeitem",
+      "none", "presentation"];
+  }
+  if (tag === "nav") {
+    return ["navigation", "none", "presentation"];
+  }
+  if (tag === "main") {
+    return ["main"];
+  }
+  if (tag === "header") {
+    return ["banner", "group", "none", "presentation"];
+  }
+  if (tag === "footer") {
+    return ["contentinfo", "group", "none", "presentation"];
+  }
+  if (tag === "section") {
+    return ["region", "none", "presentation"];
+  }
+  if (tag === "article") {
+    return ["article", "feed", "main", "none", "presentation", "region"];
+  }
+  if (tag === "aside") {
+    return ["complementary", "feed", "note", "none", "presentation", "region", "search"];
+  }
+  if (tag === "table") {
+    return ["table", "grid", "treegrid", "none", "presentation"];
+  }
+  if (tag === "form") {
+    return ["form", "none", "presentation", "search"];
+  }
+  if (headingLevel(element) > 0) {
+    return ["heading", "tab", "none", "presentation"];
+  }
+  return null;
+}
+
+/** The roles a native input of a type may still take, or null when it accepts any role. */
+function inputRoles(element) {
+  const type = element.getAttribute("type");
+  const kind = type === null ? "text" : type.trim().toLowerCase();
+  if (kind === "checkbox") {
+    return ["checkbox", "menuitemcheckbox", "option", "switch"];
+  }
+  if (kind === "radio") {
+    return ["menuitemradio", "radio"];
+  }
+  if (kind === "range") {
+    return ["slider"];
+  }
+  if (kind === "number") {
+    return ["spinbutton"];
+  }
+  if (kind === "search") {
+    return ["searchbox"];
+  }
+  if (kind === "email" || kind === "tel" || kind === "url" || kind === "text") {
+    return ["combobox", "searchbox", "spinbutton", "textbox"];
+  }
+  if (kind === "button" || kind === "submit" || kind === "reset" || kind === "image") {
+    return ["button"];
+  }
+  if (kind === "hidden") {
+    return ["none", "presentation"];
+  }
+  return null;
+}
+
+/** Tells whether a value is a token one attribute allows. */
+function isAriaToken(value, name) {
+  const tokens = ARIA_TOKENS.has(name) ? ARIA_TOKENS.get(name) : [];
+  return tokens.some((token) => token === value.toLowerCase());
+}
+
+/** Tells whether a value fits the shape WAI-ARIA 1.2 gives the attribute. */
+function isValidAriaValue(kind, name, value, document) {
+  const trimmed = value.trim();
+  if (kind === "string") {
+    return true;
+  }
+  if (trimmed.length === 0) {
+    return false;
+  }
+  if (kind === "boolean" || kind === "tristate" || kind === "boolean-undefined") {
+    const lowered = trimmed.toLowerCase();
+    if (lowered === "true" || lowered === "false") {
+      return true;
+    }
+    if (kind === "tristate") {
+      return lowered === "mixed";
+    }
+    if (kind === "boolean-undefined") {
+      return lowered === "undefined";
+    }
+    return false;
+  }
+  if (kind === "id-reference") {
+    return !trimmed.includes(" ") && document.getElementById(trimmed) !== null;
+  }
+  if (kind === "id-reference-list") {
+    const ids = trimmed.split(/\s+/).filter((id) => id.length > 0);
+    return ids.length > 0 && ids.every((id) => document.getElementById(id) !== null);
+  }
+  if (kind === "integer") {
+    return /^[+-]?\d+$/.test(trimmed);
+  }
+  if (kind === "number") {
+    return /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(trimmed);
+  }
+  if (kind === "token") {
+    return isAriaToken(trimmed, name);
+  }
+  if (kind === "token-list") {
+    const parts = trimmed.split(/\s+/).filter((part) => part.length > 0);
+    return parts.length > 0 && parts.every((part) => isAriaToken(part, name));
+  }
+  return false;
+}
+
+/** Tells whether an autocomplete value is on, off or an HTML autofill token sequence. */
+function isAutocompleteValid(value) {
+  const trimmed = value.trim().toLowerCase();
+  if (trimmed === "on" || trimmed === "off") {
+    return true;
+  }
+  const parts = trimmed.split(/\s+/).filter((part) => part.length > 0);
+  if (parts.length === 0) {
+    return false;
+  }
+  let index = 0;
+  if (parts[index].startsWith("section-") && parts[index].length > "section-".length) {
+    index++;
+  }
+  if (index < parts.length && (parts[index] === "shipping" || parts[index] === "billing")) {
+    index++;
+  }
+  if (index < parts.length && CONTACT_TOKENS.has(parts[index])) {
+    if (index + 1 >= parts.length || !CONTACT_FIELD_NAMES.has(parts[index + 1])) {
+      return false;
+    }
+    index++;
+  }
+  if (index !== parts.length - 1) {
+    return false;
+  }
+  return AUTOFILL_FIELD_NAMES.has(parts[index]);
+}
+
+/** Tells whether an element or an ancestor sets aria-hidden="true". */
+function insideAriaHidden(element) {
+  for (let current = element; current !== null; current = current.parent) {
+    const ariaHidden = current.getAttribute("aria-hidden");
+    if (ariaHidden !== null && ariaHidden.trim().toLowerCase() === "true") {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Tells whether a keyboard can still focus the element, as the .NET aria-hidden-focusable rule reads it. */
+function isReachable(element) {
+  if (element.hasAttribute("disabled")) {
+    return false;
+  }
+  const tabindex = element.getAttribute("tabindex");
+  if (tabindex !== null) {
+    const trimmed = tabindex.trim();
+    if (/^[+-]?\d+$/.test(trimmed) && Number.parseInt(trimmed, 10) < 0) {
+      return false;
+    }
+  } else {
+    const tag = element.tagName;
+    let focusable = tag === "button" || tag === "input" || tag === "select" || tag === "textarea"
+      || tag === "summary";
+    if (tag === "a" || tag === "area") {
+      focusable = element.hasAttribute("href");
+    }
+    if (!focusable) {
+      return false;
+    }
+  }
+  const type = element.getAttribute("type");
+  if (type !== null && element.tagName === "input" && type.trim().toLowerCase() === "hidden") {
+    return false;
+  }
+  return true;
+}
+
+/** Lower-cases the text, drops punctuation and collapses whitespace, so two names compare by their words. */
+function normalizeName(value) {
+  let text = "";
+  let pendingSpace = false;
+  for (const character of value) {
+    if (/[\p{L}\p{N}]/u.test(character)) {
+      if (pendingSpace && text.length > 0) {
+        text += " ";
+      }
+      pendingSpace = false;
+      text += character.toLowerCase();
+    } else if (/\s/.test(character)) {
+      pendingSpace = true;
+    }
+  }
+  return text;
+}
+
+/** Tells whether an element is a link or a button, by tag or by role. */
+function isNamedControl(element) {
+  if (element.tagName === "a" || element.tagName === "button") {
+    return true;
+  }
+  const role = roleOf(element);
+  return role === "link" || role === "button";
+}
+
 /** The rule metadata of the whole kit, sorted by id as the .NET registry lists it. */
 const accessibleAuthentication = rule("accessible-authentication", ["3.3.8"], A11yLevel.AA, A11yImpact.Serious,
   "Let the browser fill in the password: use autocomplete=\"current-password\" or \"new-password\", and do not block paste.",
   "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum");
+
+const areaAlt = rule("area-alt", ["1.1.1", "2.4.4", "4.1.2"], A11yLevel.A, A11yImpact.Critical,
+  "Give every area in the image map alt text that says where it goes.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content");
+
+const ariaAllowedRole = rule("aria-allowed-role", ["4.1.2"], A11yLevel.A, A11yImpact.Minor,
+  "Remove the role, or use one the element may take.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value");
+
+const ariaHiddenFocusable = rule("aria-hidden-focusable", ["4.1.2"], A11yLevel.A, A11yImpact.Serious,
+  "Remove aria-hidden from the part that holds controls a keyboard can reach, or take the controls out of the tab order.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value");
+
+const ariaRequiredAttr = rule("aria-required-attr", ["4.1.2"], A11yLevel.A, A11yImpact.Critical,
+  "Add the attributes the role requires, or remove the role.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value");
+
+const ariaValidAttr = rule("aria-valid-attr", ["4.1.2"], A11yLevel.A, A11yImpact.Critical,
+  "Remove the invented aria- attribute, or use the real WAI-ARIA name.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value");
+
+const ariaValidAttrValue = rule("aria-valid-attr-value", ["4.1.2"], A11yLevel.A, A11yImpact.Critical,
+  "Use a value the attribute allows, and make each id it names exist on the page.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value");
+
+const autocompleteValid = rule("autocomplete-valid", ["1.3.5"], A11yLevel.AA, A11yImpact.Serious,
+  "Use an HTML autofill name for the field, for example email, name or postal-code.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/identify-input-purpose");
 
 const blink = rule("blink", ["2.2.2"], A11yLevel.A, A11yImpact.Serious,
   "Remove the blink element; blink text cannot be paused or read.",
@@ -325,6 +861,10 @@ const emptyHeading = rule("empty-heading", ["1.3.1", "2.4.6"], A11yLevel.AA, A11
   "Remove the empty heading, or put text in it.",
   "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships");
 
+const emptyLink = rule("empty-link", ["2.4.4"], A11yLevel.A, A11yImpact.Minor,
+  "Delete the empty link, or give it text that says where it goes.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context");
+
 const focusNotObscured = rule("focus-not-obscured", ["2.4.11"], A11yLevel.AA, A11yImpact.Moderate,
   "Make sure a bar that stays on screen does not hide the element with the keyboard focus.",
   "https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum");
@@ -345,6 +885,10 @@ const htmlLang = rule("html-lang", ["3.1.1"], A11yLevel.A, A11yImpact.Serious,
   "Set the page language, for example <html lang=\"en\">.",
   "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page");
 
+const htmlLangValid = rule("html-lang-valid", ["3.1.1", "3.1.2"], A11yLevel.AA, A11yImpact.Serious,
+  "Use a real language tag, for example en, en-GB or fr-CA.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/language-of-page");
+
 const imgAlt = rule("img-alt", ["1.1.1"], A11yLevel.A, A11yImpact.Critical,
   "Describe the image in its alt text, or use alt=\"\" when it is decoration.",
   "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content");
@@ -352,6 +896,10 @@ const imgAlt = rule("img-alt", ["1.1.1"], A11yLevel.A, A11yImpact.Critical,
 const inputImageAlt = rule("input-image-alt", ["1.1.1"], A11yLevel.A, A11yImpact.Critical,
   "Give the image button an alt text that says what the button does.",
   "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content");
+
+const labelContentNameMismatch = rule("label-content-name-mismatch", ["2.5.3"], A11yLevel.A, A11yImpact.Serious,
+  "Make the aria-label start with the words the control shows, so a command by voice works.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/label-in-name");
 
 const landmarkOneMain = rule("landmark-one-main", ["1.3.1"], A11yLevel.A, A11yImpact.Moderate,
   "Wrap the page content in one <main> element, and remove any other main landmark.",
@@ -388,6 +936,10 @@ const metaRefresh = rule("meta-refresh", ["2.2.1"], A11yLevel.A, A11yImpact.Crit
 const metaViewport = rule("meta-viewport", ["1.4.4"], A11yLevel.AA, A11yImpact.Critical,
   "Remove user-scalable=no and maximum-scale from the viewport tag, so a person can zoom the text.",
   "https://www.w3.org/WAI/WCAG22/Understanding/resize-text");
+
+const objectAlt = rule("object-alt", ["1.1.1"], A11yLevel.A, A11yImpact.Serious,
+  "Give the embedded file a title, an aria-label or a short text description inside it.",
+  "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content");
 
 const pageHasHeadingOne = rule("page-has-heading-one", ["1.3.1", "2.4.6"], A11yLevel.AA, A11yImpact.Moderate,
   "Give the page one visible h1 that names it, and use the other heading levels below it.",
@@ -532,6 +1084,122 @@ export const pageRules = Object.freeze([
     })
     .filter((entry) => entry !== null)),
 
+  pageRule(areaAlt, (document, context) => elements(document, "area")
+    .filter((area) => area.hasAttribute("href"))
+    .map((area) => {
+      const name = computedName(document, area);
+      if (name.name.length > 0) {
+        return null;
+      }
+      const message = "This area of the image map has no name, so a screen reader cannot say where it goes. Add alt text or an aria-label.";
+      return name.dynamic
+        ? finding(areaAlt, A11yStatus.NeedsReview, context, area, `${message} The page may fill the name in at run time, so check it in a browser.`)
+        : finding(areaAlt, A11yStatus.Failed, context, area, message);
+    })
+    .filter((entry) => entry !== null)),
+
+  pageRule(ariaAllowedRole, (document, context) => document.allElements
+    .filter((element) => !isHidden(element))
+    .map((element) => {
+      const role = roleOf(element);
+      if (role.length === 0) {
+        return null;
+      }
+      const allowed = allowedRoles(element);
+      if (allowed === null || allowed.includes(role)) {
+        return null;
+      }
+      return finding(ariaAllowedRole, A11yStatus.Failed, context, element,
+        `The role "${role}" is not allowed on <${element.tagName}>, so a screen reader may ignore it. Remove the role or use one the element may take.`);
+    })
+    .filter((entry) => entry !== null)),
+
+  pageRule(ariaHiddenFocusable, (document, context) => document.allElements
+    .filter((element) => insideAriaHidden(element) && isReachable(element))
+    .map((element) => finding(ariaHiddenFocusable, A11yStatus.Failed, context, element,
+      "This control is inside a part of the page marked aria-hidden=\"true\", but a keyboard can still reach it, so focus disappears for a screen reader user. Remove aria-hidden or take the control out of the tab order."))),
+
+  pageRule(ariaRequiredAttr, (document, context) => {
+    const findings = [];
+    for (const element of document.allElements) {
+      if (isHidden(element)) {
+        continue;
+      }
+      const role = roleOf(element);
+      if (role.length === 0) {
+        continue;
+      }
+      if (role === "checkbox" && element.tagName === "input") {
+        const type = element.getAttribute("type");
+        if (type !== null && type.trim().toLowerCase() === "checkbox") {
+          continue;
+        }
+      }
+      const required = ARIA_REQUIRED.has(role) ? ARIA_REQUIRED.get(role) : [];
+      for (const name of required) {
+        if (element.hasAttribute(name)) {
+          continue;
+        }
+        findings.push(finding(ariaRequiredAttr, A11yStatus.Failed, context, element,
+          `The role "${role}" needs ${name}, and it is missing, so a screen reader cannot read the element. Add it or remove the role.`));
+      }
+    }
+    return findings;
+  }),
+
+  pageRule(ariaValidAttr, (document, context) => {
+    const findings = [];
+    for (const element of document.allElements) {
+      if (isHidden(element)) {
+        continue;
+      }
+      for (const attribute of element.attributes) {
+        const name = attribute.name.toLowerCase();
+        if (!name.startsWith("aria-") || ARIA_KINDS.has(name)) {
+          continue;
+        }
+        findings.push(finding(ariaValidAttr, A11yStatus.Failed, context, element,
+          `The attribute "${name}" is not a WAI-ARIA 1.2 attribute, so a screen reader ignores it. Remove it or use the real name.`));
+      }
+    }
+    return findings;
+  }),
+
+  pageRule(ariaValidAttrValue, (document, context) => {
+    const findings = [];
+    for (const element of document.allElements) {
+      if (isHidden(element)) {
+        continue;
+      }
+      for (const attribute of element.attributes) {
+        const name = attribute.name.toLowerCase();
+        if (!name.startsWith("aria-") || !ARIA_KINDS.has(name)) {
+          continue;
+        }
+        const value = attribute.value;
+        if (isValidAriaValue(ARIA_KINDS.get(name), name, value, document)) {
+          continue;
+        }
+        findings.push(finding(ariaValidAttrValue, A11yStatus.Failed, context, element,
+          `The value "${value.trim()}" is not allowed for ${name}. A screen reader misreads the element, so use a value its type allows.`));
+      }
+    }
+    return findings;
+  }),
+
+  pageRule(autocompleteValid, (document, context) => document.allElements
+    .filter((element) => (element.tagName === "input" || element.tagName === "select" || element.tagName === "textarea")
+      && !isHidden(element))
+    .map((element) => {
+      const autocomplete = element.getAttribute("autocomplete");
+      if (autocomplete === null || isAutocompleteValid(autocomplete)) {
+        return null;
+      }
+      return finding(autocompleteValid, A11yStatus.Failed, context, element,
+        `The autocomplete value "${autocomplete.trim()}" is not an HTML autofill name, so a browser cannot fill the field for the person. Use a name such as email, name or postal-code.`);
+    })
+    .filter((entry) => entry !== null)),
+
   pageRule(blink, (document, context) => elements(document, "blink")
     .map((element) => finding(blink, A11yStatus.Failed, context, element,
       "This blink element flashes text, and a person cannot pause it. Remove the element."))),
@@ -619,6 +1287,12 @@ export const pageRules = Object.freeze([
     .map((element) => finding(emptyHeading, A11yStatus.Failed, context, element,
       "This heading has no text, so a screen reader announces an empty heading. Remove it or add text."))),
 
+  pageRule(emptyLink, (document, context) => elements(document, "a")
+    .filter((link) => !link.hasAttribute("href") && !link.hasAttribute("role") && !link.hasAttribute("name")
+      && !link.hasAttribute("id") && link.textContent().length === 0)
+    .map((link) => finding(emptyLink, A11yStatus.Failed, context, link,
+      "This anchor has no link text and no address, so a keyboard user can land on nothing. Delete it or give it a destination and text."))),
+
   pageRule(focusNotObscured, (document, context) => document.allElements
     .filter((element) => !isHidden(element))
     .filter((element) => {
@@ -671,6 +1345,17 @@ export const pageRules = Object.freeze([
     return [finding(htmlLang, A11yStatus.Failed, context, html, message)];
   }),
 
+  pageRule(htmlLangValid, (document, context) => document.allElements
+    .filter((element) => {
+      const lang = element.getAttribute("lang");
+      return lang !== null && lang.trim().length > 0 && !LANGUAGE_TAG.test(lang.trim());
+    })
+    .map((element) => {
+      const lang = element.getAttribute("lang").trim();
+      return finding(htmlLangValid, A11yStatus.Failed, context, element,
+        `The lang value "${lang}" is not a language tag such as en or en-GB, so a screen reader cannot pick a voice.`);
+    })),
+
   pageRule(imgAlt, (document, context) => elements(document, "img")
     .filter((image) => !image.hasAttribute("alt"))
     .map((image) => {
@@ -685,6 +1370,23 @@ export const pageRules = Object.freeze([
     .filter((input) => !input.hasAttribute("alt") && !input.hasAttribute("aria-label") && !input.hasAttribute("aria-labelledby"))
     .map((input) => finding(inputImageAlt, A11yStatus.Failed, context, input,
       "This image button has no alt text, so it has no name. Add alt text that says what the button does."))),
+
+  pageRule(labelContentNameMismatch, (document, context) => document.allElements
+    .filter((element) => isNamedControl(element) && !isHidden(element))
+    .filter((element) => element.hasAttribute("aria-label") || element.hasAttribute("aria-labelledby"))
+    .map((element) => {
+      const visible = normalizeName(element.textContent());
+      if (visible.length === 0) {
+        return null;
+      }
+      const name = computedName(document, element).name;
+      if (normalizeName(name).includes(visible)) {
+        return null;
+      }
+      return finding(labelContentNameMismatch, A11yStatus.Failed, context, element,
+        `The name "${name}" does not hold the words "${element.textContent()}" that the control shows, so a person who speaks the label cannot start it. Start the name with those words.`);
+    })
+    .filter((entry) => entry !== null)),
 
   pageRule(landmarkOneMain, (document, context) => {
     const mains = document.allElements.filter((element) => !isHidden(element) && landmarkRole(element) === "main");
@@ -837,6 +1539,19 @@ export const pageRules = Object.freeze([
     }
     return findings;
   }),
+
+  pageRule(objectAlt, (document, context) => elements(document, "object")
+    .map((element) => {
+      const name = computedName(document, element);
+      if (name.name.length > 0 || element.textContent().length > 0) {
+        return null;
+      }
+      const message = "This embedded file has no name and no text, so a screen reader gives no idea what it holds. Add a title, an aria-label or a short text description.";
+      return name.dynamic
+        ? finding(objectAlt, A11yStatus.NeedsReview, context, element, `${message} The page may fill the name in at run time, so check it in a browser.`)
+        : finding(objectAlt, A11yStatus.Failed, context, element, message);
+    })
+    .filter((entry) => entry !== null)),
 
   pageRule(pageHasHeadingOne, (document, context) => {
     for (const element of document.allElements) {
