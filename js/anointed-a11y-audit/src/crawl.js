@@ -6,6 +6,7 @@
  * same-host sitemap or page list, a page cap and one read per page, so two runs read the same pages in the same order.
  */
 
+import { createGuardedFetcher as createSeoGuardedFetcher, planCrawl, readSitemapUrls } from "@anointedautomation/anointed-seo";
 import { mergeAxeResults } from "./axe-import.js";
 import { evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
 import { A11yImpact, A11ySource, A11yStatus } from "./model.js";
@@ -142,31 +143,38 @@ export function resolveLink(baseUrl, href) {
   return normalizeUrl(target.href);
 }
 
+/** The user agent every read names. */
+const USER_AGENT = `${AGENT_NAME}/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)`;
+
 /**
- * Reads one answer with the browser's fetch, and never follows a redirect itself, so the guard sees every hop.
- * @param {string} url The absolute URL.
- * @param {{maxBytes: number, timeoutMs: number}} limits The byte cap and the timeout.
- * @returns {Promise<{statusCode: number, contentType: string|null, body: Buffer, location: string|null}>} The answer.
+ * Resolves a host to its addresses through the system resolver, so the guarded fetcher can refuse a private answer.
+ * @param {string} host The host name.
+ * @returns {Promise<string[]>} The addresses.
  */
-async function readOverHttp(url, limits) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), limits.timeoutMs);
-  try {
-    const response = await fetch(url, {
-      redirect: "manual",
-      signal: controller.signal,
-      headers: { "user-agent": `${AGENT_NAME}/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)` },
-    });
-    const buffer = Buffer.from(await response.arrayBuffer());
-    return {
-      statusCode: response.status,
-      contentType: response.headers.get("content-type"),
-      body: buffer.subarray(0, limits.maxBytes),
-      location: response.headers.get("location"),
-    };
-  } finally {
-    clearTimeout(timer);
-  }
+async function resolveHost(host) {
+  const { lookup } = await import("node:dns/promises");
+  const answers = await lookup(host, { all: true });
+  return answers.map((answer) => answer.address);
+}
+
+/**
+ * The guarded fetcher of `@anointedautomation/anointed-seo` (#850): it refuses a loopback or private target, follows one
+ * redirect, caps the body and times out. Both tools read through one guarded transport this way.
+ * @param {{maxBytes: number, timeoutMs: number}} limits The byte cap and the timeout.
+ * @param {Function} fetchImpl The transport below the guard; a test injects one, and a run uses fetch.
+ * @param {Function} resolveHostImpl The host resolver; a test injects one, and a run uses the system resolver.
+ * @returns {{getFollowing: Function}} The fetcher.
+ */
+function seoTransport(limits, fetchImpl, resolveHostImpl) {
+  return createSeoGuardedFetcher({
+    maxBytes: limits.maxBytes,
+    maxRedirects: 1,
+    timeoutMs: limits.timeoutMs,
+    allowPrivateHosts: false,
+    userAgent: USER_AGENT,
+    resolveHost: resolveHostImpl,
+    fetchImpl,
+  });
 }
 
 /**
@@ -202,7 +210,7 @@ function validateAnswer(answer, url) {
 /**
  * Builds the guarded fetcher: it refuses a loopback or private host, follows one same-host redirect, caps the body and
  * turns a failure into a typed result instead of a throw.
- * @param {{read?: Function, maxBytes?: number, timeoutMs?: number}} [options] The transport and the limits.
+ * @param {{read?: Function, fetchImpl?: Function, resolveHost?: Function, maxBytes?: number, timeoutMs?: number}} [options] The transport, its resolver and the limits.
  * @returns {(url: string) => Promise<{url: string, finalUrl: string|null, statusCode: number|null, contentType: string|null, body: string, bytesRead: number, truncated: boolean, failure: string|null}>} The fetcher.
  */
 export function createGuardedFetch(options = {}) {
@@ -210,7 +218,12 @@ export function createGuardedFetch(options = {}) {
     maxBytes: options.maxBytes ?? DEFAULT_MAX_BYTES,
     timeoutMs: options.timeoutMs ?? DEFAULT_TIMEOUT_MS,
   };
-  const read = options.read ?? ((url, caps) => readOverHttp(url, caps));
+  if (options.read === undefined) {
+    const fetchImpl = options.fetchImpl === undefined ? fetch : options.fetchImpl;
+    const resolveHostImpl = options.resolveHost === undefined ? resolveHost : options.resolveHost;
+    return viaSeo(limits, fetchImpl, resolveHostImpl);
+  }
+  const read = options.read;
 
   return async function fetchOne(url) {
     const normalized = normalizeUrl(url);
@@ -273,6 +286,65 @@ export function createGuardedFetch(options = {}) {
       body: bytes.toString("utf8"),
       bytesRead: bytes.length,
       truncated,
+      failure: answer.statusCode >= 200 && answer.statusCode <= 299 ? null : `The page answered HTTP ${answer.statusCode}.`,
+    };
+  };
+}
+
+/**
+ * Builds the fetcher over the guarded transport of anointed-seo, keeping this kit's same-host redirect rule and its
+ * typed result: a block, a failed request or a redirect off the host is a page failure, never a clean page.
+ * @param {{maxBytes: number, timeoutMs: number}} limits The byte cap and the timeout.
+ * @param {Function} fetchImpl The transport below the guard.
+ * @param {Function} resolveHostImpl The host resolver.
+ * @returns {(url: string) => Promise<{url: string, finalUrl: string|null, statusCode: number|null, contentType: string|null, body: string, bytesRead: number, truncated: boolean, failure: string|null}>} The fetcher.
+ */
+function viaSeo(limits, fetchImpl, resolveHostImpl) {
+  const fetcher = seoTransport(limits, fetchImpl, resolveHostImpl);
+
+  return async function fetchOne(url) {
+    const normalized = normalizeUrl(url);
+    let start;
+    try {
+      start = new URL(normalized);
+    } catch (error) {
+      logError("crawl.createGuardedFetch", `The URL '${url}' is not an absolute URL, so the read cannot start.`, error);
+      throw new TypeError(`The URL '${url}' is not an absolute URL.`);
+    }
+    if (isBlockedAddress(start.hostname)) {
+      return failed(normalized, `The host ${start.hostname} is a loopback or private address, so the crawler will not read it.`);
+    }
+
+    let answer;
+    try {
+      answer = await fetcher.getFollowing(normalized);
+    } catch (error) {
+      logWarning("crawl.createGuardedFetch", `The request for ${normalized} failed, so the page is a typed failure.`, error);
+      return failed(normalized, `The request failed: ${error.message}`);
+    }
+    if (answer.blocked !== null && answer.blocked !== undefined) {
+      return failed(normalized, `The host ${start.hostname} is not a public http or https address, so the crawler will not read it.`);
+    }
+    if (answer.error !== null && answer.error !== undefined) {
+      return failed(normalized, answer.error);
+    }
+
+    const finalUrl = normalizeUrl(answer.finalUrl);
+    const finalHost = new URL(finalUrl).hostname;
+    if (finalHost.toLowerCase() !== start.hostname.toLowerCase()) {
+      return failed(normalized, `The redirect leaves ${start.hostname} for ${finalHost}, so the crawler stopped after one hop.`);
+    }
+
+    const body = answer.body === null ? "" : answer.body;
+    const bytesRead = Buffer.byteLength(body, "utf8");
+    return {
+      url: finalUrl,
+      finalUrl,
+      statusCode: answer.statusCode,
+      contentType: answer.contentType,
+      body,
+      bytesRead,
+      truncated: bytesRead >= limits.maxBytes,
       failure: answer.statusCode >= 200 && answer.statusCode <= 299 ? null : `The page answered HTTP ${answer.statusCode}.`,
     };
   };
@@ -375,8 +447,8 @@ export async function crawlSite(startUrl, options = {}) {
   const startUri = new URL(start);
   const origin = startUri.origin;
 
-  const queue = [start];
-  const queued = new Set(queue);
+  const queue = [];
+  const queued = new Set();
 
   const enqueue = (url) => {
     if (!queued.has(url)) {
@@ -390,31 +462,36 @@ export async function crawlSite(startUrl, options = {}) {
     throw new TypeError("The pages to audit are a list of URLs, and each one is a non-empty string.");
   }
 
-  for (const named of pageUrls) {
-    const resolved = resolveLink(start, named) ?? (/^https?:\/\//i.test(named) ? normalizeUrl(named) : null);
+  const named = [];
+  for (const candidate of pageUrls) {
+    const resolved = resolveLink(start, candidate);
     if (resolved !== null) {
-      enqueue(resolved);
+      named.push(resolved);
+      continue;
+    }
+    if (/^https?:\/\//i.test(candidate)) {
+      named.push(normalizeUrl(candidate));
     }
   }
 
+  let sitemapUrls = [];
   if (options.useSitemap === true || options.useSitemap === undefined) {
     const sitemap = await fetchOne(`${origin}/sitemap.xml`);
-    if (sitemap.failure === null) {
-      const matches = sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/gi);
-      for (const match of matches) {
-        const loc = match[1].trim();
-        try {
-          const uri = new URL(loc);
-          if (uri.hostname.toLowerCase() !== startUri.hostname.toLowerCase() || isBlockedAddress(uri.hostname)) {
-            continue;
-          }
-          enqueue(normalizeUrl(loc));
-        } catch (error) {
-          logWarning("crawl.crawlSite", `The sitemap entry '${loc}' of ${start} is not a usable URL, so the crawl left it out.`, error);
-          continue;
-        }
+    if (sitemap.failure === null && sitemap.body.length > 0) {
+      try {
+        sitemapUrls = readSitemapUrls(sitemap.body);
+      } catch (error) {
+        logWarning("crawl.crawlSite", `The sitemap of ${start} is not a sitemap this crawler can read, so it left it out.`, error);
+        sitemapUrls = [];
       }
     }
+  }
+
+  // The planner of anointed-seo (#850) keeps same-origin pages only, one of each, in the order they were read, and cuts
+  // the plan at the page cap.
+  const plan = planCrawl(start, [start, ...named, ...sitemapUrls], maxPages);
+  for (const planned of plan.urls) {
+    enqueue(planned);
   }
 
   let isAllowed = () => true;
@@ -427,7 +504,7 @@ export async function crawlSite(startUrl, options = {}) {
 
   const pages = [];
   const visited = new Set();
-  let pagesSkippedByCap = 0;
+  let pagesSkippedByCap = plan.skippedByCap;
   let pagesSkippedByRobots = 0;
 
   while (queue.length > 0) {
@@ -443,7 +520,7 @@ export async function crawlSite(startUrl, options = {}) {
       continue;
     }
     if (pages.length >= maxPages) {
-      pagesSkippedByCap = queue.length + 1;
+      pagesSkippedByCap += queue.length + 1;
       break;
     }
 

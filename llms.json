@@ -1788,7 +1788,9 @@
       "description": "WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies and the npm mirror of AnointedAutomation.A11yAudit: the same thirty-five native page rules and one site rule, the rule and finding model, the dependency-free HTML parser, the guarded crawler, the axe-core JSON import, the text, Markdown, HTML and JSON reports, the plain-language report with our own words per rule and a reading-level check, the SARIF export, a baseline and a CI gate. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums, both stacks read the same fixtures, and the report snapshots come from the .NET suite.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-a11y-audit/README.md",
-      "dependencies": [],
+      "dependencies": [
+        "@anointedautomation/anointed-seo"
+      ],
       "keyExports": [
         "A11yRule",
         "A11yFinding",

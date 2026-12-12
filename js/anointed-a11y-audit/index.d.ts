@@ -361,6 +361,10 @@ export function normalizeUrl(url: string): string;
 export function resolveLink(baseUrl: string, href: string): string | null;
 export function createGuardedFetch(options?: {
   read?: ReadFunction;
+  /** The transport below the guarded fetch of anointed-seo; a test injects one, and a run uses fetch. */
+  fetchImpl?: (url: string, init?: object) => Promise<Response>;
+  /** The host resolver of the guarded fetch; a test injects one, and a run uses the system resolver. */
+  resolveHost?: (host: string) => Promise<string[]>;
   maxBytes?: number;
   timeoutMs?: number;
 }): (url: string) => Promise<FetchResult>;

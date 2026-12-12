@@ -825,7 +825,8 @@ anointed_automation.sample_option = first;second
 ### @anointedautomation/anointed-a11y-audit 1.1.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit
-- Runtime: Node 20+. Zero dependencies.
+- Runtime: Node 20+. One runtime dependency: `@anointedautomation/anointed-seo` (the guarded fetcher and the crawl
+  planner that the crawler reads through).
 - Not on npm yet: clone the repository and import `src/index.js` from `js/anointed-a11y-audit`.
 
 WCAG 2.2 AA audit kit and the npm mirror of `AnointedAutomation.A11yAudit`: the same native rules, the rule and

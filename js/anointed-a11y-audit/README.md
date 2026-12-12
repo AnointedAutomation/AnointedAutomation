@@ -2,9 +2,9 @@
 
 Jesus is King ✝️
 
-A WCAG 2.2 AA site audit for Node 20+ with no runtime dependency: it crawls a site with guarded fetching, applies native
-accessibility rules to each page's HTML, imports axe-core JSON for the checks that need a browser, gates CI on the result
-and writes a plain-language report. It is the npm mirror of `AnointedAutomation.A11yAudit`: the same rule ids, criteria,
+A WCAG 2.2 AA site audit for Node 20+ with one runtime dependency, `@anointedautomation/anointed-seo`: it crawls a site
+through that package's guarded fetcher and crawl planner, applies native accessibility rules to each page's HTML, imports
+axe-core JSON for the checks that need a browser, gates CI on the result and writes a plain-language report. It is the npm mirror of `AnointedAutomation.A11yAudit`: the same rule ids, criteria,
 impacts and JSON. Eleven rules of the .NET kit (`area-alt`, `object-alt`, `empty-link`, `html-lang-valid`, the five
 static `aria-*` rules, `autocomplete-valid` and `label-content-name-mismatch`) ship here in #857;
 `fixtures/a11y-audit/native-only-rules.json` lists them until then, and the tests skip them.

@@ -122,6 +122,58 @@ test("the crawl obeys robots.txt", async () => {
   assert.equal(outcome.pagesSkippedByRobots, 1);
 });
 
+// Proves the default transport reads through the guarded fetcher of anointed-seo: a page comes back as a typed result with
+// its status, type and body, and no request leaves the machine.
+test("the guarded fetch of anointed-seo reads one page", async () => {
+  const fetchOne = createGuardedFetch({
+    fetchImpl: async () => new Response("<html lang=\"en\"></html>", { status: 200, headers: { "content-type": "text/html" } }),
+    resolveHost: async () => ["93.184.216.34"],
+  });
+
+  const answer = await fetchOne("https://example.com/");
+
+  assert.equal(answer.statusCode, 200);
+  assert.equal(answer.finalUrl, "https://example.com/");
+  assert.equal(answer.contentType, "text/html");
+  assert.equal(answer.body, "<html lang=\"en\"></html>");
+  assert.equal(answer.failure, null);
+});
+
+// Proves this kit keeps its same-host rule over the guarded fetcher: a redirect to another host is a typed failure, not a
+// silent read of the other host.
+test("the guarded fetch refuses a redirect off the host", async () => {
+  const fetchOne = createGuardedFetch({
+    fetchImpl: async (url) => (url.startsWith("https://other.example/")
+      ? new Response("<html></html>", { status: 200, headers: { "content-type": "text/html" } })
+      : new Response(null, { status: 301, headers: { location: "https://other.example/" } })),
+    resolveHost: async () => ["93.184.216.34"],
+  });
+
+  const answer = await fetchOne("https://example.com/old");
+
+  assert.equal(answer.statusCode, null);
+  assert.match(answer.failure, /leaves example\.com for other\.example/);
+});
+
+// Proves the sitemap goes through the crawl planner of anointed-seo: same-origin pages only, once each, in sitemap order.
+test("the crawl plans the sitemap through anointed-seo", async () => {
+  const site = fakeSite({
+    "/sitemap.xml": {
+      contentType: "application/xml",
+      body: "<urlset><url><loc>https://example.com/</loc></url><url><loc>https://example.com/b</loc></url>"
+        + "<url><loc>https://example.com/b</loc></url><url><loc>https://other.example/c</loc></url></urlset>",
+    },
+    "/": { body: page("a") },
+    "/b": { body: page("b") },
+  });
+
+  const outcome = await crawlSite("https://example.com/", { fetcher: site.fetcher, delayMs: 0 });
+
+  assert.deepEqual(site.requested, ["/sitemap.xml", "/robots.txt", "/", "/b"]);
+  assert.equal(outcome.pages.length, 2);
+  assert.equal(outcome.pagesSkippedByCap, 0);
+});
+
 // Proves the crawl waits delayMs before every page after the first and not before it, so a crawl is polite by default.
 test("crawlSite waits delayMs between pages, not before the first", async () => {
   const site = fakeSite({
