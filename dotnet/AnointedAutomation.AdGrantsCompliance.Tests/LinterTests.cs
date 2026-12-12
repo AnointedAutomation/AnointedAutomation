@@ -24,7 +24,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 "structure.ad-groups-per-campaign",
                 "structure.ads-per-ad-group",
                 "sitelinks",
-                "conversion-tracking",
+                "conversion.none",
+                "conversion.zero-month",
+                "conversion.non-qualifying",
             };
 
             Assert.Equal(expected.Length, linter.Rules.Count);
@@ -63,15 +65,15 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Empty(report.Findings);
         }
 
-        /// <summary>The committed fixture account fails with four errors and two warnings.</summary>
+        /// <summary>The committed fixture account fails with five errors and one warning.</summary>
         [Fact]
         public void Linter_FixtureAccount_FailsWithTheExpectedCounts()
         {
             ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(Fixtures.Snapshot());
 
             Assert.False(report.Passed);
-            Assert.Equal(4, report.errorCount);
-            Assert.Equal(2, report.warningCount);
+            Assert.Equal(5, report.errorCount);
+            Assert.Equal(1, report.warningCount);
             Assert.Equal(0, report.infoCount);
         }
 
@@ -120,7 +122,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             {
                 JsonElement root = document.RootElement;
                 Assert.False(root.GetProperty("passed").GetBoolean());
-                Assert.Equal(4, root.GetProperty("counts").GetProperty("error").GetInt32());
+                Assert.Equal(5, root.GetProperty("counts").GetProperty("error").GetInt32());
                 JsonElement firstFinding = root.GetProperty("findings")[0];
                 Assert.Equal("account-ctr", firstFinding.GetProperty("ruleId").GetString());
                 Assert.Equal(

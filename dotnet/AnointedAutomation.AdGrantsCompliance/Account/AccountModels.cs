@@ -565,8 +565,71 @@ namespace AnointedAutomation.AdGrantsCompliance
     }
 
     /// <summary>
+    /// One conversion action: the name and type the export shows, the category it is filed in and whether the account
+    /// counts it in Conversions. A page view, a visit or the time on site does not qualify for the program, so how an
+    /// action is named and filed decides whether it passes.
+    /// </summary>
+    public sealed class ConversionAction
+    {
+        /// <summary>Creates a conversion action.</summary>
+        /// <param name="Name">The action name as the export shows it. Not null or blank.</param>
+        /// <param name="Type">The action type as the export names it, or null when the export does not say.</param>
+        /// <param name="Category">The category the export names, for example Other or Purchase. Not null or blank.</param>
+        /// <param name="status">The served state. The constructor defaults to Enabled because an export that lists an action reports it as enabled.</param>
+        /// <param name="includeInConversions">True when the account counts the action in Conversions. A new action is counted, so that is the default.</param>
+        /// <exception cref="ArgumentException">The name or the category is null or blank.</exception>
+        public ConversionAction(
+            string Name,
+            string? Type,
+            string Category,
+            EntityStatus status = EntityStatus.Enabled,
+            bool includeInConversions = true)
+        {
+            if (string.IsNullOrWhiteSpace(Name))
+            {
+                throw new ArgumentException("A conversion action needs a name.", nameof(Name));
+            }
+            if (string.IsNullOrWhiteSpace(Category))
+            {
+                throw new ArgumentException("A conversion action needs a category.", nameof(Category));
+            }
+
+            this.Name = Name;
+            this.Type = string.IsNullOrWhiteSpace(Type) ? null : Type.Trim();
+            this.Category = Category.Trim();
+            this.status = status;
+            this.includeInConversions = includeInConversions;
+        }
+
+        /// <summary>The action name as the export shows it.</summary>
+        public string Name { get; }
+
+        /// <summary>The action type as the export names it, or null when the export does not say.</summary>
+        public string? Type { get; }
+
+        /// <summary>The category the export names, for example Other or Purchase.</summary>
+        public string Category { get; }
+
+        /// <summary>The served state. The constructor defaults to <see cref="EntityStatus.Enabled"/>.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>True when the account counts the action in Conversions.</summary>
+        public bool includeInConversions { get; }
+
+        /// <summary>True when the export reports the action as enabled.</summary>
+        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
+
+        /// <summary>True when the action is filed in the <c>Other</c> category, compared without case or spaces.</summary>
+        public bool IsInOtherCategory
+        {
+            get { return string.Equals(this.Category.Trim(), "Other", StringComparison.OrdinalIgnoreCase); }
+        }
+    }
+
+    /// <summary>
     /// The exported account at one point in time: its campaigns with ad groups, ads and keywords, the monthly account
-    /// performance, the sitelink asset count and the conversion tracking setup. The rules read only this.
+    /// performance, the sitelink asset count, the conversion tracking setup and the conversion actions. The rules read
+    /// only this.
     /// </summary>
     public sealed class AccountSnapshot
     {
@@ -587,6 +650,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 Months,
                 sitelinkAssets,
                 Conversion,
+                null,
                 new List<ReportType>().AsReadOnly())
         {
         }
@@ -604,6 +668,50 @@ namespace AnointedAutomation.AdGrantsCompliance
             IReadOnlyList<MonthlyPerformance> Months,
             int sitelinkAssets,
             ConversionTracking Conversion,
+            IReadOnlyList<ReportType> loadedReports)
+            : this(Campaigns, Months, sitelinkAssets, Conversion, null, loadedReports)
+        {
+        }
+
+        /// <summary>Creates a snapshot with the conversion actions the export lists.</summary>
+        /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
+        /// <param name="Months">The monthly performance, oldest first. Not null.</param>
+        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Conversion">The conversion tracking setup. Not null.</param>
+        /// <param name="ConversionActions">The conversion actions, or null when the snapshot has no conversion action report.</param>
+        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
+        public AccountSnapshot(
+            IReadOnlyList<CampaignData> Campaigns,
+            IReadOnlyList<MonthlyPerformance> Months,
+            int sitelinkAssets,
+            ConversionTracking Conversion,
+            IReadOnlyList<ConversionAction>? ConversionActions)
+            : this(
+                Campaigns,
+                Months,
+                sitelinkAssets,
+                Conversion,
+                ConversionActions,
+                new List<ReportType>().AsReadOnly())
+        {
+        }
+
+        /// <summary>Creates a snapshot with the conversion actions and the list of reports it was read from.</summary>
+        /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
+        /// <param name="Months">The monthly performance, oldest first. Not null.</param>
+        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Conversion">The conversion tracking setup. Not null.</param>
+        /// <param name="ConversionActions">The conversion actions, or null when the snapshot has no conversion action report.</param>
+        /// <param name="loadedReports">The reports the snapshot was read from, in enum order. Not null.</param>
+        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
+        public AccountSnapshot(
+            IReadOnlyList<CampaignData> Campaigns,
+            IReadOnlyList<MonthlyPerformance> Months,
+            int sitelinkAssets,
+            ConversionTracking Conversion,
+            IReadOnlyList<ConversionAction>? ConversionActions,
             IReadOnlyList<ReportType> loadedReports)
         {
             if (Campaigns == null)
@@ -635,6 +743,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.Months = Months;
             this.sitelinkAssets = sitelinkAssets;
             this.Conversion = Conversion;
+            this.ConversionActions = ConversionActions;
             this.loadedReports = loadedReports;
         }
 
@@ -649,6 +758,12 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The conversion tracking setup.</summary>
         public ConversionTracking Conversion { get; }
+
+        /// <summary>
+        /// The conversion actions the export lists, or null when the snapshot was built without the conversion action
+        /// report. An empty list means the export listed none.
+        /// </summary>
+        public IReadOnlyList<ConversionAction>? ConversionActions { get; }
 
         /// <summary>The reports the snapshot was read from, in enum order.</summary>
         public IReadOnlyList<ReportType> loadedReports { get; }

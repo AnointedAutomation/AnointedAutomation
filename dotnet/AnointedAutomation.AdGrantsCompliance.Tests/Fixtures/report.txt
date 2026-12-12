@@ -2,8 +2,8 @@ Google Ad Grants compliance report
 ==================================
 
 Result: FAIL
-Errors: 4
-Warnings: 2
+Errors: 5
+Warnings: 1
 Info: 0
 
 Findings
@@ -18,8 +18,8 @@ Findings
     Source: Single keyword policy - https://support.google.com/nonprofits/answer/7587473 (verified 2026-12-09)
 [Error] sitelinks: The account has 1 sitelink asset(s). Add at least 2 unique sitelinks so each ad shows more places to go.
     Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
-[Warning] conversion-tracking: The account recorded no conversion in 2026-11. Ad Grants needs at least one conversion a month. (2026-11)
-    Source: Ad Grants policy compliance guide - https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+[Error] conversion.zero-month: November 2026 recorded 0 conversions; the policy requires at least 1 per month. Check that the conversion tag fires and that the action is counted in Conversions. (2026-11)
+    Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
 
 Policy sources
 --------------

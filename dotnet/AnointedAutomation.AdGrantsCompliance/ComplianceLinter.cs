@@ -8,8 +8,9 @@ namespace AnointedAutomation.AdGrantsCompliance
 {
     /// <summary>
     /// Runs every Google Ad Grants policy rule over one exported account and returns the findings. The rule order is
-    /// fixed (CTR, Quality Score, single-word keywords, geo-targeting, ad groups, ads, sitelinks, conversions), so two
-    /// runs of the same snapshot give the same findings in the same order.
+    /// fixed (CTR, Quality Score, single-word keywords, geo-targeting, ad groups, ads, sitelinks, conversion tracking, an
+    /// empty month, non-qualifying conversions), so two runs of the same snapshot give the same findings in the same
+    /// order.
     /// </summary>
     public sealed class ComplianceLinter
     {
@@ -33,6 +34,22 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("The approved medical term list is not null.", nameof(options));
             }
+            if (options.NonQualifyingConversionTerms == null)
+            {
+                throw new ArgumentException("The non-qualifying conversion term list is not null.", nameof(options));
+            }
+            if (options.clock == null)
+            {
+                throw new ArgumentException("The clock is not null.", nameof(options));
+            }
+            if (options.conversionClickRatioWarning < 0m || options.conversionClickRatioWarning > 1m)
+            {
+                throw new ArgumentException("The conversion to click ratio warning is 0 to 1.", nameof(options));
+            }
+            if (options.accountCreated.HasValue && options.accountCreated.Value == default)
+            {
+                throw new ArgumentException("The account creation date is a real date.", nameof(options));
+            }
 
             _rules = new AdGrantsRule[]
             {
@@ -43,7 +60,11 @@ namespace AnointedAutomation.AdGrantsCompliance
                 new AdGroupsPerCampaignRule(),
                 new AdsPerAdGroupRule(options.requireTwoAdsPerAdGroup, options.treatRsaAsSatisfying),
                 new SitelinkRule(options.minimumSitelinks),
-                new ConversionTrackingRule(),
+                new ConversionNoneRule(options.accountCreated),
+                new ConversionZeroMonthRule(options.clock, options.accountCreated),
+                new ConversionNonQualifyingRule(
+                    options.NonQualifyingConversionTerms,
+                    options.conversionClickRatioWarning),
             };
         }
 

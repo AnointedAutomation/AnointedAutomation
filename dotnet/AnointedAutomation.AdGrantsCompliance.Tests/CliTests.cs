@@ -40,7 +40,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             using (JsonDocument document = JsonDocument.Parse(output.ToString()))
             {
                 Assert.False(document.RootElement.GetProperty("passed").GetBoolean());
-                Assert.Equal(4, document.RootElement.GetProperty("counts").GetProperty("error").GetInt32());
+                Assert.Equal(5, document.RootElement.GetProperty("counts").GetProperty("error").GetInt32());
             }
         }
 
