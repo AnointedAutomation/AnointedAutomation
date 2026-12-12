@@ -710,14 +710,42 @@
         "anointed": []
       },
       "keyNamespaces": [
-        "AnointedAutomation.Algorithms.QrCode"
+        "AnointedAutomation.Algorithms.QrCode",
+        "AnointedAutomation.Algorithms",
+        "AnointedAutomation.Algorithms.Circular"
       ],
       "keyTypes": [
         "QrEncoder",
         "QrMatrix",
-        "QrErrorCorrectionLevel"
+        "QrErrorCorrectionLevel",
+        "CircularArithmetic",
+        "AlgorithmCatalog",
+        "AlgorithmInfo",
+        "AlgorithmAttribute"
       ],
-      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render."
+      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name."
+    },
+    {
+      "id": "AnointedAutomation.Algorithms.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "anointed-algo: a command-line calculator that runs any AnointedAutomation.Algorithms algorithm and prints JSON.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms.Cli/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Algorithms"
+        ]
+      },
+      "keyNamespaces": [],
+      "keyTypes": [
+        "anointed-algo",
+        "list",
+        "describe"
+      ],
+      "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
       "id": "AnointedAutomation.Search",

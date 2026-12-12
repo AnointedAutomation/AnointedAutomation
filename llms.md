@@ -22,9 +22,9 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies, starting with a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection.
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.Algorithms.QrCode`
-- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`
-- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render.
+- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`
+- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`
+- Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms/README.md)
 
 ```bash
@@ -37,6 +37,22 @@ using AnointedAutomation.Algorithms.QrCode;
 QrMatrix matrix = QrEncoder.Encode("https://anointedautomation.net", QrErrorCorrectionLevel.M);
 bool topLeftDark = matrix.IsDark(0, 0); // finder pattern corner
 int size = matrix.Size;
+```
+
+
+### AnointedAutomation.Algorithms.Cli 1.0.0
+
+Run any algorithm of the AnointedAutomation.Algorithms catalog from a shell and print an exact, machine-readable result.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Algorithms
+- Namespaces: none public (a dotnet tool)
+- Key types: `anointed-algo`, `list`, `describe`
+- Notes: anointed-algo list prints name<TAB>pattern per algorithm; anointed-algo describe <name> prints the JSON card; anointed-algo <name> <args...> prints {"algorithm","inputs","result"} on one line, e.g. anointed-algo wrap-add 11 3 12 prints result 2. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms.Cli/README.md)
+
+```bash
+dotnet tool install -g AnointedAutomation.Algorithms.Cli
+anointed-algo wrap-add 11 3 12
 ```
 
 
