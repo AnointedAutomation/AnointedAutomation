@@ -1,0 +1,74 @@
+{
+  "kind": "statement",
+  "clock": "2029-01-15",
+  "numbering": {
+    "prefix": "R-",
+    "start": 1
+  },
+  "year": 2028,
+  "donorFilingDeadline": null,
+  "householdOptions": {
+    "groupByAddress": false,
+    "mergeBySharedEmail": false,
+    "stripPlusTag": false,
+    "doNotMerge": []
+  },
+  "organization": {
+    "legalName": "Example Charity",
+    "ein": "12-3456789",
+    "address": {
+      "line1": "1 Example Way",
+      "line2": null,
+      "city": "Exampleville",
+      "region": "EX",
+      "postalCode": "00000",
+      "countryCode": "US"
+    },
+    "isReligiousOrg": false,
+    "signerName": null,
+    "signerTitle": null
+  },
+  "donors": [
+    {
+      "id": "donor-1",
+      "displayName": "Example Donor",
+      "familyName": "Donor",
+      "address": {
+        "line1": "1 Example Way",
+        "line2": null,
+        "city": "Exampleville",
+        "region": "EX",
+        "postalCode": "00000",
+        "countryCode": "US"
+      },
+      "emails": [],
+      "householdId": null
+    }
+  ],
+  "gifts": [
+    {
+      "id": "g0001",
+      "donorId": "donor-1",
+      "date": "2028-02-29",
+      "kind": "cash",
+      "amountMinor": 50000,
+      "currency": "USD",
+      "description": null,
+      "nonCashCategory": "none",
+      "fundOrNote": null,
+      "benefits": []
+    },
+    {
+      "id": "g0002",
+      "donorId": "donor-1",
+      "date": "2028-03-01",
+      "kind": "nonCash",
+      "amountMinor": null,
+      "currency": "USD",
+      "description": "A used upright piano",
+      "nonCashCategory": "property",
+      "fundOrNote": null,
+      "benefits": []
+    }
+  ]
+}

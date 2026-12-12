@@ -1,0 +1,10 @@
+Donation receipt R-000001
+Organization: Example Charity
+EIN: 12-3456789
+Issued on: 2027-01-15
+Donor: Example Donor
+Gift: g0001
+Gift date: 2026-12-01
+Amount: $75.01
+Acknowledgment: recommended
+Goods or services: In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.
