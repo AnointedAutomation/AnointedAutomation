@@ -131,7 +131,12 @@ namespace AnointedAutomation.Compliance
                 throw new InvalidOperationException("The run finishes before it starts.");
             }
 
-            Scope?.Validate();
+            // A null scope is allowed only for a run built by hand or read from a report written before the scope
+            // existed; every auditor sets one through CollectorRunner.
+            if (Scope != null)
+            {
+                Scope.Validate();
+            }
 
             if (Controls == null)
             {

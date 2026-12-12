@@ -146,14 +146,14 @@ namespace AnointedAutomation.Compliance.Tests
             CollectorContext context = new CollectorContext(root, new ScanOptions(Array.Empty<string>(), 100, 600));
             SharedEvidenceScan scan = SharedEvidenceScan.Load(context);
 
-            Assert.Null(context.TextCache);
+            Assert.Equal(0, context.TextCache.Reads);
             Assert.Equal(20, scan.Files.Count);
             for (int i = 0; i < 20; i++)
             {
                 Assert.NotNull(scan.FirstFileContaining("token" + i));
             }
 
-            ScannedTextCache cache = Assert.IsType<ScannedTextCache>(context.TextCache);
+            ScannedTextCache cache = context.TextCache;
             Assert.InRange(cache.HeldBytes, 1, 600);
         }
 
@@ -171,6 +171,28 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Single(scan.Files);
             Assert.Equal(new[] { "src/huge.json" }, context.SnapshotScope().OversizedFiles);
+        }
+
+        /// <summary>
+        /// An admitted file whose read fails is listed as unreadable, never scanned as silently empty text.
+        /// </summary>
+        [Fact]
+        public void Scan_FileUnreadableAfterAdmission_IsListed()
+        {
+            Write("src/App.cs", "token");
+            Write("src/Gone.cs", "token");
+            CollectorContext context = new CollectorContext(root);
+            SharedEvidenceScan scan = SharedEvidenceScan.Load(context);
+            File.Delete(Path.Combine(root, "src", "Gone.cs"));
+
+            foreach (ScannedFile file in scan.Files)
+            {
+                _ = file.Text;
+            }
+
+            ScanScope scope = context.SnapshotScope();
+            Assert.Equal(new[] { "src/Gone.cs" }, scope.UnreadableFiles);
+            scope.Validate();
         }
 
         /// <summary>
@@ -210,6 +232,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.True(properties.Value<bool>("scanScopeRecorded"));
             Assert.Contains("legacy/", properties["excludedPaths"]!.ToObject<string[]>()!);
             Assert.Equal(50, properties.Value<int>("maxScannedFiles"));
+            Assert.NotNull(properties["unreadableFiles"]);
             Assert.Contains("excluded path(s)", output.ToString(), StringComparison.Ordinal);
         }
 
@@ -257,6 +280,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Throws<InvalidOperationException>(() => new ScanScope { maxScannedFiles = 0 }.Validate());
             Assert.Throws<InvalidOperationException>(() => new ScanScope { maxScannedFiles = 1, ExcludedPaths = null! }.Validate());
             Assert.Throws<InvalidOperationException>(() => new ScanScope { maxScannedFiles = 1, OversizedFiles = { " " } }.Validate());
+            Assert.Throws<InvalidOperationException>(() => new ScanScope { maxScannedFiles = 1, UnreadableFiles = null! }.Validate());
             new ScanScope { maxScannedFiles = 1 }.Validate();
         }
 

@@ -25,7 +25,12 @@ namespace AnointedAutomation.Compliance
         public ScannedFile(string path, string text)
         {
             Path = path;
-            fixedText = text ?? throw new ArgumentNullException(nameof(text));
+            if (text == null)
+            {
+                throw new ArgumentNullException(nameof(text));
+            }
+
+            fixedText = text;
         }
 
         /// <summary>
@@ -37,7 +42,12 @@ namespace AnointedAutomation.Compliance
         public ScannedFile(string path, CollectorContext context)
         {
             Path = path;
-            this.context = context ?? throw new ArgumentNullException(nameof(context));
+            if (context == null)
+            {
+                throw new ArgumentNullException(nameof(context));
+            }
+
+            this.context = context;
         }
 
         /// <summary>
@@ -56,10 +66,26 @@ namespace AnointedAutomation.Compliance
         public string Path { get; }
 
         /// <summary>
-        /// The text of the file, read on demand when it was not given; an empty string when a read fails (the reader
-        /// logs why).
+        /// The text of the file, read on demand when it was not given; an empty string when a read fails, in which case
+        /// the reader logs why and the path is listed in <see cref="ScanScope.UnreadableFiles"/>.
         /// </summary>
-        public string Text => fixedText ?? context!.ReadScannedText(Path);
+        public string Text
+        {
+            get
+            {
+                if (fixedText != null)
+                {
+                    return fixedText;
+                }
+
+                if (context == null)
+                {
+                    throw new InvalidOperationException("The scanned file '" + Path + "' has neither text nor a checkout to read it from.");
+                }
+
+                return context.ReadScannedText(Path);
+            }
+        }
 
         /// <summary>
         /// Tells whether the text contains a token, ignoring case.

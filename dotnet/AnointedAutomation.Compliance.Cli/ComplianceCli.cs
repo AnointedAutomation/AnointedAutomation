@@ -267,7 +267,8 @@ namespace AnointedAutomation.Compliance.Cli
             {
                 output.WriteLine(
                     "Scope: " + run.Scope.ExcludedPaths.Count + " excluded path(s), " + run.Scope.OversizedFiles.Count
-                        + " oversized file(s) not read, file limit " + run.Scope.maxScannedFiles
+                        + " oversized file(s) not read, " + run.Scope.UnreadableFiles.Count
+                        + " unreadable file(s), file limit " + run.Scope.maxScannedFiles
                         + ". The JSON and SARIF reports list every one.");
             }
             output.WriteLine(

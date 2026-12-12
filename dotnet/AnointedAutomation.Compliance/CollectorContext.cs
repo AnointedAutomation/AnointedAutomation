@@ -29,9 +29,14 @@ namespace AnointedAutomation.Compliance
         private readonly object scopeGate = new object();
 
         /// <summary>
-        /// The bounded cache scanned file text is read through, created on first use.
+        /// The admitted files whose text could not be read.
         /// </summary>
-        private ScannedTextCache? textCache;
+        private readonly SortedSet<string> unreadableFiles = new SortedSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The bounded cache scanned file text is read through.
+        /// </summary>
+        private readonly ScannedTextCache textCache;
 
         /// <summary>
         /// Creates a context over one checkout with the default <see cref="ScanOptions"/>.
@@ -68,8 +73,14 @@ namespace AnointedAutomation.Compliance
                 throw new ArgumentException("A collector context needs a repository root.", nameof(rootPath));
             }
 
-            Options = options ?? throw new ArgumentNullException(nameof(options));
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+
+            Options = options;
             RootPath = Normalize(rootPath);
+            textCache = new ScannedTextCache(ReadForCache, options.TextCacheBytes);
         }
 
         /// <summary>
@@ -104,6 +115,7 @@ namespace AnointedAutomation.Compliance
                     ExcludePatterns = new List<string>(Options.ExcludePatterns),
                     ExcludedPaths = new List<string>(excludedPaths),
                     OversizedFiles = new List<string>(oversizedFiles),
+                    UnreadableFiles = new List<string>(unreadableFiles),
                     maxScannedFiles = Options.MaxScannedFiles
                 };
             }
@@ -251,22 +263,35 @@ namespace AnointedAutomation.Compliance
         /// <returns>The text, or an empty string when the file could not be read (the reader logs why).</returns>
         internal string ReadScannedText(string relativePath)
         {
-            ScannedTextCache cache;
-            lock (scopeGate)
-            {
-                textCache ??= new ScannedTextCache(
-                    path => TryReadTextFile(path, out string text) ? text : string.Empty,
-                    Options.TextCacheBytes);
-                cache = textCache;
-            }
-
-            return cache.Get(relativePath);
+            return textCache.Get(relativePath);
         }
 
         /// <summary>
-        /// The bounded text cache, or null before the first read. For tests.
+        /// The bounded text cache. For tests.
         /// </summary>
-        internal ScannedTextCache? TextCache => textCache;
+        internal ScannedTextCache TextCache => textCache;
+
+        /// <summary>
+        /// Reads one file for the text cache, listing it as unreadable when the read fails, so a check that saw empty
+        /// text is never a silent partial audit.
+        /// </summary>
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <returns>The text, or an empty string when the read failed (TryReadTextFile logs why).</returns>
+        private string ReadForCache(string relativePath)
+        {
+            string text;
+            if (TryReadTextFile(relativePath, out text))
+            {
+                return text;
+            }
+
+            lock (scopeGate)
+            {
+                unreadableFiles.Add(relativePath);
+            }
+
+            return string.Empty;
+        }
 
         /// <summary>
         /// Records a path skipped by an exclude glob.

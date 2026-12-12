@@ -51,7 +51,12 @@ namespace AnointedAutomation.Compliance
                 throw new ArgumentOutOfRangeException(nameof(budgetBytes), "The text cache budget must be positive.");
             }
 
-            this.reader = reader ?? throw new ArgumentNullException(nameof(reader));
+            if (reader == null)
+            {
+                throw new ArgumentNullException(nameof(reader));
+            }
+
+            this.reader = reader;
             this.budgetBytes = budgetBytes;
         }
 

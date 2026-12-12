@@ -49,7 +49,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string segment in normalized.Split('/'))
             {
-                if (segment == "..")
+                if (string.Equals(segment, "..", StringComparison.Ordinal))
                 {
                     throw new ArgumentException("The exclude glob '" + pattern + "' reaches outside the checkout.", nameof(pattern));
                 }

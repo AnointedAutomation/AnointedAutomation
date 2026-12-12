@@ -127,6 +127,7 @@ namespace AnointedAutomation.Compliance
                 ["excludePatterns"] = new JArray(scope.ExcludePatterns),
                 ["excludedPaths"] = new JArray(scope.ExcludedPaths),
                 ["oversizedFiles"] = new JArray(scope.OversizedFiles),
+                ["unreadableFiles"] = new JArray(scope.UnreadableFiles),
                 ["maxScannedFiles"] = scope.maxScannedFiles
             };
         }

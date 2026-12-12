@@ -31,6 +31,13 @@ namespace AnointedAutomation.Compliance
         public List<string> OversizedFiles { get; set; } = new List<string>();
 
         /// <summary>
+        /// The repository relative paths of admitted files whose text could not be read, sorted. Their checks saw empty
+        /// text, so a reader must treat controls that rest on them as unproven.
+        /// </summary>
+        [JsonProperty("unreadableFiles")]
+        public List<string> UnreadableFiles { get; set; } = new List<string>();
+
+        /// <summary>
         /// The most files one scan was allowed to read.
         /// </summary>
         [JsonProperty("maxScannedFiles")]
@@ -45,6 +52,7 @@ namespace AnointedAutomation.Compliance
             ValidateList(ExcludePatterns, "excludePatterns");
             ValidateList(ExcludedPaths, "excludedPaths");
             ValidateList(OversizedFiles, "oversizedFiles");
+            ValidateList(UnreadableFiles, "unreadableFiles");
             if (maxScannedFiles < 1)
             {
                 throw new InvalidOperationException("The scan scope has maxScannedFiles " + maxScannedFiles + ", which is not positive.");
