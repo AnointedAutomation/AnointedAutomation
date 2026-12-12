@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using AnointedAutomation.AiUseGuard;
 using AnointedAutomation.AiUseGuard.Detectors;
+using AnointedAutomation.AiUseGuard.Guarding;
 using Xunit;
 
 namespace AnointedAutomation.AiUseGuard.Tests
@@ -211,8 +212,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             PromptBlockedException error = Assert.Throws<PromptBlockedException>(() => redactor.Redact("Her confession was long."));
 
-            Assert.Equal("category.counseling", error.DetectorId);
-            Assert.Equal(RedactionCategory.CounselingNote, error.category);
+            Assert.Equal(RedactionCategory.CounselingNote.ToString(), error.Category);
             Assert.DoesNotContain("Her confession was long", error.Message);
         }
 

@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using AnointedAutomation.AiUseGuard.Guarding;
 using AnointedAutomation.AiUseGuard.Redaction;
 
 namespace AnointedAutomation.AiUseGuard
@@ -51,7 +52,7 @@ namespace AnointedAutomation.AiUseGuard
                     "A blocked result must name the category that blocked the prompt and its detection.");
             }
 
-            throw new PromptBlockedException(result.Detections[0].DetectorId, result.blockedCategory.Value);
+            throw new PromptBlockedException(result.blockedCategory.Value.ToString());
         }
     }
 }

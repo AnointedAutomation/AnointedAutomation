@@ -51,6 +51,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
         public Task<string> Complete(string prompt, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
             LastPrompt = prompt;
             LastToken = ct;
             CallCount++;
