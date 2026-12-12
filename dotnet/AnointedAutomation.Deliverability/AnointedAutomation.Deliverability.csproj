@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="TenDlc\tendlc-rules.json" LogicalName="AnointedAutomation.Deliverability.tendlc-rules.json" />
+    <EmbeddedResource Include="Readiness\requirements.json" LogicalName="AnointedAutomation.Deliverability.requirements.json" />
   </ItemGroup>
 
   <ItemGroup>
