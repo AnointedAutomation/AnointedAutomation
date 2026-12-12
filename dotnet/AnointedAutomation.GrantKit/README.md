@@ -267,8 +267,10 @@ Both files give the same `ReportTemplate`, and the same program data fills both 
 ## Paths and transforms
 
 `ProgramData.FromJson(text)` reads one JSON object. A field `source` is a path: a dotted key walk, with `[n]` for one
-item of a sequence. A malformed path (`a..b`, `a[`, `a[x]`) is an `ArgumentException`, because it is a template
-mistake; a path with no value is a finding.
+item of a sequence, `[*]` for every item, or `[name=value]` for every item whose property `name` reads as `value`.
+A malformed path (`a..b`, `a[`, `a[x]`) is an `ArgumentException`, because it is a template
+mistake; a path with no value is a finding. `DataPath.Parse` reads the same grammar and `PathResolver.Resolve`
+returns every matching value in document order.
 
 Program data:
 
@@ -290,20 +292,23 @@ Program data:
 | `results.served` | the sequence 120, 310 |
 | `results.served[1]` | `310` |
 | `programs[0].name` | `pantry` |
+| `programs[*].name` | `pantry`, `tutoring` |
 
 A sequence with no transform is written as its items joined by a comma and a space. A transform writes invariant text,
-so the same data gives the same bytes on every machine:
+so the same data gives the same bytes on every machine. A transform is written `name` or `name:argument`;
+`TransformRegistry.Parse` refuses an unknown name, a missing argument, an argument where none belongs and a bad
+argument at load, so `round` with no digit count fails before a report is written:
 
 | Transform | What it writes | Example path | Result |
 |---|---|---|---|
 | `sum` | the total of a number sequence | `results.served` | `430` |
 | `count` | how many items a sequence holds | `results.served` | `2` |
-| `average` | the mean, rounded to 2 decimals, half away from zero | `results.served` | `215` |
-| `percent` | a number multiplied by 100, then `%` | `rate` | `25%` |
-| `join` | the scalars of a sequence, comma and space between | `results.served` | `120, 310` |
-| `date-format` | an ISO-8601 date as `yyyy-MM-dd` | `started` | `2026-12-01` |
-| `round` | a number as a whole number, half away from zero | `reviews` | `3` |
-| `currency` | 2 decimals with thousands separators, no symbol | `raised` | `1,234.50` |
+| `average` | the mean of a number sequence, exact | `results.served` | `215` |
+| `percent:<path>` | the source total over the argument path's total, one decimal | `rate` with `percent:total` | `25.0` |
+| `join:<separator>` | the scalars of a sequence, the named separator between | `results.served` with `join:, ` | `120, 310` |
+| `date-format:<.NET format>` | an ISO `yyyy-MM-dd` date with the named format | `started` with `date-format:dd MMMM yyyy` | `01 December 2026` |
+| `round:<0-6>` | a number rounded to that many decimals, half away from zero | `reviews` with `round:0` | `3` |
+| `currency:<ISO 4217>` | 2 decimals with thousands separators, then the code | `raised` with `currency:USD` | `1,234.50 USD` |
 
 `TransformRegistry.IsKnown(name)` tells whether a name is one the kit knows; the loader rejects any other name, so a
 typo fails before a report is written. A value a transform cannot read is a `type-mismatch` finding, never an exception.

@@ -81,7 +81,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     }
                     else if (field.SourcePath != null)
                     {
-                        MapSourceField(field, section.Id, field.SourcePath, data, options, fields, findings);
+                        MapSourceField(field, section.Id, field.SourcePath, data, programData, options, fields, findings);
                     }
                 }
             }
@@ -118,78 +118,93 @@ namespace AnointedAutomation.GrantKit.Mapping
             string sectionId,
             string path,
             ProgramData data,
+            JsonElement programData,
             MappingOptions options,
             List<MappedField> fields,
             List<MappingFinding> findings)
         {
-            TemplateNode? node = data.Find(path);
-            if (node == null || (node.kind == TemplateNodeKind.Scalar && node.Scalar == null))
-            {
-                AddMissingField(field, sectionId, path, fields, findings);
-                return;
-            }
-
             string? text;
             if (field.Transform != null)
             {
-                TransformOutcome outcome = TransformRegistry.Apply(field.Transform, node, out text);
-                if (outcome == TransformOutcome.NoValue)
+                PathResult resolved = PathResolver.Resolve(DataPath.Parse(path), programData);
+                if (!resolved.found)
+                {
+                    AddMissingField(field, sectionId, path, fields, findings);
+                    return;
+                }
+
+                TransformOutcome outcome = TransformRegistry.Apply(
+                    TransformRegistry.Parse(field.Transform),
+                    resolved.Values,
+                    programData);
+                if (outcome.status == TransformStatus.NoValue)
                 {
                     // A required field with nothing to transform is missing, not mistyped.
                     AddMissingField(field, sectionId, path, fields, findings);
                     return;
                 }
-                if (outcome == TransformOutcome.TypeMismatch)
+
+                text = outcome.Text;
+                if (outcome.status == TransformStatus.TypeMismatch)
                 {
-                    text = null;
                     findings.Add(new MappingFinding(
                         FindingCodes.TypeMismatch,
                         FindingSeverity.Error,
                         "Program data at path '" + path + "' cannot run transform '" + field.Transform
-                            + "', which field '" + field.Id + "' asks for.",
-                        field.Id,
-                        path));
-                }
-            }
-            else if (field.type == FieldType.Number)
-            {
-                text = ProgramText(node);
-                if (text == null || !IsNumber(text))
-                {
-                    text = null;
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Error,
-                        "Program data at path '" + path + "' is not a number, which field '" + field.Id + "' needs.",
-                        field.Id,
-                        path));
-                }
-            }
-            else if (field.type == FieldType.Date)
-            {
-                text = ProgramText(node);
-                if (text == null || !IsIsoDate(text))
-                {
-                    text = null;
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Error,
-                        "Program data at path '" + path + "' is not an ISO date, which field '" + field.Id + "' needs.",
+                            + "', which field '" + field.Id + "' asks for: " + outcome.Message,
                         field.Id,
                         path));
                 }
             }
             else
             {
-                text = PlainText(node);
-                if (text == null)
+                TemplateNode? node = data.Find(path);
+                if (node == null || (node.kind == TemplateNodeKind.Scalar && node.Scalar == null))
                 {
-                    findings.Add(new MappingFinding(
-                        FindingCodes.TypeMismatch,
-                        FindingSeverity.Error,
-                        "Program data at path '" + path + "' is an object, not a value a report can write.",
-                        field.Id,
-                        path));
+                    AddMissingField(field, sectionId, path, fields, findings);
+                    return;
+                }
+
+                if (field.type == FieldType.Number)
+                {
+                    text = ProgramText(node);
+                    if (text == null || !IsNumber(text))
+                    {
+                        text = null;
+                        findings.Add(new MappingFinding(
+                            FindingCodes.TypeMismatch,
+                            FindingSeverity.Error,
+                            "Program data at path '" + path + "' is not a number, which field '" + field.Id + "' needs.",
+                            field.Id,
+                            path));
+                    }
+                }
+                else if (field.type == FieldType.Date)
+                {
+                    text = ProgramText(node);
+                    if (text == null || !IsIsoDate(text))
+                    {
+                        text = null;
+                        findings.Add(new MappingFinding(
+                            FindingCodes.TypeMismatch,
+                            FindingSeverity.Error,
+                            "Program data at path '" + path + "' is not an ISO date, which field '" + field.Id + "' needs.",
+                            field.Id,
+                            path));
+                    }
+                }
+                else
+                {
+                    text = PlainText(node);
+                    if (text == null)
+                    {
+                        findings.Add(new MappingFinding(
+                            FindingCodes.TypeMismatch,
+                            FindingSeverity.Error,
+                            "Program data at path '" + path + "' is an object, not a value a report can write.",
+                            field.Id,
+                            path));
+                    }
                 }
             }
 

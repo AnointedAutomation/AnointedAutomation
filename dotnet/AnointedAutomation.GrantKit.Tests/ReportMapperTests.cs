@@ -40,7 +40,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             Assert.Equal("65", Field(report, "total-participants").Text);
             Assert.Equal("2", Field(report, "program-count").Text);
-            Assert.Equal("12,000.50", Field(report, "youth-budget").Text);
+            Assert.Equal("12,000.50 USD", Field(report, "youth-budget").Text);
             Assert.Empty(report.Findings);
         }
 
@@ -65,7 +65,7 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal("evaluation.method", finding.Path);
             Assert.Equal("65", Field(report, "total-participants").Text);
             Assert.Equal("2", Field(report, "program-count").Text);
-            Assert.Equal("12,000.50", Field(report, "youth-budget").Text);
+            Assert.Equal("12,000.50 USD", Field(report, "youth-budget").Text);
             Assert.Equal("We feed our neighbors.", Field(report, "mission").Text);
             Assert.Null(Field(report, "evaluation").Text);
         }
@@ -211,6 +211,30 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(FindingSeverity.Error, finding.severity);
             Assert.Equal("total", finding.FieldId);
             Assert.Equal("value", finding.Path);
+        }
+
+        /// <summary>
+        /// Proves a named transform with a denominator path runs in this mapper too: a filtered source path
+        /// divided by every participant gives Youth's share, 61.5, with no findings.
+        /// </summary>
+        [Fact]
+        public void Map_FilteredPercent_WritesShareOfAll()
+        {
+            string json = "{ \"schemaVersion\": 1, \"id\": \"percent-template\", \"name\": \"Percent template\","
+                + " \"sections\": [ { \"id\": \"main\", \"title\": \"Main\", \"fields\": ["
+                + " { \"id\": \"share\", \"label\": \"Youth share\", \"type\": \"number\", \"required\": true,"
+                + " \"source\": \"programs[name=Youth].participants\","
+                + " \"transform\": \"percent:programs[*].participants\" } ] } ] }";
+
+            MappedReport report = ReportMapper.Map(
+                TemplateLoader.FromJson(json),
+                Root("{ \"programs\": [ { \"name\": \"Youth\", \"participants\": 40 },"
+                    + " { \"name\": \"Seniors\", \"participants\": 25 } ] }"),
+                null,
+                Options());
+
+            Assert.Equal("61.5", Field(report, "share").Text);
+            Assert.Empty(report.Findings);
         }
 
         /// <summary>Proves a template with a bank tag is refused up front when the map has no answer bank.</summary>
