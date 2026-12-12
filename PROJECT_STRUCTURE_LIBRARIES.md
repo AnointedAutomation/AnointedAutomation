@@ -626,7 +626,7 @@ and the CI gate, so a site gets one deterministic report whichever stack runs it
 ### 21. AnointedAutomation.A11yAudit.Cli v1.0.0 (`dotnet/AnointedAutomation.A11yAudit.Cli/`)
 The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). It parses the arguments,
 crawls the site with the guarded fetcher, runs the native rules plus any `--axe-results` import, writes the report
-(`--format text|markdown|html|json|sarif`, `--output`) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
+(`--format text|markdown|html|json|sarif`, `--output`, `--out-dir` for one file per format from one crawl) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
 argument or unreadable input. A run that read no page fails the gate, and the summary names the pages read. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
 rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
 
