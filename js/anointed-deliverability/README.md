@@ -107,7 +107,8 @@ Every option is required: `servers` is an array of name servers or `"system"` fo
 `timeoutMs` is an integer from 100 to 60000 and `tries` is an integer from 1 to 4. A missing or out-of-range value
 throws a `TypeError`; nothing is guessed. `ENOTFOUND` maps to `nxdomain`, `ENODATA` to `nodata`, `ETIMEOUT` to
 `timeout`, and `ESERVFAIL`, `EREFUSED` and any other code to `servfail` with the code kept on `result.error`, so the
-caller can report what the server said. The character-strings of one TXT record are joined (RFC 7208 section 3.3), MX
+caller can report what the server said. A failure that carries no code is not a DNS outcome (a broken client, a bug), so
+it is rethrown instead of hidden behind a status. The character-strings of one TXT record are joined (RFC 7208 section 3.3), MX
 records are sorted by preference, and one resolver asks each name and type once: two concurrent lookups of the same
 question share one call. The .NET default is `UdpTcpDnsResolver`, a minimal RFC 1035 client with the same contract, no
 DNS-over-HTTPS and no public resolver hard-coded.

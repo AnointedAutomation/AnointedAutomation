@@ -184,7 +184,9 @@ third-party package and no baked-in public server. It asks the name servers you 
 that advertises 4096 bytes, repeats the query over TCP when the answer sets the truncation bit, retries a bounded number
 of times over each name server in order, caps a response at 4096 bytes on UDP and 65535 on TCP, refuses a compression
 pointer that does not point strictly backwards (so a pointer loop cannot hang the parser) and a name over 255 octets,
-and caches one answer per type and lower-cased name for its own lifetime, so a check never asks twice.
+and caches one answer per type and lower-cased name for its own lifetime, so a check never asks twice. The shared
+query belongs to the resolver: a caller's token cancels only that caller's wait, so a canceled check never leaves a
+canceled answer in the cache for the next one.
 
 ```csharp
 using AnointedAutomation.Deliverability.Dns;

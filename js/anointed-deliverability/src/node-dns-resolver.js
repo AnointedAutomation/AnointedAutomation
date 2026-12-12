@@ -7,7 +7,6 @@ const MIN_TIMEOUT_MS = 100;
 const MAX_TIMEOUT_MS = 60000;
 const MIN_TRIES = 1;
 const MAX_TRIES = 4;
-const UNKNOWN_ERROR = "EUNKNOWN";
 
 /**
  * The default resolver: a thin wrapper over `node:dns/promises` that turns every ordinary DNS failure into a
@@ -146,10 +145,12 @@ class NodeDnsResolver {
 
   /**
    * Runs one lookup and maps the outcome: `ENOTFOUND` nxdomain, `ENODATA` nodata, `ETIMEOUT` timeout, and every other
-   * failure servfail with the code kept on `error`.
+   * failure that carries a code servfail with the code kept on `error`. A failure without a code is not a DNS outcome,
+   * so it is rethrown instead of hidden behind a status.
    *
    * @param {() => Promise<string[]>} send The client call.
    * @returns {Promise<DnsResult>} The answer or the status.
+   * @throws {unknown} The failure the client raised, when it carries no error code.
    */
   async #ask(send) {
     try {
@@ -159,20 +160,24 @@ class NodeDnsResolver {
       }
       return new DnsResult(DnsStatus.ok, records);
     } catch (error) {
-      // The mapped status carries the failure: the code goes on the result, and this library has no logger to write to.
-      return failure(error);
+      // The mapped status carries the failure, so this library needs no logger. Only a coded failure is a DNS answer;
+      // anything else (a broken client, a bug in the code above) reaches the caller with its cause intact.
+      const code = errorCode(error);
+      if (code === null) {
+        throw error;
+      }
+      return failure(code);
     }
   }
 }
 
 /**
- * Maps one client failure to a status. The code is kept on the result for servfail, so the caller can report it.
+ * Maps one coded client failure to a status. The code is kept on the result for servfail, so the caller can report it.
  *
- * @param {unknown} error The failure the client raised.
+ * @param {string} code The client's error code.
  * @returns {DnsResult} The status.
  */
-function failure(error) {
-  const code = errorCode(error);
+function failure(code) {
   if (code === "ENOTFOUND") {
     return new DnsResult(DnsStatus.nxdomain, []);
   }
@@ -189,11 +194,11 @@ function failure(error) {
  * Reads the error code of a client failure.
  *
  * @param {unknown} error The failure.
- * @returns {string} The code, or `EUNKNOWN` when it carries none.
+ * @returns {string|null} The code, or null when the failure carries none and is therefore not a DNS outcome.
  */
 function errorCode(error) {
   if (error !== null && typeof error === "object" && typeof error.code === "string" && error.code.length > 0) {
     return error.code;
   }
-  return UNKNOWN_ERROR;
+  return null;
 }

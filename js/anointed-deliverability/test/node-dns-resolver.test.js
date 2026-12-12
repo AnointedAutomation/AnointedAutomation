@@ -45,6 +45,18 @@ test("ENOTFOUND maps to nxdomain", async () => {
   assert.equal(result.error, null);
 });
 
+// Proves a failure that is not a DNS error, here a TypeError from a broken client, is rethrown instead of being hidden
+// behind a servfail status.
+test("a client error without a code is rethrown", async () => {
+  const client = { resolveTxt: () => Promise.reject(new TypeError("client is broken")) };
+  const resolver = createNodeDnsResolver({ ...OPTIONS, client });
+
+  await assert.rejects(() => resolver.queryTxt("example.com"), {
+    name: "TypeError",
+    message: "client is broken",
+  });
+});
+
 // Proves ENODATA becomes nodata, which is a different finding from a missing name.
 test("ENODATA maps to nodata", async () => {
   const client = stubClient({}, { resolveTxt: "ENODATA" });

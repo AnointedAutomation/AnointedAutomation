@@ -96,6 +96,31 @@ namespace AnointedAutomation.Deliverability.Tests.Dns
         }
 
         /// <summary>
+        /// Proves a caller that cancels its wait does not poison the per-run cache: a later caller with a live token
+        /// still gets the answer, and the shared query is sent once.
+        /// </summary>
+        [Fact]
+        public async Task CanceledCaller_DoesNotPoisonCache()
+        {
+            FixtureTransport transport = new FixtureTransport();
+            transport.Gate = new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+            UdpTcpDnsResolver resolver = Resolver(transport, 1, 1);
+            using CancellationTokenSource canceled = new CancellationTokenSource();
+
+            Task<DnsResult> first = resolver.QueryTxtAsync("example.com", canceled.Token);
+            canceled.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+
+            Task<DnsResult> second = resolver.QueryTxtAsync("example.com");
+            transport.Gate.SetResult(Fixture("txt-multi-chunk.bin"));
+
+            DnsResult result = await second;
+
+            Assert.Equal(DnsStatus.Ok, result.Status);
+            Assert.Equal(1, transport.UdpSends);
+        }
+
+        /// <summary>
         /// Proves a socket failure is recorded in <see cref="UdpTcpDnsResolver.LastErrors"/> and the next name server is
         /// asked, so one unreachable server does not fail the lookup.
         /// </summary>

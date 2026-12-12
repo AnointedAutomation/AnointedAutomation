@@ -179,8 +179,9 @@ namespace AnointedAutomation.Deliverability.Dns
         }
 
         /// <summary>
-        /// Answers one query from the per-run cache, or asks the name servers. The cached task is created once, so two
-        /// concurrent callers share one network query.
+        /// Answers one query from the per-run cache, or asks the name servers. The cached task is created once and runs
+        /// on the resolver's own lifetime, so two concurrent callers share one network query while each caller's token
+        /// cancels only its own wait; a caller that gives up never leaves a canceled answer behind for the next one.
         /// </summary>
         private Task<DnsResult> QueryAsync(string name, ushort qtype, CancellationToken ct)
         {
@@ -198,14 +199,19 @@ namespace AnointedAutomation.Deliverability.Dns
             string key = qtype.ToString(CultureInfo.InvariantCulture) + "|" + normalized.ToLowerInvariant();
             Lazy<Task<DnsResult>> entry = _cache.GetOrAdd(
                 key,
-                delegate { return new Lazy<Task<DnsResult>>(delegate { return ExecuteAsync(normalized, qtype, ct); }, LazyThreadSafetyMode.ExecutionAndPublication); });
-            return entry.Value;
+                delegate { return new Lazy<Task<DnsResult>>(delegate { return ExecuteAsync(normalized, qtype); }, LazyThreadSafetyMode.ExecutionAndPublication); });
+
+            // The shared query ignores the caller's token on purpose; the wait below is what the token cancels.
+            return entry.Value.WaitAsync(ct);
         }
 
-        /// <summary>Asks every name server, retrying the query, and maps the outcome to a status.</summary>
-        private async Task<DnsResult> ExecuteAsync(string name, ushort qtype, CancellationToken ct)
+        /// <summary>
+        /// Asks every name server, retrying the query, and maps the outcome to a status. The query is bounded by its
+        /// own timeout and belongs to the resolver, not to one caller, so it is never canceled by a caller's token.
+        /// </summary>
+        private async Task<DnsResult> ExecuteAsync(string name, ushort qtype)
         {
-            await _gate.WaitAsync(ct).ConfigureAwait(false);
+            await _gate.WaitAsync(CancellationToken.None).ConfigureAwait(false);
             try
             {
                 ushort id = _idSource();
@@ -217,7 +223,7 @@ namespace AnointedAutomation.Deliverability.Dns
                     for (int s = 0; s < _options.Nameservers.Count; s++)
                     {
                         IPAddress server = _options.Nameservers[s];
-                        DnsSendOutcome sent = await SendAsync(false, server, query, ct).ConfigureAwait(false);
+                        DnsSendOutcome sent = await SendAsync(false, server, query, CancellationToken.None).ConfigureAwait(false);
                         if (sent.Error != null)
                         {
                             RecordError(server, name, sent.Error);
@@ -238,7 +244,7 @@ namespace AnointedAutomation.Deliverability.Dns
                         if (DnsMessage.IsTruncated(response))
                         {
                             // RFC 1035 section 4.2.1: a truncated answer is repeated over TCP.
-                            sent = await SendAsync(true, server, query, ct).ConfigureAwait(false);
+                            sent = await SendAsync(true, server, query, CancellationToken.None).ConfigureAwait(false);
                             if (sent.Error != null)
                             {
                                 RecordError(server, name, sent.Error);
