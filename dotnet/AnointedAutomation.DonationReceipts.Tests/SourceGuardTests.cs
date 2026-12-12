@@ -14,25 +14,13 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// </summary>
     public class SourceGuardTests
     {
-        /// <summary>
-        /// Proves no source file of the package reads the machine clock or creates a random value: no
-        /// <c>DateTime.Now</c>, <c>DateTime.UtcNow</c>, <c>DateTime.Today</c>, <c>Environment.TickCount</c>,
-        /// <c>Guid.NewGuid</c> or <c>new Random</c>.
-        /// </summary>
+        /// <summary>Proves no source file of the package reads the machine clock or creates a random value.</summary>
         [Fact]
         public void Source_HasNoClockOrRandom()
         {
             string packageDirectory = PackageDirectory();
             string[] files = Directory.GetFiles(packageDirectory, "*.cs", SearchOption.AllDirectories);
-            string[] forbidden =
-            {
-                "DateTime.Now",
-                "DateTime.UtcNow",
-                "DateTime.Today",
-                "Environment.TickCount",
-                "Guid.NewGuid",
-                "new Random"
-            };
+            string[] forbidden = { "DateTime.Now", "DateTime.UtcNow", "DateTime.Today", "Environment.TickCount", "Guid.NewGuid", "new Random" };
             List<string> offenders = new List<string>();
 
             Assert.NotEmpty(files);

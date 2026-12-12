@@ -43,3 +43,8 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+      # The package keeps zero dependencies, so the compiler is fetched by the step and never added to package.json.
+      # `-p` names the package because TypeScript ships two binaries, so npm cannot pick one from the package name alone.
+      - name: Type-check the declarations
+        run: npx --yes -p typescript@5 tsc --noEmit --strict test/types-usage.ts index.d.ts

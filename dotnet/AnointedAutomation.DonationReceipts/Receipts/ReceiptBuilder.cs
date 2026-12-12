@@ -12,8 +12,9 @@ namespace AnointedAutomation.DonationReceipts.Receipts
     /// Turns one gift into the written acknowledgment a donor keeps. The builder decides the acknowledgment level, the
     /// rule path and the exact goods-or-services statement, and reports what is wrong as typed
     /// <see cref="ReceiptFinding"/> values instead of throwing for a normal audit outcome. A non-cash gift is described
-    /// as <c>{category}: {description}</c> and never valued (IRS Publication 526). A receipt is data, not HTML: an
-    /// <see cref="Abstractions.IReceiptTemplate"/> renders it.
+    /// as <c>{category}: {description}</c> and never valued (IRS Publication 526). A cash-type gift with reportable goods
+    /// or services over 75.00 also carries the quid pro quo disclosure and its deductible split. A receipt is data, not
+    /// HTML: an <see cref="Abstractions.IReceiptTemplate"/> renders it.
     /// </summary>
     public static class ReceiptBuilder
     {
@@ -102,6 +103,13 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             AcknowledgmentLevel acknowledgment = AcknowledgmentPolicy.For(gift);
             string receiptNumber = options.Numbering.Next();
 
+            // IRS Publication 1771, "Quid pro quo contributions": a payment of more than 75.00 that came partly as a
+            // gift and partly for goods or services carries the disclosure and the deductible split. A non-cash gift
+            // has no payment, so its result stays null.
+            QuidProQuoResult? quidProQuoResult = path == ReceiptPath.QuidProQuo
+                ? QuidProQuoRules.Evaluate(gift, reportableBenefits, options.Texts)
+                : null;
+
             return new Receipt(
                 receiptNumber,
                 issuedOn,
@@ -116,7 +124,7 @@ namespace AnointedAutomation.DonationReceipts.Receipts
                 acknowledgment,
                 path,
                 statement,
-                null,
+                quidProQuoResult,
                 findings);
         }
 

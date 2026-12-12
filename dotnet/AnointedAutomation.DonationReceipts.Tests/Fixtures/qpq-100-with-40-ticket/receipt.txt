@@ -1,10 +1,17 @@
-Donation receipt R-000001
-Organization: Example Charity
-EIN: 12-3456789
+Example Community Fellowship
+Written acknowledgment of a charitable contribution
+
+Receipt number: R-000001
 Issued on: 2027-01-15
-Donor: Example Donor
-Gift: g0001
+Donor: Pat Example
 Gift date: 2026-12-01
+Gift id: g0001
 Amount: $100.00
-Acknowledgment: recommended
+Acknowledgment: Recommended
+
 Goods or services: In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.
+
+Quid pro quo: The amount of the contribution deductible for federal income tax purposes is limited to the excess of $100.00 over the value of goods or services provided, $40.00.
+Deductible amount: $60.00
+
+EIN: 00-0000000

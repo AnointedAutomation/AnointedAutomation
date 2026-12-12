@@ -1,10 +1,14 @@
-Donation receipt R-000001
-Organization: Example Charity
-EIN: 12-3456789
+Example Community Fellowship
+Written acknowledgment of a charitable contribution
+
+Receipt number: R-000001
 Issued on: 2027-01-15
-Donor: Example Donor
-Gift: g0001
+Donor: Pat Example
 Gift date: 2026-12-01
+Gift id: g0001
 Amount: $250.01
-Acknowledgment: required
+Acknowledgment: Required
+
 Goods or services: No goods or services were provided in exchange for this contribution.
+
+EIN: 00-0000000

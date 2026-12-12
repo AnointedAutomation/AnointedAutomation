@@ -5,35 +5,26 @@
     "prefix": "R-",
     "start": 1
   },
-  "donorFilingDeadline": null,
   "organization": {
-    "legalName": "Example Charity",
-    "ein": "12-3456789",
-    "address": {
-      "line1": "1 Example Way",
-      "line2": null,
-      "city": "Exampleville",
-      "region": "EX",
-      "postalCode": "00000",
-      "countryCode": "US"
-    },
+    "legalName": "Example Community Fellowship",
+    "ein": "00-0000000",
     "isReligiousOrg": false,
-    "signerName": null,
-    "signerTitle": null
+    "signerName": "Pat Example",
+    "signerTitle": "Treasurer"
+  },
+  "address": {
+    "line1": "1 Example Way",
+    "line2": null,
+    "city": "Exampleville",
+    "region": "EX",
+    "postalCode": "00000",
+    "countryCode": "US"
   },
   "donors": [
     {
       "id": "donor-1",
       "displayName": "José Ñúñez 李雷",
       "familyName": "Ñúñez",
-      "address": {
-        "line1": "Calle Ejemplo 1",
-        "line2": null,
-        "city": "Ciudad Ejemplo",
-        "region": "EX",
-        "postalCode": "00000",
-        "countryCode": "US"
-      },
       "emails": [],
       "householdId": null
     }
@@ -44,11 +35,11 @@
       "donorId": "donor-1",
       "date": "2026-12-01",
       "kind": "cash",
-      "amountMinor": 30000,
+      "amountMinor": 12500,
       "currency": "USD",
       "description": null,
-      "nonCashCategory": "none",
-      "fundOrNote": null,
+      "nonCashCategory": null,
+      "fundOrNote": "General fund",
       "benefits": []
     }
   ]

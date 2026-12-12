@@ -5,35 +5,26 @@
     "prefix": "R-",
     "start": 1
   },
-  "donorFilingDeadline": null,
   "organization": {
-    "legalName": "Example Charity",
-    "ein": "12-3456789",
-    "address": {
-      "line1": "1 Example Way",
-      "line2": null,
-      "city": "Exampleville",
-      "region": "EX",
-      "postalCode": "00000",
-      "countryCode": "US"
-    },
+    "legalName": "Example Community Fellowship",
+    "ein": "00-0000000",
     "isReligiousOrg": false,
-    "signerName": null,
-    "signerTitle": null
+    "signerName": "Pat Example",
+    "signerTitle": "Treasurer"
+  },
+  "address": {
+    "line1": "1 Example Way",
+    "line2": null,
+    "city": "Exampleville",
+    "region": "EX",
+    "postalCode": "00000",
+    "countryCode": "US"
   },
   "donors": [
     {
       "id": "donor-1",
-      "displayName": "Example Donor",
-      "familyName": "Donor",
-      "address": {
-        "line1": "1 Example Way",
-        "line2": null,
-        "city": "Exampleville",
-        "region": "EX",
-        "postalCode": "00000",
-        "countryCode": "US"
-      },
+      "displayName": "Pat Example",
+      "familyName": "Example",
       "emails": [],
       "householdId": null
     }
@@ -47,8 +38,8 @@
       "amountMinor": 25000,
       "currency": "USD",
       "description": null,
-      "nonCashCategory": "none",
-      "fundOrNote": null,
+      "nonCashCategory": null,
+      "fundOrNote": "General fund",
       "benefits": []
     }
   ]

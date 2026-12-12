@@ -151,7 +151,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.NotEqual(StatementTexts.Pub1771.NoGoodsOrServices, receipt.Statement);
         }
 
-        /// <summary>Proves a 100.00 gift with a 40.00 concert ticket is routed to the quid pro quo path, not computed.</summary>
+        /// <summary>
+        /// Proves a 100.00 gift with a 40.00 concert ticket is routed to the quid pro quo path and carries the
+        /// deductible split and the Publication 1771 disclosure.
+        /// </summary>
         [Fact]
         public void Build_TicketBenefit_RoutesToQuidProQuo()
         {
@@ -164,7 +167,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 Options(new DateOnly(2027, 1, 15), null));
 
             Assert.Equal(ReceiptPath.QuidProQuo, receipt.Path);
-            Assert.Null(receipt.QuidProQuoResult);
+            QuidProQuoResult? result = receipt.QuidProQuoResult;
+            Assert.NotNull(result);
+            Assert.Equal(10000L, result!.PaymentMinor);
+            Assert.Equal(4000L, result.BenefitValueMinor);
+            Assert.Equal(6000L, result.DeductibleMinor);
             Assert.Equal(
                 "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.",
                 receipt.Statement);

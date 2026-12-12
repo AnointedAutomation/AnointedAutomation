@@ -1,12 +1,10 @@
 {
-  "kind": "statement",
+  "kind": "household",
   "clock": "2027-01-15",
   "numbering": {
     "prefix": "R-",
     "start": 1
   },
-  "year": 2026,
-  "donorFilingDeadline": null,
   "householdOptions": {
     "groupByAddress": true,
     "mergeBySharedEmail": false,
@@ -14,78 +12,58 @@
     "doNotMerge": []
   },
   "organization": {
-    "legalName": "Example Charity",
-    "ein": "12-3456789",
-    "address": {
-      "line1": "1 Example Way",
-      "line2": null,
-      "city": "Exampleville",
-      "region": "EX",
-      "postalCode": "00000",
-      "countryCode": "US"
-    },
+    "legalName": "Example Community Fellowship",
+    "ein": "00-0000000",
     "isReligiousOrg": false,
-    "signerName": null,
-    "signerTitle": null
+    "signerName": "Pat Example",
+    "signerTitle": "Treasurer"
+  },
+  "address": {
+    "line1": "1 Example Way",
+    "line2": null,
+    "city": "Exampleville",
+    "region": "EX",
+    "postalCode": "00000",
+    "countryCode": "US"
   },
   "donors": [
     {
-      "id": "donor-a",
-      "displayName": "Example Donor A",
+      "id": "donor-1",
+      "displayName": "Pat Example",
       "familyName": "Example",
-      "address": {
-        "line1": "1 Example Way",
-        "line2": null,
-        "city": "Exampleville",
-        "region": "EX",
-        "postalCode": "00000",
-        "countryCode": "US"
-      },
-      "emails": [
-        "a@example.com"
-      ],
+      "emails": [],
       "householdId": null
     },
     {
-      "id": "donor-b",
-      "displayName": "Example Donor B",
-      "familyName": "example",
-      "address": {
-        "line1": " 1   EXAMPLE   Way ",
-        "line2": null,
-        "city": "Exampleville",
-        "region": "EX",
-        "postalCode": "00000",
-        "countryCode": "US"
-      },
-      "emails": [
-        "b@example.com"
-      ],
+      "id": "donor-2",
+      "displayName": "Sam Example",
+      "familyName": "Example",
+      "emails": [],
       "householdId": null
     }
   ],
   "gifts": [
     {
       "id": "g0001",
-      "donorId": "donor-a",
+      "donorId": "donor-1",
       "date": "2026-05-01",
       "kind": "cash",
-      "amountMinor": 25000,
+      "amountMinor": 12500,
       "currency": "USD",
       "description": null,
-      "nonCashCategory": "none",
+      "nonCashCategory": null,
       "fundOrNote": null,
       "benefits": []
     },
     {
       "id": "g0002",
-      "donorId": "donor-b",
+      "donorId": "donor-2",
       "date": "2026-06-01",
       "kind": "cash",
-      "amountMinor": 5000,
+      "amountMinor": 25000,
       "currency": "USD",
       "description": null,
-      "nonCashCategory": "none",
+      "nonCashCategory": null,
       "fundOrNote": null,
       "benefits": []
     }

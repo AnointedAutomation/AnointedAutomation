@@ -1,119 +1,84 @@
-# AnointedAutomation.DonationReceipts.Tests
+# AnointedAutomation.DonationReceipts tests
 Jesus is King ✝️
 
-Tests for the donation receipt rules. This README also holds the coverage table for the shared fixtures of issue #833:
-every IRS rule the epic names maps to at least one fixture case, so a reviewer can see what each expected byte proves.
+The tests of `AnointedAutomation.DonationReceipts` run against one shared fixture set that the npm package
+`@anointedautomation/anointed-donation-receipts` reads too, so a change that makes the two stacks disagree fails on the
+side that moved.
 
-Run them from `dotnet/` with
-`dotnet test AnointedAutomation.DonationReceipts.Tests/AnointedAutomation.DonationReceipts.Tests.csproj --configuration Release`.
+## Where the fixtures live
 
-## Shared fixtures
+Every case is one folder under `Fixtures/`:
 
-`Fixtures/` holds one folder per case, copied next to the tests by the test project. The other stack reads the same
-files by relative path, so one reviewed edit holds both stacks to the same bytes.
+```text
+Fixtures/<case-name>/input.json        the clock, the numbering, the organization, the donors and the gifts
+Fixtures/<case-name>/receipt.json      a receipt case: the exact JSON
+Fixtures/<case-name>/receipt.html      a receipt case: the exact HTML
+Fixtures/<case-name>/receipt.txt       a receipt case: the exact text
+Fixtures/<case-name>/statements.json   a statement case: every statement, as an array
+Fixtures/<case-name>/statement-<householdId>.html  a statement case: the exact HTML
+Fixtures/<case-name>/statement-<householdId>.txt   a statement case: the exact text
+Fixtures/<case-name>/households.json   a household case: the resolved households and findings
+```
 
-| File | Meaning |
-|---|---|
-| `input.json` | The models the stack must build: `kind`, `clock`, `numbering`, `donorFilingDeadline`, `organization`, `donors`, `gifts`, plus `year` and `householdOptions` for a `statement` case. |
-| `receipt.json` | The expected receipt JSON of a `receipt` case, compared byte for byte. |
-| `receipt.html` | The expected whole HTML document of a `receipt` case. |
-| `receipt.txt` | The expected plain text of a `receipt` case, for the email body. |
-| `statements.json` | The expected statement list of a `statement` case, one entry per household. |
-| `statement-<householdId>.html` | The expected whole HTML document of one household's statement. |
-| `statement-<householdId>.txt` | The expected plain text of one household's statement. |
+`input.json` carries `kind` (`receipt`, `statement` or `household`), `clock`, `numbering`, `organization`, `address`,
+`donors` and `gifts`, plus `year` for a statement case and `householdOptions` when a case turns a merge rule on. Gifts
+are numbered by gift id, so the order the caller hands them over never changes a receipt number.
 
-Money is integer minor units and dates are calendar dates in the file, so no case depends on a locale, a time zone or
-the machine clock. `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/**` is marked `-text` in the root
-`.gitattributes`, so git never changes a line end in an expected file.
+`Fixtures/**` is marked `-text` in the root `.gitattributes`, so the expected files keep the line endings they were
+reviewed with. There is no regenerate script: an expected file changes only through a reviewed edit.
 
-There is no regenerate script. An expected file changes only through a reviewed edit, and an edit of one byte makes
-`FixtureMatrixTests.MutatedExpected_Fails` fail, which shows the comparison is exact.
-`FixtureMatrixTests.Case_HasExactFileSet` fails if a case folder holds a file the loader does not know or misses one the
-matrix names, so a stray fixture cannot be skipped. `FixtureMatrixTests.GitAttributes_KeepsFixturesExact` fails if the
-`-text` rule above is removed.
+`statement-2000-gifts` stores only its `statements.json`. Its input is a fixed loop in `GeneratedInput.cs` (gift `g0001`
+to `g2000`, amount `1000 + i`), so a whole giving year is proved without committing a 2,000-entry file.
 
-## What this stack compares today
+Snapshots of the stock template live in `Snapshots/` and are compared byte for byte by `TemplateTests`.
 
-The .NET stack in this change compares every `receipt.json` it produces. The other expected files are reviewed and
-stored now, and the comparison starts as soon as the issue that produces them lands, so the follow-up adds code and not
-a new file format:
+## Every case
 
-| Expected files | Cases | Compared when |
+| Case | Kind | What it proves |
 |---|---|---|
-| `receipt.html`, `receipt.txt` | every `receipt` case | #830 renders them |
-| `statements.json` | `statement-year-boundary`, `statement-leap-day`, `household-shared-email`, `household-address`, `household-do-not-merge`, `statement-2000-gifts` | #831 builds them |
-| `statement-<householdId>.html`, `statement-<householdId>.txt` | the five stored `statement` cases | #830 renders them |
+| `amount-24999` | receipt | 249.99 is below the acknowledgment threshold, so the level is Recommended. |
+| `amount-25000` | receipt | Exactly 250.00 is Required, because the rule is "250 or more". |
+| `amount-25001` | receipt | 250.01 is Required. |
+| `qpq-7499` | receipt | A payment of 74.99 needs no quid pro quo disclosure. |
+| `qpq-7500` | receipt | A payment of exactly 75.00 needs no disclosure. |
+| `qpq-7501` | receipt | One cent over 75.00 needs the disclosure and the deductible split. |
+| `qpq-100-with-40-ticket` | receipt | A 100.00 payment with a 40.00 ticket leaves 60.00 deductible and prints both statements. |
+| `qpq-benefit-exceeds-payment` | receipt | A benefit worth more than the payment leaves nothing deductible, never a negative amount. |
+| `qpq-insubstantial-only` | receipt | An insubstantial benefit is ignored, so the gift stays on the standard path. |
+| `religious-intangible` | receipt | Only a religious organization with only intangible religious benefits gets that statement. |
+| `noncash-vehicle` | receipt | A non-cash gift is described (`Vehicle: 2012 sedan`) and never valued; no dollar sign appears. |
+| `household-shared-email` | household | Two donors that share an email are one household, with the shared-email finding. |
+| `household-address` | household | The same normalized address and family name merge; a name alone never does. |
+| `household-do-not-merge` | household | A `doNotMerge` pair stays apart and the skipped join is reported. |
+| `statement-year-boundary` | statement | 2025-12-31 is left out of the 2026 statement, reported, and not counted. |
+| `statement-leap-day` | statement | 2024-02-29 belongs to 2024. |
+| `statement-five-gifts` | statement | Five gifts, one non-cash and one quid pro quo, give the expected lines, totals and statements. |
+| `statement-2000-gifts` | statement | A 2,000-gift year produces one statement with 2,000 lines. |
+| `unicode-names` | receipt | A donor named `José Ñúñez 李雷` is encoded in the HTML exactly as `.NET` and Node agree. |
 
-`FixtureMatrixTests.PendingOutputs_AreStored` proves every one of those files is present and not empty in the meantime,
-and `FixtureMatrixTests.Readme_CoversEveryCase` fails if this table loses #830 or #831. No test claims to compare a
-file the stack cannot produce.
+## Rule to fixture map
 
-`statement-2000-gifts` stores only `statements.json`: a 2,000 entry `input.json` would be noise, so `FixtureLoader`
-builds its gifts from a fixed loop in test code (gift `g0001` to `g2000`, amount `1000 + i`, date `2026-01-01` plus
-`(i - 1) % 365` days) and only the expected statement list is a fixture file. Its HTML and plain text would be 2,000
-table rows, so those two outputs are covered by `statement-year-boundary` and `statement-leap-day` instead.
-`DeterminismTests.StoredTwoThousandGiftStatements_AreComplete` checks the stored list itself: 2,000 gift lines,
-`R-000001` to `R-002000` and `cashTotalMinor: 4001000`.
+| Rule | Source | Fixture case(s) |
+|---|---|---|
+| Acknowledgment required at 250.00 or more | IRS Publication 1771, "Written acknowledgment" | `amount-25000`, `amount-25001` |
+| Acknowledgment not required under 250.00 | IRS Publication 1771, "Written acknowledgment" | `amount-24999` |
+| The acknowledgment states whether goods or services were provided | IRS Publication 1771, "Written acknowledgment" | `amount-25000`, `amount-24999`, `statement-five-gifts` |
+| Goods or services are described with a good-faith value | IRS Publication 1771, "Written acknowledgment" | `qpq-100-with-40-ticket`, `statement-five-gifts` |
+| Intangible religious benefits need their own statement | IRS Publication 1771, "Written acknowledgment" | `religious-intangible` |
+| Quid pro quo disclosure over 75.00 | IRS Publication 1771, "Quid pro quo contributions" | `qpq-7501`, `qpq-100-with-40-ticket` |
+| No disclosure at 75.00 or less | IRS Publication 1771, "Quid pro quo contributions" | `qpq-7500`, `qpq-7499` |
+| The deductible part is the payment minus the benefit value, never below zero | IRS Publication 1771, "Quid pro quo contributions" | `qpq-100-with-40-ticket`, `qpq-benefit-exceeds-payment` |
+| An insubstantial benefit is not goods or services | IRS Publication 1771, "Written acknowledgment" | `qpq-insubstantial-only` |
+| Non-cash gifts are described, never valued | IRS Publication 526, "Noncash Contributions" | `noncash-vehicle`, `statement-five-gifts` |
+| Households merge by explicit id, shared email, then address and family name | This kit's household rules | `household-shared-email`, `household-address` |
+| A `doNotMerge` pair is never merged | This kit's household rules | `household-do-not-merge` |
+| A statement covers one calendar year | IRS Publication 1771; this kit's statement rules | `statement-year-boundary`, `statement-leap-day` |
+| A statement repeats each gift's acknowledgment wording | IRS Publication 1771, "Written acknowledgment" | `statement-five-gifts`, `statement-2000-gifts` |
+| The same input always produces the same bytes | This kit's determinism rule | every case, through `DeterminismTests` |
 
-## Rule coverage
+## What the tests prove
 
-| Rule | Source | Fixture case(s) | Key value the case asserts |
-|---|---|---|---|
-| Written acknowledgment at $250: 250.00 and above needs one, below is recommended | IRS Publication 1771 | `amount-24999`, `amount-25000`, `amount-25001` | `recommended`, `required`, `required` |
-| Written acknowledgment contents: organization name and EIN, donor name, gift date, amount, statement | IRS Publication 1771 | `amount-25000` | the whole `receipt.json`, `receipt.html` and `receipt.txt` |
-| Statement that no goods or services were provided | IRS Publication 1771 | `amount-25000`, `qpq-insubstantial-only` | `No goods or services were provided in exchange for this contribution.` |
-| Goods or services statement with a good-faith value | IRS Publication 1771 | `qpq-100-with-40-ticket` | `$40.00` |
-| Intangible religious benefits statement, religious organization only | IRS Publication 1771 | `religious-intangible` | `The only goods or services provided ... were intangible religious benefits.` |
-| Quid pro quo routing when the donor received a substantial benefit | IRS Publication 1771 | `qpq-100-with-40-ticket`, `qpq-benefit-exceeds-payment` | `path: quidProQuo` |
-| A benefit value above the payment is stated as it is, never clamped | IRS Publication 1771 | `qpq-benefit-exceeds-payment` | `$150.00` on a `$100.00` gift |
-| A non-cash gift is described by category and text, and never valued | IRS Publication 526 | `noncash-vehicle`, `statement-leap-day` | `Vehicle: 2012 sedan`, `amountMinor: null`, `Property: A used upright piano` |
-| Donors that share an email are one household | Household resolver | `household-shared-email` | one statement with two donor names and `cashTotalMinor: 35000` |
-| Donors with the same normalized address and family name are one household | Household resolver | `household-address` | one statement with two donor names and `cashTotalMinor: 30000` |
-| A `doNotMerge` pair stays apart even when it shares an email | Household resolver | `household-do-not-merge` | two statements, `hh-donor-a` and `hh-donor-b` |
-| A gift given on 31 December is acknowledged on 1 January of the next year | Calendar | `statement-year-boundary` | gift `2025-12-31` absent, gift `2026-01-01` issued `2027-01-15` |
-| A gift given on a leap day keeps its date | Calendar | `statement-leap-day` | `2028-02-29` |
-| Names outside ASCII are escaped in JSON and never lost | Serialization | `unicode-names` | `Jos\u00E9 \u00D1\u00FA\u00F1ez \u674E\u96F7` in `receipt.json`, the same name in `receipt.html` and `receipt.txt` |
-| A year-end statement holds every gift of the year per household, in date then id order, with each gift's own acknowledgment | IRS Publication 1771 | `statement-year-boundary`, `statement-leap-day` | one line `R-000001`, then two lines `R-000001` to `R-000002`, `cashTotalMinor`, `nonCashCount` |
-| A gift outside the statement year is left out and counted, never moved into the year | IRS Publication 1771 | `statement-year-boundary` | gift `2025-12-31` absent, `statement.gifts-outside-year` |
-| A 2,000 gift year stays in sequence and matches its stored statement list | Determinism | `statement-2000-gifts` | `R-000001` to `R-002000`, `cashTotalMinor: 4001000` |
-| The same input always produces the same bytes | Determinism | every case, built twice and shuffled | `DeterminismTests` |
-
-## Cases
-
-`amount-24999` 249.99 cash with no benefit. `amount-25000` and `amount-25001` are the same gift at the threshold and
-one cent above it. `qpq-100-with-40-ticket` is a 100.00 payment with a 40.00 concert ticket, so 60.00 is the
-deductible part; that split itself waits for #828. `qpq-benefit-exceeds-payment` gives a signed book worth 150.00 for a
-100.00 payment. `qpq-insubstantial-only` gives a 2.00 bookmark marked insubstantial, so no disclosure is owed.
-`religious-intangible` is a church gift whose only return was a religious ceremony with no fair market value.
-`noncash-vehicle` is a donated 2012 sedan. `unicode-names` uses the donor name `José Ñúñez 李雷`.
-
-`household-shared-email`, `household-address` and `household-do-not-merge` are `statement` cases: each donor gives one
-cash gift, so the expected `statements.json` shows one statement per household and the merge is proved by the statement
-list, not by a separate listing format.
-
-`statement-year-boundary` gives 300.00 on 2025-12-31 and 200.00 on 2026-01-01 for the year 2026, so the statement
-holds one line, 200.00, and one `statement.gifts-outside-year` finding. `statement-leap-day` gives 500.00 on
-2028-02-29 and a donated piano on 2028-03-01 for the year 2028, so the statement holds both lines, a 500.00 cash total
-and one non-cash gift. `statement-2000-gifts` is the scale case, generated by a fixed loop.
-
-`qpq-7499`, `qpq-7500` and `qpq-7501` are payments of 74.99, 75.00 and 75.01 with a 40.00 concert ticket, the three
-payments around the $75 disclosure threshold. **They are pending, not proof:** their `receipt.json` files differ only
-in `amountMinor`, because the $75 disclosure rule and the deductible split are not implemented yet (#828). They store
-the receipt the stack builds today, so the rule that lands changes exactly three expected files.
-
-## Rules that wait for a later issue
-
-The rules that are named in the epic but not merged yet are listed here so the gap is visible rather than silent.
-
-| Rule | Why there is no fixture that proves it yet |
-|---|---|
-| The $75 quid pro quo disclosure text and the deductible split | `QuidProQuoResult` is a placeholder and `Receipt.QuidProQuoResult` is null, so the three `qpq-75*` cases store today's receipt and prove the routing only (#828). The statement's deductible total lands with that rule. |
-| The template output of a receipt or a statement | `receipt.html`, `receipt.txt` and the `statement-<householdId>.html` and `.txt` files are stored and reviewed, but #830 is the issue that renders them. |
-| The statement list of a household | `statements.json` is stored and reviewed, but #831 is the issue that builds it; `statement-2000-gifts` keeps its stored list complete until then. |
-
-## Determinism
-
-`DeterminismTests` builds every output this stack produces twice and compares the bytes, then builds every case with
-its donors and gifts shuffled by `new Random(42)` in test code only. `SourceGuardTests` fails if any source file of the
-package contains `DateTime.Now`, `DateTime.UtcNow`, `DateTime.Today`, `Environment.TickCount`, `Guid.NewGuid` or
-`new Random`. No test uses the network.
+`FixtureMatrixTests` runs every case and compares each committed file with the produced text, ordinally, and fails when
+one expected byte is changed. `DeterminismTests` builds every case twice and again from reversed donor and gift order.
+`TemplateTests` compares the four template snapshots byte for byte and checks that a markup-laden donor name and token
+value are encoded and that no document points at anything outside itself.

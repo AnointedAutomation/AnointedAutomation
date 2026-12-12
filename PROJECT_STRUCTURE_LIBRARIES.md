@@ -550,27 +550,36 @@ Main` prints the usage to stdout and returns 0 for `--help`, and prints it to st
 any other argument; the checks and JSON output land in #844. Tests: `AnointedAutomation.Deliverability.Cli.Tests`
 (`Main_Help_Returns0`, `Main_UnknownArg_Returns2`).
 
-### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
-Per-gift written acknowledgments for charitable gifts with no runtime dependencies (epic #825; the skeleton and shared
-model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, households and the internal
-`ModelValidator`; the `Models/`, `Households/` and `Validation/` folders all declare this root namespace),
-`.Abstractions`, `.Receipts`, `.Rules`, `.Formatting`, and `.Serialization` (the internal `ReceiptJson` only).
+### 19. AnointedAutomation.DonationReceipts v1.1.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
+IRS-compliant per-gift receipts and year-end statements for charitable gifts with no runtime dependencies (epic #825).
+Namespaces: `AnointedAutomation.DonationReceipts` (models, households and the internal `ModelValidator`; the `Models/`,
+`Households/` and `Validation/` folders all declare this root namespace), `.Abstractions`, `.Receipts`, `.Rules`,
+`.Formatting`, `.Templates`, `.Rendering`, `.Statements`, and `.Serialization` (the internal `ReceiptJson` and
+`StatementJson`).
 
 - Model (root namespace): `Organization` (EIN must match `NN-NNNNNNN`), `PostalAddress`, `Donor`, `Gift` with
-  `GiftKind` and `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement` (placeholder) and `ReceiptFinding` /
-  `ReceiptSeverity`. Money is `long AmountMinor` (integer minor units), dates are `DateOnly`, and every constructor
-  calls the internal `ModelValidator`, so an invalid model cannot exist.
+  `GiftKind` and `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement` with `YearEndLine`, and
+  `ReceiptFinding` / `ReceiptSeverity`. Money is `long AmountMinor` (integer minor units), dates are `DateOnly`, and
+  every constructor calls the internal `ModelValidator`, so an invalid model cannot exist.
 - Households (root namespace, folder `Households/`): `Household`, `HouseholdMember`, `HouseholdJoinReason`,
   `HouseholdOptions`, `HouseholdResult` and `HouseholdResolver`, which groups donors by household id, shared email or
   address and family name.
 - Abstractions (`.Abstractions`): `IClock` / `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`
   / `RenderOptions`.
 - Receipts (`.Receipts`): `ReceiptBuilder`, `ReceiptOptions`, `ReceiptPath` and `InMemoryReceiptNumbering`.
-- Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuoResult` and `StatementTexts`.
+- Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuoResult` with
+  `QuidProQuoRules`, and `StatementTexts`.
 - Formatting (`.Formatting`): `MoneyFormat`.
+- Templates (`.Templates`): `HtmlReceiptTemplate`, the stock HTML and plain-text layout.
+- Rendering (`.Rendering`): `ReceiptDocument` (`Html`, `Text`, `Render`, `Utf8`), the seam for a caller's
+  `IReceiptRenderer`; the package itself has no PDF engine.
+- Statements (`.Statements`): `YearEndStatementBuilder`.
 - No `PackageReference`; `PackageReadmeFile` README.md. Tests (`AnointedAutomation.DonationReceipts.Tests`, xunit):
-  `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `HouseholdResolverTests`,
-  `MoneyFormatTests`, `InMemoryReceiptNumberingTests`, `SourceGuardTests`.
+  `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `QuidProQuoTests`,
+  `ReceiptTemplateTests`, `YearEndStatementTests`, `TemplateTests` (the four committed `Snapshots/`), `ReadmeTests`,
+  `FixtureMatrixTests`, `DeterminismTests` with `FixtureLoader` and `FixtureRunner` (the shared `Fixtures/` folders the
+  npm suite reads too), `HouseholdResolverTests`, `MoneyFormatTests`, `InMemoryReceiptNumberingTests`,
+  `SourceGuardTests`.
 
 ## JavaScript Packages (`js/`)
 
@@ -615,16 +624,22 @@ Next.js App Router helpers on top of `@anointedautomation/sso` (dependency; reus
 - Tests: `test/routeHandlers.test.js` against `../anointed-sso/test/helpers/fakeIdp.js`; `scripts/link-sibling.mjs`
   links `../anointed-sso` for `npm test` while the registry copy is absent.
 
-### @anointedautomation/anointed-donation-receipts v1.0.0 (`js/anointed-donation-receipts/`)
-The shared donation receipt model for Node 20+ with no runtime dependencies: `Organization`, `PostalAddress`, `Donor`,
-`GiftBenefit`, `Gift`, the frozen `GiftKind`, `NonCashCategory` and `ReceiptSeverity` enums, `ReceiptFinding` and
-`FixedClock`.
+### @anointedautomation/anointed-donation-receipts v1.1.0 (`js/anointed-donation-receipts/`)
+The npm port of the receipts, for Node 20+ with no runtime dependencies: `Organization`, `PostalAddress`, `Donor`,
+`GiftBenefit`, `Gift`, the frozen `GiftKind`, `NonCashCategory`, `ReceiptSeverity`, `AcknowledgmentLevel`,
+`ReceiptPath`, `HouseholdJoinReason` enums, `ReceiptFinding`, `FixedClock`, `IrsRules`, `StatementTexts`,
+`QuidProQuoResult`, `Receipt` with `ReceiptBuilder` and `InMemoryReceiptNumbering`, `HtmlReceiptTemplate` with
+`escapeHtml`, `YearEndLine` with `YearEndStatement` and `YearEndStatementBuilder`, and `Household` with
+`HouseholdResolver`; `usd`, `acknowledgmentFor` and `quidProQuoFor` are the rule functions.
 
 - Constructors take one object argument with the camelCase field names. Money is an integer `amountMinor` checked with
   `Number.isSafeInteger`, dates are `YYYY-MM-DD` calendar strings checked against the real calendar, and every
   constructor throws a `TypeError` with the same message as the .NET package.
+- `Receipt.toJson()` and `YearEndStatement.toJson()` write the same JSON bytes as the .NET package.
 - `index.d.ts`: TypeScript definitions for every export.
-- Tests: `test/models.test.js` (node:test).
+- Tests (node:test): `test/models.test.js`, `test/receipt.test.js`, `test/statement.test.js`, `test/templates.test.js`,
+  `test/readme.test.js` and `test/fixtures.test.js` with `test/fixtures.js`, which reads the shared
+  `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/` folders.
 
 ### Framework kits (`js/anointed-sso-vue`, `-nuxt`, `-angular`, `-sveltekit`, `-react-native`), all v0.1.0
 - **sso-vue**: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`. Peer `vue >= 3.3`.

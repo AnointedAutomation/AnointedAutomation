@@ -1,24 +1,14 @@
-Year-end giving statement 2028
-Organization: Example Charity
-EIN: 12-3456789
-Issued on: 2029-01-15
-Household: hh-donor-1
-Donors: Example Donor
-Gift 1
-Receipt number: R-000001
-Gift date: 2028-02-29
-Gift: g0001
-Donor: donor-1
-Amount: $500.00
-Acknowledgment: required
+Example Community Fellowship
+Year-end giving statement for 2024
+
+Donor: Pat Example
+Year: 2024
+Cash total: $125.00
+Non-cash gifts: 0
+
+Gifts
+2024-02-29 R-000001 $125.00
 Goods or services: No goods or services were provided in exchange for this contribution.
-Gift 2
-Receipt number: R-000002
-Gift date: 2028-03-01
-Gift: g0002
-Donor: donor-1
-Non-cash gift: Property: A used upright piano
-Acknowledgment: required
-Goods or services: No goods or services were provided in exchange for this contribution.
-Cash total: $500.00
-Non-cash gifts: 1
+
+Summary: This statement lists the gifts Pat Example made to Example Community Fellowship during 2024. Each line states what, if anything, was provided in exchange for that gift.
+EIN: 00-0000000

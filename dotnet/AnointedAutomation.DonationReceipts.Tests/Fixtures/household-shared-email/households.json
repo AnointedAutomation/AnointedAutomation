@@ -1,0 +1,26 @@
+{
+  "households": [
+    {
+      "id": "hh-donor-1",
+      "primary": "donor-1",
+      "members": [
+        {
+          "donorId": "donor-1",
+          "reason": "primary"
+        },
+        {
+          "donorId": "donor-2",
+          "reason": "sharedEmail"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "household.shared-email",
+      "severity": "warning",
+      "message": "Donors donor-1 and donor-2 share the email shared@example.com; review the household.",
+      "subjectId": "hh-donor-1"
+    }
+  ]
+}

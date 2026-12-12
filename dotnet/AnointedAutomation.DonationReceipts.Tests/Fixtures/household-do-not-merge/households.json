@@ -1,0 +1,32 @@
+{
+  "households": [
+    {
+      "id": "hh-donor-1",
+      "primary": "donor-1",
+      "members": [
+        {
+          "donorId": "donor-1",
+          "reason": "primary"
+        }
+      ]
+    },
+    {
+      "id": "hh-donor-2",
+      "primary": "donor-2",
+      "members": [
+        {
+          "donorId": "donor-2",
+          "reason": "primary"
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "code": "household.do-not-merge-honored",
+      "severity": "info",
+      "message": "Donors donor-1 and donor-2 were kept in separate households because doNotMerge lists them.",
+      "subjectId": null
+    }
+  ]
+}

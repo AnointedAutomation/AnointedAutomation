@@ -1,0 +1,14 @@
+Example Community Fellowship
+Written acknowledgment of a charitable contribution
+
+Receipt number: R-000001
+Issued on: 2027-01-15
+Donor: Pat Example
+Gift date: 2026-12-01
+Gift id: gift-cash
+Amount: $250.00
+Acknowledgment: Required
+
+Goods or services: No goods or services were provided in exchange for this contribution.
+
+EIN: 00-0000000
