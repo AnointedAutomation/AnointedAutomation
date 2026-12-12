@@ -3,8 +3,8 @@ Jesus is King ✝️
 
 
 Email deliverability preflight for Node.js, with no runtime dependencies. This release checks a sending domain's SPF,
-DKIM and DMARC records. The `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses,
-the Gmail and Yahoo bulk-sender readiness score, and the 10DLC SMS campaign arrive with #845 part 2.
+DKIM and DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending
+addresses, the Gmail and Yahoo bulk-sender readiness score, and a 10DLC SMS campaign registration.
 
 The checks are a port of the .NET package `AnointedAutomation.Deliverability`: the same finding codes, severities,
 messages and JSON, so a team can run the same preflight from Node or .NET and get the same answers.
@@ -13,8 +13,7 @@ MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointed
 
 ## Status
 
-The npm package ships the SPF, DKIM and DMARC checks. The header, reverse DNS, readiness and 10DLC checks arrive with
-#845 part 2. The command-line report lands with #844.
+The npm package ships every check the .NET package has. The command-line report lands with #844.
 
 | Area | Issue |
 |---|---|
@@ -31,9 +30,10 @@ The npm package ships the SPF, DKIM and DMARC checks. The header, reverse DNS, r
 
 ### Parity fixtures
 
-The cases live with the .NET package, in `dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/dns/`: each
-file holds the records and the `expected` JSON the .NET package writes for them. `test/parity.test.js` runs every case
-here and fails when a code, severity, message, evidence or docUrl differs. The expected files were written by the .NET package itself, so regenerate them with the .NET
+The cases live with the .NET package, in `dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/`: `dns/`
+holds SPF, DKIM and DMARC records, `headers/` holds a header block and its message kind, and `sms/` holds a 10DLC
+registration, and each file carries the `expected` JSON the .NET package writes for it. `test/parity.test.js` runs
+every case here and fails when a code, severity, message, evidence or docUrl differs. The expected files were written by the .NET package itself, so regenerate them with the .NET
 checkers when a case changes. The shared fixture folder belongs to #846.
 
 ## Findings
@@ -214,6 +214,120 @@ console.log(dmarc.effectivePolicy);   // reject, quarantine, noneMonitor, missin
 | `dmarc.policy-none` | info | `p=none`, which monitors without blocking. |
 | `dmarc.subdomain-weaker` | info | `sp` is weaker than `p`. |
 | `dmarc.dns-error` | warning | A TXT query timed out or failed. |
+
+## Unsubscribe headers
+
+`checkUnsubscribe(headers, kind)` checks the `List-Unsubscribe` URIs (RFC 2369 section 3.2), the exact
+`List-Unsubscribe-Post` token (RFC 8058 section 3.1) and whether a `DKIM-Signature` lists both headers in its `h=` tag
+(RFC 8058 section 4). It never requests a URI and never verifies a signature. Pass the raw header block or a list of
+`{name, value}` pairs.
+
+```js
+import { checkUnsubscribe, MessageKind } from "@anointedautomation/anointed-deliverability";
+
+const result = checkUnsubscribe(rawHeaders, MessageKind.Marketing);
+console.log(result.oneClickReady, result.unsubscribeUris);
+```
+
+| Code | Severity | What it means |
+|---|---|---|
+| `unsub.missing` | error | Marketing mail has no `List-Unsubscribe` header. |
+| `unsub.no-post-header` | error | Marketing mail has no `List-Unsubscribe-Post` header. |
+| `unsub.no-dkim-signature` | error | Marketing mail has no `DKIM-Signature` header. |
+| `unsub.no-https` | error | No `https` URI, so one-click unsubscribe is impossible. |
+| `unsub.not-signed` | error for marketing, warning for transactional | No signature lists both headers in its `h=` tag. |
+| `unsub.duplicate-header` | error | More than one `List-Unsubscribe` header, which RFC 2369 forbids. |
+| `unsub.post-value` | error | The post value is not the exact `List-Unsubscribe=One-Click` token. |
+| `unsub.syntax` | error | Text outside the `<URI>` angle brackets. |
+| `unsub.http-uri` | warning | A URI uses `http`, which is not secure. |
+| `unsub.multiple-https` | info | More than one `https` URI; a mail client uses the first. |
+| `unsub.signature-not-verified` | info | A signature covers both headers; the signature itself is not checked here. |
+
+## Reverse DNS
+
+`checkPtr(sendingIps, resolver)` reads the PTR name of every sending address and then the A and AAAA records of those
+names, so the reverse lookup is forward-confirmed.
+
+```js
+import { checkPtr } from "@anointedautomation/anointed-deliverability";
+
+const ptr = await checkPtr(["192.0.2.10"], resolver);
+console.log(ptr.ips[0].ptrName, ptr.ips[0].forwardConfirmed);
+```
+
+| Code | Severity | What it means |
+|---|---|---|
+| `ptr.missing` | error | A sending address has no PTR record. |
+| `ptr.not-forward-confirmed` | error | No PTR name of an address resolves back to it. |
+
+## Readiness score
+
+`ReadinessScorer` turns the SPF, DKIM, DMARC, unsubscribe and PTR results into one 0 to 100 score and a ready flag per
+provider, Gmail and Yahoo. The score is the weighted share of the requirements that passed, rounded away from zero; a
+failed hard requirement caps it at 69, and a requirement whose input was not supplied is not assessed rather than
+passed. The requirements are the same JSON table the .NET package ships; `ReadinessScorer.load(text)` reads a custom
+one.
+
+```js
+import {
+  MessageKind, ReadinessInput, ReadinessScorer, SenderProfile, SenderVolume,
+} from "@anointedautomation/anointed-deliverability";
+
+const report = ReadinessScorer.loadDefault().score(
+  new ReadinessInput(spf, dkim, dmarc, unsubscribe, ptr),
+  new SenderProfile(SenderVolume.Bulk, MessageKind.Marketing, 0.1),
+);
+console.log(report.providers[0].provider, report.providers[0].score, report.providers[0].ready);
+console.log(JSON.stringify(report));
+// {"providers":[{"provider":"gmail","ready":true,"score":100,"requirements":[{"id":"spf","status":"passed","hard":true,"weight":20},...],"failed":[],"notAssessed":[]},...],"findings":[...]}
+```
+
+The spam rate is the caller's percentage from the provider's postmaster tools (0 to 100, or `null` when unknown); no
+DNS record carries it. `SenderProfile` rejects the undetermined volume and kind, so the score never guesses.
+
+| Code | Severity | What it means |
+|---|---|---|
+| `readiness.requirement-failed` | error | A hard requirement of a provider is not met. |
+| `readiness.not-assessed` | info | The input a requirement needs was not supplied, so it is not a pass. |
+
+## 10DLC preflight
+
+`TenDlcPreflight` checks a US A2P campaign registration draft before it is submitted to a registry or carrier. It is
+offline: nothing is fetched and no registry is called. The rules are the same data table the .NET package ships, and
+`TenDlcPreflight.load(text)` reads a custom one.
+
+```js
+import { parseCampaignRegistration, TenDlcPreflight } from "@anointedautomation/anointed-deliverability";
+
+const draft = parseCampaignRegistration(json);            // strict: unknown field, missing field or bad name throws
+const result = TenDlcPreflight.loadDefault().check(draft);
+console.log(result.readyToSubmit, result.findings);
+```
+
+| Code | Severity | What it means |
+|---|---|---|
+| `campaign.use-case-missing` | error | The draft declares no use case. |
+| `campaign.description-vague` | error | The description is too short or never names the brand. |
+| `campaign.samples-too-few` | error | Fewer sample messages than the registry asks for. |
+| `campaign.samples-too-many` | warning | More sample messages than the registry asks for. |
+| `campaign.sample-missing-brand` | error | A sample message never names the brand. |
+| `campaign.sample-missing-opt-out` | error | No sample message shows the opt-out wording. |
+| `campaign.public-shortener` | error | A sample links through a public URL shortener. |
+| `campaign.sample-use-case-mismatch` | warning | A marketing phrase in a sample of a non-marketing use case. |
+| `campaign.links-undeclared` | error | A sample has a URL and the draft says it has no links. |
+| `campaign.links-not-in-samples` | warning | The draft declares links and no sample has one. |
+| `campaign.opt-in-unproven` | error | No opt-in method, or verbal or other opt-in without written evidence. |
+| `campaign.opt-out-keywords` | error | The opt-out keywords do not include `STOP`. |
+| `campaign.help-missing` | error | No `HELP` keyword, or a help response that is missing or never names the brand. |
+| `campaign.frequency-missing` | error | The draft does not state the message frequency. |
+| `campaign.privacy-missing` | error | The draft has no privacy policy URL. |
+| `campaign.url-not-https` | error | A policy, terms or opt-in URL does not use https. |
+| `campaign.privacy-no-sms-statement` | error | The privacy text lacks the SMS data-sharing statement. |
+| `campaign.privacy-text-not-supplied` | info | No privacy text was supplied, so that statement was not checked. |
+| `campaign.terms-missing` | warning | The draft has no terms of service URL. |
+| `campaign.charity-needs-ein` | error | A charity campaign supplies no EIN. |
+| `campaign.prohibited-content` | error | The draft flags content carriers prohibit in A2P messages. |
+| `campaign.age-gated` | warning | The draft flags age-gated content. |
 
 ## Command
 

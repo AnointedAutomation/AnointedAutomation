@@ -3,14 +3,22 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { checkDkim, checkDmarc, checkSpf, DeliverabilityReport } from "../src/index.js";
+import {
+  CampaignRegistration,
+  checkDkim,
+  checkDmarc,
+  checkSpf,
+  checkUnsubscribe,
+  DeliverabilityReport,
+  TenDlcPreflight,
+} from "../src/index.js";
 import { DnsResult, DnsStatus } from "../src/dns.js";
 
-// Covers #921: the npm port prints the same report as the .NET package for every shared fixture. The fixtures and their
-// expected JSON live in one place, dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/ (#846), which the
-// .NET parity tests read too. The two reports are compared as text, JSON.stringify(result, null, 2) against the fixture
-// `expected` text, as #921 decides. The only normalisation is the escaping: the .NET serializer writes '"', '&', '\'',
-// '+', '<' and '>' as \u00XX and JSON.stringify leaves them alone, so reportText decodes those escapes on both sides.
+// Covers #921 and #923: the npm port prints the same report as the .NET package for every shared fixture. The fixtures
+// and their expected JSON live in one place, dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/ (#846),
+// which the .NET parity tests read too. The two reports are compared as text, JSON.stringify(result, null, 2) against
+// the fixture `expected` text. The only normalisation is the escaping: the .NET serializer writes '"', '&', '\'', '+',
+// '<' and '>' as \u00XX and JSON.stringify leaves them alone, so reportText decodes those escapes on both sides.
 
 const PARITY_ROOT = new URL(
   "../../../dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/",
@@ -26,21 +34,66 @@ const STATUS_WORDS = Object.freeze({
   servfail: DnsStatus.servfail,
 });
 
-const DNS_KEYS = Object.freeze({
-  spf: ["check", "domain", "profile", "records", "expected"],
-  dkim: ["check", "domain", "selectors", "profile", "records", "expected"],
-  dmarc: ["check", "domain", "organizationalDomain", "profile", "records", "expected"],
+// Every key a fixture of a folder may hold, and the check it names.
+const FIXTURE_KEYS = Object.freeze({
+  dns: {
+    spf: ["check", "domain", "profile", "records", "expected"],
+    dkim: ["check", "domain", "selectors", "profile", "records", "expected"],
+    dmarc: ["check", "domain", "organizationalDomain", "profile", "records", "expected"],
+  },
+  headers: {
+    headers: ["check", "kind", "headers", "expected"],
+  },
+  sms: {
+    sms: ["check", "registration", "expected"],
+  },
 });
 
-// Proves every shared SPF, DKIM and DMARC fixture prints the report the .NET package writes for it, so a code, severity,
-// message, evidence or docUrl that drifts on either side fails here.
+const DEFAULT_SMS_TABLE = TenDlcPreflight.loadDefault();
+
+// Proven by the .NET parity suite and again here: every shared SPF, DKIM and DMARC fixture prints the report the .NET
+// package writes for it, so a code, severity, message, evidence or docUrl that drifts on either side fails here.
 test("parity_spfDkimDmarcFixtures_matchDotnetJson", async (t) => {
   const fixtures = loadFixtures("dns");
 
   for (const [name, fixture] of fixtures) {
     await t.test(name, async () => {
       assert.equal(
-        reportText(await reportOf(fixture)),
+        reportText(await dnsReportOf(fixture)),
+        reportText(fixture.expected),
+        `The npm report for ${name} is not the text the .NET package expects.`,
+      );
+    });
+  }
+});
+
+// Proves every shared header fixture prints the report the .NET package writes for it, so the unsubscribe check keeps
+// the same codes, severities, messages, evidence and docUrls.
+test("parity_headersFixtures_matchDotnetJson", async (t) => {
+  const fixtures = loadFixtures("headers");
+
+  for (const [name, fixture] of fixtures) {
+    await t.test(name, () => {
+      const result = checkUnsubscribe(fixture.headers, fixture.kind);
+      assert.equal(
+        reportText(reportOf(result.findings)),
+        reportText(fixture.expected),
+        `The npm report for ${name} is not the text the .NET package expects.`,
+      );
+    });
+  }
+});
+
+// Proves every shared registration fixture prints the report the .NET package writes for it, so the 10DLC preflight
+// keeps the same codes, severities, messages, evidence and docUrls.
+test("parity_smsFixtures_matchDotnetJson", async (t) => {
+  const fixtures = loadFixtures("sms");
+
+  for (const [name, fixture] of fixtures) {
+    await t.test(name, () => {
+      const result = DEFAULT_SMS_TABLE.check(new CampaignRegistration(fixture.registration));
+      assert.equal(
+        reportText(reportOf(result.findings)),
         reportText(fixture.expected),
         `The npm report for ${name} is not the text the .NET package expects.`,
       );
@@ -63,7 +116,19 @@ function reportText(report) {
 }
 
 /**
- * Reads every fixture of one shared folder, sorted by file name.
+ * Collects findings into the report shape both stacks write.
+ *
+ * @param {object[]} findings The findings.
+ * @returns {object} The plain report object.
+ */
+function reportOf(findings) {
+  const report = new DeliverabilityReport();
+  report.addRange(findings);
+  return JSON.parse(JSON.stringify(report));
+}
+
+/**
+ * Reads every fixture of one shared folder, sorted by file name, and checks its keys.
  *
  * @param {string} folder The folder under the shared parity root.
  * @returns {Array<[string, object]>} One entry per file: the name and the parsed fixture.
@@ -77,11 +142,11 @@ function loadFixtures(folder) {
   return names.map((name) => {
     const fixture = JSON.parse(readFileSync(new URL(name, directory), "utf8"));
     assert.ok(
-      Object.hasOwn(DNS_KEYS, fixture.check),
+      Object.hasOwn(FIXTURE_KEYS[folder], fixture.check),
       `The fixture ${folder}/${name} names a check this test does not run: ${fixture.check}.`,
     );
 
-    const allowed = DNS_KEYS[fixture.check];
+    const allowed = FIXTURE_KEYS[folder][fixture.check];
     for (const key of Object.keys(fixture)) {
       assert.ok(allowed.includes(key), `The fixture ${folder}/${name} has an unknown key: ${key}.`);
     }
@@ -91,12 +156,12 @@ function loadFixtures(folder) {
 }
 
 /**
- * Runs the check a fixture names and returns its report as the plain object both stacks write.
+ * Runs the DNS check a fixture names and returns its report as the plain object both stacks write.
  *
  * @param {object} fixture The fixture.
  * @returns {Promise<object>} The parsed report.
  */
-async function reportOf(fixture) {
+async function dnsReportOf(fixture) {
   const resolver = fixtureResolver(fixture.records);
   let result;
 
@@ -109,9 +174,7 @@ async function reportOf(fixture) {
     result = await checkDmarc(fixture.domain, fixture.organizationalDomain, resolver);
   }
 
-  const report = new DeliverabilityReport();
-  report.addRange(result.findings);
-  return JSON.parse(JSON.stringify(report));
+  return reportOf(result.findings);
 }
 
 /**

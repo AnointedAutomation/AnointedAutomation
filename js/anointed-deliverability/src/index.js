@@ -6,3 +6,23 @@ export { createNodeDnsResolver } from "./node-dns-resolver.js";
 export { checkSpf, SpfResult } from "./spf.js";
 export { checkDkim, DkimCommonSelectors, DkimResult, DkimSelectorResult } from "./dkim.js";
 export { checkDmarc, DmarcPolicy, DmarcRecordSource, DmarcResult } from "./dmarc.js";
+export { checkUnsubscribe, MessageKind, UnsubscribeResult } from "./unsubscribe.js";
+export { checkPtr, PtrIpResult, PtrResult } from "./ptr.js";
+export {
+  ProviderReadiness,
+  ReadinessInput,
+  ReadinessReport,
+  ReadinessScorer,
+  RequirementResult,
+  RequirementStatus,
+  SenderProfile,
+  SenderVolume,
+} from "./readiness.js";
+export {
+  CampaignRegistration,
+  CampaignUseCase,
+  OptInMethod,
+  parseCampaignRegistration,
+  TenDlcPreflight,
+  TenDlcResult,
+} from "./tendlc.js";
