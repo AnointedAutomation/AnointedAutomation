@@ -200,10 +200,10 @@ namespace AnointedAutomation.Compliance.Tests
             MobileProjectScan scan = MobileProjectScan.Load(new CollectorContext(Root));
             StoreDataInventory inventory = StoreDataInventory.Build(scan);
 
-            Assert.Contains(inventory.Sdks, sdk => sdk.Id == "admob" && sdk.Advertising);
+            Assert.Contains(inventory.Sdks, sdk => string.Equals(sdk.Id, "admob", StringComparison.Ordinal) && sdk.Advertising);
             Assert.True(inventory.Tracking);
-            Assert.Contains(inventory.Apple, item => item.Detail == "Advertising Data");
-            Assert.Contains(inventory.GoogleShared, item => item.Detail == "Advertising ID");
+            Assert.Contains(inventory.Apple, item => string.Equals(item.Detail, "Advertising Data", StringComparison.Ordinal));
+            Assert.Contains(inventory.GoogleShared, item => string.Equals(item.Detail, "Advertising ID", StringComparison.Ordinal));
         }
 
         /// <summary>

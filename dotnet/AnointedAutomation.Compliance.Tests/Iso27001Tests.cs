@@ -938,8 +938,8 @@ namespace AnointedAutomation.Compliance.Tests
             using TempRoot root = new TempRoot();
             root.Write("docs/notes.md", "A reasonable soap and a standard calendar, with secondary notes.\n");
 
-            Assert.DoesNotContain(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => item.Kind == "document");
-            Assert.DoesNotContain(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => item.Kind == "document");
+            Assert.DoesNotContain(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
+            Assert.DoesNotContain(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -953,11 +953,11 @@ namespace AnointedAutomation.Compliance.Tests
             root.Write("docs/soa.md", "The SoA was approved by the steering committee.\n");
             root.Write("docs/nda.md", "Signed NDA on file.\n");
 
-            EvidenceItem soa = Assert.Single(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => item.Kind == "document");
+            EvidenceItem soa = Assert.Single(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
             Assert.Equal("docs/soa.md", soa.FilePath);
             Assert.Equal(1, soa.line);
 
-            EvidenceItem nda = Assert.Single(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => item.Kind == "document");
+            EvidenceItem nda = Assert.Single(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
             Assert.Equal("docs/nda.md", nda.FilePath);
             Assert.Equal(1, nda.line);
         }

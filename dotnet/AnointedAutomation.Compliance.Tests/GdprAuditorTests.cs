@@ -84,7 +84,7 @@ namespace AnointedAutomation.Compliance.Tests
             }
 
             ControlResult dpa = FindControl(run, "GDPR-PROCESSOR-DPA");
-            Assert.Contains(dpa.Evidence, item => item.Kind == "processor" && item.Description.Contains("api.sendgrid.com", StringComparison.Ordinal));
+            Assert.Contains(dpa.Evidence, item => string.Equals(item.Kind, "processor", StringComparison.Ordinal) && item.Description.Contains("api.sendgrid.com", StringComparison.Ordinal));
             Assert.Contains(dpa.HumanEvidenceChecklist, item => item.Contains("api.stripe.com", StringComparison.Ordinal));
         }
 

@@ -366,7 +366,7 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
                             if (!Uri.TryCreate(origin, UriKind.Absolute, out Uri? parsed)
                                 || parsed.Scheme != Uri.UriSchemeHttps
                                 || parsed.UserInfo.Length != 0
-                                || (parsed.AbsolutePath.Length > 1 && parsed.AbsolutePath != "/")
+                                || (parsed.AbsolutePath.Length > 1 && !string.Equals(parsed.AbsolutePath, "/", StringComparison.Ordinal))
                                 || parsed.Query.Length != 0
                                 || parsed.Fragment.Length != 0)
                             {

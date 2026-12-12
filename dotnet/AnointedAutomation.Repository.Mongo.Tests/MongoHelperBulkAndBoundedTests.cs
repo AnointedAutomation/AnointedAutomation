@@ -82,7 +82,7 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         private static MongoBulkWriteException<MongoTestDoc> BulkFailure(int batchSize, int failedIndex, int unprocessed = 0)
         {
             ConstructorInfo errorCtor = typeof(BulkWriteError).GetConstructors(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance)[0];
-            object?[] errorArgs = errorCtor.GetParameters().Select(p => p.ParameterType == typeof(int) && p.Name == "index" ? (object)failedIndex
+            object?[] errorArgs = errorCtor.GetParameters().Select(p => p.ParameterType == typeof(int) && string.Equals(p.Name, "index", StringComparison.Ordinal) ? (object)failedIndex
                 : p.ParameterType == typeof(int) ? 11000
                 : p.ParameterType == typeof(string) ? "duplicate key"
                 : p.ParameterType.IsValueType ? Activator.CreateInstance(p.ParameterType) : null).ToArray();
