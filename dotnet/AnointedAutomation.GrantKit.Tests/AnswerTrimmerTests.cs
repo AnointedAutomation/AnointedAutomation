@@ -123,6 +123,22 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal("We share " + link + " today.", result.Text);
         }
 
+        /// <summary>
+        /// The clause fallback never cuts inside a markdown link either: the colon in the link target and the comma in
+        /// its text are no clause boundaries, so the cut falls at the comma before the link.
+        /// </summary>
+        [Fact]
+        public void Trim_ClauseFallback_DoesNotCutInsideLink()
+        {
+            string text = "First sentence here. Second part one, see [report](https://example.org/a) now, third part ends.";
+
+            TrimResult result = AnswerTrimmer.Trim(text, Words(8));
+
+            Assert.Equal("First sentence here. Second part one.", result.Text);
+            Assert.DoesNotContain("https", result.Text, StringComparison.Ordinal);
+            Assert.EndsWith(".", result.Text, StringComparison.Ordinal);
+        }
+
         /// <summary>A period after the abbreviation Dr is not a sentence end, so the text has two sentences.</summary>
         [Fact]
         public void Trim_Abbreviation_NotSentenceEnd()

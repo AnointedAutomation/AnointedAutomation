@@ -263,7 +263,8 @@ namespace AnointedAutomation.GrantKit.Trimming
 
         /// <summary>
         /// Splits one sentence at its clause boundaries: <c>;</c>, <c>:</c>, <c>,</c> and a space, hyphen, space.
-        /// A clause span ends where its delimiter starts, so its end is where the text is cut.
+        /// A clause span ends where its delimiter starts, so its end is where the text is cut. A delimiter inside a
+        /// markdown link is ignored, because a link is atomic. The same text and options always give the same result.
         /// </summary>
         /// <param name="sentence">The sentence to split. Not null.</param>
         /// <returns>The clause spans, in order, without their delimiters.</returns>
@@ -275,12 +276,17 @@ namespace AnointedAutomation.GrantKit.Trimming
                 throw new ArgumentNullException(nameof(sentence));
             }
             List<TextSpan> spans = new List<TextSpan>();
+            bool[] inLink = MarkLinks(sentence);
             int start = 0;
             for (int i = 0; i < sentence.Length; i++)
             {
                 char current = sentence[i];
                 int cut = -1;
-                if (current == ';' || current == ':' || current == ',')
+                if (inLink[i])
+                {
+                    cut = -1;
+                }
+                else if (current == ';' || current == ':' || current == ',')
                 {
                     cut = i;
                 }
