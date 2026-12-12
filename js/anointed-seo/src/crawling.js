@@ -335,18 +335,19 @@ export function createGuardedFetcher(options) {
     // The key holds the byte cap as well, because the body depends on it: a link check with a small cap must not
     // hand its cut body to a later caller that asked for more.
     const key = `${accept ?? ""}\n${maxBytes}\n${url}`;
-    let answer;
-    if (cache.has(key)) {
-      answer = await cache.get(key);
-    } else {
-      const pending = sendOnce(url, accept, maxBytes);
+    let pending = cache.get(key);
+    if (pending === undefined) {
+      pending = sendOnce(url, accept, maxBytes);
       cache.set(key, pending);
-      answer = await pending;
     }
+    const answer = await pending;
     if (answer.location || answer.error) {
       // A redirect hop is asked for again, so a self-redirect still makes a new request and the cap counts real ones.
-      // A failed request is not kept either, because the next caller deserves a real attempt.
-      cache.delete(key);
+      // A failed request is not kept either, because the next caller deserves a real attempt. Only this caller's own
+      // entry is removed, so a newer healthy entry another caller added under the same key is left alone.
+      if (cache.get(key) === pending) {
+        cache.delete(key);
+      }
     }
     return answer;
   }

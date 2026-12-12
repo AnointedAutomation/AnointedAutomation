@@ -198,25 +198,81 @@ namespace AnointedAutomation.SEO.Tests
         }
 
         /// <summary>
-        /// Proves a request cancelled by its first caller is not cached, so the next caller makes a real request
-        /// instead of inheriting the cancellation for the life of the fetcher.
+        /// Proves a caller that cancels stops only its own wait: the shared request it started still answers, so a later
+        /// caller of the same URL gets that answer instead of a cancelled one.
         /// </summary>
         [Fact]
-        public async Task SingleAsync_CancelledRequest_IsNotCached()
+        public async Task GetAsync_CancelledCaller_SharedRequestStillAnswersTheNextCaller()
         {
-            HangingHandler handler = new HangingHandler();
+            GatedHandler handler = new GatedHandler();
 
             using (GuardedFetcher fetcher = new GuardedFetcher(Options(handler)))
             using (CancellationTokenSource source = new CancellationTokenSource())
             {
                 Task<FetchAnswer> first = fetcher.GetAsync("https://example.com/slow", null, source.Token);
+                await handler.Started;
                 source.Cancel();
                 await Assert.ThrowsAnyAsync<OperationCanceledException>(() => first);
+                handler.Release();
 
                 FetchAnswer second = await fetcher.GetAsync("https://example.com/slow", null, CancellationToken.None);
 
                 Assert.Equal(200, second.statusCode);
-                Assert.Equal(2, handler.Requests);
+                Assert.Equal("ok", second.Body);
+                Assert.Equal(1, handler.Requests);
+            }
+        }
+
+        /// <summary>
+        /// Proves one caller's cancellation does not cancel the shared request that a concurrent caller waits on, so a
+        /// caller that never cancelled never receives an OperationCanceledException.
+        /// </summary>
+        [Fact]
+        public async Task GetAsync_FirstCallerCancels_ConcurrentCallerStillGetsTheAnswer()
+        {
+            GatedHandler handler = new GatedHandler();
+
+            using (GuardedFetcher fetcher = new GuardedFetcher(Options(handler)))
+            using (CancellationTokenSource source = new CancellationTokenSource())
+            {
+                Task<FetchAnswer> cancelling = fetcher.GetAsync("https://example.com/shared", null, source.Token);
+                Task<FetchAnswer> waiting = fetcher.GetAsync("https://example.com/shared", null, CancellationToken.None);
+                await handler.Started;
+                source.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelling);
+                handler.Release();
+
+                FetchAnswer answer = await waiting;
+
+                Assert.Equal(200, answer.statusCode);
+                Assert.Equal("ok", answer.Body);
+                Assert.Equal(1, handler.Requests);
+            }
+        }
+
+        /// <summary>
+        /// Proves a caller whose own wait was cancelled leaves the entry of a shared request that is still running for
+        /// the other waiters, and drops only its own entry, so no duplicate request is made.
+        /// </summary>
+        [Fact]
+        public async Task GetAsync_CancelledWait_KeepsTheRunningSharedRequest()
+        {
+            GatedHandler handler = new GatedHandler();
+
+            using (GuardedFetcher fetcher = new GuardedFetcher(Options(handler)))
+            using (CancellationTokenSource source = new CancellationTokenSource())
+            {
+                Task<FetchAnswer> cancelling = fetcher.GetOnceAsync("https://example.com/held", source.Token);
+                await handler.Started;
+                source.Cancel();
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelling);
+
+                Task<FetchAnswer> waiting = fetcher.GetOnceAsync("https://example.com/held", CancellationToken.None);
+                handler.Release();
+                FetchAnswer answer = await waiting;
+
+                Assert.Equal(200, answer.statusCode);
+                Assert.Equal(1, handler.Requests);
             }
         }
 
@@ -287,19 +343,27 @@ namespace AnointedAutomation.SEO.Tests
             }
         }
 
-        private sealed class HangingHandler : HttpMessageHandler
+        /// <summary>A handler that holds its answer until the test releases it, and ignores its token.</summary>
+        private sealed class GatedHandler : HttpMessageHandler
         {
+            private readonly TaskCompletionSource<bool> _started = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            private readonly TaskCompletionSource<bool> _release = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             private int _requests;
+
+            internal Task Started { get { return _started.Task; } }
 
             internal int Requests { get { return Volatile.Read(ref _requests); } }
 
+            internal void Release()
+            {
+                _release.TrySetResult(true);
+            }
+
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
-                int position = Interlocked.Increment(ref _requests);
-                if (position == 1 && cancellationToken.CanBeCanceled)
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken).ConfigureAwait(false);
-                }
+                Interlocked.Increment(ref _requests);
+                _started.TrySetResult(true);
+                await _release.Task.ConfigureAwait(false);
                 HttpResponseMessage response = new HttpResponseMessage(HttpStatusCode.OK)
                 {
                     Content = new StringContent("ok", Encoding.UTF8, "text/plain"),

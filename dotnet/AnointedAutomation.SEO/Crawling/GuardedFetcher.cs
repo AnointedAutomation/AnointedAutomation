@@ -18,8 +18,8 @@ namespace AnointedAutomation.SEO.Crawling
     /// The one guarded GET the Anointed Automation packages share: every hop passes the host guard, redirects are
     /// followed one hop at a time and capped, a body is read only to the byte cap, and a slow answer is cut by the
     /// timeout. Answers are cached per URL, Accept value and byte cap, so a page and its link check share one request
-    /// and a small cap never hands its cut body to a caller that asked for more. Dispose it to release the handler it
-    /// created.
+    /// and a small cap never hands its cut body to a caller that asked for more. A caller that cancels stops only its
+    /// own wait, because the shared request runs on no caller's token. Dispose it to release the handler it created.
     /// </summary>
     public sealed class GuardedFetcher : IDisposable
     {
@@ -141,11 +141,16 @@ namespace AnointedAutomation.SEO.Crawling
         /// One shared single-hop request. The cache key holds the URL, the Accept value and the byte cap, because the
         /// body depends on all three, so a link check with a small cap cannot replay a cut body to the page crawl. The
         /// answer is stored with its own URL as the requested URL and each caller gets a copy that names the URL it
-        /// asked for. A redirect, failed or cancelled answer is not kept, so a later caller makes a real request
-        /// instead of inheriting an answer that belongs to another request.
+        /// asked for. The shared request runs on no caller's token: a caller that cancels stops waiting and leaves the
+        /// request for the other waiters, so no caller gets a cancellation it never asked for. A redirect or failed
+        /// answer is not kept, so a later caller makes a real request instead of inheriting an answer that belongs to
+        /// another request.
         /// </summary>
         private async Task<FetchAnswer> SingleAsync(string url, string? accept, int maxBytes, string requestedUrl, CancellationToken cancellationToken)
         {
+            // A caller that is already cancelled never joins a request, so its own cancellation always surfaces even
+            // when a shared answer is ready to hand out.
+            cancellationToken.ThrowIfCancellationRequested();
             string key = (accept == null ? string.Empty : accept)
                 + "\n"
                 + maxBytes.ToString(CultureInfo.InvariantCulture)
@@ -154,18 +159,21 @@ namespace AnointedAutomation.SEO.Crawling
             Lazy<Task<FetchAnswer>> entry = cache.GetOrAdd(
                 key,
                 ignored => new Lazy<Task<FetchAnswer>>(
-                    () => SendOnceAsync(url, accept, maxBytes, cancellationToken),
+                    // The shared request belongs to no single caller, so it runs on no caller's token. The timeout still
+                    // bounds it, and each caller's own token stops that caller's wait below.
+                    () => SendOnceAsync(url, accept, maxBytes, CancellationToken.None),
                     LazyThreadSafetyMode.ExecutionAndPublication));
             FetchAnswer answer;
             try
             {
-                // A caller that cancels stops waiting; the request it started is shared, so its cancellation reaches
-                // the waiters of that same request, and the entry is dropped below so no later caller inherits it.
                 answer = await entry.Value.WaitAsync(cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
-                Drop(key);
+                // The caller stopped waiting. While the shared request is still running it serves the other waiters, so
+                // its entry stays; an entry whose own request has already ended is dropped, so no later caller
+                // inherits it.
+                DropIfFinished(key, entry);
                 throw;
             }
             if (answer.Location != null || (!answer.blocked && answer.Failure != null))
@@ -173,16 +181,30 @@ namespace AnointedAutomation.SEO.Crawling
                 // A redirect hop is asked for again on the next request instead of being replayed from the cache, so a
                 // self-redirect still makes a new request each time and the redirect cap counts real requests. A
                 // failed request is not kept either, because a retry deserves a real attempt.
-                Drop(key);
+                Drop(key, entry);
             }
             return answer.WithRequestedUrl(requestedUrl);
         }
 
-        /// <summary>Drops one cache entry, so the next caller of that URL makes its own request.</summary>
-        private void Drop(string key)
+        /// <summary>
+        /// Drops the one cache entry this caller awaited, so a newer healthy entry another caller added under the same
+        /// key is left alone.
+        /// </summary>
+        private void Drop(string key, Lazy<Task<FetchAnswer>> entry)
         {
-            Lazy<Task<FetchAnswer>>? removed;
-            cache.TryRemove(key, out removed);
+            cache.TryRemove(new KeyValuePair<string, Lazy<Task<FetchAnswer>>>(key, entry));
+        }
+
+        /// <summary>
+        /// Drops this caller's entry only when the shared request behind it has already ended, because a request that is
+        /// still running is still the answer for the other waiters.
+        /// </summary>
+        private void DropIfFinished(string key, Lazy<Task<FetchAnswer>> entry)
+        {
+            if (entry.IsValueCreated && entry.Value.IsCompleted)
+            {
+                Drop(key, entry);
+            }
         }
 
         /// <summary>
