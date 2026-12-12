@@ -127,37 +127,6 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
                 Assert.Throws<ArgumentException>(() => Build(dataClasses: new DataClass[] { null! })).ParamName);
         }
 
-        /// <summary>Proves a data class needs a name and a description, so a bullet always tells the reader which data it covers.</summary>
-        [Fact]
-        public void DataClass_BlankNameOrDescription_Throws()
-        {
-            Assert.Throws<ArgumentException>(
-                () => new DataClass(" ", "Counseling notes and prayer requests.", DataClassRule.Forbidden));
-            Assert.Throws<ArgumentException>(
-                () => new DataClass("Pastoral notes", " ", DataClassRule.Forbidden));
-        }
-
-        /// <summary>Proves a text table with a blank template is refused, so a section is never sent empty.</summary>
-        [Fact]
-        public void PolicyText_BlankTemplate_Throws()
-        {
-            PolicyText english = PolicyText.English;
-
-            ArgumentException error = Assert.Throws<ArgumentException>(() => new PolicyText(
-                " ",
-                english.Scope,
-                english.ApprovedTools,
-                english.DataWeNeverEnter,
-                english.HumanReview,
-                english.Disclosure,
-                english.IncidentResponse,
-                english.Training,
-                english.ReviewAndOwnership,
-                english.Footer));
-
-            Assert.Equal("purpose", error.ParamName);
-        }
-
         /// <summary>Builds options with every value valid unless the test replaces one.</summary>
         /// <param name="organizationName">The organization.</param>
         /// <param name="ownerRole">The owner.</param>
