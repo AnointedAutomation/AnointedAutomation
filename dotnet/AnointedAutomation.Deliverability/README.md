@@ -10,14 +10,14 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 
 ## Status
 
-This release adds the SPF check tracked by #838, the DMARC check tracked by #840 and the unsubscribe header check
-tracked by #841 to the skeleton from #836: the typed finding and report, the `DnsResult` contract every check reads DNS
-through, `SpfChecker`, `DmarcChecker` and `UnsubscribeHeaderChecker`. The other checks ship in the epic's child issues:
+This release adds the SPF check tracked by #838, the DKIM selector check tracked by #839, the DMARC check
+tracked by #840 and the unsubscribe header check tracked by #841 to the skeleton from #836: the typed finding
+and report, the `DnsResult` contract every check reads DNS through, `SpfChecker`, `DkimChecker`,
+`DmarcChecker` and `UnsubscribeHeaderChecker`. The other checks ship in the epic's child issues:
 
 | Area | Issue |
 |---|---|
 | DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
 | DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
 | Gmail and Yahoo bulk-sender readiness score | #842 |
 | 10DLC campaign-registration preflight | #843 |
@@ -112,6 +112,54 @@ because a redirect target replaces the root's verdict (RFC 7208 section 6.1); an
 | `spf.record-large` | Info | The record is over 450 bytes (section 3.4) |
 | `spf.lookup-traversal-capped` | Info | The walk stopped after 50 lookups (section 4.6.4) |
 | `spf.ranges-truncated` | Info | More than 500 authorized ranges (section 5.6) |
+
+## DKIM
+
+`DkimChecker.CheckAsync(domain, selectors, options, resolver)` reads the key record at
+`<selector>._domainkey.<domain>` per RFC 6376 section 3.6.1. DKIM keys cannot be found without a selector, so the
+caller passes the selectors it signs with; `DkimCheckOptions.DiscoverCommonSelectors` opts into probing the nine common
+names in `DkimChecker.CommonSelectors` (`default`, `selector1`, `selector2`, `s1`, `s2`, `k1`, `google`, `mail`,
+`dkim`). The checker follows a CNAME chain of at most eight hops, then reads one TXT record. It parses the `v`, `k`,
+`h`, `p` and `t` tags, reads the RSA modulus length from the DER key or checks the 32-byte ed25519 key (RFC 8463), and
+reports a missing selector, a revoked key, an unknown key type, a short key, a test key, a SHA-1-only `h=` or a DNS
+failure as a finding. A missing selector that discovery found is not a finding, because the sender never claimed it.
+
+```csharp
+using AnointedAutomation.Deliverability.Dkim;
+
+DkimResult result = await DkimChecker.CheckAsync(
+    "example.com",
+    new string[] { "selector1" },
+    new DkimCheckOptions(),
+    resolver);
+
+foreach (DkimSelectorResult selector in result.Selectors)
+{
+    Console.WriteLine(selector.Selector);   // selector1
+    Console.WriteLine(selector.Found);      // true
+    Console.WriteLine(selector.KeyType);    // rsa
+    Console.WriteLine(selector.KeyBits);    // 2048
+}
+```
+
+`DkimResult` carries `Domain`, `Selectors` (one `DkimSelectorResult` per selector, in the order checked) and
+`Findings` (sorted by severity descending, then code and evidence). `DkimSelectorResult` carries `Selector`, `Found`,
+`KeyType` (`rsa` when the `k` tag is absent), `KeyBits` (the RSA modulus length, or 256 for ed25519), `Revoked` and
+`TestMode`. When no checked selector has a key record, one `dkim.none-found` finding covers the run.
+
+| Code | Severity | Rule |
+|---|---|---|
+| `dkim.syntax` | Error | The record is not a valid tag list, repeats a tag, has `v` not first or not `DKIM1`, has no `p=`, is not valid base64 or DER, is an ed25519 key that is not 32 bytes, or the name has more than one TXT record (section 3.6.1) |
+| `dkim.selector-missing` | Error | A selector the caller asked for has no key record (section 3.6.1) |
+| `dkim.none-found` | Error | No checked selector has a key record (section 3.6.1) |
+| `dkim.cname-chain-too-long` | Error | The CNAME chain is longer than 8 hops, so no key record was read (section 3.6.1) |
+| `dkim.key-type` | Error | `k` is neither `rsa` nor `ed25519` (section 3.6.1) |
+| `dkim.key-too-short` | Error | The RSA modulus is under 1024 bits (section 3.6.1) |
+| `dkim.key-revoked` | Warning | `p=` is empty, which revokes the key (section 3.6.1) |
+| `dkim.test-mode` | Warning | `t=y` marks the key as a test key (section 3.6.1) |
+| `dkim.sha1-only` | Warning | `h=` lists only `sha1`, which RFC 8301 deprecates (RFC 8301 section 3.1) |
+| `dkim.dns-error` | Warning | The TXT query timed out or failed; the selector was not checked (section 3.6.1) |
+| `dkim.key-short` | Info | The RSA modulus is under 2048 bits, the recommended size (section 3.6.1) |
 
 ## DMARC
 
