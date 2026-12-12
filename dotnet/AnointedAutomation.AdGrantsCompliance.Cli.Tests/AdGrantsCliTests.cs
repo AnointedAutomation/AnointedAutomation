@@ -32,6 +32,25 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli.Tests
             return code;
         }
 
+        /// <summary>
+        /// Proves whether this process can read a file that allows nobody to read it. A root account can, because it
+        /// bypasses the file mode.
+        /// </summary>
+        /// <param name="path">The file to read. Not null.</param>
+        /// <returns>True when the read succeeds.</returns>
+        private static bool Reads(string path)
+        {
+            try
+            {
+                File.ReadAllText(path);
+                return true;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
         /// <summary>Copies the eight exports of the fixture account into a folder.</summary>
         /// <param name="folder">The folder to fill. Not null.</param>
         private static void CopyAccountTo(string folder)
@@ -253,7 +272,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli.Tests
 
         /// <summary>
         /// Proves an export the account may not read is exit 2 with one line and no stack trace, which is the
-        /// UnauthorizedAccessException branch of the read. A file mode is a Unix idea, so the test runs on Unix only.
+        /// UnauthorizedAccessException branch of the read. A file mode is a Unix idea, so the test runs on Unix only, and
+        /// it returns early when the process still reads the file, as a root account does.
         /// </summary>
         [Fact]
         public void DeniedExport_Exit2()
@@ -271,6 +291,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli.Tests
                 CopyAccountTo(folder);
                 File.WriteAllText(path, "Campaign,Campaign status,Campaign type\nCommunity Outreach,Enabled,Search\n");
                 File.SetUnixFileMode(path, UnixFileMode.None);
+                if (Reads(path))
+                {
+                    return;
+                }
 
                 int code = Run(
                     new[] { folder, "--map", "Campaign=accounts.csv" },
