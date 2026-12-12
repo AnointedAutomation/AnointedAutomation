@@ -674,15 +674,25 @@ Next.js App Router helpers on top of `@anointedautomation/sso` (dependency; reus
   links `../anointed-sso` for `npm test` while the registry copy is absent.
 
 ### @anointedautomation/anointed-donation-receipts v1.0.0 (`js/anointed-donation-receipts/`)
-The shared donation receipt model for Node 20+ with no runtime dependencies: `Organization`, `PostalAddress`, `Donor`,
-`GiftBenefit`, `Gift`, the frozen `GiftKind`, `NonCashCategory` and `ReceiptSeverity` enums, `ReceiptFinding` and
-`FixedClock`.
+The npm port of `AnointedAutomation.DonationReceipts` for Node 20+ with no runtime dependencies, with the same rules,
+field names, finding codes and output bytes: the shared model, the receipt rules, quid pro quo, non-cash descriptions,
+the household resolver, year-end statements, HTML and text templates and the fixed JSON writer.
 
-- Constructors take one object argument with the camelCase field names. Money is an integer `amountMinor` checked with
-  `Number.isSafeInteger`, dates are `YYYY-MM-DD` calendar strings checked against the real calendar, and every
-  constructor throws a `TypeError` with the same message as the .NET package.
-- `index.d.ts`: TypeScript definitions for every export.
-- Tests: `test/models.test.js` (node:test).
+- `src/models.js`: `Organization`, `PostalAddress`, `Donor`, `GiftBenefit`, `Gift`, the frozen `GiftKind`,
+  `NonCashCategory` and `ReceiptSeverity` enums, `ReceiptFinding` and `FixedClock`. One object argument, camelCase
+  fields, a `TypeError` with the same message as the .NET package.
+- `src/rules.js`: `IrsRules` (25000 and 7500 minor units), `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `ReceiptPath`,
+  `StatementTexts` (`pub1771`), `QuidProQuo`/`QuidProQuoResult`, `InsubstantialPolicy` and the internal receipt rules.
+- `src/receipts.js`: `ReceiptBuilder.build`, `ReceiptOptions`, `Receipt` (`toJson()`), `InMemoryReceiptNumbering`.
+- `src/households.js`: `HouseholdOptions`, `HouseholdResolver.resolve`, `Household`, `HouseholdMember`,
+  `HouseholdJoinReason`, `HouseholdResult`.
+- `src/statements.js`: `StatementBuilder.build`, `StatementOptions`, `YearEndStatement`, `StatementLine`.
+- `src/templates.js`: `ReceiptTemplate` and `StatementTemplate` (`renderHtml`, `renderText`) and `escapeHtml`.
+  `src/json.js`: `toJsonText`, the two-space camelCase writer that escapes like `System.Text.Json`. `src/money.js`:
+  `MoneyFormat.usd`. `src/dates.js`: calendar-date helpers with no clock.
+- `index.d.ts`: TypeScript definitions for every export; `test/types/usage.ts` is the type-checked usage file.
+- Tests: `test/*.test.js` (node:test). `test/parity.test.js` compares every produced receipt JSON/HTML/text and
+  statement list/HTML/text with `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/` byte for byte.
 
 ### @anointedautomation/anointed-a11y-audit v1.0.0 (`js/anointed-a11y-audit/`)
 WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies, the JS mirror of AnointedAutomation.A11yAudit.
