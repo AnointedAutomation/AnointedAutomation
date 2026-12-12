@@ -363,7 +363,7 @@ export class Receipt {
 
 /** Assigns the next receipt number: the prefix and the number padded to six digits. */
 export class InMemoryReceiptNumbering {
-  constructor(fields: { prefix: string; start?: number });
+  constructor(fields: { prefix: string; start: number });
   next(): string;
 }
 

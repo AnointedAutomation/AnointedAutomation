@@ -204,6 +204,16 @@ test("numbering hands out one number per receipt", () => {
 });
 
 /**
+ * Proves the numbering refuses a missing first number, so a receipt can never start at an assumed zero.
+ */
+test("numbering needs its first number", () => {
+  assert.throws(
+    () => new InMemoryReceiptNumbering({ prefix: "R-" }),
+    /The first receipt number is required, as an integer; the kit never assumes a start\./u,
+  );
+});
+
+/**
  * Proves the numbering pads to six digits, so `R-1` never appears next to `R-000002`.
  */
 test("numbering pads to six digits", () => {

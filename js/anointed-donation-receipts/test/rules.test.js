@@ -212,6 +212,23 @@ test("a non-cash gift is described and never valued", () => {
 });
 
 /**
+ * Proves an unknown non-cash category fails fast instead of printing a raw value next to the property description.
+ */
+test("an unknown non-cash category throws", () => {
+  const unknown = gift({
+    kind: "nonCash",
+    amountMinor: null,
+    description: "A thing",
+    nonCashCategory: "gadget",
+  });
+
+  assert.throws(
+    () => evaluateReceiptRules(organization(), unknown, StatementTexts.pub1771),
+    /Gift gift-1 non-cash category gadget is not a NonCashCategory value\./u,
+  );
+});
+
+/**
  * Proves the insubstantial test uses the low-cost article limit whatever the payment is, and the caller's own limits
  * otherwise, so the library never guesses the year's figures.
  */

@@ -340,9 +340,14 @@ const NON_CASH_NAMES = Object.freeze({
 export function evaluateReceiptRules(organization, gift, texts) {
   const reportable = reportableBenefits(organization, gift);
   const statement = statementFor(organization, gift, reportable, texts);
-  const nonCashDescription = gift.kind === GiftKind.NonCash
-    ? `${NON_CASH_NAMES[gift.nonCashCategory] ?? gift.nonCashCategory}: ${gift.description}`
-    : null;
+  let nonCashDescription = null;
+  if (gift.kind === GiftKind.NonCash) {
+    const categoryName = NON_CASH_NAMES[gift.nonCashCategory];
+    if (categoryName === undefined) {
+      throw new TypeError(`Gift ${gift.id} non-cash category ${gift.nonCashCategory} is not a NonCashCategory value.`);
+    }
+    nonCashDescription = `${categoryName}: ${gift.description}`;
+  }
 
   return new ReceiptRuleResult({
     path: pathFor(gift, reportable),

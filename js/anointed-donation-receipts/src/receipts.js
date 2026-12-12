@@ -128,24 +128,23 @@ export class InMemoryReceiptNumbering {
   #next;
 
   /**
-   * @param {{ prefix: string, start?: number }} fields The text before the number and the first number to hand out.
-   * @throws {TypeError} The prefix is missing.
+   * @param {{ prefix: string, start: number }} fields The text before the number and the first number to hand out.
+   * @throws {TypeError} The prefix or the first number is missing.
    * @throws {RangeError} The first number is negative.
    */
   constructor(fields) {
     if (typeof fields.prefix !== "string") {
       throw new TypeError("The receipt number prefix is required.");
     }
-    const start = fields.start ?? 0;
-    if (!Number.isSafeInteger(start)) {
-      throw new TypeError("The first receipt number must be an integer.");
+    if (!Number.isSafeInteger(fields.start)) {
+      throw new TypeError("The first receipt number is required, as an integer; the kit never assumes a start.");
     }
-    if (start < 0) {
+    if (fields.start < 0) {
       throw new RangeError("The first receipt number must not be negative.");
     }
 
     this.#prefix = fields.prefix;
-    this.#next = start;
+    this.#next = fields.start;
     Object.freeze(this);
   }
 

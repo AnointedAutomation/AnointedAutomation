@@ -3,36 +3,62 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import * as packageExports from "../src/index.js";
 
 const PACKAGE_ROOT = fileURLToPath(new URL("../", import.meta.url));
 const USAGE_FILE = "test/types/usage.ts";
+const TSC_ARGS = Object.freeze([
+  "--noEmit",
+  "--strict",
+  "--target",
+  "es2022",
+  "--module",
+  "nodenext",
+  "--moduleResolution",
+  "nodenext",
+  USAGE_FILE,
+]);
 
 /**
- * Runs the TypeScript compiler over the usage file, or explains that it is not installed.
+ * Runs the TypeScript compiler over the usage file. It uses a compiler installed next to the package first, then one on
+ * the path, then `npx --yes --package typescript@5`, which is the command the CI workflow runs. There is no weaker
+ * fallback: a machine that cannot obtain a compiler fails the test.
  *
- * @returns {{ ran: boolean, output: string }} Whether the compiler ran, and what it said.
+ * @returns {{ command: string | null, status: number | null, output: string }} What ran, its exit status and its text.
  */
-function runTypeCheck() {
-  const result = spawnSync(
-    "tsc",
-    ["--noEmit", "--strict", "--target", "es2022", "--module", "nodenext", "--moduleResolution", "nodenext", USAGE_FILE],
-    { cwd: PACKAGE_ROOT, encoding: "utf8" },
-  );
+function typeCheck() {
+  const local = fileURLToPath(new URL("../node_modules/.bin/tsc", import.meta.url));
+  const attempts = existsSync(local)
+    ? [{ command: local, args: TSC_ARGS }]
+    : [
+      { command: "tsc", args: TSC_ARGS },
+      { command: "npx", args: ["--yes", "--package", "typescript@5", "tsc", ...TSC_ARGS] },
+    ];
 
-  if (result.error !== undefined && result.error.code === "ENOENT") {
-    return { ran: false, output: "" };
+  const missing = [];
+  for (const attempt of attempts) {
+    const result = spawnSync(attempt.command, attempt.args, { cwd: PACKAGE_ROOT, encoding: "utf8" });
+    if (result.error !== undefined && result.error.code === "ENOENT") {
+      missing.push(attempt.command);
+      continue;
+    }
+
+    return {
+      command: attempt.command,
+      status: result.status,
+      output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim(),
+    };
   }
 
-  return { ran: true, output: `${result.stdout ?? ""}${result.stderr ?? ""}`.trim() };
+  return { command: null, status: null, output: `No TypeScript compiler was found (${missing.join(", ")}).` };
 }
 
 /**
- * Proves the declarations type-check against a small usage file: `tsc --noEmit --strict` passes, so every export,
- * field and method the usage file names exists with the declared type. When TypeScript is not installed, the test
- * proves instead that the usage file imports only declared names, so it never passes by naming a lost export.
+ * Proves the declarations type-check against a small usage file: the compiler exits 0 under `--strict`, so every
+ * export, field and method the usage file names exists with the declared type. A machine without a compiler fails here
+ * instead of passing on a weaker check, and the CI workflow runs the same command as its own step.
  */
 test("index.d.ts type-checks against the usage file", () => {
   const declarations = readFileSync(new URL("../index.d.ts", import.meta.url), "utf8");
@@ -47,12 +73,9 @@ test("index.d.ts type-checks against the usage file", () => {
       `index.d.ts does not declare ${name}, which the usage file imports.`);
   }
 
-  const checked = runTypeCheck();
-  if (!checked.ran) {
-    return;
-  }
-
-  assert.equal(checked.output, "", "The TypeScript compiler reported a problem with the usage file.");
+  const checked = typeCheck();
+  assert.notEqual(checked.command, null, checked.output);
+  assert.equal(checked.status, 0, `The TypeScript compiler reported a problem with ${USAGE_FILE}:\n${checked.output}`);
 });
 
 /**

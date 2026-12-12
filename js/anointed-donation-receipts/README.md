@@ -106,7 +106,10 @@ const text = template.renderText(receipt);
 - **Intangible religious benefits.** Only a religious organization, and only when every benefit is intangible and
   religious, gets the Publication 1771 intangible-religious-benefits statement.
 - **Non-cash gifts.** The receipt prints `{category}: {description}`, for example `Vehicle: 2012 sedan`, and never a
-  value. The donor reports the value on IRS Form 8283.
+  value. An unknown category is a `TypeError`, never a raw value printed on the receipt. The donor reports the value on
+  IRS Form 8283.
+- **Numbering.** `InMemoryReceiptNumbering` takes the prefix and the first number, hands out one number per
+  acknowledgment and pads it to six digits. It never assumes where a sequence starts.
 - **Currency.** The IRS thresholds are US dollar amounts, so a gift in any other currency is a `TypeError`.
 
 ## Households
@@ -197,9 +200,11 @@ output. `test/determinism.test.js` builds every shared case twice, reverses the 
 
 ## Types
 
-`index.d.ts` declares every export. `test/types/usage.ts` imports the whole public API and `test/types.test.js`
-type-checks it with `tsc --noEmit --strict` when TypeScript is installed, and otherwise proves the usage file imports
-only names the declarations hold.
+`index.d.ts` declares every export. `test/types/usage.ts` imports the whole public API, and `test/types.test.js`
+type-checks it with `tsc --noEmit --strict` under TypeScript 5. The test fails when no compiler can be found, so a
+machine without one cannot pass on a weaker check. The CI workflow
+(`.github/workflows/js-anointed-donation-receipts.yml`) runs `npx --yes --package typescript@5 tsc --noEmit --strict`
+as its own step, and `npm test` uses an installed compiler, a compiler on the path, or the same `npx` command.
 
 ## Legal note
 
