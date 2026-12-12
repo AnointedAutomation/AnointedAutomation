@@ -36,7 +36,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
                 CampaignData campaign = snapshot.Campaigns[i];
-                if (!campaign.IsEnabled)
+                if (!campaign.isEnabled)
                 {
                     continue;
                 }
@@ -48,7 +48,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 int enabled = 0;
                 for (int j = 0; j < campaign.AdGroups.Count; j++)
                 {
-                    if (campaign.AdGroups[j].IsEnabled)
+                    if (campaign.AdGroups[j].isEnabled)
                     {
                         enabled++;
                     }

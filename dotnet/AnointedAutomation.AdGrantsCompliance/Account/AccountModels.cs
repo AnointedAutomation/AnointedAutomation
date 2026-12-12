@@ -316,7 +316,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         public EntityStatus status { get; }
 
         /// <summary>True when the export reports the ad group as enabled.</summary>
-        public bool IsEnabled { get { return this.status == EntityStatus.Enabled; } }
+        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
 
         /// <summary>The ad group id from the export.</summary>
         public string Id { get; }
@@ -414,7 +414,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         public EntityStatus status { get; }
 
         /// <summary>True when the export reports the campaign as enabled.</summary>
-        public bool IsEnabled { get { return this.status == EntityStatus.Enabled; } }
+        public bool isEnabled { get { return this.status == EntityStatus.Enabled; } }
 
         /// <summary>The campaign type, or <see cref="CampaignType.Unknown"/> when the export does not say.</summary>
         public CampaignType type { get; }
