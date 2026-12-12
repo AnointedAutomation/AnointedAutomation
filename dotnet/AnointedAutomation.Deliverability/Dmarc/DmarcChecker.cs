@@ -266,23 +266,6 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 tags.Add(tag);
             }
 
-            bool versionFirst = false;
-            if (tags.Count > 0
-                && string.Equals(tags[0].Name, VersionTag, StringComparison.OrdinalIgnoreCase)
-                && string.Equals(tags[0].Value, VersionValue, StringComparison.Ordinal))
-            {
-                versionFirst = true;
-            }
-            else
-            {
-                report.Add(Finding(
-                    "dmarc.syntax",
-                    DeliverabilitySeverity.Error,
-                    "The DMARC record at " + publishingDomain + " does not begin with v=DMARC1, so receivers do not read it as a DMARC record.",
-                    record,
-                    TagDoc));
-            }
-
             int policyIndex = -1;
             for (int i = 0; i < tags.Count; i++)
             {
@@ -409,7 +392,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 }
             }
 
-            parsed.HasPolicy = versionFirst && policyValid;
+            parsed.HasPolicy = policyValid;
             return parsed;
         }
 
