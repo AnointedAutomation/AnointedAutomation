@@ -357,7 +357,7 @@
       "id": "AnointedAutomation.A11yAudit",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "WCAG 2.2 AA site audit for .NET with no third-party runtime dependency: the rule and finding model (A11yRule, A11yFinding, A11yPageResult, A11ySiteResult), the page and site rule interfaces, the RuleRegistry every rule issue appends to, the A11yEngine and a dependency-free, tolerant HTML parser with parent, children, attributes, line, column and selector path.",
+      "description": "WCAG 2.2 AA site audit for .NET with no third-party runtime dependency: nineteen native rules with their WCAG criteria and impact, the rule and finding model (A11yRule, A11yFinding, A11yPageResult, A11ySiteResult), a guarded fetcher and same-host crawler, an axe-core JSON import, plain-language text, Markdown and HTML reports, JSON and SARIF export, a baseline and a CI gate.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit/README.md",
@@ -369,7 +369,11 @@
       },
       "keyNamespaces": [
         "AnointedAutomation.A11yAudit",
-        "AnointedAutomation.A11yAudit.Html"
+        "AnointedAutomation.A11yAudit.Html",
+        "AnointedAutomation.A11yAudit.Crawl",
+        "AnointedAutomation.A11yAudit.Axe",
+        "AnointedAutomation.A11yAudit.Report",
+        "AnointedAutomation.A11yAudit.Reports"
       ],
       "keyTypes": [
         "A11yRule",
@@ -385,20 +389,32 @@
         "ISiteRule",
         "RuleRegistry",
         "A11yEngine",
-        "HtmlDocument",
-        "HtmlElement",
+        "A11ySiteAuditor",
+        "A11yBaseline",
+        "A11yGate",
+        "A11yGateResult",
+        "GuardedFetcher",
+        "CrawlOptions",
+        "SiteCrawler",
+        "AxeReportImporter",
+        "A11yReportWriter",
+        "A11yJsonReport",
+        "A11ySarifExport",
         "A11yReport",
         "A11yReportBuilder",
         "A11yReportRenderer",
-        "FixEase"
+        "RulePlainText",
+        "FixEase",
+        "HtmlDocument",
+        "HtmlElement"
       ],
-      "notes": "1.0.0 ships the model, the registry, the engine and the parser; the rule issues (#852, #853) add entries to RuleRegistry, whose page and site lists are empty today. A finding snippet is HTML-escaped and cut to 200 characters; the selector path is tag names from html down with #id and 1-based :nth-of-type(n); a finding also carries the element's own text and the text of the heading above it, which give the report its plain-language place; findings are ordered by line, then column, then rule id. Invalid arguments throw ArgumentException naming the argument. 1.0.0 also ships the plain-language report: `A11yReportBuilder.Build(site, generatedOn)` builds one `A11yReport` (verdict, the failed counts by impact in plain words, the top five fixes ranked by people affected and ease, the problems per page with where each one is in the page's own words, who they affect and the CMS fix, the clean pages and what the tool cannot check), and `A11yReportRenderer.ToHtml`, `ToMarkdown` and `ToText` write it three ways from that one model; the words per rule live in `RulePlainText` and target about grade 8 on the Flesch-Kincaid scale, which `ReadingLevel` and a test check."
+      "notes": "1.0.0 ships the model, the rules, the crawler, the axe import, the reports and the gate. A finding snippet is HTML-escaped and cut to 200 characters; the selector path is tag names from html down with #id and 1-based :nth-of-type(n); a finding also carries the element's own text and the text of the heading above it, which give the plain-language report its place; findings are ordered by line, then column, then rule id. target-size, redundant-entry, accessible-authentication and consistent-help report NeedsReview, never Failed, because HTML alone cannot decide them. GuardedFetcher refuses loopback and private hosts, follows at most one same-host redirect, caps a body at 2 MB and times out after 10 seconds; the page cap is 1 to 500 and robots.txt is obeyed. Axe-core JSON is read, never bundled: axe-core is MPL-2.0 and this package is MIT. A11yReportBuilder.Build(site, generatedOn) builds the plain-language report for non-technical staff and A11yReportRenderer.ToHtml, ToMarkdown and ToText write it three ways from one model; RulePlainText holds the words per rule and targets about grade 8 on the Flesch-Kincaid scale. Invalid arguments throw ArgumentException naming the argument."
     },
     {
       "id": "AnointedAutomation.A11yAudit.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "The anointed-a11y-audit dotnet tool for the WCAG 2.2 AA site audit. 1.0.0 is the stub #849 creates: --help/-h prints the usage and exits 0, --version prints the version and exits 0, and any call that would audit prints anointed-a11y-audit: not implemented yet (see #856) on stderr and exits with code 2.",
+      "description": "The anointed-a11y-audit dotnet tool for the WCAG 2.2 AA site audit: it crawls a site with the guarded fetcher, runs the native rules, merges an axe-core JSON report, writes a text, Markdown, HTML, JSON or SARIF report and exits on the CI gate (0 pass, 1 gate failure, 2 invalid arguments).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit.Cli/README.md",
@@ -414,7 +430,7 @@
       "keyTypes": [
         "anointed-a11y-audit"
       ],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. --help/-h and --version exit 0; any other call exits with code 2 until #856 adds the argument parsing, the crawl and the report."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. Options: --format, --output, --fail-under, --max-pages, --url, --axe, --baseline, --write-baseline, --list-rules, --help and --version. A call that cannot audit exits 2, never 0."
     },
     {
       "id": "AnointedAutomation.Algorithms",
@@ -1445,7 +1461,7 @@
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-a11y-audit",
-      "description": "WCAG 2.2 AA audit kit with no runtime dependencies: the rule and finding model (A11yRule, A11yFinding with an escaped 200-character snippet), the rule registry (empty in 1.0.0) and a dependency-free HTML parser (parseHtml) that mirrors the .NET parser of AnointedAutomation.A11yAudit. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums. The anointed-a11y-audit command is a stub until #856.",
+      "description": "WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies and the npm mirror of AnointedAutomation.A11yAudit: the same nineteen native rules, the rule and finding model, the dependency-free HTML parser, the guarded crawler, the axe-core JSON import, the text, Markdown, HTML and JSON reports, a baseline and a CI gate. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums, and both stacks read the same fixtures.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-a11y-audit/README.md",
       "dependencies": [],
@@ -1459,7 +1475,22 @@
         "ruleRegistry",
         "parseHtml",
         "HtmlDocument",
-        "HtmlElement"
+        "HtmlElement",
+        "evaluatePage",
+        "evaluateSite",
+        "auditPages",
+        "auditSite",
+        "crawlSite",
+        "createGuardedFetch",
+        "importAxe",
+        "mergeFindings",
+        "toText",
+        "toMarkdown",
+        "toHtml",
+        "toJson",
+        "parseBaseline",
+        "baselineFromSite",
+        "evaluateGate"
       ]
     },
     {

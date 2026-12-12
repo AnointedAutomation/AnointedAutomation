@@ -1,0 +1,22 @@
+{
+  "broken": [
+    "html-lang|failed|3",
+    "page-title|failed|3",
+    "landmark-main|failed|2",
+    "bypass-blocks|failed|3",
+    "target-size|needsReview|3",
+    "heading-order|failed|2",
+    "img-alt|failed|4",
+    "link-name|failed|3",
+    "img-alt|failed|4",
+    "button-name|failed|4",
+    "form-control-label|failed|4",
+    "redundant-entry|needsReview|2",
+    "duplicate-id|failed|2",
+    "duplicate-id|failed|2",
+    "table-header-scope|failed|2"
+  ],
+  "good": [
+    "target-size|needsReview|3"
+  ]
+}

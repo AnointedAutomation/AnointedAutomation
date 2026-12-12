@@ -1,28 +1,38 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
+using System.Threading;
+using AnointedAutomation.A11yAudit.Axe;
+using AnointedAutomation.A11yAudit.Crawl;
+using AnointedAutomation.A11yAudit.Report;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.A11yAudit.Cli
 {
     /// <summary>
-    /// The entry point of the <c>anointed-a11y-audit</c> dotnet tool. This issue (#849) creates the project and the
-    /// command so the solution and the publish lists carry it; #856 owns the argument parsing, the crawl and the report.
-    /// Until then <c>--help</c> and <c>--version</c> answer, and every other call says the audit is not implemented on
-    /// stderr and exits with the invalid-arguments code, so CI never reads a stub as a passing audit.
+    /// The entry point of the <c>anointed-a11y-audit</c> dotnet tool: it parses the arguments, crawls the site with the
+    /// guarded fetcher, runs the native rules plus any axe-core JSON the caller gives it, writes the report and exits on
+    /// the CI gate. Exit code 0 is a pass, 1 is a gate failure and 2 is a bad argument, so a pipeline can tell a real
+    /// accessibility failure from a typo.
     /// </summary>
     internal static class Program
     {
-        /// <summary>The exit code for bad arguments, which any call without a working option uses.</summary>
-        internal const int ExitInvalidArguments = 2;
+        /// <summary>The exit code of a pass, and of help, version and the rule list.</summary>
+        internal const int ExitPass = 0;
 
-        /// <summary>The message a call that would audit prints.</summary>
-        internal const string NotImplementedMessage = "anointed-a11y-audit: not implemented yet (see #856)";
+        /// <summary>The exit code of a run that fails the gate.</summary>
+        internal const int ExitGateFailed = 1;
+
+        /// <summary>The exit code for bad arguments or an unreadable input file.</summary>
+        internal const int ExitInvalidArguments = 2;
 
         /// <summary>Runs the tool.</summary>
         /// <param name="args">The command-line arguments.</param>
-        /// <returns>0 for help or version, 2 for any other call.</returns>
+        /// <returns>0 for a pass, 1 for a gate failure, 2 for bad arguments.</returns>
         internal static int Main(string[] args)
         {
             return Run(args, Console.Out, Console.Error);
@@ -30,11 +40,23 @@ namespace AnointedAutomation.A11yAudit.Cli
 
         /// <summary>Runs the tool with the writers the tests supply, so the console is never redirected.</summary>
         /// <param name="args">The command-line arguments.</param>
-        /// <param name="output">Where help and the version go.</param>
-        /// <param name="error">Where the not-implemented message goes.</param>
-        /// <returns>0 for help or version, 2 for any other call.</returns>
+        /// <param name="output">Where the report and the help go.</param>
+        /// <param name="error">Where the gate summary and the messages go.</param>
+        /// <returns>0 for a pass, 1 for a gate failure, 2 for bad arguments.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
         internal static int Run(string[] args, TextWriter output, TextWriter error)
+        {
+            return Run(args, output, error, null);
+        }
+
+        /// <summary>Runs the tool over an injected transport, so a test audits without a network.</summary>
+        /// <param name="args">The command-line arguments.</param>
+        /// <param name="output">Where the report and the help go.</param>
+        /// <param name="error">Where the gate summary and the messages go.</param>
+        /// <param name="handler">The transport, or null for a real HTTP client.</param>
+        /// <returns>0 for a pass, 1 for a gate failure, 2 for bad arguments.</returns>
+        /// <exception cref="ArgumentNullException">An argument is null.</exception>
+        internal static int Run(string[] args, TextWriter output, TextWriter error, CrawlHttpHandler? handler)
         {
             if (args == null)
             {
@@ -49,26 +71,169 @@ namespace AnointedAutomation.A11yAudit.Cli
                 throw new ArgumentNullException(nameof(error));
             }
 
-            if (args.Length == 1 && IsOneOf(args[0], "--help", "-h"))
+            CliOptions options;
+            try
+            {
+                options = CliOptions.Parse(args);
+            }
+            catch (CliArgumentException exception)
+            {
+                LogMessage.Error("anointed-a11y-audit refused the arguments: " + exception.Message, exception);
+                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                error.WriteLine("Run 'anointed-a11y-audit --help' for the options.");
+                return ExitInvalidArguments;
+            }
+
+            if (options.help)
             {
                 WriteUsage(output);
-                return 0;
+                return ExitPass;
             }
-            if (args.Length == 1 && string.Equals(args[0], "--version", StringComparison.Ordinal))
+            if (options.version)
             {
                 output.WriteLine(Version());
-                return 0;
+                return ExitPass;
+            }
+            if (options.listRules)
+            {
+                WriteRules(output);
+                return ExitPass;
             }
 
-            error.WriteLine(NotImplementedMessage);
-            return ExitInvalidArguments;
+            try
+            {
+                return Audit(options, output, error, handler);
+            }
+            catch (FileNotFoundException exception)
+            {
+                LogMessage.Error("anointed-a11y-audit could not read an input file.", exception);
+                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                return ExitInvalidArguments;
+            }
+            catch (DirectoryNotFoundException exception)
+            {
+                LogMessage.Error("anointed-a11y-audit could not read an input file.", exception);
+                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                return ExitInvalidArguments;
+            }
+            catch (ArgumentException exception)
+            {
+                LogMessage.Error("anointed-a11y-audit could not run the audit.", exception);
+                error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                return ExitInvalidArguments;
+            }
         }
 
-        private static bool IsOneOf(string value, string first, string second)
+        /// <summary>Audits the site, writes the report and judges the gate.</summary>
+        /// <param name="options">The parsed arguments.</param>
+        /// <param name="output">Where the report goes.</param>
+        /// <param name="error">Where the gate summary goes.</param>
+        /// <param name="handler">The transport, or null for a real HTTP client.</param>
+        /// <returns>0 for a pass, 1 for a gate failure.</returns>
+        private static int Audit(CliOptions options, TextWriter output, TextWriter error, CrawlHttpHandler? handler)
         {
-            return string.Equals(value, first, StringComparison.Ordinal) || string.Equals(value, second, StringComparison.Ordinal);
+            GuardedFetcher fetcher = handler == null
+                ? new GuardedFetcher()
+                : new GuardedFetcher(handler, GuardedFetcher.DefaultTimeout, GuardedFetcher.DefaultMaxBytes);
+
+            IReadOnlyList<A11yFinding>? imported = null;
+            if (options.axePath != null)
+            {
+                imported = AxeReportImporter.Import(File.ReadAllText(options.axePath), options.siteUrl!);
+            }
+
+            A11yBaseline? baseline = null;
+            if (options.baselinePath != null)
+            {
+                baseline = A11yBaseline.Parse(File.ReadAllText(options.baselinePath));
+            }
+
+            CrawlOptions crawl = new CrawlOptions(options.maxPages, true, true, options.PageUrls);
+            A11ySiteResult site = A11ySiteAuditor
+                .RunAsync(options.siteUrl!, crawl, fetcher, imported, CancellationToken.None)
+                .GetAwaiter()
+                .GetResult();
+
+            string report = WriteReport(site, options.Format);
+            if (options.outputPath == null)
+            {
+                output.Write(report);
+                if (!report.EndsWith("\n", StringComparison.Ordinal))
+                {
+                    output.WriteLine();
+                }
+            }
+            else
+            {
+                File.WriteAllText(options.outputPath, report);
+            }
+
+            if (options.writeBaselinePath != null)
+            {
+                List<A11yFinding> failed = new List<A11yFinding>();
+                IReadOnlyList<A11yFinding> all = A11yFindings.All(site);
+                for (int i = 0; i < all.Count; i++)
+                {
+                    if (all[i].status == A11yStatus.Failed)
+                    {
+                        failed.Add(all[i]);
+                    }
+                }
+
+                File.WriteAllText(options.writeBaselinePath, A11yBaseline.FromFindings(failed).ToJson());
+            }
+
+            A11yGateResult gate = A11yGate.Evaluate(site, options.failUnder, baseline);
+            error.WriteLine(
+                "anointed-a11y-audit: " + gate.newFailed.ToString(CultureInfo.InvariantCulture) + " new problem"
+                + (gate.newFailed == 1 ? string.Empty : "s") + " (" + gate.acceptedByBaseline.ToString(CultureInfo.InvariantCulture)
+                + " accepted by the baseline, " + gate.needsReview.ToString(CultureInfo.InvariantCulture)
+                + " to review), fail-under " + gate.failUnder.ToString(CultureInfo.InvariantCulture) + ": "
+                + (gate.passed ? "pass" : "fail") + ".");
+
+            return gate.passed ? ExitPass : ExitGateFailed;
         }
 
+        /// <summary>Writes the report in the format the call asked for.</summary>
+        /// <param name="site">The run to write.</param>
+        /// <param name="format">The format.</param>
+        /// <returns>The report text.</returns>
+        private static string WriteReport(A11ySiteResult site, ReportFormat format)
+        {
+            switch (format)
+            {
+                case ReportFormat.Markdown:
+                    return A11yReportWriter.ToMarkdown(site);
+                case ReportFormat.Html:
+                    return A11yReportWriter.ToHtml(site);
+                case ReportFormat.Json:
+                    return A11yJsonReport.Write(site);
+                case ReportFormat.Sarif:
+                    return A11ySarifExport.Write(site);
+                default:
+                    return A11yReportWriter.ToText(site);
+            }
+        }
+
+        /// <summary>Writes every rule of the kit, so a user can see what is checked.</summary>
+        /// <param name="writer">Where the list goes.</param>
+        private static void WriteRules(TextWriter writer)
+        {
+            IReadOnlyList<A11yRule> rules = RuleRegistry.AllRules();
+            for (int i = 0; i < rules.Count; i++)
+            {
+                A11yRule rule = rules[i];
+                writer.WriteLine(
+                    rule.Id + "  WCAG " + string.Join(", ", rule.Criteria) + "  level " + rule.level
+                    + "  " + rule.impact.ToString().ToLowerInvariant());
+                writer.WriteLine("    " + rule.Help);
+                writer.WriteLine("    " + rule.HelpUrl);
+            }
+        }
+
+        /// <summary>Reads the tool's own version.</summary>
+        /// <returns>The version as major.minor.build.</returns>
+        /// <exception cref="InvalidOperationException">The assembly carries no version.</exception>
         private static string Version()
         {
             System.Version? version = Assembly.GetExecutingAssembly().GetName().Version;
@@ -76,25 +241,38 @@ namespace AnointedAutomation.A11yAudit.Cli
             {
                 throw new InvalidOperationException("The tool assembly carries no version, so --version cannot answer.");
             }
+
             return version.Major + "." + version.Minor + "." + version.Build;
         }
 
+        /// <summary>Writes the usage text.</summary>
+        /// <param name="writer">Where the text goes.</param>
         private static void WriteUsage(TextWriter writer)
         {
             writer.WriteLine("Usage: anointed-a11y-audit <url> [--options]");
             writer.WriteLine();
-            writer.WriteLine("Audits a site against WCAG 2.2 AA and fails the build on the result.");
+            writer.WriteLine("Audits a site against WCAG 2.2 AA, writes a plain-language report and fails the build on new problems.");
             writer.WriteLine();
             writer.WriteLine("Options:");
-            writer.WriteLine("  --help, -h   Show this help.");
-            writer.WriteLine("  --version    Show the version.");
+            writer.WriteLine("  --format <text|markdown|html|json|sarif>  Report format (default text).");
+            writer.WriteLine("  --output <path>       Write the report to a file instead of the terminal.");
+            writer.WriteLine("  --fail-under <n>      How many new problems still pass (default 0).");
+            writer.WriteLine("  --max-pages <n>       How many pages to audit, 1 to 500 (default 50).");
+            writer.WriteLine("  --url <page>          Audit one more page; repeat the option for more.");
+            writer.WriteLine("  --axe <path>          Merge the violations of an axe-core JSON report.");
+            writer.WriteLine("  --baseline <path>     Do not count the problems this baseline accepts.");
+            writer.WriteLine("  --write-baseline <path>  Write this run's problems as a baseline file.");
+            writer.WriteLine("  --list-rules          List every rule, its WCAG criterion and its impact.");
+            writer.WriteLine("  --help, -h            Show this help.");
+            writer.WriteLine("  --version             Show the version.");
             writer.WriteLine();
             writer.WriteLine("Exit codes:");
-            writer.WriteLine("  0  help or version");
-            writer.WriteLine("  1  at least one serious or critical finding");
-            writer.WriteLine("  2  the arguments were invalid, or the audit is not implemented yet");
+            writer.WriteLine("  0  the run passes the gate, or the call asked for help, version or the rule list");
+            writer.WriteLine("  1  the run has more new problems than --fail-under allows");
+            writer.WriteLine("  2  an argument or an input file was invalid");
             writer.WriteLine();
-            writer.WriteLine("The accessibility audit is tracked by epic #848 in the AnointedAutomation repository.");
+            writer.WriteLine("The tool reads HTML only. Color contrast, focus order, keyboard traps, target size and content on");
+            writer.WriteLine("hover need a browser and a person, and axe-core JSON covers them when you merge it with --axe.");
         }
     }
 }

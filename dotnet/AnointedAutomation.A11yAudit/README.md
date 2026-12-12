@@ -2,32 +2,91 @@
 
 Jesus is King ✝️
 
-A WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. The kit holds one rule and finding model, one
-rule registry and one dependency-free HTML parser, so every rule reports the same typed finding with the same WCAG
-criterion, the same impact and the same element path.
+A WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. It crawls a site with guarded fetching,
+applies native accessibility rules to each page's HTML, imports axe-core JSON for the checks that need a browser, gates
+CI on the result and writes a plain-language report for the people who own the content.
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.A11yAudit`.
 
-1.0.0 ships the model, the registry, the engine, the parser and the plain-language report. Rules, crawling, axe-core
-import and the command line follow in #850 to #858.
+```csharp
+using AnointedAutomation.A11yAudit;
+using AnointedAutomation.A11yAudit.Crawl;
+using AnointedAutomation.A11yAudit.Report;
+
+A11ySiteResult site = await A11ySiteAuditor.RunAsync(
+    "https://example.com/",
+    new CrawlOptions(maxPages: 20),
+    new GuardedFetcher(),
+    null,
+    CancellationToken.None);
+
+File.WriteAllText("a11y-report.html", A11yReportWriter.ToHtml(site));
+A11yGateResult gate = A11yGate.Evaluate(site, A11yGate.DefaultFailUnder, null);
+return gate.passed ? 0 : 1;
+```
+
+## What it checks
+
+Nineteen native rules, each with its WCAG 2.2 criterion, level, impact, plain-language help and W3C Understanding page.
+`RuleRegistry.AllRules()` lists them; the CLI prints them with `--list-rules`.
+
+| Rule | WCAG | Impact |
+|---|---|---|
+| `img-alt`, `input-image-alt`, `svg-name` | 1.1.1 | critical, critical, serious |
+| `link-name`, `button-name`, `frame-title` | 2.4.4, 4.1.2 | serious, critical, serious |
+| `form-control-label` | 1.3.1, 3.3.2, 4.1.2 | critical |
+| `html-lang` | 3.1.1 | serious |
+| `page-title` | 2.4.2 | serious |
+| `heading-order`, `empty-heading`, `landmark-main`, `duplicate-id`, `table-header-scope` | 1.3.1 | moderate |
+| `bypass-blocks` | 2.4.1 | serious |
+| `target-size` | 2.5.8 | serious, needs review |
+| `redundant-entry` | 3.3.7 | moderate, needs review |
+| `accessible-authentication` | 3.3.8 | serious, needs review |
+| `consistent-help` (site rule) | 3.2.6 | moderate |
+
+A finding is either `Failed` or `NeedsReview`: the last three rules and the site rule cannot decide from HTML alone and
+say so, so a person looks at them instead of the gate failing on them.
 
 ## Model
 
 | Type | What it holds |
 |---|---|
-| `A11yRule` | A stable kebab-case id (`img-alt`), the WCAG 2.2 success criteria it tests (`1.1.1`), the level (A or AA), the impact (critical, serious, moderate, minor), plain-language help and the W3C Understanding page |
-| `A11yFinding` | The rule id, status (failed or needs review), impact, page URL, selector path, escaped HTML snippet of at most 200 characters, message, source line and column, source (native, axe or both), and the element's own visible text and the text of the heading above it, which give the report its plain-language place |
+| `A11yRule` | A stable kebab-case id (`img-alt`), the WCAG 2.2 criteria (`1.1.1`), level A or AA, impact (`critical` to `minor`), help text and the W3C Understanding page |
+| `A11yFinding` | Rule id, status, impact, page URL, selector path, escaped HTML snippet of at most 200 characters, message, source line and column, and source (native, axe or both) |
 | `A11yPageResult` | The page URL, final URL, status, content type, bytes read, truncation flag, failure reason and findings |
-| `A11ySiteResult` | The site URL, page results, audited, capped, robots-skipped and failed counts, failures per impact, needs-review count and site findings |
-| `PageContext` | The absolute page URL and whether the body was truncated at the byte cap |
-| `IA11yRule` / `ISiteRule` | `Evaluate` over one parsed document, or over every page of a site |
+| `A11ySiteResult` | The site URL, page results, audited and failed counts, pages the cap and robots.txt kept out, failures per impact, needs-review count and site findings |
+| `A11ySiteAuditor` | `RunAsync` crawls, runs the rules, merges imported axe findings and returns one result |
 | `RuleRegistry` | The one list of page and site rules, `Find(id)` and `AllRules()` |
 
-A normal audit outcome is a typed result, never an exception: a failed rule is a finding, a failed page is a
-`A11yPageResult` with `Failure` set. Invalid arguments throw `ArgumentException` naming the argument.
+A normal audit outcome is a typed result, never an exception: a failed rule is a finding, a failed page is an
+`A11yPageResult` with `Failure` set. Invalid arguments throw `ArgumentException` naming the argument. Finding order is
+source line, then column, then rule id ordinal, so the same bytes always give the same report.
 
-Finding order is document order (source line, then column), then rule id ordinal, so the same bytes always produce the
-same report.
+## Crawler
+
+`SiteCrawler` reads the start page, the pages the caller names, the same-host pages of `/sitemap.xml` and every
+same-host link in document order, breadth first.
+
+- `GuardedFetcher` refuses a loopback or private host on every hop, follows at most one redirect (same host only), caps
+  the body at 2 MB, times out after 10 seconds and returns a typed failure instead of an exception.
+- The page cap is 1 to 500 (`CrawlOptions.MaxPageCeiling`) and the default is 50.
+- robots.txt is obeyed for the `*` group and for `anointed-a11y-audit`, with the longest `Allow`/`Disallow` match winning.
+- Two spellings of one page fetch once: the fragment is dropped, the host is lower case and a default port is removed.
+
+## axe-core import
+
+The kit does not bundle or wrap axe-core. `AxeReportImporter.Import(json, pageUrl)` reads the JSON that the user's own
+axe run wrote and turns each violation node into a finding, and `Merge` turns a problem both stacks report on one
+element into one finding with source `Both`. Reading axe's JSON output imposes no MPL-2.0 obligation on this MIT code;
+axe-core itself is MPL-2.0 (file-level copyleft), which is fine to use unmodified.
+
+## Reports, baseline and gate
+
+- `A11yReportWriter.ToText`, `ToMarkdown` and `ToHtml` write the same numbers in plain words, and every report ends with
+  the note that a static check finds many but not all problems.
+- `A11yJsonReport.Write` and `A11ySarifExport.Write` write the run for a pipeline and for code scanning.
+- `A11yBaseline` accepts the problems a team will fix later, and `A11yGate.Evaluate(site, failUnder, baseline)` says
+  whether the run passes on its new failures.
 
 ## Reports
 
@@ -65,36 +124,16 @@ and user text is escaped for HTML and for Markdown.
 
 ## HTML parser
 
-`HtmlDocument.Parse(html)` builds the tree every rule reads. The parser is internal to the package, tolerant of invalid
-markup and needs no package.
+`HtmlDocument.Parse(html)` builds the tree every rule reads: tolerant of invalid markup, no package, and the same tree
+the npm kit builds. Names are case-insensitive, attribute values may be double-quoted, single-quoted or unquoted, void
+elements never take children, `<template>` subtrees are dropped, and every element keeps its 1-based source line and
+column. A doctype before `<html>` does not stop the root from taking the `html` element's attributes.
 
-- Tag and attribute names are case-insensitive and stored lower case; the start tag's line and column are 1-based.
-- Attribute values may be double-quoted, single-quoted or unquoted; a valueless attribute is an empty string; the first
-  of two attributes with the same name wins.
-- Void elements (`area`, `base`, `br`, `col`, `embed`, `hr`, `img`, `input`, `link`, `meta`, `source`, `track`, `wbr`)
-  never take children; `/>` closes any element.
-- An end tag closes the nearest open element of that name and every element opened after it; an unmatched end tag is
-  ignored; unclosed elements close at the end of the input.
-- A block start tag (`address`, `article`, `aside`, `blockquote`, `div`, `dl`, `fieldset`, `footer`, `form`, `h1` to
-  `h6`, `header`, `hr`, `main`, `nav`, `ol`, `p`, `pre`, `section`, `table`, `ul`) closes an open paragraph.
-- `li`, `option`, `tr`, `td`, `th`, `dt` and `dd` close an open sibling of their group.
-- Comments, doctypes and processing instructions are skipped; `script` and `style` keep their element and lose their
-  content; a `template` and its whole subtree are dropped; `noscript` content is parsed as normal HTML.
-- Inside `svg` and `math` attribute names keep their source case (`viewBox`).
-- `&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`, `&nbsp;`, `&copy;`, `&#n;` and `&#xh;` decode; any other named entity is
-  kept literally.
-- A missing `html`, `head` or `body` is synthesized, so the root is always an `html` element.
+## Limits
 
-## Example
-
-```csharp
-using AnointedAutomation.A11yAudit;
-
-PageContext page = new PageContext("https://example.com/", false);
-IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, page);
-```
-
-`RuleRegistry` is empty in 1.0.0, so the engine returns no findings until a rule issue registers a rule.
+The tool reads HTML only. Color contrast, focus order, keyboard traps, target size and content on hover need a browser
+and a person, so they are reported as needs review or covered by an imported axe-core run. The tool finds many but not
+all WCAG failures; manual testing is still required, and the tool is not a compliance certification.
 
 ## License
 

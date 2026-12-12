@@ -589,8 +589,9 @@ model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, 
   `SourceGuardTests`.
 
 ### 20. AnointedAutomation.A11yAudit v1.0.0 (`dotnet/AnointedAutomation.A11yAudit/`)
-WCAG 2.2 AA site audit with no third-party runtime dependency (skeleton, epic #849). One rule and finding model, one
-rule registry and one dependency-free HTML parser, so every rule reports the same typed finding.
+WCAG 2.2 AA site audit with no third-party runtime dependency (epic #848). Nineteen native rules, one rule and finding
+model, one dependency-free HTML parser, a guarded same-host crawler, an axe-core JSON import, the plain-language reports
+and the CI gate, so a site gets one deterministic report whichever stack runs it.
 
 - `A11yRule`: stable kebab-case id (`img-alt`), WCAG 2.2 success criteria (`1.1.1`), `A11yLevel` (A or AA),
   `A11yImpact`, plain-language help and the W3C Understanding URL. `A11yFinding`: rule id, `A11yStatus` (Failed,
@@ -600,18 +601,25 @@ rule registry and one dependency-free HTML parser, so every rule reports the sam
   sorted on construction into document order then rule id ordinal. `A11ySiteResult`: page results, audited, capped,
   robots-skipped and failed counts, failures per impact, needs-review count and site findings.
 - `PageContext`, `IA11yRule`, `ISiteRule`, `RuleRegistry` (the one list of page and site rules, `Find(id)`,
-  `AllRules()`; empty in 1.0.0) and `A11yEngine` (`EvaluatePage`, `EvaluateSite`, same finding order).
+  `AllRules()`) and `A11yEngine` (`EvaluatePage`, `EvaluateSite`, same finding order).
 - `HtmlDocument.Parse`: internal, tolerant, dependency-free parser (`HtmlElement`: parent, children, attributes, line,
   column, selector path). Synthesizes a missing `html`, `head` or `body`, drops `template`, keeps `script` and `style`
   without their content, skips comments and doctypes.
-- **Dependencies:** **Internal:** AnointedAutomation.Logging. **External:** none. Rules, crawling, axe-core import,
-  reports and the CLI land in #850 to #858.
+- `Crawl`: `GuardedFetcher` (loopback and private host guard on every hop, one same-host redirect, 2 MB cap, 10 s
+  timeout, typed failure), `CrawlOptions` (page cap 1 to 500, robots.txt, sitemap, extra page list), `SiteCrawler`
+  (same-host, breadth first, one read per page) and `A11ySiteAuditor.RunAsync` (crawl, rules, axe merge, one result).
+- `Axe`: `AxeReportImporter.Import` reads axe-core JSON text (no bundling; axe-core stays MPL-2.0 and this package
+  stays MIT) and `Merge` turns one problem from both stacks into one finding with source `Both`.
+- `Report`: `A11yReportWriter` (text, Markdown, HTML, plain words and the note about the limits), `A11yJsonReport`,
+  `A11ySarifExport` (SARIF 2.1.0), `A11yBaseline` and `A11yGate` (`fail-under`, accepted problems, pass or fail).
+- **Dependencies:** **Internal:** AnointedAutomation.Logging. **External:** none. The CLI is the gate command.
 
 ### 21. AnointedAutomation.A11yAudit.Cli v1.0.0 (`dotnet/AnointedAutomation.A11yAudit.Cli/`)
-The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). 1.0.0 is the stub that
-puts the package in the solution and the publish lists: any call prints
-`anointed-a11y-audit: not implemented yet (see #856)` on stderr and returns 2; the argument parsing, the crawl and the
-report land in #856. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
+The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). It parses the arguments,
+crawls the site with the guarded fetcher, runs the native rules plus any `--axe` import, writes the report
+(`--format text|markdown|html|json|sarif`, `--output`) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
+argument or unreadable input. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
+rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
 
 ## JavaScript Packages (`js/`)
 
@@ -670,14 +678,18 @@ The shared donation receipt model for Node 20+ with no runtime dependencies: `Or
 ### @anointedautomation/anointed-a11y-audit v1.0.0 (`js/anointed-a11y-audit/`)
 WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies, the JS mirror of AnointedAutomation.A11yAudit.
 
-- `src/index.js`: `A11yRule`, `A11yFinding` (escaped 200-character snippet), `A11yLevel`, `A11yImpact`, `A11yStatus`
-  and `A11ySource` (numeric values equal the .NET enums), `ruleRegistry` (empty in 1.0.0), `A11yEngine` and the page
-  and site results, which sort findings by line, column then rule id ordinal. `ruleRegistry.find` throws an `Error`
-  named `KeyNotFoundError`.
-- `src/html.js`: `parseHtml` / `HtmlDocument` / `HtmlElement`, the dependency-free parser that mirrors the .NET one.
-- `cli.js`: the `anointed-a11y-audit` stub that prints `anointed-a11y-audit: not implemented yet (see #856)` and exits
-  with 2. `index.d.ts`: TypeScript definitions for every export.
-- Tests: `test/*.test.js` (node:test). CI: `.github/workflows/js-anointed-a11y-audit.yml`. Not on npm yet.
+- `src/model.js`: `A11yRule`, `A11yFinding` (escaped 200-character snippet), `A11yLevel`, `A11yImpact`, `A11yStatus`
+  and `A11ySource` (numeric values equal the .NET enums).
+- `src/rules.js` + `src/registry.js`: the nineteen native rules and `ruleRegistry` (`find`, `allRules`).
+  `src/engine.js`: `evaluatePage`, `evaluateSite`, `auditPages` (offline) and the shared finding order.
+- `src/crawl.js`: `createGuardedFetch` (host guard, one same-host redirect, byte cap, timeout), `crawlSite` (page cap,
+  robots.txt, sitemap, same-host, one read per page) and `auditSite`. `src/axe.js`: `importAxe`, `mergeFindings`.
+- `src/report.js` + `src/gate.js`: `toText`, `toMarkdown`, `toHtml`, `toJson`, `parseBaseline`, `baselineFromSite` and
+  `evaluateGate`. `src/html.js`: `parseHtml` / `HtmlDocument` / `HtmlElement`.
+- `cli.js`: the `anointed-a11y-audit` command with the same exit codes as the .NET tool. `index.d.ts`: TypeScript
+  definitions for every export.
+- Tests: `test/*.test.js` (node:test), with the shared fixtures and expected sequence in `test/fixtures/` that the .NET
+  `ParityTests` also asserts. CI: `.github/workflows/js-anointed-a11y-audit.yml`. Not on npm yet.
 
 ### Framework kits (`js/anointed-sso-vue`, `-nuxt`, `-angular`, `-sveltekit`, `-react-native`), all v0.1.0
 - **sso-vue**: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`. Peer `vue >= 3.3`.

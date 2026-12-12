@@ -196,13 +196,13 @@ anointed-seo https://example.com --json --fail-under 80
 
 ### AnointedAutomation.A11yAudit 1.0.0
 
-WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. Every rule reports through the same machine readable result type (`A11yFinding`), so the same DNS-free HTML parse gives the same report on every run.
+WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. It crawls a site with guarded fetching, runs nineteen native rules on each page's HTML, imports axe-core JSON for the rendered-only checks, gates CI on the result and writes a plain-language report.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
-- Namespaces: `AnointedAutomation.A11yAudit` (model, registry, engine), `AnointedAutomation.A11yAudit.Html` (parser and DOM)
-- Key types: `A11yRule`, `A11yFinding`, `A11yPageResult`, `A11ySiteResult`, `PageContext`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`, `IA11yRule`, `ISiteRule`, `RuleRegistry`, `A11yEngine`, `HtmlDocument`, `HtmlElement`, `A11yReport`, `A11yReportBuilder`, `A11yReportRenderer`, `FixEase`
-- Key members: `A11yFinding.Snippet` (HTML-escaped and cut to 200 characters), `A11yFinding.Path` (tag names from `html` down with `#id` and 1-based `:nth-of-type(n)`), `A11yFinding.ElementText` and `A11yFinding.HeadingText` (the visible words the report uses for the place of a finding), `HtmlDocument.AllElements` (document order), `RuleRegistry.Find` (throws `KeyNotFoundException` naming the id)
-- Notes: 1.0.0 ships the model, the registry, the engine and the parser; the rule issues (#852, #853) add entries to `RuleRegistry`, whose page and site lists are empty today. Findings are ordered by source line, then column, then rule id. Invalid arguments throw `ArgumentException` naming the argument; a failed audit is a typed result, never an exception of a failed rule. 1.0.0 also ships the plain-language report: `A11yReportBuilder.Build(site, generatedOn)` builds one `A11yReport` (the verdict, the failed counts by impact in plain words, the top five fixes ranked by people affected and ease, the problems per page with where each one is in the page's own words, who they affect and the CMS fix, the clean pages and what the tool cannot check) and `A11yReportRenderer.ToHtml`, `ToMarkdown` and `ToText` write it three ways from that one model; the words per rule live in `RulePlainText` and target about grade 8 on the Flesch-Kincaid scale, which `ReadingLevel` and a test check.
+- Namespaces: `AnointedAutomation.A11yAudit` (model, registry, engine, baseline, gate), `AnointedAutomation.A11yAudit.Crawl` (guarded fetcher and crawler), `AnointedAutomation.A11yAudit.Axe` (axe-core JSON import), `AnointedAutomation.A11yAudit.Report` (text, Markdown, HTML, JSON and SARIF), `AnointedAutomation.A11yAudit.Html` (parser and DOM)
+- Key types: `A11yRule`, `A11yFinding`, `A11yPageResult`, `A11ySiteResult`, `PageContext`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`, `IA11yRule`, `ISiteRule`, `RuleRegistry`, `A11yEngine`, `A11ySiteAuditor`, `A11yBaseline`, `A11yGate`, `A11yGateResult`, `GuardedFetcher`, `CrawlOptions`, `SiteCrawler`, `AxeReportImporter`, `A11yReportWriter`, `A11yJsonReport`, `A11ySarifExport`, `A11yReport`, `A11yReportBuilder`, `A11yReportRenderer`, `RulePlainText`, `FixEase`, `HtmlDocument`, `HtmlElement`
+- Key members: `A11ySiteAuditor.RunAsync` (crawl, rules, merge, one result), `RuleRegistry.AllRules` (every rule with its WCAG criterion and impact), `A11yGate.Evaluate` (`failUnder` and a baseline), `A11yFinding.Snippet` (HTML-escaped and cut to 200 characters), `A11yFinding.Path` (tag names from `html` down with `#id` and 1-based `:nth-of-type(n)`)
+- Notes: the rules are `img-alt`, `input-image-alt`, `svg-name`, `frame-title`, `button-name`, `link-name`, `form-control-label`, `html-lang`, `page-title`, `heading-order`, `empty-heading`, `landmark-main`, `duplicate-id`, `table-header-scope`, `bypass-blocks`, `target-size`, `redundant-entry`, `accessible-authentication` and the site rule `consistent-help`. The last three and the site rule report `NeedsReview`, never `Failed`, because HTML alone cannot decide them. `GuardedFetcher` refuses loopback and private hosts on every hop, follows at most one same-host redirect, caps a body at 2 MB and times out after 10 seconds; the page cap is 1 to 500 and robots.txt is obeyed. Axe-core JSON is read, never bundled: axe-core is MPL-2.0 and this package is MIT. `A11yReportBuilder.Build(site, generatedOn)` builds the plain-language report a non-technical reader can act on (verdict, failed counts by impact in plain words, the top five fixes, the problems per page with who they affect and the CMS fix, the clean pages and what the tool cannot check) and `A11yReportRenderer.ToHtml`, `ToMarkdown` and `ToText` write it three ways from that one model; the words per rule live in `RulePlainText` and target about grade 8 on the Flesch-Kincaid scale, which `ReadingLevel` and a test check. Findings are ordered by source line, then column, then rule id. Invalid arguments throw `ArgumentException` naming the argument; a failed audit is a typed result, never an exception.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit/README.md)
 
 ```bash
@@ -211,23 +211,28 @@ dotnet add package AnointedAutomation.A11yAudit
 
 ```csharp
 using AnointedAutomation.A11yAudit;
+using AnointedAutomation.A11yAudit.Crawl;
+using AnointedAutomation.A11yAudit.Report;
 
-PageContext page = new PageContext("https://example.com/", false);
-IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, page);
+A11ySiteResult site = await A11ySiteAuditor.RunAsync(
+    "https://example.com/", new CrawlOptions(maxPages: 20), new GuardedFetcher(), null, CancellationToken.None);
+string report = A11yReportWriter.ToHtml(site);
+bool passed = A11yGate.Evaluate(site, A11yGate.DefaultFailUnder, null).passed;
 ```
 
 ### AnointedAutomation.A11yAudit.Cli 1.0.0
 
-The `anointed-a11y-audit` dotnet tool for the accessibility audit. 1.0.0 is the stub #849 creates: `--help`/`-h` prints the usage and exits 0, `--version` prints the version and exits 0, and any call that would audit prints `anointed-a11y-audit: not implemented yet (see #856)` on stderr and exits with code 2, so CI never reads a stub as a passing audit. #856 owns the argument parsing, the crawl and the report.
+The `anointed-a11y-audit` dotnet tool: it crawls a site with the guarded fetcher, runs the native rules, merges an axe-core JSON report, writes a text, Markdown, HTML, JSON or SARIF report and exits on the CI gate.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.A11yAudit
 - Namespaces: `AnointedAutomation.A11yAudit.Cli`
 - Key types: `anointed-a11y-audit`
-- Notes: exit code 2 for every call until #856.
+- Notes: `--format`, `--output`, `--fail-under`, `--max-pages`, `--url`, `--axe`, `--baseline`, `--write-baseline`, `--list-rules`, `--help`/`-h` and `--version`. Exit code 0 is a pass, 1 a gate failure and 2 a bad argument or an unreadable input file, so a call that cannot audit never exits 0. The gate summary goes to stderr and the report to stdout.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit.Cli/README.md)
 
 ```bash
 dotnet tool install --global AnointedAutomation.A11yAudit.Cli
+anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
 ```
 
 ### AnointedAutomation.Search 2.0.1
@@ -757,10 +762,15 @@ anointed_automation.sample_option = first;second
 - Runtime: Node 20+. Zero dependencies.
 - Not on npm yet: clone the repository and import `src/index.js` from `js/anointed-a11y-audit`.
 
-WCAG 2.2 AA audit kit: the shared rule and finding model (`A11yRule`, `A11yFinding`), the rule registry and the
-dependency-free HTML parser (`parseHtml`). The numeric `A11yLevel`, `A11yImpact`, `A11yStatus` and `A11ySource` values
-equal the .NET enums. Key exports: `A11yRule`, `A11yFinding`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`,
-`ruleRegistry`, `parseHtml`, `HtmlDocument`, `HtmlElement`. The `anointed-a11y-audit` command is a stub until #856.
+WCAG 2.2 AA audit kit and the npm mirror of `AnointedAutomation.A11yAudit`: the same nineteen native rules, the rule and
+finding model, the dependency-free HTML parser, the guarded crawler, the axe-core JSON import, the text, Markdown, HTML
+and JSON reports, a baseline and a CI gate. The numeric `A11yLevel`, `A11yImpact`, `A11yStatus` and `A11ySource` values
+equal the .NET enums, and both stacks read the same fixtures in `test/fixtures/`, so a rule that changes on one side fails
+the other side's test. Key exports: `A11yRule`, `A11yFinding`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`,
+`ruleRegistry`, `parseHtml`, `HtmlDocument`, `HtmlElement`, `evaluatePage`, `evaluateSite`, `auditPages`, `auditSite`,
+`crawlSite`, `createGuardedFetch`, `importAxe`, `mergeFindings`, `toText`, `toMarkdown`, `toHtml`, `toJson`,
+`parseBaseline`, `baselineFromSite`, `evaluateGate`. The `anointed-a11y-audit` command exits 0 on a pass, 1 on a gate
+failure and 2 on a bad argument.
 
 ### @anointedautomation/sso 0.2.7
 
