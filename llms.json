@@ -515,7 +515,7 @@
       "keyTypes": [
         "anointed-a11y-audit"
       ],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. The run log on stderr writes one line per host with the requests sent, the pages read and the paths robots.txt kept out, then the gate summary. Options: --format (text, markdown/md, html, json, sarif; a comma list needs --out-dir), --output, --out-dir (a11y-report.txt/.md/.html/.json/.sarif, one per format), --fail-on (new, any, none), --fail-under, --max-pages, --pages, --no-pages, --respect-robots, --no-respect-robots, --delay-ms, --user-agent, --url, --axe-results, --baseline, --write-baseline, --list-rules, --help and --version. A call that cannot audit exits 2, never 0. A run that read no page fails the gate with exit 1 whatever --fail-under says, and the summary names the pages read."
+      "notes": "Install with dotnet tool install --global AnointedAutomation.A11yAudit.Cli. The run log on stderr writes one line per host with the requests sent, the pages read, the paths robots.txt kept out and the delay used (no delay between requests unless --delay-ms is set), then the gate summary. Options: --format (text, markdown/md, html, json, sarif; a comma list needs --out-dir), --output, --out-dir (a11y-report.txt/.md/.html/.json/.sarif, one per format), --fail-on (new, any, none), --fail-under, --max-pages, --pages, --no-pages, --respect-robots, --no-respect-robots, --delay-ms, --user-agent, --url, --axe-results, --baseline, --write-baseline, --list-rules, --help and --version. A call that cannot audit exits 2, never 0. A run that read no page fails the gate with exit 1 whatever --fail-under says, and the summary names the pages read."
     },
     {
       "id": "AnointedAutomation.Algorithms",

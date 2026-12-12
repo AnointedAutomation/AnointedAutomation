@@ -198,7 +198,7 @@ namespace AnointedAutomation.A11yAudit.Cli
                 File.WriteAllText(options.writeBaselinePath, A11yBaseline.FromFindings(failed).ToJson());
             }
 
-            requests.Write(error, site);
+            requests.Write(error, site, options.delayMs);
 
             A11yGateResult gate = A11yGate.Evaluate(site, options.failUnder, baseline);
             int counted = gate.newFailed;

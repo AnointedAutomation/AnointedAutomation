@@ -11,8 +11,9 @@ namespace AnointedAutomation.A11yAudit.Cli
 {
     /// <summary>
     /// Counts the requests a run sends, per host, and writes the run log: one line per host with the requests sent, the
-    /// pages read and the paths robots.txt kept out, so a saved log shows that a crawl touched no other host. The count
-    /// reads the transport, not the crawl, so a redirect hop is counted as the second request it is.
+    /// pages read, the pacing and the paths robots.txt kept out, so a saved log shows that a crawl touched no other host
+    /// and how it paced itself (issue #998). The count reads the transport, not the crawl, so a redirect hop is counted as the second
+    /// request it is.
     /// </summary>
     internal sealed class HostRequestLog
     {
@@ -71,13 +72,19 @@ namespace AnointedAutomation.A11yAudit.Cli
         }
 
         /// <summary>
-        /// Writes one line per host, in host order, with the requests sent and the pages read. The host the audit started
-        /// from also names the paths robots.txt kept out, because its robots.txt is the file the crawl obeyed.
+        /// Writes one line per host, in host order, with the requests sent, the pages read and the pacing. The host the
+        /// audit started from also names the paths robots.txt kept out, because its robots.txt is the file the crawl obeyed.
         /// </summary>
+        /// <remarks>
+        /// The line names the delay the run used, so a saved log shows how the crawl paced itself: the millisecond wait
+        /// before each page after the first, or that it sent requests back to back (issue #998 asks for this).
+        /// </remarks>
         /// <param name="writer">Where the lines go. Not null.</param>
         /// <param name="site">The run to describe. Not null.</param>
+        /// <param name="delayMs">The milliseconds the crawl waited between two page reads. Zero for no wait.</param>
         /// <exception cref="ArgumentNullException"><paramref name="writer"/> or <paramref name="site"/> is null.</exception>
-        internal void Write(TextWriter writer, A11ySiteResult site)
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="delayMs"/> is negative.</exception>
+        internal void Write(TextWriter writer, A11ySiteResult site, int delayMs)
         {
             if (writer == null)
             {
@@ -86,6 +93,10 @@ namespace AnointedAutomation.A11yAudit.Cli
             if (site == null)
             {
                 throw new ArgumentNullException(nameof(site));
+            }
+            if (delayMs < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(delayMs), "A delay cannot be negative.");
             }
 
             if (_requests.Count == 0)
@@ -112,7 +123,7 @@ namespace AnointedAutomation.A11yAudit.Cli
                     line += ", " + Plural(site.pagesSkippedByRobots, "path") + " kept out by robots.txt";
                 }
 
-                writer.WriteLine(line + ".");
+                writer.WriteLine(line + ", " + Pacing(delayMs) + ".");
             }
         }
 
@@ -168,6 +179,19 @@ namespace AnointedAutomation.A11yAudit.Cli
             }
 
             return uri.Host;
+        }
+
+        /// <summary>Describes the delay the run used, so the log shows how the crawl paced itself.</summary>
+        /// <param name="delayMs">The milliseconds the crawl waited between two page reads. Zero for no wait.</param>
+        /// <returns>The pacing, for example <c>250 ms delay between pages</c> or <c>no delay between requests</c>.</returns>
+        private static string Pacing(int delayMs)
+        {
+            if (delayMs == 0)
+            {
+                return "no delay between requests";
+            }
+
+            return delayMs.ToString(CultureInfo.InvariantCulture) + " ms delay between pages";
         }
 
         /// <summary>Writes a count with its noun in the singular or the plural.</summary>

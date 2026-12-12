@@ -263,7 +263,53 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
 
             Assert.Equal(0, exitCode);
             Assert.Contains(
-                "anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt.",
+                "anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt, no delay between requests.",
+                error.ToString());
+        }
+
+        /// <summary>
+        /// Proves each host line states the pacing, so a saved run log shows that the crawl did not pause between requests
+        /// when no delay is set (issue #998 asks for the delay used).
+        /// </summary>
+        [Fact]
+        public void RunLog_StatesThatNoDelayWasUsed()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--url", "https://other.example/x", "--fail-under", "100" },
+                new StringWriter(),
+                error,
+                RunLogHandler());
+
+            Assert.Equal(0, exitCode);
+            Assert.Equal(
+                new[]
+                {
+                    "anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt, no delay between requests.",
+                    "anointed-a11y-audit: other.example: 1 request, 1 page read, no delay between requests.",
+                },
+                RunLogLines(error.ToString()));
+        }
+
+        /// <summary>
+        /// Proves each host line states the configured delay, so a saved run log shows the pacing a delayed crawl used
+        /// (issue #998 asks for the delay used).
+        /// </summary>
+        [Fact]
+        public void RunLog_StatesTheDelayUsed()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--delay-ms", "250", "--fail-under", "100" },
+                new StringWriter(),
+                error,
+                RunLogHandler());
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains(
+                "anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt, 250 ms delay between pages.",
                 error.ToString());
         }
 
@@ -280,8 +326,8 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
                 RunLogHandler());
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt.", error.ToString());
-            Assert.Contains("anointed-a11y-audit: other.example: 1 request, 1 page read.", error.ToString());
+            Assert.Contains("anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt, no delay between requests.", error.ToString());
+            Assert.Contains("anointed-a11y-audit: other.example: 1 request, 1 page read, no delay between requests.", error.ToString());
         }
 
         /// <summary>Proves a run that sent no request says so, so an empty run log is not read as a clean crawl.</summary>
@@ -392,6 +438,25 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
 
                 return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
             };
+        }
+
+        /// <summary>Filters the run log lines out of stderr, so a test can pin the lines in order.</summary>
+        /// <param name="error">The stderr text.</param>
+        /// <returns>The run log lines, with their line breaks removed.</returns>
+        private static string[] RunLogLines(string error)
+        {
+            List<string> lines = new List<string>();
+            string[] parts = error.Split('\n');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string line = parts[i].Trim();
+                if (line.StartsWith("anointed-a11y-audit: ", StringComparison.Ordinal) && line.Contains(" read, "))
+                {
+                    lines.Add(line);
+                }
+            }
+
+            return lines.ToArray();
         }
 
         /// <summary>
