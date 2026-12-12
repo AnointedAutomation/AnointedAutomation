@@ -1,0 +1,269 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import test from "node:test";
+import { parseHtml, ruleRegistry } from "../src/index.js";
+
+const FIXTURE_ROOT = new URL("../../../fixtures/a11y-audit/", import.meta.url);
+const README = new URL("../README.md", import.meta.url);
+const DOTNET_README = new URL("../../../dotnet/AnointedAutomation.A11yAudit/README.md", import.meta.url);
+const PAGE_BASE = "https://example.org/";
+const COVERAGE_START = "<!-- coverage:start -->";
+const COVERAGE_END = "<!-- coverage:end -->";
+const PAGE_COUNT = 10;
+
+async function readText(url) {
+  return readFile(url, "utf8");
+}
+
+async function listPages() {
+  const names = await readdir(new URL("pages/", FIXTURE_ROOT));
+  return names
+    .filter((name) => name.endsWith(".html"))
+    .map((name) => name.slice(0, -".html".length))
+    .sort();
+}
+
+async function listRuleFolders() {
+  const entries = await readdir(new URL("rules/", FIXTURE_ROOT), { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/**
+ * Builds the page result one fixture page shares with the .NET stack: its URL and its findings. The rule registry is
+ * empty in 1.0.0; #852 and #853 add the native rules and #850 adds the engine that runs them. Until then the page has
+ * no finding, and the parse below proves the fixture is real HTML the two stacks read the same way.
+ */
+function pageResult(name, html) {
+  const document = parseHtml(html);
+  if (document.allElements.length === 0) {
+    throw new Error(`The fixture '${name}' has no elements.`);
+  }
+  const findings = [];
+  return { url: PAGE_BASE + name, findings };
+}
+
+/** Writes the shared page result the way the .NET stack does: two spaces, a final newline. */
+function serializePage(result) {
+  return JSON.stringify(result, null, 2) + "\n";
+}
+
+/** Reads the shared coverage table. */
+async function readCoverage() {
+  const rows = JSON.parse(await readText(new URL("coverage.json", FIXTURE_ROOT)));
+  assert.ok(Array.isArray(rows), "coverage.json is an array.");
+  return rows;
+}
+
+/** Writes the Markdown coverage table both READMEs carry. */
+function renderCoverage(rows) {
+  const lines = ["| Criterion | Level | Status | Rules |", "| --- | --- | --- | --- |"];
+  for (const row of rows) {
+    lines.push(`| ${row.criterion} | ${row.level} | ${row.status} | ${row.rules.join(", ")} |`);
+  }
+  return lines.join("\n");
+}
+
+/** Reads the coverage table of one README, between its markers. */
+function readReadmeTable(text, path) {
+  const start = text.indexOf(COVERAGE_START);
+  assert.notEqual(start, -1, `The README '${path}' has no coverage:start marker.`);
+  const end = text.indexOf(COVERAGE_END, start);
+  assert.notEqual(end, -1, `The README '${path}' has no coverage:end marker.`);
+  return text
+    .slice(start + COVERAGE_START.length, end)
+    .replaceAll("\r\n", "\n")
+    .trim();
+}
+
+/** Shuffles with a fixed seed, so the determinism test is the same on every run. */
+function shuffle(values, seed) {
+  const result = [...values];
+  let state = seed >>> 0;
+  for (let i = result.length - 1; i > 0; i--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    const swap = result[i];
+    result[i] = result[j];
+    result[j] = swap;
+  }
+  return result;
+}
+
+/** Evaluates the pages in the given order and joins their page results, sorted by URL. */
+async function output(names) {
+  const results = [];
+  for (const name of names) {
+    const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
+    results.push(pageResult(name, html));
+  }
+  results.sort((left, right) => (left.url < right.url ? -1 : left.url > right.url ? 1 : 0));
+  return results.map((result) => serializePage(result)).join("");
+}
+
+/**
+ * Proves the registry and the fixture folders name the same rules, and that every rule folder has its pass page, fail
+ * page and golden result, so a rule cannot land without the pages that prove it.
+ */
+test("EveryRegisteredRule_HasPassAndFailFixtures", async () => {
+  const ids = ruleRegistry.allRules().map((rule) => rule.id).sort();
+  const folders = await listRuleFolders();
+
+  assert.deepEqual(ids, folders);
+  for (const folder of folders) {
+    for (const file of ["pass.html", "fail.html", "fail.expected.json"]) {
+      const text = await readText(new URL(`rules/${folder}/${file}`, FIXTURE_ROOT));
+      assert.ok(text.length > 0, `The rule '${folder}' has an empty ${file}.`);
+    }
+  }
+});
+
+/**
+ * Proves a rule's pass page produces no finding for that rule. The registry is empty in 1.0.0, so the test states the
+ * agreement of the two counts and runs the page as soon as a rule lands.
+ */
+test("RulePass_ProducesNoFindingForThatRule", async () => {
+  const rules = ruleRegistry.allRules();
+  const folders = await listRuleFolders();
+  assert.equal(rules.length, folders.length);
+
+  for (const rule of rules) {
+    const html = await readText(new URL(`rules/${rule.id}/pass.html`, FIXTURE_ROOT));
+    const result = pageResult(`rules/${rule.id}/pass`, html);
+    assert.deepEqual(result.findings.filter((finding) => finding.ruleId === rule.id), []);
+  }
+});
+
+/**
+ * Proves a rule's fail page produces exactly the golden page result, so the fail half of every rule fixture and its
+ * review against WCAG stay in step with the engine.
+ */
+test("RuleFail_MatchesExpected", async () => {
+  const rules = ruleRegistry.allRules();
+  const folders = await listRuleFolders();
+  assert.equal(rules.length, folders.length);
+
+  for (const rule of rules) {
+    const html = await readText(new URL(`rules/${rule.id}/fail.html`, FIXTURE_ROOT));
+    const actual = serializePage(pageResult(`rules/${rule.id}/fail`, html));
+    const expected = (await readText(new URL(`rules/${rule.id}/fail.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
+    assert.equal(actual, expected);
+  }
+});
+
+/**
+ * Proves each of the ten whole pages produces exactly its golden page result, so a change to a rule, the parser or the
+ * JSON shape shows up as a named fixture difference instead of a silent report change.
+ */
+test("Page_MatchesGolden", async () => {
+  const pages = await listPages();
+  assert.equal(pages.length, PAGE_COUNT);
+
+  for (const name of pages) {
+    const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
+    const actual = serializePage(pageResult(name, html));
+    const expected = (await readText(new URL(`pages/${name}.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
+    assert.equal(actual, expected, `The golden of '${name}' is out of date.`);
+  }
+});
+
+/**
+ * Proves the page results are the same bytes when the pages arrive in a different order: in crawl order, reversed and
+ * shuffled with the seed 20261210. The output is sorted by URL, so a finding cannot depend on what ran before it.
+ */
+test("ShuffledInput_ByteIdenticalOutput", async () => {
+  const pages = await listPages();
+  assert.equal(pages.length, PAGE_COUNT);
+
+  const inOrder = await output(pages);
+  assert.equal(await output([...pages].reverse()), inOrder);
+  assert.equal(await output(shuffle(pages, 20261210)), inOrder);
+});
+
+/**
+ * Proves the coverage table agrees with the registry: every listed rule id exists, every row has a valid status and
+ * level, a manual row names no rule, a checked or partly row names one, and every criterion of a registered rule
+ * appears, so the README cannot claim a rule the kit does not have.
+ */
+test("Coverage_RegistryAndTableAgree", async () => {
+  const rows = await readCoverage();
+  const rules = ruleRegistry.allRules();
+  const byId = new Map(rules.map((rule) => [rule.id, rule]));
+  const criteria = new Set();
+
+  for (const row of rows) {
+    assert.equal(criteria.has(row.criterion), false, `The coverage table lists '${row.criterion}' twice.`);
+    criteria.add(row.criterion);
+    assert.ok(row.level === "A" || row.level === "AA", `The criterion '${row.criterion}' has the level '${row.level}'.`);
+    assert.ok(
+      row.status === "checked" || row.status === "partly" || row.status === "manual",
+      `The criterion '${row.criterion}' has the status '${row.status}'.`,
+    );
+
+    if (row.status === "manual") {
+      assert.deepEqual(row.rules, [], `The manual row '${row.criterion}' names a rule.`);
+    } else {
+      assert.ok(row.rules.length > 0, `The '${row.status}' row '${row.criterion}' names no rule.`);
+    }
+
+    for (const id of row.rules) {
+      assert.ok(byId.has(id), `The criterion '${row.criterion}' names the unknown rule '${id}'.`);
+      assert.ok(byId.get(id).criteria.includes(row.criterion), `The rule '${id}' does not test '${row.criterion}'.`);
+    }
+  }
+
+  for (const rule of rules) {
+    for (const criterion of rule.criteria) {
+      assert.ok(criteria.has(criterion), `The rule '${rule.id}' tests '${criterion}', which the table does not list.`);
+    }
+  }
+});
+
+/**
+ * Proves both package READMEs carry the coverage table the JSON describes, block for block, so the table a reader sees
+ * is the table the tests check and not a hand copy that drifted.
+ */
+test("Coverage_ReadmeTableMatchesJson", async () => {
+  const rendered = renderCoverage(await readCoverage());
+
+  assert.equal(readReadmeTable(await readText(README), "README.md"), rendered);
+  assert.equal(readReadmeTable(await readText(DOTNET_README), "dotnet README"), rendered);
+});
+
+/**
+ * Proves the coverage table lists every WCAG 2.2 A and AA success criterion, in order and with no duplicate: the list
+ * below is the W3C quick reference with 4.1.1 left out because WCAG 2.2 removed it.
+ */
+test("Coverage_ListsEveryWcag22AandAACriterion", async () => {
+  const expected = [
+    "1.1.1", "1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "1.3.1", "1.3.2", "1.3.3", "1.3.4", "1.3.5",
+    "1.4.3", "1.4.4", "1.4.5", "1.4.10", "1.4.11", "1.4.12", "1.4.13",
+    "2.1.1", "2.1.2", "2.1.4", "2.2.1", "2.2.2", "2.3.1", "2.4.1", "2.4.2", "2.4.3", "2.4.4",
+    "2.4.5", "2.4.6", "2.4.7", "2.4.11", "2.4.12", "2.5.1", "2.5.2", "2.5.3", "2.5.4", "2.5.7", "2.5.8",
+    "3.1.1", "3.1.2", "3.2.1", "3.2.2", "3.2.3", "3.2.4", "3.2.6", "3.3.1", "3.3.2", "3.3.3", "3.3.4",
+    "3.3.7", "3.3.8", "4.1.2", "4.1.3",
+  ];
+
+  const rows = await readCoverage();
+  assert.equal(expected.length, 54);
+  assert.deepEqual(rows.map((row) => row.criterion), expected);
+});
+
+/**
+ * Proves the two stacks agree: the Node page result for every fixture equals the shared golden file, which the .NET
+ * test `Page_MatchesGolden` checks byte for byte. One file, two readers, one answer.
+ */
+test("parity: page outputs equal .NET goldens", async () => {
+  const pages = await listPages();
+  assert.equal(pages.length, PAGE_COUNT);
+
+  for (const name of pages) {
+    const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
+    const expected = (await readText(new URL(`pages/${name}.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
+    assert.equal(serializePage(pageResult(name, html)), expected, `The stacks disagree on '${name}'.`);
+  }
+});

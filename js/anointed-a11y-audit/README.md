@@ -61,6 +61,72 @@ A malformed transport answer, a page list that is not a list of URLs and a malfo
 `TypeError`; the kit never reads them as an empty page or an empty list. `setLogger` routes the log lines of the kit to
 the logger of the app; the default writes them to the console.
 
+## WCAG 2.2 coverage
+
+The table lists every WCAG 2.2 A and AA success criterion; 4.1.1 is absent because WCAG 2.2 removed it. `checked`
+means a rule tests the whole criterion, `partly` means a rule tests part of it, and `manual` means no static check can
+decide it and a person must look. The table is generated from `fixtures/a11y-audit/coverage.json`, and
+`Coverage_ReadmeTableMatchesJson` fails when the two differ.
+
+<!-- coverage:start -->
+| Criterion | Level | Status | Rules |
+| --- | --- | --- | --- |
+| 1.1.1 | A | manual |  |
+| 1.2.1 | A | manual |  |
+| 1.2.2 | A | manual |  |
+| 1.2.3 | A | manual |  |
+| 1.2.4 | AA | manual |  |
+| 1.2.5 | AA | manual |  |
+| 1.3.1 | A | manual |  |
+| 1.3.2 | A | manual |  |
+| 1.3.3 | A | manual |  |
+| 1.3.4 | AA | manual |  |
+| 1.3.5 | AA | manual |  |
+| 1.4.3 | AA | manual |  |
+| 1.4.4 | AA | manual |  |
+| 1.4.5 | AA | manual |  |
+| 1.4.10 | AA | manual |  |
+| 1.4.11 | AA | manual |  |
+| 1.4.12 | AA | manual |  |
+| 1.4.13 | AA | manual |  |
+| 2.1.1 | A | manual |  |
+| 2.1.2 | A | manual |  |
+| 2.1.4 | A | manual |  |
+| 2.2.1 | A | manual |  |
+| 2.2.2 | A | manual |  |
+| 2.3.1 | A | manual |  |
+| 2.4.1 | A | manual |  |
+| 2.4.2 | A | manual |  |
+| 2.4.3 | A | manual |  |
+| 2.4.4 | A | manual |  |
+| 2.4.5 | AA | manual |  |
+| 2.4.6 | AA | manual |  |
+| 2.4.7 | AA | manual |  |
+| 2.4.11 | AA | manual |  |
+| 2.4.12 | AA | manual |  |
+| 2.5.1 | A | manual |  |
+| 2.5.2 | A | manual |  |
+| 2.5.3 | A | manual |  |
+| 2.5.4 | A | manual |  |
+| 2.5.7 | AA | manual |  |
+| 2.5.8 | AA | manual |  |
+| 3.1.1 | A | manual |  |
+| 3.1.2 | AA | manual |  |
+| 3.2.1 | A | manual |  |
+| 3.2.2 | A | manual |  |
+| 3.2.3 | AA | manual |  |
+| 3.2.4 | AA | manual |  |
+| 3.2.6 | A | manual |  |
+| 3.3.1 | A | manual |  |
+| 3.3.2 | A | manual |  |
+| 3.3.3 | AA | manual |  |
+| 3.3.4 | AA | manual |  |
+| 3.3.7 | A | manual |  |
+| 3.3.8 | AA | manual |  |
+| 4.1.2 | A | manual |  |
+| 4.1.3 | AA | manual |  |
+<!-- coverage:end -->
+
 ## Limits
 
 The tool reads HTML only. Color contrast, focus order, keyboard traps, target size and content on hover need a browser
