@@ -1,0 +1,77 @@
+{
+  "householdId": "hh-donor-1",
+  "year": 2026,
+  "issuedOn": "2027-01-15",
+  "organizationName": "Example Charity",
+  "organizationEin": "12-3456789",
+  "members": [
+    {
+      "donorId": "donor-1",
+      "cashTotalMinor": 70000,
+      "deductibleTotalMinor": 66000,
+      "nonCashCount": 1
+    }
+  ],
+  "lines": [
+    {
+      "donorId": "donor-1",
+      "giftId": "g0001",
+      "giftDate": "2026-01-15",
+      "kind": "cash",
+      "amountMinor": 5000,
+      "nonCashDescription": null,
+      "deductibleMinor": 5000,
+      "acknowledgment": "recommended",
+      "statement": "No goods or services were provided in exchange for this contribution."
+    },
+    {
+      "donorId": "donor-1",
+      "giftId": "g0002",
+      "giftDate": "2026-03-01",
+      "kind": "cash",
+      "amountMinor": 10000,
+      "nonCashDescription": null,
+      "deductibleMinor": 6000,
+      "acknowledgment": "recommended",
+      "statement": "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00."
+    },
+    {
+      "donorId": "donor-1",
+      "giftId": "g0003",
+      "giftDate": "2026-06-10",
+      "kind": "nonCash",
+      "amountMinor": null,
+      "nonCashDescription": "Property: A used piano",
+      "deductibleMinor": null,
+      "acknowledgment": "required",
+      "statement": "No goods or services were provided in exchange for this contribution."
+    },
+    {
+      "donorId": "donor-1",
+      "giftId": "g0004",
+      "giftDate": "2026-09-12",
+      "kind": "cash",
+      "amountMinor": 30000,
+      "nonCashDescription": null,
+      "deductibleMinor": 30000,
+      "acknowledgment": "required",
+      "statement": "No goods or services were provided in exchange for this contribution."
+    },
+    {
+      "donorId": "donor-1",
+      "giftId": "g0005",
+      "giftDate": "2026-12-31",
+      "kind": "check",
+      "amountMinor": 25000,
+      "nonCashDescription": null,
+      "deductibleMinor": 25000,
+      "acknowledgment": "required",
+      "statement": "No goods or services were provided in exchange for this contribution."
+    }
+  ],
+  "cashTotalMinor": 70000,
+  "deductibleTotalMinor": 66000,
+  "nonCashCount": 1,
+  "excludedGiftCount": 0,
+  "findings": []
+}

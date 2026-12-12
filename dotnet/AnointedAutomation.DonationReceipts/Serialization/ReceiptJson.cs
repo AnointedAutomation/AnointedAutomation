@@ -27,5 +27,13 @@ namespace AnointedAutomation.DonationReceipts.Serialization
         {
             return JsonSerializer.Serialize(receipt, Options);
         }
+
+        /// <summary>Serializes one year-end statement with the same <see cref="Options"/> as a receipt.</summary>
+        /// <param name="statement">The statement to serialize.</param>
+        /// <returns>The JSON text.</returns>
+        internal static string Serialize(YearEndStatement statement)
+        {
+            return JsonSerializer.Serialize(statement, Options);
+        }
     }
 }

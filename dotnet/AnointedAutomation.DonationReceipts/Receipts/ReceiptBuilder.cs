@@ -3,17 +3,15 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using AnointedAutomation.DonationReceipts.Formatting;
 using AnointedAutomation.DonationReceipts.Rules;
 
 namespace AnointedAutomation.DonationReceipts.Receipts
 {
     /// <summary>
     /// Turns one gift into the written acknowledgment a donor keeps. The builder decides the acknowledgment level, the
-    /// rule path and the exact goods-or-services statement, and reports what is wrong as typed
-    /// <see cref="ReceiptFinding"/> values instead of throwing for a normal audit outcome. A non-cash gift is described
-    /// as <c>{category}: {description}</c> and never valued (IRS Publication 526). A receipt is data, not HTML: an
-    /// <see cref="Abstractions.IReceiptTemplate"/> renders it.
+    /// rule path and the exact goods-or-services statement through <see cref="ReceiptRules"/>, and reports what is
+    /// wrong as typed <see cref="ReceiptFinding"/> values instead of throwing for a normal audit outcome. A receipt is
+    /// data, not HTML: an <see cref="Abstractions.IReceiptTemplate"/> renders it.
     /// </summary>
     public static class ReceiptBuilder
     {
@@ -58,9 +56,9 @@ namespace AnointedAutomation.DonationReceipts.Receipts
                 throw new ArgumentException("Gift " + gift.Id + " currency " + gift.Currency + " is not USD; IRS receipt rules apply to USD only.");
             }
 
-            List<GiftBenefit> reportableBenefits = ReportableBenefits(organization, gift);
-            ReceiptPath path = PathFor(gift, reportableBenefits);
-            string statement = StatementFor(organization, gift, reportableBenefits, options.Texts);
+            ReceiptRuleResult rules = ReceiptRules.Evaluate(organization, gift, options.Texts);
+            ReceiptPath path = rules.Path;
+            string statement = rules.Statement;
 
             List<ReceiptFinding> findings = new List<ReceiptFinding>();
             QuidProQuoResult? quidProQuoResult = null;
@@ -109,12 +107,6 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             // method runs and receipt.org-ein-invalid is never reported. A single gift has one amount, so there is
             // nothing for receipt.amount-mismatch to compare: neither code is emitted, and neither is dead weight here.
 
-            // IRS Publication 526, "Noncash Contributions": the acknowledgment describes the property and never
-            // values it, so the category names what kind of property was given and no amount is printed.
-            string? nonCashDescription = gift.Kind == GiftKind.NonCash
-                ? gift.NonCashCategory.ToString() + ": " + gift.Description
-                : null;
-            AcknowledgmentLevel acknowledgment = AcknowledgmentPolicy.For(gift);
             string receiptNumber = options.Numbering.Next();
 
             return new Receipt(
@@ -127,103 +119,12 @@ namespace AnointedAutomation.DonationReceipts.Receipts
                 gift.Id,
                 gift.Date,
                 gift.AmountMinor,
-                nonCashDescription,
-                acknowledgment,
+                rules.NonCashDescription,
+                rules.Acknowledgment,
                 path,
                 statement,
                 quidProQuoResult,
                 findings);
-        }
-
-        /// <summary>
-        /// The benefits that count as goods or services: substantial, and at a religious organization not an
-        /// intangible religious benefit, which IRS Publication 1771 does not treat as goods or services.
-        /// </summary>
-        private static List<GiftBenefit> ReportableBenefits(Organization organization, Gift gift)
-        {
-            List<GiftBenefit> benefits = new List<GiftBenefit>();
-            for (int i = 0; i < gift.Benefits.Count; i++)
-            {
-                GiftBenefit benefit = gift.Benefits[i];
-                if (benefit.IsInsubstantial)
-                {
-                    continue;
-                }
-                // IRS Publication 1771, "Written acknowledgment": a religious organization may state that the only
-                // goods or services were intangible religious benefits, so they never trigger the quid pro quo path.
-                if (organization.IsReligiousOrg && benefit.IsIntangibleReligious)
-                {
-                    continue;
-                }
-                benefits.Add(benefit);
-            }
-            return benefits;
-        }
-
-        /// <summary>Chooses the rule path: property, quid pro quo, or the standard no-benefits receipt.</summary>
-        private static ReceiptPath PathFor(Gift gift, List<GiftBenefit> reportableBenefits)
-        {
-            if (gift.Kind == GiftKind.NonCash)
-            {
-                return ReceiptPath.NonCash;
-            }
-            if (reportableBenefits.Count > 0)
-            {
-                return ReceiptPath.QuidProQuo;
-            }
-            return ReceiptPath.Standard;
-        }
-
-        /// <summary>Chooses and fills the one statement the receipt carries.</summary>
-        private static string StatementFor(Organization organization, Gift gift, List<GiftBenefit> reportableBenefits, StatementTexts texts)
-        {
-            // IRS Publication 1771, "Written acknowledgment": whenever the charity provided goods or services, the
-            // acknowledgment describes them and gives a good-faith estimate of their value. The deductible split
-            // itself is a later rule; this receipt only states what was provided and what it was worth. The test is
-            // the benefits, not the path: a non-cash gift that also came with goods or services owes the same
-            // statement, and it must never claim that nothing was provided.
-            if (reportableBenefits.Count > 0)
-            {
-                List<string> descriptions = new List<string>();
-                long valueMinor = 0L;
-                for (int i = 0; i < reportableBenefits.Count; i++)
-                {
-                    GiftBenefit benefit = reportableBenefits[i];
-                    long? fairMarketValueMinor = benefit.FairMarketValueMinor;
-                    if (!fairMarketValueMinor.HasValue)
-                    {
-                        throw new ArgumentException("Gift " + gift.Id + " benefit '" + benefit.Description + "' needs fairMarketValueMinor.");
-                    }
-                    descriptions.Add(benefit.Description);
-                    valueMinor += fairMarketValueMinor.Value;
-                }
-                return texts.GoodsOrServicesProvided
-                    .Replace("{description}", string.Join(", ", descriptions))
-                    .Replace("{value}", MoneyFormat.Usd(valueMinor));
-            }
-
-            if (organization.IsReligiousOrg && gift.Benefits.Count > 0)
-            {
-                bool areAllIntangibleReligious = true;
-                for (int i = 0; i < gift.Benefits.Count; i++)
-                {
-                    if (!gift.Benefits[i].IsIntangibleReligious)
-                    {
-                        areAllIntangibleReligious = false;
-                        break;
-                    }
-                }
-                if (areAllIntangibleReligious)
-                {
-                    // IRS Publication 1771, "Written acknowledgment": only a religious organization may use this
-                    // statement, and only when every benefit is intangible and religious.
-                    return texts.IntangibleReligiousBenefits;
-                }
-            }
-
-            // IRS Publication 1771, "Written acknowledgment": the acknowledgment states whether the charity provided
-            // any goods or services, and this is the exact kind of statement for "none".
-            return texts.NoGoodsOrServices;
         }
 
         /// <summary>Orders findings by code, so the same inputs always produce the same list.</summary>

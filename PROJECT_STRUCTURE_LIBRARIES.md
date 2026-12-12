@@ -567,10 +567,13 @@ model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, 
   / `RenderOptions`.
 - Receipts (`.Receipts`): `ReceiptBuilder`, `ReceiptOptions`, `ReceiptPath` and `InMemoryReceiptNumbering`.
 - Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuo` (the $75 disclosure and
-  the deductible split), `QuidProQuoResult`, `InsubstantialPolicy` (caller-supplied yearly limits) and `StatementTexts`.
+  the deductible split), `QuidProQuoResult`, `InsubstantialPolicy` (caller-supplied yearly limits), `StatementTexts`
+  and the internal `ReceiptRules`, which the receipt and statement builders share.
+- Statements (`.Statements`): `StatementBuilder` (one `YearEndStatement` per household), `StatementOptions`,
+  `StatementLine` and `MemberTotals`.
 - Formatting (`.Formatting`): `MoneyFormat`.
 - No `PackageReference`; `PackageReadmeFile` README.md. Tests (`AnointedAutomation.DonationReceipts.Tests`, xunit):
-  `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `QuidProQuoTests`,
+  `ModelValidationTests`, `FixedClockTests`,   `ReceiptBuilderTests`, `StatementBuilderTests` (with the reviewed `Golden/statement-5-gifts.json`), `NonCashReceiptTests`, `QuidProQuoTests`,
   `InsubstantialPolicyTests`, `HouseholdResolverTests`, `MoneyFormatTests`, `InMemoryReceiptNumberingTests`,
   `SourceGuardTests`.
 
