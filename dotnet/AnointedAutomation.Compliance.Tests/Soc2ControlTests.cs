@@ -95,6 +95,79 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a catch calling a helper whose name only starts with the letters of Log, such as
+        /// <c>RedirectToLogin(ex)</c>, is not read as a log line: the exception reaches a sign-in redirect, not the log, so
+        /// the failure is still unrecorded and the control is Partial rather than a pass.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PartialsCatchThatRedirectsToLoginWithTheException()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Auth/SignInStep.cs.txt",
+                "public class SignInStep\n{\n    public object Run()\n    {\n        try\n        {\n            return Read();\n        }\n        catch (Exception ex)\n        {\n            return RedirectToLogin(ex);\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Assert.Equal(9, Assert.Single(control.Findings).line);
+        }
+
+        /// <summary>
+        /// Proves that a promise handler whose arrow names the error and hands it to a log helper passes, so the arrow form
+        /// of a catch clause is read for its variable rather than for its type.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesPromiseCatchThatPassesTheErrorToALogHelper()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/app.js",
+                "fetch(url).catch(err => {\n  LogFailure(\"fetch failed\", err);\n});\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a Kotlin catch clause written name first, <c>(e: Exception)</c>, is read for the variable before the
+        /// colon, so handing it to a log helper passes instead of leaving the catch unrecorded.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesKotlinCatchThatPassesTheExceptionToALogHelper()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Client.kt",
+                "class Client {\n    fun open() {\n        try {\n            connect()\n        } catch (e: Exception) {\n            LogFailure(e)\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a catch clause which names only a type, <c>catch (Exception)</c>, has no exception to pass, so a log
+        /// helper call there does not pass the control: the failure is reported as Partial.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PartialsTypeOnlyCatchThatCallsALogHelper()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Worker.cs.txt",
+                "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception)\n        {\n            LogFailure(\"work failed\");\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Assert.Equal(9, Assert.Single(control.Findings).line);
+        }
+
+        /// <summary>
         /// Proves that authentication without a second factor fails MFA, and that an authentication-free checkout is not
         /// blamed for a control it cannot apply.
         /// </summary>
