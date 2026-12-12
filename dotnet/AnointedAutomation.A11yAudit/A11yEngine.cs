@@ -95,29 +95,8 @@ namespace AnointedAutomation.A11yAudit
         /// <returns>The ordered findings, read-only.</returns>
         private static IReadOnlyList<A11yFinding> Sorted(List<A11yFinding> findings)
         {
-            findings.Sort(CompareFindings);
+            A11yFindingOrder.Sort(findings);
             return findings.AsReadOnly();
-        }
-
-        /// <summary>Orders findings by line, then column, then rule id.</summary>
-        /// <param name="left">The first finding.</param>
-        /// <param name="right">The second finding.</param>
-        /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareFindings(A11yFinding left, A11yFinding right)
-        {
-            int byLine = left.line.CompareTo(right.line);
-            if (byLine != 0)
-            {
-                return byLine;
-            }
-
-            int byColumn = left.column.CompareTo(right.column);
-            if (byColumn != 0)
-            {
-                return byColumn;
-            }
-
-            return string.CompareOrdinal(left.RuleId, right.RuleId);
         }
     }
 }

@@ -21,7 +21,9 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="bytesRead">The bytes read from the body. Not negative.</param>
         /// <param name="truncated">True when the body was cut at the byte cap.</param>
         /// <param name="failure">Why the page could not be read, or null when it was read.</param>
-        /// <param name="findings">The page findings, in document order then rule id. Not null.</param>
+        /// <param name="findings">
+        /// The page findings, in any order: they are sorted here into document order, then rule id. Not null.
+        /// </param>
         /// <exception cref="ArgumentException">
         /// The URL is blank, the byte count is negative, the status is outside 100 to 599, or the findings are null.
         /// </exception>
@@ -60,6 +62,7 @@ namespace AnointedAutomation.A11yAudit
             this.truncated = truncated;
             Failure = failure;
             _findings = new List<A11yFinding>(findings);
+            A11yFindingOrder.Sort(_findings);
         }
 
         /// <summary>The absolute URL that was asked for.</summary>

@@ -588,6 +588,31 @@ model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, 
   `InsubstantialPolicyTests`, `HouseholdResolverTests`, `MoneyFormatTests`, `InMemoryReceiptNumberingTests`,
   `SourceGuardTests`.
 
+### 20. AnointedAutomation.A11yAudit v1.0.0 (`dotnet/AnointedAutomation.A11yAudit/`)
+WCAG 2.2 AA site audit with no third-party runtime dependency (skeleton, epic #849). One rule and finding model, one
+rule registry and one dependency-free HTML parser, so every rule reports the same typed finding.
+
+- `A11yRule`: stable kebab-case id (`img-alt`), WCAG 2.2 success criteria (`1.1.1`), `A11yLevel` (A or AA),
+  `A11yImpact`, plain-language help and the W3C Understanding URL. `A11yFinding`: rule id, `A11yStatus` (Failed,
+  NeedsReview), impact, page URL, selector path, HTML-escaped snippet of at most 200 characters, message, 1-based line
+  and column, and `A11ySource` (Native, Axe, Both). A normal audit outcome is a typed result, never an exception.
+- `A11yPageResult`: URL, final URL, status, content type, bytes read, truncation flag, failure reason and the findings,
+  sorted on construction into document order then rule id ordinal. `A11ySiteResult`: page results, audited, capped,
+  robots-skipped and failed counts, failures per impact, needs-review count and site findings.
+- `PageContext`, `IA11yRule`, `ISiteRule`, `RuleRegistry` (the one list of page and site rules, `Find(id)`,
+  `AllRules()`; empty in 1.0.0) and `A11yEngine` (`EvaluatePage`, `EvaluateSite`, same finding order).
+- `HtmlDocument.Parse`: internal, tolerant, dependency-free parser (`HtmlElement`: parent, children, attributes, line,
+  column, selector path). Synthesizes a missing `html`, `head` or `body`, drops `template`, keeps `script` and `style`
+  without their content, skips comments and doctypes.
+- **Dependencies:** **Internal:** AnointedAutomation.Logging. **External:** none. Rules, crawling, axe-core import,
+  reports and the CLI land in #850 to #858.
+
+### 21. AnointedAutomation.A11yAudit.Cli v1.0.0 (`dotnet/AnointedAutomation.A11yAudit.Cli/`)
+The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). 1.0.0 is the stub that
+puts the package in the solution and the publish lists: any call prints
+`anointed-a11y-audit: not implemented yet (see #856)` on stderr and returns 2; the argument parsing, the crawl and the
+report land in #856. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
@@ -641,6 +666,18 @@ The shared donation receipt model for Node 20+ with no runtime dependencies: `Or
   constructor throws a `TypeError` with the same message as the .NET package.
 - `index.d.ts`: TypeScript definitions for every export.
 - Tests: `test/models.test.js` (node:test).
+
+### @anointedautomation/anointed-a11y-audit v1.0.0 (`js/anointed-a11y-audit/`)
+WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies, the JS mirror of AnointedAutomation.A11yAudit.
+
+- `src/index.js`: `A11yRule`, `A11yFinding` (escaped 200-character snippet), `A11yLevel`, `A11yImpact`, `A11yStatus`
+  and `A11ySource` (numeric values equal the .NET enums), `ruleRegistry` (empty in 1.0.0), `A11yEngine` and the page
+  and site results, which sort findings by line, column then rule id ordinal. `ruleRegistry.find` throws an `Error`
+  named `KeyNotFoundError`.
+- `src/html.js`: `parseHtml` / `HtmlDocument` / `HtmlElement`, the dependency-free parser that mirrors the .NET one.
+- `cli.js`: the `anointed-a11y-audit` stub that prints `anointed-a11y-audit: not implemented yet (see #856)` and exits
+  with 2. `index.d.ts`: TypeScript definitions for every export.
+- Tests: `test/*.test.js` (node:test). CI: `.github/workflows/js-anointed-a11y-audit.yml`. Not on npm yet.
 
 ### Framework kits (`js/anointed-sso-vue`, `-nuxt`, `-angular`, `-sveltekit`, `-react-native`), all v0.1.0
 - **sso-vue**: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`. Peer `vue >= 3.3`.
