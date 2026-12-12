@@ -108,7 +108,7 @@ dotnet tool install --global AnointedAutomation.Deliverability.Cli
 anointed-deliverability --help
 ```
 
-### AnointedAutomation.DonationReceipts 1.0.0
+### AnointedAutomation.DonationReceipts 1.1.0
 
 Per-gift receipt rules and household de-duplication for written acknowledgments of charitable gifts, with no runtime dependencies: the $250 acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, non-cash receipts that describe property without valuing it, typed findings, plus the model, checked at construction, and a deterministic household resolver.
 
@@ -824,7 +824,7 @@ React Native and Expo sign-in button and useAnointedSignIn hook: open the partne
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-deliverability
 - Runtime: Node 20+. Zero dependencies.
-- Not on npm yet (checked 2026-12-11): clone the repository and import `src/index.js` from `js/anointed-deliverability`.
+- Not on npm yet (checked 2026-12-12): clone the repository and import `src/index.js` from `js/anointed-deliverability`.
 
 Email deliverability preflight: `DeliverabilityFinding` and `DeliverabilitySeverity`, `DeliverabilityReport` with `passed`, the three severity counts and the same JSON shape as the .NET package, plus `DnsResult` and `DnsStatus` for the six-method `DnsResolver` contract (`queryTxt`, `queryA`, `queryAaaa`, `queryMx`, `queryPtr`, `queryCname`) every network read goes through, where an ordinary DNS outcome is a status and never an exception. A finding is frozen and has `code`, `severity`, `message`, `evidence` and `docUrl`; `DeliverabilitySeverity.None` is rejected and every missing field throws a `TypeError`. The SPF, DKIM, DMARC, List-Unsubscribe, bulk-sender and 10DLC checks ship in the epic's child issues (#837 to #847). Key exports: `DeliverabilityFinding`, `DeliverabilitySeverity`, `DeliverabilityReport`, `DnsResult`, `DnsStatus`.
 
@@ -840,13 +840,13 @@ const finding = new DeliverabilityFinding(
 );
 ```
 
-### @anointedautomation/anointed-donation-receipts 1.0.0
+### @anointedautomation/anointed-donation-receipts 1.1.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-donation-receipts
 - Runtime: Node 20+. Zero dependencies.
-- Not on npm yet (checked 2026-12-11): clone the repository and import `src/index.js` from `js/anointed-donation-receipts`.
+- Not on npm yet (checked 2026-12-12): clone the repository and import `src/index.js` from `js/anointed-donation-receipts`.
 
-The same donation receipt model as `AnointedAutomation.DonationReceipts`: organizations, donors, gifts, gift benefits, the gift kind, non-cash category and severity enums, a typed finding and a fixed clock. Every constructor takes one object argument with camelCase fields and throws a `TypeError` carrying the same message as the .NET package. Money is an integer number of minor units checked with `Number.isSafeInteger`; dates are `YYYY-MM-DD` calendar strings. Key exports: `Organization`, `PostalAddress`, `Donor`, `Gift`, `GiftKind`, `NonCashCategory`, `GiftBenefit`, `ReceiptFinding`, `ReceiptSeverity`, `FixedClock`.
+The same donation receipts as `AnointedAutomation.DonationReceipts`: the shared model, the IRS Publication 1771 receipt rules ($250 acknowledgment, the goods-or-services statements, the quid pro quo split over $75), non-cash descriptions without valuation, the household resolver, HTML and plain-text templates and year-end statements. Every constructor takes one object argument with camelCase fields and throws a `TypeError` carrying the same message as the .NET package. Money is an integer number of minor units checked with `Number.isSafeInteger`; dates are `YYYY-MM-DD` calendar strings. Key exports: `Organization`, `PostalAddress`, `Donor`, `Gift`, `GiftKind`, `NonCashCategory`, `GiftBenefit`, `ReceiptFinding`, `ReceiptSeverity`, `FixedClock`, `IrsRules`, `AcknowledgmentLevel`, `ReceiptPath`, `StatementTexts`, `QuidProQuoResult`, `quidProQuoFor`, `acknowledgmentFor`, `Receipt`, `ReceiptBuilder`, `InMemoryReceiptNumbering`, `HtmlReceiptTemplate`, `escapeHtml`, `YearEndLine`, `YearEndStatement`, `YearEndStatementBuilder`, `Household`, `HouseholdMember`, `HouseholdOptions`, `HouseholdResolver`.
 
 ```js
 import { Gift, GiftKind, NonCashCategory } from "@anointedautomation/anointed-donation-receipts";

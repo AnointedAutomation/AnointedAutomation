@@ -1,7 +1,7 @@
 {
   "name": "@anointedautomation/anointed-donation-receipts",
-  "version": "1.0.0",
-  "description": "Donation receipt models for Node 20+, with no runtime dependencies: organizations, donors, gifts, gift benefits and typed findings, with integer minor-unit money, calendar dates and a fixed clock.",
+  "version": "1.1.0",
+  "description": "IRS-compliant charitable giving receipts for Node 20+, with no runtime dependencies: the 250 dollar written-acknowledgment rule, the IRS Publication 1771 statements, the quid pro quo deductible split, non-cash descriptions without valuation, household de-duplication, HTML and text templates and year-end statements, with the same JSON as the .NET package.",
   "type": "module",
   "main": "./src/index.js",
   "types": "./index.d.ts",

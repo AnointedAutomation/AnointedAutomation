@@ -10,6 +10,9 @@ namespace AnointedAutomation.DonationReceipts.Serialization
     /// camelCase strings and dates as <c>yyyy-MM-dd</c>. Because the setting is fixed, the same receipt always
     /// serializes to the same bytes.
     /// </summary>
+    /// <remarks>The encoder is relaxed because the default encoder escapes <c>'</c>, <c>&amp;</c> and non-ASCII
+    /// characters to <c>\uXXXX</c>; the npm package writes the plain characters, so a relaxed encoder is what keeps the
+    /// two stacks byte-identical for the same receipt.</remarks>
     internal static class ReceiptJson
     {
         internal static readonly JsonSerializerOptions Options = new JsonSerializerOptions
@@ -17,6 +20,7 @@ namespace AnointedAutomation.DonationReceipts.Serialization
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = true,
             NewLine = "\n",
+            Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
             Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) }
         };
 

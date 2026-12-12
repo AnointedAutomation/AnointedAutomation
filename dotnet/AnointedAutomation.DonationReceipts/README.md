@@ -1,12 +1,14 @@
 # AnointedAutomation.DonationReceipts
 Jesus is King ✝️
 
-Per-gift receipt rules and household de-duplication for charitable gifts, with no runtime dependencies: the $250
+IRS-compliant charitable giving receipts and year-end statements for .NET, with no runtime dependencies: the $250
 written-acknowledgment rule, the exact IRS Publication 1771 "no goods or services" statement, the
-intangible-religious-benefits statement, the goods-and-services statement with a good-faith value, typed compliance
-findings, non-cash acknowledgments that describe property without valuing it, and a deterministic household resolver.
-The model is checked at construction; `ReceiptBuilder` returns a receipt as data. HTML, the deductible split and
-year-end statements land in later issues of the epic.
+intangible-religious-benefits statement, the goods-and-services statement with a good-faith value, the quid pro quo
+deductible split over $75, typed compliance findings, non-cash acknowledgments that describe property without valuing
+it, a deterministic household resolver, HTML and plain-text templates, an optional pluggable PDF renderer, and year-end
+giving statements. The model is checked at construction; `ReceiptBuilder` returns a receipt as data and a template
+renders it. The npm package `@anointedautomation/anointed-donation-receipts` writes the same JSON and is checked
+against the same vectors.
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.DonationReceipts`.
 
@@ -24,7 +26,8 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | `ReceiptSeverity` | `None`, `Info`, `Warning`, `Error` | Same shape as `AnointedAutomation.SEO.SeoSeverity`. |
 | `ReceiptFinding` | `Code`, `Severity`, `Message`, `SubjectId` | One machine-readable result. |
 | `Receipt` | `ReceiptNumber`, `IssuedOn`, `OrganizationName`, `OrganizationEin`, `DonorId`, `DonorName`, `GiftId`, `GiftDate`, `AmountMinor`, `NonCashDescription`, `Acknowledgment`, `Path`, `Statement`, `QuidProQuoResult`, `Findings`, `ToJson()` | The acknowledgment as data; a non-cash receipt has a `NonCashDescription` and no amount. |
-| `YearEndStatement` | none yet | Placeholder; its members land in a later issue of the epic. |
+| `YearEndLine` | `ReceiptNumber`, `GiftDate`, `AmountMinor`, `NonCashDescription`, `Statement` | One gift on a year-end statement; it repeats the receipt, it does not replace it. |
+| `YearEndStatement` | `Year`, `OrganizationName`, `OrganizationEin`, `DonorId`, `DonorName`, `Lines`, `TotalCashMinor`, `NonCashGiftCount`, `Statement`, `Findings`, `ToJson()` | One donor's year as data, built by `YearEndStatementBuilder`. |
 | `Household` | `Id`, `Primary`, `Members` | One statement recipient; `Primary` is the ordinal-smallest donor id. |
 | `HouseholdMember` | `Donor`, `Reason` | Why the resolver joined the donor. |
 | `HouseholdJoinReason` | `None`, `Primary`, `HouseholdId`, `SharedEmail`, `AddressAndFamilyName` | Reported per member. |
@@ -75,6 +78,9 @@ Organization organization = new Organization("Example Charity", "12-3456789", ad
 | `IReceiptNumbering` | `Next()` | Assigns the receipt number; the kit never generates an id itself. |
 | `IReceiptTemplate` | `RenderHtml`, `RenderText` | Renders a receipt; `Receipt` carries no HTML. |
 | `IReceiptRenderer` / `RenderOptions` | `Render` | Turns rendered HTML into document bytes, for the optional PDF. |
+| `HtmlReceiptTemplate` | `RenderHtml`, `RenderText` | The stock layout; both forms print the same data in the same order. |
+| `ReceiptDocument` | `Html`, `Text`, `Render`, `Utf8` | Turns a receipt into a document: HTML, text, renderer bytes or UTF-8 bytes. |
+| `YearEndStatementBuilder` | `Build(Organization, Donor, IReadOnlyList<Receipt>, int)` | Returns one `YearEndStatement`. |
 
 ```csharp
 using System;
@@ -123,10 +129,100 @@ Console.WriteLine(receipt.ToJson());
 |---|---|---|
 | `receipt.missing-statement` | `Error` | The chosen statement text is empty or whitespace. |
 | `receipt.timing` | `Warning` | The issue date is after `ReceiptOptions.DonorFilingDeadline`, when the caller sets it (off by default). |
+| `statement.gift-outside-year` | `Info` | A receipt is dated outside the year of a statement; it is reported and left out of the total. |
+| `statement.duplicate-receipt` | `Error` | The same receipt number appears twice in one statement. |
 
 `receipt.org-ein-invalid` and `receipt.amount-mismatch` are not emitted: an invalid EIN is rejected by the
 `Organization` constructor, so it is an argument error before a receipt exists, and one gift has one amount, so nothing
-can mismatch. Findings are sorted by code.
+can mismatch. Findings are sorted by code, so the same input always produces the same order.
+
+### Quid pro quo
+
+A payment over $75 made partly as a gift and partly for goods or services carries the disclosure and the split: the
+deductible part is the payment minus the good-faith value of what the donor received, never below zero. The $75 test
+uses the full payment, not the deductible part, and exactly $75.00 needs no disclosure. The result is data, not prose:
+
+```csharp
+Gift ticketGift = new Gift(
+    "gift-ticket",
+    donor.Id,
+    new DateOnly(2026, 12, 1),
+    GiftKind.Cash,
+    10000L,
+    "USD",
+    null,
+    NonCashCategory.None,
+    null,
+    new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) });
+
+Receipt receipt = ReceiptBuilder.Build(organization, donor, ticketGift, options);
+
+// receipt.Path == ReceiptPath.QuidProQuo
+// receipt.QuidProQuoResult.PaymentMinor == 10000
+// receipt.QuidProQuoResult.BenefitValueMinor == 4000
+// receipt.QuidProQuoResult.DeductibleMinor == 6000
+// receipt.QuidProQuoResult.DeductibleText() == "$60.00"
+// receipt.Statement == "In exchange for this contribution, the organization provided A concert ticket with a
+//   good-faith estimated value of $40.00."
+```
+
+An insubstantial benefit (`IsInsubstantial = true`) is ignored by every rule and no finding is raised for it; the
+token-item judgment stays the caller's explicit setting, never the library's guess.
+
+### Templates and the optional renderer
+
+`Receipt` carries no markup. `HtmlReceiptTemplate` prints it as a self-contained HTML document and as plain text, both
+in the same order, with every value escaped; the layout reads no clock, culture or random value, so the same receipt
+renders the same bytes. A caller with its own wording implements `IReceiptTemplate` instead.
+
+A PDF needs a renderer, because this package has no rendering dependency: implement `IReceiptRenderer` over the engine
+you already use and pass it with `RenderOptions`. `ReceiptDocument` holds that seam:
+
+```csharp
+using AnointedAutomation.DonationReceipts.Rendering;
+using AnointedAutomation.DonationReceipts.Templates;
+
+HtmlReceiptTemplate template = new HtmlReceiptTemplate();
+string html = ReceiptDocument.Html(receipt, template);
+string text = ReceiptDocument.Text(receipt, template);
+byte[] utf8 = ReceiptDocument.Utf8(html);
+// byte[] pdf = ReceiptDocument.Render(receipt, template, myPdfRenderer, new RenderOptions("Receipt " + receipt.ReceiptNumber));
+```
+
+## Year-end statements
+
+`YearEndStatementBuilder.Build(organization, donor, receipts, year)` sums one donor's cash gifts in one calendar year,
+lists every gift in the year and the statement that gift carries, counts the non-cash gifts apart without valuing them,
+and reports what staff should review. The lines are ordered by gift date and then receipt number, so the statement does
+not depend on the order the receipts arrive in. A donor with no gift in the year is an `ArgumentException`: there is no
+statement to build.
+
+```csharp
+using AnointedAutomation.DonationReceipts.Statements;
+
+YearEndStatement statement = YearEndStatementBuilder.Build(organization, donor, receipts, 2026);
+
+Console.WriteLine(statement.TotalCashMinor);  // 27500
+Console.WriteLine(statement.NonCashGiftCount); // 0
+foreach (YearEndLine line in statement.Lines)
+{
+    Console.WriteLine(line.GiftDate + " " + line.ReceiptNumber + " " + line.Statement);
+}
+
+Console.WriteLine(statement.Statement);
+// "This statement lists the gifts Example Donor made to Example Charity during 2026. Each line states what, if
+//  anything, was provided in exchange for that gift."
+```
+
+A statement repeats each gift's acknowledgment wording, so a donor has one document to file; it does not replace the
+per-gift receipt. A gift in another year is reported as `statement.gift-outside-year` and left out of the total, and a
+repeated receipt number is `statement.duplicate-receipt` with both lines kept, because hiding a line would hide a gift.
+
+## Cross-stack test vectors
+
+`dotnet/AnointedAutomation.DonationReceipts.Tests/Vectors/receipt-vectors.json` holds seven fixtures: the inputs, the
+fixed clock date, the fixed receipt number and the exact JSON the receipt must produce. The .NET tests and the npm
+tests both read that one file, so the two stacks cannot drift apart without a test failing on the side that moved.
 
 ## Non-cash gifts
 

@@ -113,9 +113,9 @@
     },
     {
       "id": "AnointedAutomation.DonationReceipts",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
-      "description": "Per-gift donation receipt rules and household de-duplication for .NET with no runtime dependencies: the 250 dollar written-acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, non-cash receipts that describe property without valuing it, a deterministic household resolver, typed receipt findings, integer minor-unit money, calendar dates and pluggable clock, numbering, template and renderer interfaces.",
+      "description": "IRS-compliant charitable giving receipts and year-end statements for .NET with no runtime dependencies: the 250 dollar written-acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, the quid pro quo deductible split over 75 dollars, non-cash receipts that describe property without valuing it, a deterministic household resolver, HTML and plain-text templates, an optional pluggable renderer, year-end giving statements, typed receipt findings, integer minor-unit money and calendar dates.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DonationReceipts",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DonationReceipts",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DonationReceipts/README.md",
@@ -128,11 +128,18 @@
         "AnointedAutomation.DonationReceipts.Abstractions",
         "AnointedAutomation.DonationReceipts.Formatting",
         "AnointedAutomation.DonationReceipts.Receipts",
-        "AnointedAutomation.DonationReceipts.Rules"
+        "AnointedAutomation.DonationReceipts.Rendering",
+        "AnointedAutomation.DonationReceipts.Rules",
+        "AnointedAutomation.DonationReceipts.Statements",
+        "AnointedAutomation.DonationReceipts.Templates"
       ],
       "keyTypes": [
         "ReceiptBuilder",
         "Receipt",
+        "HtmlReceiptTemplate",
+        "ReceiptDocument",
+        "YearEndStatementBuilder",
+        "YearEndLine",
         "ReceiptOptions",
         "ReceiptPath",
         "IrsRules",
