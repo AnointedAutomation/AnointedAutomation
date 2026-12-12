@@ -24,6 +24,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.AdGrantsCompliance\AnointedAutomation.AdGrantsCompliance.csproj" />
+    <ProjectReference Include="..\AnointedAutomation.Logging\AnointedAutomation.Logging.csproj" />
   </ItemGroup>
 
   <ItemGroup>

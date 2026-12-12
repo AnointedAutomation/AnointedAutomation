@@ -221,7 +221,10 @@ namespace AnointedAutomation.AdGrantsCompliance
 
                 if (!_monthKeys.Add(month))
                 {
-                    throw new AdGrantsFormatException("The month appears twice.", "performance", row.line);
+                    throw new AdGrantsFormatException(
+                        "The month '" + Required(row, columns, "Month", "performance") + "' appears twice.",
+                        "performance",
+                        row.line);
                 }
 
                 _months.Add(new MonthlyPerformance(month, impressions, clicks, conversions));

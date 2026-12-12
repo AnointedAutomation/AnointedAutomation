@@ -109,7 +109,7 @@ Offline Google Ad Grants policy compliance linter: it reads the CSV exports a pe
 
 The `anointed-adgrants` dotnet tool: reads the seven Google Ads CSV exports from one folder, runs the Ad Grants policy rules offline and writes a compliance report.
 
-- Depends on: NuGet none; AnointedAutomation AnointedAutomation.AdGrantsCompliance
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.AdGrantsCompliance, AnointedAutomation.Logging
 - Namespaces: `AnointedAutomation.AdGrantsCompliance.Cli`
 - Key types: `anointed-adgrants`
 - Key members: `--dir` (required), `--json`, `--fail-on` (`error`, `warning` or `none`), `--help`

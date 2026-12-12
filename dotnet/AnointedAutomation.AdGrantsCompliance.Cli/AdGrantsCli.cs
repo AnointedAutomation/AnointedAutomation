@@ -106,6 +106,21 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
                 "sitelinks.csv",
                 "performance.csv",
             };
+            for (int i = 0; i < names.Length; i++)
+            {
+                string path = Path.Combine(directory, names[i]);
+                if (File.Exists(path) || Directory.Exists(path))
+                {
+                    continue;
+                }
+
+                // All seven exports are required, so a missing one is named here with the next step, instead of arriving
+                // as the file exception the read would throw.
+                error.WriteLine(
+                    "The file '" + path + "' is missing. Download every Google Ads export into the folder and run the command again.");
+                return 2;
+            }
+
             AccountSnapshotBuilder builder = new AccountSnapshotBuilder();
             builder
                 .AddCampaignsCsv(File.ReadAllText(Path.Combine(directory, names[0])))

@@ -580,7 +580,8 @@
       "dependencies": {
         "nuget": [],
         "anointed": [
-          "AnointedAutomation.AdGrantsCompliance"
+          "AnointedAutomation.AdGrantsCompliance",
+          "AnointedAutomation.Logging"
         ]
       },
       "keyNamespaces": [
