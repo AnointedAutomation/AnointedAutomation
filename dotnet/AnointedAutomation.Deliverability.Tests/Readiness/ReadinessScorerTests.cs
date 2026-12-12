@@ -55,6 +55,27 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.False(report.Providers[0].Ready);
             Assert.Contains("dmarc", report.Providers[0].Failed);
             Assert.Equal(RequirementStatus.Failed, StatusOf(report.Providers[0], "dmarc"));
+            Assert.Contains("bulk senders", FindingOf(report, "gmail:dmarc").Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a failed hard row that is not bulk-only does not tell a non-bulk sender it is a bulk rule.</summary>
+        [Fact]
+        public void NonBulkSpfFailure_MessageDoesNotSayBulkSenders()
+        {
+            ReadinessInput input = new ReadinessInput(
+                Spf(true),
+                Dkim(2048),
+                Dmarc(DmarcPolicy.Reject, false),
+                Unsubscribe(true),
+                Ptr(true));
+            SenderProfile profile = new SenderProfile(SenderVolume.NonBulk, MessageKind.Marketing, 0.1m);
+
+            ReadinessReport report = ReadinessScorer.LoadDefault().Score(input, profile);
+
+            DeliverabilityFinding finding = FindingOf(report, "gmail:spf");
+            Assert.Equal("readiness.requirement-failed", finding.Code);
+            Assert.DoesNotContain("bulk senders", finding.Message, StringComparison.Ordinal);
+            Assert.Contains("hard requirement", finding.Message, StringComparison.Ordinal);
         }
 
         /// <summary>Proves an SPF error fails the SPF row and the sender is not ready.</summary>
@@ -321,6 +342,18 @@ namespace AnointedAutomation.Deliverability.Tests
             }
 
             return new PtrResult(ips, findings);
+        }
+
+        private static DeliverabilityFinding FindingOf(ReadinessReport report, string evidence)
+        {
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                if (string.Equals(report.Findings[i].Evidence, evidence, StringComparison.Ordinal))
+                {
+                    return report.Findings[i];
+                }
+            }
+            throw new InvalidOperationException("No finding with the evidence " + evidence + ".");
         }
 
         private static RequirementStatus StatusOf(ProviderReadiness provider, string id)

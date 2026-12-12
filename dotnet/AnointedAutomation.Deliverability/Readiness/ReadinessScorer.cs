@@ -198,10 +198,13 @@ namespace AnointedAutomation.Deliverability.Readiness
                 if (status == RequirementStatus.Failed && row.Hard)
                 {
                     hardFailed = true;
+                    string reason = row.BulkOnly
+                        ? " and it is a hard requirement for bulk senders."
+                        : " and it is a hard requirement.";
                     findings.Add(new DeliverabilityFinding(
                         FailedCode,
                         DeliverabilitySeverity.Error,
-                        "The " + Label(provider) + " requirement " + row.Id + " is not met, and it is a hard requirement for bulk senders.",
+                        "The " + Label(provider) + " requirement " + row.Id + " is not met" + reason,
                         provider + ":" + row.Id,
                         row.Source));
                 }

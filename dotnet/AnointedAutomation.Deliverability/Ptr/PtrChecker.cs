@@ -11,8 +11,8 @@ using AnointedAutomation.Deliverability.Dns;
 namespace AnointedAutomation.Deliverability.Ptr
 {
     /// <summary>
-    /// Checks the reverse DNS of the sending addresses: every address needs a PTR name, and the name needs an A or
-    /// AAAA record that is the address again (forward-confirmed reverse DNS). Gmail and Yahoo ask for both. A normal
+    /// Checks the reverse DNS of the sending addresses: every address needs a PTR name, and each PTR name needs an A
+    /// or AAAA record that is the address again (forward-confirmed reverse DNS). Gmail and Yahoo ask for both. A normal
     /// outcome is a typed finding, never an exception; only a null list, no addresses or a missing resolver throws.
     /// </summary>
     public static class PtrChecker
@@ -60,7 +60,7 @@ namespace AnointedAutomation.Deliverability.Ptr
             return new PtrResult(results, report.Findings);
         }
 
-        /// <summary>Checks one address: its PTR name, then the forward lookup of that name.</summary>
+        /// <summary>Checks one address: its PTR names, then the forward lookup of each name.</summary>
         /// <param name="address">The sending address.</param>
         /// <param name="resolver">The resolver.</param>
         /// <param name="report">The report that collects findings.</param>
@@ -74,7 +74,15 @@ namespace AnointedAutomation.Deliverability.Ptr
         {
             string ipText = address.ToString();
             DnsResult reverse = await resolver.QueryPtrAsync(ipText, ct);
-            if (reverse.Status != DnsStatus.Ok)
+            List<string> names = new List<string>(reverse.Records.Count);
+            if (reverse.Status == DnsStatus.Ok)
+            {
+                for (int i = 0; i < reverse.Records.Count; i++)
+                {
+                    names.Add(NormalizeName(reverse.Records[i]));
+                }
+            }
+            if (names.Count == 0)
             {
                 report.Add(new DeliverabilityFinding(
                     "ptr.missing",
@@ -85,23 +93,42 @@ namespace AnointedAutomation.Deliverability.Ptr
                 return new PtrIpResult(ipText, null, false);
             }
 
-            string name = NormalizeName(reverse.Records[0]);
-            bool confirmed = ContainsAddress(await resolver.QueryAAsync(name, ct), address);
-            if (!confirmed)
+            bool confirmed = false;
+            for (int i = 0; i < names.Count && !confirmed; i++)
             {
-                confirmed = ContainsAddress(await resolver.QueryAaaaAsync(name, ct), address);
+                confirmed = await ConfirmsAsync(names[i], address, resolver, ct);
             }
             if (!confirmed)
             {
+                string nameList = string.Join(", ", names);
                 report.Add(new DeliverabilityFinding(
                     "ptr.not-forward-confirmed",
                     DeliverabilitySeverity.Error,
-                    "The PTR name " + name + " of " + ipText + " has no A or AAAA record that is the address again, so the reverse lookup is not forward-confirmed.",
-                    "PTR " + ipText + " -> " + name,
+                    "No PTR name of " + ipText + " (" + nameList + ") has an A or AAAA record that is the address again, so the reverse lookup is not forward-confirmed.",
+                    "PTR " + ipText + " -> " + nameList,
                     DocUrl));
             }
 
-            return new PtrIpResult(ipText, name, confirmed);
+            return new PtrIpResult(ipText, names[0], confirmed);
+        }
+
+        /// <summary>Checks one PTR name: its A records, then its AAAA records, for the address itself.</summary>
+        /// <param name="name">The PTR name.</param>
+        /// <param name="address">The sending address.</param>
+        /// <param name="resolver">The resolver.</param>
+        /// <param name="ct">Cancels the DNS reads.</param>
+        /// <returns>True when one A or AAAA record of the name is the address.</returns>
+        private static async Task<bool> ConfirmsAsync(
+            string name,
+            IPAddress address,
+            IDnsResolver resolver,
+            CancellationToken ct)
+        {
+            if (ContainsAddress(await resolver.QueryAAsync(name, ct), address))
+            {
+                return true;
+            }
+            return ContainsAddress(await resolver.QueryAaaaAsync(name, ct), address);
         }
 
         /// <summary>Checks whether one answer carries the address itself.</summary>

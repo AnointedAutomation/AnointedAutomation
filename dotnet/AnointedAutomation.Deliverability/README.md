@@ -318,8 +318,8 @@ must match; the shared fixtures live in `dotnet/AnointedAutomation.Deliverabilit
 ## Reverse DNS (PTR)
 
 `PtrChecker.CheckAsync(sendingIps, resolver)` checks forward-confirmed reverse DNS for each address the caller sends
-from: the address needs a PTR name, and an A or AAAA record of that name must be the address again. Gmail and Yahoo
-ask for both. An empty address list is rejected, because an unchecked list is not a pass.
+from: the address needs a PTR name, and an A or AAAA record of each PTR name must be the address again. Gmail and
+Yahoo ask for both. An empty address list is rejected, because an unchecked list is not a pass.
 
 ```csharp
 using System.Net;
@@ -340,7 +340,7 @@ foreach (PtrIpResult ip in ptr.Ips)
 | Code | Severity | Rule |
 |---|---|---|
 | `ptr.missing` | Error | The address has no PTR record (Google sender guidelines) |
-| `ptr.not-forward-confirmed` | Error | No A or AAAA record of the PTR name is the address again (Google sender guidelines) |
+| `ptr.not-forward-confirmed` | Error | No A or AAAA record of any PTR name is the address again (Google sender guidelines) |
 
 ## Readiness score
 
