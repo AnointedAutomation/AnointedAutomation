@@ -103,18 +103,18 @@ Every finding carries the rule id, the severity, the policy page, the verificati
 the rule. A rule the policy wording does not fully state is `Unconfirmed` and is a warning, so it never fails a gate on
 its own.
 
-| Rule id | Severity | Confidence | What it checks | Policy page |
-|---|---|---|---|---|
-| `account-ctr` | Warning, then Error on the second month in a row | Confirmed | The account CTR is at least 5 percent each month; two consecutive months below the line can deactivate the account | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `quality-score` | Error | **Unconfirmed** | No keyword has a Quality Score at or below the threshold (1 and 2 by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
-| `single-word-keyword` | Error | Confirmed | No single-word keyword, except the ten documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) |
-| `geo-targeting` | Error, and Warning for a broad target | Confirmed | Each campaign has a location target and uses the presence setting | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `structure.ad-groups-per-campaign` | Error | Confirmed | Each enabled campaign holds at least 2 enabled ad groups; a Smart or Performance Max campaign is not checked | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
-| `structure.ads-per-ad-group` | Warning | **Unconfirmed** | Each enabled ad group holds at least 2 enabled ads, or one enabled responsive search ad | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
-| `sitelinks` | Error | Confirmed | The account holds at least 2 sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion.none` | Error, and Warning for an account created before 2018-01-01 | Confirmed | At least one enabled conversion action is counted in Conversions | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion.zero-month` | Error, and Warning for the current month | Confirmed | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion.non-qualifying` | Warning | Confirmed | A page view, visit, time-on-site or scroll action (matched by name or type) is filed in `Other` and kept out of Conversions, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| Rule id | Severity | Confidence | What it checks | Policy page | Verified |
+|---|---|---|---|---|---|
+| `account-ctr` | Warning, then Error on the second month in a row | Confirmed | The account CTR is at least 5 percent each month; two consecutive months below the line can deactivate the account | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `quality-score` | Error | **Unconfirmed** | No keyword has a Quality Score at or below the threshold (1 and 2 by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) | 2026-12-09 |
+| `single-word-keyword` | Error | Confirmed | No single-word keyword, except the ten documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) | 2026-12-09 |
+| `geo-targeting` | Error, and Warning for a broad target | Confirmed | Each campaign has a location target and uses the presence setting | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `structure.ad-groups-per-campaign` | Error | Confirmed | Each enabled campaign holds at least 2 enabled ad groups; a Smart or Performance Max campaign is not checked | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) | 2026-12-09 |
+| `structure.ads-per-ad-group` | Warning | **Unconfirmed** | Each enabled ad group holds at least 2 enabled ads, or one enabled responsive search ad | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) | 2026-12-09 |
+| `sitelinks` | Error | Confirmed | The account holds at least 2 sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `conversion.none` | Error, and Warning for an account created before 2018-01-01 | Confirmed | At least one enabled conversion action is counted in Conversions | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `conversion.zero-month` | Error, and Warning for the current month | Confirmed | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `conversion.non-qualifying` | Warning | Confirmed | A page view, visit, time-on-site or scroll action (matched by name or type) is filed in `Other` and kept out of Conversions, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 
 ### The documented single-word exceptions
 
