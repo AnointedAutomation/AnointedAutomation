@@ -149,8 +149,9 @@ is left alone. `Mask` (the default) masks the sentence; `Block` refuses the prom
 
 `RedactionAuditor` turns one result and the prompt it came from into audit entries: one `AuditEntry` per masked value,
 then one summary with the count per category. Every entry holds `timestamp` (one clock reading per call), `correlationId`
-and `kind`. A detection entry adds `category`, `detectorId`, `start`, `length` and `valueHash`; a summary adds `blocked`
-and `categoryCounts`, with its keys in ordinal order. `valueHash` is HMAC-SHA256 of the value under a key you supply: at
+and `kind`. A detection entry adds `category`, `detectorId`, `start`, `length` and `valueHash`; a summary adds
+`categoryCounts`, with its keys in ordinal order, and `blocked` only when the call was blocked, so a normal call carries
+no `blocked` key. `valueHash` is HMAC-SHA256 of the value under a key you supply: at
 least 32 bytes, no default, and the auditor keeps its own copy. No entry holds the value, the prompt or the token map,
 so the log proves what was masked without becoming a second copy of it.
 

@@ -53,6 +53,22 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             Assert.DoesNotContain("\"detectorId\"", json);
         }
 
+        /// <summary>Proves a summary of a call that was not blocked leaves blocked out, as the spec asks.</summary>
+        [Fact]
+        public void Summary_NotBlocked_OmitsBlocked()
+        {
+            Dictionary<RedactionCategory, int> counts = new Dictionary<RedactionCategory, int> { { RedactionCategory.Email, 1 } };
+            AuditEntry noState = new AuditEntry(TestGuards.Now, "call-1", counts, null);
+            AuditEntry notBlocked = new AuditEntry(TestGuards.Now, "call-1", counts, false);
+
+            Assert.Equal(
+                "{\"timestamp\":\"2026-01-01T00:00:00.0000000+00:00\",\"correlationId\":\"call-1\",\"kind\":\"summary\",\"categoryCounts\":{\"Email\":1}}",
+                noState.ToJsonLine());
+            Assert.Equal(noState.ToJsonLine(), notBlocked.ToJsonLine());
+            Assert.Null(noState.blocked);
+            Assert.Null(notBlocked.blocked);
+        }
+
         /// <summary>Proves a detection entry rejects every invalid field, so a broken entry never reaches a sink.</summary>
         [Fact]
         public void Constructor_Detection_RejectsInvalidFields()

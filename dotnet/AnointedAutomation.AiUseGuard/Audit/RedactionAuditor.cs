@@ -6,7 +6,6 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
-using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.AiUseGuard.Audit
 {
@@ -18,8 +17,6 @@ namespace AnointedAutomation.AiUseGuard.Audit
     /// </summary>
     public sealed class RedactionAuditor
     {
-        private static readonly LogSource Log = LogMessage.For<RedactionAuditor>();
-
         private readonly IRedactionAuditSink _sink;
         private readonly byte[] _hmacKey;
         private readonly TimeProvider _clock;
@@ -59,8 +56,9 @@ namespace AnointedAutomation.AiUseGuard.Audit
 
         /// <summary>
         /// Writes the audit entries of one redaction: a detection entry per masked value, in document order, then a
-        /// summary entry with the count per category. Every entry of the call carries one timestamp and the caller's
-        /// correlation id. No entry holds the original text, a value or the token map.
+        /// summary entry with the count per category, which states <c>blocked</c> only when the call was blocked. Every
+        /// entry of the call carries one timestamp and the caller's correlation id. No entry holds the original text, a
+        /// value or the token map.
         /// </summary>
         /// <param name="result">The result the redactor gave for <paramref name="originalText"/>. Not null.</param>
         /// <param name="originalText">The text that was redacted, to slice each masked value from. Not null.</param>
@@ -124,7 +122,7 @@ namespace AnointedAutomation.AiUseGuard.Audit
                 }
             }
 
-            AuditEntry summary = new AuditEntry(timestamp, correlationId, counts, result.blocked);
+            AuditEntry summary = new AuditEntry(timestamp, correlationId, counts, result.blocked ? true : (bool?)null);
             await _sink.WriteAsync(summary, ct).ConfigureAwait(false);
         }
 

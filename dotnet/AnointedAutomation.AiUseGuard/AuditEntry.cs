@@ -95,7 +95,10 @@ namespace AnointedAutomation.AiUseGuard
         /// <param name="timestamp">When the call happened, the same instant as its detection entries.</param>
         /// <param name="correlationId">The caller's id for the call. Not null or blank.</param>
         /// <param name="categoryCounts">How many values of each category were masked. Not null; may be empty.</param>
-        /// <param name="blocked">True when a detector refused the prompt instead of masking it.</param>
+        /// <param name="blocked">
+        /// True when a detector refused the prompt instead of masking it. Pass null (or false) when it did not, so the
+        /// entry leaves <c>blocked</c> out and only a refusal states it.
+        /// </param>
         /// <exception cref="ArgumentException">
         /// The correlation id is blank, the counts are null, or a count is negative.
         /// </exception>
@@ -103,7 +106,7 @@ namespace AnointedAutomation.AiUseGuard
             DateTimeOffset timestamp,
             string correlationId,
             IReadOnlyDictionary<RedactionCategory, int> categoryCounts,
-            bool blocked)
+            bool? blocked)
         {
             RequireCorrelationId(correlationId);
             if (categoryCounts == null)
@@ -135,7 +138,7 @@ namespace AnointedAutomation.AiUseGuard
             ValueHash = string.Empty;
             kind = AuditEntryKind.Summary;
             _categoryCounts = copy;
-            this.blocked = blocked;
+            this.blocked = blocked.HasValue && blocked.Value ? true : (bool?)null;
         }
 
         /// <summary>Which record this is: one masked value, or the summary of one call.</summary>
@@ -166,16 +169,17 @@ namespace AnointedAutomation.AiUseGuard
         public IReadOnlyDictionary<RedactionCategory, int> CategoryCounts { get { return _categoryCounts; } }
 
         /// <summary>
-        /// True when the call was blocked, false when it was not, and null in a detection entry, where the question
-        /// does not apply.
+        /// True when the call was blocked; null when it was not blocked and in a detection entry, where the question
+        /// does not apply. Only a true value reaches the JSON, so a normal call carries no <c>blocked</c> key.
         /// </summary>
         public bool? blocked { get; }
 
         /// <summary>
         /// Writes the entry as one JSON object: <c>timestamp</c>, <c>correlationId</c>, <c>kind</c>, then for a
         /// detection <c>category</c>, <c>detectorId</c>, <c>start</c>, <c>length</c> and <c>valueHash</c>, or for a
-        /// summary <c>blocked</c> and <c>categoryCounts</c> with its keys in ordinal order. The keys and their order
-        /// are fixed and a null property is left out, so the same entry always gives the same text.
+        /// summary <c>blocked</c> (only when the call was blocked) and <c>categoryCounts</c> with its keys in ordinal
+        /// order. The keys and their order are fixed and a null property is left out, so the same entry always gives the
+        /// same text.
         /// </summary>
         /// <returns>The JSON, without indentation and without a line break.</returns>
         public string ToJsonLine()

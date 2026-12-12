@@ -17,36 +17,61 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
     {
         private const string Fixture = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-123-4567, mail anna@example.org.";
 
-        /// <summary>Proves a full redaction writes a log that holds no original value of the fixture, only hashes.</summary>
-        [Fact]
-        public async Task RecordAsync_Fixtures_LogContainsNoOriginalValue()
+        /// <summary>
+        /// One positive fixture of each built-in detector: the texts the detector tests above prove are found, so the
+        /// no-leak test runs every detector's own data through the engine and the auditor.
+        /// </summary>
+        private static readonly string[] DetectorPositiveTexts = new string[]
         {
-            string[] values = new string[]
-            {
-                "Anna Hale",
-                "Chapel Lane",
-                "123-45-6789",
-                "555-123-4567",
-                "anna@example.org"
-            };
+            "Write to mary@example.org today.",
+            "Call (555) 123-4567.",
+            "SSN 123-45-6789.",
+            "Pastor Anna Hale prayed.",
+            "She lives at 12 Chapel Lane, Brookfield, IL 60513 today.",
+            "We had a pastoral visit on Tuesday.",
+            "The confession was long."
+        };
 
-            string log = await WriteLogAsync(TestGuards.AuditKey, "call-1");
+        /// <summary>
+        /// Proves every detector's positive fixture, run through the engine and the auditor, writes a log that holds no
+        /// masked value and reaches every built-in detector, so no detector's values reach the log by a path of its own.
+        /// </summary>
+        [Fact]
+        public async Task RecordAsync_EveryDetectorPositiveFixture_LogContainsNoOriginalValue()
+        {
+            HashSet<string> detectors = new HashSet<string>(StringComparer.Ordinal);
 
-            for (int i = 0; i < values.Length; i++)
+            for (int i = 0; i < DetectorPositiveTexts.Length; i++)
             {
-                Assert.DoesNotContain(values[i], log);
+                string text = DetectorPositiveTexts[i];
+                RedactionResult result = new PromptRedactor(TestGuards.Default()).Redact(text);
+                Assert.NotEmpty(result.Matches);
+
+                string log = await WriteLogAsync(text, TestGuards.AuditKey, "call-p" + i);
+                for (int m = 0; m < result.Matches.Count; m++)
+                {
+                    detectors.Add(result.Matches[m].DetectorId);
+                    Assert.DoesNotContain(result.Matches[m].Value, log);
+                }
+
+                Assert.Contains("\"valueHash\":", log);
+                Assert.Contains("\"kind\":\"summary\"", log);
+                Assert.Contains("\"correlationId\":\"call-p" + i + "\"", log);
             }
-            Assert.Contains("\"valueHash\":", log);
-            Assert.Contains("\"kind\":\"summary\"", log);
-            Assert.Contains("\"correlationId\":\"call-1\"", log);
+
+            IReadOnlyList<IPiiDetector> all = BuiltInDetectors.All();
+            for (int i = 0; i < all.Count; i++)
+            {
+                Assert.Contains(all[i].Id, detectors);
+            }
         }
 
         /// <summary>Proves the same text, key and clock give byte-identical JSON Lines.</summary>
         [Fact]
         public async Task RecordAsync_SameInputKeyClock_ByteIdenticalOutput()
         {
-            string first = await WriteLogAsync(TestGuards.AuditKey, "call-1");
-            string second = await WriteLogAsync(TestGuards.AuditKey, "call-1");
+            string first = await WriteLogAsync(Fixture, TestGuards.AuditKey, "call-1");
+            string second = await WriteLogAsync(Fixture, TestGuards.AuditKey, "call-1");
 
             Assert.Equal(first, second);
             Assert.NotEqual(string.Empty, first);
@@ -140,6 +165,16 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
             Assert.Single(sink.Entries);
             Assert.Equal(AuditEntryKind.Summary, sink.Entries[0].kind);
             Assert.Empty(sink.Entries[0].CategoryCounts);
+            Assert.Null(sink.Entries[0].blocked);
+        }
+
+        /// <summary>Proves a call that was not blocked writes no blocked key, so only a refusal states one.</summary>
+        [Fact]
+        public async Task RecordAsync_NotBlocked_SummaryHasNoBlockedKey()
+        {
+            string log = await WriteLogAsync(Fixture, TestGuards.AuditKey, "call-15");
+
+            Assert.DoesNotContain("\"blocked\"", log);
         }
 
         /// <summary>Proves every entry of one call carries one clock reading, taken once.</summary>
@@ -246,13 +281,13 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
                 () => auditor.RecordAsync(result, "abd", "call-14", CancellationToken.None));
         }
 
-        private static async Task<string> WriteLogAsync(byte[] key, string correlationId)
+        private static async Task<string> WriteLogAsync(string text, byte[] key, string correlationId)
         {
             using (MemoryStream stream = new MemoryStream())
             {
                 RedactionAuditor auditor = new RedactionAuditor(new JsonLinesAuditSink(stream), key, new FixedTimeProvider());
-                RedactionResult result = new PromptRedactor(TestGuards.Default()).Redact(Fixture);
-                await auditor.RecordAsync(result, Fixture, correlationId, CancellationToken.None);
+                RedactionResult result = new PromptRedactor(TestGuards.Default()).Redact(text);
+                await auditor.RecordAsync(result, text, correlationId, CancellationToken.None);
                 return Encoding.UTF8.GetString(stream.ToArray());
             }
         }
