@@ -186,22 +186,26 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
         }
 
-        /// <summary>Proves an account whose conversions are filed in a category other than Other is a warning.</summary>
+        /// <summary>
+        /// Proves a compliant account whose qualifying action is filed in a category other than Other passes, because the
+        /// rule judges each action by its name and type only.
+        /// </summary>
         [Fact]
-        public void AccountCategoryNotOther_Warning()
+        public void QualifyingActionInPurchase_NoFinding()
         {
+            List<ConversionAction> actions = new List<ConversionAction>
+            {
+                new ConversionAction("Online donation", "Website", "Purchase", EntityStatus.Enabled, true),
+            };
+
             AccountSnapshot snapshot = new AccountSnapshot(
                 new List<CampaignData> { SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")) }.AsReadOnly(),
                 new List<MonthlyPerformance> { SampleAccount.Month(2026, 10, 1000, 100, 10) }.AsReadOnly(),
                 2,
                 new ConversionTracking(true, ConversionCategory.None),
-                new List<ConversionAction>().AsReadOnly());
+                actions.AsReadOnly());
 
-            IReadOnlyList<AdGrantsFinding> findings =
-                new ConversionNonQualifyingRule(NonQualifyingMetrics.Words, 0.9m).Evaluate(snapshot);
-
-            Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
+            Assert.Empty(new ConversionNonQualifyingRule(NonQualifyingMetrics.Words, 0.9m).Evaluate(snapshot));
         }
 
         /// <summary>Proves a zero month is only a warning for an account created before 2018-01-01, with the reason given.</summary>
@@ -232,21 +236,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 2,
                 new ConversionTracking(true, ConversionCategory.Other),
                 actions);
-        }
-
-        private sealed class FixedClock : TimeProvider
-        {
-            private readonly DateTimeOffset _now;
-
-            internal FixedClock(int year, int month, int day)
-            {
-                _now = new DateTimeOffset(year, month, day, 0, 0, 0, TimeSpan.Zero);
-            }
-
-            public override DateTimeOffset GetUtcNow()
-            {
-                return _now;
-            }
         }
     }
 }

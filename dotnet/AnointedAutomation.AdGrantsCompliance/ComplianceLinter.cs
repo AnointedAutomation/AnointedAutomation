@@ -38,7 +38,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentException("The non-qualifying conversion term list is not null.", nameof(options));
             }
-            if (options.clock == null)
+            TimeProvider? clock = options.clock;
+            if (clock == null)
             {
                 throw new ArgumentException("The clock is not null.", nameof(options));
             }
@@ -61,7 +62,7 @@ namespace AnointedAutomation.AdGrantsCompliance
                 new AdsPerAdGroupRule(options.requireTwoAdsPerAdGroup, options.treatRsaAsSatisfying),
                 new SitelinkRule(options.minimumSitelinks),
                 new ConversionNoneRule(options.accountCreated),
-                new ConversionZeroMonthRule(options.clock, options.accountCreated),
+                new ConversionZeroMonthRule(clock, options.accountCreated),
                 new ConversionNonQualifyingRule(
                     options.NonQualifyingConversionTerms,
                     options.conversionClickRatioWarning),

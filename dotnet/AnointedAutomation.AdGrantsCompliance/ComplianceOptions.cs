@@ -48,8 +48,11 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// </summary>
         public DateOnly? accountCreated { get; set; }
 
-        /// <summary>The clock that names the current month, so a partial month is only a warning. The default is the system clock.</summary>
-        public TimeProvider clock { get; set; } = TimeProvider.System;
+        /// <summary>
+        /// The clock that names the current month, so a partial month is only a warning. It is null until the caller
+        /// supplies one; there is no default clock, and the linter refuses a run that has none.
+        /// </summary>
+        public TimeProvider? clock { get; set; }
 
         /// <summary>
         /// The ratio of conversions to clicks at or above which a month warns, from 0 to 1, because conversions that

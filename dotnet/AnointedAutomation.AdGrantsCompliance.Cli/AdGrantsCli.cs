@@ -132,7 +132,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
                 .AddPerformanceCsv(File.ReadAllText(Path.Combine(directory, names[6])));
 
             AccountSnapshot snapshot = builder.Build();
-            ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(snapshot);
+            ComplianceOptions options = new ComplianceOptions { clock = TimeProvider.System };
+            ComplianceReport report = new ComplianceLinter(options).Run(snapshot);
             output.Write(json ? ComplianceReportWriter.ToJson(report) : ComplianceReportWriter.ToText(report));
 
             int failures = report.errorCount;

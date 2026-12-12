@@ -9,8 +9,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// <summary>
     /// A conversion action that measures a page view, a visit, the time on site or a scroll does not qualify for the
     /// program. It warns when such an action is filed in a category other than Other or is still counted in Conversions,
-    /// when the account records its conversions in a category other than Other, and when a month's conversions are almost
-    /// as many as its clicks, which usually means a non-qualifying action is counted.
+    /// and when a month's conversions are almost as many as its clicks, which usually means a non-qualifying action is
+    /// counted. Each action is judged by its name and type only, never by the account category, so a qualifying action in
+    /// any category passes.
     /// </summary>
     public sealed class ConversionNonQualifyingRule : AdGrantsRule
     {
@@ -61,21 +62,14 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         /// <summary>The ratio of conversions to clicks at or above which a month warns.</summary>
         public decimal clickConversionRatioWarning { get { return _clickConversionRatioWarning; } }
 
-        /// <summary>Reports the account category, every non-qualifying action and every month whose conversions nearly equal its clicks.</summary>
+        /// <summary>Reports every non-qualifying action and every month whose conversions nearly equal its clicks.</summary>
         /// <param name="snapshot">The exported account. Not null.</param>
-        /// <returns>The findings, in export order: the account category, then the actions, then the months.</returns>
+        /// <returns>The findings, in export order: the actions, then the months.</returns>
         /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
         public override IReadOnlyList<AdGrantsFinding> Evaluate(AccountSnapshot snapshot)
         {
             RequireSnapshot(snapshot);
             List<AdGrantsFinding> findings = new List<AdGrantsFinding>();
-            if (snapshot.Conversion.trackingEnabled && snapshot.Conversion.metricCategory != ConversionCategory.Other)
-            {
-                string message = "The account records its conversions in a category other than Other. Set non-qualifying"
-                    + " conversion metrics to Other so they do not count for the program.";
-                findings.Add(Finding(AdGrantSeverity.Warning, message, null));
-            }
-
             if (snapshot.ConversionActions != null)
             {
                 for (int i = 0; i < snapshot.ConversionActions.Count; i++)

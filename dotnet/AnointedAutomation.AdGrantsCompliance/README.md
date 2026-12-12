@@ -11,6 +11,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 ## Quick start
 
 ```csharp
+using System;
 using AnointedAutomation.AdGrantsCompliance;
 
 AccountSnapshot snapshot = new AccountSnapshotBuilder()
@@ -23,7 +24,8 @@ AccountSnapshot snapshot = new AccountSnapshotBuilder()
     .AddPerformanceCsv(performanceCsv)
     .Build();
 
-ComplianceReport report = new ComplianceLinter(new ComplianceOptions()).Run(snapshot);
+ComplianceOptions options = new ComplianceOptions { clock = TimeProvider.System };
+ComplianceReport report = new ComplianceLinter(options).Run(snapshot);
 Console.Write(ComplianceReportWriter.ToText(report));
 ```
 
@@ -42,7 +44,7 @@ Console.Write(ComplianceReportWriter.ToText(report));
 | `sitelinks` | Error | The account holds at least 2 unique sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 | `conversion.none` | Error, and Warning for an account created before 2018-01-01 | At least one enabled conversion action is counted in Conversions; an account with tracking off always fails | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 | `conversion.zero-month` | Error, and Warning for the current month | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion.non-qualifying` | Warning | A page view, visit, time-on-site or scroll action is filed in `Other` and kept out of Conversions, the account category is `Other`, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `conversion.non-qualifying` | Warning | A page view, visit, time-on-site or scroll action (matched by name or type) is filed in `Other` and kept out of Conversions, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 
 ### The documented single-word exceptions
 
@@ -59,9 +61,11 @@ note instead of an error. When the date is not given the strictest rule applies,
 
 `ComplianceOptions.NonQualifyingConversionTerms` defaults to `NonQualifyingMetrics.Words` (`page view`, `pageview`,
 `homepage`, `visit`, `time on site`, `time-on-site`, `scroll`), and `ComplianceOptions.conversionClickRatioWarning`
-defaults to `0.9`. `ComplianceOptions.clock` names the current month, so the same snapshot and the same clock give the
-same report. A snapshot built by `SnapshotBuilder` carries the conversion actions of the Conversion report; a snapshot
-built by `AccountSnapshotBuilder` names no action, and then the `Conversion tracking` cell decides.
+defaults to `0.9`. Each action is judged by its own name and type, so a qualifying action filed in `Purchase` passes.
+`ComplianceOptions.clock` names the current month, so the same snapshot and the same clock give the same report; the
+caller must supply it, because the options hold no default clock. A snapshot built by `SnapshotBuilder` carries the
+conversion actions of the Conversion report; a snapshot built by `AccountSnapshotBuilder` names no action, and then the
+`Conversion tracking` cell decides.
 
 ### Two rules are marked unconfirmed
 
