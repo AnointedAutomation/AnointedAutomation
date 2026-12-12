@@ -19,6 +19,8 @@ const MAX_TRIES = 4;
  * @param {number} options.tries How many times a query is tried, an integer from 1 to 4.
  * @param {object} [options.client] Test seam: an object with `resolveTxt`, `resolve4`, `resolve6`, `resolveMx`,
  *   `resolveCname` and `reverse`, used instead of a real `Resolver`.
+ * @param {function} [options.logger] Called with one line per failed lookup, before the outcome is mapped or the
+ *   failure is rethrown. Defaults to `process.emitWarning`, so a failure is never silent.
  * @returns {{queryTxt: Function, queryA: Function, queryAaaa: Function, queryMx: Function, queryPtr: Function,
  *   queryCname: Function}} The resolver.
  * @throws {TypeError} The options are missing, a value is out of range, or `servers` is neither `"system"` nor an array.
@@ -51,6 +53,15 @@ export function createNodeDnsResolver(options) {
     throw new TypeError("client must be an object.");
   }
 
+  const injectedLogger = options.logger;
+  let logger = defaultLogger;
+  if (typeof injectedLogger !== "undefined") {
+    if (typeof injectedLogger !== "function") {
+      throw new TypeError("logger must be a function.");
+    }
+    logger = injectedLogger;
+  }
+
   let client = injected;
   if (typeof client === "undefined") {
     client = new Resolver({ timeout: timeoutMs, tries });
@@ -59,7 +70,7 @@ export function createNodeDnsResolver(options) {
     }
   }
 
-  return new NodeDnsResolver(client);
+  return new NodeDnsResolver(client, logger);
 }
 
 /**
@@ -69,13 +80,17 @@ export function createNodeDnsResolver(options) {
 class NodeDnsResolver {
   #client;
 
+  #logger;
+
   #cache = new Map();
 
   /**
    * @param {object} client The `node:dns/promises` client, or the injected test client.
+   * @param {function} logger Called with one line per failed lookup.
    */
-  constructor(client) {
+  constructor(client, logger) {
     this.#client = client;
+    this.#logger = logger;
   }
 
   /** @param {string} name The absolute DNS name. @returns {Promise<DnsResult>} One record per TXT record, joined. */
@@ -136,7 +151,7 @@ class NodeDnsResolver {
     const key = `${type}|${name.trim().replace(/\.$/, "").toLowerCase()}`;
     let pending = this.#cache.get(key);
     if (typeof pending === "undefined") {
-      pending = this.#ask(send);
+      pending = this.#ask(type, name.trim(), send);
       this.#cache.set(key, pending);
     }
 
@@ -146,13 +161,16 @@ class NodeDnsResolver {
   /**
    * Runs one lookup and maps the outcome: `ENOTFOUND` nxdomain, `ENODATA` nodata, `ETIMEOUT` timeout, and every other
    * failure that carries a code servfail with the code kept on `error`. A failure without a code is not a DNS outcome,
-   * so it is rethrown instead of hidden behind a status.
+   * so it is rethrown instead of hidden behind a status. Either way it is logged first, so a failed lookup is never
+   * silent.
    *
+   * @param {string} type The record type.
+   * @param {string} name The name or address queried.
    * @param {() => Promise<string[]>} send The client call.
    * @returns {Promise<DnsResult>} The answer or the status.
    * @throws {unknown} The failure the client raised, when it carries no error code.
    */
-  async #ask(send) {
+  async #ask(type, name, send) {
     try {
       const records = await send();
       if (records.length === 0) {
@@ -160,15 +178,30 @@ class NodeDnsResolver {
       }
       return new DnsResult(DnsStatus.ok, records);
     } catch (error) {
-      // The mapped status carries the failure, so this library needs no logger. Only a coded failure is a DNS answer;
-      // anything else (a broken client, a bug in the code above) reaches the caller with its cause intact.
+      // The log line names the query and the code, so a caller that only sees a status can tell what failed. Only a
+      // coded failure is a DNS answer; anything else (a broken client, a bug in the code above) reaches the caller with
+      // its cause intact.
       const code = errorCode(error);
+      let described = "no error code";
+      if (code !== null) {
+        described = code;
+      }
+      this.#logger(`DNS ${type} query for ${name} failed: ${described}.`);
       if (code === null) {
         throw error;
       }
       return failure(code);
     }
   }
+}
+
+/**
+ * The default logger: one warning per failed lookup, so a caller that supplies no logger still sees the failure.
+ *
+ * @param {string} message The line to log.
+ */
+function defaultLogger(message) {
+  process.emitWarning(message, { code: "DELIVERABILITY_DNS" });
 }
 
 /**

@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-// The npx command: this release carries the command shape only, so it prints the usage and exits.
+// The npx command: this release carries the command shape only, so it prints the usage and exits. The checks are
+// available from the library; the JSON report and --fail-under land with #844.
 
 const USAGE = `anointed-deliverability checks a sending domain before anything is sent.
 
@@ -26,7 +27,7 @@ if (args.length === 1 && (args[0] === "--help" || args[0] === "-h")) {
   process.stdout.write(USAGE);
   process.exitCode = 0;
 } else {
-  process.stderr.write("The deliverability checks are not in this release; it ships the finding and report model and the DNS resolver contract only.\n\n");
+  process.stderr.write("The command-line report lands with #844; the checks are available from the library.\n\n");
   process.stderr.write(USAGE);
   process.exitCode = 2;
 }

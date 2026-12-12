@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createNodeDnsResolver, DnsStatus } from "../src/index.js";
 
-const OPTIONS = Object.freeze({ servers: "system", timeoutMs: 5000, tries: 1 });
+// The no-op logger keeps the failed-lookup warnings out of the test output; the logger tests below supply their own.
+const OPTIONS = Object.freeze({ servers: "system", timeoutMs: 5000, tries: 1, logger: () => {} });
 
 /**
  * Builds a stub client over `node:dns/promises`. Each call is counted, and a method answers from `answers` or rejects
@@ -171,5 +172,62 @@ test("missing servers throws", () => {
   assert.throws(() => createNodeDnsResolver({ timeoutMs: 5000, tries: 1 }), {
     name: "TypeError",
     message: 'servers must be an array of name servers or the string "system".',
+  });
+});
+
+// Proves a failed lookup is logged with the query and the client code before it becomes a status, so a caller that only
+// reads statuses can still tell what the server said.
+test("a failed lookup is logged before it is mapped", async () => {
+  const logged = [];
+  const client = stubClient({}, { resolveTxt: "ESERVFAIL" });
+  const resolver = createNodeDnsResolver({ ...OPTIONS, client, logger: (message) => logged.push(message) });
+
+  const result = await resolver.queryTxt("example.com");
+
+  assert.equal(result.status, DnsStatus.servfail);
+  assert.equal(logged.length, 1);
+  assert.ok(logged[0].includes("TXT"));
+  assert.ok(logged[0].includes("example.com"));
+  assert.ok(logged[0].includes("ESERVFAIL"));
+});
+
+// Proves the rethrow of a failure without a code is logged first too, so a broken client is never silent.
+test("a failure without a code is logged before it is rethrown", async () => {
+  const logged = [];
+  const client = { resolveTxt: () => Promise.reject(new TypeError("client is broken")) };
+  const resolver = createNodeDnsResolver({ ...OPTIONS, client, logger: (message) => logged.push(message) });
+
+  await assert.rejects(() => resolver.queryTxt("example.com"), TypeError);
+
+  assert.equal(logged.length, 1);
+  assert.ok(logged[0].includes("TXT"));
+  assert.ok(logged[0].includes("no error code"));
+});
+
+// Proves the default logger reports through process.emitWarning, so a caller that supplies no logger still sees a
+// failure.
+test("the default logger reports through process.emitWarning", async () => {
+  const warnings = [];
+  const original = process.emitWarning;
+  process.emitWarning = (message) => warnings.push(message);
+  try {
+    const client = stubClient({}, { resolveTxt: "ENOTFOUND" });
+    const resolver = createNodeDnsResolver({ servers: "system", timeoutMs: 5000, tries: 1, client });
+
+    await resolver.queryTxt("example.com");
+  } finally {
+    process.emitWarning = original;
+  }
+
+  assert.equal(warnings.length, 1);
+  assert.ok(warnings[0].includes("example.com"));
+  assert.ok(warnings[0].includes("ENOTFOUND"));
+});
+
+// Proves a logger that is not a function is refused, so a misspelled option never falls back on the default.
+test("a logger that is not a function throws", () => {
+  assert.throws(() => createNodeDnsResolver({ ...OPTIONS, logger: "console" }), {
+    name: "TypeError",
+    message: "logger must be a function.",
   });
 });
