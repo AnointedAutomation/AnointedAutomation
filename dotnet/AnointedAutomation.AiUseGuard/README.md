@@ -188,7 +188,7 @@ call. A caller that needs time or identifiers supplies them.
 ## Limits
 
 - Detection is heuristic, and its rules are English-centric.
-- Addresses, phone numbers and Social Security numbers are US forms only.
+- Addresses and Social Security numbers are US forms only, and phone numbers are North American formats plus E.164.
 - The guard is not a compliance certification. A written AI-use policy is still required, and the template is a starting
   draft, not legal advice. Read the masked prompt before you send it.
 
