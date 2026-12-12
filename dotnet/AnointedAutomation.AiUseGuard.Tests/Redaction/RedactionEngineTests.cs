@@ -23,7 +23,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         {
             TheoryData<string, string> data = new TheoryData<string, string>();
             data.Add("Write to mary@example.org today.", "mary@example.org");
-            data.Add("Call (555) 123-4567 now.", "(555) 123-4567");
+            data.Add("Call (555) 234-5678 now.", "(555) 234-5678");
             data.Add("SSN 123-45-6789 on file.", "123-45-6789");
             data.Add("Pastor Anna Hale prayed.", "Anna Hale");
             data.Add("She lives at 12 Chapel Lane, Brookfield.", "12 Chapel Lane");
@@ -36,7 +36,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         {
             IPiiDetector[] detectors = new IPiiDetector[]
             {
-                new EmailDetector(),
+                new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)),
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
             };
             RedactionEngine engine = new RedactionEngine();
@@ -73,7 +73,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         {
             RedactionEngine engine = new RedactionEngine();
             RedactionPolicy policy = new RedactionPolicy(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder);
-            string text = "Mail a@b.com, call (555) 123-4567, then mail a@b.com again.";
+            string text = "Mail a@b.com, call (555) 234-5678, then mail a@b.com again.";
 
             RedactionResult result = engine.Redact(text, policy);
             string restored = engine.Restore(result.RedactedText, result.Placeholders);
@@ -119,7 +119,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         {
             RedactionEngine engine = new RedactionEngine();
             RedactionPolicy policy = new RedactionPolicy(
-                new IPiiDetector[] { new EmailDetector() },
+                new IPiiDetector[] { new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)) },
                 RedactionMaskStyle.CategoryLabel);
 
             RedactionResult result = engine.Redact("Write to mary@example.org today.", policy);
@@ -134,7 +134,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         {
             RedactionEngine engine = new RedactionEngine();
             RedactionPolicy policy = new RedactionPolicy(
-                new IPiiDetector[] { new EmailDetector() },
+                new IPiiDetector[] { new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)) },
                 RedactionMaskStyle.FixedMask);
             string text = "Write to mary@example.org today.";
 
@@ -199,7 +199,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         {
             IPiiDetector[] detectors = new IPiiDetector[]
             {
-                new EmailDetector(),
+                new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)),
                 new NameDetector(new string[] { "Anna Hale" }, detectCueNames: false, detectCapitalisedSequences: false)
             };
             Dictionary<RedactionCategory, RedactionMaskStyle> styles = new Dictionary<RedactionCategory, RedactionMaskStyle>();

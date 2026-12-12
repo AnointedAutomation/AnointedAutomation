@@ -14,37 +14,41 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void EmailDetector_FindsAddressAndSpan()
         {
-            EmailDetector detector = new EmailDetector();
+            EmailDetector detector = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
             string text = "Write to mary@example.org today.";
 
             IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
 
             Assert.Single(matches);
-            Assert.Equal("email", matches[0].DetectorId);
+            Assert.Equal(DetectorIds.Email, matches[0].DetectorId);
             Assert.Equal(RedactionCategory.Email, matches[0].category);
             Assert.Equal("mary@example.org", matches[0].Value);
             Assert.Equal(text.IndexOf("mary@example.org", StringComparison.Ordinal), matches[0].start);
             Assert.Equal(16, matches[0].length);
         }
 
-        /// <summary>Proves the email detector rejects a null prompt instead of guessing.</summary>
+        /// <summary>Proves each detector rejects a null prompt instead of guessing.</summary>
         [Fact]
-        public void EmailDetector_RejectsNullText()
+        public void Detect_NullText_ThrowsArgumentNullException()
         {
-            EmailDetector detector = new EmailDetector();
+            EmailDetector email = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
+            PhoneDetector phone = new PhoneDetector();
+            SsnDetector ssn = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
 
-            Assert.Throws<ArgumentNullException>(() => detector.Detect(null!));
+            Assert.Throws<ArgumentNullException>(() => email.Detect(null!));
+            Assert.Throws<ArgumentNullException>(() => phone.Detect(null!));
+            Assert.Throws<ArgumentNullException>(() => ssn.Detect(null!));
         }
 
         /// <summary>Proves the phone detector finds the common written forms and not a shorter number.</summary>
         [Fact]
         public void PhoneDetector_FindsCommonForms()
         {
-            PhoneNumberDetector detector = new PhoneNumberDetector();
+            PhoneDetector detector = new PhoneDetector();
 
-            Assert.Single(detector.Detect("Call (555) 123-4567."));
-            Assert.Single(detector.Detect("Call 555-123-4567."));
-            Assert.Single(detector.Detect("Call +1 555 123 4567."));
+            Assert.Single(detector.Detect("Call (555) 234-5678."));
+            Assert.Single(detector.Detect("Call 555-234-5678."));
+            Assert.Single(detector.Detect("Call +1 555 234 5678."));
             Assert.Empty(detector.Detect("Call 555-1234."));
         }
 
@@ -52,7 +56,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void SocialSecurityDetector_AppliesTheIssuedRules()
         {
-            SocialSecurityNumberDetector detector = new SocialSecurityNumberDetector();
+            SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
 
             Assert.Single(detector.Detect("SSN 123-45-6789."));
             Assert.Empty(detector.Detect("SSN 000-45-6789."));
@@ -195,6 +199,19 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.CounselingNote);
         }
 
+        /// <summary>
+        /// Proves the default detectors leave nine bare digits alone, so an order number or a ZIP+4 code is not masked
+        /// as a Social Security number without the caller turning that form on.
+        /// </summary>
+        [Fact]
+        public void BuiltInDetectors_LeaveBareNineDigitsAlone()
+        {
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
+
+            Assert.Empty(redactor.Redact("Order 123456789 shipped to ZIP 62704-1234.").Matches);
+            Assert.Single(new PromptRedactor(TestGuards.Default()).Redact("SSN 123-45-6789 on file.").Matches);
+        }
+
         /// <summary>Proves a match rejects a category of None, a negative start, a non-positive length and a wrong value length.</summary>
         [Fact]
         public void RedactionMatch_ValidatesItsSpan()
@@ -210,14 +227,14 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void SocialSecurityDetector_FindsSpacedAndCuedBareForms()
         {
-            SocialSecurityNumberDetector detector = new SocialSecurityNumberDetector();
+            SsnDetector separated = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
+            SsnDetector undashed = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true));
 
-            Assert.Single(detector.Detect("SSN 123 45 6789."));
-            Assert.Single(detector.Detect("SSN: 123456789."));
-            Assert.Single(detector.Detect("Social Security number 123456789."));
-            Assert.Empty(detector.Detect("Order 123456789 shipped."));
-            Assert.Empty(detector.Detect("SSN 000 45 6789."));
-            Assert.Empty(detector.Detect("SSN 666456789."));
+            Assert.Single(separated.Detect("SSN 123 45 6789."));
+            Assert.Single(undashed.Detect("SSN: 123456789."));
+            Assert.Single(undashed.Detect("Social Security number 123456789."));
+            Assert.Empty(undashed.Detect("SSN 000 45 6789."));
+            Assert.Empty(undashed.Detect("SSN 666456789."));
         }
 
         /// <summary>Proves a pack keyword must be a whole word, so a longer word that holds it is not masked.</summary>

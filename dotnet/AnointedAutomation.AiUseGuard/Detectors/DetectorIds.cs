@@ -3,11 +3,20 @@
 namespace AnointedAutomation.AiUseGuard.Detectors
 {
     /// <summary>
-    /// The stable ids of the built-in name and address detectors. An id names the detector in an audit entry and in a
-    /// match, so it is part of the public contract and never changes.
+    /// The stable ids of the built-in detectors. An id names the detector in an audit entry and in a match, so it is
+    /// part of the public contract and never changes.
     /// </summary>
     public static class DetectorIds
     {
+        /// <summary>An email address, plain or obfuscated.</summary>
+        public const string Email = "pii.email";
+
+        /// <summary>A US phone number or an E.164 number.</summary>
+        public const string Phone = "pii.phone";
+
+        /// <summary>A US Social Security number.</summary>
+        public const string Ssn = "pii.ssn";
+
         /// <summary>A person name found by a title, a role cue or a capitalised sequence.</summary>
         public const string Name = "pii.name";
 

@@ -20,7 +20,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             Assert.Equal("Write to [REDACTED:email] today.", result.RedactedText);
             Assert.Single(result.Matches);
-            Assert.Equal("email", result.Matches[0].DetectorId);
+            Assert.Equal(DetectorIds.Email, result.Matches[0].DetectorId);
             Assert.Equal(RedactionCategory.Email, result.Matches[0].category);
             Assert.Empty(result.Placeholders);
             Assert.False(result.blocked);
@@ -64,14 +64,14 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public void Redact_RemovesEveryBuiltInValue()
         {
             PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
-            string text = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-123-4567, mail anna@example.org.";
+            string text = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-234-5678, mail anna@example.org.";
 
             RedactionResult result = redactor.Redact(text);
 
             Assert.DoesNotContain("Anna Hale", result.RedactedText);
             Assert.DoesNotContain("12 Chapel Lane", result.RedactedText);
             Assert.DoesNotContain("123-45-6789", result.RedactedText);
-            Assert.DoesNotContain("555-123-4567", result.RedactedText);
+            Assert.DoesNotContain("555-234-5678", result.RedactedText);
             Assert.DoesNotContain("anna@example.org", result.RedactedText);
             Assert.Contains("[REDACTED:name]", result.RedactedText);
             Assert.Contains("[REDACTED:address]", result.RedactedText);
@@ -99,13 +99,13 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             IPiiDetector[] forward = new IPiiDetector[]
             {
-                new EmailDetector(),
+                new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)),
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
             };
             IPiiDetector[] backward = new IPiiDetector[]
             {
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes),
-                new EmailDetector()
+                new EmailDetector(new EmailDetectorOptions(detectObfuscated: false))
             };
             string text = "Pastoral visit: write to mary@example.org. Next item.";
 
@@ -127,7 +127,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public void Redact_IsDeterministic()
         {
             PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
-            string text = "Call 555-123-4567 or mail mary@example.org.";
+            string text = "Call 555-234-5678 or mail mary@example.org.";
 
             RedactionResult first = redactor.Redact(text);
             RedactionResult second = redactor.Redact(text);
@@ -190,7 +190,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void Restore_ReturnsTheOriginalText()
         {
-            string text = "Mail a@b.com, call 555-123-4567, then mail a@b.com again.";
+            string text = "Mail a@b.com, call 555-234-5678, then mail a@b.com again.";
             PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
 
             RedactionResult result = redactor.Redact(text);
@@ -224,7 +224,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void ToJson_IsByteIdenticalAndHidesValues()
         {
-            string text = "Mail mary@example.org or call 555-123-4567.";
+            string text = "Mail mary@example.org or call 555-234-5678.";
             PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
 
             RedactionResult first = redactor.Redact(text);
@@ -234,10 +234,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Equal(json, second.ToJson());
             Assert.Contains("\"redactedText\":\"Mail [EMAIL_1] or call [PHONE_1].\"", json);
             Assert.Contains("\"blocked\":false", json);
-            Assert.Contains("\"detectorId\":\"email\"", json);
+            Assert.Contains("\"detectorId\":\"pii.email\"", json);
             Assert.Contains("\"placeholderTokens\":[\"[EMAIL_1]\",\"[PHONE_1]\"]", json);
             Assert.DoesNotContain("mary@example.org", json);
-            Assert.DoesNotContain("555-123-4567", json);
+            Assert.DoesNotContain("555-234-5678", json);
         }
 
         /// <summary>Proves a result can state that its call was blocked, and the flag survives construction.</summary>

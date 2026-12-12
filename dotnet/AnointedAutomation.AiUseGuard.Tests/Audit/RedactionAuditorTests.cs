@@ -15,7 +15,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
 {
     public class RedactionAuditorTests
     {
-        private const string Fixture = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-123-4567, mail anna@example.org.";
+        private const string Fixture = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-234-5678, mail anna@example.org.";
 
         /// <summary>
         /// One positive fixture of each built-in detector: the texts the detector tests above prove are found, so the
@@ -24,7 +24,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
         private static readonly string[] DetectorPositiveTexts = new string[]
         {
             "Write to mary@example.org today.",
-            "Call (555) 123-4567.",
+            "Call (555) 234-5678.",
             "SSN 123-45-6789.",
             "Pastor Anna Hale prayed.",
             "She lives at 12 Chapel Lane, Brookfield, IL 60513 today.",
@@ -140,7 +140,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
         public async Task RecordAsync_TwoDetections_WritesTwoDetectionEntriesAndOneSummary()
         {
             InMemoryAuditSink sink = new InMemoryAuditSink();
-            string text = "Mail a@b.com or call 555-123-4567.";
+            string text = "Mail a@b.com or call 555-234-5678.";
 
             await RecordAsync(sink, text, "call-7");
 
@@ -183,7 +183,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Audit
         {
             InMemoryAuditSink sink = new InMemoryAuditSink();
 
-            await RecordAsync(sink, "Mail a@b.com or call 555-123-4567.", "call-9");
+            await RecordAsync(sink, "Mail a@b.com or call 555-234-5678.", "call-9");
 
             for (int i = 0; i < sink.Entries.Count; i++)
             {

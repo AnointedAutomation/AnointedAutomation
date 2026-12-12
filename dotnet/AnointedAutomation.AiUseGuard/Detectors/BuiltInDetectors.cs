@@ -18,9 +18,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         {
             return Array.AsReadOnly<IPiiDetector>(new IPiiDetector[]
             {
-                new EmailDetector(),
-                new PhoneNumberDetector(),
-                new SocialSecurityNumberDetector(),
+                new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)),
+                new PhoneDetector(),
+                new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true)),
                 new NameDetector(Array.Empty<string>(), detectCueNames: true, detectCapitalisedSequences: false),
                 new AddressDetector(),
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes),
