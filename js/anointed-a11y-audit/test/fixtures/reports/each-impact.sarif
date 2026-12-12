@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "AnointedAutomation.A11yAudit",
+          "informationUri": "https://github.com/AnointedAutomation/AnointedAutomation",
+          "semanticVersion": "1.0.0",
+          "rules": [
+            {
+              "id": "form-label",
+              "shortDescription": {
+                "text": "Imported axe-core rule form-label"
+              }
+            },
+            {
+              "id": "heading-order",
+              "shortDescription": {
+                "text": "Do not skip a heading level; a page that goes from h2 to h4 should use h3."
+              },
+              "help": {
+                "text": "Do not skip a heading level; a page that goes from h2 to h4 should use h3."
+              },
+              "helpUri": "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships",
+              "properties": {
+                "wcagLevel": "A",
+                "wcagCriteria": [
+                  "1.3.1"
+                ]
+              }
+            },
+            {
+              "id": "img-alt",
+              "shortDescription": {
+                "text": "Describe the image in its alt text, or use alt=\u0022\u0022 when it is decoration."
+              },
+              "help": {
+                "text": "Describe the image in its alt text, or use alt=\u0022\u0022 when it is decoration."
+              },
+              "helpUri": "https://www.w3.org/WAI/WCAG22/Understanding/non-text-content",
+              "properties": {
+                "wcagLevel": "A",
+                "wcagCriteria": [
+                  "1.1.1"
+                ]
+              }
+            },
+            {
+              "id": "link-in-text-block",
+              "shortDescription": {
+                "text": "Imported axe-core rule link-in-text-block"
+              }
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "img-alt",
+          "level": "error",
+          "message": {
+            "text": "Give the image a short alt text."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://example.com/"
+                },
+                "region": {
+                  "startLine": 12,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "impact": "critical",
+            "status": "Failed",
+            "source": "Native",
+            "elementPath": "html \u003E body \u003E main \u003E img:nth-of-type(1)",
+            "snippet": "\u0026lt;img src=\u0026quot;team.jpg\u0026quot;\u0026gt;"
+          }
+        },
+        {
+          "ruleId": "form-label",
+          "level": "error",
+          "message": {
+            "text": "Give the form field a label."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://example.com/"
+                },
+                "region": {
+                  "startLine": 20,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "impact": "serious",
+            "status": "Failed",
+            "source": "Native",
+            "elementPath": "html \u003E body \u003E main \u003E form:nth-of-type(1) \u003E input:nth-of-type(1)",
+            "snippet": "\u0026lt;input type=\u0026quot;email\u0026quot; name=\u0026quot;email\u0026quot;\u0026gt;"
+          }
+        },
+        {
+          "ruleId": "heading-order",
+          "level": "warning",
+          "message": {
+            "text": "Do not skip a heading level."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://example.com/"
+                },
+                "region": {
+                  "startLine": 30,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "impact": "moderate",
+            "status": "Failed",
+            "source": "Native",
+            "elementPath": "html \u003E body \u003E main \u003E h4:nth-of-type(1)",
+            "snippet": "\u0026lt;h4\u0026gt;Directions\u0026lt;/h4\u0026gt;"
+          }
+        },
+        {
+          "ruleId": "link-in-text-block",
+          "level": "note",
+          "message": {
+            "text": "Make the link stand out from the text."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "https://example.com/"
+                },
+                "region": {
+                  "startLine": 40,
+                  "startColumn": 1
+                }
+              }
+            }
+          ],
+          "properties": {
+            "impact": "minor",
+            "status": "Failed",
+            "source": "Native",
+            "elementPath": "html \u003E body \u003E main \u003E p:nth-of-type(2) \u003E a:nth-of-type(1)",
+            "snippet": "\u0026lt;a href=\u0026quot;/give\u0026quot;\u0026gt;Give\u0026lt;/a\u0026gt;"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 using System;
 using System.IO;
 using AnointedAutomation.A11yAudit;
+using AnointedAutomation.A11yAudit.Report;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests
@@ -57,6 +58,18 @@ namespace AnointedAutomation.A11yAudit.Tests
             AssertSame("needs-review.html", A11yReportRenderer.ToHtml(report));
             AssertSame("needs-review.md", A11yReportRenderer.ToMarkdown(report));
             AssertSame("needs-review.txt", A11yReportRenderer.ToText(report));
+        }
+
+        /// <summary>
+        /// Proves the SARIF writer writes the bytes the npm kit compares against: one snapshot per fixed site, so a change
+        /// to a level, a location or an escape on either side fails a test.
+        /// </summary>
+        [Fact]
+        public void Sarif_MatchesSnapshot()
+        {
+            AssertSame("clean.sarif", A11ySarifExport.Write(ReportTestSites.Clean()));
+            AssertSame("each-impact.sarif", A11ySarifExport.Write(ReportTestSites.EachImpact()));
+            AssertSame("needs-review.sarif", A11ySarifExport.Write(ReportTestSites.OnlyNeedsReview()));
         }
 
         /// <summary>Compares one rendering with its fixture file, so a difference names the file.</summary>

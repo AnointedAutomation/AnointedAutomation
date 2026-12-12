@@ -764,14 +764,18 @@ anointed_automation.sample_option = first;second
 
 WCAG 2.2 AA audit kit and the npm mirror of `AnointedAutomation.A11yAudit`: the same nineteen native rules, the rule and
 finding model, the dependency-free HTML parser, the guarded crawler, the axe-core JSON import, the text, Markdown, HTML
-and JSON reports, a baseline and a CI gate. The numeric `A11yLevel`, `A11yImpact`, `A11yStatus` and `A11ySource` values
-equal the .NET enums, and both stacks read the same fixtures in `test/fixtures/`, so a rule that changes on one side fails
-the other side's test. Key exports: `A11yRule`, `A11yFinding`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`,
-`ruleRegistry`, `parseHtml`, `HtmlDocument`, `HtmlElement`, `evaluatePage`, `evaluateSite`, `auditPages`, `auditSite`,
-`crawlSite`, `createGuardedFetch`, `parseAxeResults`, `mergeAxeResults`, `AxeImportError`, `toText`, `toMarkdown`, `toHtml`, `toJson`,
-`parseBaseline`, `baselineFromSite`, `evaluateGate`, `setLogger`, `resetLogger`, `logWarning`, `logError`. Every caught
-failure writes one log line at Warning or higher, with the id of the call, before it is handled. The
-`anointed-a11y-audit` command exits 0 on a pass, 1 on a gate failure and 2 on a bad argument.
+and JSON reports, the plain-language report a content owner acts on, the SARIF export, a baseline and a CI gate. The
+numeric `A11yLevel`, `A11yImpact`, `A11yStatus` and `A11ySource` values equal the .NET enums, both stacks read the same
+fixtures in `test/fixtures/`, and the plain-language report snapshots in `test/fixtures/reports/` come from the .NET
+suite and render byte for byte. Key exports: `A11yRule`, `A11yFinding`, `A11yLevel`, `A11yImpact`, `A11yStatus`,
+`A11ySource`, `ruleRegistry`, `parseHtml`, `HtmlDocument`, `HtmlElement`, `evaluatePage`, `evaluateSite`, `auditPages`,
+`auditSite`, `crawlSite`, `createGuardedFetch`, `parseAxeResults`, `mergeAxeResults`, `AxeImportError`, `toText`,
+`toMarkdown`, `toHtml`, `toJson`, `toSarif`, `buildReport`, `renderReportText`, `renderReportMarkdown`,
+`renderReportHtml`, `plainText`, `allPlainText`, `hasPlainText`, `FixEase`, `countSyllables`, `countWords`,
+`fleschKincaidGrade`, `parseBaseline`, `baselineFromSite`, `evaluateGate`, `setLogger`, `resetLogger`, `logWarning`,
+`logError`. Every caught failure writes one log line at Warning or higher, with the id of the call, before it is
+handled. The `anointed-a11y` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
+failure and 2 on a bad argument.
 
 ### @anointedautomation/sso 0.2.7
 
