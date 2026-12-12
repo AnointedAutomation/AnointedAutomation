@@ -9,8 +9,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// <summary>
     /// Finds email addresses with a practical subset of RFC 5322, and, when its options ask for it, the obfuscated
     /// written form <c>name [at] host dot com</c>. The pattern is bounded and runs in linear time; the shapes that
-    /// look like an address but cannot be one, such as a leading or trailing dot in the local part or a label that
-    /// starts with a hyphen, are rejected in code so a broken or file-like token is not masked by mistake.
+    /// look like an address but cannot be one, such as a leading or trailing dot in the local part, a label that
+    /// starts or ends with a hyphen, or a last label that is a file extension, are rejected in code so a broken or
+    /// file-like token is not masked by mistake.
     /// </summary>
     /// <remarks>
     /// A standard address reports a confidence of 0.95 and an obfuscated one 0.70. The detector is deterministic: the
@@ -26,6 +27,25 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
         /// <summary>The confidence of an obfuscated address.</summary>
         private const double ObfuscatedConfidence = 0.70;
+
+        /// <summary>
+        /// The file extensions that end a name, not a domain. A last label from this list makes the candidate a file name
+        /// such as <c>photo@2x.png</c>, so it is not reported as an address.
+        /// </summary>
+        /// <remarks>
+        /// An ending that is also a live top-level domain is never listed, because a real address on that domain would
+        /// then go unredacted. <c>md</c> (Moldova), <c>so</c> (Somalia), <c>sh</c> (Saint Helena), <c>py</c> (Paraguay)
+        /// and the generic domains <c>zip</c>, <c>mov</c> and <c>log</c> are all reachable, so <c>ana@firma.md</c> and
+        /// <c>juan@gob.py</c> stay matches. Every entry is letters only, because <see cref="AddressPattern"/> accepts
+        /// only a letters-only last label, so an ending such as <c>mp3</c> or <c>7z</c> could never reach this set.
+        /// </remarks>
+        private static readonly HashSet<string> FileExtensions = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "ico", "tif", "tiff",
+            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "rtf", "csv",
+            "html", "htm", "css", "js", "json", "xml", "yaml", "yml", "gz", "tar",
+            "rar", "exe", "dll", "avi", "mkv", "wav", "ogg", "flac", "ini"
+        };
 
         private readonly bool _detectObfuscated;
 
@@ -109,6 +129,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
             if (match.Length > MaxAddressLength
                 || !HasValidLocal(match.Groups["local"].Value)
                 || !HasValidDomain(match.Groups["domain"].Value)
+                || FileExtensions.Contains(match.Groups["tld"].Value)
                 || !HasCleanBoundary(text, match.Index, match.Length))
             {
                 return;
@@ -138,7 +159,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
         /// <summary>Tells whether every domain label follows the practical rules.</summary>
         /// <param name="domain">The domain labels, which include the trailing dot of the pattern.</param>
-        /// <returns>False for a label that is empty, starts or ends with a hyphen, or starts with a digit.</returns>
+        /// <returns>False for a label that is empty, or starts or ends with a hyphen.</returns>
         private static bool HasValidDomain(string domain)
         {
             string trimmed = domain.TrimEnd('.');
@@ -148,8 +169,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 string label = labels[i];
                 if (label.Length == 0
                     || label[0] == '-'
-                    || label[label.Length - 1] == '-'
-                    || char.IsDigit(label[0]))
+                    || label[label.Length - 1] == '-')
                 {
                     return false;
                 }

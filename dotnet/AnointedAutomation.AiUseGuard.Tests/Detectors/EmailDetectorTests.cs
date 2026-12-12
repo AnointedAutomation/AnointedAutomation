@@ -40,6 +40,37 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Empty(detector.Detect(text));
         }
 
+        /// <summary>
+        /// Proves a domain label may start with a digit, so a real address such as <c>user@163.com</c> or <c>x@3m.com</c>
+        /// is found and not missed as a PII value.
+        /// </summary>
+        [Fact]
+        public void Detect_DigitLedDomainLabel_FindsEach()
+        {
+            EmailDetector detector = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
+
+            Assert.Single(detector.Detect("Write to user@163.com now."));
+            Assert.Single(detector.Detect("Ask x@3m.com about it."));
+        }
+
+        /// <summary>
+        /// Proves an ending that is also a live top-level domain is still an address, so mail on <c>.md</c>, <c>.py</c>,
+        /// <c>.so</c>, <c>.sh</c>, <c>.zip</c>, <c>.mov</c> and <c>.log</c> is not left unredacted.
+        /// </summary>
+        [Fact]
+        public void Detect_EndingThatIsALiveTld_FindsEach()
+        {
+            EmailDetector detector = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
+
+            Assert.Single(detector.Detect("Write ana@firma.md today."));
+            Assert.Single(detector.Detect("Mail juan@gob.py now."));
+            Assert.Single(detector.Detect("Ask info@example.so about it."));
+            Assert.Single(detector.Detect("Reach admin@example.sh for access."));
+            Assert.Single(detector.Detect("Backup to archive@example.zip nightly."));
+            Assert.Single(detector.Detect("Send clip@example.mov to the team."));
+            Assert.Single(detector.Detect("Log to sys@example.log every hour."));
+        }
+
         /// <summary>Proves the obfuscated form is left alone when the option is off.</summary>
         [Fact]
         public void Detect_ObfuscatedWhenDisabled_FindsNothing()

@@ -199,6 +199,19 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Contains(detectors, detector => detector.category == RedactionCategory.CounselingNote);
         }
 
+        /// <summary>
+        /// Proves the default detectors leave nine bare digits alone, so an order number or a ZIP+4 code is not masked
+        /// as a Social Security number without the caller turning that form on.
+        /// </summary>
+        [Fact]
+        public void BuiltInDetectors_LeaveBareNineDigitsAlone()
+        {
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
+
+            Assert.Empty(redactor.Redact("Order 123456789 shipped to ZIP 62704-1234.").Matches);
+            Assert.Single(new PromptRedactor(TestGuards.Default()).Redact("SSN 123-45-6789 on file.").Matches);
+        }
+
         /// <summary>Proves a match rejects a category of None, a negative start, a non-positive length and a wrong value length.</summary>
         [Fact]
         public void RedactionMatch_ValidatesItsSpan()

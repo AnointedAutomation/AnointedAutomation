@@ -123,7 +123,7 @@ the rule above and reports the detector in the audit log under its `Id`.
 
 | Detector | What it finds | Default |
 |---|---|---|
-| `EmailDetector` | `name@example.org` (0.95); `name [at] host dot com` (0.70) when `EmailDetectorOptions.DetectObfuscated` is on | on, plain addresses only |
+| `EmailDetector` | `name@example.org` (0.95), and `user@163.com` because a domain label may start with a digit; `name [at] host dot com` (0.70) when `EmailDetectorOptions.DetectObfuscated` is on; a file name such as `photo@2x.png` is left alone | on, plain addresses only |
 | `PhoneDetector` | `(555) 234-5678`, `555-234-5678`, `555.234.5678`, `+1 555 234 5678` (0.80), `+442071838750` E.164 (0.90) | on |
 | `SsnDetector` | `123-45-6789` (0.90), `123 45 6789` (0.85), and `123456789` (0.60) when `SsnDetectorOptions.AllowUndashed` is on; the groups the SSA never issues are rejected, and an `SSN` or `social security` cue within 32 characters adds 0.09 | on, `allowUndashed: false`, `useContextKeywords: true` |
 | `NameDetector` | a gazetteer name (`pii.name.gazetteer`, 0.95) and a name after a title or a role cue (`pii.name`, 0.80); a bare capitalised sequence of two or three tokens (`pii.name`, 0.50) only when you turn that pass on | on, with cue names only |
