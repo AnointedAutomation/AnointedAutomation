@@ -1,0 +1,100 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+
+namespace AnointedAutomation.AdGrantsCompliance
+{
+    /// <summary>
+    /// One Google Ad Grants policy rule: a stable id, a title, a default severity, the policy page it cites, how well
+    /// that page confirms it, and the findings it produces for a snapshot. A rule reads state only; it has no clock, no
+    /// network and no shared state, so the same snapshot always gives the same findings.
+    /// </summary>
+    public abstract class AdGrantsRule
+    {
+        /// <summary>Creates a rule.</summary>
+        /// <param name="id">Stable kebab-case id, for example <c>account-ctr</c>. Not null or blank.</param>
+        /// <param name="title">The rule in words. Not null or blank.</param>
+        /// <param name="severity">How much a finding of this rule matters. <see cref="AdGrantSeverity.None"/> is rejected.</param>
+        /// <param name="source">The policy page the rule cites. Not null.</param>
+        /// <param name="confidence">How well the page confirms the rule. <see cref="FindingConfidence.Unknown"/> is rejected.</param>
+        /// <exception cref="ArgumentException">A string is null or blank, or an enum is its undetermined value.</exception>
+        /// <exception cref="ArgumentNullException">The source is null.</exception>
+        protected AdGrantsRule(
+            string id,
+            string title,
+            AdGrantSeverity severity,
+            PolicySource source,
+            FindingConfidence confidence)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new ArgumentException("A rule needs an id.", nameof(id));
+            }
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                throw new ArgumentException("A rule needs a title.", nameof(title));
+            }
+            if (severity == AdGrantSeverity.None)
+            {
+                throw new ArgumentException("A rule needs a severity.", nameof(severity));
+            }
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+            if (confidence == FindingConfidence.Unknown)
+            {
+                throw new ArgumentException("A rule needs a confidence.", nameof(confidence));
+            }
+
+            this.Id = id;
+            this.Title = title;
+            this.severity = severity;
+            this.Source = source;
+            this.confidence = confidence;
+        }
+
+        /// <summary>Stable kebab-case id, for example <c>account-ctr</c>.</summary>
+        public string Id { get; }
+
+        /// <summary>The rule in words.</summary>
+        public string Title { get; }
+
+        /// <summary>How much a finding of this rule matters.</summary>
+        public AdGrantSeverity severity { get; }
+
+        /// <summary>The policy page the rule cites.</summary>
+        public PolicySource Source { get; }
+
+        /// <summary>How well the policy page confirms the rule.</summary>
+        public FindingConfidence confidence { get; }
+
+        /// <summary>Runs the rule over a snapshot.</summary>
+        /// <param name="snapshot">The exported account. Not null.</param>
+        /// <returns>The findings, in export order. An empty list when the account follows the rule.</returns>
+        /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
+        public abstract IReadOnlyList<AdGrantsFinding> Evaluate(AccountSnapshot snapshot);
+
+        /// <summary>Creates a finding of this rule.</summary>
+        /// <param name="severity">How much this finding matters; often the rule's own severity.</param>
+        /// <param name="message">Plain-language explanation and fix. Not null or blank.</param>
+        /// <param name="subject">The campaign, ad group, keyword or month it concerns, when there is one.</param>
+        /// <returns>The finding, with this rule's source, confidence and id.</returns>
+        protected AdGrantsFinding Finding(AdGrantSeverity severity, string message, string? subject)
+        {
+            return new AdGrantsFinding(this.Id, severity, message, this.Source, this.confidence, subject);
+        }
+
+        /// <summary>Rejects a null snapshot.</summary>
+        /// <param name="snapshot">The snapshot to check.</param>
+        /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
+        protected static void RequireSnapshot(AccountSnapshot snapshot)
+        {
+            if (snapshot == null)
+            {
+                throw new ArgumentNullException(nameof(snapshot));
+            }
+        }
+    }
+}

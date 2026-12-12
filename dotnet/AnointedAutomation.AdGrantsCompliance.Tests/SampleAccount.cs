@@ -1,0 +1,157 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+
+namespace AnointedAutomation.AdGrantsCompliance.Tests
+{
+    /// <summary>Builds small snapshots for the rule tests, so each test names only what it changes.</summary>
+    internal static class SampleAccount
+    {
+        /// <summary>A city target.</summary>
+        /// <param name="name">The city name.</param>
+        /// <returns>The target.</returns>
+        internal static GeoTarget City(string name)
+        {
+            return new GeoTarget(name, GeoSpecificity.City);
+        }
+
+        /// <summary>A country target.</summary>
+        /// <param name="name">The country name.</param>
+        /// <returns>The target.</returns>
+        internal static GeoTarget Country(string name)
+        {
+            return new GeoTarget(name, GeoSpecificity.Country);
+        }
+
+        /// <summary>A keyword with a Quality Score.</summary>
+        /// <param name="text">The keyword text.</param>
+        /// <param name="score">The Quality Score, 0 for none.</param>
+        /// <returns>The keyword.</returns>
+        internal static KeywordData Keyword(string text, int score)
+        {
+            return new KeywordData(text, score);
+        }
+
+        /// <summary>An ad group with a number of enabled text ads.</summary>
+        /// <param name="id">The ad group id.</param>
+        /// <param name="enabledAds">How many enabled text ads to add.</param>
+        /// <param name="keywords">The keywords.</param>
+        /// <returns>The ad group.</returns>
+        internal static AdGroupData AdGroup(string id, int enabledAds, params KeywordData[] keywords)
+        {
+            List<AdData> ads = new List<AdData>();
+            for (int i = 0; i < enabledAds; i++)
+            {
+                ads.Add(new AdData(id + "-ad-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), AdType.Text, AdStatus.Enabled));
+            }
+
+            return new AdGroupData(id, id, ads.AsReadOnly(), new List<KeywordData>(keywords).AsReadOnly());
+        }
+
+        /// <summary>A compliant campaign with two ad groups and a city target.</summary>
+        /// <param name="name">The campaign name.</param>
+        /// <param name="setting">The location setting.</param>
+        /// <param name="target">The location target.</param>
+        /// <returns>The campaign.</returns>
+        internal static CampaignData Campaign(string name, GeoSetting setting, GeoTarget target)
+        {
+            List<AdGroupData> adGroups = new List<AdGroupData>
+            {
+                AdGroup(name + "-1", 2),
+                AdGroup(name + "-2", 2),
+            };
+
+            return new CampaignData(
+                name,
+                name,
+                setting,
+                new List<GeoTarget> { target }.AsReadOnly(),
+                adGroups.AsReadOnly());
+        }
+
+        /// <summary>One month of performance.</summary>
+        /// <param name="year">The year.</param>
+        /// <param name="month">The month.</param>
+        /// <param name="impressions">The impressions.</param>
+        /// <param name="clicks">The clicks.</param>
+        /// <param name="conversions">The conversions.</param>
+        /// <returns>The month.</returns>
+        internal static MonthlyPerformance Month(int year, int month, long impressions, long clicks, long conversions)
+        {
+            return new MonthlyPerformance(new DateOnly(year, month, 1), impressions, clicks, conversions);
+        }
+
+        /// <summary>A snapshot with the given campaigns, two compliant months, two sitelinks and tracking on.</summary>
+        /// <param name="campaigns">The campaigns.</param>
+        /// <returns>The snapshot.</returns>
+        internal static AccountSnapshot Snapshot(params CampaignData[] campaigns)
+        {
+            return Snapshot(new ConversionTracking(true, ConversionCategory.Other), campaigns);
+        }
+
+        /// <summary>A campaign with the given setting, targets and ad groups.</summary>
+        /// <param name="setting">The location setting.</param>
+        /// <param name="targets">The location targets.</param>
+        /// <param name="adGroups">The ad groups.</param>
+        /// <returns>The campaign.</returns>
+        internal static CampaignData CampaignOf(GeoSetting setting, IReadOnlyList<GeoTarget> targets, params AdGroupData[] adGroups)
+        {
+            return new CampaignData(
+                "community",
+                "Community Outreach",
+                setting,
+                targets,
+                new List<AdGroupData>(adGroups).AsReadOnly());
+        }
+
+        /// <summary>A snapshot with the given months and campaigns.</summary>
+        /// <param name="months">The monthly performance.</param>
+        /// <param name="campaigns">The campaigns.</param>
+        /// <returns>The snapshot.</returns>
+        internal static AccountSnapshot SnapshotOf(IReadOnlyList<MonthlyPerformance> months, params CampaignData[] campaigns)
+        {
+            return new AccountSnapshot(
+                new List<CampaignData>(campaigns).AsReadOnly(),
+                months,
+                2,
+                new ConversionTracking(true, ConversionCategory.Other));
+        }
+
+        /// <summary>A snapshot with the given sitelink count and campaigns.</summary>
+        /// <param name="sitelinkAssets">The sitelink asset count.</param>
+        /// <param name="campaigns">The campaigns.</param>
+        /// <returns>The snapshot.</returns>
+        internal static AccountSnapshot SnapshotWithSitelinks(int sitelinkAssets, params CampaignData[] campaigns)
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                Month(2026, 1, 1000, 100, 2),
+            };
+
+            return new AccountSnapshot(
+                new List<CampaignData>(campaigns).AsReadOnly(),
+                months.AsReadOnly(),
+                sitelinkAssets,
+                new ConversionTracking(true, ConversionCategory.Other));
+        }
+
+        /// <summary>A snapshot with the given conversion setup and campaigns.</summary>
+        /// <param name="conversion">The conversion setup.</param>
+        /// <param name="campaigns">The campaigns.</param>
+        /// <returns>The snapshot.</returns>
+        internal static AccountSnapshot Snapshot(ConversionTracking conversion, params CampaignData[] campaigns)
+        {
+            List<MonthlyPerformance> months = new List<MonthlyPerformance>
+            {
+                Month(2026, 1, 1000, 100, 2),
+            };
+
+            return new AccountSnapshot(
+                new List<CampaignData>(campaigns).AsReadOnly(),
+                months.AsReadOnly(),
+                2,
+                conversion);
+        }
+    }
+}
