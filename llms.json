@@ -233,6 +233,58 @@
       "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory, so its receipt carries a {category}: {description} NonCashDescription with no amount and no dollar sign. ReceiptBuilder.Build returns one receipt per gift: Recommended under 250.00, Required at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws ArgumentException. IrsRules holds the only 25000 and 7500 thresholds; StatementTexts.Pub1771 holds the exact IRS wording, and the no-benefits statement is 'No goods or services were provided in exchange for this contribution.' Only a religious organization whose every benefit is intangible and religious gets the intangible-religious-benefits statement; any substantial benefit makes the statement name the benefits and their summed good-faith value; a cash-type gift with one routes to ReceiptPath.QuidProQuo while a non-cash gift keeps ReceiptPath.NonCash, and the cash-type gift that carries one has a QuidProQuoResult: DeductibleMinor is the payment less the summed good-faith value, never below zero, the Publication 1771 disclosure sentence is added to Receipt.Statement only above 7500, and a benefit value above the payment keeps the deduction at 0 and adds the qpq.benefit-exceeds-payment Warning. QuidProQuo.Evaluate returns that result and InsubstantialPolicy is the caller's own test with the year's limits, because the IRS adjusts them. HouseholdResolver.Resolve groups by explicit HouseholdId, then shared email (only when MergeBySharedEmail; a plus tag is ignored only when StripPlusTag), then normalized postal address plus family name (only when GroupByAddress), never by name alone; it is deterministic, honors doNotMerge pairs and reports household.shared-email (Warning) and household.do-not-merge-honored (Info). InMemoryReceiptNumbering is thread safe. Receipt findings are receipt.missing-statement (Error) and receipt.timing (Warning, only when ReceiptOptions.DonorFilingDeadline is set); receipt.org-ein-invalid and receipt.amount-mismatch are never emitted because an invalid EIN is an argument error and one gift has one amount. The output path reads no machine clock, random value or generated id, so the same inputs and clock produce byte-identical JSON. StatementBuilder.Build returns one YearEndStatement per household, ordered by household id, with lines in gift date then gift id order, CashTotalMinor, DeductibleTotalMinor after any quid pro quo reduction, NonCashCount with no dollar total, ExcludedGiftCount for gifts outside the year and ToJson(); its findings are statement.gift-missing-statement (Error), statement.no-gifts (Info) and statement.over-250-without-acknowledgment (Warning, only when StatementOptions.DonorFilingDeadline is set). The same model and error messages exist in @anointedautomation/anointed-donation-receipts."
     },
     {
+      "id": "AnointedAutomation.GrantKit",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Reusable grant answers for .NET with no runtime dependencies: a bank of answers to common grant questions (mission, need, outcomes, evaluation, sustainability, board) kept as numbered versions with an author label, a date, a word count and a free-text note of where the wording was used, case-insensitive topic tags with all/any search, tag rename and merge, a rollback that keeps every version, retire and unretire, and a lossless schema-versioned JSON import and export.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.GrantKit",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.GrantKit.Bank"
+      ],
+      "keyTypes": [
+        "AnswerBank",
+        "Answer",
+        "AnswerVersion",
+        "TagMatch",
+        "IAnswerBankStore",
+        "InMemoryAnswerBankStore",
+        "IGrantClock",
+        "FixedGrantClock",
+        "AnswerBankJson",
+        "GrantKitFormatException",
+        "AnswerBank.SchemaVersion",
+        "AnswerBank.Add",
+        "AnswerBank.AddVersion",
+        "AnswerBank.Get",
+        "AnswerBank.Latest",
+        "AnswerBank.Rollback",
+        "AnswerBank.Retire",
+        "AnswerBank.Unretire",
+        "AnswerBank.FindByTags",
+        "AnswerBank.RenameTag",
+        "AnswerBank.MergeTags",
+        "AnswerBank.ToJson",
+        "Answer.latestVersion",
+        "Answer.retired",
+        "Answer.Versions",
+        "AnswerVersion.version",
+        "AnswerVersion.createdDate",
+        "AnswerVersion.wordCount",
+        "AnswerVersion.UsedForNote",
+        "GrantKitFormatException.Path",
+        "GrantKitFormatException.Line",
+        "GrantKitFormatException.Column",
+        "TagMatch.None"
+      ],
+      "notes": "A version number starts at 1 and increases by one, and the caller never supplies it: Add creates version 1, AddVersion creates the highest number plus one and makes it latest, and Rollback moves the latest pointer to an earlier number without deleting a version, so a version added after a rollback takes the highest number plus one. A tag is trimmed and lower-cased with the invariant culture, so Mission and ' MISSION ' are one tag; FindByTags returns answers in id order with the ordinal rule and never a retired one, and Retire keeps the answer in Get and in the JSON while Unretire brings it back. A retired answer takes no new version (InvalidOperationException), an unknown id or version is a KeyNotFoundException, and a rollback that does not go back is an ArgumentException. The JSON is schema version 1 (schemaVersion, answers[] with id, title, tags, latestVersion, retired, versions[] of version, text, authorLabel, createdAt, wordCount, usedForNote); AnswerBankJson.Import needs an empty store, refuses an unknown property, another schema version and a wordCount that does not match its text with a GrantKitFormatException naming the JSON path and its line and column, and lets the parser's JsonException through for malformed text. Export, import, export gives byte-identical JSON: answers are written in id order, time comes only from IGrantClock, and nothing reads the machine clock or a random value."
+    },
+    {
       "id": "AnointedAutomation.AiUseGuard",
       "version": "1.0.0",
       "targetFramework": "net10.0",
