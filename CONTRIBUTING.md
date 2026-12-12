@@ -42,6 +42,29 @@ Every rule is configurable through `.editorconfig`. AA0001 to AA0005 are adopted
 worked off; each one becomes an error in the pull request that takes its count to zero. The counts and the plan are in
 `dotnet/AnointedAutomation.Analyzers/docs/ADOPTION.md`.
 
+## Adding an algorithm
+
+Algorithms live in `AnointedAutomation.Algorithms` as plain public static methods, so any .NET code calls one directly. To add one:
+
+1. Write the method in a class of its library area (`Circular`, `QrCode`, and so on) and give it the `[Algorithm]` attribute:
+
+```csharp
+[Algorithm(
+    "wrap-add",
+    "Anything that wraps around: clocks, compass headings, weekdays, months, ring buffers, rotating schedules.",
+    "value (long), step (long, may be negative), size (long > 0)",
+    "long in [0, size)",
+    "wrap-add 11 3 12 => 2")]
+public static long WrapAdd(long value, long step, long size)
+```
+
+2. Use a kebab-case name that is unique in the assembly. Every parameter and the return value must be `long`, `int`, `double`, `decimal`, `bool` or `string`, because those six types cross a command line; `AlgorithmCatalog` refuses any other type when it builds.
+3. Add unit tests next to the existing ones in `AnointedAutomation.Algorithms.Tests`.
+4. Bump the patch version in `AnointedAutomation.Algorithms.csproj` (for example 1.1.2 to 1.1.3), because a new algorithm is a feature in a library consumers pin.
+5. Update `dotnet/AnointedAutomation.Algorithms/README.md` and the root `llms.txt`, `llms.md` and `llms.json`.
+
+The `anointed-algo` tool reads the same attribute, so a new algorithm answers `anointed-algo list`, `describe` and a direct call without any code change in the tool.
+
 ## Keep llms.* in sync
 
 When a package is added, renamed, re-versioned, or changes its dependencies or key public types, update the root `llms.txt`, `llms.md` and `llms.json` in the same change. Only name public APIs that exist in the code.

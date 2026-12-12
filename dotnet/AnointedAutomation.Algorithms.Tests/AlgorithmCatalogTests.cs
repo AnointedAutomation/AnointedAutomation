@@ -1,0 +1,181 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using Xunit;
+
+namespace AnointedAutomation.Algorithms.Tests
+{
+    /// <summary>
+    /// Unit tests for the catalog and for the attribute it reads: the real catalog lists every algorithm by name, and a
+    /// malformed algorithm is refused rather than published without a description or a runnable signature.
+    /// </summary>
+    public class AlgorithmCatalogTests
+    {
+        /// <summary>
+        /// Proves that the catalog reads both circle algorithms from the attribute on their methods, in name order, so a
+        /// caller finds them by the names the README shows.
+        /// </summary>
+        [Fact]
+        public void All_ListsTheCircleAlgorithmsByName()
+        {
+            Assert.Equal(2, AlgorithmCatalog.All.Count);
+            Assert.Equal("wrap-add", AlgorithmCatalog.All[0].Name);
+            Assert.Equal("wrap-distance", AlgorithmCatalog.All[1].Name);
+            Assert.Equal(3, AlgorithmCatalog.All[0].Parameters.Count);
+            Assert.Equal("wrap-add 11 3 12 => 2", AlgorithmCatalog.All[0].Example);
+        }
+
+        /// <summary>
+        /// Proves that a name is looked up exactly, so a caller that types the wrong case is told the name is unknown
+        /// instead of silently running a different algorithm.
+        /// </summary>
+        [Fact]
+        public void TryFind_IsCaseSensitive()
+        {
+            AlgorithmInfo? found;
+            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out found));
+            Assert.NotNull(found);
+
+            AlgorithmInfo? missing;
+            Assert.False(AlgorithmCatalog.TryFind("Wrap-Add", out missing));
+            Assert.Null(missing);
+        }
+
+        /// <summary>
+        /// Proves that the catalog refuses two algorithms with the same name, because a caller could not say which one it
+        /// wants.
+        /// </summary>
+        [Fact]
+        public void Build_RejectsTwoAlgorithmsWithTheSameName()
+        {
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+                () => AlgorithmCatalog.Build(new Type[] { typeof(TwiceDeclared) }));
+
+            Assert.Contains("share the name 'sample-twice'", error.Message);
+        }
+
+        /// <summary>
+        /// Proves that the catalog refuses an attributed method that is not public and static, because nothing could call
+        /// it from the command line or from a consumer's code.
+        /// </summary>
+        [Fact]
+        public void Build_RejectsAMethodThatIsNotPublicStatic()
+        {
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+                () => AlgorithmCatalog.Build(new Type[] { typeof(HiddenMethod) }));
+
+            Assert.Contains("must be a public static method", error.Message);
+        }
+
+        /// <summary>
+        /// Proves that the catalog refuses a parameter type that cannot cross a command line, so a signature that no tool
+        /// can fill is rejected where it is written.
+        /// </summary>
+        [Fact]
+        public void Build_RejectsAnUnsupportedParameterType()
+        {
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+                () => AlgorithmCatalog.Build(new Type[] { typeof(DateParameter) }));
+
+            Assert.Contains("takes a parameter of type DateTime", error.Message);
+        }
+
+        /// <summary>
+        /// Proves that the catalog refuses a return type that cannot cross a command line, so a result no tool can print
+        /// is rejected where it is written.
+        /// </summary>
+        [Fact]
+        public void Build_RejectsAnUnsupportedReturnType()
+        {
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(
+                () => AlgorithmCatalog.Build(new Type[] { typeof(DateResult) }));
+
+            Assert.Contains("returns DateTime", error.Message);
+        }
+
+        /// <summary>
+        /// Proves that a name that is not kebab-case is refused where the attribute is written, so every name in the
+        /// catalog can be typed on a command line as it is.
+        /// </summary>
+        [Fact]
+        public void Attribute_RejectsANameThatIsNotKebabCase()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => new AlgorithmAttribute("WrapAdd", "Adds.", "left (long)", "long", "WrapAdd 1 => 1"));
+
+            Assert.Contains("must be kebab-case", error.Message);
+        }
+
+        /// <summary>
+        /// Proves that an attribute with a blank text is refused, so a catalog entry never reaches a caller with an empty
+        /// pattern, inputs, output or example.
+        /// </summary>
+        [Fact]
+        public void Attribute_RejectsABlankText()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new AlgorithmAttribute("wrap-add", " ", "value (long)", "long", "wrap-add 1 => 1"));
+            Assert.Throws<ArgumentException>(
+                () => new AlgorithmAttribute(string.Empty, "Wraps.", "value (long)", "long", "wrap-add 1 => 1"));
+        }
+
+        /// <summary>
+        /// Two algorithms that carry the same name, which the catalog must refuse.
+        /// </summary>
+        private static class TwiceDeclared
+        {
+            /// <summary>The first method of the duplicate name.</summary>
+            [Algorithm("sample-twice", "Says one.", "value (long)", "long", "sample-twice 1 => 1")]
+            public static long One(long value)
+            {
+                return value;
+            }
+
+            /// <summary>The second method of the duplicate name.</summary>
+            [Algorithm("sample-twice", "Says two.", "value (long)", "long", "sample-twice 1 => 2")]
+            public static long Two(long value)
+            {
+                return value + 1;
+            }
+        }
+
+        /// <summary>
+        /// An algorithm written where no caller can reach it.
+        /// </summary>
+        private static class HiddenMethod
+        {
+            /// <summary>A private method that carries the attribute.</summary>
+            [Algorithm("sample-hidden", "Hides.", "value (long)", "long", "sample-hidden 1 => 1")]
+            internal static long Hidden(long value)
+            {
+                return value;
+            }
+        }
+
+        /// <summary>
+        /// An algorithm with a parameter that cannot cross a command line.
+        /// </summary>
+        private static class DateParameter
+        {
+            /// <summary>Takes a date, which the tool cannot read.</summary>
+            [Algorithm("sample-date", "Takes a date.", "moment (DateTime)", "long", "sample-date 2026-12-12 => 0")]
+            public static long Days(DateTime moment)
+            {
+                return moment.Day;
+            }
+        }
+
+        /// <summary>
+        /// An algorithm with a result that cannot cross a command line.
+        /// </summary>
+        private static class DateResult
+        {
+            /// <summary>Returns a date, which the tool cannot print.</summary>
+            [Algorithm("sample-today", "Returns a date.", "none", "DateTime", "sample-today => 2026-12-12")]
+            public static DateTime Today()
+            {
+                return DateTime.UtcNow;
+            }
+        }
+    }
+}
