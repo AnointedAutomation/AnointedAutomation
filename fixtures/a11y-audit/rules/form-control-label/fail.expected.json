@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/form-control-label/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 203,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "form-control-label",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/rules/form-control-label/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > input:nth-of-type(1)",
+      "snippet": "&lt;input type=&quot;text&quot; name=&quot;nick&quot;&gt;",
+      "message": "This form field has no label, so a screen reader does not say what to type. Add a <label for> or an aria-label.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

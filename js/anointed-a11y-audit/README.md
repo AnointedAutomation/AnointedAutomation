@@ -64,20 +64,20 @@ the logger of the app; the default writes them to the console.
 ## WCAG 2.2 coverage
 
 The table lists every WCAG 2.2 A and AA success criterion; 4.1.1 is absent because WCAG 2.2 removed it. `checked`
-means a rule tests the whole criterion, `partly` means a rule tests part of it, and `manual` means no static check can
-decide it and a person must look. The table is generated from `fixtures/a11y-audit/coverage.json`, and
-`Coverage_ReadmeTableMatchesJson` fails when the two differ.
+means a native rule decides the criterion from the HTML, `partly` means a rule tests part of it or asks a person to
+confirm, and `manual` means no static check can decide it. The table is generated from
+`fixtures/a11y-audit/coverage.json`, and `Coverage_ReadmeTableMatchesJson` fails when the two differ.
 
 <!-- coverage:start -->
 | Criterion | Level | Status | Rules |
 | --- | --- | --- | --- |
-| 1.1.1 | A | manual |  |
+| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name |
 | 1.2.1 | A | manual |  |
 | 1.2.2 | A | manual |  |
 | 1.2.3 | A | manual |  |
 | 1.2.4 | AA | manual |  |
 | 1.2.5 | AA | manual |  |
-| 1.3.1 | A | manual |  |
+| 1.3.1 | A | checked | heading-order, empty-heading, landmark-main, duplicate-id, table-header-scope, form-control-label |
 | 1.3.2 | A | manual |  |
 | 1.3.3 | A | manual |  |
 | 1.3.4 | AA | manual |  |
@@ -95,10 +95,10 @@ decide it and a person must look. The table is generated from `fixtures/a11y-aud
 | 2.2.1 | A | manual |  |
 | 2.2.2 | A | manual |  |
 | 2.3.1 | A | manual |  |
-| 2.4.1 | A | manual |  |
-| 2.4.2 | A | manual |  |
+| 2.4.1 | A | checked | bypass-blocks |
+| 2.4.2 | A | checked | page-title |
 | 2.4.3 | A | manual |  |
-| 2.4.4 | A | manual |  |
+| 2.4.4 | A | checked | link-name |
 | 2.4.5 | AA | manual |  |
 | 2.4.6 | AA | manual |  |
 | 2.4.7 | AA | manual |  |
@@ -109,21 +109,21 @@ decide it and a person must look. The table is generated from `fixtures/a11y-aud
 | 2.5.3 | A | manual |  |
 | 2.5.4 | A | manual |  |
 | 2.5.7 | AA | manual |  |
-| 2.5.8 | AA | manual |  |
-| 3.1.1 | A | manual |  |
+| 2.5.8 | AA | partly | target-size |
+| 3.1.1 | A | checked | html-lang |
 | 3.1.2 | AA | manual |  |
 | 3.2.1 | A | manual |  |
 | 3.2.2 | A | manual |  |
 | 3.2.3 | AA | manual |  |
 | 3.2.4 | AA | manual |  |
-| 3.2.6 | A | manual |  |
+| 3.2.6 | A | checked | consistent-help |
 | 3.3.1 | A | manual |  |
-| 3.3.2 | A | manual |  |
+| 3.3.2 | A | partly | form-control-label |
 | 3.3.3 | AA | manual |  |
 | 3.3.4 | AA | manual |  |
-| 3.3.7 | A | manual |  |
-| 3.3.8 | AA | manual |  |
-| 4.1.2 | A | manual |  |
+| 3.3.7 | A | partly | redundant-entry |
+| 3.3.8 | AA | partly | accessible-authentication |
+| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label |
 | 4.1.3 | AA | manual |  |
 <!-- coverage:end -->
 

@@ -1,0 +1,35 @@
+{
+  "url": "https://example.org/rules/link-name/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 179,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "link-name",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/link-name/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/about&quot;&gt;",
+      "message": "This link has no name, so a screen reader cannot say where it goes. Add link text or an aria-label.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "target-size",
+      "status": "needsReview",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/link-name/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/about&quot;&gt;",
+      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

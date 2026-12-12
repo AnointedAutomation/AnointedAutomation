@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/empty-heading/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 209,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "empty-heading",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/empty-heading/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > h2:nth-of-type(1)",
+      "snippet": "&lt;h2&gt;",
+      "message": "This heading has no text, so a screen reader announces an empty heading. Remove it or add text.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

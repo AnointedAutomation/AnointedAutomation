@@ -17,8 +17,9 @@ it.
 | `pages/<name>.expected.json` | The page result of that page |
 | `coverage.json` | Every WCAG 2.2 A and AA criterion with its status and the rules that test it |
 
-No rule ships in 1.0.0. The rule issues (#852, #853) add entries to the registry, and the first rule adds its folder
-here. `EveryRegisteredRule_HasPassAndFailFixtures` then requires the folder, so a rule cannot land without its pages.
+Every registered rule has a folder, and a test requires it, so a rule cannot land without the pages that prove it. A
+site rule is evaluated on its page plus one small home page that offers a help link, which the two test suites hold as
+`SiteMatePage` and `SITE_MATE_PAGE`; the page result then holds the findings of that site rule on the fixture page.
 
 ## The page result
 
@@ -27,27 +28,41 @@ Both stacks write one page result as:
 ```json
 {
   "url": "https://example.org/church-home",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 1560,
+  "truncated": false,
+  "failure": null,
   "findings": []
 }
 ```
 
-A finding is one object, with its keys in this order: `ruleId`, `status` (`Failed` or `NeedsReview`), `impact` (`Minor`,
-`Moderate`, `Serious` or `Critical`), `pageUrl`, `path`, `snippet`, `message`, `line`, `column` and `source` (`Native`,
-`Axe` or `Both`). The JSON is UTF-8, indented with two spaces, and ends with one newline. This is the shape the
-`--format json` output of #856 prints for a page.
+A finding is one object, with its keys in this order: `ruleId`, `status` (`failed` or `needsReview`), `impact`
+(`minor`, `moderate`, `serious` or `critical`), `pageUrl`, `path`, `snippet`, `message`, `line`, `column` and `source`
+(`native`, `axe` or `both`). The JSON is UTF-8, indented with two spaces, and ends with one newline. This is the page
+shape the `--format json` output of the tools prints, in the shape of `A11yJsonReport`.
 
 The 10 pages are fictional: `church-home`, `event`, `donation-form`, `contact-form`, `blog-post`, `gallery`,
 `sermon-archive`, `staff-directory`, `volunteer-signup` and `location-hours`. Every page name is its URL path under
-`https://example.org/`. The pages carry the problems of a real small church site, so a rule that lands changes their
-golden files; regenerate the goldens with the engine and review each finding against WCAG before you commit it.
+`https://example.org/`. The pages carry the problems of a real small church site, so they give the rules something to
+find and the goldens record what each rule reports.
+
+## Regenerating a golden
+
+When a rule or a page changes, run the engine again and review every finding against WCAG before you commit the new
+golden: a difference is either the change you meant or a bug. The .NET test class holds a temporary `WriteGoldens` test
+for this; generate, review, remove it, and then run both suites. The Node tests read the same files, so a change that
+one stack accepts and the other rejects shows a parity bug.
 
 ## Coverage
 
 `coverage.json` is an array, sorted by criterion: `{"criterion": "1.1.1", "level": "A", "status": "checked",
-"rules": ["img-alt"]}`. `status` is `checked` when a rule tests the whole criterion, `partly` when a rule tests part of
-it and `manual` when no static check can decide it and a person must look. A `checked` or `partly` row names at least
-one rule id; a `manual` row names none. Every named rule id must exist in the registry, and every criterion of a
-registered rule must appear in the table; `Coverage_RegistryAndTableAgree` enforces both.
+"rules": ["img-alt", "input-image-alt", "svg-name"]}`. `status` is `checked` when a native rule decides the criterion
+from the HTML, `partly` when a rule tests part of it or asks a person to confirm, and `manual` when no static check can
+decide it. A `checked` or `partly` row names at least one rule id; a `manual` row names none. Every named rule id must
+exist in the registry, and every criterion of a registered rule must appear in the table;
+`Coverage_RegistryAndTableAgree` enforces both.
 
 Both package READMEs carry the same table between `<!-- coverage:start -->` and `<!-- coverage:end -->`. The table is
 the rendering of `coverage.json`, and `Coverage_ReadmeTableMatchesJson` fails when the two differ. Change

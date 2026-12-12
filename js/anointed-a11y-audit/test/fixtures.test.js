@@ -3,7 +3,14 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
-import { parseHtml, ruleRegistry } from "../src/index.js";
+import {
+  A11yImpact,
+  A11ySource,
+  A11yStatus,
+  evaluatePage,
+  evaluateSite,
+  ruleRegistry,
+} from "../src/index.js";
 
 const FIXTURE_ROOT = new URL("../../../fixtures/a11y-audit/", import.meta.url);
 const README = new URL("../README.md", import.meta.url);
@@ -12,6 +19,35 @@ const PAGE_BASE = "https://example.org/";
 const COVERAGE_START = "<!-- coverage:start -->";
 const COVERAGE_END = "<!-- coverage:end -->";
 const PAGE_COUNT = 10;
+
+/** The first page of the small site a site rule is evaluated on; it offers a help link. */
+const SITE_MATE_PAGE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Home</title>
+</head>
+<body>
+<main>
+<h1>Home</h1>
+<a href="/help">Help</a>
+</main>
+</body>
+</html>
+`;
+
+const IMPACT_NAMES = {
+  [A11yImpact.Minor]: "minor",
+  [A11yImpact.Moderate]: "moderate",
+  [A11yImpact.Serious]: "serious",
+  [A11yImpact.Critical]: "critical",
+};
+
+const SOURCE_NAMES = {
+  [A11ySource.Native]: "native",
+  [A11ySource.Axe]: "axe",
+  [A11ySource.Both]: "both",
+};
 
 async function readText(url) {
   return readFile(url, "utf8");
@@ -33,23 +69,52 @@ async function listRuleFolders() {
     .sort();
 }
 
-/**
- * Builds the page result one fixture page shares with the .NET stack: its URL and its findings. The rule registry is
- * empty in 1.0.0; #852 and #853 add the native rules and #850 adds the engine that runs them. Until then the page has
- * no finding, and the parse below proves the fixture is real HTML the two stacks read the same way.
- */
-function pageResult(name, html) {
-  const document = parseHtml(html);
-  if (document.allElements.length === 0) {
-    throw new Error(`The fixture '${name}' has no elements.`);
-  }
-  const findings = [];
-  return { url: PAGE_BASE + name, findings };
+/** Tells whether a rule id belongs to the site rules, which need more than one page. */
+function isSiteRule(ruleId) {
+  return ruleRegistry.siteRules.some((entry) => entry.rule.id === ruleId);
 }
 
-/** Writes the shared page result the way the .NET stack does: two spaces, a final newline. */
-function serializePage(result) {
-  return JSON.stringify(result, null, 2) + "\n";
+/** Runs the fixture of one rule: a page rule on its own page, a site rule on the page plus the help page. */
+function findingsFor(ruleId, html, url) {
+  if (!isSiteRule(ruleId)) {
+    return evaluatePage(html, { pageUrl: url, truncated: false });
+  }
+  return evaluateSite([
+    { context: { pageUrl: `${PAGE_BASE}site-mate`, truncated: false }, html: SITE_MATE_PAGE },
+    { context: { pageUrl: url, truncated: false }, html },
+  ]);
+}
+
+/** Writes the shared page result: the URL, its transport fields and its findings. */
+function serializePage(url, html, findings) {
+  const page = {
+    url,
+    finalUrl: null,
+    statusCode: null,
+    contentType: null,
+    bytesRead: Buffer.byteLength(html, "utf8"),
+    truncated: false,
+    failure: null,
+    findings: findings.map((finding) => ({
+      ruleId: finding.ruleId,
+      status: finding.status === A11yStatus.NeedsReview ? "needsReview" : "failed",
+      impact: IMPACT_NAMES[finding.impact],
+      pageUrl: finding.pageUrl,
+      path: finding.path,
+      snippet: finding.snippet,
+      message: finding.message,
+      line: finding.line,
+      column: finding.column,
+      source: SOURCE_NAMES[finding.source],
+    })),
+  };
+  return JSON.stringify(page, null, 2) + "\n";
+}
+
+/** Builds the page result of one whole-page fixture. */
+function pageResult(name, html) {
+  const url = PAGE_BASE + name;
+  return serializePage(url, html, evaluatePage(html, { pageUrl: url, truncated: false }));
 }
 
 /** Reads the shared coverage table. */
@@ -99,15 +164,15 @@ async function output(names) {
   const results = [];
   for (const name of names) {
     const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
-    results.push(pageResult(name, html));
+    results.push({ url: PAGE_BASE + name, json: pageResult(name, html) });
   }
   results.sort((left, right) => (left.url < right.url ? -1 : left.url > right.url ? 1 : 0));
-  return results.map((result) => serializePage(result)).join("");
+  return results.map((entry) => entry.json).join("");
 }
 
 /**
- * Proves the registry and the fixture folders name the same rules, and that every rule folder has its pass page, fail
- * page and golden result, so a rule cannot land without the pages that prove it.
+ * Proves the registry and the fixture folders name the same rules, and that every rule folder has its pass page,
+ * fail page and golden result, so a rule cannot land without the pages that prove it.
  */
 test("EveryRegisteredRule_HasPassAndFailFixtures", async () => {
   const ids = ruleRegistry.allRules().map((rule) => rule.id).sort();
@@ -123,18 +188,16 @@ test("EveryRegisteredRule_HasPassAndFailFixtures", async () => {
 });
 
 /**
- * Proves a rule's pass page produces no finding for that rule. The registry is empty in 1.0.0, so the test states the
- * agreement of the two counts and runs the page as soon as a rule lands.
+ * Proves a rule's pass page produces no finding for that rule, so the pass half of every rule fixture is real.
  */
 test("RulePass_ProducesNoFindingForThatRule", async () => {
   const rules = ruleRegistry.allRules();
-  const folders = await listRuleFolders();
-  assert.equal(rules.length, folders.length);
 
   for (const rule of rules) {
+    const url = `${PAGE_BASE}rules/${rule.id}/pass`;
     const html = await readText(new URL(`rules/${rule.id}/pass.html`, FIXTURE_ROOT));
-    const result = pageResult(`rules/${rule.id}/pass`, html);
-    assert.deepEqual(result.findings.filter((finding) => finding.ruleId === rule.id), []);
+    const findings = findingsFor(rule.id, html, url);
+    assert.deepEqual(findings.filter((finding) => finding.ruleId === rule.id), []);
   }
 });
 
@@ -144,20 +207,19 @@ test("RulePass_ProducesNoFindingForThatRule", async () => {
  */
 test("RuleFail_MatchesExpected", async () => {
   const rules = ruleRegistry.allRules();
-  const folders = await listRuleFolders();
-  assert.equal(rules.length, folders.length);
 
   for (const rule of rules) {
+    const url = `${PAGE_BASE}rules/${rule.id}/fail`;
     const html = await readText(new URL(`rules/${rule.id}/fail.html`, FIXTURE_ROOT));
-    const actual = serializePage(pageResult(`rules/${rule.id}/fail`, html));
+    const actual = serializePage(url, html, findingsFor(rule.id, html, url));
     const expected = (await readText(new URL(`rules/${rule.id}/fail.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
-    assert.equal(actual, expected);
+    assert.equal(actual, expected, `The golden of '${rule.id}' is out of date.`);
   }
 });
 
 /**
- * Proves each of the ten whole pages produces exactly its golden page result, so a change to a rule, the parser or the
- * JSON shape shows up as a named fixture difference instead of a silent report change.
+ * Proves each of the ten whole pages produces exactly its golden page result, so a change to a rule, the parser or
+ * the JSON shape shows up as a named fixture difference instead of a silent report change.
  */
 test("Page_MatchesGolden", async () => {
   const pages = await listPages();
@@ -165,7 +227,7 @@ test("Page_MatchesGolden", async () => {
 
   for (const name of pages) {
     const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
-    const actual = serializePage(pageResult(name, html));
+    const actual = pageResult(name, html);
     const expected = (await readText(new URL(`pages/${name}.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
     assert.equal(actual, expected, `The golden of '${name}' is out of date.`);
   }
@@ -264,6 +326,6 @@ test("parity: page outputs equal .NET goldens", async () => {
   for (const name of pages) {
     const html = await readText(new URL(`pages/${name}.html`, FIXTURE_ROOT));
     const expected = (await readText(new URL(`pages/${name}.expected.json`, FIXTURE_ROOT))).replaceAll("\r\n", "\n");
-    assert.equal(serializePage(pageResult(name, html)), expected, `The stacks disagree on '${name}'.`);
+    assert.equal(pageResult(name, html), expected, `The stacks disagree on '${name}'.`);
   }
 });

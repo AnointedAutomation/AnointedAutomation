@@ -2,8 +2,12 @@
   {
     "criterion": "1.1.1",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "img-alt",
+      "input-image-alt",
+      "svg-name"
+    ]
   },
   {
     "criterion": "1.2.1",
@@ -38,8 +42,15 @@
   {
     "criterion": "1.3.1",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "heading-order",
+      "empty-heading",
+      "landmark-main",
+      "duplicate-id",
+      "table-header-scope",
+      "form-control-label"
+    ]
   },
   {
     "criterion": "1.3.2",
@@ -146,14 +157,18 @@
   {
     "criterion": "2.4.1",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "bypass-blocks"
+    ]
   },
   {
     "criterion": "2.4.2",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "page-title"
+    ]
   },
   {
     "criterion": "2.4.3",
@@ -164,8 +179,10 @@
   {
     "criterion": "2.4.4",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "link-name"
+    ]
   },
   {
     "criterion": "2.4.5",
@@ -230,14 +247,18 @@
   {
     "criterion": "2.5.8",
     "level": "AA",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "target-size"
+    ]
   },
   {
     "criterion": "3.1.1",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "html-lang"
+    ]
   },
   {
     "criterion": "3.1.2",
@@ -272,8 +293,10 @@
   {
     "criterion": "3.2.6",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "consistent-help"
+    ]
   },
   {
     "criterion": "3.3.1",
@@ -284,8 +307,10 @@
   {
     "criterion": "3.3.2",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "form-control-label"
+    ]
   },
   {
     "criterion": "3.3.3",
@@ -302,20 +327,29 @@
   {
     "criterion": "3.3.7",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "redundant-entry"
+    ]
   },
   {
     "criterion": "3.3.8",
     "level": "AA",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "accessible-authentication"
+    ]
   },
   {
     "criterion": "4.1.2",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "frame-title",
+      "button-name",
+      "link-name",
+      "form-control-label"
+    ]
   },
   {
     "criterion": "4.1.3",

@@ -1,4 +1,47 @@
 {
   "url": "https://example.org/gallery",
-  "findings": []
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 971,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "html-lang",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/gallery",
+      "path": "html:nth-of-type(1)",
+      "snippet": "&lt;html&gt;",
+      "message": "The page does not say which language it is in. Add lang to the <html> element, for example lang=\"en\".",
+      "line": 2,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "target-size",
+      "status": "needsReview",
+      "impact": "serious",
+      "pageUrl": "https://example.org/gallery",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > header:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/&quot;&gt;",
+      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "img-alt",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/gallery",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > ul:nth-of-type(1) > li:nth-of-type(2) > figure:nth-of-type(1) > img:nth-of-type(1)",
+      "snippet": "&lt;img src=&quot;photos/fete-stall.jpg&quot;&gt;",
+      "message": "This image has no alt text (photos/fete-stall.jpg). Screen readers announce the file name or nothing at all.",
+      "line": 17,
+      "column": 13,
+      "source": "native"
+    }
+  ]
 }

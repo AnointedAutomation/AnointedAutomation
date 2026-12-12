@@ -1,4 +1,83 @@
 {
   "url": "https://example.org/volunteer-signup",
-  "findings": []
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 1252,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "target-size",
+      "status": "needsReview",
+      "impact": "serious",
+      "pageUrl": "https://example.org/volunteer-signup",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > header:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/&quot;&gt;",
+      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "form-control-label",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/volunteer-signup",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(1) > input:nth-of-type(1)",
+      "snippet": "&lt;input type=&quot;text&quot; name=&quot;name&quot; placeholder=&quot;Your name&quot;&gt;",
+      "message": "This form field has no label, so a screen reader does not say what to type. Add a <label for> or an aria-label.",
+      "line": 16,
+      "column": 4,
+      "source": "native"
+    },
+    {
+      "ruleId": "redundant-entry",
+      "status": "needsReview",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/volunteer-signup",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(1) > input:nth-of-type(1)",
+      "snippet": "&lt;input type=&quot;text&quot; name=&quot;name&quot; placeholder=&quot;Your name&quot;&gt;",
+      "message": "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\".",
+      "line": 16,
+      "column": 4,
+      "source": "native"
+    },
+    {
+      "ruleId": "form-control-label",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/volunteer-signup",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(2) > input:nth-of-type(1)",
+      "snippet": "&lt;input type=&quot;email&quot; name=&quot;email&quot; placeholder=&quot;Email address&quot;&gt;",
+      "message": "This form field has no label, so a screen reader does not say what to type. Add a <label for> or an aria-label.",
+      "line": 17,
+      "column": 4,
+      "source": "native"
+    },
+    {
+      "ruleId": "redundant-entry",
+      "status": "needsReview",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/volunteer-signup",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(2) > input:nth-of-type(1)",
+      "snippet": "&lt;input type=&quot;email&quot; name=&quot;email&quot; placeholder=&quot;Email address&quot;&gt;",
+      "message": "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\".",
+      "line": 17,
+      "column": 4,
+      "source": "native"
+    },
+    {
+      "ruleId": "form-control-label",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/volunteer-signup",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(3) > select:nth-of-type(1)",
+      "snippet": "&lt;select name=&quot;team&quot;&gt;",
+      "message": "This form field has no label, so a screen reader does not say what to type. Add a <label for> or an aria-label.",
+      "line": 19,
+      "column": 1,
+      "source": "native"
+    }
+  ]
 }

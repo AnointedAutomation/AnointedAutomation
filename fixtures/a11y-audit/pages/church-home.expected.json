@@ -1,4 +1,71 @@
 {
   "url": "https://example.org/church-home",
-  "findings": []
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 1276,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "img-alt",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/church-home",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > header:nth-of-type(1) > img:nth-of-type(1)",
+      "snippet": "&lt;img src=&quot;logo.svg&quot;&gt;",
+      "message": "This image has no alt text (logo.svg). Screen readers announce the file name or nothing at all.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "bypass-blocks",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/church-home",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > header:nth-of-type(1) > nav:nth-of-type(1)",
+      "snippet": "&lt;nav aria-label=&quot;Main&quot;&gt;",
+      "message": "This page has a navigation block and no skip link. Keyboard and screen reader users must tab through every menu item on every page.",
+      "line": 12,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "target-size",
+      "status": "needsReview",
+      "impact": "serious",
+      "pageUrl": "https://example.org/church-home",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > header:nth-of-type(1) > nav:nth-of-type(1) > ul:nth-of-type(1) > li:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/&quot;&gt;",
+      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
+      "line": 14,
+      "column": 5,
+      "source": "native"
+    },
+    {
+      "ruleId": "heading-order",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/church-home",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > h3:nth-of-type(1)",
+      "snippet": "&lt;h3&gt;",
+      "message": "This h3 comes after an h1, so it skips a level. Use h2 instead, or move the heading.",
+      "line": 22,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "table-header-scope",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/church-home",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > table:nth-of-type(1)",
+      "snippet": "&lt;table&gt;",
+      "message": "This table has 3 header cells and none says what it heads. Add scope=\"col\" or scope=\"row\".",
+      "line": 27,
+      "column": 1,
+      "source": "native"
+    }
+  ]
 }

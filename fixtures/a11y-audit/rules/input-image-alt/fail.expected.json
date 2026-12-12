@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/input-image-alt/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 231,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "input-image-alt",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/rules/input-image-alt/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > input:nth-of-type(1)",
+      "snippet": "&lt;input type=&quot;image&quot; src=&quot;search.svg&quot;&gt;",
+      "message": "This image button has no alt text, so it has no name. Add alt text that says what the button does.",
+      "line": 11,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

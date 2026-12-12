@@ -1,4 +1,59 @@
 {
   "url": "https://example.org/contact-form",
-  "findings": []
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 1029,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "target-size",
+      "status": "needsReview",
+      "impact": "serious",
+      "pageUrl": "https://example.org/contact-form",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > header:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/&quot;&gt;",
+      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "redundant-entry",
+      "status": "needsReview",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/contact-form",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(1) > input#name:nth-of-type(1)",
+      "snippet": "&lt;input id=&quot;name&quot; type=&quot;text&quot; name=&quot;name&quot;&gt;",
+      "message": "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\".",
+      "line": 16,
+      "column": 43,
+      "source": "native"
+    },
+    {
+      "ruleId": "redundant-entry",
+      "status": "needsReview",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/contact-form",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(2) > input#email:nth-of-type(1)",
+      "snippet": "&lt;input id=&quot;email&quot; type=&quot;email&quot; name=&quot;email&quot;&gt;",
+      "message": "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\".",
+      "line": 17,
+      "column": 48,
+      "source": "native"
+    },
+    {
+      "ruleId": "redundant-entry",
+      "status": "needsReview",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/contact-form",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > p:nth-of-type(3) > input#phone:nth-of-type(1)",
+      "snippet": "&lt;input id=&quot;phone&quot; type=&quot;tel&quot; name=&quot;phone&quot;&gt;",
+      "message": "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\".",
+      "line": 18,
+      "column": 58,
+      "source": "native"
+    }
+  ]
 }

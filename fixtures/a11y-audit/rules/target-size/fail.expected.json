@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/target-size/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 221,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "target-size",
+      "status": "needsReview",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/target-size/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/times&quot;&gt;",
+      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
+      "line": 10,
+      "column": 4,
+      "source": "native"
+    }
+  ]
+}

@@ -7,7 +7,6 @@ using System.Runtime.CompilerServices;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
-using System.Text.Unicode;
 using AnointedAutomation.A11yAudit;
 using Xunit;
 
@@ -40,6 +39,12 @@ namespace AnointedAutomation.A11yAudit.Tests
 
         /// <summary>The most pages a whole-page fixture set may have, as the issue fixed it.</summary>
         private const int PageCount = 10;
+
+        /// <summary>
+        /// The first page of the small site a site rule is evaluated on. It offers a help link, so the site rule has a
+        /// site to compare the fixture page with.
+        /// </summary>
+        private const string SiteMatePage = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<title>Home</title>\n</head>\n<body>\n<main>\n<h1>Home</h1>\n<a href=\"/help\">Help</a>\n</main>\n</body>\n</html>\n";
 
         /// <summary>Lists the whole-page fixture names, so one test case runs per page.</summary>
         /// <returns>One object array per page name.</returns>
@@ -104,7 +109,7 @@ namespace AnointedAutomation.A11yAudit.Tests
                 string url = PageBaseUrl + "rules/" + rules[i].Id + "/pass";
                 string html = File.ReadAllText(
                     Path.Combine(FixtureRoot(), "rules", rules[i].Id, PassFile), Encoding.UTF8);
-                IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, new PageContext(url, false));
+                IReadOnlyList<A11yFinding> findings = Findings(rules[i].Id, html, url);
 
                 for (int f = 0; f < findings.Count; f++)
                 {
@@ -130,11 +135,11 @@ namespace AnointedAutomation.A11yAudit.Tests
                 string folder = Path.Combine(FixtureRoot(), "rules", rules[i].Id);
                 string url = PageBaseUrl + "rules/" + rules[i].Id + "/fail";
                 string html = File.ReadAllText(Path.Combine(folder, FailFile), Encoding.UTF8);
-                IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, new PageContext(url, false));
+                IReadOnlyList<A11yFinding> findings = Findings(rules[i].Id, html, url);
 
                 string expectedText = File.ReadAllText(Path.Combine(folder, FailExpectedFile), Encoding.UTF8)
                     .Replace("\r\n", "\n", StringComparison.Ordinal);
-                byte[] actual = Encoding.UTF8.GetBytes(SerializePage(url, findings));
+                byte[] actual = Encoding.UTF8.GetBytes(SerializePage(url, html, findings));
                 Assert.Equal(Encoding.UTF8.GetBytes(expectedText), actual);
             }
         }
@@ -361,7 +366,47 @@ namespace AnointedAutomation.A11yAudit.Tests
             string url = PageBaseUrl + name;
             string html = File.ReadAllText(Path.Combine(FixtureRoot(), "pages", name + ".html"), Encoding.UTF8);
             IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, new PageContext(url, false));
-            return SerializePage(url, findings);
+            return SerializePage(url, html, findings);
+        }
+
+        /// <summary>
+        /// Runs the fixture of one rule: a page rule on its own page, a site rule on the page plus the small site that
+        /// offers a help link. The caller filters or compares the findings.
+        /// </summary>
+        /// <param name="ruleId">The rule the fixture belongs to.</param>
+        /// <param name="html">The fixture page.</param>
+        /// <param name="url">The page URL.</param>
+        /// <returns>The findings the fixture produces.</returns>
+        private static IReadOnlyList<A11yFinding> Findings(string ruleId, string html, string url)
+        {
+            if (!IsSiteRule(ruleId))
+            {
+                return A11yEngine.EvaluatePage(html, new PageContext(url, false));
+            }
+
+            List<(PageContext Context, string Html)> pages = new List<(PageContext Context, string Html)>
+            {
+                (new PageContext(PageBaseUrl + "site-mate", false), SiteMatePage),
+                (new PageContext(url, false), html)
+            };
+            return A11yEngine.EvaluateSite(pages.AsReadOnly());
+        }
+
+        /// <summary>Tells whether a rule id belongs to the site rules, which need more than one page.</summary>
+        /// <param name="ruleId">The rule id.</param>
+        /// <returns>True for a site rule.</returns>
+        private static bool IsSiteRule(string ruleId)
+        {
+            IReadOnlyList<ISiteRule> rules = RuleRegistry.SiteRules;
+            for (int i = 0; i < rules.Count; i++)
+            {
+                if (string.Equals(rules[i].Rule.Id, ruleId, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>Evaluates the pages in the given order and joins their page results, sorted by URL.</summary>
@@ -436,12 +481,12 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <param name="url">The page URL.</param>
         /// <param name="findings">The page findings.</param>
         /// <returns>The JSON, with a final newline.</returns>
-        private static string SerializePage(string url, IReadOnlyList<A11yFinding> findings)
+        private static string SerializePage(string url, string html, IReadOnlyList<A11yFinding> findings)
         {
             JsonWriterOptions options = new JsonWriterOptions
             {
                 Indented = true,
-                Encoder = JavaScriptEncoder.Create(UnicodeRanges.All)
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping
             };
 
             using (MemoryStream stream = new MemoryStream())
@@ -450,21 +495,27 @@ namespace AnointedAutomation.A11yAudit.Tests
                 {
                     writer.WriteStartObject();
                     writer.WriteString("url", url);
+                    writer.WriteNull("finalUrl");
+                    writer.WriteNull("statusCode");
+                    writer.WriteNull("contentType");
+                    writer.WriteNumber("bytesRead", Encoding.UTF8.GetByteCount(html));
+                    writer.WriteBoolean("truncated", false);
+                    writer.WriteNull("failure");
                     writer.WriteStartArray("findings");
                     for (int i = 0; i < findings.Count; i++)
                     {
                         A11yFinding finding = findings[i];
                         writer.WriteStartObject();
                         writer.WriteString("ruleId", finding.RuleId);
-                        writer.WriteString("status", finding.status.ToString());
-                        writer.WriteString("impact", finding.impact.ToString());
+                        writer.WriteString("status", finding.status == A11yStatus.NeedsReview ? "needsReview" : "failed");
+                        writer.WriteString("impact", finding.impact.ToString().ToLowerInvariant());
                         writer.WriteString("pageUrl", finding.PageUrl);
                         writer.WriteString("path", finding.Path);
                         writer.WriteString("snippet", finding.Snippet);
                         writer.WriteString("message", finding.Message);
                         writer.WriteNumber("line", finding.line);
                         writer.WriteNumber("column", finding.column);
-                        writer.WriteString("source", finding.source.ToString());
+                        writer.WriteString("source", finding.source.ToString().ToLowerInvariant());
                         writer.WriteEndObject();
                     }
                     writer.WriteEndArray();

@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/html-lang/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 188,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "html-lang",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/html-lang/fail",
+      "path": "html:nth-of-type(1)",
+      "snippet": "&lt;html&gt;",
+      "message": "The page does not say which language it is in. Add lang to the <html> element, for example lang=\"en\".",
+      "line": 2,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}
