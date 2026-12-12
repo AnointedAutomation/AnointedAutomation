@@ -83,6 +83,23 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
             Assert.Equal(text, result.Restore(result.RedactedText));
         }
 
+        /// <summary>
+        /// Proves a key that is the start of a longer key does not hide the longer one: the longest placeholder at a
+        /// place wins, so the map restores as a whole instead of leaving the longer key half replaced.
+        /// </summary>
+        [Fact]
+        public void Restore_PrefixKey_RestoresLongestPlaceholder()
+        {
+            RedactionEngine engine = new RedactionEngine();
+            Dictionary<string, string> map = new Dictionary<string, string>(StringComparer.Ordinal);
+            map.Add("[A]", "short");
+            map.Add("[A]x", "long");
+
+            string restored = engine.Restore("one [A]x two [A] three", map);
+
+            Assert.Equal("one long two short three", restored);
+        }
+
         /// <summary>Proves a placeholder that is not in the map stays untouched, so a reply cannot invent a value.</summary>
         [Fact]
         public void Restore_UnknownPlaceholder_LeftUntouched()

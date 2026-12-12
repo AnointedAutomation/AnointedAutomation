@@ -82,6 +82,10 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// masked prompt gives the original prompt byte for byte. Text that looks like a placeholder but is not in the
         /// map stays as it is.
         /// </summary>
+        /// <remarks>
+        /// When more than one placeholder matches at the same place, the longest one wins, then the ordinal-smaller
+        /// key. So a key that is the start of a longer key never hides the longer one, and the map restores as a whole.
+        /// </remarks>
         /// <param name="text">The text to restore. Not null; an empty text gives an empty text.</param>
         /// <param name="tokenMap">The placeholder-to-value map a result reported. Not null; may be empty.</param>
         /// <returns>The text with every known placeholder replaced.</returns>
@@ -113,7 +117,11 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             return RestoreTokens(text, tokenMap);
         }
 
-        /// <summary>Replaces every known placeholder in one left-to-right pass, leaving an unknown one untouched.</summary>
+        /// <summary>
+        /// Replaces every known placeholder in one left-to-right pass, leaving an unknown one untouched. The keys are
+        /// kept in a bucket per first character, longest first, so each index looks at the keys that can start with its
+        /// character and the longest match wins.
+        /// </summary>
         /// <param name="text">The text to restore.</param>
         /// <param name="tokenMap">The placeholder-to-value map; every key is present and not blank.</param>
         /// <returns>The restored text.</returns>
@@ -124,39 +132,72 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 return text;
             }
 
-            List<string> tokens = new List<string>(tokenMap.Keys);
-            tokens.Sort(StringComparer.Ordinal);
+            Dictionary<char, List<string>> tokensByFirst = new Dictionary<char, List<string>>();
+            foreach (string key in tokenMap.Keys)
+            {
+                List<string>? bucket;
+                if (!tokensByFirst.TryGetValue(key[0], out bucket))
+                {
+                    bucket = new List<string>();
+                    tokensByFirst.Add(key[0], bucket);
+                }
+
+                bucket.Add(key);
+            }
+
+            foreach (List<string> bucket in tokensByFirst.Values)
+            {
+                bucket.Sort(CompareLongestThenOrdinal);
+            }
+
             StringBuilder restored = new StringBuilder(text.Length);
             int index = 0;
             while (index < text.Length)
             {
-                bool replaced = false;
-                for (int i = 0; i < tokens.Count; i++)
+                List<string>? candidates;
+                string? token = null;
+                if (tokensByFirst.TryGetValue(text[index], out candidates))
                 {
-                    string token = tokens[i];
-                    if (text.Length - index < token.Length)
+                    for (int i = 0; i < candidates.Count; i++)
                     {
-                        continue;
+                        if (text.Length - index < candidates[i].Length)
+                        {
+                            continue;
+                        }
+                        if (string.CompareOrdinal(text, index, candidates[i], 0, candidates[i].Length) == 0)
+                        {
+                            token = candidates[i];
+                            break;
+                        }
                     }
-                    if (string.CompareOrdinal(text, index, token, 0, token.Length) != 0)
-                    {
-                        continue;
-                    }
-
-                    restored.Append(tokenMap[token]);
-                    index += token.Length;
-                    replaced = true;
-                    break;
                 }
 
-                if (!replaced)
+                if (token == null)
                 {
                     restored.Append(text[index]);
                     index++;
+                    continue;
                 }
+
+                restored.Append(tokenMap[token]);
+                index += token.Length;
             }
 
             return restored.ToString();
+        }
+
+        /// <summary>Orders two placeholders by length, longest first, then by ordinal so the order is the same every call.</summary>
+        /// <param name="left">The first placeholder.</param>
+        /// <param name="right">The second placeholder.</param>
+        /// <returns>A negative number, zero or a positive number.</returns>
+        private static int CompareLongestThenOrdinal(string left, string right)
+        {
+            if (left.Length != right.Length)
+            {
+                return right.Length.CompareTo(left.Length);
+            }
+
+            return string.CompareOrdinal(left, right);
         }
 
         /// <summary>Runs every detector and sorts each detection into the masking pile or the blocking pile.</summary>
