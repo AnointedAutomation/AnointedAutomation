@@ -75,7 +75,7 @@ namespace AnointedAutomation.AiUseGuard
         Mask = 1,
 
         /// <summary>
-        /// Refuse the prompt: <see cref="PromptRedactor.Redact"/> throws <see cref="PromptBlockedException"/> before it
+        /// Refuse the prompt: <see cref="PromptRedactor.Redact"/> throws <see cref="Guarding.PromptBlockedException"/> before it
         /// writes an audit entry or reaches a language model.
         /// </summary>
         Block = 2

@@ -90,28 +90,45 @@ output.
 
 ## Decorating a language model
 
+`RedactingLanguageModel` implements the same port, so it drops over the Anthropic, OpenAI or Gemini adapter with no
+change to the adapter and no change to the caller. `RedactingLanguageModelOptions` carries the engine, the policy, the
+auditor, the correlation id provider and whether the reply gets its placeholders back:
+
 ```csharp
+using AnointedAutomation.AiUseGuard.Audit;
+using AnointedAutomation.AiUseGuard.Guarding;
+using AnointedAutomation.AiUseGuard.Redaction;
 using AnointedAutomation.Concepts.Reasoning.Language;
 
 ILanguageModel model = new AnthropicLanguageModel(httpClient, anthropicOptions);
-ILanguageModel guarded = new RedactingLanguageModel(model, redactor);
+RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
+    new RedactionEngine(),
+    new RedactionPolicy(BuiltInDetectors.All(), MaskingKind.Placeholder),
+    new RedactionAuditor(sink, hmacKey, timeProvider),
+    () => correlationId,
+    restorePlaceholders: true);
+ILanguageModel guarded = new RedactingLanguageModel(model, options);
 
 string reply = await guarded.Complete(prompt, cancellationToken);
 ```
 
-The decorator implements the same port and keeps the inner model's `Name`, so it drops over the Anthropic, OpenAI or
-Gemini adapter with no change to the adapter and no change to the caller. A composition test in each adapter's test
-project proves it: the adapter sends the masked prompt and the caller gets the adapter's reply. The reply comes back unchanged by default; pass
-`restorePlaceholders: true` with the placeholder style to put the original values back into the reply:
+- `Name` is the inner model's name plus `+aiuseguard`, so provenance records that the guard wrapped it.
+- `Complete` masks the prompt, writes the audit entries of the call (masked or refused), and then calls the inner model
+  with the masked text only. With `restorePlaceholders` on and the placeholder style, `[EMAIL_1]` in the reply becomes
+  the original value again; the reply is redacted by nothing else.
+- A pack whose action is `Block` refuses the prompt: `Complete` writes the audit entries, throws
+  `PromptBlockedException` with the category string only, and never calls the inner model. The summary entry then says
+  `"blocked": true`.
+- The token goes to the auditor and the inner model unchanged. The correlation id provider must return a non-blank id,
+  because the guard never invents one.
+
+With a container, call `AddAiUseGuard` after the adapter registers `ILanguageModel`; it wraps the last registration and
+keeps its lifetime:
 
 ```csharp
-ILanguageModel restoring = new RedactingLanguageModel(model, redactor, restorePlaceholders: true);
+services.AddTransient<ILanguageModel>(provider => new AnthropicLanguageModel(httpClient, anthropicOptions));
+services.AddAiUseGuard(provider => BuildGuardOptions(provider));
 ```
-
-A sensitive category pack whose action is `Block` refuses the prompt: `Complete` throws `PromptBlockedException`, the
-inner model is never called and the redactor writes nothing. The exception names the detector and the category only. A
-caller that must record the refusal gives `RedactionAuditor` a result whose `IsBlocked` flag is true, and the summary
-entry then says `"blocked": true`.
 
 ## Adding your own detector
 

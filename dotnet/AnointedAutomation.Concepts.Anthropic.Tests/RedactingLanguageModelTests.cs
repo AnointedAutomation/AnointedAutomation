@@ -4,7 +4,10 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using AnointedAutomation.AiUseGuard;
+using AnointedAutomation.AiUseGuard.Audit;
 using AnointedAutomation.AiUseGuard.Detectors;
+using AnointedAutomation.AiUseGuard.Guarding;
+using AnointedAutomation.AiUseGuard.Redaction;
 using AnointedAutomation.Concepts.Reasoning.Language;
 using Xunit;
 
@@ -18,9 +21,14 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
     {
         private static RedactingLanguageModel Guard(AnthropicLanguageModel inner)
         {
-            PromptRedactor redactor = new PromptRedactor(
-                new RedactionOptions(new IDetector[] { new EmailDetector(new EmailDetectorOptions(false)) }, MaskingKind.Label));
-            return new RedactingLanguageModel(inner, redactor);
+            IDetector[] detectors = new IDetector[] { new EmailDetector(new EmailDetectorOptions(false)) };
+            RedactingLanguageModelOptions options = new RedactingLanguageModelOptions(
+                new RedactionEngine(),
+                new RedactionPolicy(detectors, MaskingKind.Label),
+                new RedactionAuditor(new InMemoryAuditSink(), new byte[32], TimeProvider.System),
+                () => "adapter-test",
+                false);
+            return new RedactingLanguageModel(inner, options);
         }
 
         /// <summary>Proves the decorator wraps the Anthropic adapter and the adapter sends the masked prompt, never the raw address.</summary>
@@ -39,7 +47,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             Assert.DoesNotContain("mary@example.org", handler.Bodies[0], StringComparison.Ordinal);
         }
 
-        /// <summary>Proves the decorated model keeps the Anthropic adapter's own name, so provenance still names it.</summary>
+        /// <summary>Proves the decorated model names the Anthropic adapter and records that the guard wrapped it.</summary>
         [Fact]
         public void Name_IsTheAnthropicAdapterName()
         {
@@ -48,7 +56,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             ILanguageModel guarded = Guard(inner);
 
-            Assert.Equal("anthropic/" + TestKit.ModelId, guarded.Name);
+            Assert.Equal("anthropic/" + TestKit.ModelId + "+aiuseguard", guarded.Name);
         }
     }
 }
