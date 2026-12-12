@@ -99,11 +99,11 @@ namespace AnointedAutomation.Deliverability.Tests.Dmarc
         }
 
         /// <summary>
-        /// Proves a record whose version tag is not first is a <c>dmarc.syntax</c> error and yields no usable policy,
-        /// because RFC 7489 requires <c>v=DMARC1</c> to lead the record.
+        /// Proves a record whose text does not begin with <c>v=DMARC1</c> is not a DMARC record at all (RFC 7489 section
+        /// 6.6.3 discards it), so the domain is reported as having none rather than as having a broken one.
         /// </summary>
         [Fact]
-        public async Task BadTag_VNotFirst_SyntaxError()
+        public async Task VersionNotFirst_IsNotADmarcRecord()
         {
             FakeDnsResolver resolver = new FakeDnsResolver();
             resolver.Set("TXT", "_dmarc.example.com", Txt("p=reject; v=DMARC1"));
@@ -111,8 +111,60 @@ namespace AnointedAutomation.Deliverability.Tests.Dmarc
             DmarcResult result = await DmarcChecker.CheckAsync("example.com", "example.com", resolver);
 
             Assert.Equal(DmarcPolicy.Missing, result.EffectivePolicy);
-            DeliverabilityFinding finding = Single(result, "dmarc.syntax");
-            Assert.Equal(DeliverabilitySeverity.Error, finding.Severity);
+            Assert.Equal(DeliverabilitySeverity.Error, Single(result, "dmarc.missing").Severity);
+            Assert.Null(Finding(result, "dmarc.syntax"));
+        }
+
+        /// <summary>
+        /// Proves a record that does begin with the version tag but puts <c>p</c> later is the <c>dmarc.syntax</c> error of
+        /// the RFC 7489 section 6.3 grammar, so a real DMARC record with a broken order is still reported as broken.
+        /// </summary>
+        [Fact]
+        public async Task PNotSecond_SyntaxError()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "_dmarc.example.com", Txt("v=DMARC1; sp=none; p=reject"));
+
+            DmarcResult result = await DmarcChecker.CheckAsync("example.com", "example.com", resolver);
+
+            Assert.Equal(DmarcPolicy.Missing, result.EffectivePolicy);
+            Assert.Equal(DeliverabilitySeverity.Error, Single(result, "dmarc.syntax").Severity);
+        }
+
+        /// <summary>
+        /// Proves a subdomain whose name holds only a record that does not begin with <c>v=DMARC1</c> still falls back to
+        /// the organizational record, because the discarded record neither blocks the fallback nor counts as a record.
+        /// </summary>
+        [Fact]
+        public async Task Subdomain_BadVersionRecord_FallsBackToOrganizational()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "_dmarc.mail.example.com", Txt("p=reject; v=DMARC1"));
+            resolver.Set("TXT", "_dmarc.example.com", Txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@example.com"));
+
+            DmarcResult result = await DmarcChecker.CheckAsync("mail.example.com", "example.com", resolver);
+
+            Assert.Equal(DmarcRecordSource.Organizational, result.Source);
+            Assert.Equal(DmarcPolicy.Quarantine, result.EffectivePolicy);
+            Assert.Null(Finding(result, "dmarc.multiple-records"));
+            Assert.Null(Finding(result, "dmarc.missing"));
+        }
+
+        /// <summary>
+        /// Proves a stray record that carries the version tag outside the first position is not a second DMARC record, so
+        /// it does not raise a false <c>dmarc.multiple-records</c> next to a valid record.
+        /// </summary>
+        [Fact]
+        public async Task StrayVersionTagRecord_IsNotASecondRecord()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "_dmarc.example.com", Txt("p=reject; v=DMARC1", "v=DMARC1; p=reject; rua=mailto:d@example.com"));
+
+            DmarcResult result = await DmarcChecker.CheckAsync("example.com", "example.com", resolver);
+
+            Assert.Equal(DmarcRecordSource.Domain, result.Source);
+            Assert.Equal(DmarcPolicy.Reject, result.EffectivePolicy);
+            Assert.Null(Finding(result, "dmarc.multiple-records"));
         }
 
         /// <summary>
@@ -191,6 +243,40 @@ namespace AnointedAutomation.Deliverability.Tests.Dmarc
 
             await Assert.ThrowsAsync<ArgumentException>(() => DmarcChecker.CheckAsync("mail.example.com", "example.net", resolver));
             Assert.Equal(0, resolver.QueryCount("TXT", "_dmarc.mail.example.com"));
+        }
+
+        /// <summary>
+        /// Proves an external <c>mailto</c> destination inherited from the organizational record is authorized at the
+        /// publishing domain, not at the subdomain, so an inherited record is not falsely reported as unauthorized
+        /// (RFC 7489 section 7.1).
+        /// </summary>
+        [Fact]
+        public async Task InheritedExternalRua_UsesPublishingDomain()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "_dmarc.example.com", Txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@reports.example.net"));
+            resolver.Set("TXT", "example.com._report._dmarc.reports.example.net", Txt("v=DMARC1"));
+
+            DmarcResult result = await DmarcChecker.CheckAsync("mail.example.com", "example.com", resolver);
+
+            Assert.Null(Finding(result, "dmarc.report-uri-unauthorized"));
+            Assert.Equal(1, resolver.QueryCount("TXT", "example.com._report._dmarc.reports.example.net"));
+            Assert.Equal(0, resolver.QueryCount("TXT", "mail.example.com._report._dmarc.reports.example.net"));
+        }
+
+        /// <summary>
+        /// Proves an unusable record reports no <c>dmarc.subdomain-weaker</c> comparison, because a record that names no
+        /// usable policy has no strength to compare.
+        /// </summary>
+        [Fact]
+        public async Task UnusableRecord_NoSubdomainWeaker()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "_dmarc.example.com", Txt("v=DMARC1; sp=none; p=reject"));
+
+            DmarcResult result = await DmarcChecker.CheckAsync("example.com", "example.com", resolver);
+
+            Assert.Null(Finding(result, "dmarc.subdomain-weaker"));
         }
 
         /// <summary>

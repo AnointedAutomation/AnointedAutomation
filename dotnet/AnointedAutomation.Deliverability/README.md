@@ -140,17 +140,19 @@ convention's undetermined value, so `p=none` maps to `NoneMonitor`. `DmarcRecord
 `Organizational`.
 
 The check reads `v`, `p`, `sp`, `pct`, `adkim`, `aspf`, `rua` and `ruf` and ignores an unknown tag as section 6.3
-allows. `v=DMARC1` must be the first tag and `p` must be second; a record that carries `v=DMARC1` anywhere is still
-read as a DMARC record, so a wrong order is a `dmarc.syntax` error rather than a missing record. `rua` and `ruf` entries
-are comma-separated URIs with an optional `!size` suffix; the scheme must be `mailto` or `https`, and a `mailto`
-destination outside the organizational domain needs its own `v=DMARC1` record at
-`<domain>._report._dmarc.<destination>` (section 7.1). Nothing is sent to a report URI.
+allows. Discovery follows section 6.6.3: only a record whose first tag is `v=DMARC1` is a DMARC record, so a record
+with the tag later is ignored and the organizational fallback still runs. Inside such a record `p` must be the second
+tag, and a wrong order is a `dmarc.syntax` error. `rua` and `ruf` entries are comma-separated URIs with an optional
+`!size` suffix; the scheme must be `mailto` or `https`, and a `mailto` destination outside the organizational domain
+needs its own `v=DMARC1` record at `<domain>._report._dmarc.<destination>` (section 7.1), where `<domain>` is the
+domain that published the record, so an inherited organizational record is authorized once at the organizational
+domain. Nothing is sent to a report URI.
 
 | Code | Severity | Rule |
 |---|---|---|
 | `dmarc.missing` | Error | No `v=DMARC1` record at the domain or its organizational domain (section 6.6.3) |
 | `dmarc.multiple-records` | Error | More than one DMARC record at one name (section 6.6.3) |
-| `dmarc.syntax` | Error | `v=DMARC1` is not first, `p` is not second, a part is not `tag=value`, `pct` is not 0 to 100, or a `mailto` names no domain (section 6.3) |
+| `dmarc.syntax` | Error | `p` is not second, a part is not `tag=value`, `pct` is not 0 to 100, or a `mailto` names no domain (section 6.3) |
 | `dmarc.policy-invalid` | Error | `p` is missing, or `p` or `sp` is not `none`, `quarantine` or `reject` (section 6.3) |
 | `dmarc.policy-none` | Info | `p=none`; it meets the Gmail and Yahoo minimum and protects nothing (section 6.3) |
 | `dmarc.pct-partial` | Warning | `pct` is below 100, so part of the mail is monitored only (section 6.3) |
