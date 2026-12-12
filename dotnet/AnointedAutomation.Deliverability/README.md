@@ -177,9 +177,41 @@ chains.
 Tests answer from `FakeDnsResolver` in the test project: `Set(type, name, result)` and `QueryCount(type, name)`, names
 matched after trimming one trailing dot and ignoring case, and `NxDomain` for a name with no answer set.
 
-The adapter in the npm package uses `node:dns/promises`. The .NET adapter (#837) is a minimal RFC 1035 UDP then TCP
-client over `System.Net.Sockets` that uses the operating system's configured nameservers: no DNS-over-HTTPS, no public
-resolver hard-coded, no third-party service.
+## Default resolver
+
+`UdpTcpDnsResolver` is the default `IDnsResolver`: a minimal RFC 1035 client over `System.Net.Sockets` with no
+third-party package and no baked-in public server. It asks the name servers you give it over UDP with an EDNS0 record
+that advertises 4096 bytes, repeats the query over TCP when the answer sets the truncation bit, retries a bounded number
+of times over each name server in order, caps a response at 4096 bytes on UDP and 65535 on TCP, refuses a compression
+pointer that does not point strictly backwards (so a pointer loop cannot hang the parser) and a name over 255 octets,
+and caches one answer per type and lower-cased name for its own lifetime, so a check never asks twice.
+
+```csharp
+using AnointedAutomation.Deliverability.Dns;
+
+DnsResolverOptions options = DnsResolverOptions.Recommended(DnsResolverOptions.FromSystem());
+UdpTcpDnsResolver resolver = new UdpTcpDnsResolver(options);
+
+DnsResult txt = await resolver.QueryTxtAsync("example.com");
+foreach (string error in resolver.LastErrors)
+{
+    Console.Error.WriteLine(error);   // the CLI is the logging edge
+}
+```
+
+`DnsResolverOptions(Nameservers, QueryTimeout, Retries, MaxConcurrency)` keeps every value explicit: at least one name
+server, a timeout from 100 ms to 60 s, 0 to 3 retries and 1 to 64 concurrent queries; anything else is an argument
+error. `DnsResolverOptions.Recommended(nameservers)` returns a 5 second timeout, one retry and 8 concurrent queries, and
+`DnsResolverOptions.FromSystem()` reads the operating system's DNS addresses and throws
+`InvalidOperationException("No system DNS servers found; pass Nameservers explicitly.")` when there are none, so the
+library never falls back to a public resolver.
+
+A socket failure or an unreadable answer is never hidden: it is recorded in `LastErrors` as
+`<server> <name>: <ExceptionType>: <Message>`, the next name server is tried, and the query ends as `ServerFail` when
+none answered. A query with no answer at all after the retries is `Timeout`. DNS-over-HTTPS, DNSSEC validation, TTLs
+and caching across runs are out of scope.
+
+The npm package's default resolver is `createNodeDnsResolver` over `node:dns/promises`.
 
 ## Sources
 

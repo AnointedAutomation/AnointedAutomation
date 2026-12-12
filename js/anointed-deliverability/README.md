@@ -26,7 +26,7 @@ will read DNS through. The checks themselves ship in the epic's child issues:
 | npm port of the checks and scorer with identical findings | #845 |
 | Deterministic fake-resolver suite and cross-stack fixtures | #846 |
 
-Until #837 lands there is no resolver in this package; every caller supplies one.
+The default resolver ships here (see [DNS](#dns)); a caller can still pass its own.
 
 ## Findings
 
@@ -89,9 +89,28 @@ is `"<preference> <host>"`. CNAME is part of the contract because the DKIM selec
 `test/fake-resolver.js` has a `FakeDnsResolver` for tests: `set(type, name, result)`, `queryCount(type, name)`, names
 matched after trimming one trailing dot and ignoring case, and `nxdomain` for a name with no answer set.
 
-The adapter in this package uses `node:dns/promises` (#837). The .NET adapter is a minimal RFC 1035 UDP then TCP
-client over `System.Net.Sockets` that uses the operating system's configured nameservers: no DNS-over-HTTPS, no public
-resolver hard-coded, no third-party service.
+### Default resolver
+
+`createNodeDnsResolver` is the default resolver, a thin wrapper over `node:dns/promises` with no third-party package:
+
+```js
+import { createNodeDnsResolver, DnsStatus } from "@anointedautomation/anointed-deliverability";
+
+const resolver = createNodeDnsResolver({ servers: "system", timeoutMs: 5000, tries: 1 });
+const spf = await resolver.queryTxt("example.com");
+if (spf.status === DnsStatus.ok) {
+  console.log(spf.records[0]);      // v=spf1 include:_spf.example.com -all
+}
+```
+
+Every option is required: `servers` is an array of name servers or `"system"` for the operating system's list,
+`timeoutMs` is an integer from 100 to 60000 and `tries` is an integer from 1 to 4. A missing or out-of-range value
+throws a `TypeError`; nothing is guessed. `ENOTFOUND` maps to `nxdomain`, `ENODATA` to `nodata`, `ETIMEOUT` to
+`timeout`, and `ESERVFAIL`, `EREFUSED` and any other code to `servfail` with the code kept on `result.error`, so the
+caller can report what the server said. The character-strings of one TXT record are joined (RFC 7208 section 3.3), MX
+records are sorted by preference, and one resolver asks each name and type once: two concurrent lookups of the same
+question share one call. The .NET default is `UdpTcpDnsResolver`, a minimal RFC 1035 client with the same contract, no
+DNS-over-HTTPS and no public resolver hard-coded.
 
 ## Command
 

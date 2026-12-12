@@ -85,6 +85,8 @@
         "IDnsResolver",
         "DnsResult",
         "DnsStatus",
+        "UdpTcpDnsResolver",
+        "DnsResolverOptions",
         "SpfChecker",
         "SpfResult",
         "UnsubscribeHeaderChecker",
@@ -1286,7 +1288,8 @@
         "DeliverabilitySeverity",
         "DeliverabilityReport",
         "DnsResult",
-        "DnsStatus"
+        "DnsStatus",
+        "createNodeDnsResolver"
       ]
     },
     {

@@ -66,9 +66,11 @@ export declare const DnsStatus: {
 };
 
 export declare class DnsResult {
-  constructor(status: DnsStatusValue, records: string[]);
+  constructor(status: DnsStatusValue, records: string[], error?: string | null);
   readonly status: DnsStatusValue;
   readonly records: readonly string[];
+  /** The resolver's error code, for a `servfail` answer only; null otherwise. */
+  readonly error: string | null;
 }
 
 export interface DnsResolver {
@@ -79,3 +81,30 @@ export interface DnsResolver {
   queryPtr(ipAddress: string): Promise<DnsResult>;
   queryCname(name: string): Promise<DnsResult>;
 }
+
+/** The `node:dns/promises` calls the default resolver makes; inject one in a test instead of a real resolver. */
+export interface NodeDnsClient {
+  resolveTxt(name: string): Promise<string[][]>;
+  resolve4(name: string): Promise<string[]>;
+  resolve6(name: string): Promise<string[]>;
+  resolveMx(name: string): Promise<{ priority: number; exchange: string }[]>;
+  resolveCname(name: string): Promise<string[]>;
+  reverse(ipAddress: string): Promise<string[]>;
+}
+
+export interface NodeDnsResolverOptions {
+  /** The name servers to use, or `"system"` for the operating system's list. */
+  servers: string[] | "system";
+  /** How long one query may take, an integer from 100 to 60000. */
+  timeoutMs: number;
+  /** How many times a query is tried, an integer from 1 to 4. */
+  tries: number;
+  /** Test seam: the client the resolver calls instead of `node:dns/promises`. */
+  client?: NodeDnsClient;
+}
+
+/**
+ * The default resolver over `node:dns/promises`: every ordinary DNS failure becomes a `DnsResult` status, and each
+ * name and type is asked at most once per resolver.
+ */
+export declare function createNodeDnsResolver(options: NodeDnsResolverOptions): DnsResolver;
