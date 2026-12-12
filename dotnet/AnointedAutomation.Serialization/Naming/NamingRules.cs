@@ -113,7 +113,14 @@ namespace AnointedAutomation.Serialization.Naming
                 throw new ArgumentNullException(nameof(memberType));
             }
 
-            Type underlying = Nullable.GetUnderlyingType(memberType) ?? memberType;
+            // Only Nullable<T> has a separate underlying type; any other type is its own underlying type, so nothing
+            // is missing here.
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(memberType);
+            Type underlying = memberType;
+            if (nullableUnderlying != null)
+            {
+                underlying = nullableUnderlying;
+            }
             return declaringType.IsValueType || underlying.IsValueType;
         }
 

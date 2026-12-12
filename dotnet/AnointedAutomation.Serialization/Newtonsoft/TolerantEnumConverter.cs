@@ -30,16 +30,28 @@ namespace AnointedAutomation.Serialization.Newtonsoft
         /// <inheritdoc />
         public override bool CanConvert(Type objectType)
         {
-            Type underlying = Nullable.GetUnderlyingType(objectType) ?? objectType;
+            // A non-nullable type is its own underlying type; only Nullable<T> unwraps.
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
+            Type underlying = objectType;
+            if (nullableUnderlying != null)
+            {
+                underlying = nullableUnderlying;
+            }
             return underlying.IsEnum;
         }
 
         /// <inheritdoc />
         public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
         {
+            // A non-nullable enum is its own underlying type; only Nullable<T> unwraps, and that is also what decides
+            // the "unknown" answer below (null for T?, default(T) for T).
             Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
             bool isNullable = nullableUnderlying != null;
-            Type enumType = nullableUnderlying ?? objectType;
+            Type enumType = objectType;
+            if (nullableUnderlying != null)
+            {
+                enumType = nullableUnderlying;
+            }
 
             object? parsed = TryRead(reader, enumType);
             if (parsed != null)

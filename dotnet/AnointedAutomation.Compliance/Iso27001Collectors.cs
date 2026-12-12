@@ -1191,7 +1191,18 @@ namespace AnointedAutomation.Compliance
             }
 
             ScannedFile? review = FirstCodeOrConfigWith(IsoPracticeMarkers.ReviewTokens, out string? token);
-            return token ?? review?.Path;
+            if (token != null)
+            {
+                return token;
+            }
+            if (review != null)
+            {
+                return review.Path;
+            }
+
+            // No code owner file, no review setting and no file that mentions a review is a real answer: the checkout
+            // records no review requirement, and the caller reports that. null is that answer, not a lost value.
+            return null;
         }
     }
 

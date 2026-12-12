@@ -37,7 +37,20 @@ namespace AnointedAutomation.Objects
         {
             Message = message;
             Data = data;
-            Error = error ?? (message?.ToLower().Contains("error") == true ? "error" : null);
+            // A null error is the stated "nothing failed yet" input: the message then decides, and a message that
+            // does not say "error" leaves Error null, which is what success means here.
+            if (error != null)
+            {
+                Error = error;
+            }
+            else if (message != null && message.ToLower().Contains("error"))
+            {
+                Error = "error";
+            }
+            else
+            {
+                Error = null;
+            }
             Timestamp = System.DateTime.UtcNow.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'");
             success = Error == null;
         }
