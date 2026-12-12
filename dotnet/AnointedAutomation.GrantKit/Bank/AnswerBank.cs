@@ -1,0 +1,115 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
+namespace AnointedAutomation.GrantKit.Bank
+{
+    /// <summary>
+    /// The answer bank over a store and a clock. This skeleton writes the bank as JSON; the editing operations arrive
+    /// with #873.
+    /// </summary>
+    public sealed class AnswerBank
+    {
+        /// <summary>Creates a bank over a store and a clock.</summary>
+        /// <param name="Store">Where the answers live. Not null.</param>
+        /// <param name="Clock">The one time source. Not null.</param>
+        /// <exception cref="ArgumentNullException">A dependency is null.</exception>
+        public AnswerBank(IAnswerBankStore Store, IGrantClock Clock)
+        {
+            if (Store == null)
+            {
+                throw new ArgumentNullException(nameof(Store));
+            }
+            if (Clock == null)
+            {
+                throw new ArgumentNullException(nameof(Clock));
+            }
+            this.Store = Store;
+            this.Clock = Clock;
+        }
+
+        /// <summary>Where the answers live.</summary>
+        public IAnswerBankStore Store { get; }
+
+        /// <summary>The one time source.</summary>
+        public IGrantClock Clock { get; }
+
+        /// <summary>
+        /// Writes the whole bank as JSON in a fixed order: <c>schemaVersion</c> then every answer in id order. The same
+        /// input gives the same bytes on every run.
+        /// </summary>
+        /// <returns>The JSON text, with LF line endings.</returns>
+        public string ToJson()
+        {
+            IReadOnlyList<Answer> answers = Store.All();
+            JsonWriterOptions options = new JsonWriterOptions
+            {
+                Indented = true,
+                Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+                NewLine = "\n",
+            };
+            using (MemoryStream stream = new MemoryStream())
+            {
+                using (Utf8JsonWriter writer = new Utf8JsonWriter(stream, options))
+                {
+                    writer.WriteStartObject();
+                    writer.WriteNumber("schemaVersion", 1);
+                    writer.WriteStartArray("answers");
+                    for (int i = 0; i < answers.Count; i++)
+                    {
+                        WriteAnswer(writer, answers[i]);
+                    }
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
+                }
+                return Encoding.UTF8.GetString(stream.ToArray());
+            }
+        }
+
+        private static void WriteAnswer(Utf8JsonWriter writer, Answer answer)
+        {
+            writer.WriteStartObject();
+            writer.WriteString("id", answer.Id);
+            writer.WriteString("title", answer.Title);
+            writer.WriteStartArray("tags");
+            for (int i = 0; i < answer.Tags.Count; i++)
+            {
+                writer.WriteStringValue(answer.Tags[i]);
+            }
+            writer.WriteEndArray();
+            writer.WriteStartArray("versions");
+            for (int i = 0; i < answer.Versions.Count; i++)
+            {
+                WriteVersion(writer, answer.Versions[i]);
+            }
+            writer.WriteEndArray();
+            writer.WriteNumber("latestVersion", answer.latestVersion);
+            writer.WriteBoolean("retired", answer.retired);
+            writer.WriteEndObject();
+        }
+
+        private static void WriteVersion(Utf8JsonWriter writer, AnswerVersion version)
+        {
+            writer.WriteStartObject();
+            writer.WriteNumber("version", version.version);
+            writer.WriteString("text", version.Text);
+            writer.WriteString("authorLabel", version.AuthorLabel);
+            writer.WriteString("createdAt", version.createdAt.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
+            if (version.UsedForNote == null)
+            {
+                writer.WriteNull("usedForNote");
+            }
+            else
+            {
+                writer.WriteString("usedForNote", version.UsedForNote);
+            }
+            writer.WriteEndObject();
+        }
+    }
+}
