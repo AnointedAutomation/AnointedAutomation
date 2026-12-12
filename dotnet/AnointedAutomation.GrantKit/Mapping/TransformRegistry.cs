@@ -119,7 +119,10 @@ namespace AnointedAutomation.GrantKit.Mapping
                 {
                     return false;
                 }
-                total += number;
+                if (!TryAdd(total, number, out total))
+                {
+                    return false;
+                }
             }
 
             text = FormatNumber(total);
@@ -154,7 +157,10 @@ namespace AnointedAutomation.GrantKit.Mapping
                 {
                     return false;
                 }
-                total += number;
+                if (!TryAdd(total, number, out total))
+                {
+                    return false;
+                }
             }
 
             text = FormatRounded(total / value.Items.Count, 2);
@@ -205,18 +211,20 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return false;
             }
 
+            // The day a funder report needs is the day as written, so a date with an offset keeps its own clock time
+            // and is never moved to the UTC day.
             DateTimeOffset parsed;
             bool ok = DateTimeOffset.TryParse(
                 value.Scalar,
                 CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal,
+                DateTimeStyles.AssumeUniversal,
                 out parsed);
             if (!ok)
             {
                 return false;
             }
 
-            text = parsed.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+            text = parsed.DateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             return true;
         }
 
@@ -255,7 +263,25 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return false;
             }
 
-            return decimal.TryParse(node.Scalar, NumberStyles.Number, CultureInfo.InvariantCulture, out number);
+            // JSON exponent notation, for example 1.5e3, is a number a template can use too.
+            const NumberStyles styles = NumberStyles.Float | NumberStyles.AllowThousands;
+            return decimal.TryParse(node.Scalar, styles, CultureInfo.InvariantCulture, out number);
+        }
+
+        private static bool TryAdd(decimal total, decimal number, out decimal sum)
+        {
+            sum = total;
+            if (number > 0m && total > decimal.MaxValue - number)
+            {
+                return false;
+            }
+            if (number < 0m && total < decimal.MinValue - number)
+            {
+                return false;
+            }
+
+            sum = total + number;
+            return true;
         }
 
         private static string FormatNumber(decimal value)

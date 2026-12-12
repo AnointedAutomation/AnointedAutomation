@@ -219,6 +219,11 @@ namespace AnointedAutomation.GrantKit.Tests
         [InlineData("date-format", "{ \"value\": \"2026-12-09T15:04:05Z\" }", "2026-12-09")]
         [InlineData("round", "{ \"value\": 2.5 }", "3")]
         [InlineData("currency", "{ \"value\": 1234.5 }", "1,234.50")]
+        [InlineData("sum", "{ \"value\": [1.5e3, 250] }", "1750")]
+        [InlineData("average", "{ \"value\": [1.5e3, 500] }", "1000")]
+        [InlineData("percent", "{ \"value\": 1.5e2 }", "15000%")]
+        [InlineData("round", "{ \"value\": 1.5e3 }", "1500")]
+        [InlineData("currency", "{ \"value\": 1.5e3 }", "1,500.00")]
         public void Map_Transform_WritesInvariantText(string transform, string json, string expected)
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
@@ -241,6 +246,46 @@ namespace AnointedAutomation.GrantKit.Tests
             MappingFinding finding = Assert.Single(report.Findings);
             Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
             Assert.Equal("value", finding.Path);
+        }
+
+        /// <summary>
+        /// Proves a total past the decimal range is a type-mismatch finding, not an exception, so one run still
+        /// reports everything that must be fixed.
+        /// </summary>
+        /// <param name="transform">The transform name.</param>
+        [Theory]
+        [InlineData("sum")]
+        [InlineData("average")]
+        public void Map_TransformPastDecimalRange_ReportsTypeMismatch(string transform)
+        {
+            MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
+                Template(Field("total", true, "value", transform, null)),
+                ProgramData.FromJson("{ \"value\": [5e28, 5e28] }"));
+
+            Assert.Null(Assert.Single(report.Fields).Text);
+            MappingFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
+            Assert.Equal("value", finding.Path);
+        }
+
+        /// <summary>
+        /// Proves date-format writes the day as the data writes it, so a date with a negative offset never moves to
+        /// the next UTC day on a funder report.
+        /// </summary>
+        /// <param name="text">The date text.</param>
+        /// <param name="expected">The expected day.</param>
+        [Theory]
+        [InlineData("2026-03-01T23:00:00-05:00", "2026-03-01")]
+        [InlineData("2026-03-01T00:30:00+09:00", "2026-03-01")]
+        [InlineData("2026-03-01", "2026-03-01")]
+        public void Map_DateFormat_KeepsTheWrittenDay(string text, string expected)
+        {
+            MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
+                Template(Field("day", true, "value", "date-format", null)),
+                ProgramData.FromJson("{ \"value\": \"" + text + "\" }"));
+
+            Assert.Equal(expected, Assert.Single(report.Fields).Text);
+            Assert.Empty(report.Findings);
         }
 
         /// <summary>Proves an object at a path is not written into a report, and is a type-mismatch finding.</summary>
