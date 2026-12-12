@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/object-alt/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 185,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "object-alt",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/object-alt/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > object:nth-of-type(1)",
+      "snippet": "&lt;object data=&quot;/plan.pdf&quot;&gt;",
+      "message": "This embedded file has no name and no text, so a screen reader gives no idea what it holds. Add a title, an aria-label or a short text description.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

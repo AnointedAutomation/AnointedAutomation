@@ -79,7 +79,10 @@ namespace AnointedAutomation.A11yAudit.Rules
         {
         }
 
-        /// <summary>Reports every image without an alt attribute, and the images whose role makes the alt essential.</summary>
+        /// <summary>
+        /// Reports every image with no alt text, a whitespace-only alt or no name, and passes an image that carries an
+        /// empty alt (decoration) or a presentation role.
+        /// </summary>
         /// <param name="document">The parsed page.</param>
         /// <param name="context">The page being audited.</param>
         /// <returns>One finding per image.</returns>
@@ -88,7 +91,19 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement image in Elements(document, "img"))
             {
-                if (image.HasAttribute("alt"))
+                string? role = image.GetAttribute("role");
+                if (role != null)
+                {
+                    string trimmedRole = role.Trim();
+                    if (string.Equals(trimmedRole, "presentation", StringComparison.OrdinalIgnoreCase)
+                        || string.Equals(trimmedRole, "none", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+
+                string? alt = image.GetAttribute("alt");
+                if (alt != null && (alt.Length == 0 || alt.Trim().Length > 0))
                 {
                     continue;
                 }

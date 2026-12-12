@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/aria-required-attr/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 184,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "aria-required-attr",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/rules/aria-required-attr/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1)",
+      "snippet": "&lt;div role=&quot;checkbox&quot;&gt;",
+      "message": "The role \"checkbox\" needs aria-checked, and it is missing, so a screen reader cannot read the element. Add it or remove the role.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

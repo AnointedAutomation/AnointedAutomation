@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/html-lang-valid/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 176,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "html-lang-valid",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/html-lang-valid/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1)",
+      "snippet": "&lt;p lang=&quot;English&quot;&gt;",
+      "message": "The lang value \"English\" is not a language tag such as en or en-GB, so a screen reader cannot pick a voice.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

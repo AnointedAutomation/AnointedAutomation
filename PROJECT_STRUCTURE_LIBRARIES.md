@@ -596,9 +596,9 @@ model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, 
   `InsubstantialPolicyTests`, `HouseholdResolverTests`, `MoneyFormatTests`, `InMemoryReceiptNumberingTests`,
   `SourceGuardTests`.
 
-### 20. AnointedAutomation.A11yAudit v1.0.0 (`dotnet/AnointedAutomation.A11yAudit/`)
-WCAG 2.2 AA site audit with no third-party runtime dependency (epic #848). Nineteen native rules, one rule and finding
-model, one dependency-free HTML parser, a guarded same-host crawler, an axe-core JSON import, the plain-language reports
+### 20. AnointedAutomation.A11yAudit v1.2.0 (`dotnet/AnointedAutomation.A11yAudit/`)
+WCAG 2.2 AA site audit with no third-party runtime dependency (epic #848). Forty-six native page rules and one site
+rule, one rule and finding model, one dependency-free HTML parser, a guarded same-host crawler, an axe-core JSON import, the plain-language reports
 and the CI gate, so a site gets one deterministic report whichever stack runs it.
 
 - `A11yRule`: stable kebab-case id (`img-alt`), WCAG 2.2 success criteria (`1.1.1`), `A11yLevel` (A or AA),
