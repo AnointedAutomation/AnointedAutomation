@@ -8,8 +8,9 @@ import { DnsResult, DnsStatus } from "../src/dns.js";
 
 // Covers #921: the npm port prints the same report as the .NET package for every shared fixture. The fixtures and their
 // expected JSON live in one place, dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/ (#846), which the
-// .NET parity tests read too. The comparison is on the parsed JSON: the .NET serializer escapes characters such as
-// '>', '+' and '\'' that JSON.stringify leaves alone, so the two texts differ while the documents are equal.
+// .NET parity tests read too. The two reports are compared as text, JSON.stringify(result, null, 2) against the fixture
+// `expected` text, as #921 decides. The only normalisation is the escaping: the .NET serializer writes '>', '+', '&' and
+// '\'' as \u00XX and JSON.stringify leaves them alone, so reportText decodes those ASCII escapes on both sides.
 
 const PARITY_ROOT = new URL(
   "../../../dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/",
@@ -38,10 +39,27 @@ test("parity_spfDkimDmarcFixtures_matchDotnetJson", async (t) => {
 
   for (const [name, fixture] of fixtures) {
     await t.test(name, async () => {
-      assert.deepEqual(await reportOf(fixture), fixture.expected);
+      assert.equal(
+        reportText(await reportOf(fixture)),
+        reportText(fixture.expected),
+        `The npm report for ${name} is not the text the .NET package expects.`,
+      );
     });
   }
 });
+
+/**
+ * Writes a report as indented JSON, the text both stacks write, and decodes its printable ASCII \u00XX escapes so the
+ * .NET serializer's escaping cannot make two equal reports differ as text.
+ *
+ * @param {object} report The report.
+ * @returns {string} The text.
+ */
+function reportText(report) {
+  return JSON.stringify(report, null, 2).replace(/\\u00([2-7][0-9a-f])/gi, (escape, hex) =>
+    String.fromCharCode(Number.parseInt(hex, 16)),
+  );
+}
 
 /**
  * Reads every fixture of one shared folder, sorted by file name.
