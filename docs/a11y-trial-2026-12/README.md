@@ -13,6 +13,9 @@ written from guesses: a report with no page data is worse than no report.
 This record does not close #860. The issue stays open until a machine with internet access writes the four reports,
 fills the table, posts it on #860 and does the drift check. Its pull request references it, and does not close it.
 
+A status comment with the empty table and the filed defects is on the issue:
+[#860 comment](https://github.com/AnointedAutomation/AnointedAutomation/issues/860#issuecomment-7648032508).
+
 ## What the trial still has to do
 
 On a machine with internet access, per host, in this order, never in parallel:
@@ -86,7 +89,9 @@ own issues. No site was edited and nothing was filed in the sites' repositories.
 ## Acceptance criteria of #860
 
 - [ ] Reports for all four sites in their folders, and the table complete: **open, blocked on network access.**
-- [x] The comment lists tool defects, each a filed issue: **#994, #995, #996, #997 and #998.**
+- [x] The comment lists tool defects, each a filed issue: **posted on #860
+  ([comment](https://github.com/AnointedAutomation/AnointedAutomation/issues/860#issuecomment-7648032508)) with #994,
+  #995, #996, #997 and #998.**
 - [ ] No request to a host other than the four, with request counts in the run log: **blocked on #998.**
 - [ ] robots.txt honored and the delay noted: **robots is honored; the delay does not exist yet (#995).**
 
