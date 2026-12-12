@@ -793,6 +793,60 @@ class C
         }
 
         /// <summary>
+        /// Proves the assembly glob ignores case, so a repository that spells its assembly name in another case still
+        /// counts its console error output.
+        /// </summary>
+        [Fact]
+        public async Task StderrGlobIsCaseInsensitive_NoDiagnostic()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        catch (System.Exception ex)
+        {
+            System.Console.Error.WriteLine(ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
+                source,
+                settings: "aa0005.stderr_assemblies = *.cli",
+                assemblyName: "Tool.Cli");
+        }
+
+        /// <summary>
+        /// Proves <c>*</c> is the only wildcard: a <c>?</c> in the glob stands for itself, so it does not match another
+        /// character and the catch reports.
+        /// </summary>
+        [Fact]
+        public async Task StderrGlobTreatsQuestionMarkAsLiteral_Reports()
+        {
+            string source = @"class C
+{
+    void M()
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            System.Console.Error.WriteLine(ex.Message);
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(
+                source,
+                settings: "aa0005.stderr_assemblies = Tool?.Cli",
+                assemblyName: "ToolX.Cli");
+        }
+
+        /// <summary>
         /// Proves a no-oracle catch that returns a constant without touching the exception is compliant.
         /// </summary>
         [Fact]
