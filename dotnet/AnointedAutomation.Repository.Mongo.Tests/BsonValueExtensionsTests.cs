@@ -71,17 +71,29 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.False(d.Has("missing"));
             Assert.False(((BsonDocument?)null).Has("s"));
             Assert.Null(d.GetValueOrNull("nul"));
-            Assert.Equal(3, d.GetPath("nested.inner.x")?.AsInt32);
-            Assert.True(d.GetPath("nested.nul")?.IsBsonNull);
+            BsonValue? innerValue = d.GetPath("nested.inner.x");
+            Assert.NotNull(innerValue);
+            Assert.Equal(3, innerValue.AsInt32);
+            BsonValue? nestedNull = d.GetPath("nested.nul");
+            Assert.NotNull(nestedNull);
+            Assert.True(nestedNull.IsBsonNull);
             Assert.Null(d.GetPath("nested.inner.x.y"));
             Assert.Null(d.GetPath("nested.zz.x"));
-            Assert.Equal("text", d.GetPath("s")?.AsString);
+            BsonValue? stringValue = d.GetPath("s");
+            Assert.NotNull(stringValue);
+            Assert.Equal("text", stringValue.AsString);
             Assert.Null(d.GetPath("missing"));
             Assert.Null(((BsonDocument?)null).GetPath("s"));
-            Assert.Equal(7, d.PickFirstNonNull("missing", "nul", "i32", "s")?.AsInt32);
+            BsonValue? picked = d.PickFirstNonNull("missing", "nul", "i32", "s");
+            Assert.NotNull(picked);
+            Assert.Equal(7, picked.AsInt32);
             Assert.Null(d.PickFirstNonNull("missing", "nul"));
-            Assert.True(d.GetFirstPresent("nul", "s")?.IsBsonNull);
-            Assert.Equal("text", d.GetFirstPresent("missing", "s")?.AsString);
+            BsonValue? firstPresentNull = d.GetFirstPresent("nul", "s");
+            Assert.NotNull(firstPresentNull);
+            Assert.True(firstPresentNull.IsBsonNull);
+            BsonValue? firstPresentString = d.GetFirstPresent("missing", "s");
+            Assert.NotNull(firstPresentString);
+            Assert.Equal("text", firstPresentString.AsString);
             Assert.Null(d.GetFirstPresent("missing", "missing2"));
         }
 

@@ -184,14 +184,18 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void Resolver_UsesTheHeaderWhenSet()
         {
             DefaultHttpContext context = Make(Edge, Client, null);
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+            Assert.NotNull(resolved);
+            Assert.Equal(Client, resolved.ToString());
         }
 
         [Fact]
         public void Resolver_IgnoresXForwardedForWhenTheHeaderIsSet_EvenFromATrustedProxy()
         {
             DefaultHttpContext context = Make(Edge, Client, "198.51.100.77, " + Edge);
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, true, ClientIpResolver.CloudflareEdge, Header)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, true, ClientIpResolver.CloudflareEdge, Header);
+            Assert.NotNull(resolved);
+            Assert.Equal(Client, resolved.ToString());
         }
 
         [Fact]
@@ -200,7 +204,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             DefaultHttpContext context = Make(Edge, null, "198.51.100.77");
             using (WarningCapture capture = new WarningCapture(context.Request.Path))
             {
-                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
+                IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                Assert.NotNull(resolved);
+                Assert.Equal(Edge, resolved.ToString());
                 LogMessage warning = Assert.Single(capture.Seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
                 Assert.Contains(Header, warning.Message);
@@ -236,7 +242,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             DefaultHttpContext context = Make(Edge, garbled, "198.51.100.77");
             using (WarningCapture capture = new WarningCapture(context.Request.Path))
             {
-                Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
+                IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+                Assert.NotNull(resolved);
+                Assert.Equal(Edge, resolved.ToString());
                 LogMessage warning = Assert.Single(capture.Seen);
                 Assert.Equal(MessageType.Warning, warning.messageType);
                 Assert.Contains("is not a single IP address", warning.Message);
@@ -283,7 +291,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             DefaultHttpContext context = Make(Edge, sent, null);
             IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
-            Assert.Equal(expected, resolved?.ToString());
+            Assert.NotNull(resolved);
+            Assert.Equal(expected, resolved.ToString());
             Assert.Equal(IPAddress.Parse(expected), resolved);
         }
 
@@ -291,17 +300,25 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void Resolver_MappedPeerFallbackIsNormalizedToo()
         {
             DefaultHttpContext context = Make("::ffff:89.222.1.7", null, null);
-            Assert.Equal(Edge, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge, Header);
+            Assert.NotNull(resolved);
+            Assert.Equal(Edge, resolved.ToString());
         }
 
         [Fact]
         public void Resolver_WithoutAHeader_BehavesAsBefore()
         {
             DefaultHttpContext trusted = Make(Edge, Client, "198.51.100.77");
-            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false, ClientIpResolver.CloudflareEdge, null)?.ToString());
-            Assert.Equal("198.51.100.77", ClientIpResolver.Resolve(trusted, Proxies, false)?.ToString());
+            IPAddress? trustedForwarded = ClientIpResolver.Resolve(trusted, Proxies, false, ClientIpResolver.CloudflareEdge, null);
+            Assert.NotNull(trustedForwarded);
+            Assert.Equal("198.51.100.77", trustedForwarded.ToString());
+            IPAddress? trustedShort = ClientIpResolver.Resolve(trusted, Proxies, false);
+            Assert.NotNull(trustedShort);
+            Assert.Equal("198.51.100.77", trustedShort.ToString());
             DefaultHttpContext untrusted = Make("203.0.113.9", Client, "198.51.100.77");
-            Assert.Equal("203.0.113.9", ClientIpResolver.Resolve(untrusted, Proxies, false)?.ToString());
+            IPAddress? untrustedPeer = ClientIpResolver.Resolve(untrusted, Proxies, false);
+            Assert.NotNull(untrustedPeer);
+            Assert.Equal("203.0.113.9", untrustedPeer.ToString());
         }
 
         [Fact]
@@ -309,8 +326,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         {
             ClientIpHeaderSetting.Configure(Header);
             DefaultHttpContext context = Make(Edge, Client, "198.51.100.77");
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false)?.ToString());
-            Assert.Equal(Client, ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge)?.ToString());
+            IPAddress? processWide = ClientIpResolver.Resolve(context, Proxies, false);
+            Assert.NotNull(processWide);
+            Assert.Equal(Client, processWide.ToString());
+            IPAddress? withRanges = ClientIpResolver.Resolve(context, Proxies, false, ClientIpResolver.CloudflareEdge);
+            Assert.NotNull(withRanges);
+            Assert.Equal(Client, withRanges.ToString());
         }
 
         [Fact]

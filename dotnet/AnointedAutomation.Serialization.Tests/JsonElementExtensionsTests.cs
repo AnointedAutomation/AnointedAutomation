@@ -62,7 +62,12 @@ namespace AnointedAutomation.Serialization.Tests
         public void GetStringOrNull(string json, string? expected)
         {
             Assert.Equal(expected, V(json).GetStringOrNull("v"));
-            Assert.Equal(expected ?? string.Empty, V(json).GetStringOrEmpty("v"));
+            string expectedOrEmpty = string.Empty;
+            if (expected != null)
+            {
+                expectedOrEmpty = expected;
+            }
+            Assert.Equal(expectedOrEmpty, V(json).GetStringOrEmpty("v"));
             Assert.Null(V(json).GetStringOrNull("missing"));
         }
 
@@ -90,7 +95,12 @@ namespace AnointedAutomation.Serialization.Tests
         public void GetStringOrNumberStringOrNull(string json, string? expected)
         {
             Assert.Equal(expected, V(json).GetStringOrNumberStringOrNull("v"));
-            Assert.Equal(expected ?? string.Empty, V(json).GetStringOrNumberStringOrEmpty("v"));
+            string expectedOrEmpty = string.Empty;
+            if (expected != null)
+            {
+                expectedOrEmpty = expected;
+            }
+            Assert.Equal(expectedOrEmpty, V(json).GetStringOrNumberStringOrEmpty("v"));
         }
 
         [Theory]
@@ -246,7 +256,12 @@ namespace AnointedAutomation.Serialization.Tests
         public void IntStrict(string json, int? expected)
         {
             Assert.Equal(expected, V(json).GetIntOrNull("v"));
-            Assert.Equal(expected ?? -1, V(json).GetIntOrDefault("v", -1));
+            int expectedOrDefault = -1;
+            if (expected != null)
+            {
+                expectedOrDefault = expected.Value;
+            }
+            Assert.Equal(expectedOrDefault, V(json).GetIntOrDefault("v", -1));
         }
 
         [Theory]
@@ -285,12 +300,24 @@ namespace AnointedAutomation.Serialization.Tests
         {
             JsonElement e = V(json);
             Assert.Equal(coerced, e.GetDoubleCoercedOrNull("v"));
-            Assert.Equal(coerced ?? 0, e.GetDoubleCoercedOr("v"));
-            Assert.Equal(coerced ?? 9, e.GetDoubleCoercedOr("v", 9));
+            double coercedOrZero = 0.0;
+            double coercedOrNine = 9.0;
+            double strictOrSeven = 7.0;
+            if (coerced != null)
+            {
+                coercedOrZero = coerced.Value;
+                coercedOrNine = coerced.Value;
+            }
+            if (strict != null)
+            {
+                strictOrSeven = strict.Value;
+            }
+            Assert.Equal(coercedOrZero, e.GetDoubleCoercedOr("v"));
+            Assert.Equal(coercedOrNine, e.GetDoubleCoercedOr("v", 9));
             Assert.Equal(strict, e.GetDoubleOrNull("v"));
-            Assert.Equal(strict ?? 7, e.GetDoubleOr("v", 7));
+            Assert.Equal(strictOrSeven, e.GetDoubleOr("v", 7));
             Assert.Equal(coerced.HasValue, e.GetElementOrDefault("v").TryGetDoubleLenient(out double d));
-            Assert.Equal(coerced ?? 0, d);
+            Assert.Equal(coercedOrZero, d);
         }
 
         [Fact]

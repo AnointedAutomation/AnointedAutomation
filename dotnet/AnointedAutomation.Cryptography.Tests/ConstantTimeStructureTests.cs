@@ -55,7 +55,12 @@ namespace AnointedAutomation.Cryptography.Tests
                     }
 
                     marked++;
-                    byte[]? il = method.GetMethodBody()?.GetILAsByteArray();
+                    MethodBody? body = method.GetMethodBody();
+                    byte[]? il = null;
+                    if (body != null)
+                    {
+                        il = body.GetILAsByteArray();
+                    }
                     if (il == null)
                     {
                         violations.Add(type.Name + "." + method.Name + " has no IL body.");
