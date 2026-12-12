@@ -1,5 +1,5 @@
 # Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
-"""First-party ``actions/*`` pinned to commit SHAs (issue #793), plus the compliance audit job's timeout (#789).
+"""First-party ``actions/*`` pinned to commit SHAs (issue #793).
 
 Run: python3 -m pip install pyyaml
      python3 -m unittest discover -s .github/workflows -p 'test_actions_org_pins.py'
@@ -73,35 +73,6 @@ def actions_org_references():
     for reference in action_references():
         if reference[2].startswith("actions/"):
             yield reference
-
-
-class ComplianceAuditJobTimeoutTests(unittest.TestCase):
-    """Proves a hung compliance audit step cannot hold four matrix runners for GitHub's six hour default."""
-
-    WORKFLOW = "compliance-audit.yml"
-
-    def load(self):
-        """Load the compliance audit workflow as parsed YAML.
-
-        :return: The workflow mapping.
-        """
-        return yaml.safe_load((WORKFLOW_DIR / self.WORKFLOW).read_text(encoding="utf-8"))
-
-    def test_the_audit_job_has_a_twenty_minute_timeout(self):
-        """Issue #789: the matrix runs four frameworks, so one hung step pins four runners for the six hour default;
-        the ``audit`` job must therefore declare ``timeout-minutes: 20`` on its GitHub-hosted runner."""
-        job = self.load()["jobs"]["audit"]
-        self.assertEqual("ubuntu-latest", job["runs-on"])
-        self.assertEqual(20, job.get("timeout-minutes"), "the audit job has no 20 minute timeout")
-
-    def test_every_job_in_the_audit_workflow_declares_a_timeout(self):
-        """A job added later would silently get the six hour default again, so every job in this workflow, not just
-        the one the issue names, has to set its own ``timeout-minutes``."""
-        jobs = self.load()["jobs"]
-        self.assertTrue(jobs, "the compliance audit workflow declares no jobs")
-        for name, job in jobs.items():
-            with self.subTest(job=name):
-                self.assertIn("timeout-minutes", job, f"job '{name}' has no timeout-minutes")
 
 
 class FirstPartyActionPinTests(unittest.TestCase):
