@@ -156,6 +156,30 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Equal("Statement for household hh-donor-1 mixes currencies EUR and USD.", error.Message);
         }
 
+        /// <summary>
+        /// Proves the currency of a household is judged across its members, not one member at a time: one donor giving
+        /// dollars and another giving Canadian dollars is the mixed-currency message that names both.
+        /// </summary>
+        [Fact]
+        public void Build_TwoDonorHouseholdMixedCurrencies_Throws()
+        {
+            List<Donor> donors = new List<Donor>
+            {
+                Donor("donor-1", "hh-family"),
+                Donor("donor-2", "hh-family")
+            };
+            List<Gift> gifts = new List<Gift>
+            {
+                GiftOf("g0001", "donor-1", new DateOnly(2026, 2, 1), GiftKind.Cash, 10000L, "USD", null, NonCashCategory.None, new List<GiftBenefit>()),
+                GiftOf("g0002", "donor-2", new DateOnly(2026, 3, 1), GiftKind.Cash, 25000L, "CAD", null, NonCashCategory.None, new List<GiftBenefit>())
+            };
+
+            ArgumentException error = Assert.Throws<ArgumentException>(
+                () => StatementBuilder.Build(Organization(), donors, gifts, 2026, Options(new DateOnly(2027, 1, 15), null)));
+
+            Assert.Equal("Statement for household hh-family mixes currencies CAD and USD.", error.Message);
+        }
+
         /// <summary>Proves a gift in a single foreign currency fails with the acknowledgment rule's message.</summary>
         [Fact]
         public void Build_NonUsdOnly_Throws()

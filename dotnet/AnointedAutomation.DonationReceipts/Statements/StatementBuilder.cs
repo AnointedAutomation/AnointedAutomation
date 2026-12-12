@@ -120,6 +120,10 @@ namespace AnointedAutomation.DonationReceipts.Statements
             List<ReceiptFinding> findings = new List<ReceiptFinding>();
             int excludedGiftCount = 0;
 
+            // The year and the currency belong to the household, not to one member: a couple that gave in two currencies
+            // must hear that, so every member's included gifts are gathered before any total is added up.
+            List<List<Gift>> includedByMember = new List<List<Gift>>(household.Members.Count);
+            List<Gift> householdGifts = new List<Gift>();
             for (int m = 0; m < household.Members.Count; m++)
             {
                 Donor member = household.Members[m].Donor;
@@ -142,7 +146,16 @@ namespace AnointedAutomation.DonationReceipts.Statements
                 }
 
                 included.Sort(CompareGifts);
-                RequireOneCurrency(household.Id, included);
+                includedByMember.Add(included);
+                householdGifts.AddRange(included);
+            }
+
+            RequireOneCurrency(household.Id, householdGifts);
+
+            for (int m = 0; m < household.Members.Count; m++)
+            {
+                Donor member = household.Members[m].Donor;
+                List<Gift> included = includedByMember[m];
 
                 long cashTotalMinor = 0L;
                 long deductibleTotalMinor = 0L;
