@@ -34,7 +34,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
                 CampaignData campaign = snapshot.Campaigns[i];
-                if (campaign.GeoTargets.Count == 0)
+                // Only the targets the ads show in count: a campaign that only excludes places shows everywhere.
+                int includedTargets = 0;
+                for (int j = 0; j < campaign.GeoTargets.Count; j++)
+                {
+                    if (!campaign.GeoTargets[j].excluded)
+                    {
+                        includedTargets++;
+                    }
+                }
+
+                if (includedTargets == 0)
                 {
                     string message = "Campaign '" + campaign.Name + "' has no location target. Add the cities or the"
                         + " region you serve.";

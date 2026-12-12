@@ -237,6 +237,29 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
         }
 
+        /// <summary>
+        /// Proves a campaign whose only target is an exclusion is an error, because it shows its ads everywhere and
+        /// the excluded row must not stand in for a target.
+        /// </summary>
+        [Fact]
+        public void GeoTargeting_OnlyExcludedTargets_IsAnError()
+        {
+            List<GeoTarget> targets = new List<GeoTarget>
+            {
+                new GeoTarget("United States", GeoSpecificity.Country, true),
+            };
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOf(
+                    GeoSetting.Presence,
+                    targets.AsReadOnly(),
+                    SampleAccount.AdGroup("mentoring", 2)));
+
+            IReadOnlyList<AdGrantsFinding> findings = new GeoTargetingRule().Evaluate(snapshot);
+
+            Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
+        }
+
         /// <summary>A campaign with no target at all is an error.</summary>
         [Fact]
         public void GeoTargeting_NoTarget_IsAnError()
