@@ -2,8 +2,39 @@
 
 Jesus is King ✝️
 
-The `anointed-a11y-audit` dotnet tool for the WCAG 2.2 AA site audit of `AnointedAutomation.A11yAudit`. This version is
-the stub #849 creates so the solution and the publish lists carry the package: `--help`/`-h` prints the usage and exits
-with 0, `--version` prints the version and exits with 0, and any call that would audit prints
-`anointed-a11y-audit: not implemented yet (see #856)` on stderr and exits with code 2. The argument parsing, the crawl
-and the report arrive in #856. MIT licensed. Installs with `dotnet tool install --global AnointedAutomation.A11yAudit.Cli`.
+The `anointed-a11y-audit` dotnet tool: it crawls a site, runs the native WCAG 2.2 AA rules, merges any axe-core JSON
+report, writes a plain-language report and exits on the CI gate.
+
+```bash
+dotnet tool install --global AnointedAutomation.A11yAudit.Cli
+anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
+```
+
+## Options
+
+| Option | What it does |
+|---|---|
+| `--format <text\|markdown\|html\|json\|sarif>` | The report format. Text is the default. |
+| `--output <path>` | Write the report to a file instead of the terminal. |
+| `--fail-under <n>` | How many new problems still pass. The default is 0. |
+| `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |
+| `--url <page>` | Audit one more page. Repeat the option for more. |
+| `--axe <path>` | Merge the violations of an axe-core JSON report. |
+| `--baseline <path>` | Do not count the problems this baseline accepts. |
+| `--write-baseline <path>` | Write this run's problems as a baseline file. |
+| `--list-rules` | List every rule, its WCAG criterion and its impact. |
+| `--help`, `-h` | Show the help. |
+| `--version` | Show the version. |
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | The run passes the gate, or the call asked for help, version or the rule list. |
+| 1 | The run has more new problems than `--fail-under` allows. |
+| 2 | An argument or an input file was invalid. |
+
+A call that cannot audit never exits 0, so a pipeline cannot read a typo as a pass. The gate summary goes to stderr and
+the report to stdout, so `--format sarif > a11y.sarif` keeps the file valid.
+
+MIT licensed. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/dotnet/AnointedAutomation.A11yAudit.Cli

@@ -654,14 +654,17 @@ class TreeBuilder {
   }
 
   #adoptRoot(token) {
-    if (this.allElements.length > 1 || this.root.ownText.length > 0) {
+    // A doctype and the whitespace around it put nothing but text before <html>, so they do not stop the adoption.
+    if (this.allElements.length > 1 || this.root.ownText.trim().length > 0) {
       this.rootFromSource = true;
       return;
     }
+    const leadingText = this.root.ownText;
     this.root = new HtmlElement("html", null, token.line, token.column, token.sourceIndex, token.startTagSource);
     for (const attribute of token.attributes) {
       this.#addAttribute(this.root, attribute.name.toLowerCase(), attribute.value);
     }
+    this.root.ownText = leadingText;
     this.allElements = [this.root];
     this.openElements = [this.root];
     this.rootFromSource = true;

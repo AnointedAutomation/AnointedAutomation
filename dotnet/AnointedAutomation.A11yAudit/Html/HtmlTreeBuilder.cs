@@ -255,14 +255,17 @@ namespace AnointedAutomation.A11yAudit.Html
         /// <param name="token">The html start tag.</param>
         private void AdoptRoot(HtmlToken token)
         {
-            if (_allElements.Count > 1 || _root.OwnText.Length > 0)
+            // A doctype and the whitespace around it put only text before <html>, so they do not stop the adoption; real
+            // content does, because replacing the root would lose it.
+            if (_allElements.Count > 1 || _root.OwnText.Trim().Length > 0)
             {
-                // Content was parsed before the html tag, so replacing the root would lose it.
                 _rootFromSource = true;
                 return;
             }
 
+            string leadingText = _root.OwnText;
             _root = new HtmlElement("html", null, token.Line, token.Column, token.SourceIndex, token.StartTagSource);
+            _root.AppendText(leadingText);
             for (int i = 0; i < token.Attributes.Count; i++)
             {
                 _root.AddAttribute(token.Attributes[i].Key.ToLowerInvariant(), token.Attributes[i].Value);

@@ -6,17 +6,17 @@ using System.Collections.Generic;
 namespace AnointedAutomation.A11yAudit
 {
     /// <summary>
-    /// The one list of every accessibility rule this kit runs, so a rule issue adds a rule here and the engine, the
-    /// report and the CI gate pick it up with no other change. The lists are empty until the rule issues (#852 and
-    /// #853) add entries; every test and every caller already handles zero rules.
+    /// The one list of every accessibility rule this kit runs, so a new rule is added in <see cref="NativeRules"/> and
+    /// the engine, the report and the CI gate pick it up with no other change. The order is fixed, so the same bytes
+    /// always give the same findings.
     /// </summary>
     public static class RuleRegistry
     {
-        /// <summary>The page rules, in the order they run. Empty until the rule issues add entries.</summary>
-        private static readonly IA11yRule[] PageRuleList = Array.Empty<IA11yRule>();
+        /// <summary>The page rules, in the order they run.</summary>
+        private static readonly IA11yRule[] PageRuleList = ToArray(NativeRules.PageRuleList);
 
-        /// <summary>The site rules, in the order they run. Empty until #853 adds entries.</summary>
-        private static readonly ISiteRule[] SiteRuleList = Array.Empty<ISiteRule>();
+        /// <summary>The site rules, in the order they run.</summary>
+        private static readonly ISiteRule[] SiteRuleList = ToArray(NativeRules.SiteRuleList);
 
         /// <summary>Every page rule of the kit, in the order the engine runs them.</summary>
         public static IReadOnlyList<IA11yRule> PageRules { get { return Array.AsReadOnly(PageRuleList); } }
@@ -75,6 +75,21 @@ namespace AnointedAutomation.A11yAudit
 
             rules.Sort(CompareRules);
             return rules.AsReadOnly();
+        }
+
+        /// <summary>Copies a rule list into the fixed array the registry publishes.</summary>
+        /// <typeparam name="TRule">The rule interface of the list.</typeparam>
+        /// <param name="rules">The rules to copy.</param>
+        /// <returns>The rules as an array.</returns>
+        private static TRule[] ToArray<TRule>(IReadOnlyList<TRule> rules)
+        {
+            TRule[] copy = new TRule[rules.Count];
+            for (int i = 0; i < rules.Count; i++)
+            {
+                copy[i] = rules[i];
+            }
+
+            return copy;
         }
 
         /// <summary>Orders rules by id, ordinal, so the list never depends on registration order within a group.</summary>

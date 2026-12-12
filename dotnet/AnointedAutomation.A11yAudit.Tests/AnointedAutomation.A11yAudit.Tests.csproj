@@ -30,4 +30,10 @@
     <None Update="Fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- The parity fixtures live with the npm kit, so both stacks read one copy and a change on one side fails both. -->
+    <Content Include="..\..\js\anointed-a11y-audit\test\fixtures\*.html" Link="fixtures\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\js\anointed-a11y-audit\test\fixtures\expected.json" Link="fixtures\expected.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
