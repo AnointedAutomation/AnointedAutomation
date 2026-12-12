@@ -826,17 +826,18 @@ React Native and Expo sign-in button and useAnointedSignIn hook: open the partne
 - Runtime: Node 20+. Zero dependencies.
 - Not on npm yet (checked 2026-12-11): clone the repository and import `src/index.js` from `js/anointed-deliverability`.
 
-Email deliverability preflight: `DeliverabilityFinding` and `DeliverabilitySeverity`, plus `assertDnsResolver` for the four-method resolver contract (`resolveTxt`, `resolveAddresses`, `resolveMx`, `resolvePtr`) every network read goes through. A finding is frozen and has `code`, `severity`, `message` and `subject`; `DeliverabilitySeverity.None` is rejected. The SPF, DKIM, DMARC, List-Unsubscribe, bulk-sender and 10DLC checks ship in the epic's child issues (#837 to #847). Key exports: `DeliverabilityFinding`, `DeliverabilitySeverity`, `assertDnsResolver`.
+Email deliverability preflight: `DeliverabilityFinding` and `DeliverabilitySeverity`, `DeliverabilityReport` with `passed`, the three severity counts and the same JSON shape as the .NET package, plus `DnsResult` and `DnsStatus` for the six-method `DnsResolver` contract (`queryTxt`, `queryA`, `queryAaaa`, `queryMx`, `queryPtr`, `queryCname`) every network read goes through, where an ordinary DNS outcome is a status and never an exception. A finding is frozen and has `code`, `severity`, `message`, `evidence` and `docUrl`; `DeliverabilitySeverity.None` is rejected and every missing field throws a `TypeError`. The SPF, DKIM, DMARC, List-Unsubscribe, bulk-sender and 10DLC checks ship in the epic's child issues (#837 to #847). Key exports: `DeliverabilityFinding`, `DeliverabilitySeverity`, `DeliverabilityReport`, `DnsResult`, `DnsStatus`.
 
 ```js
 import { DeliverabilityFinding, DeliverabilitySeverity } from "@anointedautomation/anointed-deliverability";
 
-const finding = new DeliverabilityFinding({
-  code: "spf.record.missing",
-  severity: DeliverabilitySeverity.Error,
-  message: "The domain has no SPF record.",
-  subject: "example.com",
-});
+const finding = new DeliverabilityFinding(
+  "spf.record.missing",
+  DeliverabilitySeverity.Error,
+  "The domain has no SPF record.",
+  "no TXT record at example.com",
+  "https://www.rfc-editor.org/rfc/rfc7208#section-3.4",
+);
 ```
 
 ### @anointedautomation/anointed-donation-receipts 1.0.0
