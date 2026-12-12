@@ -18,8 +18,8 @@ import {
 } from "../src/index.js";
 
 const SITE = auditPages("https://example.com/", [
-  { url: "https://example.com/", html: "<html lang=\"en\"><head><title>a</title></head><body><main><img src=\"x.png\"></main></body></html>" },
-  { url: "https://example.com/about", html: "<html lang=\"en\"><head><title>b</title></head><body><main><a href=\"/a\">A</a></main></body></html>" },
+  { url: "https://example.com/", html: "<html lang=\"en\"><head><title>a</title></head><body><main><h1>a</h1><img src=\"x.png\"></main></body></html>" },
+  { url: "https://example.com/about", html: "<html lang=\"en\"><head><title>b</title></head><body><main><h1>b</h1><a href=\"/a\">A</a></main></body></html>" },
 ]);
 
 /** A fake transport that answers the paths a test registered and records every read. */

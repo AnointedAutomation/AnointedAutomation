@@ -1,0 +1,35 @@
+{
+  "url": "https://example.org/rules/td-headers-attr/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 302,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "table-caption",
+      "status": "needsReview",
+      "impact": "minor",
+      "pageUrl": "https://example.org/rules/td-headers-attr/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > table:nth-of-type(1)",
+      "snippet": "&lt;table&gt;",
+      "message": "This table has header cells and no caption. Check that it is a data table, and add a caption or an aria-label that names what it holds.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "td-headers-attr",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/td-headers-attr/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > table:nth-of-type(1) > tr:nth-of-type(2) > td:nth-of-type(1)",
+      "snippet": "&lt;td headers=&quot;weekday&quot;&gt;",
+      "message": "This cell names \"weekday\" in its headers attribute, but no header cell of this table has that id, so a screen reader cannot pair the cell with a header.",
+      "line": 12,
+      "column": 5,
+      "source": "native"
+    }
+  ]
+}

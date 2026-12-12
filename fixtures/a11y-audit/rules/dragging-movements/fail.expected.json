@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/dragging-movements/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 222,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "dragging-movements",
+      "status": "needsReview",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/dragging-movements/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1)",
+      "snippet": "&lt;p draggable=&quot;true&quot;&gt;",
+      "message": "This element can be dragged. Check that a person who cannot drag can move it another way, such as a button or a menu.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

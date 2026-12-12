@@ -6,36 +6,53 @@ using AnointedAutomation.A11yAudit.Rules;
 namespace AnointedAutomation.A11yAudit
 {
     /// <summary>
-    /// The one list of the kit's native rules (#852 and #853), in a fixed order. <see cref="RuleRegistry"/> publishes
-    /// it, so the engine, the report and the CI gate read the same rules in the same order and two runs over the same
-    /// bytes always agree.
+    /// The one list of the kit's native rules (#852 and #853), sorted by id. <see cref="RuleRegistry"/> publishes it, so
+    /// the engine, the report and the CI gate read the same rules in the same order and two runs over the same bytes
+    /// always agree.
     /// </summary>
     internal static class NativeRules
     {
-        /// <summary>The page rules, in the order the engine runs them.</summary>
+        /// <summary>The page rules, sorted by id.</summary>
         internal static readonly IReadOnlyList<IA11yRule> PageRuleList = new IA11yRule[]
         {
+            new AccessibleAuthenticationRule(),
+            new BlinkRule(),
+            new ButtonNameRule(),
+            new BypassRule(),
+            new DraggingMovementsRule(),
+            new DuplicateIdRule(),
+            new EmptyHeadingRule(),
+            new FocusNotObscuredRule(),
+            new FormControlLabelRule(),
+            new FrameTitleRule(),
+            new HeadingOrderRule(),
+            new HtmlLangRule(),
             new ImgAltRule(),
             new InputImageAltRule(),
-            new SvgNameRule(),
-            new FrameTitleRule(),
-            new ButtonNameRule(),
+            new LandmarkOneMainRule(),
+            new LandmarkUniqueRule(),
+            new LinkInTextBlockRule(),
             new LinkNameRule(),
-            new FormControlLabelRule(),
-            new HtmlLangRule(),
+            new ListRule(),
+            new ListItemRule(),
+            new MarqueeRule(),
+            new MetaRefreshRule(),
+            new MetaViewportRule(),
+            new PageHasHeadingOneRule(),
             new PageTitleRule(),
-            new HeadingOrderRule(),
-            new EmptyHeadingRule(),
-            new LandmarkMainRule(),
-            new DuplicateIdRule(),
-            new TableHeaderScopeRule(),
-            new BypassBlocksRule(),
-            new TargetSizeRule(),
+            new RegionRule(),
             new RedundantEntryRule(),
-            new AccessibleAuthenticationRule()
+            new ScopeAttrValidRule(),
+            new SkipLinkTargetRule(),
+            new SvgNameRule(),
+            new TableCaptionRule(),
+            new TabindexRule(),
+            new TargetSizeRule(),
+            new TdHeadersAttrRule(),
+            new ThHasDataCellsRule()
         };
 
-        /// <summary>The site rules, in the order the engine runs them.</summary>
+        /// <summary>The site rules, sorted by id.</summary>
         internal static readonly IReadOnlyList<ISiteRule> SiteRuleList = new ISiteRule[]
         {
             new ConsistentHelpSiteRule()

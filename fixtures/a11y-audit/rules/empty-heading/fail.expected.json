@@ -10,7 +10,7 @@
     {
       "ruleId": "empty-heading",
       "status": "failed",
-      "impact": "moderate",
+      "impact": "minor",
       "pageUrl": "https://example.org/rules/empty-heading/fail",
       "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > h2:nth-of-type(1)",
       "snippet": "&lt;h2&gt;",

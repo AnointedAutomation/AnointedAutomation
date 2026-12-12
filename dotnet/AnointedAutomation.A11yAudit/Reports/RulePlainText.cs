@@ -240,6 +240,11 @@ namespace AnointedAutomation.A11yAudit
                 "A screen reader may read the wrong label for a field or a button.",
                 "Ask your developer to make every ID unique.",
                 FixEase.Hard));
+            rows.Add("dragging-movements", new PlainText("dragging-movements",
+                "Part of the page must be dragged to be used.",
+                "A person who cannot hold and move a pointer cannot use that part.",
+                "Ask your developer to add a button or a menu beside each drag action.",
+                FixEase.Hard));
             rows.Add("empty-heading", new PlainText("empty-heading",
                 "A heading is empty.",
                 "A screen reader user hears \"heading\" with no name and does not know what follows.",
@@ -379,11 +384,6 @@ namespace AnointedAutomation.A11yAudit
                 FixEase.Hard));
 
             // The ids the native rules of #852 and #853 report, which differ from the axe-core ids above.
-            rows.Add("bypass-blocks", new PlainText("bypass-blocks",
-                "The page has no way to skip the menu.",
-                "A keyboard user must tab through every menu link to reach the content.",
-                "Ask your developer to add a \"Skip to content\" link at the top of the page.",
-                FixEase.Hard));
             rows.Add("form-control-label", new PlainText("form-control-label",
                 "A form field has no label.",
                 "A person using a screen reader cannot tell what to type in this field.",
@@ -393,11 +393,6 @@ namespace AnointedAutomation.A11yAudit
                 "The page does not say which language it is in.",
                 "A person using a screen reader may hear the page in the wrong accent.",
                 "Ask your developer to set the page language in the site template.",
-                FixEase.Hard));
-            rows.Add("landmark-main", new PlainText("landmark-main",
-                "The page has no main area, or more than one.",
-                "A screen reader user cannot jump straight to the page content.",
-                "Ask your developer to wrap the page content in one main area.",
                 FixEase.Hard));
             rows.Add("page-title", new PlainText("page-title",
                 "The page has no title.",
@@ -409,11 +404,6 @@ namespace AnointedAutomation.A11yAudit
                 "A person using a screen reader hears nothing where the drawing sits.",
                 "Ask your developer to give the drawing a title and a label.",
                 FixEase.Hard));
-            rows.Add("table-header-scope", new PlainText("table-header-scope",
-                "A table header does not say which cells it covers.",
-                "A screen reader user cannot tell which column or row a cell belongs to.",
-                "In your page editor, set the header row or column on the table.",
-                FixEase.Medium));
 
             return rows;
         }

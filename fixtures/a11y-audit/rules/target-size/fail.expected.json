@@ -3,18 +3,18 @@
   "finalUrl": null,
   "statusCode": null,
   "contentType": null,
-  "bytesRead": 221,
+  "bytesRead": 252,
   "truncated": false,
   "failure": null,
   "findings": [
     {
       "ruleId": "target-size",
-      "status": "needsReview",
+      "status": "failed",
       "impact": "serious",
       "pageUrl": "https://example.org/rules/target-size/fail",
       "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1) > a:nth-of-type(1)",
-      "snippet": "&lt;a href=&quot;/times&quot;&gt;",
-      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
+      "snippet": "&lt;a href=&quot;/times&quot; style=&quot;width:20px;height:20px&quot;&gt;",
+      "message": "This target is 20 pixels wide, below the 24 WCAG requires. Make it at least 24 by 24 pixels.",
       "line": 10,
       "column": 4,
       "source": "native"

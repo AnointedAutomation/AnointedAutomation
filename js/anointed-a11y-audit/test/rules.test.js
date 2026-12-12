@@ -73,9 +73,9 @@ test("a heading that skips a level fails", () => {
   assert.match(findings[0].message, /h4/);
 });
 
-// Proves a page with no main landmark fails landmark-main.
+// Proves a page with no main landmark fails landmark-one-main.
 test("a page without a main landmark fails", () => {
-  assert.equal(findingsOf(evaluate(page("<div>content</div>")), "landmark-main").length, 1);
+  assert.equal(findingsOf(evaluate(page("<div>content</div>")), "landmark-one-main").length, 1);
 });
 
 // Proves an id used twice fails duplicate-id on both elements.
@@ -83,14 +83,14 @@ test("a duplicate id fails on every use", () => {
   assert.equal(findingsOf(evaluate(page("<main><label for=\"x\">A</label><input id=\"x\"><input id=\"x\"></main>")), "duplicate-id").length, 2);
 });
 
-// Proves a page with a menu and no skip link fails bypass-blocks.
+// Proves a page with no main landmark and no skip link fails bypass.
 test("a page with a menu and no skip link fails", () => {
-  assert.equal(findingsOf(evaluate(page("<nav><a href=\"/about\">About</a></nav><main>x</main>")), "bypass-blocks").length, 1);
+  assert.equal(findingsOf(evaluate(page("<nav><a href=\"/about\">About</a></nav><div>x</div>")), "bypass").length, 1);
 });
 
-// Proves target-size asks a person to look instead of failing, because HTML cannot measure a size.
+// Proves target-size asks a person to look at a target sized in a unit HTML cannot measure.
 test("target size needs a person to look", () => {
-  const findings = findingsOf(evaluate(page("<main><a href=\"/a\">A</a></main>")), "target-size");
+  const findings = findingsOf(evaluate(page("<main><p><a href=\"/a\" style=\"width:2em\">A</a></p></main>")), "target-size");
 
   assert.equal(findings.length, 1);
   assert.equal(findings[0].status, A11yStatus.NeedsReview);

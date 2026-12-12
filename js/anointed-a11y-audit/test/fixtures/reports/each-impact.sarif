@@ -50,7 +50,17 @@
             {
               "id": "link-in-text-block",
               "shortDescription": {
-                "text": "Imported axe-core rule link-in-text-block"
+                "text": "Underline the link inside body text, or give it another cue besides color."
+              },
+              "help": {
+                "text": "Underline the link inside body text, or give it another cue besides color."
+              },
+              "helpUri": "https://www.w3.org/WAI/WCAG22/Understanding/use-of-color",
+              "properties": {
+                "wcagLevel": "A",
+                "wcagCriteria": [
+                  "1.4.1"
+                ]
               }
             }
           ]

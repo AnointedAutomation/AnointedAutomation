@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/marquee/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 224,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "marquee",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/marquee/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > marquee:nth-of-type(1)",
+      "snippet": "&lt;marquee&gt;",
+      "message": "This marquee element moves text on its own and offers no way to stop it. Remove the element.",
+      "line": 11,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

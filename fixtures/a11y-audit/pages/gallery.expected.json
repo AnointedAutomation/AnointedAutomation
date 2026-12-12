@@ -20,18 +20,6 @@
       "source": "native"
     },
     {
-      "ruleId": "target-size",
-      "status": "needsReview",
-      "impact": "serious",
-      "pageUrl": "https://example.org/gallery",
-      "path": "html:nth-of-type(1) > body:nth-of-type(1) > header:nth-of-type(1) > a:nth-of-type(1)",
-      "snippet": "&lt;a href=&quot;/&quot;&gt;",
-      "message": "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size.",
-      "line": 10,
-      "column": 1,
-      "source": "native"
-    },
-    {
       "ruleId": "img-alt",
       "status": "failed",
       "impact": "critical",

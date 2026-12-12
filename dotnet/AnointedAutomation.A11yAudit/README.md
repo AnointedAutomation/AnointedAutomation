@@ -1,4 +1,4 @@
-# AnointedAutomation.A11yAudit
+﻿# AnointedAutomation.A11yAudit
 
 Jesus is King ✝️
 
@@ -27,25 +27,38 @@ return gate.passed ? 0 : 1;
 
 ## What it checks
 
-Nineteen native rules, each with its WCAG 2.2 criterion, level, impact, plain-language help and W3C Understanding page.
-`RuleRegistry.AllRules()` lists them; the CLI prints them with `--list-rules`.
+Thirty-five native page rules and one site rule, each with its WCAG 2.2 criterion, level, impact, plain-language help
+and W3C Understanding page. `RuleRegistry.AllRules()` lists them; the CLI prints them with `--list-rules`.
 
 | Rule | WCAG | Impact |
 |---|---|---|
 | `img-alt`, `input-image-alt`, `svg-name` | 1.1.1 | critical, critical, serious |
-| `link-name`, `button-name`, `frame-title` | 2.4.4, 4.1.2 | serious, critical, serious |
+| `heading-order`, `landmark-one-main`, `landmark-unique`, `empty-heading` | 1.3.1, 2.4.6 | moderate |
+| `page-has-heading-one` | 1.3.1, 2.4.6 | moderate |
+| `region` | 1.3.1 | minor, needs review |
+| `list`, `listitem`, `th-has-data-cells`, `td-headers-attr` | 1.3.1 | serious |
+| `table-caption` | 1.3.1 | minor, needs review |
+| `scope-attr-valid` | 1.3.1 | moderate |
 | `form-control-label` | 1.3.1, 3.3.2, 4.1.2 | critical |
-| `html-lang` | 3.1.1 | serious |
+| `link-in-text-block` | 1.4.1 | minor, needs review |
+| `meta-viewport` | 1.4.4 | critical |
+| `meta-refresh` | 2.2.1 | critical |
+| `blink`, `marquee` | 2.2.2 | serious |
+| `bypass`, `skip-link-target` | 2.4.1 | serious, moderate |
 | `page-title` | 2.4.2 | serious |
-| `heading-order`, `empty-heading`, `landmark-main`, `duplicate-id`, `table-header-scope` | 1.3.1 | moderate |
-| `bypass-blocks` | 2.4.1 | serious |
-| `target-size` | 2.5.8 | serious, needs review |
-| `redundant-entry` | 3.3.7 | moderate, needs review |
-| `accessible-authentication` | 3.3.8 | serious, needs review |
+| `tabindex` | 2.4.3 | serious |
+| `link-name`, `button-name`, `frame-title` | 2.4.4, 4.1.2 | serious, critical, serious |
+| `focus-not-obscured` | 2.4.11 | moderate, needs review |
+| `dragging-movements` | 2.5.7 | moderate, needs review |
+| `target-size` | 2.5.8 | serious |
+| `html-lang` | 3.1.1 | serious |
 | `consistent-help` (site rule) | 3.2.6 | moderate |
+| `redundant-entry` | 3.3.7 | minor, needs review |
+| `accessible-authentication` | 3.3.8 | serious |
+| `duplicate-id` | 4.1.2 | serious |
 
-A finding is either `Failed` or `NeedsReview`: the last three rules and the site rule cannot decide from HTML alone and
-say so, so a person looks at them instead of the gate failing on them.
+A finding is either `Failed` or `NeedsReview`: a rule that HTML alone cannot decide reports a review for a person,
+never a pass, so the gate fails on real barriers only. Only inline style is read, because the kit runs no CSS engine.
 
 ## Model
 
@@ -146,68 +159,70 @@ and user text is escaped for HTML and for Markdown.
 
 ## WCAG 2.2 coverage
 
-The table lists every WCAG 2.2 A and AA success criterion; 4.1.1 is absent because WCAG 2.2 removed it. `checked`
-means a native rule decides the criterion from the HTML, `partly` means a rule tests part of it or asks a person to
-confirm, and `manual` means no static check can decide it. The table is generated from
-`fixtures/a11y-audit/coverage.json`, and `Coverage_ReadmeTableMatchesJson` fails when the two differ.
+The table lists the 55 WCAG 2.2 A and AA success criteria with a reason for each; 4.1.1 is absent because WCAG 2.2
+removed it. `checked` means a native rule decides the criterion from the HTML, `partly` means a rule tests part of it
+or asks a person to confirm, and `manual` means no static check can decide it. `WcagCoverage.Rows` holds the table and
+`WcagCoverage.ToMarkdown()` renders it; a test fails when the code, the README and `fixtures/a11y-audit/coverage.json`
+differ.
 
 <!-- coverage:start -->
-| Criterion | Level | Status | Rules |
-| --- | --- | --- | --- |
-| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name |
-| 1.2.1 | A | manual |  |
-| 1.2.2 | A | manual |  |
-| 1.2.3 | A | manual |  |
-| 1.2.4 | AA | manual |  |
-| 1.2.5 | AA | manual |  |
-| 1.3.1 | A | checked | heading-order, empty-heading, landmark-main, duplicate-id, table-header-scope, form-control-label |
-| 1.3.2 | A | manual |  |
-| 1.3.3 | A | manual |  |
-| 1.3.4 | AA | manual |  |
-| 1.3.5 | AA | manual |  |
-| 1.4.3 | AA | manual |  |
-| 1.4.4 | AA | manual |  |
-| 1.4.5 | AA | manual |  |
-| 1.4.10 | AA | manual |  |
-| 1.4.11 | AA | manual |  |
-| 1.4.12 | AA | manual |  |
-| 1.4.13 | AA | manual |  |
-| 2.1.1 | A | manual |  |
-| 2.1.2 | A | manual |  |
-| 2.1.4 | A | manual |  |
-| 2.2.1 | A | manual |  |
-| 2.2.2 | A | manual |  |
-| 2.3.1 | A | manual |  |
-| 2.4.1 | A | checked | bypass-blocks |
-| 2.4.2 | A | checked | page-title |
-| 2.4.3 | A | manual |  |
-| 2.4.4 | A | checked | link-name |
-| 2.4.5 | AA | manual |  |
-| 2.4.6 | AA | manual |  |
-| 2.4.7 | AA | manual |  |
-| 2.4.11 | AA | manual |  |
-| 2.4.12 | AA | manual |  |
-| 2.5.1 | A | manual |  |
-| 2.5.2 | A | manual |  |
-| 2.5.3 | A | manual |  |
-| 2.5.4 | A | manual |  |
-| 2.5.7 | AA | manual |  |
-| 2.5.8 | AA | partly | target-size |
-| 3.1.1 | A | checked | html-lang |
-| 3.1.2 | AA | manual |  |
-| 3.2.1 | A | manual |  |
-| 3.2.2 | A | manual |  |
-| 3.2.3 | AA | manual |  |
-| 3.2.4 | AA | manual |  |
-| 3.2.6 | A | checked | consistent-help |
-| 3.3.1 | A | manual |  |
-| 3.3.2 | A | partly | form-control-label |
-| 3.3.3 | AA | manual |  |
-| 3.3.4 | AA | manual |  |
-| 3.3.7 | A | partly | redundant-entry |
-| 3.3.8 | AA | partly | accessible-authentication |
-| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label |
-| 4.1.3 | AA | manual |  |
+| Criterion | Level | Status | Rules | Reason |
+| --- | --- | --- | --- | --- |
+| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name | A native rule decides the whole criterion from the HTML. |
+| 1.2.1 | A | manual |  | Needs the media and a person to hear it. |
+| 1.2.2 | A | manual |  | Needs the media and a person to check the captions. |
+| 1.2.3 | A | manual |  | Needs the media and a person. |
+| 1.2.4 | AA | manual |  | Needs a live stream. |
+| 1.2.5 | AA | manual |  | Needs the media and a person. |
+| 1.3.1 | A | partly | heading-order, page-has-heading-one, empty-heading, landmark-one-main, landmark-unique, region, list, listitem, td-headers-attr, th-has-data-cells, table-caption, scope-attr-valid, form-control-label | The structure of headings, landmarks, lists, tables and labels is read from the HTML; region and table-caption ask a person. |
+| 1.3.2 | A | manual |  | The reading order needs a person. |
+| 1.3.3 | A | manual |  | The wording of the instructions needs a person. |
+| 1.3.4 | AA | manual |  | Needs the stylesheet and a browser. |
+| 1.3.5 | AA | manual |  | The purpose of a field needs a person. |
+| 1.4.1 | A | partly | link-in-text-block | A link inside text with no underline is flagged; the rendered colors need a browser. |
+| 1.4.2 | A | manual |  | Needs the audio and a person. |
+| 1.4.3 | AA | manual |  | Needs the rendered colors, so a browser or axe-core. |
+| 1.4.4 | AA | partly | meta-viewport | A viewport that blocks zoom is a failure; real text resize needs a browser. |
+| 1.4.5 | AA | manual |  | Needs a person to look at the page. |
+| 1.4.10 | AA | manual |  | Needs a browser at a narrow width. |
+| 1.4.11 | AA | manual |  | Needs the rendered colors. |
+| 1.4.12 | AA | manual |  | Needs a browser and the injected stylesheet. |
+| 1.4.13 | AA | manual |  | Needs a pointer or a key press. |
+| 2.1.1 | A | manual |  | Needs a key press and a person. |
+| 2.1.2 | A | manual |  | Needs the running page. |
+| 2.1.4 | A | manual |  | Needs a key press. |
+| 2.2.1 | A | checked | meta-refresh | A native rule decides the whole criterion from the HTML. |
+| 2.2.2 | A | checked | blink, marquee | A native rule decides the whole criterion from the HTML. |
+| 2.3.1 | A | manual |  | Needs a person to watch the page. |
+| 2.4.1 | A | checked | bypass, skip-link-target | A native rule decides the whole criterion from the HTML. |
+| 2.4.2 | A | checked | page-title | A native rule decides the whole criterion from the HTML. |
+| 2.4.3 | A | checked | tabindex | A native rule decides the whole criterion from the HTML. |
+| 2.4.4 | A | checked | link-name | A native rule decides the whole criterion from the HTML. |
+| 2.4.5 | AA | manual |  | Needs the whole site and a person. |
+| 2.4.6 | AA | partly | page-has-heading-one, empty-heading | A page with no h1 and an empty heading are failures; whether the words describe the content needs a person. |
+| 2.4.7 | AA | manual |  | Needs a browser. |
+| 2.4.11 | AA | partly | focus-not-obscured | A fixed or sticky bar is flagged; whether it covers the focus needs a browser. |
+| 2.5.1 | A | manual |  | Needs a pointer and a person. |
+| 2.5.2 | A | manual |  | Needs a pointer. |
+| 2.5.3 | A | manual |  | Compares the visible label with the name, which needs a person. |
+| 2.5.4 | A | manual |  | Needs a device that moves. |
+| 2.5.7 | AA | partly | dragging-movements | A draggable element is flagged; whether an alternative control exists needs a person. |
+| 2.5.8 | AA | partly | target-size | An inline size below 24 by 24 pixels is a failure; the rendered size needs a browser. |
+| 3.1.1 | A | checked | html-lang | A native rule decides the whole criterion from the HTML. |
+| 3.1.2 | AA | manual |  | Needs a person who knows the language. |
+| 3.2.1 | A | manual |  | Needs a browser. |
+| 3.2.2 | A | manual |  | Needs a browser. |
+| 3.2.3 | AA | manual |  | Needs a person to compare the pages. |
+| 3.2.4 | AA | manual |  | Needs a person to compare the pages. |
+| 3.2.6 | A | checked | consistent-help | A native rule decides the whole criterion from the HTML. |
+| 3.3.1 | A | manual |  | Needs a failed submit. |
+| 3.3.2 | A | partly | form-control-label | A field with no label is a failure; whether the label explains the input needs a person. |
+| 3.3.3 | AA | manual |  | Needs a failed submit. |
+| 3.3.4 | AA | manual |  | Needs a real submission. |
+| 3.3.7 | A | partly | redundant-entry | Two fields that ask for the same detail are flagged; the whole flow needs a person. |
+| 3.3.8 | AA | partly | accessible-authentication | autocomplete="off" and a blocked paste are failures; other sign-in methods need a person. |
+| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label, duplicate-id | A native rule decides the whole criterion from the HTML. |
+| 4.1.3 | AA | manual |  | Needs the running page and a screen reader. |
 <!-- coverage:end -->
 
 ## HTML parser

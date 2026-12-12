@@ -282,15 +282,12 @@ namespace AnointedAutomation.A11yAudit.Tests
         [Fact]
         public void Coverage_ListsEveryWcag22AandAACriterion()
         {
-            string[] expected = new string[]
+            IReadOnlyList<WcagCoverageRow> table = WcagCoverage.Rows;
+            string[] expected = new string[table.Count];
+            for (int i = 0; i < table.Count; i++)
             {
-                "1.1.1", "1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "1.3.1", "1.3.2", "1.3.3", "1.3.4", "1.3.5",
-                "1.4.3", "1.4.4", "1.4.5", "1.4.10", "1.4.11", "1.4.12", "1.4.13",
-                "2.1.1", "2.1.2", "2.1.4", "2.2.1", "2.2.2", "2.3.1", "2.4.1", "2.4.2", "2.4.3", "2.4.4",
-                "2.4.5", "2.4.6", "2.4.7", "2.4.11", "2.4.12", "2.5.1", "2.5.2", "2.5.3", "2.5.4", "2.5.7", "2.5.8",
-                "3.1.1", "3.1.2", "3.2.1", "3.2.2", "3.2.3", "3.2.4", "3.2.6", "3.3.1", "3.3.2", "3.3.3", "3.3.4",
-                "3.3.7", "3.3.8", "4.1.2", "4.1.3"
-            };
+                expected[i] = table[i].Criterion;
+            }
 
             IReadOnlyList<CoverageRow> rows = ReadCoverage();
             string[] actual = new string[rows.Count];
@@ -299,7 +296,7 @@ namespace AnointedAutomation.A11yAudit.Tests
                 actual[i] = rows[i].Criterion;
             }
 
-            Assert.Equal(54, expected.Length);
+            Assert.Equal(55, expected.Length);
             Assert.Equal(expected, actual);
         }
 
@@ -550,9 +547,11 @@ namespace AnointedAutomation.A11yAudit.Tests
 
                     rows.Add(new CoverageRow(
                         RequiredString(element, "criterion"),
+                        RequiredString(element, "title"),
                         RequiredString(element, "level"),
                         RequiredString(element, "status"),
-                        RequiredRules(element)));
+                        RequiredRules(element),
+                        RequiredString(element, "reason")));
                 }
 
                 return rows.AsReadOnly();
@@ -613,14 +612,15 @@ namespace AnointedAutomation.A11yAudit.Tests
         private static string RenderCoverage(IReadOnlyList<CoverageRow> rows)
         {
             StringBuilder table = new StringBuilder();
-            table.Append("| Criterion | Level | Status | Rules |\n");
-            table.Append("| --- | --- | --- | --- |\n");
+            table.Append("| Criterion | Level | Status | Rules | Reason |\n");
+            table.Append("| --- | --- | --- | --- | --- |\n");
             for (int i = 0; i < rows.Count; i++)
             {
                 table.Append("| ").Append(rows[i].Criterion)
                     .Append(" | ").Append(rows[i].Level)
                     .Append(" | ").Append(rows[i].Status)
                     .Append(" | ").Append(string.Join(", ", rows[i].Rules))
+                    .Append(" | ").Append(rows[i].Reason)
                     .Append(" |\n");
             }
 
@@ -655,19 +655,35 @@ namespace AnointedAutomation.A11yAudit.Tests
         {
             /// <summary>Creates a coverage row.</summary>
             /// <param name="criterion">The WCAG success criterion, for example <c>1.1.1</c>.</param>
+            /// <param name="title">The W3C title of the criterion.</param>
             /// <param name="level">The level, <c>A</c> or <c>AA</c>.</param>
             /// <param name="status">The status, <c>checked</c>, <c>partly</c> or <c>manual</c>.</param>
             /// <param name="rules">The rule ids that test the criterion; empty for a manual row.</param>
-            internal CoverageRow(string criterion, string level, string status, IReadOnlyList<string> rules)
+            /// <param name="reason">Why the criterion has that status.</param>
+            internal CoverageRow(
+                string criterion,
+                string title,
+                string level,
+                string status,
+                IReadOnlyList<string> rules,
+                string reason)
             {
                 Criterion = criterion;
+                Title = title;
                 Level = level;
                 Status = status;
                 Rules = rules;
+                Reason = reason;
             }
 
             /// <summary>The WCAG success criterion, for example <c>1.1.1</c>.</summary>
             internal string Criterion { get; }
+
+            /// <summary>The W3C title of the criterion.</summary>
+            internal string Title { get; }
+
+            /// <summary>Why the criterion has that status.</summary>
+            internal string Reason { get; }
 
             /// <summary>The level, <c>A</c> or <c>AA</c>.</summary>
             internal string Level { get; }

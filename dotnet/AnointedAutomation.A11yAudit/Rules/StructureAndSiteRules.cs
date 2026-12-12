@@ -54,6 +54,64 @@ namespace AnointedAutomation.A11yAudit.Rules
         }
     }
 
+    /// <summary>WCAG 1.3.1 and 2.4.6: a page needs a top-level heading that says what the page is.</summary>
+    internal sealed class PageHasHeadingOneRule : PageRuleBase
+    {
+        /// <summary>Creates the rule.</summary>
+        internal PageHasHeadingOneRule()
+            : base(
+                "page-has-heading-one",
+                new[] { "1.3.1", "2.4.6" },
+                A11yLevel.AA,
+                A11yImpact.Moderate,
+                "Give the page one visible h1 that names it, and use the other heading levels below it.",
+                "https://www.w3.org/WAI/WCAG22/Understanding/headings-and-labels")
+        {
+        }
+
+        /// <summary>Reports a page with no visible <c>h1</c> and no element that carries a level-1 heading role.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <returns>One finding on the page when the first-level heading is missing.</returns>
+        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
+        {
+            List<A11yFinding> findings = new List<A11yFinding>();
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (RuleSupport.IsHidden(element))
+                {
+                    continue;
+                }
+
+                if (RuleSupport.HeadingLevel(element) == 1)
+                {
+                    return findings;
+                }
+
+                string? role = element.GetAttribute("role");
+                if (role == null || !string.Equals(role.Trim(), "heading", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string? ariaLevel = element.GetAttribute("aria-level");
+                if (ariaLevel != null && string.Equals(ariaLevel.Trim(), "1", StringComparison.Ordinal))
+                {
+                    return findings;
+                }
+            }
+
+            findings.Add(RuleSupport.Failed(
+                Rule,
+                document,
+                context,
+                RuleSupport.BodyOrRoot(document),
+                "This page has no visible h1, so a screen reader user does not hear what the page is about first. Add one h1 that names the page."));
+            return findings;
+        }
+    }
+
     /// <summary>WCAG 1.3.1: an empty heading says nothing and confuses the outline, so it fails.</summary>
     internal sealed class EmptyHeadingRule : PageRuleBase
     {
@@ -61,9 +119,9 @@ namespace AnointedAutomation.A11yAudit.Rules
         internal EmptyHeadingRule()
             : base(
                 "empty-heading",
-                new[] { "1.3.1" },
-                A11yLevel.A,
-                A11yImpact.Moderate,
+                new[] { "1.3.1", "2.4.6" },
+                A11yLevel.AA,
+                A11yImpact.Minor,
                 "Remove the empty heading, or put text in it.",
                 "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships")
         {
@@ -100,82 +158,412 @@ namespace AnointedAutomation.A11yAudit.Rules
         }
     }
 
-    /// <summary>WCAG 1.3.1: the page needs one main landmark, so a screen reader can jump to the content.</summary>
-    internal sealed class LandmarkMainRule : PageRuleBase
+    /// <summary>WCAG 1.3.1: the page needs exactly one main landmark, so a screen reader can jump to the content.</summary>
+    internal sealed class LandmarkOneMainRule : PageRuleBase
     {
         /// <summary>Creates the rule.</summary>
-        internal LandmarkMainRule()
+        internal LandmarkOneMainRule()
             : base(
-                "landmark-main",
+                "landmark-one-main",
                 new[] { "1.3.1" },
                 A11yLevel.A,
                 A11yImpact.Moderate,
-                "Wrap the page content in a <main> element, once per page.",
+                "Wrap the page content in one <main> element, and remove any other main landmark.",
                 "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships")
         {
         }
 
-        /// <summary>Reports a page with no <c>main</c> element and no element with role <c>main</c>.</summary>
+        /// <summary>Reports a page with no main landmark, and one finding per extra main landmark.</summary>
         /// <param name="document">The parsed page.</param>
         /// <param name="context">The page being audited.</param>
-        /// <returns>One finding on the page when the landmark is missing.</returns>
+        /// <returns>One finding when the count is not one.</returns>
+        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
+        {
+            List<A11yFinding> findings = new List<A11yFinding>();
+            List<HtmlElement> mains = new List<HtmlElement>();
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (RuleSupport.IsHidden(element))
+                {
+                    continue;
+                }
+
+                if (string.Equals(RuleSupport.LandmarkRole(element), "main", StringComparison.Ordinal))
+                {
+                    mains.Add(element);
+                }
+            }
+
+            if (mains.Count == 1)
+            {
+                return findings;
+            }
+
+            if (mains.Count == 0)
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    RuleSupport.BodyOrRoot(document),
+                    "This page has no main landmark. A screen reader user cannot jump past the menu to the content."));
+                return findings;
+            }
+
+            for (int i = 0; i < mains.Count; i++)
+            {
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    mains[i],
+                    "This page has " + mains.Count
+                    + " main landmarks. A screen reader user cannot tell which one holds the content. Keep one."));
+            }
+
+            return findings;
+        }
+    }
+
+    /// <summary>WCAG 1.3.1: two landmarks of one kind need different names, so a screen reader can tell them apart.</summary>
+    internal sealed class LandmarkUniqueRule : PageRuleBase
+    {
+        /// <summary>Creates the rule.</summary>
+        internal LandmarkUniqueRule()
+            : base(
+                "landmark-unique",
+                new[] { "1.3.1" },
+                A11yLevel.A,
+                A11yImpact.Moderate,
+                "Give each landmark of the same kind its own name, for example aria-label=\"Main menu\" and \"Footer menu\".",
+                "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships")
+        {
+        }
+
+        /// <summary>Reports each landmark whose kind and name pair was already used by an earlier landmark.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <returns>One finding per landmark that repeats a kind and name pair.</returns>
+        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
+        {
+            List<A11yFinding> findings = new List<A11yFinding>();
+            HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                string role = RuleSupport.LandmarkRole(element);
+                if (role.Length == 0 || RuleSupport.IsHidden(element))
+                {
+                    continue;
+                }
+
+                string key = role + "|" + RuleSupport.AccessibleName(document, element).ToLowerInvariant();
+                if (seen.Add(key))
+                {
+                    continue;
+                }
+
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    element,
+                    "This page has two " + role
+                    + " landmarks with the same name, so a screen reader cannot tell them apart. Give each one its own name."));
+            }
+
+            return findings;
+        }
+    }
+
+    /// <summary>
+    /// WCAG 1.3.1: the content belongs in landmarks, so a screen reader can move between the parts of the page. HTML
+    /// cannot know whether a loose paragraph is meant as content, so the rule asks a person to look.
+    /// </summary>
+    internal sealed class RegionRule : PageRuleBase
+    {
+        /// <summary>Creates the rule.</summary>
+        internal RegionRule()
+            : base(
+                "region",
+                new[] { "1.3.1" },
+                A11yLevel.A,
+                A11yImpact.Minor,
+                "Put every part of the page inside a landmark such as header, nav, main, aside or footer.",
+                "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships")
+        {
+        }
+
+        /// <summary>Reports the first text of the page that sits outside every landmark.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <returns>One needs-review finding, or none when all text sits in a landmark.</returns>
         public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
         {
             List<A11yFinding> findings = new List<A11yFinding>();
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
-                if (string.Equals(element.TagName, "main", StringComparison.Ordinal))
+                if (element.OwnText.Trim().Length == 0 || IsOutsideLandmarks(element) == false)
+                {
+                    continue;
+                }
+
+                if (RuleSupport.IsHidden(element) || !IsTextElement(element) || IsSkipLink(element))
+                {
+                    continue;
+                }
+
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    context,
+                    element,
+                    "This text sits outside every landmark. Check that it belongs to a landmark such as main or footer, and move it if it does not."));
+                return findings;
+            }
+
+            return findings;
+        }
+
+        /// <summary>Tells whether the element is outside every landmark of the page.</summary>
+        /// <param name="element">The element to test.</param>
+        /// <returns>True when neither the element nor an ancestor is a landmark.</returns>
+        private static bool IsOutsideLandmarks(HtmlElement element)
+        {
+            HtmlElement? current = element;
+            while (current != null)
+            {
+                if (string.Equals(current.TagName, "body", StringComparison.Ordinal)
+                    || string.Equals(current.TagName, "html", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+
+                if (RuleSupport.LandmarkRole(current).Length > 0)
+                {
+                    return false;
+                }
+
+                current = current.Parent;
+            }
+
+            return false;
+        }
+
+        /// <summary>Tells whether the element is an in-page link, which is the way past the blocks and not content.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True for a link whose href starts with a hash.</returns>
+        private static bool IsSkipLink(HtmlElement element)
+        {
+            if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            string? href = element.GetAttribute("href");
+            if (href == null)
+            {
+                return false;
+            }
+
+            string target = href.Trim();
+            return target.Length > 1 && target[0] == '#';
+        }
+
+        /// <summary>Tells whether the element's own text is read as page text.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>False for a script, a style, the page title and the head metadata.</returns>
+        private static bool IsTextElement(HtmlElement element)
+        {
+            return !string.Equals(element.TagName, "script", StringComparison.Ordinal)
+                && !string.Equals(element.TagName, "style", StringComparison.Ordinal)
+                && !string.Equals(element.TagName, "title", StringComparison.Ordinal)
+                && !string.Equals(element.TagName, "head", StringComparison.Ordinal)
+                && !string.Equals(element.TagName, "noscript", StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    /// WCAG 2.4.1: a keyboard user must be able to skip the blocks that repeat on every page. A page without a main
+    /// landmark needs an in-page link near the start of the tab order.
+    /// </summary>
+    internal sealed class BypassRule : PageRuleBase
+    {
+        /// <summary>How many focusable elements a skip link may sit behind and still count.</summary>
+        private const int FocusableSearchLimit = 3;
+
+        /// <summary>Creates the rule.</summary>
+        internal BypassRule()
+            : base(
+                "bypass",
+                new[] { "2.4.1" },
+                A11yLevel.A,
+                A11yImpact.Serious,
+                "Add a skip link as one of the first links on the page, for example <a href=\"#main\">Skip to content</a>, and give the target an id.",
+                "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks")
+        {
+        }
+
+        /// <summary>Reports a page with no main landmark and no working in-page link in its first three focusable elements.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <returns>One finding when the page offers no way past the blocks.</returns>
+        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
+        {
+            List<A11yFinding> findings = new List<A11yFinding>();
+            int focusable = 0;
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (!RuleSupport.IsFocusable(element) || RuleSupport.IsHidden(element))
+                {
+                    continue;
+                }
+
+                if (string.Equals(RuleSupport.LandmarkRole(element), "main", StringComparison.Ordinal))
                 {
                     return findings;
                 }
 
-                string? role = element.GetAttribute("role");
-                if (role != null && string.Equals(role.Trim(), "main", StringComparison.OrdinalIgnoreCase))
+                focusable++;
+                if (focusable > FocusableSearchLimit)
+                {
+                    break;
+                }
+
+                string? href = element.GetAttribute("href");
+                if (href == null)
+                {
+                    continue;
+                }
+
+                string target = href.Trim();
+                if (target.Length > 1 && target[0] == '#' && RuleSupport.HasIdOrName(document, target.Substring(1)))
                 {
                     return findings;
                 }
             }
 
-            HtmlElement? body = null;
-            for (int i = 0; i < document.AllElements.Count; i++)
+            if (HasMainLandmark(document))
             {
-                if (string.Equals(document.AllElements[i].TagName, "body", StringComparison.Ordinal))
-                {
-                    body = document.AllElements[i];
-                    break;
-                }
+                return findings;
             }
 
             findings.Add(RuleSupport.Failed(
                 Rule,
                 document,
                 context,
-                body == null ? document.Root : body,
-                "This page has no main landmark. A screen reader user cannot jump past the menu to the content."));
+                RuleSupport.BodyOrRoot(document),
+                "This page has no main landmark and no working skip link, so a keyboard user must tab through every menu item to reach the content."));
+            return findings;
+        }
+
+        /// <summary>Tells whether the page has a main landmark.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <returns>True when a main landmark is present and visible.</returns>
+        private static bool HasMainLandmark(HtmlDocument document)
+        {
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                HtmlElement element = document.AllElements[i];
+                if (RuleSupport.IsHidden(element))
+                {
+                    continue;
+                }
+
+                if (string.Equals(RuleSupport.LandmarkRole(element), "main", StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>WCAG 2.4.1: a link that points inside the page must reach an element that exists.</summary>
+    internal sealed class SkipLinkTargetRule : PageRuleBase
+    {
+        /// <summary>Creates the rule.</summary>
+        internal SkipLinkTargetRule()
+            : base(
+                "skip-link-target",
+                new[] { "2.4.1" },
+                A11yLevel.A,
+                A11yImpact.Moderate,
+                "Point the in-page link at an id that exists, for example href=\"#main\" on an element with id=\"main\".",
+                "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks")
+        {
+        }
+
+        /// <summary>Reports every in-page link whose target id no element carries.</summary>
+        /// <param name="document">The parsed page.</param>
+        /// <param name="context">The page being audited.</param>
+        /// <returns>One finding per broken in-page link.</returns>
+        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
+        {
+            List<A11yFinding> findings = new List<A11yFinding>();
+            foreach (HtmlElement link in Elements(document, "a"))
+            {
+                string? href = link.GetAttribute("href");
+                if (href == null)
+                {
+                    continue;
+                }
+
+                string target = href.Trim();
+                if (target.Length < 2 || target[0] != '#')
+                {
+                    continue;
+                }
+
+                string id = target.Substring(1);
+                if (RuleSupport.HasIdOrName(document, id))
+                {
+                    continue;
+                }
+
+                findings.Add(RuleSupport.Failed(
+                    Rule,
+                    document,
+                    context,
+                    link,
+                    "This link points at \"" + target + "\", but no element on the page has that id, so the link does nothing."));
+            }
+
             return findings;
         }
     }
 
-    /// <summary>WCAG 1.3.1: an id must be unique, because a label, a skip link and aria-labelledby all point at one.</summary>
+    /// <summary>
+    /// WCAG 4.1.2: an id that two elements share breaks every reference to it, so a label or an aria-labelledby
+    /// reaches the first element only. The rule reports a shared id when another element points at it.
+    /// </summary>
     internal sealed class DuplicateIdRule : PageRuleBase
     {
+        /// <summary>The attributes whose value names other elements by id.</summary>
+        private static readonly string[] ReferenceAttributes =
+        {
+            "for", "aria-labelledby", "aria-describedby", "aria-controls", "headers"
+        };
+
         /// <summary>Creates the rule.</summary>
         internal DuplicateIdRule()
             : base(
                 "duplicate-id",
-                new[] { "1.3.1" },
+                new[] { "4.1.2" },
                 A11yLevel.A,
-                A11yImpact.Moderate,
-                "Give every id a unique value, because labels and skip links point at one element.",
-                "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships")
+                A11yImpact.Serious,
+                "Give every id a unique value, because a label and an aria-labelledby point at one element.",
+                "https://www.w3.org/WAI/WCAG22/Understanding/name-role-value")
         {
         }
 
-        /// <summary>Reports every element whose id is used more than once on the page.</summary>
+        /// <summary>Reports every element whose id is shared and referenced by another element's attribute.</summary>
         /// <param name="document">The parsed page.</param>
         /// <param name="context">The page being audited.</param>
-        /// <returns>One finding per element with a repeated id.</returns>
+        /// <returns>One finding per element with a referenced, repeated id.</returns>
         public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
         {
             List<A11yFinding> findings = new List<A11yFinding>();
@@ -193,323 +581,64 @@ namespace AnointedAutomation.A11yAudit.Rules
                 counts[id] = count + 1;
             }
 
+            HashSet<string> referenced = ReferencedIds(document);
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
                 string? id = element.GetAttribute("id");
-                if (id == null || id.Trim().Length == 0 || counts[id] < 2)
+                if (id == null || id.Trim().Length == 0 || counts[id] < 2 || !referenced.Contains(id))
                 {
                     continue;
                 }
 
+                int uses;
+                counts.TryGetValue(id, out uses);
                 findings.Add(RuleSupport.Failed(
                     Rule,
                     document,
                     context,
                     element,
-                    "The id \"" + id + "\" is used " + counts[id] + " times on this page. A label or a skip link that points at it reaches the first one only."));
+                    "The id \"" + id + "\" is used " + uses
+                    + " times on this page and another element points at it, so the reference reaches the first one only."));
             }
 
             return findings;
         }
-    }
 
-    /// <summary>WCAG 1.3.1: a data table must say whether each header cell heads a row or a column.</summary>
-    internal sealed class TableHeaderScopeRule : PageRuleBase
-    {
-        /// <summary>Creates the rule.</summary>
-        internal TableHeaderScopeRule()
-            : base(
-                "table-header-scope",
-                new[] { "1.3.1" },
-                A11yLevel.A,
-                A11yImpact.Moderate,
-                "Add scope=\"col\" or scope=\"row\" to every <th>, so a screen reader can read the table.",
-                "https://www.w3.org/WAI/WCAG22/Understanding/info-and-relationships")
+        /// <summary>Collects every id another element names through a reference attribute.</summary>
+        /// <param name="document">The page to read.</param>
+        /// <returns>The referenced ids.</returns>
+        private static HashSet<string> ReferencedIds(HtmlDocument document)
         {
-        }
-
-        /// <summary>Reports every table that has header cells and none of them carries a scope.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <returns>One finding per table without a scoped header.</returns>
-        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
-        {
-            List<A11yFinding> findings = new List<A11yFinding>();
-            foreach (HtmlElement table in Elements(document, "table"))
-            {
-                string? role = table.GetAttribute("role");
-                if (role != null && string.Equals(role.Trim(), "presentation", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                int headers = 0;
-                bool scoped = false;
-                Stack<HtmlElement> stack = new Stack<HtmlElement>();
-                stack.Push(table);
-                while (stack.Count > 0)
-                {
-                    HtmlElement element = stack.Pop();
-                    if (string.Equals(element.TagName, "th", StringComparison.Ordinal))
-                    {
-                        headers++;
-                        string? scope = element.GetAttribute("scope");
-                        if (scope != null && scope.Trim().Length > 0)
-                        {
-                            scoped = true;
-                        }
-                    }
-
-                    for (int i = element.Children.Count - 1; i >= 0; i--)
-                    {
-                        stack.Push(element.Children[i]);
-                    }
-                }
-
-                if (headers == 0 || scoped)
-                {
-                    continue;
-                }
-
-                findings.Add(RuleSupport.Failed(
-                    Rule,
-                    document,
-                    context,
-                    table,
-                    "This table has " + headers + " header cells and none says what it heads. Add scope=\"col\" or scope=\"row\"."));
-            }
-
-            return findings;
-        }
-    }
-
-    /// <summary>WCAG 2.4.1: a page with blocks before the content needs a skip link.</summary>
-    internal sealed class BypassBlocksRule : PageRuleBase
-    {
-        /// <summary>Creates the rule.</summary>
-        internal BypassBlocksRule()
-            : base(
-                "bypass-blocks",
-                new[] { "2.4.1" },
-                A11yLevel.A,
-                A11yImpact.Serious,
-                "Add a skip link as the first link on the page, for example <a href=\"#main\">Skip to content</a>, and give the target an id.",
-                "https://www.w3.org/WAI/WCAG22/Understanding/bypass-blocks")
-        {
-        }
-
-        /// <summary>Reports a page with a navigation block and no in-page skip link before the other links.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <returns>One finding on the first navigation when the skip link is missing.</returns>
-        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
-        {
-            List<A11yFinding> findings = new List<A11yFinding>();
-            HtmlElement? navigation = null;
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
-                if (string.Equals(element.TagName, "nav", StringComparison.Ordinal))
+                for (int a = 0; a < ReferenceAttributes.Length; a++)
                 {
-                    navigation = element;
-                    break;
+                    string? value = element.GetAttribute(ReferenceAttributes[a]);
+                    if (value == null)
+                    {
+                        continue;
+                    }
+
+                    string[] parts = value.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                    for (int p = 0; p < parts.Length; p++)
+                    {
+                        ids.Add(parts[p]);
+                    }
                 }
             }
 
-            if (navigation == null || RuleSupport.HasSkipLink(document))
-            {
-                return findings;
-            }
-
-            findings.Add(RuleSupport.Failed(
-                Rule,
-                document,
-                context,
-                navigation,
-                "This page has a navigation block and no skip link. Keyboard and screen reader users must tab through every menu item on every page."));
-            return findings;
+            return ids;
         }
     }
 
-    /// <summary>
-    /// WCAG 2.5.8: a target must be at least 24 by 24 CSS pixels. The size comes from layout, so a static audit can
-    /// only point at the first target and ask a person to look.
-    /// </summary>
-    internal sealed class TargetSizeRule : PageRuleBase
-    {
-        /// <summary>Creates the rule.</summary>
-        internal TargetSizeRule()
-            : base(
-                "target-size",
-                new[] { "2.5.8" },
-                A11yLevel.AA,
-                A11yImpact.Serious,
-                "Make every link and button at least 24 by 24 CSS pixels, with space around it.",
-                "https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum")
-        {
-        }
-
-        /// <summary>Reports one needs-review finding on the first link or button of a page that has one.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <returns>One needs-review finding, or none when the page has no target.</returns>
-        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
-        {
-            List<A11yFinding> findings = new List<A11yFinding>();
-            for (int i = 0; i < document.AllElements.Count; i++)
-            {
-                HtmlElement element = document.AllElements[i];
-                if (!string.Equals(element.TagName, "a", StringComparison.Ordinal)
-                    && !string.Equals(element.TagName, "button", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-                if (RuleSupport.IsHidden(element))
-                {
-                    continue;
-                }
-
-                findings.Add(RuleSupport.Review(
-                    Rule,
-                    context,
-                    element,
-                    "Check that every link and button is at least 24 by 24 CSS pixels. HTML alone cannot measure the size."));
-                return findings;
-            }
-
-            return findings;
-        }
-    }
-
-    /// <summary>WCAG 3.3.7: a field that asks for the same detail again must be filled in for the person.</summary>
-    internal sealed class RedundantEntryRule : PageRuleBase
-    {
-        /// <summary>The words that mark a field as personal detail a person gives twice, in a name or an id.</summary>
-        private static readonly string[] PersonalWords = { "name", "email", "phone", "tel", "address" };
-
-        /// <summary>Creates the rule.</summary>
-        internal RedundantEntryRule()
-            : base(
-                "redundant-entry",
-                new[] { "3.3.7" },
-                A11yLevel.A,
-                A11yImpact.Moderate,
-                "Add an autocomplete token to fields that ask for a name, email, phone or address, so the browser fills them in.",
-                "https://www.w3.org/WAI/WCAG22/Understanding/redundant-entry")
-        {
-        }
-
-        /// <summary>Reports one needs-review finding on each personal-detail field without an autocomplete token.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <returns>One needs-review finding per such field.</returns>
-        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
-        {
-            List<A11yFinding> findings = new List<A11yFinding>();
-            foreach (HtmlElement input in Elements(document, "input"))
-            {
-                string? autocomplete = input.GetAttribute("autocomplete");
-                if (autocomplete != null && autocomplete.Trim().Length > 0)
-                {
-                    continue;
-                }
-
-                string? name = input.GetAttribute("name");
-                string? id = input.GetAttribute("id");
-                if (!HasPersonalWord(name) && !HasPersonalWord(id))
-                {
-                    continue;
-                }
-
-                findings.Add(RuleSupport.Review(
-                    Rule,
-                    context,
-                    input,
-                    "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\"."));
-            }
-
-            return findings;
-        }
-
-        /// <summary>Tells whether a value contains one of the personal-detail words.</summary>
-        /// <param name="value">The name or id, or null.</param>
-        /// <returns>True when it names a personal detail.</returns>
-        private static bool HasPersonalWord(string? value)
-        {
-            if (value == null)
-            {
-                return false;
-            }
-
-            string lowered = value.ToLowerInvariant();
-            for (int i = 0; i < PersonalWords.Length; i++)
-            {
-                if (lowered.Contains(PersonalWords[i], StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-    }
-
-    /// <summary>WCAG 3.3.8: a password field must let a password manager fill it in.</summary>
-    internal sealed class AccessibleAuthenticationRule : PageRuleBase
-    {
-        /// <summary>Creates the rule.</summary>
-        internal AccessibleAuthenticationRule()
-            : base(
-                "accessible-authentication",
-                new[] { "3.3.8" },
-                A11yLevel.AA,
-                A11yImpact.Serious,
-                "Let the browser fill in the password: use autocomplete=\"current-password\" or \"new-password\".",
-                "https://www.w3.org/WAI/WCAG22/Understanding/accessible-authentication-minimum")
-        {
-        }
-
-        /// <summary>Reports one needs-review finding on each password field that blocks autofill.</summary>
-        /// <param name="document">The parsed page.</param>
-        /// <param name="context">The page being audited.</param>
-        /// <returns>One needs-review finding per blocked password field.</returns>
-        public override IReadOnlyList<A11yFinding> Evaluate(HtmlDocument document, PageContext context)
-        {
-            List<A11yFinding> findings = new List<A11yFinding>();
-            foreach (HtmlElement input in Elements(document, "input"))
-            {
-                string? type = input.GetAttribute("type");
-                if (type == null || !string.Equals(type.Trim(), "password", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                string? autocomplete = input.GetAttribute("autocomplete");
-                string value = autocomplete == null ? string.Empty : autocomplete.Trim();
-                bool blocksAutofill = value.Length == 0
-                    || string.Equals(value, "off", StringComparison.OrdinalIgnoreCase);
-                if (!blocksAutofill)
-                {
-                    continue;
-                }
-
-                findings.Add(RuleSupport.Review(
-                    Rule,
-                    context,
-                    input,
-                    "This password field has no autocomplete token, so a password manager may not fill it. Use autocomplete=\"current-password\" or \"new-password\"."));
-            }
-
-            return findings;
-        }
-    }
-
-    /// <summary>WCAG 3.2.6: a help link that is on one page must be in the same place on the others.</summary>
+    /// <summary>WCAG 3.2.6: a help mechanism that one page offers must be on the other pages too.</summary>
     internal sealed class ConsistentHelpSiteRule : ISiteRule
     {
-        /// <summary>The words that mark a link as a help link.</summary>
-        private static readonly string[] HelpWords = { "help", "contact", "support", "faq" };
+        /// <summary>The words and href prefixes that mark a help mechanism.</summary>
+        private static readonly string[] HelpWords = { "help", "contact", "support", "faq", "mailto:", "tel:" };
 
         /// <summary>Creates the rule.</summary>
         internal ConsistentHelpSiteRule()
@@ -526,9 +655,9 @@ namespace AnointedAutomation.A11yAudit.Rules
         /// <summary>The rule's metadata.</summary>
         public A11yRule Rule { get; }
 
-        /// <summary>Reports the pages that lack a help link when other pages of the site have one.</summary>
+        /// <summary>Reports the pages that lack a help mechanism when another page has one.</summary>
         /// <param name="pages">Every audited page with its parsed document.</param>
-        /// <returns>One finding per page without a help link.</returns>
+        /// <returns>One finding per page without help, or one needs-review finding for a site with no help at all.</returns>
         public IReadOnlyList<A11yFinding> Evaluate(IReadOnlyList<(PageContext Context, HtmlDocument Document)> pages)
         {
             if (pages == null)
@@ -536,51 +665,63 @@ namespace AnointedAutomation.A11yAudit.Rules
                 throw new ArgumentNullException(nameof(pages));
             }
 
-            bool anyHelp = false;
-            List<HtmlElement> firstLinks = new List<HtmlElement>();
-            for (int i = 0; i < pages.Count; i++)
-            {
-                HtmlElement? help = FindHelpLink(pages[i].Document);
-                if (help == null)
-                {
-                    firstLinks.Add(FirstLinkOrRoot(pages[i].Document));
-                    continue;
-                }
-
-                anyHelp = true;
-            }
-
             List<A11yFinding> findings = new List<A11yFinding>();
-            if (!anyHelp)
+            if (pages.Count == 0)
             {
                 return findings;
             }
 
-            int index = 0;
+            int withHelp = 0;
             for (int i = 0; i < pages.Count; i++)
             {
-                if (FindHelpLink(pages[i].Document) != null)
+                if (FindHelpMechanism(pages[i].Document) != null)
+                {
+                    withHelp++;
+                }
+            }
+
+            if (withHelp == 0)
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    pages[0].Context,
+                    FirstLinkOrRoot(pages[0].Document),
+                    "No page of this site offers a help or contact link. WCAG 3.2.6 applies when a site does, so check whether one is needed."));
+                return findings;
+            }
+
+            if (pages.Count == 1)
+            {
+                findings.Add(RuleSupport.Review(
+                    Rule,
+                    pages[0].Context,
+                    FirstLinkOrRoot(pages[0].Document),
+                    "The site has one page, so the same help on every page cannot be checked. Add the help link to the shared template."));
+                return findings;
+            }
+
+            for (int i = 0; i < pages.Count; i++)
+            {
+                if (FindHelpMechanism(pages[i].Document) != null)
                 {
                     continue;
                 }
 
-                HtmlElement target = firstLinks[index];
-                index++;
                 findings.Add(RuleSupport.Failed(
                     Rule,
                     pages[i].Document,
                     pages[i].Context,
-                    target,
+                    FirstLinkOrRoot(pages[i].Document),
                     "Other pages of this site offer a help or contact link and this page does not. Add the same help link in the same place."));
             }
 
             return findings;
         }
 
-        /// <summary>Finds the first link whose text names help, contact, support or an FAQ.</summary>
+        /// <summary>Finds the first link whose name or href names a help mechanism.</summary>
         /// <param name="document">The page to read.</param>
         /// <returns>The help link, or null when the page has none.</returns>
-        private static HtmlElement? FindHelpLink(HtmlDocument document)
+        private static HtmlElement? FindHelpMechanism(HtmlDocument document)
         {
             for (int i = 0; i < document.AllElements.Count; i++)
             {
@@ -595,6 +736,12 @@ namespace AnointedAutomation.A11yAudit.Rules
                 if (aria != null)
                 {
                     label += " " + aria.ToLowerInvariant();
+                }
+
+                string? href = element.GetAttribute("href");
+                if (href != null)
+                {
+                    label += " " + href.Trim().ToLowerInvariant();
                 }
 
                 for (int w = 0; w < HelpWords.Length; w++)

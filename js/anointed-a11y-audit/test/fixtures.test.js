@@ -126,9 +126,9 @@ async function readCoverage() {
 
 /** Writes the Markdown coverage table both READMEs carry. */
 function renderCoverage(rows) {
-  const lines = ["| Criterion | Level | Status | Rules |", "| --- | --- | --- | --- |"];
+  const lines = ["| Criterion | Level | Status | Rules | Reason |", "| --- | --- | --- | --- | --- |"];
   for (const row of rows) {
-    lines.push(`| ${row.criterion} | ${row.level} | ${row.status} | ${row.rules.join(", ")} |`);
+    lines.push(`| ${row.criterion} | ${row.level} | ${row.status} | ${row.rules.join(", ")} | ${row.reason} |`);
   }
   return lines.join("\n");
 }
@@ -303,15 +303,15 @@ test("Coverage_ReadmeTableMatchesJson", async () => {
 test("Coverage_ListsEveryWcag22AandAACriterion", async () => {
   const expected = [
     "1.1.1", "1.2.1", "1.2.2", "1.2.3", "1.2.4", "1.2.5", "1.3.1", "1.3.2", "1.3.3", "1.3.4", "1.3.5",
-    "1.4.3", "1.4.4", "1.4.5", "1.4.10", "1.4.11", "1.4.12", "1.4.13",
+    "1.4.1", "1.4.2", "1.4.3", "1.4.4", "1.4.5", "1.4.10", "1.4.11", "1.4.12", "1.4.13",
     "2.1.1", "2.1.2", "2.1.4", "2.2.1", "2.2.2", "2.3.1", "2.4.1", "2.4.2", "2.4.3", "2.4.4",
-    "2.4.5", "2.4.6", "2.4.7", "2.4.11", "2.4.12", "2.5.1", "2.5.2", "2.5.3", "2.5.4", "2.5.7", "2.5.8",
+    "2.4.5", "2.4.6", "2.4.7", "2.4.11", "2.5.1", "2.5.2", "2.5.3", "2.5.4", "2.5.7", "2.5.8",
     "3.1.1", "3.1.2", "3.2.1", "3.2.2", "3.2.3", "3.2.4", "3.2.6", "3.3.1", "3.3.2", "3.3.3", "3.3.4",
     "3.3.7", "3.3.8", "4.1.2", "4.1.3",
   ];
 
   const rows = await readCoverage();
-  assert.equal(expected.length, 54);
+  assert.equal(expected.length, 55);
   assert.deepEqual(rows.map((row) => row.criterion), expected);
 });
 

@@ -159,20 +159,20 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains("fail-under 0: fail", error.ToString());
         }
 
-        /// <summary>Proves a fail-under threshold of 2 lets the same run pass, so a team can start where it is.</summary>
+        /// <summary>Proves a fail-under threshold of 3 lets the same run pass, so a team can start where it is.</summary>
         [Fact]
         public void BrokenSite_WithAThreshold_Passes()
         {
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--fail-under", "2" },
+                new[] { "https://example.com/", "--fail-under", "3" },
                 new StringWriter(),
                 error,
                 Handler(BrokenPage));
 
             Assert.Equal(0, exitCode);
-            Assert.Contains("fail-under 2: pass", error.ToString());
+            Assert.Contains("fail-under 3: pass", error.ToString());
         }
 
         /// <summary>Proves a written baseline makes the next run pass, which is how a team accepts today's problems.</summary>

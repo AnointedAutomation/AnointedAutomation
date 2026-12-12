@@ -1,360 +1,503 @@
 [
   {
     "criterion": "1.1.1",
+    "title": "Non-text Content",
     "level": "A",
     "status": "checked",
     "rules": [
       "img-alt",
       "input-image-alt",
       "svg-name"
-    ]
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "1.2.1",
+    "title": "Audio-only and Video-only (Prerecorded)",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the media and a person to hear it."
   },
   {
     "criterion": "1.2.2",
+    "title": "Captions (Prerecorded)",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the media and a person to check the captions."
   },
   {
     "criterion": "1.2.3",
+    "title": "Audio Description or Media Alternative (Prerecorded)",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the media and a person."
   },
   {
     "criterion": "1.2.4",
+    "title": "Captions (Live)",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a live stream."
   },
   {
     "criterion": "1.2.5",
+    "title": "Audio Description (Prerecorded)",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the media and a person."
   },
   {
     "criterion": "1.3.1",
+    "title": "Info and Relationships",
     "level": "A",
-    "status": "checked",
+    "status": "partly",
     "rules": [
       "heading-order",
+      "page-has-heading-one",
       "empty-heading",
-      "landmark-main",
-      "duplicate-id",
-      "table-header-scope",
+      "landmark-one-main",
+      "landmark-unique",
+      "region",
+      "list",
+      "listitem",
+      "td-headers-attr",
+      "th-has-data-cells",
+      "table-caption",
+      "scope-attr-valid",
       "form-control-label"
-    ]
+    ],
+    "reason": "The structure of headings, landmarks, lists, tables and labels is read from the HTML; region and table-caption ask a person."
   },
   {
     "criterion": "1.3.2",
+    "title": "Meaningful Sequence",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "The reading order needs a person."
   },
   {
     "criterion": "1.3.3",
+    "title": "Sensory Characteristics",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "The wording of the instructions needs a person."
   },
   {
     "criterion": "1.3.4",
+    "title": "Orientation",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the stylesheet and a browser."
   },
   {
     "criterion": "1.3.5",
+    "title": "Identify Input Purpose",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "The purpose of a field needs a person."
+  },
+  {
+    "criterion": "1.4.1",
+    "title": "Use of Color",
+    "level": "A",
+    "status": "partly",
+    "rules": [
+      "link-in-text-block"
+    ],
+    "reason": "A link inside text with no underline is flagged; the rendered colors need a browser."
+  },
+  {
+    "criterion": "1.4.2",
+    "title": "Audio Control",
+    "level": "A",
+    "status": "manual",
+    "rules": [],
+    "reason": "Needs the audio and a person."
   },
   {
     "criterion": "1.4.3",
+    "title": "Contrast (Minimum)",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the rendered colors, so a browser or axe-core."
   },
   {
     "criterion": "1.4.4",
+    "title": "Resize Text",
     "level": "AA",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "meta-viewport"
+    ],
+    "reason": "A viewport that blocks zoom is a failure; real text resize needs a browser."
   },
   {
     "criterion": "1.4.5",
+    "title": "Images of Text",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a person to look at the page."
   },
   {
     "criterion": "1.4.10",
+    "title": "Reflow",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a browser at a narrow width."
   },
   {
     "criterion": "1.4.11",
+    "title": "Non-text Contrast",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the rendered colors."
   },
   {
     "criterion": "1.4.12",
+    "title": "Text Spacing",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a browser and the injected stylesheet."
   },
   {
     "criterion": "1.4.13",
+    "title": "Content on Hover or Focus",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a pointer or a key press."
   },
   {
     "criterion": "2.1.1",
+    "title": "Keyboard",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a key press and a person."
   },
   {
     "criterion": "2.1.2",
+    "title": "No Keyboard Trap",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the running page."
   },
   {
     "criterion": "2.1.4",
+    "title": "Character Key Shortcuts",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a key press."
   },
   {
     "criterion": "2.2.1",
-    "level": "A",
-    "status": "manual",
-    "rules": []
-  },
-  {
-    "criterion": "2.2.2",
-    "level": "A",
-    "status": "manual",
-    "rules": []
-  },
-  {
-    "criterion": "2.3.1",
-    "level": "A",
-    "status": "manual",
-    "rules": []
-  },
-  {
-    "criterion": "2.4.1",
+    "title": "Timing Adjustable",
     "level": "A",
     "status": "checked",
     "rules": [
-      "bypass-blocks"
-    ]
+      "meta-refresh"
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
+  },
+  {
+    "criterion": "2.2.2",
+    "title": "Pause, Stop, Hide",
+    "level": "A",
+    "status": "checked",
+    "rules": [
+      "blink",
+      "marquee"
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
+  },
+  {
+    "criterion": "2.3.1",
+    "title": "Three Flashes or Below Threshold",
+    "level": "A",
+    "status": "manual",
+    "rules": [],
+    "reason": "Needs a person to watch the page."
+  },
+  {
+    "criterion": "2.4.1",
+    "title": "Bypass Blocks",
+    "level": "A",
+    "status": "checked",
+    "rules": [
+      "bypass",
+      "skip-link-target"
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "2.4.2",
+    "title": "Page Titled",
     "level": "A",
     "status": "checked",
     "rules": [
       "page-title"
-    ]
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "2.4.3",
+    "title": "Focus Order",
     "level": "A",
-    "status": "manual",
-    "rules": []
+    "status": "checked",
+    "rules": [
+      "tabindex"
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "2.4.4",
+    "title": "Link Purpose (In Context)",
     "level": "A",
     "status": "checked",
     "rules": [
       "link-name"
-    ]
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "2.4.5",
+    "title": "Multiple Ways",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the whole site and a person."
   },
   {
     "criterion": "2.4.6",
+    "title": "Headings and Labels",
     "level": "AA",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "page-has-heading-one",
+      "empty-heading"
+    ],
+    "reason": "A page with no h1 and an empty heading are failures; whether the words describe the content needs a person."
   },
   {
     "criterion": "2.4.7",
+    "title": "Focus Visible",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a browser."
   },
   {
     "criterion": "2.4.11",
+    "title": "Focus Not Obscured (Minimum)",
     "level": "AA",
-    "status": "manual",
-    "rules": []
-  },
-  {
-    "criterion": "2.4.12",
-    "level": "AA",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "focus-not-obscured"
+    ],
+    "reason": "A fixed or sticky bar is flagged; whether it covers the focus needs a browser."
   },
   {
     "criterion": "2.5.1",
+    "title": "Pointer Gestures",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a pointer and a person."
   },
   {
     "criterion": "2.5.2",
+    "title": "Pointer Cancellation",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a pointer."
   },
   {
     "criterion": "2.5.3",
+    "title": "Label in Name",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Compares the visible label with the name, which needs a person."
   },
   {
     "criterion": "2.5.4",
+    "title": "Motion Actuation",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a device that moves."
   },
   {
     "criterion": "2.5.7",
+    "title": "Dragging Movements",
     "level": "AA",
-    "status": "manual",
-    "rules": []
+    "status": "partly",
+    "rules": [
+      "dragging-movements"
+    ],
+    "reason": "A draggable element is flagged; whether an alternative control exists needs a person."
   },
   {
     "criterion": "2.5.8",
+    "title": "Target Size (Minimum)",
     "level": "AA",
     "status": "partly",
     "rules": [
       "target-size"
-    ]
+    ],
+    "reason": "An inline size below 24 by 24 pixels is a failure; the rendered size needs a browser."
   },
   {
     "criterion": "3.1.1",
+    "title": "Language of Page",
     "level": "A",
     "status": "checked",
     "rules": [
       "html-lang"
-    ]
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "3.1.2",
+    "title": "Language of Parts",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a person who knows the language."
   },
   {
     "criterion": "3.2.1",
+    "title": "On Focus",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a browser."
   },
   {
     "criterion": "3.2.2",
+    "title": "On Input",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a browser."
   },
   {
     "criterion": "3.2.3",
+    "title": "Consistent Navigation",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a person to compare the pages."
   },
   {
     "criterion": "3.2.4",
+    "title": "Consistent Identification",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a person to compare the pages."
   },
   {
     "criterion": "3.2.6",
+    "title": "Consistent Help",
     "level": "A",
     "status": "checked",
     "rules": [
       "consistent-help"
-    ]
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "3.3.1",
+    "title": "Error Identification",
     "level": "A",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a failed submit."
   },
   {
     "criterion": "3.3.2",
+    "title": "Labels or Instructions",
     "level": "A",
     "status": "partly",
     "rules": [
       "form-control-label"
-    ]
+    ],
+    "reason": "A field with no label is a failure; whether the label explains the input needs a person."
   },
   {
     "criterion": "3.3.3",
+    "title": "Error Suggestion",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a failed submit."
   },
   {
     "criterion": "3.3.4",
+    "title": "Error Prevention (Legal, Financial, Data)",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs a real submission."
   },
   {
     "criterion": "3.3.7",
+    "title": "Redundant Entry",
     "level": "A",
     "status": "partly",
     "rules": [
       "redundant-entry"
-    ]
+    ],
+    "reason": "Two fields that ask for the same detail are flagged; the whole flow needs a person."
   },
   {
     "criterion": "3.3.8",
+    "title": "Accessible Authentication (Minimum)",
     "level": "AA",
     "status": "partly",
     "rules": [
       "accessible-authentication"
-    ]
+    ],
+    "reason": "autocomplete=\"off\" and a blocked paste are failures; other sign-in methods need a person."
   },
   {
     "criterion": "4.1.2",
+    "title": "Name, Role, Value",
     "level": "A",
     "status": "checked",
     "rules": [
       "frame-title",
       "button-name",
       "link-name",
-      "form-control-label"
-    ]
+      "form-control-label",
+      "duplicate-id"
+    ],
+    "reason": "A native rule decides the whole criterion from the HTML."
   },
   {
     "criterion": "4.1.3",
+    "title": "Status Messages",
     "level": "AA",
     "status": "manual",
-    "rules": []
+    "rules": [],
+    "reason": "Needs the running page and a screen reader."
   }
 ]
