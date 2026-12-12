@@ -278,7 +278,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(ControlStatus.NeedsHumanEvidence, control.status);
             Assert.NotEmpty(control.HumanEvidenceChecklist);
             Assert.Empty(control.Findings);
-            EvidenceItem document = Assert.Single(control.Evidence, item => item.Kind == "document");
+            EvidenceItem document = Assert.Single(control.Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
             Assert.Equal("docs/restore.md", document.FilePath);
         }
 

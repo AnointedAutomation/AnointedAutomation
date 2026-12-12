@@ -34,7 +34,7 @@ namespace AnointedAutomation.Voice.Tests
             // Act
             foreach (Type type in assembly.GetTypes())
             {
-                if (type.Namespace == "AnointedAutomation.Voice.Chat" && IlTypeReferenceScan.IsScannable(type))
+                if (string.Equals(type.Namespace, "AnointedAutomation.Voice.Chat", StringComparison.Ordinal) && IlTypeReferenceScan.IsScannable(type))
                 {
                     found.AddRange(IlTypeReferenceScan.Find(type, ForbiddenNames));
                 }

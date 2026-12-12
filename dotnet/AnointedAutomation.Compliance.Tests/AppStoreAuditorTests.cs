@@ -79,7 +79,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.NotEmpty(label.HumanEvidenceChecklist);
             Assert.Equal(ControlStatus.NeedsHumanEvidence, sdk.status);
             Assert.NotEmpty(sdk.HumanEvidenceChecklist);
-            Assert.Contains(sdk.Evidence, item => item.Kind == "sdk");
+            Assert.Contains(sdk.Evidence, item => string.Equals(item.Kind, "sdk", StringComparison.Ordinal));
             Assert.Equal(ControlStatus.NeedsHumanEvidence, metadata.status);
             Assert.Contains(metadata.HumanEvidenceChecklist, item => item.Contains("age rating", StringComparison.OrdinalIgnoreCase));
             Assert.Contains(metadata.HumanEvidenceChecklist, item => item.Contains("screenshots", StringComparison.OrdinalIgnoreCase));
@@ -227,7 +227,7 @@ namespace AnointedAutomation.Compliance.Tests
             AppStoreReadiness readiness = AuditFixture("apple-gaps");
 
             Assert.True(readiness.ApplePrivacyLabel.tracking);
-            Assert.Contains(readiness.ApplePrivacyLabel.DataCollected, item => item.Detail == "Advertising Data");
+            Assert.Contains(readiness.ApplePrivacyLabel.DataCollected, item => string.Equals(item.Detail, "Advertising Data", StringComparison.Ordinal));
             Assert.Contains("Google AdMob", readiness.ApplePrivacyLabel.ThirdPartySdks);
             Assert.NotEmpty(readiness.GoogleDataSafety.DataShared);
         }
@@ -243,7 +243,7 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.False(readiness.ApplePrivacyLabel.tracking);
             Assert.NotEmpty(readiness.ApplePrivacyLabel.DataCollected);
-            Assert.Contains(readiness.ApplePrivacyLabel.DataCollected, item => item.Detail == "Email Address");
+            Assert.Contains(readiness.ApplePrivacyLabel.DataCollected, item => string.Equals(item.Detail, "Email Address", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -290,7 +290,7 @@ namespace AnointedAutomation.Compliance.Tests
 
             ControlResult att = FindControl(readiness.Apple, "APPLE-ATT");
             Assert.Equal(ControlStatus.Pass, att.status);
-            Assert.Contains(att.Evidence, item => item.Kind == "info-plist");
+            Assert.Contains(att.Evidence, item => string.Equals(item.Kind, "info-plist", StringComparison.Ordinal));
         }
 
         /// <summary>

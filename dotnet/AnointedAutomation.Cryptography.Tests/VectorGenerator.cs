@@ -21,7 +21,7 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             get
             {
-                return Environment.GetEnvironmentVariable("GENERATE_VECTORS") == "1";
+                return string.Equals(Environment.GetEnvironmentVariable("GENERATE_VECTORS"), "1", StringComparison.Ordinal);
             }
         }
 
