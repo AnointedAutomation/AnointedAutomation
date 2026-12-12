@@ -22,7 +22,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "The account holds at least two sitelink assets",
                 AdGrantSeverity.Error,
                 PolicySources.AccountManagement,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "The account holds at least 2 sitelink assets.",
+                "Sitelinks take a person to the page they want and make the ad larger, which raises the click-through rate.")
         {
             if (minimumSitelinks < 0)
             {

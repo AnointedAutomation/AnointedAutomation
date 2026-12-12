@@ -24,7 +24,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "The account click-through rate is at least 5 percent each month",
                 AdGrantSeverity.Warning,
                 PolicySources.AccountManagement,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "The account keeps a click-through rate of at least 5 percent each month.",
+                "A second month below the line can deactivate the account, so the rate is the first number the program checks.")
         {
             if (minimumCtrPercent < 0m || minimumCtrPercent > 100m)
             {

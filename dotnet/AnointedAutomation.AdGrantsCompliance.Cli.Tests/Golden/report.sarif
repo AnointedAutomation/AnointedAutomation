@@ -1,0 +1,98 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "adgrants-lint",
+          "informationUri": "https://github.com/AnointedAutomation/AnointedAutomation",
+          "rules": [
+            {
+              "id": "account-ctr",
+              "name": "The account click-through rate is at least 5 percent each month",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "quality-score",
+              "name": "Keywords with a Quality Score of 1 or 2 are not permitted",
+              "helpUri": "https://support.google.com/nonprofits/answer/9314402"
+            },
+            {
+              "id": "single-word-keyword",
+              "name": "Single-word keywords are not permitted except the documented exceptions",
+              "helpUri": "https://support.google.com/nonprofits/answer/7587473"
+            },
+            {
+              "id": "geo-targeting",
+              "name": "Campaigns use proper location settings and specific geo-targeting",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "structure.ad-groups-per-campaign",
+              "name": "At least 2 ad groups per campaign",
+              "helpUri": "https://support.google.com/nonprofits/answer/9314402"
+            },
+            {
+              "id": "structure.ads-per-ad-group",
+              "name": "At least 2 ads per ad group",
+              "helpUri": "https://support.google.com/nonprofits/answer/9314402"
+            },
+            {
+              "id": "sitelinks",
+              "name": "The account holds at least two sitelink assets",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "conversion-tracking",
+              "name": "Conversion tracking is set up and records at least one conversion each month",
+              "helpUri": "https://support.google.com/nonprofits/answer/9314402"
+            }
+          ]
+        }
+      },
+      "results": [
+        {
+          "ruleId": "structure.ad-groups-per-campaign",
+          "level": "error",
+          "message": {
+            "text": "Campaign 'Community Outreach' has 1 enabled ad group(s); the policy requires at least 2. Add a second ad group with its own tightly themed keywords and ads, or merge this campaign into another."
+          },
+          "partialFingerprints": {
+            "primary": "structure.ad-groups-per-campaign|Community Outreach"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "Community Outreach",
+                  "kind": "campaign"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "ruleId": "structure.ads-per-ad-group",
+          "level": "warning",
+          "message": {
+            "text": "Ad group 'Community Outreach / Mentoring' has 1 enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified 2026-12-09 does not list it, so treat this as a risk, not a confirmed violation. Add a second ad, or a responsive search ad."
+          },
+          "partialFingerprints": {
+            "primary": "structure.ads-per-ad-group|Community Outreach / Mentoring"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "Community Outreach / Mentoring",
+                  "kind": "adGroup"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

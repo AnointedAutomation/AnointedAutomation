@@ -20,7 +20,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "Conversion tracking is set up and records at least one conversion each month",
                 AdGrantSeverity.Error,
                 PolicySources.ComplianceGuide,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "Conversion tracking is on, counts the Other category, and records at least 1 conversion each month.",
+                "The program asks for measurable results, and a month with no conversion is the first sign the account is not working.")
         {
         }
 

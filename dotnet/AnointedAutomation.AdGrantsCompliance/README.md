@@ -98,6 +98,18 @@ because each one refers to the one before it.
 `ruleId`, `severity`, `confidence`, `message`, `subject`, `sourceUrl`, `verifiedOn`) and `policySources`. Both use LF line
 endings and end with one newline.
 
+`AnointedAutomation.AdGrantsCompliance.Reporting` adds three renderers that take the report and the rules that ran:
+
+- `TextRenderer.Render(report, rules)` writes one plain line per finding, then the counts.
+- `MarkdownRenderer.Render(report, rules)` writes a plain-language checklist, one section per rule in rule id order, with
+  what the policy says (`AdGrantsRule.PolicySummary`), why it matters (`AdGrantsRule.WhyItMatters`), the findings, the
+  source URL with the verified date, and a note when the rule is unconfirmed.
+- `SarifRenderer.Render(report, rules)` writes a SARIF 2.1.0 log for code scanning.
+
+`Baseline.Write(report)` writes the fingerprints of the error and warning findings, sorted ordinally.
+`Baseline.Parse(json).Apply(report, out int suppressed)` removes the findings a baseline lists before you render, so a
+monthly check reports only what is new.
+
 ## Scope
 
 Compliance only. Budget, bid and keyword optimization, the Google Ads API, OAuth, uploads and changes to an account are
@@ -105,12 +117,16 @@ out of scope, and this kit is not legal advice or a guarantee of program status.
 
 ## The command line gate
 
-`AnointedAutomation.AdGrantsCompliance.Cli` ships the `anointed-adgrants` dotnet tool:
+`AnointedAutomation.AdGrantsCompliance.Cli` ships the `adgrants-lint` dotnet tool:
 
 ```
-anointed-adgrants --dir exports [--json] [--fail-on error|warning|none]
+adgrants-lint <folder> [--format text|markdown|json|sarif] [--fail-on error|warning]
+                      [--baseline file] [--write-baseline file] [--options file.json]
+                      [--map Type=file]... [--help]
 ```
 
-It reads the seven CSV files from the folder, writes the report to standard output, and exits 0 when the gate passes, 1
-when it fails and 2 for invalid arguments. Files are named `campaigns.csv`, `ad-groups.csv`, `ads.csv`, `keywords.csv`,
-`locations.csv`, `sitelinks.csv` and `performance.csv`.
+It reads the exports of the folder, writes the report to standard output, and exits 0 when the gate passes, 1 on findings
+at or above `--fail-on`, and 2 for invalid arguments or an unreadable file. The folder holds `campaigns.csv` (Campaign),
+`ad-groups.csv` (AdGroup), `ads.csv` (Ad), `keywords.csv` (Keyword), `sitelinks.csv` (SitelinkAsset), `conversions.csv`
+(Conversion), `monthly.csv` (MonthlyAccountStats) and `locations.csv` (Location), matched without regard to case. `--map`
+reads a report from another file name, and an absent report is not loaded.

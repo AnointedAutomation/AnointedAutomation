@@ -29,6 +29,8 @@
 
   <ItemGroup>
     <None Include="Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\AnointedAutomation.AdGrantsCompliance.Cli.Tests\Fixtures\cli-account\**" Link="Fixtures\cli-account\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\AnointedAutomation.AdGrantsCompliance.Cli.Tests\Golden\**" Link="Golden\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
