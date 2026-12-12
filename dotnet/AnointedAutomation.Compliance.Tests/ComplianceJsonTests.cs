@@ -103,7 +103,7 @@ namespace AnointedAutomation.Compliance.Tests
             JObject root = JObject.Parse(json);
 
             Assert.Equal(
-                new[] { "id", "framework", "startedAt", "finishedAt", "rootPath", "toolVersion", "controls", "disclaimer" },
+                new[] { "id", "framework", "startedAt", "finishedAt", "rootPath", "toolVersion", "controls", "scanScope", "disclaimer" },
                 root.Properties().Select(property => property.Name).ToArray());
 
             JToken? framework = root["framework"];

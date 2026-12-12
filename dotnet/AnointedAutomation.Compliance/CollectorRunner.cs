@@ -70,6 +70,9 @@ namespace AnointedAutomation.Compliance
                 run.Controls.Add(CollectOne(collector, context));
             }
 
+            // Read after the collectors, so a path a collector's own walk skipped is listed too.
+            run.Scope = context.SnapshotScope();
+
             run.finishedAt = DateTimeOffset.UtcNow;
             run.Validate();
             return run;

@@ -59,6 +59,13 @@ namespace AnointedAutomation.Compliance
         public List<ControlResult> Controls { get; set; } = new List<ControlResult>();
 
         /// <summary>
+        /// What the run skipped: exclude globs, excluded paths, oversized files and the file limit. Every auditor sets
+        /// it; null only on a run built by hand or read from a report written before the scope existed.
+        /// </summary>
+        [JsonProperty("scanScope")]
+        public ScanScope? Scope { get; set; }
+
+        /// <summary>
         /// The readiness disclaimer. Always <see cref="DisclaimerText"/>: there is no setter, so JSON cannot blank it.
         /// </summary>
         [JsonProperty("disclaimer")]
@@ -88,8 +95,8 @@ namespace AnointedAutomation.Compliance
 
         /// <summary>
         /// Throws when the run has a null <see cref="Id"/>, <see cref="RootPath"/> or <see cref="ToolVersion"/>, an
-        /// undefined or unknown framework, finishes before it starts, has no control list, holds a null control, or holds
-        /// a control that does not validate.
+        /// undefined or unknown framework, finishes before it starts, has no control list, holds a null control, holds a
+        /// control that does not validate, or carries a scan scope that does not validate.
         /// </summary>
         /// <exception cref="InvalidOperationException">The run or one of its controls is not consistent.</exception>
         public void Validate()
@@ -122,6 +129,13 @@ namespace AnointedAutomation.Compliance
             if (finishedAt < startedAt)
             {
                 throw new InvalidOperationException("The run finishes before it starts.");
+            }
+
+            // A null scope is allowed only for a run built by hand or read from a report written before the scope
+            // existed; every auditor sets one through CollectorRunner.
+            if (Scope != null)
+            {
+                Scope.Validate();
             }
 
             if (Controls == null)

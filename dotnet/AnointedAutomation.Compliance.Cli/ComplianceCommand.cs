@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.Compliance;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Compliance.Cli
 {
@@ -73,6 +74,17 @@ namespace AnointedAutomation.Compliance.Cli
         public FailOn FailOn { get; private set; } = FailOn.New;
 
         /// <summary>
+        /// The globs given with <c>--exclude</c>, in order, applied on top of
+        /// <see cref="ScanOptions.DefaultExcludePatterns"/>.
+        /// </summary>
+        public List<string> ExcludePatterns { get; } = new List<string>();
+
+        /// <summary>
+        /// The file limit given with <c>--max-files</c>, or <see cref="ScanOptions.DefaultMaxScannedFiles"/>.
+        /// </summary>
+        public int MaxFiles { get; private set; } = ScanOptions.DefaultMaxScannedFiles;
+
+        /// <summary>
         /// Parses the arguments after the program name.
         /// </summary>
         /// <param name="args">The command-line arguments.</param>
@@ -113,6 +125,24 @@ namespace AnointedAutomation.Compliance.Cli
                 }
 
                 string value = args[++i];
+                if (string.Equals(argument, "--exclude", StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        // Compiled here only to reject a bad glob as a usage error before any file is read.
+                        _ = new ScanOptions(new[] { value }, ScanOptions.DefaultMaxScannedFiles, ScanOptions.DefaultTextCacheBytes);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        LogMessage.Warning("ComplianceCommand.TryParse: the --exclude glob '" + value + "' was rejected as a usage error.", ex);
+                        error = "The --exclude glob is not valid: " + ex.Message;
+                        return false;
+                    }
+
+                    parsed.ExcludePatterns.Add(value);
+                    continue;
+                }
+
                 if (!seen.Add(argument))
                 {
                     error = "The option '" + argument + "' was given twice.";
@@ -144,6 +174,15 @@ namespace AnointedAutomation.Compliance.Cli
                         break;
                     case "--baseline":
                         parsed.BaselinePath = value;
+                        break;
+                    case "--max-files":
+                        if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int maxFiles) || maxFiles < 1)
+                        {
+                            error = "The value '" + value + "' for --max-files is not a whole number of at least 1.";
+                            return false;
+                        }
+
+                        parsed.MaxFiles = maxFiles;
                         break;
                     case "--fail-on":
                         if (!TryParseFailOn(value, out FailOn failOn))

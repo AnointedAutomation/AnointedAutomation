@@ -14,9 +14,39 @@ namespace AnointedAutomation.Compliance
     public sealed class CollectorContext
     {
         /// <summary>
-        /// The directory names a walk never descends into, matched on a path segment ignoring case.
+        /// The paths a walk skipped because a glob matched, folders ending in a slash.
         /// </summary>
-        private static readonly string[] SkippedDirectoryNames = { ".git", "node_modules", "bin", "obj" };
+        private readonly SortedSet<string> excludedPaths = new SortedSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The files found too large to read as text.
+        /// </summary>
+        private readonly SortedSet<string> oversizedFiles = new SortedSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Guards the two path sets.
+        /// </summary>
+        private readonly object scopeGate = new object();
+
+        /// <summary>
+        /// The admitted files whose text could not be read.
+        /// </summary>
+        private readonly SortedSet<string> unreadableFiles = new SortedSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The bounded cache scanned file text is read through.
+        /// </summary>
+        private readonly ScannedTextCache textCache;
+
+        /// <summary>
+        /// Creates a context over one checkout with the default <see cref="ScanOptions"/>.
+        /// </summary>
+        /// <param name="rootPath">The repository root to inspect.</param>
+        /// <exception cref="ArgumentException"><paramref name="rootPath"/> is null, empty or whitespace.</exception>
+        public CollectorContext(string rootPath)
+            : this(rootPath, ScanOptions.Default)
+        {
+        }
 
         /// <summary>
         /// The directory names of the compliance tool itself: the auditor package, its command-line front end and its
@@ -33,15 +63,62 @@ namespace AnointedAutomation.Compliance
         /// Creates a context over one checkout.
         /// </summary>
         /// <param name="rootPath">The repository root to inspect.</param>
+        /// <param name="options">The excludes and limits of every walk and scan of this checkout.</param>
         /// <exception cref="ArgumentException"><paramref name="rootPath"/> is null, empty or whitespace.</exception>
-        public CollectorContext(string rootPath)
+        /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+        public CollectorContext(string rootPath, ScanOptions options)
         {
             if (string.IsNullOrWhiteSpace(rootPath))
             {
                 throw new ArgumentException("A collector context needs a repository root.", nameof(rootPath));
             }
 
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+
+            Options = options;
             RootPath = Normalize(rootPath);
+            textCache = new ScannedTextCache(ReadForCache, options.TextCacheBytes);
+        }
+
+        /// <summary>
+        /// The excludes and limits of every walk and scan of this checkout.
+        /// </summary>
+        public ScanOptions Options { get; }
+
+        /// <summary>
+        /// The paths skipped so far because an exclude glob matched, sorted; a folder ends in a slash.
+        /// </summary>
+        public IReadOnlyList<string> ExcludedPaths
+        {
+            get
+            {
+                lock (scopeGate)
+                {
+                    return new List<string>(excludedPaths);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Captures what the walks so far skipped, for a run report.
+        /// </summary>
+        /// <returns>A new scope.</returns>
+        public ScanScope SnapshotScope()
+        {
+            lock (scopeGate)
+            {
+                return new ScanScope
+                {
+                    ExcludePatterns = new List<string>(Options.ExcludePatterns),
+                    ExcludedPaths = new List<string>(excludedPaths),
+                    OversizedFiles = new List<string>(oversizedFiles),
+                    UnreadableFiles = new List<string>(unreadableFiles),
+                    maxScannedFiles = Options.MaxScannedFiles
+                };
+            }
         }
 
         /// <summary>
@@ -59,8 +136,9 @@ namespace AnointedAutomation.Compliance
         /// skipped instead of ending the walk, except for an IO error, which stops the walk and returns what was found.
         /// </returns>
         /// <remarks>
-        /// The walk never descends into <c>.git</c>, <c>node_modules</c>, <c>bin</c> or <c>obj</c>, and never reports a
-        /// file of the compliance tool itself.
+        /// The walk skips every path an exclude glob of <see cref="Options"/> matches and records it in
+        /// <see cref="ExcludedPaths"/>, and never reports a file of the
+        /// compliance tool itself.
         /// </remarks>
         public IReadOnlyList<string> FindFiles(params string[] fileNames)
         {
@@ -134,6 +212,118 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Tells whether a scan may read a file as text, recording it as oversized when it is too large.
+        /// </summary>
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <returns>True when the file exists and is no larger than <see cref="MaxTextFileBytes"/>.</returns>
+        internal bool IsScannable(string relativePath)
+        {
+            try
+            {
+                FileInfo info = new FileInfo(Path.Combine(Path.GetFullPath(RootPath), relativePath));
+                if (!info.Exists)
+                {
+                    return false;
+                }
+
+                if (info.Length > MaxTextFileBytes)
+                {
+                    lock (scopeGate)
+                    {
+                        oversizedFiles.Add(relativePath);
+                    }
+
+                    return false;
+                }
+
+                // Opening the file here keeps one that exists but cannot be read out of the scan and in the scope.
+                using (FileStream probe = new FileStream(info.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    probe.ReadByte();
+                }
+
+                return true;
+            }
+            catch (IOException ex)
+            {
+                LogMessage.Warning("CollectorContext.IsScannable: the file '" + relativePath + "' could not be read and is listed as unreadable.", ex);
+                RecordUnreadable(relativePath);
+                return false;
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                LogMessage.Warning("CollectorContext.IsScannable: the file '" + relativePath + "' could not be read and is listed as unreadable.", ex);
+                RecordUnreadable(relativePath);
+                return false;
+            }
+            catch (ArgumentException ex)
+            {
+                LogMessage.Warning("CollectorContext.IsScannable: the path '" + relativePath + "' is not valid.", ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Reads the text of a scanned file through the bounded cache, so at most
+        /// <see cref="ScanOptions.TextCacheBytes"/> of text is held at once.
+        /// </summary>
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <returns>The text, or an empty string when the file could not be read (the reader logs why).</returns>
+        internal string ReadScannedText(string relativePath)
+        {
+            return textCache.Get(relativePath);
+        }
+
+        /// <summary>
+        /// The bounded text cache. For tests.
+        /// </summary>
+        internal ScannedTextCache TextCache => textCache;
+
+        /// <summary>
+        /// Reads one file for the text cache, listing it as unreadable and throwing when the read fails, so a file is
+        /// never scanned as empty text and the collector that needed it fails instead of passing.
+        /// </summary>
+        /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
+        /// <returns>The text.</returns>
+        /// <exception cref="UnreadableFileException">The file could not be read (TryReadTextFile logs why).</exception>
+        private string ReadForCache(string relativePath)
+        {
+            string text;
+            if (TryReadTextFile(relativePath, out text))
+            {
+                return text;
+            }
+
+            RecordUnreadable(relativePath);
+            throw new UnreadableFileException(relativePath);
+        }
+
+        /// <summary>
+        /// Records an admitted file that could not be read.
+        /// </summary>
+        /// <param name="relativePath">The repository relative path.</param>
+        private void RecordUnreadable(string relativePath)
+        {
+            lock (scopeGate)
+            {
+                unreadableFiles.Add(relativePath);
+            }
+        }
+
+        /// <summary>
+        /// Records a path skipped by an exclude glob.
+        /// </summary>
+        /// <param name="relativePath">The repository relative path.</param>
+        /// <param name="isDirectory">Whether it is a folder.</param>
+        private void RecordExcluded(string relativePath, bool isDirectory)
+        {
+            lock (scopeGate)
+            {
+                excludedPaths.Add(isDirectory ? relativePath + "/" : relativePath);
+            }
+        }
+
+        /// <summary>
         /// The largest file the text reader will load, in bytes. Larger files are reported as unreadable rather than
         /// pulled into memory, so an audit of a checkout holding a generated bundle does not exhaust the machine.
         /// </summary>
@@ -199,12 +389,11 @@ namespace AnointedAutomation.Compliance
             {
                 ShouldRecursePredicate = (ref FileSystemEntry entry) =>
                 {
-                    foreach (string skipped in SkippedDirectoryNames)
+                    string relative = RelativeTo(entry.ToFullPath());
+                    if (Options.IsExcluded(relative, true))
                     {
-                        if (entry.FileName.Equals(skipped, StringComparison.OrdinalIgnoreCase))
-                        {
-                            return false;
-                        }
+                        RecordExcluded(relative, true);
+                        return false;
                     }
 
                     return true;
@@ -213,6 +402,13 @@ namespace AnointedAutomation.Compliance
                 {
                     if (entry.IsDirectory)
                     {
+                        return false;
+                    }
+
+                    string relative = RelativeTo(entry.ToFullPath());
+                    if (Options.IsExcluded(relative, false))
+                    {
+                        RecordExcluded(relative, false);
                         return false;
                     }
 
@@ -245,8 +441,11 @@ namespace AnointedAutomation.Compliance
                 foreach (string fullPath in enumerable)
                 {
                     string relativePath = RelativeTo(fullPath);
-                    if (IsOwnProjectFile(relativePath))
+                    string ownDirectory;
+                    if (TryGetOwnProjectDirectory(relativePath, out ownDirectory))
                     {
+                        // Listed like a glob exclusion, so a report never hides that the tool's own folders were skipped.
+                        RecordExcluded(ownDirectory, true);
                         continue;
                     }
 
@@ -452,15 +651,21 @@ namespace AnointedAutomation.Compliance
         /// test fixtures must never become findings of its audit.
         /// </summary>
         /// <param name="relativePath">The repository relative path with forward slashes.</param>
+        /// <param name="ownDirectory">
+        /// The repository relative path of the first tool directory on the path, or an empty string when there is none.
+        /// </param>
         /// <returns>True when any path segment is a directory of the compliance tool.</returns>
-        private static bool IsOwnProjectFile(string relativePath)
+        private static bool TryGetOwnProjectDirectory(string relativePath, out string ownDirectory)
         {
-            foreach (string segment in relativePath.Split('/'))
+            ownDirectory = string.Empty;
+            string[] segments = relativePath.Split('/');
+            for (int i = 0; i < segments.Length - 1; i++)
             {
                 foreach (string own in OwnProjectDirectoryNames)
                 {
-                    if (string.Equals(segment, own, StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(segments[i], own, StringComparison.OrdinalIgnoreCase))
                     {
+                        ownDirectory = string.Join("/", segments, 0, i + 1);
                         return true;
                     }
                 }

@@ -332,10 +332,31 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A checkout with more files than the scan reads fails the run instead of auditing a partial read.
+        /// A checkout with more files than the configured limit fails the run instead of auditing a partial read, and
+        /// the error names both ways out.
         /// </summary>
         [Fact]
         public void Scan_MoreFilesThanTheLimit_Throws()
+        {
+            using TempRoot root = new TempRoot();
+            for (int i = 0; i < 11; i++)
+            {
+                root.Write("src/f" + i + ".txt", "x");
+            }
+
+            CollectorContext context = new CollectorContext(root.Path, new ScanOptions(Array.Empty<string>(), 10, ScanOptions.DefaultTextCacheBytes));
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SharedEvidenceScan.Load(context));
+            Assert.Contains("partial evidence", exception.Message, StringComparison.Ordinal);
+            Assert.Contains("--max-files", exception.Message, StringComparison.Ordinal);
+            Assert.Contains("--exclude", exception.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// A checkout over the old fixed 4000 file limit scans under the default limit, so a large repository can be
+        /// audited.
+        /// </summary>
+        [Fact]
+        public void Scan_MoreThanFourThousandFiles_LoadsUnderTheDefaultLimit()
         {
             using TempRoot root = new TempRoot();
             for (int i = 0; i < 4001; i++)
@@ -343,8 +364,7 @@ namespace AnointedAutomation.Compliance.Tests
                 root.Write("src/f" + i + ".txt", "x");
             }
 
-            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => Scan(root));
-            Assert.Contains("partial evidence", exception.Message, StringComparison.Ordinal);
+            Assert.Equal(4001, Scan(root).Files.Count);
         }
 
         /// <summary>
