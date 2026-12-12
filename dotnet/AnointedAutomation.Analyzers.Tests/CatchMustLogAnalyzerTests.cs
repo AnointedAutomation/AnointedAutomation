@@ -360,6 +360,74 @@ namespace AnointedAutomation.Analyzers.Tests
         }
 
         /// <summary>
+        /// Proves a <c>switch</c> without a <c>default</c> case reports: a value no case names runs no log at all, so
+        /// every named case logging proves nothing about the catch.
+        /// </summary>
+        [Fact]
+        public async Task SwitchWithoutDefault_Reports()
+        {
+            string source = Stub + @"class C
+{
+    void M(int kind)
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            switch (kind)
+            {
+                case 1:
+                    AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                    break;
+                case 2:
+                    AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+                    break;
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
+        /// Proves a switch section is judged like an if branch: a case that logs inside a single <c>if</c> and has no
+        /// <c>else</c> reports, because the other path through the case is silent.
+        /// </summary>
+        [Fact]
+        public async Task SwitchSectionSingleIfBranchLogs_Reports()
+        {
+            string source = Stub + @"class C
+{
+    void M(int kind, bool verbose)
+    {
+        try
+        {
+        }
+        {|AA0005:catch|} (System.Exception ex)
+        {
+            switch (kind)
+            {
+                case 1:
+                    if (verbose)
+                    {
+                        AnointedAutomation.Optimization.Logging.LogMessage.Warning(ex.Message);
+                    }
+
+                    break;
+                default:
+                    AnointedAutomation.Optimization.Logging.LogMessage.Error(""failed"", ex);
+                    break;
+            }
+        }
+    }
+}";
+
+            await AnalyzerTest.VerifyAnalyzerAsync<CatchMustLogAnalyzer>(source);
+        }
+
+        /// <summary>
         /// Proves a bare rethrow is compliant.
         /// </summary>
         [Fact]
@@ -1360,6 +1428,18 @@ class C
                     .WithArguments(CatchMustLogAnalyzer.MaxDelegationDepthKey, "many"));
             test.SolutionTransforms.Add(AnalyzerTest.UseLatestLanguageVersion);
             await test.RunAsync();
+        }
+
+        /// <summary>
+        /// Proves AA0005 ships no code fix: the right log line for a catch is a design choice, so a fix would offer a
+        /// guess instead of the message and id a person must choose.
+        /// </summary>
+        [Fact]
+        public void NoCodeFixProvider_ForAA0005()
+        {
+            Assert.False(
+                CodeFixProviders.HasProvider(DiagnosticIds.Rule5),
+                "Expected no code-fix provider for AA0005");
         }
     }
 }

@@ -244,14 +244,20 @@ namespace AnointedAutomation.Analyzers
                     return BodyQualifies(ifStatement.WhenTrue, settings) && BodyQualifies(ifStatement.WhenFalse, settings);
                 case ISwitchOperation switchStatement:
                 {
-                    bool anySection = false;
+                    if (!HasDefaultCase(switchStatement))
+                    {
+                        // A value no case matches would leave the catch silent, so a switch without a default proves
+                        // nothing about the paths it does not name.
+                        return false;
+                    }
+
                     foreach (ISwitchCaseOperation section in switchStatement.Cases)
                     {
-                        anySection = true;
                         bool sectionQualifies = false;
                         foreach (IOperation operation in section.Body)
                         {
-                            if (HasLogInvocation(operation, settings))
+                            // A case is a branch like an if branch, so one log inside a single if does not count.
+                            if (BodyQualifies(operation, settings))
                             {
                                 sectionQualifies = true;
                                 break;
@@ -264,12 +270,28 @@ namespace AnointedAutomation.Analyzers
                         }
                     }
 
-                    return anySection;
+                    return true;
                 }
 
                 default:
                     return HasLogInvocation(statement, settings);
             }
+        }
+
+        private static bool HasDefaultCase(ISwitchOperation switchStatement)
+        {
+            foreach (ISwitchCaseOperation section in switchStatement.Cases)
+            {
+                foreach (ICaseClauseOperation clause in section.Clauses)
+                {
+                    if (clause is IDefaultCaseClauseOperation)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
         }
 
         private static bool HasLogInvocation(IOperation operation, Settings settings)
