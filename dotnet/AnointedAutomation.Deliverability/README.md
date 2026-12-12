@@ -10,9 +10,9 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 
 ## Status
 
-This release adds the SPF check tracked by #838 and the unsubscribe header check tracked by #841 to the skeleton from
-#836: the typed finding and report, the `DnsResult` contract every check reads DNS through, `SpfChecker` and
-`UnsubscribeHeaderChecker`. The other checks ship in the epic's child issues:
+This release adds the SPF check tracked by #838, the DMARC check tracked by #840 and the unsubscribe header check
+tracked by #841 to the skeleton from #836: the typed finding and report, the `DnsResult` contract every check reads DNS
+through, `SpfChecker`, `DmarcChecker` and `UnsubscribeHeaderChecker`. The other checks ship in the epic's child issues:
 
 | Area | Issue |
 |---|---|
@@ -112,6 +112,54 @@ because a redirect target replaces the root's verdict (RFC 7208 section 6.1); an
 | `spf.record-large` | Info | The record is over 450 bytes (section 3.4) |
 | `spf.lookup-traversal-capped` | Info | The walk stopped after 50 lookups (section 4.6.4) |
 | `spf.ranges-truncated` | Info | More than 500 authorized ranges (section 5.6) |
+
+## DMARC
+
+`DmarcChecker.CheckAsync(domain, organizationalDomain, resolver)` reads the TXT records at `_dmarc.<domain>`, falls
+back to `_dmarc.<organizationalDomain>` when a subdomain publishes none (RFC 7489 section 6.6.3), validates the tags of
+section 6.3 and reports the effective policy the readiness score reads: `p` from the domain's own record, or `sp` (else
+`p`) from the organizational record that covers a subdomain. The organizational domain is a required argument: this
+package bundles no Public Suffix List, so the caller passes the registrable domain, which is the only safe boundary for
+suffixes such as `co.uk`.
+
+```csharp
+using AnointedAutomation.Deliverability.Dmarc;
+
+DmarcResult result = await DmarcChecker.CheckAsync("mail.example.com", "example.com", resolver);
+
+Console.WriteLine(result.EffectivePolicy);   // Quarantine
+Console.WriteLine(result.Source);            // Organizational
+Console.WriteLine(result.Pct);               // null when the record has no pct
+```
+
+`DmarcResult` carries `Domain`, `Record` (null when no record was used), `Source` (`Domain` or `Organizational`),
+`EffectivePolicy`, `Pct`, `Adkim`, `Aspf`, `Rua`, `Ruf` (each URI without its `!size` suffix) and `Findings` (sorted by
+severity descending, then code and evidence, so two runs give the same output). `DmarcPolicy` is `None` (undetermined,
+because DNS timed out or failed), `Missing`, `NoneMonitor` (`p=none`), `Quarantine` or `Reject`; `None` is the enum
+convention's undetermined value, so `p=none` maps to `NoneMonitor`. `DmarcRecordSource` is `None`, `Domain` or
+`Organizational`.
+
+The check reads `v`, `p`, `sp`, `pct`, `adkim`, `aspf`, `rua` and `ruf` and ignores an unknown tag as section 6.3
+allows. `v=DMARC1` must be the first tag and `p` must be second; a record that carries `v=DMARC1` anywhere is still
+read as a DMARC record, so a wrong order is a `dmarc.syntax` error rather than a missing record. `rua` and `ruf` entries
+are comma-separated URIs with an optional `!size` suffix; the scheme must be `mailto` or `https`, and a `mailto`
+destination outside the organizational domain needs its own `v=DMARC1` record at
+`<domain>._report._dmarc.<destination>` (section 7.1). Nothing is sent to a report URI.
+
+| Code | Severity | Rule |
+|---|---|---|
+| `dmarc.missing` | Error | No `v=DMARC1` record at the domain or its organizational domain (section 6.6.3) |
+| `dmarc.multiple-records` | Error | More than one DMARC record at one name (section 6.6.3) |
+| `dmarc.syntax` | Error | `v=DMARC1` is not first, `p` is not second, a part is not `tag=value`, `pct` is not 0 to 100, or a `mailto` names no domain (section 6.3) |
+| `dmarc.policy-invalid` | Error | `p` is missing, or `p` or `sp` is not `none`, `quarantine` or `reject` (section 6.3) |
+| `dmarc.policy-none` | Info | `p=none`; it meets the Gmail and Yahoo minimum and protects nothing (section 6.3) |
+| `dmarc.pct-partial` | Warning | `pct` is below 100, so part of the mail is monitored only (section 6.3) |
+| `dmarc.subdomain-weaker` | Info | `sp` is weaker than `p` (section 6.3) |
+| `dmarc.no-rua` | Warning | The record names no `rua`, so no aggregate reports arrive (section 6.3) |
+| `dmarc.report-uri-scheme` | Error | A `rua` or `ruf` URI is not `mailto` or `https` (section 6.3) |
+| `dmarc.report-uri-unauthorized` | Warning | An external `mailto` destination has no authorization record (section 7.1) |
+| `dmarc.alignment-invalid` | Error | `adkim` or `aspf` is neither `r` nor `s` (section 6.3) |
+| `dmarc.dns-error` | Warning | A TXT lookup timed out or failed, so the policy is undetermined (section 6.6.3) |
 
 ## Unsubscribe headers
 
