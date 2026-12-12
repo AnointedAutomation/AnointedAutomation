@@ -194,6 +194,82 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(20, messages.Count);
         }
 
+        /// <summary>An alias fails, because the subset has no anchor it could point to.</summary>
+        [Fact]
+        public void FromYaml_Alias_Throws()
+        {
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromYaml("schemaVersion: 1\nid: *shared\n"));
+
+            Assert.Equal(2, error.line);
+            Assert.Contains("alias", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>A merge key fails, because the subset has no alias whose entries it could merge.</summary>
+        [Fact]
+        public void FromYaml_MergeKey_Throws()
+        {
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromYaml("schemaVersion: 1\n<<: shared\n"));
+
+            Assert.Equal(2, error.line);
+            Assert.Contains("merge key", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>A complex key fails, because the subset has plain keys only.</summary>
+        [Fact]
+        public void FromYaml_ComplexKey_Throws()
+        {
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromYaml("? name: x\nschemaVersion: 1\n"));
+
+            Assert.Equal(1, error.line);
+            Assert.Contains("complex key", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>An odd indent fails, because the subset indents by 2 spaces.</summary>
+        [Fact]
+        public void FromYaml_OddIndent_Throws()
+        {
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromYaml("schemaVersion: 1\n id: odd\n"));
+
+            Assert.Equal(2, error.line);
+            Assert.Contains("multiple of 2", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>A document end marker fails, because one template is one document.</summary>
+        [Fact]
+        public void FromYaml_EndMarker_Throws()
+        {
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromYaml("schemaVersion: 1\n...\n"));
+
+            Assert.Equal(2, error.line);
+            Assert.Contains("one document", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>A block string modifier fails, because the subset takes '|' or '>' alone.</summary>
+        [Fact]
+        public void FromYaml_BlockStringModifier_Throws()
+        {
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromYaml("name: |-\n  Example\n"));
+
+            Assert.Equal(1, error.line);
+            Assert.Contains("no modifier", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Single-quoted and double-quoted scalars lose their quotes and keep their inner text.</summary>
+        [Fact]
+        public void FromYaml_QuotedScalars_Parsed()
+        {
+            TemplateNode root = YamlSubsetReader.Read("single: 'it''s here'\ndouble: \"say \\\"hi\\\"\"\n");
+
+            Assert.Equal("it's here", root.Entries[0].Value.Scalar);
+            Assert.Equal("say \"hi\"", root.Entries[1].Value.Scalar);
+        }
+
         private static ReportTemplate Load(string fileName, string text)
         {
             if (fileName.EndsWith(".json", StringComparison.Ordinal))
