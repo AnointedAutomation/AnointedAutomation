@@ -124,6 +124,20 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Equal(text, match.Value);
         }
 
+        /// <summary>Proves a hash unit that follows a space is part of the span, with and without a city and ZIP.</summary>
+        [Fact]
+        public void Detect_HashUnitAfterStreet_ExactSpan()
+        {
+            AddressDetector detector = new AddressDetector();
+
+            RedactionMatch shortMatch = Assert.Single(detector.Detect("123 Main St #4"));
+            Assert.Equal("123 Main St #4", shortMatch.Value);
+
+            string full = "123 Main St #4, Springfield, IL 62704";
+            RedactionMatch fullMatch = Assert.Single(detector.Detect(full));
+            Assert.Equal(full, fullMatch.Value);
+        }
+
         /// <summary>Proves a direction before the street name is part of the span.</summary>
         [Fact]
         public void Detect_DirectionBeforeStreetName_ExactSpan()

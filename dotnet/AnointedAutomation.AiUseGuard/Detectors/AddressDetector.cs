@@ -152,9 +152,10 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 return end;
             }
 
-            if (text[end] == '#')
+            int index = SkipSpaces(text, end);
+            if (index < text.Length && text[index] == '#')
             {
-                int hashValue = MatchUnitValue(text, SkipSpaces(text, end + 1));
+                int hashValue = MatchUnitValue(text, SkipSpaces(text, index + 1));
                 if (hashValue < 0)
                 {
                     return end;
@@ -163,12 +164,11 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 return hashValue;
             }
 
-            if (!char.IsWhiteSpace(text[end]))
+            if (index == end)
             {
                 return end;
             }
 
-            int index = SkipSpaces(text, end);
             int labelEnd = MatchUnitLabel(text, index);
             if (labelEnd < 0)
             {
