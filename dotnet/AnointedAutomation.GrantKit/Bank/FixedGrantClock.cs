@@ -2,25 +2,17 @@
 
 using System;
 
-namespace AnointedAutomation.GrantKit
+namespace AnointedAutomation.GrantKit.Bank
 {
     /// <summary>
-    /// Supplies the current time to the kit, so that no output depends on the machine clock. Tests use
-    /// <see cref="FixedGrantClock"/>.
-    /// </summary>
-    public interface IGrantClock
-    {
-        /// <summary>The current instant, always with a zero offset.</summary>
-        DateTimeOffset utcNow { get; }
-    }
-
-    /// <summary>
-    /// A clock fixed at one instant, for tests and for a repeatable run.
+    /// A clock that always answers the same instant. Useful in tests and to reproduce a bank byte for byte.
     /// </summary>
     public sealed class FixedGrantClock : IGrantClock
     {
-        /// <summary>Creates a clock at one instant.</summary>
-        /// <param name="utcNow">The instant to report. Its offset must be zero.</param>
+        private readonly DateTimeOffset _utcNow;
+
+        /// <summary>Creates a clock fixed to one instant.</summary>
+        /// <param name="utcNow">The instant the clock always answers. Its offset must be zero.</param>
         /// <exception cref="ArgumentException">The offset of <paramref name="utcNow"/> is not zero.</exception>
         public FixedGrantClock(DateTimeOffset utcNow)
         {
@@ -30,10 +22,10 @@ namespace AnointedAutomation.GrantKit
                     "The fixed clock instant must use a zero offset, not " + utcNow.Offset.ToString() + ".",
                     nameof(utcNow));
             }
-            this.utcNow = utcNow;
+            _utcNow = utcNow;
         }
 
-        /// <summary>The instant this clock always reports.</summary>
-        public DateTimeOffset utcNow { get; }
+        /// <summary>The instant the clock was created with.</summary>
+        public DateTimeOffset utcNow { get { return _utcNow; } }
     }
 }

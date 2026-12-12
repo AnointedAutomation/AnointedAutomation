@@ -1,67 +1,73 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using AnointedAutomation.GrantKit.Trimming;
+using System.Globalization;
 
 namespace AnointedAutomation.GrantKit.Bank
 {
     /// <summary>
-    /// One immutable version of an answer, with who wrote it and when. A new edit adds a version; it never changes an
-    /// existing one.
+    /// One wording of an <see cref="Answer"/> at one version number, with who wrote it, when, how many words it holds
+    /// and where it was used. A version is immutable, so a new wording is a new version and no earlier text is lost.
     /// </summary>
     public sealed class AnswerVersion
     {
-        /// <summary>Creates one answer version.</summary>
-        /// <param name="version">The version number, 1 or more.</param>
-        /// <param name="Text">The answer text. Not blank.</param>
-        /// <param name="AuthorLabel">Who wrote this version. Not blank.</param>
-        /// <param name="createdAt">When the version was written. Its offset must be zero.</param>
-        /// <param name="UsedForNote">What this version was used for, when known.</param>
-        /// <exception cref="ArgumentException">The version is below 1, a text is blank, or the date has an offset.</exception>
-        public AnswerVersion(int version, string Text, string AuthorLabel, DateTimeOffset createdAt, string? UsedForNote)
+        /// <summary>Creates a version.</summary>
+        /// <param name="version">The version number of its answer, 1 or more.</param>
+        /// <param name="text">The answer text. Not null, empty or whitespace.</param>
+        /// <param name="authorLabel">Who wrote this wording, for example initials or a team name. Not blank.</param>
+        /// <param name="createdDate">When the wording was created, read from the injected clock.</param>
+        /// <param name="usedForNote">Where the wording was used, in free text, or null when it was not used yet.</param>
+        /// <exception cref="ArgumentOutOfRangeException">The version number is below 1.</exception>
+        /// <exception cref="ArgumentException">The text or the author label is null or blank, or the date has an
+        /// offset.</exception>
+        public AnswerVersion(int version, string text, string authorLabel, DateTimeOffset createdDate, string? usedForNote)
         {
             if (version < 1)
             {
-                throw new ArgumentException("An answer version must be 1 or more, not " + version + ".", nameof(version));
+                throw new ArgumentOutOfRangeException(
+                    nameof(version),
+                    "A version number starts at 1, not " + version.ToString(CultureInfo.InvariantCulture) + ".");
             }
-            if (string.IsNullOrWhiteSpace(Text))
+            if (string.IsNullOrWhiteSpace(text))
             {
-                throw new ArgumentException("An answer version needs text.", nameof(Text));
+                throw new ArgumentException("A version needs text.", nameof(text));
             }
-            if (string.IsNullOrWhiteSpace(AuthorLabel))
+            if (string.IsNullOrWhiteSpace(authorLabel))
             {
-                throw new ArgumentException("An answer version needs an author label.", nameof(AuthorLabel));
+                throw new ArgumentException("A version needs an author label.", nameof(authorLabel));
             }
-            if (createdAt.Offset != TimeSpan.Zero)
+            if (createdDate.Offset != TimeSpan.Zero)
             {
                 throw new ArgumentException(
-                    "An answer version date must use a zero offset, not " + createdAt.Offset.ToString() + ".",
-                    nameof(createdAt));
+                    "An answer version date must use a zero offset, not "
+                    + createdDate.Offset.ToString()
+                    + ".",
+                    nameof(createdDate));
             }
             this.version = version;
-            this.Text = Text;
-            this.AuthorLabel = AuthorLabel;
-            this.createdAt = createdAt;
-            this.UsedForNote = UsedForNote;
-            wordCount = WordCounter.Count(Text, WordCounting.Whitespace);
+            Text = text;
+            AuthorLabel = authorLabel;
+            this.createdDate = createdDate;
+            UsedForNote = usedForNote;
+            wordCount = BankRules.CountWords(text);
         }
 
-        /// <summary>The version number, 1 or more.</summary>
+        /// <summary>The version number of its answer, starting at 1 and increasing by one.</summary>
         public int version { get; }
 
-        /// <summary>The answer text.</summary>
+        /// <summary>The answer text of this version.</summary>
         public string Text { get; }
 
-        /// <summary>Who wrote this version.</summary>
+        /// <summary>Who wrote this wording.</summary>
         public string AuthorLabel { get; }
 
-        /// <summary>When the version was written, in UTC.</summary>
-        public DateTimeOffset createdAt { get; }
+        /// <summary>When the wording was created, from the injected clock.</summary>
+        public DateTimeOffset createdDate { get; }
 
-        /// <summary>What this version was used for, when known.</summary>
-        public string? UsedForNote { get; }
-
-        /// <summary>The whitespace word count of <see cref="Text"/>.</summary>
+        /// <summary>How many words the text holds, counted from the text.</summary>
         public int wordCount { get; }
+
+        /// <summary>Where the wording was used, in free text, or null when it was not used yet.</summary>
+        public string? UsedForNote { get; }
     }
 }

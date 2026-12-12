@@ -6,8 +6,8 @@ using System.Globalization;
 namespace AnointedAutomation.GrantKit
 {
     /// <summary>
-    /// A file the kit read is not valid, with the position of the problem. Line and column are 1-based; 0 means the
-    /// position is unknown.
+    /// A file the kit read is not valid, with the position of the problem and, for a JSON file, the path of the value.
+    /// Line and column are 1-based; 0 means the position is unknown.
     /// </summary>
     public sealed class GrantKitFormatException : FormatException
     {
@@ -17,11 +17,26 @@ namespace AnointedAutomation.GrantKit
         /// <param name="column">The 1-based column, or 0 when unknown.</param>
         /// <exception cref="ArgumentException"><paramref name="message"/> is blank, or a position is negative.</exception>
         public GrantKitFormatException(string message, int line, int column)
-            : base(Format(message, line, column))
+            : this(message, string.Empty, line, column)
         {
+        }
+
+        /// <summary>Creates the exception for one JSON value.</summary>
+        /// <param name="message">What is wrong. Not blank.</param>
+        /// <param name="path">The JSON path of the value, for example <c>$.answers[2].colour</c>.</param>
+        /// <param name="line">The 1-based line, or 0 when unknown.</param>
+        /// <param name="column">The 1-based column, or 0 when unknown.</param>
+        /// <exception cref="ArgumentException"><paramref name="message"/> is blank, or a position is negative.</exception>
+        public GrantKitFormatException(string message, string path, int line, int column)
+            : base(Format(message, path, line, column))
+        {
+            this.Path = path;
             this.line = line;
             this.column = column;
         }
+
+        /// <summary>The JSON path of the value that broke the format, or an empty string.</summary>
+        public string Path { get; }
 
         /// <summary>The 1-based line, or 0 when unknown.</summary>
         public int line { get; }
@@ -29,7 +44,7 @@ namespace AnointedAutomation.GrantKit
         /// <summary>The 1-based column, or 0 when unknown.</summary>
         public int column { get; }
 
-        private static string Format(string message, int line, int column)
+        private static string Format(string message, string path, int line, int column)
         {
             if (string.IsNullOrWhiteSpace(message))
             {
@@ -43,9 +58,14 @@ namespace AnointedAutomation.GrantKit
             {
                 throw new ArgumentException("A column number cannot be negative, not " + column + ".", nameof(column));
             }
-            return "line " + line.ToString(CultureInfo.InvariantCulture)
+            string position = "line " + line.ToString(CultureInfo.InvariantCulture)
                 + ", column " + column.ToString(CultureInfo.InvariantCulture)
-                + ": " + message;
+                + ": ";
+            if (string.IsNullOrEmpty(path))
+            {
+                return position + message;
+            }
+            return position + path + ": " + message;
         }
     }
 }

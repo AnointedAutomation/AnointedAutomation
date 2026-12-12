@@ -6,53 +6,55 @@ using System.Collections.Generic;
 namespace AnointedAutomation.GrantKit.Bank
 {
     /// <summary>
-    /// An answer bank store held in memory, ordered by id. It has no file or network access.
+    /// A store that keeps the answers in memory for the life of the process. Useful for tests and for one run, where a
+    /// caller saves the exported JSON itself.
     /// </summary>
     public sealed class InMemoryAnswerBankStore : IAnswerBankStore
     {
-        private readonly SortedDictionary<string, Answer> Answers =
-            new SortedDictionary<string, Answer>(StringComparer.Ordinal);
+        private readonly Dictionary<string, Answer> _byId = new Dictionary<string, Answer>(StringComparer.Ordinal);
+
+        /// <summary>Every answer, ordered by id with the ordinal rule, so the order never depends on insertion.</summary>
+        /// <returns>Every answer, by id.</returns>
+        public IReadOnlyList<Answer> All()
+        {
+            List<Answer> answers = new List<Answer>(_byId.Values);
+            answers.Sort(CompareById);
+            return answers.AsReadOnly();
+        }
 
         /// <summary>Finds one answer by id.</summary>
         /// <param name="id">The answer id. Not blank.</param>
-        /// <returns>The answer, or null when there is none with that id.</returns>
-        /// <exception cref="ArgumentException"><paramref name="id"/> is blank.</exception>
+        /// <returns>The answer, or null when the store has none with that id.</returns>
+        /// <exception cref="ArgumentException">The id is null or blank.</exception>
         public Answer? Find(string id)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
-                throw new ArgumentException("An answer id must not be blank.", nameof(id));
+                throw new ArgumentException("An answer id is required.", nameof(id));
             }
             Answer? found;
-            if (Answers.TryGetValue(id, out found))
+            if (_byId.TryGetValue(id, out found))
             {
                 return found;
             }
             return null;
         }
 
-        /// <summary>Saves one answer, replacing a stored answer with the same id.</summary>
-        /// <param name="answer">The answer to save. Not null.</param>
-        /// <exception cref="ArgumentNullException"><paramref name="answer"/> is null.</exception>
+        /// <summary>Saves an answer, replacing the one with the same id.</summary>
+        /// <param name="answer">The answer to save.</param>
+        /// <exception cref="ArgumentNullException">The answer is null.</exception>
         public void Save(Answer answer)
         {
             if (answer == null)
             {
                 throw new ArgumentNullException(nameof(answer));
             }
-            Answers[answer.Id] = answer;
+            _byId[answer.Id] = answer;
         }
 
-        /// <summary>Every stored answer, ordered by id in ordinal order.</summary>
-        /// <returns>The answers.</returns>
-        public IReadOnlyList<Answer> All()
+        private static int CompareById(Answer left, Answer right)
         {
-            List<Answer> answers = new List<Answer>(Answers.Count);
-            foreach (KeyValuePair<string, Answer> entry in Answers)
-            {
-                answers.Add(entry.Value);
-            }
-            return answers.AsReadOnly();
+            return string.CompareOrdinal(left.Id, right.Id);
         }
     }
 }

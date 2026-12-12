@@ -85,30 +85,30 @@ Agent and search readiness for .NET with no runtime dependencies. Every checker 
 
 ### AnointedAutomation.GrantKit 1.0.0
 
-Offline grant writing kit for .NET with no runtime dependencies: an immutable answer bank with topic tags and version history, funder report templates with sections, fields and word or character limits, a program-data mapper with typed findings, and an organization profile.
+Offline grant writing kit for .NET with no runtime dependencies: a versioned answer bank with topic tags, word and character limit trimming, JSON and YAML funder report templates, a program-data mapper with typed findings, a Candid-aligned organization profile and a Markdown renderer.
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.GrantKit`, `.Bank`, `.Templates`, `.Trimming`, `.Mapping`, `.Rendering`
-- Key types: `AnswerBank`, `Answer`, `AnswerVersion`, `IAnswerBankStore`, `InMemoryAnswerBankStore`, `IGrantClock`, `FixedGrantClock`, `GrantKitFormatException`, `ReportTemplate`, `TemplateSection`, `TemplateField`, `FieldType`, `Limit`, `LimitUnit`, `WordCounter`, `WordCounting`, `MappingFinding`, `FindingSeverity`, `FindingCodes`, `TemplateLoader`, `TransformRegistry`, `MappedField`, `MappedReport`, `IReportRenderer`, `MarkdownRenderer`, `TextRenderer`, `JsonRenderer`
-- Key members: `AnswerBank.ToJson` and `ReportTemplate.ToJson` (fixed property order, LF line endings, invariant dates, so the same input gives the same bytes), `Answer.Latest`, `AnswerVersion.wordCount`, `FindingCodes` (the nine stable codes), `IReportRenderer.Render` (Markdown, text or JSON, then a summary of filled, missing and over-limit fields with their ids, the limit count of each limited field, the answers used and every finding)
-- Notes: an answer version is numbered from 1 with no gaps and `Latest` names the current one; tags are trimmed, lower-case, distinct and sorted in ordinal order; a template field is filled from exactly one of `SourcePath` or `BankTag`, and a `Transform` needs a `SourcePath`; `ReportTemplate` supports schema version 1 and rejects a field id used in two sections; time comes only from `IGrantClock`, and `FixedGrantClock` and `AnswerVersion` reject a date with a non-zero offset. Constructors throw `ArgumentException` naming the field and value; a normal outcome is a `MappingFinding`, never an exception. `TemplateLoader.FromJson` and `TemplateLoader.FromYaml` load the same `ReportTemplate` from JSON or from the documented YAML subset (block mappings and sequences, plain, single-quoted and double-quoted scalars, literal and folded block strings, `#` comments, 2-space indent only, no anchors, aliases, tags or flow style) and reject a bad template with `GrantKitFormatException` naming the 1-based line and column: duplicate key, unknown key, missing `required`, unknown type or unit, a limit below 1, both or neither of `source` and `bankTag`, an empty `sections` or `fields` list, a `schemaVersion` other than 1, and a transform that `TransformRegistry` does not know (`sum`, `count`, `average`, `percent`, `join`, `date-format`, `round`, `currency`). A `MappedField` has text or null, and an answer id exactly when it has the answer version that filled it. `MarkdownRenderer`, `TextRenderer` and `JsonRenderer` write the template's section and field order, then the summary, with LF line endings and one trailing newline, so the same report gives the same bytes; a missing field is the line `Missing: Label (id)` in Markdown and text and `"text": null` in JSON, and no placeholder syntax is ever written. A renderer refuses a report whose `TemplateId` differs from the template id, or that names a field the template does not have, with an `ArgumentException`. This is the package skeleton (#872) with the template loaders (#875) and the renderers (#878); bank operations, trimming and the mapper follow.
+- Namespaces: `AnointedAutomation.GrantKit`, `.Bank`, `.Templates`, `.Trimming`, `.Mapping`, `.Profile`, `.Rendering`
+- Key types: `AnswerBank`, `Answer`, `AnswerVersion`, `AnswerBankJson`, `IAnswerBankStore`, `InMemoryAnswerBankStore`, `IGrantClock`, `FixedGrantClock`, `GrantKitFormatException`, `ReportTemplate`, `TemplateSection`, `TemplateField`, `TemplateLoader`, `Limit`, `LimitUnit`, `DataPath`, `DataPathSegment`, `SelectorKind`, `PathResolver`, `PathResult`, `TransformRegistry`, `TransformSpec`, `AnswerTrimmer`, `TrimOptions`, `TrimResult`, `WordCounter`, `WordCounting`, `ReportMapper`, `MappingOptions`, `MappedReport`, `MappedField`, `MappingFinding`, `FindingCodes`, `FindingSeverity`, `OrgProfile`, `OrgProfileJson`, `OrgProgram`, `IReportRenderer`, `MarkdownRenderer`, `TextRenderer`, `JsonRenderer`
+- Key members: `AnswerBank.ToJson` and `MappedReport.ToJson` (fixed property order, LF line endings, invariant dates, so the same input gives the same bytes), `TemplateLoader.FromJson` and `TemplateLoader.FromYaml` (one `ReportTemplate` model), `ReportMapper.Map(template, programData, profile, bank, options)` (an optional `OrgProfile` fills `profile.` paths), `IReportRenderer.Render` (Markdown, text or JSON, then a summary of filled, missing and over-limit fields with their ids, the limit count of each limited field, the answers used and every finding), `Answer.Latest`, `AnswerVersion.wordCount`, `FindingCodes` (the stable codes)
+- Notes: `TemplateLoader` validates `schemaVersion` 1, a field `type` of `text`, `number`, `date`, `list` or `table`, `required` on every field, a transform name and its argument, and a `limit` of `max` with `words` or `characters`. An answer version is numbered from 1 with no gaps and `Latest` names the current one; tags are trimmed, lower-case, distinct and sorted in ordinal order; a report field is filled from exactly one of `SourcePath` or `BankTag`, and a transform needs a `SourcePath`; a data path is a dotted list with index, `*` and `name=value` selectors, and every match is kept in document order; the transforms are `sum`, `average`, `count`, `percent[:path]`, `join:<separator>`, `date-format[:format]`, `round:<0-6>` and `currency:<CODE>`; `AnswerTrimmer` cuts at sentence boundaries first and clause boundaries second; `ReportMapper` never cuts program-data text and reports every finding in template order and then code order (`missing-required`, `path-not-found`, `type-mismatch`, `over-limit`, `stale-answer`, `ambiguous-bank-tag`, `trim-impossible`); `MarkdownRenderer`, `TextRenderer` and `JsonRenderer` write the template's section and field order, then the summary, with LF line endings and one trailing newline; a missing field is the line `Missing: Label (id)` in Markdown and text and `"text": null` in JSON; a renderer refuses a report whose `TemplateId` differs from the template id, or that names a field the template does not have; time comes only from `IGrantClock`, and `FixedGrantClock` and `AnswerVersion` reject a date with a non-zero offset. Constructors throw `ArgumentException` naming the field and value; a normal outcome is a `MappingFinding`, never an exception.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md)
 
 ```bash
-dotnet add package AnointedAutomation.SEO
+dotnet add package AnointedAutomation.GrantKit
 ```
 
 ```csharp
-using AnointedAutomation.SEO;
-using AnointedAutomation.SEO.Robots;
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.GrantKit.Bank;
 
-RobotsPolicy policy = new RobotsPolicyBuilder()
-    .PointAgentsTo("https://api.example.com/mcp")
-    .SearchEnginesOnly()
-    .Sitemap("https://example.com/sitemap.xml")
-    .Build();
+AnswerBank bank = new AnswerBank(
+    new InMemoryAnswerBankStore(),
+    new FixedGrantClock(new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero)));
+bank.Add("mission", "Mission statement", new List<string> { "mission" }, "We help neighbours.", "Program team", null);
 
-Console.WriteLine(policy.ToText());
+Console.WriteLine(bank.Latest("mission").Text);
 ```
 
 ### AnointedAutomation.Deliverability 1.0.0
