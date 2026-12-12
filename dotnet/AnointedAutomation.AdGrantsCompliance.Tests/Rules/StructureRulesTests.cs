@@ -115,6 +115,27 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Contains("1 enabled ad group(s)", findings[0].Message, StringComparison.Ordinal);
         }
 
+        /// <summary>
+        /// Proves an ad group whose status the export does not state is not counted, so a missing status can never hide
+        /// a real violation.
+        /// </summary>
+        [Fact]
+        public void UnknownStatusAdGroup_DoesNotCount()
+        {
+            AccountSnapshot snapshot = Snapshot(
+                Campaign(
+                    "Community Outreach",
+                    EntityStatus.Enabled,
+                    CampaignType.Search,
+                    AdGroup("Community Outreach", "Mentoring", EntityStatus.Enabled),
+                    AdGroup("Community Outreach", "Donations", EntityStatus.Unknown)));
+
+            IReadOnlyList<AdGrantsFinding> findings = new AdGroupsPerCampaignRule().Evaluate(snapshot);
+
+            Assert.Single(findings);
+            Assert.Contains("1 enabled ad group(s)", findings[0].Message, StringComparison.Ordinal);
+        }
+
         /// <summary>Proves a campaign with two enabled ad groups passes the structure rule.</summary>
         [Fact]
         public void TwoEnabledAdGroups_Passes()

@@ -9,7 +9,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// <summary>
     /// An enabled campaign must hold at least two enabled ad groups, as the compliance guide asks: "Create at least 2 ad
     /// groups per campaign". A Smart or Performance Max campaign is not checked, because the account does not build its
-    /// ad groups. A paused or removed campaign, ad group or ad does not count.
+    /// ad groups. Only a campaign and an ad group the export reports as enabled are counted; a paused, removed or
+    /// unstated state does not count.
     /// </summary>
     public sealed class AdGroupsPerCampaignRule : AdGrantsRule
     {
@@ -35,7 +36,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
                 CampaignData campaign = snapshot.Campaigns[i];
-                if (!IsActive(campaign.status))
+                if (!campaign.IsEnabled)
                 {
                     continue;
                 }
@@ -47,7 +48,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 int enabled = 0;
                 for (int j = 0; j < campaign.AdGroups.Count; j++)
                 {
-                    if (IsActive(campaign.AdGroups[j].status))
+                    if (campaign.AdGroups[j].IsEnabled)
                     {
                         enabled++;
                     }
@@ -66,14 +67,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             return findings.AsReadOnly();
-        }
-
-        /// <summary>True when the entity can serve; a paused or removed one does not count, and an unknown status counts.</summary>
-        /// <param name="status">The served state from the export.</param>
-        /// <returns>True when the entity is not paused or removed.</returns>
-        private static bool IsActive(EntityStatus status)
-        {
-            return status != EntityStatus.Paused && status != EntityStatus.Removed;
         }
     }
 }

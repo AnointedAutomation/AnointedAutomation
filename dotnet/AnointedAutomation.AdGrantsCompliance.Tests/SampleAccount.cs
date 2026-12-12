@@ -46,7 +46,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 ads.Add(new AdData(id + "-ad-" + i.ToString(System.Globalization.CultureInfo.InvariantCulture), AdType.Text, AdStatus.Enabled));
             }
 
-            return new AdGroupData(id, id, ads.AsReadOnly(), new List<KeywordData>(keywords).AsReadOnly());
+            return new AdGroupData(
+                id,
+                id,
+                ads.AsReadOnly(),
+                new List<KeywordData>(keywords).AsReadOnly(),
+                EntityStatus.Enabled);
         }
 
         /// <summary>A compliant campaign with two ad groups and a city target.</summary>
@@ -67,7 +72,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 name,
                 setting,
                 new List<GeoTarget> { target }.AsReadOnly(),
-                adGroups.AsReadOnly());
+                adGroups.AsReadOnly(),
+                EntityStatus.Enabled,
+                CampaignType.Search);
         }
 
         /// <summary>One month of performance.</summary>
@@ -102,7 +109,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 "Community Outreach",
                 setting,
                 targets,
-                new List<AdGroupData>(adGroups).AsReadOnly());
+                new List<AdGroupData>(adGroups).AsReadOnly(),
+                EntityStatus.Enabled,
+                CampaignType.Search);
         }
 
         /// <summary>A snapshot with the given months and campaigns.</summary>

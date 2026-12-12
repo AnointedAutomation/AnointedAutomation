@@ -63,7 +63,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Empty(report.Findings);
         }
 
-        /// <summary>The committed fixture account fails with four errors and three warnings.</summary>
+        /// <summary>The committed fixture account fails with four errors and two warnings.</summary>
         [Fact]
         public void Linter_FixtureAccount_FailsWithTheExpectedCounts()
         {
@@ -71,7 +71,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             Assert.False(report.Passed);
             Assert.Equal(4, report.errorCount);
-            Assert.Equal(3, report.warningCount);
+            Assert.Equal(2, report.warningCount);
             Assert.Equal(0, report.infoCount);
         }
 

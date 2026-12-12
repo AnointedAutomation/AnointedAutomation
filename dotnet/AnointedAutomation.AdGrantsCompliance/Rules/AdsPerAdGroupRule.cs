@@ -9,8 +9,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// <summary>
     /// An enabled ad group should hold at least two enabled ads. The compliance guide text verified 2026-12-09 does not
     /// list this minimum, and older program guidance asked for it, so the rule is a warning and is marked unconfirmed. A
-    /// group with one enabled responsive search ad is satisfied when the option is on, which is the default. A paused or
-    /// removed campaign, ad group or ad does not count, and a Smart or Performance Max campaign is not checked.
+    /// group with one enabled responsive search ad is satisfied when the option is on, which is the default. Only a
+    /// campaign, ad group and ad the export reports as enabled are counted, and a Smart or Performance Max campaign is
+    /// not checked.
     /// </summary>
     public sealed class AdsPerAdGroupRule : AdGrantsRule
     {
@@ -55,7 +56,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
                 CampaignData campaign = snapshot.Campaigns[i];
-                if (!IsActive(campaign.status))
+                if (!campaign.IsEnabled)
                 {
                     continue;
                 }
@@ -67,33 +68,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 for (int j = 0; j < campaign.AdGroups.Count; j++)
                 {
                     AdGroupData adGroup = campaign.AdGroups[j];
-                    if (!IsActive(adGroup.status))
+                    if (!adGroup.IsEnabled)
                     {
                         continue;
                     }
 
-                    int enabled = 0;
-                    bool hasResponsiveSearchAd = false;
-                    for (int k = 0; k < adGroup.Ads.Count; k++)
-                    {
-                        AdData ad = adGroup.Ads[k];
-                        if (ad.status == AdStatus.Paused || ad.status == AdStatus.Removed)
-                        {
-                            continue;
-                        }
-
-                        enabled++;
-                        if (ad.type == AdType.ResponsiveSearch)
-                        {
-                            hasResponsiveSearchAd = true;
-                        }
-                    }
-
+                    int enabled = adGroup.EnabledAdCount();
                     if (enabled >= 2)
                     {
                         continue;
                     }
-                    if (_treatRsaAsSatisfying && hasResponsiveSearchAd)
+                    if (_treatRsaAsSatisfying && adGroup.HasEnabledResponsiveSearchAd)
                     {
                         continue;
                     }
@@ -109,14 +94,6 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             }
 
             return findings.AsReadOnly();
-        }
-
-        /// <summary>True when the entity can serve; a paused or removed one does not count, and an unknown status counts.</summary>
-        /// <param name="status">The served state from the export.</param>
-        /// <returns>True when the entity is not paused or removed.</returns>
-        private static bool IsActive(EntityStatus status)
-        {
-            return status != EntityStatus.Paused && status != EntityStatus.Removed;
         }
     }
 }
