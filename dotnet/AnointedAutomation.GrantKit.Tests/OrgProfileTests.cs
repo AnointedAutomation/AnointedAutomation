@@ -171,6 +171,144 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal("Cedar River Learning Center", Field(report, "name").Text);
         }
 
+        /// <summary>A founding year that is not a number leaves the property null and reports a type mismatch.</summary>
+        [Fact]
+        public void Load_YearNotNumber_NullAndTypeMismatch()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\", \"year_founded\": \"long ago\" }");
+
+            Assert.Null(profile.yearFounded);
+            MappingFinding finding = Assert.Single(profile.LoadFindings);
+            Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
+            Assert.Equal("year_founded", finding.Path);
+        }
+
+        /// <summary>Programs that are not a list leave the list empty and report a type mismatch.</summary>
+        [Fact]
+        public void Load_ProgramsNotArray_ReportsTypeMismatch()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\", \"Programs\": \"none\" }");
+
+            Assert.Empty(profile.Programs);
+            MappingFinding finding = Assert.Single(profile.LoadFindings);
+            Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
+            Assert.Equal("Programs", finding.Path);
+        }
+
+        /// <summary>A program that is not an object is skipped with a type mismatch that names its position.</summary>
+        [Fact]
+        public void Load_ProgramItemNotObject_ReportsTypeMismatch()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\", \"Programs\": [ \"pantry\" ] }");
+
+            Assert.Empty(profile.Programs);
+            MappingFinding finding = Assert.Single(profile.LoadFindings);
+            Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
+            Assert.Equal("Programs[0]", finding.Path);
+        }
+
+        /// <summary>A board of directors that is not a list leaves the list empty and reports a type mismatch.</summary>
+        [Fact]
+        public void Load_BoardNotArray_ReportsTypeMismatch()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\", \"board_of_directors\": \"Dana Whitfield\" }");
+
+            Assert.Empty(profile.BoardOfDirectors);
+            MappingFinding finding = Assert.Single(profile.LoadFindings);
+            Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
+            Assert.Equal("board_of_directors", finding.Path);
+        }
+
+        /// <summary>A board member that is not text is skipped with a type mismatch.</summary>
+        [Fact]
+        public void Load_BoardItemNotString_ReportsTypeMismatch()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\", \"board_of_directors\": [ 7 ] }");
+
+            Assert.Empty(profile.BoardOfDirectors);
+            MappingFinding finding = Assert.Single(profile.LoadFindings);
+            Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
+            Assert.Equal("board_of_directors", finding.Path);
+        }
+
+        /// <summary>A name inside a program that the kit does not know is kept in the extra bag and reported as info.</summary>
+        [Fact]
+        public void Load_UnknownProgramName_InExtraWithInfoFinding()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\", \"Programs\": [ { \"name\": \"Pantry\","
+                + " \"target_populaton\": \"Families\" } ] }");
+
+            MappingFinding finding = Assert.Single(profile.LoadFindings);
+            Assert.Equal(FindingCodes.ProfileUnknownField, finding.Code);
+            Assert.Equal(FindingSeverity.Info, finding.severity);
+            Assert.Equal("Programs[0].target_populaton", finding.Path);
+            Assert.Equal(
+                "Families",
+                profile.Extra.GetProperty("Programs[0].target_populaton").GetString());
+            Assert.Equal("Pantry", Assert.Single(profile.Programs).Name);
+        }
+
+        /// <summary>Blank profile JSON is an argument error, because there is nothing to read.</summary>
+        [Fact]
+        public void Load_BlankJson_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => OrgProfileJson.Load("  \n "));
+        }
+
+        /// <summary>The bare <c>profile</c> path is a parent of the sensitive data, so it is left out with a finding.</summary>
+        [Fact]
+        public void Map_BareProfilePath_ExcludedWithFinding()
+        {
+            OrgProfile profile = OrgProfileJson.Load(Fixture("profiles/example-org.json"));
+
+            MappedReport report = Mapper().Map(OneField("all", "profile"), EmptyData(), profile);
+
+            Assert.Null(Field(report, "all").Text);
+            MappingFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(FindingCodes.SensitiveExcluded, finding.Code);
+            Assert.Equal("profile", finding.Path);
+        }
+
+        /// <summary>
+        /// An index directly on the demographic value is a parent path too, so an array-shaped demographics object
+        /// cannot leak whole into a report.
+        /// </summary>
+        [Fact]
+        public void Map_DemographicsIndex_ExcludedWithFinding()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\","
+                + " \"demographics\": [ { \"board_women_percent\": 52.5 } ] }");
+
+            MappedReport report = Mapper().Map(
+                OneField("share", "profile.demographics[0]"),
+                EmptyData(),
+                profile);
+
+            Assert.Null(Field(report, "share").Text);
+            MappingFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(FindingCodes.SensitiveExcluded, finding.Code);
+        }
+
+        /// <summary>A sensitive top-level name named explicitly by a field is included, because the field asked for it.</summary>
+        [Fact]
+        public void Map_RaceByName_Included()
+        {
+            OrgProfile profile = OrgProfileJson.Load(
+                "{ \"organization_name\": \"Cedar River\", \"race\": \"Multiracial\" }");
+
+            MappedReport report = Mapper().Map(OneField("race", "profile.race"), EmptyData(), profile);
+
+            Assert.Equal("Multiracial", Field(report, "race").Text);
+            Assert.Empty(report.Findings);
+        }
+
         private static ReportMapper Mapper()
         {
             return new ReportMapper(new InMemoryAnswerBankStore(), new FixedGrantClock(Written), 365);

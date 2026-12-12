@@ -20,11 +20,6 @@ namespace AnointedAutomation.GrantKit.Mapping
 
         private const string ProfilePrefix = "profile.";
 
-        private static readonly string[] SensitiveNames =
-        {
-            "demographics", "race", "ethnicity", "gender", "disability",
-        };
-
         private readonly IAnswerBankStore bank;
         private readonly IGrantClock clock;
         private readonly int staleAfterDays;
@@ -303,21 +298,17 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             string rest = path.Substring(ProfilePrefix.Length);
-            if (string.Equals(rest, "demographics", StringComparison.Ordinal))
+            if (string.Equals(rest, OrgSensitiveNames.Demographics, StringComparison.Ordinal))
             {
                 return true;
             }
-            for (int i = 1; i < SensitiveNames.Length; i++)
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsIndex, StringComparison.Ordinal))
             {
-                if (string.Equals(rest, SensitiveNames[i], StringComparison.Ordinal))
-                {
-                    return false;
-                }
+                return true;
             }
-            string inner = "demographics.";
-            if (rest.StartsWith(inner, StringComparison.Ordinal))
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsDot, StringComparison.Ordinal))
             {
-                string leaf = rest.Substring(inner.Length);
+                string leaf = rest.Substring(OrgSensitiveNames.DemographicsDot.Length);
                 if (leaf.Length == 0)
                 {
                     return true;

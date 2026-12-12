@@ -25,11 +25,6 @@ namespace AnointedAutomation.GrantKit.Profile
     /// </remarks>
     public static class OrgProfileJson
     {
-        private static readonly string[] SensitiveNames =
-        {
-            "demographics", "race", "ethnicity", "gender", "disability",
-        };
-
         /// <summary>Reads one organization profile from a JSON object.</summary>
         /// <param name="json">The whole JSON text. Not blank.</param>
         /// <returns>The profile, with every finding of the load.</returns>
@@ -115,7 +110,7 @@ namespace AnointedAutomation.GrantKit.Profile
                 }
                 else if (string.Equals(name, "Programs", StringComparison.Ordinal))
                 {
-                    fields.Programs = ReadPrograms(value, findings);
+                    fields.Programs = ReadPrograms(value, findings, fields.Extra);
                 }
                 else if (string.Equals(name, "total_revenue", StringComparison.Ordinal))
                 {
@@ -133,7 +128,7 @@ namespace AnointedAutomation.GrantKit.Profile
                 {
                     fields.BoardOfDirectors = ReadNames(name, value, findings);
                 }
-                else if (IsSensitiveName(name))
+                else if (OrgSensitiveNames.IsName(name))
                 {
                     fields.Sensitive.Add(new KeyValuePair<string, JsonElement>(name, value.Clone()));
                 }
@@ -278,7 +273,10 @@ namespace AnointedAutomation.GrantKit.Profile
             return names;
         }
 
-        private static List<OrgProgram> ReadPrograms(JsonElement value, List<MappingFinding> findings)
+        private static List<OrgProgram> ReadPrograms(
+            JsonElement value,
+            List<MappingFinding> findings,
+            List<KeyValuePair<string, JsonElement>> extra)
         {
             List<OrgProgram> programs = new List<OrgProgram>();
             if (value.ValueKind != JsonValueKind.Array)
@@ -320,6 +318,18 @@ namespace AnointedAutomation.GrantKit.Profile
                     {
                         areasServed = ReadNames(label + ".areas_served", property.Value, findings);
                     }
+                    else
+                    {
+                        string unknown = label + "." + property.Name;
+                        extra.Add(new KeyValuePair<string, JsonElement>(unknown, property.Value.Clone()));
+                        findings.Add(new MappingFinding(
+                            FindingCodes.ProfileUnknownField,
+                            FindingSeverity.Info,
+                            "Organization profile name '" + unknown + "' is not one Candid documents; it is kept aside "
+                                + "and never used in a report.",
+                            null,
+                            unknown));
+                    }
                 }
 
                 programs.Add(new OrgProgram(name, description, targetPopulation, areasServed));
@@ -347,19 +357,6 @@ namespace AnointedAutomation.GrantKit.Profile
             }
 
             return "'" + raw + "'";
-        }
-
-        private static bool IsSensitiveName(string name)
-        {
-            for (int i = 0; i < SensitiveNames.Length; i++)
-            {
-                if (string.Equals(name, SensitiveNames[i], StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
         }
 
         private static bool IsValidEin(string ein)

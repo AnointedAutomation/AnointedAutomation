@@ -212,7 +212,7 @@ A template field whose `source` starts with `profile.` reads the profile: `profi
 `profile.programs[0].name`, `profile.board_of_directors`. A profile path in a template that is mapped with no profile
 is an `ArgumentException`, because nothing could fill it. The load findings of the profile come first in the report.
 
-An unknown name is kept in `OrgProfile.Extra` and is a `profile-unknown-field` info finding. An employer identification
+An unknown name, at the top level or inside a program (under `Programs[i].<name>`), is kept in `OrgProfile.Extra` and is a `profile-unknown-field` info finding. An employer identification
 number that is not nine digits (with or without one dash) is a `profile-invalid-ein` warning naming the field, and
 `OrgProfile.Ein` keeps the text as written. A value of the wrong shape is a `type-mismatch` warning and the property
 stays null. Nothing is guessed and nothing is sent anywhere.
