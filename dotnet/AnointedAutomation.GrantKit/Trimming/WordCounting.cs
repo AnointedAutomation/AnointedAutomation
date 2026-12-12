@@ -2,16 +2,17 @@
 
 namespace AnointedAutomation.GrantKit.Trimming
 {
-    /// <summary>How <see cref="WordCounter"/> splits text into words.</summary>
+    /// <summary>The rule that counts the words of a text.
+    /// <see cref="None"/> is the undetermined value and the trimmer refuses it.</summary>
     public enum WordCounting
     {
-        /// <summary>Not determined; <see cref="WordCounter.Count"/> rejects it.</summary>
+        /// <summary>Not determined.</summary>
         None = 0,
 
-        /// <summary>A word is a run of characters that are not whitespace.</summary>
+        /// <summary>A word is a run of non-whitespace characters.</summary>
         Whitespace = 1,
 
-        /// <summary>A word is a run of characters that are not whitespace or Unicode punctuation, except a hyphen and an apostrophe.</summary>
-        Unicode = 2,
+        /// <summary>A word is a run of non-whitespace Unicode text elements.</summary>
+        Unicode = 2
     }
 }

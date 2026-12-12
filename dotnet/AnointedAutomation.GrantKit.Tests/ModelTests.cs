@@ -324,36 +324,36 @@ namespace AnointedAutomation.GrantKit.Tests
                 + "    {\n"
                 + "      \"id\": \"a\",\n"
                 + "      \"title\": \"Mission\",\n"
-                + "      \"tags\": [\n"
-                + "        \"board\"\n"
-                + "      ],\n"
+                + "      \"tags\": [\"board\"],\n"
+                + "      \"latestVersion\": 1,\n"
+                + "      \"retired\": false,\n"
                 + "      \"versions\": [\n"
                 + "        {\n"
                 + "          \"version\": 1,\n"
                 + "          \"text\": \"We serve.\",\n"
                 + "          \"authorLabel\": \"Alex\",\n"
-                + "          \"createdAt\": \"2026-01-02T03:04:05Z\",\n"
+                + "          \"createdAt\": \"2026-01-02T03:04:05.0000000\\u002B00:00\",\n"
+                + "          \"wordCount\": 2,\n"
                 + "          \"usedForNote\": null\n"
                 + "        }\n"
-                + "      ],\n"
-                + "      \"latestVersion\": 1,\n"
-                + "      \"retired\": false\n"
+                + "      ]\n"
                 + "    },\n"
                 + "    {\n"
                 + "      \"id\": \"b\",\n"
                 + "      \"title\": \"Budget\",\n"
                 + "      \"tags\": [],\n"
+                + "      \"latestVersion\": 1,\n"
+                + "      \"retired\": true,\n"
                 + "      \"versions\": [\n"
                 + "        {\n"
                 + "          \"version\": 1,\n"
                 + "          \"text\": \"Spend well.\",\n"
                 + "          \"authorLabel\": \"Alex\",\n"
-                + "          \"createdAt\": \"2026-01-02T03:04:05Z\",\n"
+                + "          \"createdAt\": \"2026-01-02T03:04:05.0000000\\u002B00:00\",\n"
+                + "          \"wordCount\": 2,\n"
                 + "          \"usedForNote\": null\n"
                 + "        }\n"
-                + "      ],\n"
-                + "      \"latestVersion\": 1,\n"
-                + "      \"retired\": true\n"
+                + "      ]\n"
                 + "    }\n"
                 + "  ]\n"
                 + "}",
@@ -382,7 +382,7 @@ namespace AnointedAutomation.GrantKit.Tests
                 string underThai = bank.ToJson();
 
                 Assert.Equal(expected, underThai, new OrdinalComparer());
-                Assert.Contains("\"createdAt\": \"2026-01-02T03:04:05Z\"", underThai, StringComparison.Ordinal);
+                Assert.Contains("\"createdAt\": \"2026-01-02T03:04:05.0000000\\u002B00:00\"", underThai, StringComparison.Ordinal);
             }
             finally
             {

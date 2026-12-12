@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "id": "mapper-template",
+  "name": "Example Foundation annual report",
+  "sections": [
+    {
+      "id": "summary",
+      "title": "Summary",
+      "fields": [
+        {
+          "id": "total-participants",
+          "label": "Total participants",
+          "type": "number",
+          "source": "programs[*].participants",
+          "transform": "sum",
+          "required": true
+        },
+        {
+          "id": "program-count",
+          "label": "Programs",
+          "type": "number",
+          "source": "programs",
+          "transform": "count",
+          "required": true
+        },
+        {
+          "id": "youth-budget",
+          "label": "Youth budget",
+          "type": "number",
+          "source": "programs[name=Youth].budget",
+          "transform": "currency:USD",
+          "required": true
+        }
+      ]
+    },
+    {
+      "id": "narrative",
+      "title": "Narrative",
+      "fields": [
+        {
+          "id": "mission",
+          "label": "Mission statement",
+          "type": "text",
+          "bankTag": "mission",
+          "required": true,
+          "limit": { "max": 50, "unit": "words" }
+        },
+        {
+          "id": "evaluation",
+          "label": "Evaluation method",
+          "type": "text",
+          "source": "evaluation.method",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

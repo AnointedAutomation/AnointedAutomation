@@ -2,23 +2,100 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace AnointedAutomation.GrantKit.Bank
 {
     /// <summary>
-    /// One reusable answer in the bank: a stable id, a title, topic tags and every version of the text. The versions
-    /// are ordered and numbered from 1 with no gaps, so the history cannot be rewritten silently.
+    /// One grant question's answer: an id, a title, the topic tags it answers and its numbered versions. The type is
+    /// immutable, so <see cref="AnswerBank"/> replaces an answer with a new one instead of changing it in place, and
+    /// every older version stays retrievable.
     /// </summary>
     public sealed class Answer
     {
+        private readonly List<AnswerVersion> _versions;
+
         /// <summary>Creates an answer.</summary>
-        /// <param name="Id">The stable id, matching <c>^[a-z0-9][a-z0-9-]{0,63}$</c>.</param>
-        /// <param name="Title">The short title. Not blank.</param>
-        /// <param name="Tags">Topic tags; each is trimmed, stored lower-case and de-duplicated, then sorted.</param>
-        /// <param name="Versions">Every version, numbered 1, 2, 3 and so on with no gaps.</param>
-        /// <param name="latestVersion">The number of the current version, which must exist in <paramref name="Versions"/>.</param>
-        /// <param name="retired">True when the answer is no longer used.</param>
-        /// <exception cref="ArgumentException">Any rule above is broken.</exception>
+        /// <param name="id">The caller's id for the question, for example <c>mission</c>. Not blank.</param>
+        /// <param name="title">The question's title. Not blank.</param>
+        /// <param name="tags">The topic tags. Each is trimmed and lower-cased, and a repeated tag is kept once.</param>
+        /// <param name="latestVersion">The version number that is the current wording.</param>
+        /// <param name="retired">True when the answer left the tag search but stayed in history.</param>
+        /// <param name="versions">The versions, numbered 1 up with no gap. At least one.</param>
+        /// <exception cref="ArgumentException">An id, a title or a tag is blank, or the versions are not numbered 1 up.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The latest version is not one of the versions.</exception>
+        public Answer(
+            string id,
+            string title,
+            IReadOnlyList<string> tags,
+            int latestVersion,
+            bool retired,
+            IReadOnlyList<AnswerVersion> versions)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                throw new ArgumentException("An answer needs an id.", nameof(id));
+            }
+            if (!IdRules.IsValid(id))
+            {
+                throw new ArgumentException(
+                    "Answer id '" + id + "' must match " + IdRules.DisplayPattern + ".");
+            }
+            if (string.IsNullOrWhiteSpace(title))
+            {
+                throw new ArgumentException("An answer needs a title.", nameof(title));
+            }
+            if (versions == null)
+            {
+                throw new ArgumentNullException(nameof(versions));
+            }
+            if (versions.Count == 0)
+            {
+                throw new ArgumentException("An answer needs at least one version.", nameof(versions));
+            }
+            for (int i = 0; i < versions.Count; i++)
+            {
+                if (versions[i] == null)
+                {
+                    throw new ArgumentException("A version list holds no null.", nameof(versions));
+                }
+                if (versions[i].version != i + 1)
+                {
+                    throw new ArgumentException(
+                        "The versions of an answer are numbered 1 up with no gap; position "
+                        + (i + 1).ToString(CultureInfo.InvariantCulture)
+                        + " holds version "
+                        + versions[i].version.ToString(CultureInfo.InvariantCulture)
+                        + ".",
+                        nameof(versions));
+                }
+            }
+            if (latestVersion < 1 || latestVersion > versions.Count)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(latestVersion),
+                    "The latest version must be one of the versions, 1 to "
+                    + versions.Count.ToString(CultureInfo.InvariantCulture)
+                    + ", not "
+                    + latestVersion.ToString(CultureInfo.InvariantCulture)
+                    + ".");
+            }
+            Id = id;
+            Title = title;
+            Tags = BankRules.NormalizeTags(tags);
+            this.latestVersion = latestVersion;
+            this.retired = retired;
+            _versions = new List<AnswerVersion>(versions);
+        }
+
+        /// <summary>Creates an answer, with the version list before the latest number and the retired flag.</summary>
+        /// <param name="Id">The answer id.</param>
+        /// <param name="Title">The question's title.</param>
+        /// <param name="Tags">The topic tags.</param>
+        /// <param name="Versions">The versions, numbered 1 up with no gap.</param>
+        /// <param name="latestVersion">The version number that is the current wording.</param>
+        /// <param name="retired">True when the answer left the tag search but stayed in history.</param>
+        /// <exception cref="ArgumentException">An id, a title or a tag is blank, or the versions are not numbered 1 up.</exception>
         public Answer(
             string Id,
             string Title,
@@ -26,97 +103,36 @@ namespace AnointedAutomation.GrantKit.Bank
             IReadOnlyList<AnswerVersion> Versions,
             int latestVersion,
             bool retired)
+            : this(Id, Title, Tags, latestVersion, retired, Versions)
         {
-            if (Id == null)
-            {
-                throw new ArgumentNullException(nameof(Id));
-            }
-            if (!IdRules.IsValid(Id))
-            {
-                throw new ArgumentException(
-                    "Answer id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
-            }
-            if (string.IsNullOrWhiteSpace(Title))
-            {
-                throw new ArgumentException("An answer needs a title.", nameof(Title));
-            }
-            if (Tags == null)
-            {
-                throw new ArgumentNullException(nameof(Tags));
-            }
-            if (Versions == null)
-            {
-                throw new ArgumentNullException(nameof(Versions));
-            }
-            if (Versions.Count == 0)
-            {
-                throw new ArgumentException("An answer needs at least one version.", nameof(Versions));
-            }
-
-            SortedSet<string> normalizedTags = new SortedSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < Tags.Count; i++)
-            {
-                string tag = Tags[i];
-                if (string.IsNullOrWhiteSpace(tag))
-                {
-                    throw new ArgumentException("An answer tag must not be blank.", nameof(Tags));
-                }
-                normalizedTags.Add(tag.Trim().ToLowerInvariant());
-            }
-
-            List<AnswerVersion> orderedVersions = new List<AnswerVersion>(Versions.Count);
-            for (int i = 0; i < Versions.Count; i++)
-            {
-                AnswerVersion item = Versions[i];
-                if (item == null)
-                {
-                    throw new ArgumentException("An answer version must not be null.", nameof(Versions));
-                }
-                int expected = i + 1;
-                if (item.version != expected)
-                {
-                    throw new ArgumentException(
-                        "Answer versions must start at 1 and have no gaps; expected version " + expected
-                        + " but found " + item.version + ".",
-                        nameof(Versions));
-                }
-                orderedVersions.Add(item);
-            }
-            if (latestVersion < 1 || latestVersion > orderedVersions.Count)
-            {
-                throw new ArgumentException(
-                    "Latest version " + latestVersion + " is not one of the " + orderedVersions.Count + " versions.",
-                    nameof(latestVersion));
-            }
-
-            this.Id = Id;
-            this.Title = Title;
-            this.Tags = new List<string>(normalizedTags).AsReadOnly();
-            this.Versions = orderedVersions.AsReadOnly();
-            this.latestVersion = latestVersion;
-            this.retired = retired;
-            Latest = orderedVersions[latestVersion - 1];
         }
 
-        /// <summary>The stable id.</summary>
+        /// <summary>The caller's id for the question, for example <c>mission</c>.</summary>
         public string Id { get; }
 
-        /// <summary>The short title.</summary>
+        /// <summary>The question's title.</summary>
         public string Title { get; }
 
-        /// <summary>The topic tags, lower-case, distinct and sorted in ordinal order.</summary>
+        /// <summary>The topic tags, lower-case and with no duplicate, in the order they were given.</summary>
         public IReadOnlyList<string> Tags { get; }
 
-        /// <summary>Every version, in version order.</summary>
-        public IReadOnlyList<AnswerVersion> Versions { get; }
-
-        /// <summary>The number of the current version.</summary>
+        /// <summary>The version number that is the current wording.</summary>
         public int latestVersion { get; }
 
-        /// <summary>True when the answer is no longer used.</summary>
+        /// <summary>True when the answer has been retired.</summary>
         public bool retired { get; }
 
-        /// <summary>The current version.</summary>
-        public AnswerVersion Latest { get; }
+        /// <summary>Every version, numbered 1 up, including the ones a rollback left behind.</summary>
+        public IReadOnlyList<AnswerVersion> Versions { get { return _versions.AsReadOnly(); } }
+
+        /// <summary>Creates a copy of this answer with a different latest version, retired flag or tags.</summary>
+        /// <param name="latestVersion">The latest version of the copy.</param>
+        /// <param name="retired">The retired flag of the copy.</param>
+        /// <param name="tags">The tags of the copy.</param>
+        /// <returns>The copy; this answer is not changed.</returns>
+        internal Answer CopyWith(int latestVersion, bool retired, IReadOnlyList<string> tags)
+        {
+            return new Answer(Id, Title, tags, latestVersion, retired, _versions);
+        }
     }
 }

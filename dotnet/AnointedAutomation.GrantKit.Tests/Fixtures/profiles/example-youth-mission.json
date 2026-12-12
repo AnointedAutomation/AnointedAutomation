@@ -1,0 +1,26 @@
+{
+  "ein": "12-3456701",
+  "organization_name": "Example Youth Mission",
+  "address_line_1": "100 Example Street",
+  "city": "Example City",
+  "state": "EX",
+  "zip": "00001",
+  "website_url": "https://example.org/youth-mission",
+  "year_founded": "2012",
+  "mission": "Example Youth Mission helps young people learn skills and find good work.",
+  "ntee_code": "B90",
+  "subsection_code": "03",
+  "programs": [
+    {
+      "name": "Youth",
+      "description": "After-school skills and work readiness.",
+      "target_population": "Young people",
+      "areas_served": ["Example City"]
+    }
+  ],
+  "total_revenue": 480000,
+  "expenses_total": 455000,
+  "board_chair_name": "Example Chair",
+  "board_of_directors": ["Example Director One", "Example Director Two"],
+  "demographics_noted": "kept for a later report"
+}

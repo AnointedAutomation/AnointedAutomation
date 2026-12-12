@@ -1,0 +1,42 @@
+{
+  "organization": {
+    "name": "Example Small Church",
+    "city": "Example Village",
+    "state": "EX",
+    "counties": [
+      "Example Village County"
+    ]
+  },
+  "programs": [
+    {
+      "name": "Youth",
+      "participants": 18,
+      "budget": 5400.0,
+      "startDate": "2026-03-01"
+    },
+    {
+      "name": "Seniors",
+      "participants": 12,
+      "budget": 3600.0,
+      "startDate": "2026-03-15"
+    }
+  ],
+  "outcomes": {
+    "enrolled": 40,
+    "completed": 34
+  },
+  "evaluation": {
+    "method": "Monthly check-ins and a year-end review."
+  },
+  "results": {
+    "peopleServed": 30
+  },
+  "report": {
+    "quarter": "2026 Q2",
+    "quarterEnd": "2026-06-30"
+  },
+  "budget": {
+    "matchPercent": 25,
+    "lines": "Personnel: 4,000; Supplies: 1,000"
+  }
+}

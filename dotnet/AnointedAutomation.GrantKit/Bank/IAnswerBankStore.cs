@@ -5,22 +5,24 @@ using System.Collections.Generic;
 namespace AnointedAutomation.GrantKit.Bank
 {
     /// <summary>
-    /// Where the answer bank keeps its answers. The kit ships <see cref="InMemoryAnswerBankStore"/>; a caller that
-    /// wants a database writes its own store, with its own asynchronous work inside these synchronous methods.
+    /// Where a bank keeps its answers. The bank only reads and saves whole <see cref="Answer"/> objects, so a caller
+    /// can keep them in memory, in a file or in a database without the bank knowing which.
     /// </summary>
     public interface IAnswerBankStore
     {
+        /// <summary>Every answer the store holds, in any order.</summary>
+        /// <returns>Every answer.</returns>
+        IReadOnlyList<Answer> All();
+
         /// <summary>Finds one answer by id.</summary>
         /// <param name="id">The answer id. Not blank.</param>
-        /// <returns>The answer, or null when the store has no answer with that id.</returns>
+        /// <returns>The answer, or null when the store has none with that id.</returns>
+        /// <exception cref="System.ArgumentException">The id is null or blank.</exception>
         Answer? Find(string id);
 
-        /// <summary>Saves one answer, replacing a stored answer with the same id.</summary>
-        /// <param name="answer">The answer to save. Not null.</param>
+        /// <summary>Saves an answer, replacing the one with the same id.</summary>
+        /// <param name="answer">The answer to save.</param>
+        /// <exception cref="System.ArgumentNullException">The answer is null.</exception>
         void Save(Answer answer);
-
-        /// <summary>Every stored answer, ordered by id in ordinal order.</summary>
-        /// <returns>The answers.</returns>
-        IReadOnlyList<Answer> All();
     }
 }
