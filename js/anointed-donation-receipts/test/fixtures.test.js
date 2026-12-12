@@ -2,7 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { caseNames, expected, renderCase, storedFiles } from "./fixture.js";
+import { caseNames, expected, inputOf, renderCase, storedFiles } from "./fixture.js";
 
 /**
  * Proves every shared case and every expected file it produces match byte for byte, as one named subtest per case and
@@ -17,6 +17,27 @@ test("every case and file matches the stored bytes", async (t) => {
         assert.equal(text, expected(caseName, fileName), `${caseName}/${fileName} differs from the stored file.`);
       });
     }
+  }
+});
+
+/**
+ * Proves every receipt case writes exactly the stored `receipt.json`, byte for byte, as one named subtest per case, so
+ * a receipt field, a code, a severity or a message that drifts on either stack fails its own case.
+ */
+test("every receipt case matches its receipt json", async (t) => {
+  const receiptCases = caseNames().filter((caseName) => inputOf(caseName).kind === "receipt");
+
+  assert.notEqual(receiptCases.length, 0, "The fixtures hold no receipt case to compare.");
+  for (const caseName of receiptCases) {
+    await t.test(`receipt case ${caseName} matches`, () => {
+      const { outputs } = renderCase(caseName);
+
+      assert.equal(
+        outputs.get("receipt.json"),
+        expected(caseName, "receipt.json"),
+        `${caseName}/receipt.json differs from the stored file.`,
+      );
+    });
   }
 });
 
