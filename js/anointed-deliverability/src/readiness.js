@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
+import { logWarning } from "./logging.js";
 import { MessageKind } from "./unsubscribe.js";
 
 const DEFAULT_TABLE_URL = new URL("../data/readiness-weights.json", import.meta.url);
@@ -93,7 +94,8 @@ export function scoreReadinessWithTable(input, profile, requirementsJson) {
   try {
     parsed = JSON.parse(requirementsJson);
   } catch (error) {
-    throw new TypeError(`The requirement table is not valid JSON: ${error.message}`);
+    logWarning(`The readiness requirement table is not valid JSON: ${error.message}`);
+    throw new TypeError(`The requirement table is not valid JSON: ${error.message}`, { cause: error });
   }
 
   return scoreWithRows(input, profile, parseRows(parsed));

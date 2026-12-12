@@ -2,6 +2,7 @@
 
 import { readFileSync } from "node:fs";
 import { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
+import { logWarning } from "./logging.js";
 
 const DEFAULT_TABLE_URL = new URL("../data/tendlc-rules.json", import.meta.url);
 
@@ -111,7 +112,8 @@ export function loadTenDlcRules(rulesJson) {
   try {
     parsed = JSON.parse(rulesJson);
   } catch (error) {
-    throw new TypeError(`The 10DLC rules table is not valid JSON for this package: ${error.message}`);
+    logWarning(`The 10DLC rules table is not valid JSON: ${error.message}`);
+    throw new TypeError(`The 10DLC rules table is not valid JSON for this package: ${error.message}`, { cause: error });
   }
 
   return validateTable(parsed);
@@ -264,7 +266,11 @@ function validateParameters(parameters) {
   try {
     optOut = new RegExp(parameters.optOutPattern.trim(), "i");
   } catch (error) {
-    throw new TypeError(`The 10DLC rules table has an optOutPattern that is not a valid regular expression: ${error.message}`);
+    logWarning(`The 10DLC rules table has an optOutPattern that is not a valid regular expression: ${error.message}`);
+    throw new TypeError(
+      `The 10DLC rules table has an optOutPattern that is not a valid regular expression: ${error.message}`,
+      { cause: error },
+    );
   }
 
   return Object.freeze({
@@ -469,11 +475,11 @@ function isHttps(url) {
  * @returns {boolean} True when the URL parses and its scheme is http.
  */
 function isHttp(url) {
-  try {
-    return new URL(url.trim()).protocol === "http:";
-  } catch (error) {
+  const trimmed = url.trim();
+  if (!URL.canParse(trimmed)) {
     return false;
   }
+  return new URL(trimmed).protocol === "http:";
 }
 
 /**
