@@ -10,14 +10,29 @@ dotnet tool install --global AnointedAutomation.A11yAudit.Cli
 anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
 ```
 
+The documented trial command runs as written; it writes one file per format into `--out-dir`:
+
+```bash
+anointed-a11y-audit https://example.com/ --pages --max-pages 50 --format json,md,html \
+  --respect-robots --delay-ms 250 --user-agent "anointed-a11y-trial/1.0" --out-dir a11y-report
+```
+
 ## Options
 
 | Option | What it does |
 |---|---|
-| `--format <text\|markdown\|html\|json\|sarif>` | The report format. Text is the default. |
-| `--output <path>` | Write the report to a file instead of the terminal. |
-| `--fail-under <n>` | How many new problems still pass. The default is 0. |
+| `--format <a,b,...>` | The report format: `text`, `markdown` (or `md`), `html`, `json` or `sarif`. Text is the default. A comma list writes one report per format and needs `--out-dir`. |
+| `--output <path>` | Write the one report to a file instead of the terminal. |
+| `--out-dir <dir>` | Write `a11y-report.<ext>` into the directory, one file per format (`.txt`, `.md`, `.html`, `.json`, `.sarif`). |
+| `--fail-on <new\|any\|none>` | What the gate counts: the problems the baseline does not accept (the default), every problem, or none. |
+| `--fail-under <n>` | How many counted problems still pass. The default is 0. |
 | `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |
+| `--pages` | Audit the pages the sitemap names. This is the default. |
+| `--no-pages` | Keep the crawl to the start page and the links it reads. |
+| `--respect-robots` | Obey robots.txt. This is the default. |
+| `--no-respect-robots` | Read every page the crawl finds, even where robots.txt says no. |
+| `--delay-ms <n>` | Wait this many milliseconds between two page reads, 0 to 600000. The default is 0. |
+| `--user-agent <value>` | Send this User-Agent with every read instead of the tool's own. |
 | `--url <page>` | Audit one more page. Repeat the option for more. |
 | `--axe-results <path>` | Merge an axe-core JSON result. Repeat the option for one file per page. |
 | `--baseline <path>` | Do not count the problems this baseline accepts. |
@@ -31,11 +46,11 @@ anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
 | Code | Meaning |
 |---|---|
 | 0 | The run passes the gate, or the call asked for help, version or the rule list. |
-| 1 | The run has more new problems than `--fail-under` allows, or it read no page. |
+| 1 | The run has more counted problems than `--fail-under` allows, or it read no page. |
 | 2 | An argument or an input file was invalid. |
 
-A run that read no page fails the gate, whatever `--fail-under` says, because a site the tool could not reach is not a
-clean site. The summary names the pages read: `read 1 of 2 pages; ...`.
+A run that read no page fails the gate, whatever `--fail-on` and `--fail-under` say, because a site the tool could not
+reach is not a clean site. The summary names the pages read: `read 1 of 2 pages; ...`.
 
 A call that cannot audit never exits 0, so a pipeline cannot read a typo as a pass. The gate summary goes to stderr and
 the report to stdout, so `--format sarif > a11y.sarif` keeps the file valid.

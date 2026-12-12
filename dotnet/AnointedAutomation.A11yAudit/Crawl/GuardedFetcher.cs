@@ -145,17 +145,39 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The default byte cap for one page.</summary>
         public const int DefaultMaxBytes = 2 * 1024 * 1024;
 
+        /// <summary>The agent a fetcher names itself with unless the caller gives another one.</summary>
+        public const string DefaultUserAgent = "anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)";
+
         /// <summary>The one client the default transport uses; it never follows a redirect itself, so the guard sees it.</summary>
         private static readonly HttpClient Client = CreateClient();
 
         private readonly CrawlHttpHandler _handler;
         private readonly TimeSpan _timeout;
         private readonly int _maxBytes;
+        private readonly string _userAgent;
 
-        /// <summary>Creates a fetcher over a real HTTP client.</summary>
+        /// <summary>Creates a fetcher over a real HTTP client with the tool's own user agent.</summary>
         public GuardedFetcher()
-            : this(ReadOverHttpAsync, DefaultTimeout, DefaultMaxBytes)
+            : this(DefaultUserAgent)
         {
+        }
+
+        /// <summary>Creates a fetcher over a real HTTP client with the caller's user agent.</summary>
+        /// <param name="userAgent">
+        /// The agent every read names itself with, for a site whose allowlist names another one. Not null or blank.
+        /// </param>
+        /// <exception cref="ArgumentException"><paramref name="userAgent"/> is blank.</exception>
+        public GuardedFetcher(string userAgent)
+        {
+            if (string.IsNullOrWhiteSpace(userAgent))
+            {
+                throw new ArgumentException("A fetcher needs a user agent that is not blank.", nameof(userAgent));
+            }
+
+            _handler = ReadOverHttpAsync;
+            _timeout = DefaultTimeout;
+            _maxBytes = DefaultMaxBytes;
+            _userAgent = userAgent;
         }
 
         /// <summary>Creates a fetcher over an injected transport.</summary>
@@ -165,6 +187,19 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <exception cref="ArgumentNullException"><paramref name="handler"/> is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException">The timeout or the cap is not positive.</exception>
         public GuardedFetcher(CrawlHttpHandler handler, TimeSpan timeout, int maxBytes)
+            : this(handler, timeout, maxBytes, DefaultUserAgent)
+        {
+        }
+
+        /// <summary>Creates a fetcher over an injected transport with the caller's user agent.</summary>
+        /// <param name="handler">The transport. Not null.</param>
+        /// <param name="timeout">The timeout for one read. More than zero.</param>
+        /// <param name="maxBytes">The byte cap for one body. More than zero.</param>
+        /// <param name="userAgent">The agent the fetcher reports. Not null or blank.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="handler"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">The timeout or the cap is not positive.</exception>
+        /// <exception cref="ArgumentException"><paramref name="userAgent"/> is blank.</exception>
+        public GuardedFetcher(CrawlHttpHandler handler, TimeSpan timeout, int maxBytes, string userAgent)
         {
             if (handler == null)
             {
@@ -178,10 +213,15 @@ namespace AnointedAutomation.A11yAudit.Crawl
             {
                 throw new ArgumentOutOfRangeException(nameof(maxBytes), "The byte cap must be positive.");
             }
+            if (string.IsNullOrWhiteSpace(userAgent))
+            {
+                throw new ArgumentException("A fetcher needs a user agent that is not blank.", nameof(userAgent));
+            }
 
             _handler = handler;
             _timeout = timeout;
             _maxBytes = maxBytes;
+            _userAgent = userAgent;
         }
 
         /// <summary>The timeout for one read.</summary>
@@ -189,6 +229,9 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
         /// <summary>The byte cap for one body.</summary>
         public int maxBytes { get { return _maxBytes; } }
+
+        /// <summary>The agent every read names itself with.</summary>
+        public string userAgent { get { return _userAgent; } }
 
         /// <summary>Reads one page.</summary>
         /// <param name="url">The absolute http or https URL.</param>
@@ -336,17 +379,16 @@ namespace AnointedAutomation.A11yAudit.Crawl
             {
                 Timeout = System.Threading.Timeout.InfiniteTimeSpan
             };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)");
             return client;
         }
 
-        /// <summary>Reads one answer over HTTP with the guard's own cap and timeout.</summary>
+        /// <summary>Reads one answer over HTTP with the guard's own cap, timeout and user agent.</summary>
         /// <param name="uri">The absolute URL to read.</param>
         /// <param name="cancellationToken">Cancels the read.</param>
         /// <returns>The answer.</returns>
-        private static async Task<CrawlHttpResponse> ReadOverHttpAsync(Uri uri, CancellationToken cancellationToken)
+        private async Task<CrawlHttpResponse> ReadOverHttpAsync(Uri uri, CancellationToken cancellationToken)
         {
-            using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri))
+            using (HttpRequestMessage request = CreateRequest(uri))
             using (HttpResponseMessage response = await Client
                 .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false))
@@ -382,6 +424,16 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
                 return new CrawlHttpResponse((int)response.StatusCode, contentType, body, location);
             }
+        }
+
+        /// <summary>Builds a read that names this fetcher's user agent, so a site can allowlist it.</summary>
+        /// <param name="uri">The absolute URL to read.</param>
+        /// <returns>The request.</returns>
+        private HttpRequestMessage CreateRequest(Uri uri)
+        {
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, uri);
+            request.Headers.TryAddWithoutValidation("User-Agent", _userAgent);
+            return request;
         }
     }
 }

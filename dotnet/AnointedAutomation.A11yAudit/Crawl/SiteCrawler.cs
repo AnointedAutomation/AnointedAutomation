@@ -18,6 +18,9 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The default page cap.</summary>
         public const int DefaultMaxPages = 50;
 
+        /// <summary>The longest wait between two page reads, in milliseconds.</summary>
+        public const int MaxDelayMs = 600000;
+
         private readonly List<string> _pageUrls;
 
         /// <summary>Creates crawl options.</summary>
@@ -25,19 +28,27 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <param name="respectRobots">True to keep out the paths robots.txt disallows.</param>
         /// <param name="useSitemap">True to add the pages of <c>/sitemap.xml</c> to the crawl.</param>
         /// <param name="pageUrls">Extra pages to audit, in the order given. Not null.</param>
-        /// <exception cref="ArgumentOutOfRangeException">The cap is below 1 or above the ceiling.</exception>
+        /// <param name="delayMs">Milliseconds to wait between two page reads, 0 to <see cref="MaxDelayMs"/>.</param>
+        /// <exception cref="ArgumentOutOfRangeException">The cap or the delay is outside its range.</exception>
         /// <exception cref="ArgumentNullException"><paramref name="pageUrls"/> is null.</exception>
         public CrawlOptions(
             int maxPages = DefaultMaxPages,
             bool respectRobots = true,
             bool useSitemap = true,
-            IReadOnlyList<string>? pageUrls = null)
+            IReadOnlyList<string>? pageUrls = null,
+            int delayMs = 0)
         {
             if (maxPages < 1 || maxPages > MaxPageCeiling)
             {
                 throw new ArgumentOutOfRangeException(
                     nameof(maxPages),
                     "The page cap must be between 1 and " + MaxPageCeiling.ToString(CultureInfo.InvariantCulture) + ".");
+            }
+            if (delayMs < 0 || delayMs > MaxDelayMs)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(delayMs),
+                    "The delay must be between 0 and " + MaxDelayMs.ToString(CultureInfo.InvariantCulture) + " milliseconds.");
             }
             if (pageUrls == null)
             {
@@ -47,6 +58,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             this.maxPages = maxPages;
             this.respectRobots = respectRobots;
             this.useSitemap = useSitemap;
+            this.delayMs = delayMs;
             _pageUrls = new List<string>(pageUrls);
         }
 
@@ -61,6 +73,9 @@ namespace AnointedAutomation.A11yAudit.Crawl
 
         /// <summary>Extra pages to audit, in the order given.</summary>
         public IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
+
+        /// <summary>Milliseconds to wait between two page reads; 0 reads without a pause.</summary>
+        public int delayMs { get; }
     }
 
     /// <summary>What a crawl read: the pages in crawl order and why it stopped before more.</summary>
@@ -180,6 +195,11 @@ namespace AnointedAutomation.A11yAudit.Crawl
                 {
                     skippedByCap = queue.Count + 1;
                     break;
+                }
+
+                if (pages.Count > 0 && options.delayMs > 0)
+                {
+                    await Task.Delay(options.delayMs, cancellationToken).ConfigureAwait(false);
                 }
 
                 GuardedFetchResult page = await _fetcher.FetchAsync(url, cancellationToken).ConfigureAwait(false);
