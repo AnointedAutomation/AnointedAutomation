@@ -2,134 +2,224 @@
 
 Jesus is King ✝️
 
+> **The policy pages change.** Every rule cites the page it comes from and the date that page was last checked
+> (`2026-12-09` for this release). Re-verify the three pages before each release, as
+> [Before each release](#before-each-release) says, and read the
+> [open questions](#open-questions-in-the-policy-text) before you treat a finding as final.
+
 An offline rules linter that keeps a nonprofit's Google Ad Grants account inside the program policy. It reads the CSV
 exports a person downloads from Google Ads, builds an account snapshot and reports each problem with the policy page it
-cites and the date that page was checked. No Google Ads API, no OAuth, no network, no changes to the account.
+cites and the date that page was checked.
 
-MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.AdGrantsCompliance`.
+**Compliance only.** It does not optimize budgets, bids or keywords, it talks to no service, it changes no account, and
+it is not legal advice or a guarantee of program status.
+
+MIT licensed. Targets net10.0, with no runtime dependencies beyond the base class library. Installs with
+`dotnet add package AnointedAutomation.AdGrantsCompliance`, and the `anointed-adgrants` gate with
+`dotnet tool install --global AnointedAutomation.AdGrantsCompliance.Cli`.
 
 ## Quick start
 
 ```csharp
 using System;
+using System.IO;
 using AnointedAutomation.AdGrantsCompliance;
+using AnointedAutomation.AdGrantsCompliance.Import;
 
-AccountSnapshot snapshot = new AccountSnapshotBuilder()
-    .AddCampaignsCsv(campaignsCsv)
-    .AddAdGroupsCsv(adGroupsCsv)
-    .AddAdsCsv(adsCsv)
-    .AddKeywordsCsv(keywordsCsv)
-    .AddLocationsCsv(locationsCsv)
-    .AddSitelinksCsv(sitelinksCsv)
-    .AddPerformanceCsv(performanceCsv)
-    .Build();
+ReportSet reports = new ReportSet();
+string folder = "exports/ad-grants";
+reports.Add(ReportType.Campaign, File.ReadAllText(Path.Combine(folder, "campaigns.csv")));
+reports.Add(ReportType.AdGroup, File.ReadAllText(Path.Combine(folder, "ad-groups.csv")));
+reports.Add(ReportType.Ad, File.ReadAllText(Path.Combine(folder, "ads.csv")));
+reports.Add(ReportType.Keyword, File.ReadAllText(Path.Combine(folder, "keywords.csv")));
+reports.Add(ReportType.Location, File.ReadAllText(Path.Combine(folder, "locations.csv")));
+reports.Add(ReportType.SitelinkAsset, File.ReadAllText(Path.Combine(folder, "sitelinks.csv")));
+reports.Add(ReportType.Conversion, File.ReadAllText(Path.Combine(folder, "conversions.csv")));
+reports.Add(ReportType.MonthlyAccountStats, File.ReadAllText(Path.Combine(folder, "performance.csv")));
 
-ComplianceOptions options = new ComplianceOptions { clock = TimeProvider.System };
+AccountSnapshot snapshot = SnapshotBuilder.FromReports(reports);
+
+ComplianceOptions options = new ComplianceOptions
+{
+    accountCreated = new DateOnly(2020, 1, 1),
+    clock = TimeProvider.System,
+};
+
 ComplianceReport report = new ComplianceLinter(options).Run(snapshot);
 Console.Write(ComplianceReportWriter.ToText(report));
+Console.Write(report.Passed); // false when any finding is an error
 ```
 
-`report.Passed` is false when any finding is an error.
+`ComplianceOptions.clock` has no default, because the current month decides whether an empty month is a warning or an
+error. Supply it, or the linter refuses the run.
+
+The same check from a shell, with the `anointed-adgrants` dotnet tool:
+
+```
+dotnet tool install --global AnointedAutomation.AdGrantsCompliance.Cli
+anointed-adgrants --dir exports/ad-grants --fail-on error
+```
+
+The tool reads the seven files it needs from the folder and exits 0 when the gate passes, 1 when it fails and 2 for
+invalid arguments or an unreadable export. It reads the seven files with the compatibility column set listed in its
+[README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance.Cli/README.md);
+the library path above uses the column map below.
+
+## How to export each CSV from Google Ads
+
+In Google Ads, open **Reports**, pick the report named below, add the listed columns, then **Download .csv**. The
+importer finds the header row by the column names, so the title and totals rows a download adds are skipped. A `--` or
+an empty cell is unknown data, never zero. Each column name below is the English header text; a localized export
+supplies its own text through `ColumnOverrides`.
+
+| File | Google Ads report | Columns |
+|---|---|---|
+| `campaigns.csv` | Campaigns | `Campaign`, `Campaign status`, `Campaign type` |
+| `ad-groups.csv` | Ad groups | `Campaign`, `Ad group`, `Ad group status` |
+| `ads.csv` | Ads | `Campaign`, `Ad group`, `Ad type`, `Ad status` |
+| `keywords.csv` | Search keywords | `Campaign`, `Ad group`, `Keyword`, `Match type`, `Keyword status`, `Quality Score`, `Impr.`, `Clicks` |
+| `locations.csv` | Locations | `Campaign`, `Location`, `Targeting` |
+| `sitelinks.csv` | Assets, then Sitelinks | `Sitelink text`, `Final URL`, `Status`, and `Campaign` when the asset is not account level |
+| `conversions.csv` | Conversions, then Conversion actions | `Conversion action`, `Category`, `Type`, `Status`, `Include in "Conversions"` |
+| `performance.csv` | Campaigns, split by month | `Month`, `Impr.`, `Clicks`, `Conversions`, and `Campaign` for one row per campaign |
+
+- `Campaign status`, `Ad group status`, `Keyword status`: `Enabled`, `Paused` or `Removed`.
+- `Campaign type`: `Search`, `Smart`, `Display`, `Performance Max`, `Video`, `Shopping`, `Demand Gen` or `App`.
+- `Ad type`: `Text`, `Responsive search ad`, `Responsive display ad` or any other text, which counts as `Other`.
+- `Ad status`: `Enabled`, `Paused` or `Removed`.
+- `Match type`: the export's match type, for example `Phrase`, `Exact` or `Broad`. A negative match type is skipped.
+- `Quality Score`: 1 to 10, or `--` when the export has none.
+- `Targeting`: `Targeted` or `Excluded`. Only a targeted location shows the ads.
+- `Category`: the conversion action category, for example `Other`, `Purchase` or `Sign-up`.
+- `Include in "Conversions"`: `Yes` or `No`.
+- `Month`: `MMMM yyyy` (for example `November 2026`) or `yyyy-MM-dd`.
+
+Every file is optional except `campaigns.csv`, because a snapshot needs one campaign. Leave a report out and its rule
+goes quiet, so the report names the reports it read.
 
 ## Rules
 
-| Rule id | Severity | What it checks | Policy page |
-|---|---|---|---|
-| `account-ctr` | Warning, then Error on the second month in a row | The account CTR is at least 5 percent each month; two consecutive months below the line can deactivate the account | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `quality-score` | Error, unconfirmed | No keyword has a Quality Score of 1 or 2 (the threshold is an option) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
-| `single-word-keyword` | Error | No single-word keyword, except the documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) |
-| `geo-targeting` | Error, and Warning for a broad target | Each campaign uses the presence setting and targets cities or a region | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `structure.ad-groups-per-campaign` | Error | Each enabled campaign holds at least 2 enabled ad groups; a Smart or Performance Max campaign is not checked | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
-| `structure.ads-per-ad-group` | Warning, unconfirmed | Each enabled ad group holds at least 2 enabled ads (the rule can be switched off, and one enabled responsive search ad satisfies it by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
-| `sitelinks` | Error | The account holds at least 2 unique sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion.none` | Error, and Warning for an account created before 2018-01-01 | At least one enabled conversion action is counted in Conversions; an account with tracking off always fails | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion.zero-month` | Error, and Warning for the current month | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion.non-qualifying` | Warning | A page view, visit, time-on-site or scroll action (matched by name or type) is filed in `Other` and kept out of Conversions, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+Every finding carries the rule id, the severity, the policy page, the verification date and how well that page confirms
+the rule. A rule the policy wording does not fully state is `Unconfirmed` and is a warning, so it never fails a gate on
+its own.
+
+| Rule id | Severity | Confidence | What it checks | Policy page |
+|---|---|---|---|---|
+| `account-ctr` | Warning, then Error on the second month in a row | Confirmed | The account CTR is at least 5 percent each month; two consecutive months below the line can deactivate the account | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `quality-score` | Error | **Unconfirmed** | No keyword has a Quality Score at or below the threshold (1 and 2 by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
+| `single-word-keyword` | Error | Confirmed | No single-word keyword, except the ten documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) |
+| `geo-targeting` | Error, and Warning for a broad target | Confirmed | Each campaign has a location target and uses the presence setting | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `structure.ad-groups-per-campaign` | Error | Confirmed | Each enabled campaign holds at least 2 enabled ad groups; a Smart or Performance Max campaign is not checked | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
+| `structure.ads-per-ad-group` | Warning | **Unconfirmed** | Each enabled ad group holds at least 2 enabled ads, or one enabled responsive search ad | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
+| `sitelinks` | Error | Confirmed | The account holds at least 2 sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `conversion.none` | Error, and Warning for an account created before 2018-01-01 | Confirmed | At least one enabled conversion action is counted in Conversions | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `conversion.zero-month` | Error, and Warning for the current month | Confirmed | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `conversion.non-qualifying` | Warning | Confirmed | A page view, visit, time-on-site or scroll action (matched by name or type) is filed in `Other` and kept out of Conversions, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 
 ### The documented single-word exceptions
 
 `charity`, `charities`, `donate`, `donation`, `ngo`, `ngos`, `nonprofit`, `nonprofits`, `volunteer`, `volunteering`.
-Add the organization's own brand terms and approved medical conditions with `ComplianceOptions.BrandTerms` and
-`ComplianceOptions.ApprovedMedicalTerms`.
+The list lives in `SingleKeywordExceptions.Words`, and every comparison uses one normalized form, so `[Volunteer]` and
+`+volunteer` are the word `volunteer`. Add the organization's own brand terms and approved medical conditions with
+`ComplianceOptions.BrandTerms` and `ComplianceOptions.ApprovedMedicalTerms`.
 
 ### Conversions and the account creation date
 
-`ComplianceOptions.accountCreated` is the date the account was created. The account management policy requires
-conversion tracking for an account created on or after 2018-01-01, or for any account that uses conversion-based Smart
-Bidding. This kit does not read the bidding strategy, so an account created before that date gets a warning with that
-note instead of an error. When the date is not given the strictest rule applies, and the finding says so.
+`ComplianceOptions.accountCreated` is the date the account was created. The policy requires conversion tracking for an
+account created on or after 2018-01-01, or for any account that uses conversion-based Smart Bidding. This kit does not
+read the bidding strategy, so an account created before that date gets a warning with that note instead of an error.
+When the date is not given the strictest rule applies, and an info finding says so.
 
-`ComplianceOptions.NonQualifyingConversionTerms` defaults to `NonQualifyingMetrics.Words` (`page view`, `pageview`,
-`homepage`, `visit`, `time on site`, `time-on-site`, `scroll`), and `ComplianceOptions.conversionClickRatioWarning`
-defaults to `0.9`. Each action is judged by its own name and type, so a qualifying action filed in `Purchase` passes.
-`ComplianceOptions.clock` names the current month, so the same snapshot and the same clock give the same report; the
-caller must supply it, because the options hold no default clock. A snapshot built by `SnapshotBuilder` carries the
-conversion actions of the Conversion report; a snapshot built by `AccountSnapshotBuilder` names no action, and then the
-`Conversion tracking` cell decides.
+## Rule coverage
 
-### Two rules are marked unconfirmed
+The matrix below is read by `CoverageMatrixTests`: every rule id appears once, and every test it names exists.
 
-Every finding carries its policy page URL and the verified date (`2026-12-09` for this release), and a rule the policy
-pages do not fully state is marked `FindingConfidence.Unconfirmed`, appears in the text report as
-`[unconfirmed wording]`, and is a warning so it never fails a gate on its own.
+| Rule id | Policy source | Verified | Confidence | Pass test | Fail test | Edge test |
+|---|---|---|---|---|---|---|
+| `account-ctr` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-account-ctr)` | `Edge_ExpectedOutcome(edge-account-ctr)` |
+| `quality-score` | https://support.google.com/nonprofits/answer/9314402 | 2026-12-09 | Unconfirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-quality-score)` | `Edge_ExpectedOutcome(edge-quality-score)` |
+| `single-word-keyword` | https://support.google.com/nonprofits/answer/7587473 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-single-word-keyword)` | `Edge_ExpectedOutcome(edge-single-word-keyword)` |
+| `geo-targeting` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-geo-targeting)` | `Edge_ExpectedOutcome(edge-geo-targeting)` |
+| `structure.ad-groups-per-campaign` | https://support.google.com/nonprofits/answer/9314402 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-structure-ad-groups-per-campaign)` | `Edge_ExpectedOutcome(edge-structure-ad-groups-per-campaign)` |
+| `structure.ads-per-ad-group` | https://support.google.com/nonprofits/answer/9314402 | 2026-12-09 | Unconfirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-structure-ads-per-ad-group)` | `Edge_ExpectedOutcome(edge-structure-ads-per-ad-group)` |
+| `sitelinks` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-sitelinks)` | `Edge_ExpectedOutcome(edge-sitelinks)` |
+| `conversion.none` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-conversion-none)` | `Edge_ExpectedOutcome(edge-conversion-none)` |
+| `conversion.zero-month` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-conversion-zero-month)` | `Edge_ExpectedOutcome(edge-conversion-zero-month)` |
+| `conversion.non-qualifying` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-conversion-non-qualifying)` | `Edge_ExpectedOutcome(edge-conversion-non-qualifying)` |
 
-- **Two ads per ad group.** The compliance guide states the 2 ad groups per campaign minimum but not a 2 ads minimum; a
-  Google FAQ and third-party summaries mention it, and a third-party summary says ad groups with an active responsive
-  search ad were exempted after 2022. `ComplianceOptions.requireTwoAdsPerAdGroup` and
-  `ComplianceOptions.treatRsaAsSatisfying` (default true) control it.
-- **Ad group structure.** Both structure rules count only enabled campaigns, ad groups and ads, and both skip Smart and
-  Performance Max campaigns, which have no ad groups the account builds.
-- **Quality Score threshold.** The guide's prose says Quality Score 1 and 2 are not permitted, while its automated-rule
-  text says "above 3". The rule reports 1 and 2 by default; `ComplianceOptions.qualityScoreThreshold` changes the line.
+The accounts behind the tests are invented CSV folders under
+`dotnet/AnointedAutomation.AdGrantsCompliance.Tests/Fixtures/Accounts`: `compliant`, one `fail-<rule id>` per rule,
+one `edge-<rule id>` per rule, and `messy-mixed`, which breaks several rules at once.
 
-Re-verify every page before a release and move `PolicySources.VerifiedOn`.
+## Options
 
-## Exports
+`ComplianceOptions` holds the settings of one run. A value outside its range is refused when the linter is created, and
+no option has a hidden fallback.
 
-One record is one line. Columns are found by name, case does not matter, and a missing column, a blank required value or
-an unknown value is an `AdGrantsFormatException` naming the export and the 1-based line. Add the exports in this order,
-because each one refers to the one before it.
+| Option | Default | What it does |
+|---|---|---|
+| `minimumCtrPercent` | `5` | The monthly account CTR floor in percent, 0 to 100. |
+| `qualityScoreThreshold` | `2` | The highest Quality Score the rule reports, 1 to 10. |
+| `minimumSitelinks` | `2` | The least number of sitelink assets, not negative. |
+| `requireTwoAdsPerAdGroup` | `true` | Report an enabled ad group with fewer than two enabled ads. |
+| `treatRsaAsSatisfying` | `true` | Treat one enabled responsive search ad as satisfying the two ads rule. |
+| `BrandTerms` | empty | The organization's own brand terms, allowed as single-word keywords. |
+| `ApprovedMedicalTerms` | empty | Approved medical condition terms, allowed as single-word keywords. |
+| `accountCreated` | `null` | The date the account was created, or null when unknown (strictest conversion rule, with an info note). |
+| `clock` | `null` | The clock that names the current month. Required. |
+| `conversionClickRatioWarning` | `0.9` | The conversions to clicks ratio at or above which a month warns, 0 to 1. |
+| `NonQualifyingConversionTerms` | `NonQualifyingMetrics.Words` | The words that mark a conversion action as a non-qualifying metric. |
 
-| Export | Columns |
-|---|---|
-| `campaigns.csv` | `Campaign ID`, `Campaign` |
-| `ad-groups.csv` | `Campaign ID`, `Ad group ID`, `Ad group` |
-| `ads.csv` | `Campaign ID`, `Ad group ID`, `Ad ID`, `Ad type`, `Ad status` |
-| `keywords.csv` | `Campaign ID`, `Ad group ID`, `Keyword`, `Quality Score` |
-| `locations.csv` | `Campaign ID`, `Location setting`, `Location`, `Location type` |
-| `sitelinks.csv` | `Asset` (one row per sitelink asset) |
-| `performance.csv` | `Month`, `Impressions`, `Clicks`, `Conversions`, `Conversion tracking`, `Conversion category` |
+## Open questions in the policy text
 
-- `Ad type`: `text`, `responsive search`, `responsive display` or `other`.
-- `Ad status`: `enabled`, `paused` or `removed`.
-- `Quality Score`: 1 to 10, or `--` when the export has none (such a keyword is not reported).
-- `Location setting`: `presence` or `presence or interest`.
-- `Location type`: `worldwide`, `country`, `region` (or `state`, `province`), `city` (or `postal code`).
-- `Month`: `yyyy-MM` or `yyyy-MM-dd`.
-- `Conversion tracking`: `enabled` or `disabled`; `Conversion category`: `other` or `none`.
-- Every campaign needs at least one location row, and every performance row needs the same conversion tracking and
-  category.
+These are the places where the cited pages do not settle the rule. The kit follows the reading below, marks the rule
+`Unconfirmed` where the wording is second-hand, and says so in the finding.
+
+- **Quality Score 1 and 2 versus above 3 (`quality-score`).** The compliance guide's prose says Quality Score 1 and 2
+  are not permitted, while its automated-rule text says "above 3". The rule reports 1 and 2 by default;
+  `ComplianceOptions.qualityScoreThreshold` moves the line.
+- **Two ads per ad group (`structure.ads-per-ad-group`).** The compliance guide states the 2 ad groups per campaign
+  minimum but not a 2 ads minimum; a Google FAQ and third-party summaries mention it, and a third-party summary says ad
+  groups with an active responsive search ad were exempted after 2022. The rule is a warning,
+  `ComplianceOptions.requireTwoAdsPerAdGroup` switches it off, and `treatRsaAsSatisfying` (default true) accepts one
+  responsive search ad.
+- **Sitelinks per account or per campaign (`sitelinks`).** The account management policy asks for sitelinks without
+  saying whether the count is per account or per campaign. The kit counts every sitelink asset row of the export, which
+  covers both readings; `ComplianceOptions.minimumSitelinks` changes the number.
+
+## Policy sources
+
+The kit cites these three pages, and each finding carries the URL and the date:
+
+- Ad Grants policy compliance guide, https://support.google.com/nonprofits/answer/9314402
+- Account management policy, https://support.google.com/nonprofits/answer/117827
+- Single keyword policy, https://support.google.com/nonprofits/answer/7587473
+
+All three were verified on `2026-12-09` (`PolicySources.VerifiedOn`).
+
+## Before each release
+
+1. Open the three pages listed above and read the rules they state.
+2. Change any rule, message or default the pages have moved.
+3. Move `PolicySources.VerifiedOn` to the day of the re-check.
+4. Move the fixed clock date in `PolicyFreshnessTests.VerifiedOn_Within180Days` to the release date.
+5. Run `dotnet test dotnet/AnointedAutomation.AdGrantsCompliance.Tests`. A citation more than 180 days old fails
+   `PolicyFreshnessTests`, so a release cannot ship on a page nobody re-read.
 
 ## Report output
 
 `ComplianceReportWriter.ToText(report)` writes a header, the counts, one line per finding with its source and a
 `Policy sources` list. `ComplianceReportWriter.ToJson(report)` writes `passed`, `counts`, `findings` (each with
-`ruleId`, `severity`, `confidence`, `message`, `subject`, `sourceUrl`, `verifiedOn`) and `policySources`. Both use LF line
-endings and end with one newline.
+`ruleId`, `severity`, `confidence`, `message`, `subject`, `sourceUrl`, `verifiedOn`) and `policySources`. Both use LF
+line endings and end with one newline, so the same account and the same clock give the same bytes.
 
-## Scope
+## Scope and limits
 
-Compliance only. Budget, bid and keyword optimization, the Google Ads API, OAuth, uploads and changes to an account are
-out of scope, and this kit is not legal advice or a guarantee of program status.
+- Compliance only: no budget, bid or keyword advice, no Google Ads API, no OAuth, no uploads, no changes to an account.
+- No network: every check reads the CSV files you give it and the clock you supply.
+- Not legal advice, and not a guarantee of program status. Google can change the policy at any time; the verified date
+  tells you how current the reading is.
 
-## The command line gate
+## License
 
-`AnointedAutomation.AdGrantsCompliance.Cli` ships the `anointed-adgrants` dotnet tool:
-
-```
-anointed-adgrants --dir exports [--json] [--fail-on error|warning|none]
-```
-
-It reads the seven CSV files from the folder, writes the report to standard output, and exits 0 when the gate passes, 1
-when it fails and 2 for invalid arguments. Files are named `campaigns.csv`, `ad-groups.csv`, `ads.csv`, `keywords.csv`,
-`locations.csv`, `sitelinks.csv` and `performance.csv`.
+MIT. See [LICENSE](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/LICENSE).

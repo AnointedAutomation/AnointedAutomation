@@ -24,7 +24,11 @@ The folder holds `campaigns.csv`, `ad-groups.csv`, `ads.csv`, `keywords.csv`, `l
 [package README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md).
 
 Every finding names its policy page and the date that page was checked. The two rules whose wording the policy pages do
-not fully confirm are warnings and are marked `[unconfirmed wording]`.
+not fully confirm are warnings and are marked `[unconfirmed wording]`. The rules, their citations, the rule coverage
+matrix and the open questions in the policy text are in the
+[package README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md#rules).
+
+Exit code 2 also covers a folder where one of the seven files is missing, because all seven are read on every run.
 
 ## CI example
 
