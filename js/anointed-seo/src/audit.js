@@ -12,20 +12,15 @@ import {
 import { SeoSeverity, SeoFinding, SeoReport } from "./severity.js";
 import { checkMeta, checkMetaPages, checkXRibots } from "./meta.js";
 import { checkLinkIntegrity, collectPageUrls } from "./link-integrity.js";
-import {
-  createGuardedFetch,
-  resolveWithDns,
-  ipBytes,
-  isBlockedAddress,
-  isBlockedHostName,
-  resolutionFailure,
-} from "./host-guard.js";
+import { createGuardedFetch, resolveWithDns, DEFAULT_USER_AGENT } from "./host-guard.js";
+import { createGuardedFetcher, planCrawl } from "./crawling.js";
 
 const DEFAULT_MAX_PAGE_BYTES = 400_000;
 const DEFAULT_MAX_FILE_BYTES = 4_000_000;
 const DEFAULT_MAX_REDIRECTS = 5;
 const DEFAULT_MAX_URLS = 50;
 const DEFAULT_CONCURRENCY = 4;
+const DEFAULT_TIMEOUT_MS = 30_000;
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -122,242 +117,18 @@ function combine(origin, path) {
 }
 
 /**
- * Returns `{ url, reason, resolutionFailed }` when a target is not public, or null when it may be requested. A literal
- * address is checked directly; a name is resolved and every answer must be public, so one private answer blocks it. A
- * name that cannot be resolved is marked `resolutionFailed`, so the caller reports a DNS failure instead of claiming
- * the target is not a public address.
+ * The guarded fetcher options one run needs, built from the resolved settings. A caller that injects its own fetch
+ * owns the User-Agent, so none is added for it; the default transport sends this kit's own name.
  */
-async function blockedTarget(url, settings) {
-  if (settings.allowPrivateHosts) {
-    return null;
-  }
-  let parsed;
-  try {
-    parsed = new URL(url);
-  } catch (error) {
-    return { url, reason: `The address could not be parsed: ${error.message}` };
-  }
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-    return { url, reason: null };
-  }
-  const host = parsed.hostname.replace(/^\[|\]$/g, "");
-  if (!host) {
-    return { url, reason: null };
-  }
-  if (ipBytes(host)) {
-    return isBlockedAddress(host) ? { url, reason: null } : null;
-  }
-  if (isBlockedHostName(host)) {
-    return { url, reason: null };
-  }
-  let addresses;
-  try {
-    addresses = await settings.resolveHost(host);
-  } catch (error) {
-    return { url, reason: resolutionFailure(host, error), resolutionFailed: true };
-  }
-  if (!Array.isArray(addresses) || addresses.length === 0) {
-    return { url, reason: `The host ${host} did not resolve to an address.`, resolutionFailed: true };
-  }
-  return addresses.some((address) => isBlockedAddress(address))
-    ? { url, reason: null, resolutionFailed: false }
-    : null;
-}
-
-/**
- * Reads at most maxBytes from the response stream, so an oversized answer is never buffered whole, and says whether
- * the body went over the cap instead of passing a cut body off as complete.
- *
- * @returns {Promise<{text: string, truncated: boolean}>}
- */
-async function readCapped(response, maxBytes) {
-  if (maxBytes <= 0) {
-    return { text: "", truncated: false };
-  }
-  const stream = response.body;
-  if (!stream || typeof stream.getReader !== "function") {
-    const text = await response.text();
-    return { text: text.slice(0, maxBytes), truncated: text.length > maxBytes };
-  }
-  const reader = stream.getReader();
-  const decoder = new TextDecoder();
-  let bytes = 0;
-  let text = "";
-  let truncated = false;
-  try {
-    while (bytes < maxBytes) {
-      const { done, value } = await reader.read();
-      if (done) {
-        break;
-      }
-      const chunk = value instanceof Uint8Array ? value : new Uint8Array(value);
-      const remaining = maxBytes - bytes;
-      const slice = chunk.length > remaining ? chunk.subarray(0, remaining) : chunk;
-      bytes += slice.length;
-      text += decoder.decode(slice, { stream: true });
-      if (chunk.length > remaining) {
-        truncated = true;
-        break;
-      }
-    }
-    if (!truncated && bytes >= maxBytes) {
-      // One more byte is probed at the cap, so a body that ends exactly there is not called oversized.
-      const extra = await reader.read();
-      truncated = !extra.done && typeof extra.value !== "undefined" && extra.value.length > 0;
-    }
-    text += decoder.decode();
-    return { text, truncated };
-  } finally {
-    try {
-      await reader.cancel();
-    } catch {
-      // The stream was already released.
-    }
-  }
-}
-
-function emptyAnswer(blocked = null, error = null, resolutionFailed = false) {
+function fetchOptions(settings, fetchImpl, injectedFetch) {
   return {
-    statusCode: 0,
-    body: "",
-    contentType: null,
-    vary: null,
-    xRobotsTag: null,
-    blocked,
-    error,
-    resolutionFailed,
-  };
-}
-
-/**
- * Sends one GET and returns the answer, following redirects itself so every target can be checked before it is
- * requested. A refused target is reported as blocked instead of being fetched.
- */
-async function get(fetchImpl, url, accept, settings, maxBytes) {
-  let current = url;
-  for (let hop = 0; hop <= settings.maxRedirects; hop += 1) {
-    const blocked = await blockedTarget(current, settings);
-    if (blocked) {
-      return emptyAnswer(blocked.url, blocked.reason, blocked.resolutionFailed === true);
-    }
-    let response;
-    try {
-      response = await fetchImpl(current, {
-        headers: accept ? { accept } : {},
-        redirect: "manual",
-      });
-    } catch (error) {
-      return emptyAnswer(null, `The request to ${current} failed: ${error.message}`);
-    }
-    if (REDIRECT_STATUSES.has(response.status)) {
-      const location = response.headers.get("location");
-      if (location) {
-        try {
-          current = new URL(location, current).href;
-        } catch (error) {
-          return emptyAnswer(null, `The redirect from ${current} to ${location} is not a valid address: ${error.message}`);
-        }
-        try {
-          await response.body?.cancel();
-        } catch {
-          // The redirect body was already released.
-        }
-        continue;
-      }
-    }
-    try {
-      const capped = await readCapped(response, maxBytes);
-      return {
-        statusCode: response.status,
-        body: capped.text,
-        truncated: capped.truncated,
-        contentType: response.headers.get("content-type"),
-        vary: response.headers.get("vary"),
-        xRobotsTag: response.headers.get("x-robots-tag"),
-        blocked: null,
-        error: null,
-      };
-    } catch (error) {
-      return emptyAnswer(null, `The answer from ${current} could not be read: ${error.message}`);
-    }
-  }
-  return emptyAnswer(null, `More than ${settings.maxRedirects} redirects were followed from ${url}.`);
-}
-
-/**
- * Sends one GET and returns the answer without following a redirect, so the caller sees the 3xx and its Location.
- * The host guard runs first and the body is capped exactly like get().
- */
-async function getOnce(fetchImpl, url, settings, maxBytes, accept = null) {
-  const blocked = await blockedTarget(url, settings);
-  if (blocked) {
-    return {
-      statusCode: null,
-      location: null,
-      contentType: null,
-      body: null,
-      vary: null,
-      xRobotsTag: null,
-      error: null,
-      blocked: blocked.url,
-      blockedReason: blocked.reason ?? "The target is not a public http or https address.",
-    };
-  }
-  let response;
-  try {
-    response = await fetchImpl(url, { headers: accept ? { accept } : {}, redirect: "manual" });
-  } catch (error) {
-    return failedOnce(`The request to ${url} failed: ${error.message}`);
-  }
-  const statusCode = response.status;
-  let location = null;
-  if (REDIRECT_STATUSES.has(statusCode)) {
-    const header = response.headers.get("location");
-    if (header) {
-      try {
-        location = new URL(header, url).href;
-      } catch (error) {
-        return failedOnce(`The redirect from ${url} to ${header} is not a valid address: ${error.message}`);
-      }
-    }
-    try {
-      await response.body?.cancel();
-    } catch {
-      // The redirect body was already released.
-    }
-  }
-  let body = null;
-  if (statusCode === 200) {
-    try {
-      body = (await readCapped(response, maxBytes)).text;
-    } catch (error) {
-      return failedOnce(`The answer from ${url} could not be read: ${error.message}`);
-    }
-  }
-  return {
-    statusCode,
-    location,
-    contentType: response.headers.get("content-type"),
-    body,
-    vary: response.headers.get("vary"),
-    xRobotsTag: response.headers.get("x-robots-tag"),
-    error: null,
-    blocked: null,
-    blockedReason: null,
-  };
-}
-
-function failedOnce(error) {
-  return {
-    statusCode: null,
-    location: null,
-    contentType: null,
-    body: null,
-    vary: null,
-    xRobotsTag: null,
-    error,
-    blocked: null,
-    blockedReason: null,
+    maxBytes: settings.maxFileBytes,
+    maxRedirects: settings.maxRedirects,
+    timeoutMs: DEFAULT_TIMEOUT_MS,
+    allowPrivateHosts: settings.allowPrivateHosts,
+    userAgent: injectedFetch ? "" : DEFAULT_USER_AGENT,
+    resolveHost: settings.resolveHost,
+    fetchImpl,
   };
 }
 
@@ -469,6 +240,7 @@ async function checkSite(
   resources,
   report,
   settings,
+  fetcher,
   paths,
   pageStatusCode,
   checkMarkdown,
@@ -490,7 +262,7 @@ async function checkSite(
       {
         ...settings,
         fetchSitemap: (child) => getChildSitemap(fetchPage, child, settings),
-        isBlocked: (target) => blockedTarget(target, settings),
+        isBlocked: (target) => fetcher.isBlocked(target),
       },
       report,
     );
@@ -616,10 +388,11 @@ export async function auditSite(url, options = {}) {
   if (typeof fetchImpl !== "function") {
     throw new TypeError("auditSite() needs a fetch function.");
   }
+  const fetcher = createGuardedFetcher(fetchOptions(settings, fetchImpl, options.fetch !== undefined));
   const report = new SeoReport();
   const resources = [];
 
-  const page = await get(fetchImpl, url, null, settings, settings.maxPageBytes);
+  const page = await fetcher.get(url, null, settings.maxPageBytes);
   resources.push(new AuditResource(url, page.statusCode, page.contentType));
   if (page.blocked && page.resolutionFailed) {
     report.add(new SeoFinding("audit.page.unreachable", SeoSeverity.Error, page.error, url));
@@ -638,15 +411,16 @@ export async function auditSite(url, options = {}) {
     checkJsonLd(page.body, url, report);
   }
 
-  const fetchPage = (target, accept, maxBytes) => get(fetchImpl, target, accept, settings, maxBytes);
+  const fetchPage = (target, accept, maxBytes) => fetcher.get(target, accept, maxBytes);
   await checkSite(
     fetchPage,
-    (target) => getOnce(fetchImpl, target, settings, settings.maxPageBytes),
+    (target) => fetcher.getOnce(target, null, settings.maxPageBytes),
     originOf(url),
     url,
     resources,
     report,
     settings,
+    fetcher,
     paths,
     page.statusCode,
     options.checkMarkdown !== false,
@@ -784,41 +558,6 @@ export class SitePageAuditResult {
       2,
     );
   }
-}
-
-/** Follows redirects through the one-hop cache, so a URL both the link step and the page crawl need is read once. */
-async function getFollowing(hop, url, accept, maxBytes, maxRedirects) {
-  let current = url;
-  const limit = Math.max(0, maxRedirects);
-  for (let index = 0; index <= limit; index += 1) {
-    const answer = await hop(current, accept, maxBytes);
-    if (answer.blocked) {
-      return { ...emptyAnswer(answer.blocked, answer.blockedReason), finalUrl: current, redirectCount: index };
-    }
-    if (answer.error) {
-      return { ...emptyAnswer(null, answer.error), finalUrl: current, redirectCount: index };
-    }
-    const statusCode = answer.statusCode;
-    if (statusCode === null) {
-      return { ...emptyAnswer(null, `The request for ${current} returned no HTTP status.`), finalUrl: current, redirectCount: index };
-    }
-    if (REDIRECT_STATUSES.has(statusCode) && answer.location) {
-      current = answer.location;
-      continue;
-    }
-    return {
-      statusCode,
-      body: answer.body,
-      contentType: answer.contentType,
-      vary: answer.vary,
-      xRobotsTag: answer.xRobotsTag,
-      blocked: null,
-      error: null,
-      finalUrl: current,
-      redirectCount: index,
-    };
-  }
-  return { ...emptyAnswer(null, `More than ${limit} redirects were followed from ${url}.`), finalUrl: current, redirectCount: limit };
 }
 
 function buildPageSummary(pages, bodies, skipped) {
@@ -995,16 +734,9 @@ export async function auditPages(siteUrl, options = {}) {
   const report = new SeoReport();
   const resources = [];
   const origin = originOf(siteUrl);
-  const cache = new Map();
-  const hop = (target, accept, maxBytes) => {
-    const key = `${accept ?? ""}\n${target}`;
-    if (!cache.has(key)) {
-      cache.set(key, getOnce(fetchImpl, target, settings, maxBytes, accept));
-    }
-    return cache.get(key);
-  };
-  const fetchPage = (target, accept, maxBytes) => getFollowing(hop, target, accept, maxBytes, settings.maxRedirects);
-  const getOnceCached = (target) => hop(target, null, settings.maxPageBytes);
+  const fetcher = createGuardedFetcher(fetchOptions(settings, fetchImpl, options.fetch !== undefined));
+  const fetchPage = (target, accept, maxBytes) => fetcher.getFollowing(target, accept, maxBytes);
+  const getOnceCached = (target) => fetcher.getOnce(target, null, settings.maxPageBytes);
   const getSitemap = (child) => getChildSitemap(fetchPage, child, settings);
 
   const sitemapXml = await checkSite(
@@ -1015,6 +747,7 @@ export async function auditPages(siteUrl, options = {}) {
     resources,
     report,
     settings,
+    fetcher,
     paths,
     200,
     options.checkMarkdown !== false,
@@ -1033,47 +766,42 @@ export async function auditPages(siteUrl, options = {}) {
     );
   }
 
-  const siteHost = new URL(siteUrl).hostname.toLowerCase();
-  const candidates = [];
-  for (const url of collected) {
-    if (new URL(url).hostname.toLowerCase() !== siteHost) {
-      if (pages.source === "list") {
-        report.add(
-          new SeoFinding(
-            "audit.page.foreign-host",
-            SeoSeverity.Warning,
-            `The page URL ${url} is on another host, so the audit did not fetch it.`,
-            url,
-          ),
-        );
-      }
-      continue;
+  const plan = planCrawl(siteUrl, collected, maxPages);
+  if (pages.source === "list") {
+    for (const url of plan.foreignHostUrls) {
+      report.add(
+        new SeoFinding(
+          "audit.page.foreign-host",
+          SeoSeverity.Warning,
+          `The page URL ${url} is on another host, so the audit did not fetch it.`,
+          url,
+        ),
+      );
     }
-    candidates.push(url);
   }
 
-  const skipped = candidates.length > maxPages ? candidates.length - maxPages : 0;
-  const take = Math.min(candidates.length, maxPages);
+  const skipped = plan.skippedByCap;
+  const take = plan.urls.length;
   if (skipped > 0) {
     report.add(
       new SeoFinding(
         "audit.pages.capped",
         SeoSeverity.Info,
-        `Audited ${take} of ${candidates.length} page URLs; ${skipped} were skipped because MaxPages is ${maxPages}.`,
+        `Audited ${take} of ${take + skipped} page URLs; ${skipped} were skipped because MaxPages is ${maxPages}.`,
       ),
     );
   }
 
-  if (candidates.length > 0 && settings.checkLinks && settings.maxUrls > 0) {
+  if (take > 0 && settings.checkLinks && settings.maxUrls > 0) {
     await checkLinkIntegrity(
       getOnceCached,
       origin,
       sitemapXml,
       {
         ...settings,
-        urls: candidates.slice(0, take),
+        urls: plan.urls,
         fetchSitemap: getSitemap,
-        isBlocked: (target) => blockedTarget(target, settings),
+        isBlocked: (target) => fetcher.isBlocked(target),
       },
       report,
     );
@@ -1089,7 +817,7 @@ export async function auditPages(siteUrl, options = {}) {
       if (index >= take) {
         return;
       }
-      const url = candidates[index];
+      const url = plan.urls[index];
       const answer = await fetchPage(url, null, settings.maxPageBytes);
       const pageReport = new SeoReport();
       const finalUrl = answer.finalUrl;

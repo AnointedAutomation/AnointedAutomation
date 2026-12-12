@@ -13,4 +13,5 @@ export * from "./markdown.js";
 export * from "./feeds.js";
 export * from "./webbotauth.js";
 export * from "./audit.js";
+export * from "./crawling.js";
 export * from "./repository.js";

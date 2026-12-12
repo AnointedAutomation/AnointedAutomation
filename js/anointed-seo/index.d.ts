@@ -552,6 +552,52 @@ export function auditRepository(
   },
 ): RepositoryAuditResult;
 
+export const HARD_PAGE_CEILING: number;
+
+export interface GuardedFetchSettings {
+  maxBytes: number;
+  maxRedirects: number;
+  timeoutMs: number;
+  allowPrivateHosts: boolean;
+  userAgent: string;
+  resolveHost: (host: string) => Promise<string[] | null>;
+  fetchImpl: typeof fetch;
+}
+
+export interface FetchAnswer {
+  statusCode: number | null;
+  location?: string | null;
+  contentType: string | null;
+  body: string | null;
+  vary: string | null;
+  xRobotsTag: string | null;
+  truncated?: boolean;
+  error: string | null;
+  blocked: string | null;
+  blockedReason?: string | null;
+  resolutionFailed?: boolean;
+  finalUrl?: string;
+  redirectCount?: number;
+}
+
+export interface GuardedFetcher {
+  get(url: string, accept?: string | null, maxBytes?: number): Promise<FetchAnswer>;
+  getOnce(url: string, accept?: string | null, maxBytes?: number): Promise<FetchAnswer>;
+  getFollowing(url: string, accept?: string | null, maxBytes?: number): Promise<FetchAnswer>;
+  getMany(urls: string[], concurrency: number): Promise<FetchAnswer[]>;
+  isBlocked(url: string): Promise<{ url: string; reason: string | null; resolutionFailed?: boolean } | null>;
+}
+
+export interface CrawlPlan {
+  urls: string[];
+  foreignHostUrls: string[];
+  skippedByCap: number;
+}
+
+export function createGuardedFetcher(options: GuardedFetchSettings): GuardedFetcher;
+export function readSitemapUrls(xml: string): string[];
+export function planCrawl(siteUrl: string, candidates: string[], maxPages: number): CrawlPlan;
+
 export interface WebBotAuthResult {
   verified: boolean;
   status: string;

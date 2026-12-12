@@ -256,6 +256,51 @@ summary also carries `pagesAudited`, `pagesSkippedByCap`, `pagesFailed`, `findin
 `topFindingCodes` (at most 10), `worstPages` (at most 5), `pageScoreAverage` (rounded to 1 decimal) and `pageScoreMin`
 (both null when no page was audited).
 
+## Guarded fetching and crawl planning
+
+The code the audit uses to fetch and to plan a crawl is public, in `AnointedAutomation.SEO.Crawling` (#850), so another
+package reuses the one SSRF-guarded implementation instead of copying it. Nothing here changes what the audit reports.
+
+```csharp
+using AnointedAutomation.SEO.Crawling;
+
+GuardedFetchOptions options = new GuardedFetchOptions(
+    maxBytes: 400000,          // 1 or more; a longer body is cut and flagged
+    maxRedirects: 5,           // 0 or more
+    timeout: TimeSpan.FromSeconds(30),
+    userAgent: "my-crawler/1.0");
+// options.allowPrivateHosts = false, options.ResolveHost and options.Handler are optional.
+
+using (GuardedFetcher fetcher = new GuardedFetcher(options))
+{
+    FetchAnswer page = await fetcher.GetAsync("https://example.com/", null, cancellationToken);
+    FetchAnswer single = await fetcher.GetOnceAsync("https://example.com/old", cancellationToken);
+    IReadOnlyList<FetchAnswer> many = await fetcher.GetManyAsync(urls, concurrency: 4, cancellationToken);
+}
+
+IReadOnlyList<string> sitemapUrls = SitemapUrlReader.ReadUrls(sitemapXml);
+CrawlPlan plan = CrawlPlanner.Plan("https://example.com/", sitemapUrls, maxPages: 25);
+```
+
+The safeguards, in one place:
+
+- The host guard runs on every hop, before the request: a literal loopback, private, link-local or documentation
+  address is refused, a name is resolved and refused when any answer is private, and an unresolvable name is a refusal.
+  `allowPrivateHosts` (off by default) opts back in.
+- The default handler resolves once in its connect callback, refuses a non-public answer there and connects to the
+  address it validated, so DNS rebinding cannot move a connection to a private target.
+- A body is read only to `maxBytes`; one more byte is probed, so a cut body carries `truncated` and `bytesRead` instead
+  of passing as complete.
+- Redirects are followed one hop at a time and capped by `maxRedirects`; `GetOnceAsync` never follows one and returns
+  its `Location`.
+- `timeout` bounds one request.
+- `GetManyAsync` keeps from 1 to 16 requests in flight and returns its answers in input order.
+- One fetcher is one run: answers are cached per URL and Accept value, so a page and its link check share a request.
+- `CrawlPlanner.Plan` keeps the same-origin URLs (scheme, host and port), each URL once, in input order, cut at
+  `maxPages` with a hard ceiling of `HardPageCeiling` (500), and lists the foreign-origin URLs separately.
+- A refused or failed request is a value (`FetchAnswer.blocked`, `Failure`), never an exception; only a bad option
+  throws.
+
 ## ASP.NET Core middleware
 
 `AnointedAutomation.SEO.AspNetCore` wires the engines into ASP.NET Core (#696, #699):

@@ -234,7 +234,7 @@
     },
     {
       "id": "AnointedAutomation.SEO",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "targetFramework": "net10.0",
       "description": "Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting, automatic agent-resource entries), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SEO",
@@ -246,6 +246,7 @@
       },
       "keyNamespaces": [
         "AnointedAutomation.SEO",
+        "AnointedAutomation.SEO.Crawling",
         "AnointedAutomation.SEO.Sitemaps",
         "AnointedAutomation.SEO.IndexNow",
         "AnointedAutomation.SEO.JsonLd",
@@ -288,7 +289,13 @@
         "SitemapIndex",
         "IndexNowEngineResult",
         "IndexNowKey",
-        "CrawlerBots"
+        "CrawlerBots",
+        "GuardedFetcher",
+        "GuardedFetchOptions",
+        "FetchAnswer",
+        "SitemapUrlReader",
+        "CrawlPlanner",
+        "CrawlPlan"
       ],
       "keyMembers": [
         "AuditResource.Failure",
@@ -1426,11 +1433,11 @@
     },
     {
       "id": "@anointedautomation/anointed-seo",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-seo",
-      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI's flat ChatGPT upload and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit (since 1.1.0 including sitemap URL, canonical, redirect and canonical loop link integrity with maxUrls, concurrency and checkLinks), a multi-page audit (since 1.2.0 auditPages with pages.source sitemap or list, maxPages 25, concurrency 4, per-page findings and a summary) and an offline repository code audit, plus the anointed-seo audit CLI (node cli.js in a clone; not on npm yet). Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test).",
+      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI's flat ChatGPT upload and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit (since 1.1.0 including sitemap URL, canonical, redirect and canonical loop link integrity with maxUrls, concurrency and checkLinks), a multi-page audit (since 1.2.0 auditPages with pages.source sitemap or list, maxPages 25, concurrency 4, per-page findings and a summary) a public guarded fetcher, sitemap URL reader and crawl planner (since 1.3.0 createGuardedFetcher, readSitemapUrls, planCrawl) and an offline repository code audit, plus the anointed-seo audit CLI (node cli.js in a clone; not on npm yet). Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test).",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-seo/README.md",
       "dependencies": [],

@@ -258,6 +258,52 @@ Every URL request identifies the tool with an honest User-Agent,
 node cli.js https://example.com --user-agent "anointed-seo-trial/1.0"
 ```
 
+## Guarded fetching and crawl planning
+
+The code the audit uses to fetch and to plan a crawl is public (#850), so another package reuses the one SSRF-guarded
+implementation instead of copying it. Nothing here changes what the audit reports.
+
+```js
+import { createGuardedFetcher, planCrawl, readSitemapUrls } from "@anointedautomation/anointed-seo";
+
+const fetcher = createGuardedFetcher({
+  maxBytes: 400_000,      // whole number, 1 or more
+  maxRedirects: 5,        // whole number, 0 or more
+  timeoutMs: 30_000,      // whole number, 1 or more
+  allowPrivateHosts: false,
+  userAgent: "my-crawler/1.0",
+  resolveHost: async (host) => ["93.184.216.34"],
+  fetchImpl: fetch,
+});
+
+const page = await fetcher.get("https://example.com/");
+const single = await fetcher.getOnce("https://example.com/old");
+const many = await fetcher.getMany(urls, 4);
+
+const urls = readSitemapUrls(sitemapXml);
+const plan = planCrawl("https://example.com/", urls, 25);
+```
+
+Every option is required: a missing one throws a `TypeError` that names it, and a bad number throws a `RangeError`. The
+safeguards, in one place:
+
+- The host guard runs on every hop, before the request: a literal loopback, private, link-local or documentation
+  address is refused, a name is resolved and refused when any answer is private, and an unresolvable name is a refusal.
+  `allowPrivateHosts` (off by default) opts back in.
+- The default transport resolves through the socket's own lookup and connects only to an address it validated, so DNS
+  rebinding cannot move a connection to a private target.
+- A body is read only to `maxBytes`; one more byte is probed, so a cut body carries `truncated` instead of passing as
+  complete.
+- Redirects are followed one hop at a time and capped by `maxRedirects`; `getOnce` never follows one and returns its
+  `location`.
+- `timeoutMs` bounds one request.
+- `getMany` keeps from 1 to 16 requests in flight and returns its answers in input order.
+- One fetcher is one run: single-hop answers are cached per URL and Accept value, so a page and its link check share a
+  request. A redirect hop is not cached, so a self-redirect still counts real requests.
+- `planCrawl` keeps the same-origin URLs (scheme, host and port), each URL once, in input order, cut at `maxPages` with
+  a hard ceiling of `HARD_PAGE_CEILING` (500), and lists the foreign-origin URLs separately.
+- A refused or failed request is a value (`blocked`, `error`), never an exception; only a bad option throws.
+
 ## License
 
 MIT. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-seo

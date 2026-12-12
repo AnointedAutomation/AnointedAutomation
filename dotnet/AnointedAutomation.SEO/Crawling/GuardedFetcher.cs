@@ -1,0 +1,426 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace AnointedAutomation.SEO.Crawling
+{
+    /// <summary>
+    /// The one guarded GET the Anointed Automation packages share: every hop passes the host guard, redirects are
+    /// followed one hop at a time and capped, a body is read only to the byte cap, and a slow answer is cut by the
+    /// timeout. One instance is one run, so answers are cached per URL and Accept value and a page and its link check
+    /// share one request. Dispose it to release the handler it created.
+    /// </summary>
+    public sealed class GuardedFetcher : IDisposable
+    {
+        private readonly ConcurrentDictionary<string, Lazy<Task<FetchAnswer>>> cache = new ConcurrentDictionary<string, Lazy<Task<FetchAnswer>>>(StringComparer.Ordinal);
+        private readonly GuardedFetchOptions options;
+        private readonly HttpClient client;
+        private bool disposed;
+
+        /// <summary>Creates a fetcher and, when the options carry no handler, the guarded handler it owns.</summary>
+        /// <param name="options">The caps, the timeout, the User-Agent and the host policy.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
+        public GuardedFetcher(GuardedFetchOptions options)
+        {
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            this.options = options;
+            HttpMessageHandler? supplied = options.Handler;
+            bool ownsHandler = supplied == null;
+            HttpMessageHandler handler;
+            if (supplied == null)
+            {
+                handler = AnointedAutomation.Shared.HostGuard.CreateHandler(options.allowPrivateHosts, options.ResolveHost, null);
+            }
+            else
+            {
+                handler = supplied;
+            }
+            client = new HttpClient(handler, ownsHandler);
+            client.Timeout = options.timeout;
+        }
+
+        /// <summary>Requests a URL and follows its redirects, up to the redirect cap, guarding every hop.</summary>
+        /// <param name="url">The absolute http or https URL.</param>
+        /// <param name="accept">The <c>Accept</c> value to send, or null for none.</param>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        /// <returns>The answer; a refused or failed request is reported in the answer, never thrown.</returns>
+        public Task<FetchAnswer> GetAsync(string url, string? accept, CancellationToken cancellationToken)
+        {
+            return GetAsync(url, accept, options.maxBytes, cancellationToken);
+        }
+
+        /// <summary>Requests a URL with a body cap of its own, for a file whose cap differs from the page cap.</summary>
+        /// <param name="url">The absolute http or https URL.</param>
+        /// <param name="accept">The <c>Accept</c> value to send, or null for none.</param>
+        /// <param name="maxBytes">The most body bytes this answer may carry.</param>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        /// <returns>The answer; a refused or failed request is reported in the answer, never thrown.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxBytes"/> is not positive.</exception>
+        public async Task<FetchAnswer> GetAsync(string url, string? accept, int maxBytes, CancellationToken cancellationToken)
+        {
+            if (maxBytes <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxBytes), "maxBytes must be positive.");
+            }
+            string current = url;
+            for (int hop = 0; hop <= options.maxRedirects; hop++)
+            {
+                FetchAnswer answer = await SingleAsync(current, accept, maxBytes, url, cancellationToken).ConfigureAwait(false);
+                if (answer.blocked)
+                {
+                    return answer;
+                }
+                if (answer.Failure != null)
+                {
+                    return answer;
+                }
+                if (answer.statusCode == null)
+                {
+                    return FetchAnswer.Failed(url, "The request for " + current + " returned no HTTP status.");
+                }
+                if (IsRedirect(answer.statusCode.Value) && answer.Location != null)
+                {
+                    current = answer.Location;
+                    continue;
+                }
+                return FetchAnswer.Followed(
+                    answer.statusCode.Value,
+                    answer.Body,
+                    answer.ContentType,
+                    answer.Vary,
+                    answer.XRobotsTag,
+                    answer.truncated,
+                    answer.bytesRead,
+                    url,
+                    current,
+                    hop);
+            }
+            return FetchAnswer.Failed(url, "The request was redirected more than " + options.maxRedirects + " times.");
+        }
+
+        /// <summary>Requests a URL without following a redirect, so the caller sees the <c>3xx</c> and its target.</summary>
+        /// <param name="url">The absolute http or https URL.</param>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        /// <returns>The answer; a refused or failed request is reported in the answer, never thrown.</returns>
+        public Task<FetchAnswer> GetOnceAsync(string url, CancellationToken cancellationToken)
+        {
+            return GetOnceAsync(url, null, options.maxBytes, cancellationToken);
+        }
+
+        /// <summary>Requests a URL without following a redirect, with a body cap of its own.</summary>
+        /// <param name="url">The absolute http or https URL.</param>
+        /// <param name="accept">The <c>Accept</c> value to send, or null for none.</param>
+        /// <param name="maxBytes">The most body bytes this answer may carry.</param>
+        /// <param name="cancellationToken">Cancels the request.</param>
+        /// <returns>The answer; a refused or failed request is reported in the answer, never thrown.</returns>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxBytes"/> is not positive.</exception>
+        public Task<FetchAnswer> GetOnceAsync(string url, string? accept, int maxBytes, CancellationToken cancellationToken)
+        {
+            if (maxBytes <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(maxBytes), "maxBytes must be positive.");
+            }
+            return SingleAsync(url, accept, maxBytes, url, cancellationToken);
+        }
+
+        /// <summary>
+        /// One cached single-hop request. The cache is keyed by the exact URL and Accept value, so a URL that a redirect
+        /// chain, the link integrity step and the page crawl all need is requested once.
+        /// </summary>
+        private async Task<FetchAnswer> SingleAsync(string url, string? accept, int maxBytes, string requestedUrl, CancellationToken cancellationToken)
+        {
+            string key = (accept == null ? string.Empty : accept) + "\n" + url;
+            Lazy<Task<FetchAnswer>> task = cache.GetOrAdd(
+                key,
+                ignored => new Lazy<Task<FetchAnswer>>(
+                    () => SendOnceAsync(url, accept, maxBytes, requestedUrl, cancellationToken),
+                    LazyThreadSafetyMode.ExecutionAndPublication));
+            FetchAnswer answer = await task.Value.ConfigureAwait(false);
+            if (answer.Location != null)
+            {
+                // A redirect hop is asked for again on the next request instead of being replayed from the cache, so a
+                // self-redirect still makes a new request each time and the redirect cap counts real requests.
+                Lazy<Task<FetchAnswer>>? removed;
+                cache.TryRemove(key, out removed);
+            }
+            return answer;
+        }
+
+        /// <summary>
+        /// Requests many URLs with a bounded number in flight at once, and returns the answers in the order the URLs
+        /// were given, whatever order they finished in.
+        /// </summary>
+        /// <param name="urls">The absolute http or https URLs.</param>
+        /// <param name="concurrency">How many requests may be in flight at once, from 1 to 16.</param>
+        /// <param name="cancellationToken">Cancels the requests.</param>
+        /// <returns>One answer per URL, in input order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="urls"/> is null.</exception>
+        /// <exception cref="ArgumentOutOfRangeException"><paramref name="concurrency"/> is outside 1 to 16.</exception>
+        public async Task<IReadOnlyList<FetchAnswer>> GetManyAsync(IReadOnlyList<string> urls, int concurrency, CancellationToken cancellationToken)
+        {
+            if (urls == null)
+            {
+                throw new ArgumentNullException(nameof(urls));
+            }
+            if (concurrency < 1 || concurrency > 16)
+            {
+                throw new ArgumentOutOfRangeException(nameof(concurrency), "concurrency must be from 1 to 16.");
+            }
+            FetchAnswer[] answers = new FetchAnswer[urls.Count];
+            using (SemaphoreSlim gate = new SemaphoreSlim(concurrency, concurrency))
+            {
+                Task[] workers = new Task[urls.Count];
+                for (int i = 0; i < urls.Count; i++)
+                {
+                    int index = i;
+                    workers[index] = FetchOneAsync(index, urls[index], gate, answers, cancellationToken);
+                }
+                await Task.WhenAll(workers).ConfigureAwait(false);
+            }
+            return answers;
+        }
+
+        /// <summary>
+        /// The host guard's answer for a target, without making a request: null when it may be fetched, else the reason
+        /// it may not. A resolver failure is a reason, never a silent pass.
+        /// </summary>
+        /// <param name="url">The URL to judge.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>Null when the target may be requested; the guard's reason otherwise.</returns>
+        public async Task<string?> BlockedReasonAsync(string url, CancellationToken cancellationToken)
+        {
+            if (options.allowPrivateHosts)
+            {
+                return null;
+            }
+            if (!IsAbsoluteHttpUrl(url))
+            {
+                return "The target is not an absolute http or https URL.";
+            }
+            Uri parsed = new Uri(url);
+            string host = parsed.DnsSafeHost.Trim('[', ']');
+            try
+            {
+                await ResolveGuardedAsync(host, cancellationToken).ConfigureAwait(false);
+                return null;
+            }
+            catch (HttpRequestException exception)
+            {
+                return Describe(exception);
+            }
+        }
+
+        /// <summary>Releases the handler this fetcher created; a caller-supplied handler is left alone.</summary>
+        public void Dispose()
+        {
+            if (disposed)
+            {
+                return;
+            }
+            disposed = true;
+            client.Dispose();
+        }
+
+        /// <summary>
+        /// Resolves a host and refuses the answer when any address is not public. The default handler calls this again
+        /// from its connect callback, so a name that rebinds between the pre-check and the connection still cannot
+        /// reach a private address.
+        /// </summary>
+        /// <param name="host">The host name or literal address.</param>
+        /// <param name="cancellationToken">Cancellation.</param>
+        /// <returns>The addresses that may be connected to.</returns>
+        /// <exception cref="HttpRequestException">The host is private, unresolvable or has no addresses.</exception>
+        private Task<IReadOnlyList<IPAddress>> ResolveGuardedAsync(string host, CancellationToken cancellationToken)
+        {
+            return AnointedAutomation.Shared.HostGuard.ResolveAsync(host, options.allowPrivateHosts, options.ResolveHost, cancellationToken);
+        }
+
+        private async Task FetchOneAsync(int index, string url, SemaphoreSlim gate, FetchAnswer[] answers, CancellationToken cancellationToken)
+        {
+            await gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            try
+            {
+                answers[index] = await GetAsync(url, null, cancellationToken).ConfigureAwait(false);
+            }
+            finally
+            {
+                gate.Release();
+            }
+        }
+
+        /// <summary>
+        /// Sends one GET without following a redirect. The host guard runs first, and a handler that followed a
+        /// redirect itself is caught because its final URI is guarded before the body is trusted.
+        /// </summary>
+        private async Task<FetchAnswer> SendOnceAsync(string url, string? accept, int maxBytes, string requestedUrl, CancellationToken cancellationToken)
+        {
+            string? reason = await BlockedReasonAsync(url, cancellationToken).ConfigureAwait(false);
+            if (reason != null)
+            {
+                return FetchAnswer.Blocked(url, reason, requestedUrl);
+            }
+            try
+            {
+                using (HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Get, url))
+                {
+                    request.Headers.TryAddWithoutValidation("User-Agent", options.UserAgent);
+                    if (accept != null)
+                    {
+                        request.Headers.TryAddWithoutValidation("Accept", accept);
+                    }
+                    using (HttpResponseMessage response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false))
+                    {
+                        string? followed = UnguardedTarget(response, url);
+                        if (followed != null)
+                        {
+                            string? followedReason = await BlockedReasonAsync(followed, cancellationToken).ConfigureAwait(false);
+                            if (followedReason != null)
+                            {
+                                return FetchAnswer.Blocked(followed, followedReason, requestedUrl);
+                            }
+                        }
+                        int statusCode = (int)response.StatusCode;
+                        string? location = null;
+                        if (IsRedirect(statusCode) && response.Headers.Location != null)
+                        {
+                            Uri next = response.Headers.Location.IsAbsoluteUri
+                                ? response.Headers.Location
+                                : new Uri(new Uri(url), response.Headers.Location);
+                            location = next.ToString();
+                        }
+                        string? body = null;
+                        long bytesRead = 0;
+                        bool truncated = false;
+                        if (statusCode == 200)
+                        {
+                            CappedBody capped = await ReadCappedAsync(response.Content, maxBytes, cancellationToken).ConfigureAwait(false);
+                            body = capped.Text;
+                            bytesRead = capped.bytesRead;
+                            truncated = capped.truncated;
+                        }
+                        MediaTypeHeaderValue? mediaType = response.Content.Headers.ContentType;
+                        string? contentType = mediaType == null ? null : mediaType.ToString();
+                        string? vary = response.Headers.TryGetValues("Vary", out IEnumerable<string>? varyValues) ? string.Join(", ", varyValues) : null;
+                        string? xRobotsTag = response.Headers.TryGetValues("X-Robots-Tag", out IEnumerable<string>? robotValues) ? string.Join(", ", robotValues) : null;
+                        return FetchAnswer.Once(statusCode, location, body, contentType, vary, xRobotsTag, truncated, bytesRead, url, requestedUrl);
+                    }
+                }
+            }
+            catch (HttpRequestException exception)
+            {
+                return FetchAnswer.Failed(requestedUrl, Describe(exception));
+            }
+            catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+            {
+                return FetchAnswer.Failed(requestedUrl, "The request timed out: " + Describe(exception));
+            }
+            catch (IOException exception)
+            {
+                return FetchAnswer.Failed(requestedUrl, Describe(exception));
+            }
+        }
+
+        /// <summary>
+        /// Catches a handler that followed a redirect itself: when the response came from another URI, that URI gets
+        /// the same guard before the body is trusted.
+        /// </summary>
+        private static string? UnguardedTarget(HttpResponseMessage response, string requested)
+        {
+            HttpRequestMessage? sent = response.RequestMessage;
+            if (sent == null)
+            {
+                return null;
+            }
+            Uri? finalUri = sent.RequestUri;
+            if (finalUri == null)
+            {
+                return null;
+            }
+            string value = finalUri.ToString();
+            return string.Equals(value, requested, StringComparison.Ordinal) ? null : value;
+        }
+
+        /// <summary>
+        /// Reads a body only up to the byte limit, so an oversized answer is never buffered whole. One more byte is
+        /// probed at the limit, so a body cut there is flagged as truncated instead of passing as complete.
+        /// </summary>
+        private static async Task<CappedBody> ReadCappedAsync(HttpContent content, int maxBytes, CancellationToken cancellationToken)
+        {
+            using (Stream stream = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false))
+            {
+                using (MemoryStream buffer = new MemoryStream())
+                {
+                    byte[] chunk = new byte[8192];
+                    while (buffer.Length < maxBytes)
+                    {
+                        int want = (int)Math.Min(chunk.Length, maxBytes - buffer.Length);
+                        int read = await stream.ReadAsync(chunk.AsMemory(0, want), cancellationToken).ConfigureAwait(false);
+                        if (read == 0)
+                        {
+                            break;
+                        }
+                        buffer.Write(chunk, 0, read);
+                    }
+                    bool truncated = false;
+                    if (buffer.Length >= maxBytes)
+                    {
+                        int extra = await stream.ReadAsync(chunk.AsMemory(0, 1), cancellationToken).ConfigureAwait(false);
+                        truncated = extra > 0;
+                    }
+                    return new CappedBody(Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length), truncated, buffer.Length);
+                }
+            }
+        }
+
+        /// <summary>The exception message, plus the inner one when there is one, for a finding or a resource row.</summary>
+        private static string Describe(Exception exception)
+        {
+            Exception? inner = exception.InnerException;
+            return inner == null ? exception.Message : exception.Message + " (" + inner.Message + ")";
+        }
+
+        private static bool IsRedirect(int statusCode)
+        {
+            return statusCode == 301 || statusCode == 302 || statusCode == 303 || statusCode == 307 || statusCode == 308;
+        }
+
+        private static bool IsAbsoluteHttpUrl(string? url)
+        {
+            Uri? parsed;
+            if (!Uri.TryCreate(url, UriKind.Absolute, out parsed))
+            {
+                return false;
+            }
+            return string.Equals(parsed.Scheme, Uri.UriSchemeHttp, StringComparison.Ordinal)
+                || string.Equals(parsed.Scheme, Uri.UriSchemeHttps, StringComparison.Ordinal);
+        }
+
+        private readonly struct CappedBody
+        {
+            internal CappedBody(string text, bool truncated, long bytesRead)
+            {
+                Text = text;
+                this.truncated = truncated;
+                this.bytesRead = bytesRead;
+            }
+
+            internal string Text { get; }
+
+            internal bool truncated { get; }
+
+            internal long bytesRead { get; }
+        }
+    }
+}
