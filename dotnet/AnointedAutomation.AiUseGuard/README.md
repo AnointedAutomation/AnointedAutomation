@@ -3,9 +3,9 @@ Jesus is King ✝️
 
 Prompt-side redaction of personal and sensitive values for .NET, plus a Markdown organization AI-use policy template.
 The guard masks names, emails, phone numbers, US Social Security numbers, street addresses and configurable sensitive
-categories (such as pastoral or counseling notes) before a prompt reaches an LLM, and writes a hashed audit entry for
-every value it removes. It has no runtime dependency beyond the BCL and `System.Text.Json`, and one project reference to
-`AnointedAutomation.Concepts`, whose `ILanguageModel` port it decorates.
+categories (such as pastoral or counseling notes) before a prompt reaches an LLM, and records every redaction in an
+audit log that holds an HMAC of each value, never the value. It has no runtime dependency beyond the BCL and
+`System.Text.Json`, and one project reference to `AnointedAutomation.Concepts`, whose `ILanguageModel` port it decorates.
 
 > The guard is a mask, not encryption, and detection is heuristic. A human policy is still required; the template in
 > this package supplies a starting draft, not legal advice. Read the masked prompt before you send it.
@@ -22,20 +22,23 @@ Target: `net10.0`.
 
 ```csharp
 using AnointedAutomation.AiUseGuard;
+using AnointedAutomation.AiUseGuard.Audit;
 using AnointedAutomation.AiUseGuard.Detectors;
 
-RedactionOptions options = new RedactionOptions(
-    BuiltInDetectors.All(),
-    RedactionMaskStyle.CategoryLabel,
-    Environment.GetEnvironmentVariable("AI_GUARD_SALT")!,
-    TimeProvider.System,
-    new IRedactionAuditSink[] { new JsonLinesRedactionAuditSink("ai-guard-audit.jsonl") });
+PromptRedactor redactor = new PromptRedactor(
+    new RedactionOptions(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel));
 
-PromptRedactor redactor = new PromptRedactor(options);
-RedactionResult result = redactor.Redact("Pastor Anna Hale (anna@example.org) asked for prayer.");
+// At least 32 bytes, from a key store. There is no default key.
+byte[] auditKey = Convert.FromBase64String(Environment.GetEnvironmentVariable("AI_GUARD_AUDIT_KEY")!);
+using FileStream log = File.Open("ai-guard-audit.jsonl", FileMode.Append, FileAccess.Write, FileShare.Read);
+RedactionAuditor auditor = new RedactionAuditor(new JsonLinesAuditSink(log), auditKey, TimeProvider.System);
+
+string prompt = "Pastor Anna Hale (anna@example.org) asked for prayer.";
+RedactionResult result = redactor.Redact(prompt);
+await auditor.RecordAsync(result, prompt, correlationId: "request-42", CancellationToken.None);
 
 // result.RedactedText: "[PASTORAL_NOTE]"
-// result.AuditEntries: one entry per masked value, with detector id, category, span and a salted hash
+// the log: one detection entry per masked value, then one summary entry
 ```
 
 ## Mask styles
@@ -67,7 +70,9 @@ ILanguageModel restoring = new RedactingLanguageModel(model, redactor, restorePl
 ```
 
 A sensitive category pack whose action is `Block` refuses the prompt: `Complete` throws `PromptBlockedException`, the
-inner model is never called and no audit entry is written. The exception names the detector and the category only.
+inner model is never called and the redactor writes nothing. The exception names the detector and the category only. A
+caller that must record the refusal gives `RedactionAuditor` a result whose `blocked` flag is true, and the summary
+entry then says `"blocked": true`.
 
 ## Adding your own detector
 
@@ -142,10 +147,20 @@ is left alone. `Mask` (the default) masks the sentence; `Block` refuses the prom
 
 ## Audit log
 
-Each entry holds `occurredAt` (from the injected `TimeProvider`), `detectorId`, `category`, `start`, `length` and
-`valueHash`: SHA-256 of the salt, a newline and the value, as lower-case hex. The raw value never reaches the entry, a
-sink, the log or an exception. Send entries to `JsonLinesRedactionAuditSink` (one JSON object per line), to your own
-`IRedactionAuditSink`, or to several through `RedactionAuditLog`. Keep the salt secret; the same value and salt always
+`RedactionAuditor` turns one result and the prompt it came from into audit entries: one `AuditEntry` per masked value,
+then one summary with the count per category. Every entry holds `timestamp` (one clock reading per call), `correlationId`
+and `kind`. A detection entry adds `category`, `detectorId`, `start`, `length` and `valueHash`; a summary adds
+`categoryCounts`, with its keys in ordinal order, and `blocked` only when the call was blocked, so a normal call carries
+no `blocked` key. `valueHash` is HMAC-SHA256 of the value under a key you supply: at
+least 32 bytes, no default, and the auditor keeps its own copy. No entry holds the value, the prompt or the token map,
+so the log proves what was masked without becoming a second copy of it.
+
+Send entries to `InMemoryAuditSink`, to `JsonLinesAuditSink` over a writable stream you own (one UTF-8 JSON object per
+line, flushed after each entry, closed only by you), or to your own `IRedactionAuditSink`. A failed write is logged at
+error level and thrown, because an audit that fails in silence proves nothing.
+
+The redactor holds no clock, key or sink: it is pure, so the same prompt and options give the same result, and
+`RedactionAuditor` is the only place that hashes or dates an entry. Keep the key secret; the same value and key always
 give the same hash, so a known value can be matched without being stored.
 
 ## AI-use policy template
@@ -172,10 +187,11 @@ acknowledgement. Output is deterministic and dates only come from `effectiveDate
 
 ## Determinism
 
-Same prompt, options and clock give the same bytes: no `DateTime.Now`, no random value and no identifier generated
-inside the guard. The clock is injected, and the audit entry order follows the masked spans. `result.ToJson()` writes the
-redacted text, the spans, the audit entries and the placeholder tokens with fixed keys and order, so two runs give the
-same bytes; it holds no raw value.
+Same prompt and options give the same result: no `DateTime.Now`, no random value and no identifier generated inside the
+guard, which holds no clock and no key. The auditor reads the clock once per call and writes fixed keys in a fixed order,
+so the same result, key, correlation id and clock give byte-identical JSON Lines. `result.ToJson()` writes the redacted
+text, the blocked flag, the spans and the placeholder tokens with fixed keys and order, so two runs give the same bytes;
+it holds no raw value.
 
 ## License
 

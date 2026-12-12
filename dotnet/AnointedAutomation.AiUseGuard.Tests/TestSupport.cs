@@ -11,11 +11,16 @@ using AnointedAutomation.Concepts.Reasoning.Language;
 namespace AnointedAutomation.AiUseGuard.Tests
 {
     /// <summary>A clock that always gives the same instant, so a test can compare output byte for byte.</summary>
-    internal sealed class FixedClock : TimeProvider
+    internal sealed class FixedTimeProvider : TimeProvider
     {
         private readonly DateTimeOffset _now;
 
-        internal FixedClock(DateTimeOffset now)
+        internal FixedTimeProvider()
+            : this(TestGuards.Now)
+        {
+        }
+
+        internal FixedTimeProvider(DateTimeOffset now)
         {
             _now = now;
         }
@@ -23,19 +28,6 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public override DateTimeOffset GetUtcNow()
         {
             return _now;
-        }
-    }
-
-    /// <summary>A sink that keeps the entries it receives, so a test can inspect them.</summary>
-    internal sealed class RecordingAuditSink : IRedactionAuditSink
-    {
-        private readonly List<RedactionAuditEntry> _entries = new List<RedactionAuditEntry>();
-
-        internal IReadOnlyList<RedactionAuditEntry> Entries { get { return _entries.AsReadOnly(); } }
-
-        public void Write(RedactionAuditEntry entry)
-        {
-            _entries.Add(entry);
         }
     }
 
@@ -114,16 +106,24 @@ namespace AnointedAutomation.AiUseGuard.Tests
     /// <summary>The shared values and option builders of the tests.</summary>
     internal static class TestGuards
     {
-        internal static readonly DateTimeOffset Now = new DateTimeOffset(2026, 12, 10, 9, 0, 0, TimeSpan.Zero);
+        internal static readonly DateTimeOffset Now = new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
 
-        internal static RedactionOptions Options(IReadOnlyList<IPiiDetector> detectors, RedactionMaskStyle style, string salt)
+        internal static readonly byte[] AuditKey = new byte[]
         {
-            return new RedactionOptions(detectors, style, salt, new FixedClock(Now), Array.Empty<IRedactionAuditSink>());
+            0x00, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77,
+            0x88, 0x99, 0xaa, 0xbb, 0xcc, 0xdd, 0xee, 0xff,
+            0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
+            0xfe, 0xdc, 0xba, 0x98, 0x76, 0x54, 0x32, 0x10
+        };
+
+        internal static RedactionOptions Options(IReadOnlyList<IPiiDetector> detectors, RedactionMaskStyle style)
+        {
+            return new RedactionOptions(detectors, style);
         }
 
-        internal static RedactionOptions Default(string salt)
+        internal static RedactionOptions Default()
         {
-            return Options(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, salt);
+            return Options(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel);
         }
     }
 }

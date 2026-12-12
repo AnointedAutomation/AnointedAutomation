@@ -10,29 +10,27 @@ namespace AnointedAutomation.AiUseGuard.Tests
 {
     public class RedactorTests
     {
-        /// <summary>Proves an email is masked with its category label and the result holds a hashed audit entry, not the value.</summary>
+        /// <summary>Proves an email is masked with its category label and the result names the detector and category.</summary>
         [Fact]
-        public void Redact_MasksEmailAndHashesTheAuditEntry()
+        public void Redact_MasksEmailWithItsCategoryLabel()
         {
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Default("test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
 
             RedactionResult result = redactor.Redact("Write to mary@example.org today.");
 
             Assert.Equal("Write to [EMAIL] today.", result.RedactedText);
             Assert.Single(result.Matches);
-            Assert.Single(result.AuditEntries);
-            Assert.Equal("email", result.AuditEntries[0].DetectorId);
-            Assert.Equal(RedactionCategory.Email, result.AuditEntries[0].category);
-            Assert.Equal(64, result.AuditEntries[0].ValueHash.Length);
-            Assert.DoesNotContain("mary@example.org", result.AuditEntries[0].ValueHash);
+            Assert.Equal("email", result.Matches[0].DetectorId);
+            Assert.Equal(RedactionCategory.Email, result.Matches[0].category);
             Assert.Empty(result.Placeholders);
+            Assert.False(result.blocked);
         }
 
         /// <summary>Proves the placeholder style numbers the values in document order and maps each token back to its value.</summary>
         [Fact]
         public void Redact_PlaceholderStyleIsReversible()
         {
-            RedactionOptions options = TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt");
+            RedactionOptions options = TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder);
             PromptRedactor redactor = new PromptRedactor(options);
 
             RedactionResult result = redactor.Redact("Send to a@b.com and then c@d.com.");
@@ -52,7 +50,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
                 new NameDetector(new string[] { "Mary Johnson" }, detectCueNames: false, detectCapitalisedSequences: false),
                 new SensitiveCategoryDetector(SensitiveCategoryPack.PastoralNotes)
             };
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel, "test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel));
 
             RedactionResult result = redactor.Redact("Pastoral visit on Tuesday: Mary Johnson asked for prayer. Next item.");
 
@@ -65,7 +63,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public void Redact_RemovesEveryBuiltInValue()
         {
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Default("test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
             string text = "Dr. Anna Hale at 12 Chapel Lane, SSN 123-45-6789, phone 555-123-4567, mail anna@example.org.";
 
             RedactionResult result = redactor.Redact(text);
@@ -87,15 +85,15 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public void Redact_UsesACustomDetector()
         {
             IPiiDetector[] detectors = new IPiiDetector[] { new PhraseDetector("Project X") };
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel, "test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel));
 
             RedactionResult result = redactor.Redact("Project X starts soon.");
 
             Assert.Equal("[SENSITIVE] starts soon.", result.RedactedText);
-            Assert.Equal("phrase", result.AuditEntries[0].DetectorId);
+            Assert.Equal("phrase", result.Matches[0].DetectorId);
         }
 
-        /// <summary>Proves a detector's order never changes the masked text or the audit order.</summary>
+        /// <summary>Proves a detector's order never changes the masked text or the reported spans.</summary>
         [Fact]
         public void Redact_IsIndependentOfDetectorOrder()
         {
@@ -111,91 +109,74 @@ namespace AnointedAutomation.AiUseGuard.Tests
             };
             string text = "Pastoral visit: write to mary@example.org. Next item.";
 
-            RedactionResult first = new PromptRedactor(TestGuards.Options(forward, RedactionMaskStyle.CategoryLabel, "test-salt")).Redact(text);
-            RedactionResult second = new PromptRedactor(TestGuards.Options(backward, RedactionMaskStyle.CategoryLabel, "test-salt")).Redact(text);
+            RedactionResult first = new PromptRedactor(TestGuards.Options(forward, RedactionMaskStyle.CategoryLabel)).Redact(text);
+            RedactionResult second = new PromptRedactor(TestGuards.Options(backward, RedactionMaskStyle.CategoryLabel)).Redact(text);
 
             Assert.Equal(first.RedactedText, second.RedactedText);
-            Assert.Equal(first.AuditEntries.Count, second.AuditEntries.Count);
-            Assert.Equal(first.AuditEntries[0].ValueHash, second.AuditEntries[0].ValueHash);
+            Assert.Equal(first.Matches.Count, second.Matches.Count);
+            for (int i = 0; i < first.Matches.Count; i++)
+            {
+                Assert.Equal(first.Matches[i].DetectorId, second.Matches[i].DetectorId);
+                Assert.Equal(first.Matches[i].start, second.Matches[i].start);
+                Assert.Equal(first.Matches[i].length, second.Matches[i].length);
+            }
         }
 
-        /// <summary>Proves the same text, options and clock give the same text, hashes and timestamps.</summary>
+        /// <summary>Proves the engine is pure: the same text and options give the same text, spans and tokens.</summary>
         [Fact]
         public void Redact_IsDeterministic()
         {
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Default("test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
             string text = "Call 555-123-4567 or mail mary@example.org.";
 
             RedactionResult first = redactor.Redact(text);
             RedactionResult second = redactor.Redact(text);
 
             Assert.Equal(first.RedactedText, second.RedactedText);
-            Assert.Equal(first.AuditEntries.Count, second.AuditEntries.Count);
-            for (int i = 0; i < first.AuditEntries.Count; i++)
-            {
-                Assert.Equal(first.AuditEntries[i].occurredAt, second.AuditEntries[i].occurredAt);
-                Assert.Equal(first.AuditEntries[i].ValueHash, second.AuditEntries[i].ValueHash);
-            }
-            Assert.Equal(TestGuards.Now, first.AuditEntries[0].occurredAt);
+            Assert.Equal(first.Matches.Count, second.Matches.Count);
+            Assert.Equal(first.ToJson(), second.ToJson());
         }
 
-        /// <summary>Proves a different salt gives a different hash for the same value.</summary>
-        [Fact]
-        public void Redact_DifferentSaltChangesTheHash()
-        {
-            string text = "Mail mary@example.org.";
-
-            RedactionResult first = new PromptRedactor(TestGuards.Default("salt-one")).Redact(text);
-            RedactionResult second = new PromptRedactor(TestGuards.Default("salt-two")).Redact(text);
-
-            Assert.Equal(first.RedactedText, second.RedactedText);
-            Assert.NotEqual(first.AuditEntries[0].ValueHash, second.AuditEntries[0].ValueHash);
-        }
-
-        /// <summary>Proves a prompt with nothing to mask comes back unchanged, with no match and no audit entry.</summary>
+        /// <summary>Proves a prompt with nothing to mask comes back unchanged, with no match.</summary>
         [Fact]
         public void Redact_LeavesCleanTextAlone()
         {
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Default("test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
 
             RedactionResult result = redactor.Redact("Grace Church meets on Sunday.");
 
             Assert.Equal("Grace Church meets on Sunday.", result.RedactedText);
             Assert.Empty(result.Matches);
-            Assert.Empty(result.AuditEntries);
+            Assert.False(result.blocked);
         }
 
         /// <summary>Proves the redactor rejects a null prompt and a detector that reports a span outside the prompt.</summary>
         [Fact]
         public void Redact_RejectsNullTextAndABrokenSpan()
         {
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Default("test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
             Assert.Throws<ArgumentNullException>(() => redactor.Redact(null!));
 
             IPiiDetector[] detectors = new IPiiDetector[] { new BrokenDetector() };
-            PromptRedactor broken = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel, "test-salt"));
+            PromptRedactor broken = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel));
             Assert.Throws<InvalidOperationException>(() => broken.Redact("hello"));
         }
 
-        /// <summary>Proves the options reject an undetermined mask style, a null detector list, a blank salt and a null sink list.</summary>
+        /// <summary>Proves the options reject an undetermined mask style, a null detector list and a null detector entry.</summary>
         [Fact]
         public void Options_ValidateTheirInputs()
         {
-            Assert.Throws<ArgumentException>(() => new RedactionOptions(
-                BuiltInDetectors.All(), RedactionMaskStyle.None, "salt", new FixedClock(TestGuards.Now), Array.Empty<IRedactionAuditSink>()));
-            Assert.Throws<ArgumentException>(() => new RedactionOptions(
-                null!, RedactionMaskStyle.CategoryLabel, "salt", new FixedClock(TestGuards.Now), Array.Empty<IRedactionAuditSink>()));
-            Assert.Throws<ArgumentException>(() => new RedactionOptions(
-                BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, " ", new FixedClock(TestGuards.Now), Array.Empty<IRedactionAuditSink>()));
-            Assert.Throws<ArgumentException>(() => new RedactionOptions(
-                BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, "salt", new FixedClock(TestGuards.Now), null!));
+            Assert.Throws<ArgumentException>(() => new RedactionOptions(BuiltInDetectors.All(), RedactionMaskStyle.None));
+            Assert.Throws<ArgumentException>(() => new RedactionOptions(null!, RedactionMaskStyle.CategoryLabel));
+            Assert.Throws<ArgumentException>(() => new RedactionOptions(new IPiiDetector[] { null! }, RedactionMaskStyle.CategoryLabel));
+            Assert.Throws<ArgumentNullException>(() => new PromptRedactor(null!));
         }
 
         /// <summary>Proves a repeated value gets one token that both occurrences share, and one map entry.</summary>
         [Fact]
         public void Redact_ReusesOnePlaceholderForARepeatedValue()
         {
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
 
             RedactionResult result = redactor.Redact("Send to a@b.com and then a@b.com again.");
 
@@ -210,7 +191,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public void Restore_ReturnsTheOriginalText()
         {
             string text = "Mail a@b.com, call 555-123-4567, then mail a@b.com again.";
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
 
             RedactionResult result = redactor.Redact(text);
 
@@ -219,11 +200,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Throws<ArgumentNullException>(() => result.Restore(null!));
         }
 
-        /// <summary>Proves a blocking pack throws PromptBlockedException with no value and writes no audit entry.</summary>
+        /// <summary>Proves a blocking pack throws PromptBlockedException with no value and masks nothing.</summary>
         [Fact]
         public void Redact_ThrowsForABlockPack()
         {
-            RecordingAuditSink sink = new RecordingAuditSink();
             SensitiveCategoryPack pack = new SensitiveCategoryPack(
                 "confession-notes",
                 RedactionCategory.CounselingNote,
@@ -231,28 +211,21 @@ namespace AnointedAutomation.AiUseGuard.Tests
                 1,
                 SensitiveContentAction.Block);
             IPiiDetector[] detectors = new IPiiDetector[] { new SensitiveCategoryDetector(pack) };
-            RedactionOptions options = new RedactionOptions(
-                detectors,
-                RedactionMaskStyle.CategoryLabel,
-                "test-salt",
-                new FixedClock(TestGuards.Now),
-                new IRedactionAuditSink[] { sink });
-            PromptRedactor redactor = new PromptRedactor(options);
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.CategoryLabel));
 
             PromptBlockedException error = Assert.Throws<PromptBlockedException>(() => redactor.Redact("Her confession was long."));
 
             Assert.Equal("confession-notes", error.DetectorId);
             Assert.Equal(RedactionCategory.CounselingNote, error.category);
             Assert.DoesNotContain("Her confession was long", error.Message);
-            Assert.Empty(sink.Entries);
         }
 
-        /// <summary>Proves ToJson is the same bytes across runs and carries no raw value or placeholder value.</summary>
+        /// <summary>Proves a blocked result can state its refusal, so the auditor records it, and ToJson is byte identical.</summary>
         [Fact]
         public void ToJson_IsByteIdenticalAndHidesValues()
         {
             string text = "Mail mary@example.org or call 555-123-4567.";
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
 
             RedactionResult first = redactor.Redact(text);
             RedactionResult second = redactor.Redact(text);
@@ -260,10 +233,25 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
             Assert.Equal(json, second.ToJson());
             Assert.Contains("\"redactedText\":\"Mail [[PII-1]] or call [[PII-2]].\"", json);
+            Assert.Contains("\"blocked\":false", json);
             Assert.Contains("\"detectorId\":\"email\"", json);
             Assert.Contains("\"placeholderTokens\":[\"[[PII-1]]\",\"[[PII-2]]\"]", json);
             Assert.DoesNotContain("mary@example.org", json);
             Assert.DoesNotContain("555-123-4567", json);
+        }
+
+        /// <summary>Proves a result can state that its call was blocked, and the flag survives construction.</summary>
+        [Fact]
+        public void Result_CarriesTheBlockedFlag()
+        {
+            RedactionResult result = new RedactionResult(
+                "Her confession was long.",
+                Array.Empty<RedactionMatch>(),
+                new Dictionary<string, string>(StringComparer.Ordinal),
+                true);
+
+            Assert.True(result.blocked);
+            Assert.Empty(result.Matches);
         }
     }
 }

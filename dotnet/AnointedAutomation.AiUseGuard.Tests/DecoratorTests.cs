@@ -19,7 +19,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             RecordingLanguageModel inner = new RecordingLanguageModel("claude-test");
             RedactingLanguageModel model = new RedactingLanguageModel(
                 inner,
-                new PromptRedactor(TestGuards.Default("test-salt")));
+                new PromptRedactor(TestGuards.Default()));
 
             string reply = await model.Complete("Mail mary@example.org the notes.", CancellationToken.None);
 
@@ -34,7 +34,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             RecordingLanguageModel inner = new RecordingLanguageModel("gemini-test");
             RedactingLanguageModel model = new RedactingLanguageModel(
                 inner,
-                new PromptRedactor(TestGuards.Default("test-salt")));
+                new PromptRedactor(TestGuards.Default()));
 
             Assert.Equal("gemini-test", model.Name);
         }
@@ -46,7 +46,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             RecordingLanguageModel inner = new RecordingLanguageModel("openai-test");
             RedactingLanguageModel model = new RedactingLanguageModel(
                 inner,
-                new PromptRedactor(TestGuards.Default("test-salt")));
+                new PromptRedactor(TestGuards.Default()));
             using CancellationTokenSource source = new CancellationTokenSource();
 
             await model.Complete("Hello.", source.Token);
@@ -58,7 +58,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         [Fact]
         public async Task Constructor_RejectsNulls()
         {
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Default("test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
             RecordingLanguageModel inner = new RecordingLanguageModel("claude-test");
 
             Assert.Throws<ArgumentNullException>(() => new RedactingLanguageModel(null!, redactor));
@@ -73,7 +73,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             RecordingLanguageModel inner = new RecordingLanguageModel("claude-test");
             inner.Reply = "The address is [[PII-1]].";
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt"));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
 
             RedactingLanguageModel restoring = new RedactingLanguageModel(inner, redactor, true);
             string restored = await restoring.Complete("Mail mary@example.org.", CancellationToken.None);
@@ -99,7 +99,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             IPiiDetector[] detectors = new IPiiDetector[] { new SensitiveCategoryDetector(pack) };
             RedactingLanguageModel model = new RedactingLanguageModel(
                 inner,
-                new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.Placeholder, "test-salt")));
+                new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.Placeholder)));
 
             await Assert.ThrowsAsync<PromptBlockedException>(() => model.Complete("Her confession was long.", CancellationToken.None));
 

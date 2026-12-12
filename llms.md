@@ -42,13 +42,13 @@ int size = matrix.Size;
 
 ### AnointedAutomation.AiUseGuard 1.0.0
 
-Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and writes a salted-hash audit entry for each one, so raw values never reach the log, the audit record or an exception.
+Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and records each one in an audit log that holds an HMAC of the value, never the value, so raw values never reach the log, the audit record or an exception.
 
 - Depends on: NuGet none; AnointedAutomation AnointedAutomation.Concepts
 - Namespaces: `AnointedAutomation.AiUseGuard` (results), `.Detectors`, `.Audit`, `.Policy`
-- Key types: `PromptRedactor`, `RedactionOptions`, `RedactionResult`, `RedactionMatch`, `IPiiDetector`, `RedactionCategory`, `RedactionMaskStyle`, `SensitiveContentAction`, `PromptBlockedException`, `RedactionAuditEntry`, `IRedactionAuditSink`, `RedactionAuditLog`, `JsonLinesRedactionAuditSink`, `RedactingLanguageModel`, `AiUsePolicyTemplate`, `AiUsePolicyOptions`, `BuiltInDetectors`, `EmailDetector`, `PhoneNumberDetector`, `SocialSecurityNumberDetector`, `NameDetector`, `AddressDetector`, `DetectorIds`, `SensitiveCategoryDetector`, `SensitiveCategoryPack`
-- Key members: `RedactionOptions` takes the detectors, mask style, hash salt, `TimeProvider` clock and sinks (all required, no defaults); `RedactionResult.Placeholders` is the token-to-value map for `RedactionMaskStyle.Placeholder` and holds raw values; one value gets one token, so `Restore(text)` round-trips the original byte for byte; `ToJson()` is byte identical across runs and holds no raw value; `RedactingLanguageModel.Name` is the inner model's name, `Complete` masks the prompt before the inner call and the third constructor argument restores placeholders in the reply; `SensitiveCategoryPack` takes `minHits` and `action` (only with the full constructor)
-- Notes: detection is heuristic and the mask is not encryption; the longest match wins an overlap; a pack phrase must be a whole word, a sentence below `minHits` is left alone and `action` is `Mask` or `Block` (a `Block` match throws `PromptBlockedException` before any audit entry or inner model call); a sensitive keyword masks its whole sentence; a name after `Mr`/`Mrs`/`Ms`/`Dr`/`Pastor`/`Rev` or in the optional gazetteer is masked, a bare name is not; a Social Security number is found dashed, spaced or bare after an `SSN` cue; the audit `ValueHash` is SHA-256 of the salt, a newline and the value as lower-case hex; `JsonLinesRedactionAuditSink` writes one JSON object per line; the same prompt, options and clock give the same bytes, and `AiUsePolicyTemplate.Generate` dates only from `effectiveDate`; every `RedactionMatch` carries a `confidence` from 0 to 1 (a gazetteer name is `pii.name.gazetteer` at 0.95, a name after a title or role cue is `pii.name` at 0.80, a bare capitalised pair is `pii.name` at 0.50, a street address is `pii.address` at 0.85 and a PO box is 0.90), and `BuiltInDetectors.All()` runs `NameDetector` (no gazetteer, cue names on, the sequence pass off) and `AddressDetector`, both fully offline
+- Key types: `PromptRedactor`, `RedactionOptions`, `RedactionResult`, `RedactionMatch`, `IPiiDetector`, `RedactionCategory`, `RedactionMaskStyle`, `SensitiveContentAction`, `PromptBlockedException`, `AuditEntry`, `AuditEntryKind`, `IRedactionAuditSink`, `RedactionAuditor`, `JsonLinesAuditSink`, `InMemoryAuditSink`, `RedactingLanguageModel`, `AiUsePolicyTemplate`, `AiUsePolicyOptions`, `BuiltInDetectors`, `EmailDetector`, `PhoneNumberDetector`, `SocialSecurityNumberDetector`, `NameDetector`, `AddressDetector`, `DetectorIds`, `SensitiveCategoryDetector`, `SensitiveCategoryPack`
+- Key members: `RedactionOptions` takes the detectors and the mask style (both required, no defaults), and the redactor holds no clock, key or sink; `RedactionAuditor` takes a sink, an HMAC key of at least 32 bytes (no default) and a `TimeProvider`, and `RecordAsync` writes one detection entry per masked value and one summary per call with `timestamp`, `correlationId` and `kind`; `RedactionResult.Placeholders` is the token-to-value map for `RedactionMaskStyle.Placeholder` and holds raw values; one value gets one token, so `Restore(text)` round-trips the original byte for byte; `ToJson()` is byte identical across runs and holds no raw value; `RedactingLanguageModel.Name` is the inner model's name, `Complete` masks the prompt before the inner call and the third constructor argument restores placeholders in the reply; `SensitiveCategoryPack` takes `minHits` and `action` (only with the full constructor)
+- Notes: detection is heuristic and the mask is not encryption; the longest match wins an overlap; a pack phrase must be a whole word, a sentence below `minHits` is left alone and `action` is `Mask` or `Block` (a `Block` match throws `PromptBlockedException` before any audit entry or inner model call); a sensitive keyword masks its whole sentence; a name after `Mr`/`Mrs`/`Ms`/`Dr`/`Pastor`/`Rev` or in the optional gazetteer is masked, a bare name is not; a Social Security number is found dashed, spaced or bare after an `SSN` cue; the audit `ValueHash` is HMAC-SHA256 of the value under the caller's key as lower-case hex, read once per call for the timestamp; `JsonLinesAuditSink` writes one JSON object per line to a caller-owned stream and `InMemoryAuditSink` keeps the entries in memory; the same prompt, result, key, correlation id and clock give byte-identical JSON Lines, and `AiUsePolicyTemplate.Generate` dates only from `effectiveDate`; every `RedactionMatch` carries a `confidence` from 0 to 1 (a gazetteer name is `pii.name.gazetteer` at 0.95, a name after a title or role cue is `pii.name` at 0.80, a bare capitalised pair is `pii.name` at 0.50, a street address is `pii.address` at 0.85 and a PO box is 0.90), and `BuiltInDetectors.All()` runs `NameDetector` (no gazetteer, cue names on, the sequence pass off) and `AddressDetector`, both fully offline
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AiUseGuard (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AiUseGuard/README.md)
 
 ```bash
@@ -59,14 +59,16 @@ dotnet add package AnointedAutomation.AiUseGuard
 using AnointedAutomation.AiUseGuard;
 using AnointedAutomation.AiUseGuard.Detectors;
 
-RedactionOptions options = new RedactionOptions(
-    BuiltInDetectors.All(),
-    RedactionMaskStyle.CategoryLabel,
-    hashSalt,
-    TimeProvider.System,
-    Array.Empty<IRedactionAuditSink>());
+PromptRedactor redactor = new PromptRedactor(
+    new RedactionOptions(BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel));
+RedactionAuditor auditor = new RedactionAuditor(
+    new JsonLinesAuditSink(logStream),
+    auditKey,
+    TimeProvider.System);
 
-RedactionResult result = new PromptRedactor(options).Redact("Mail mary@example.org.");
+string prompt = "Mail mary@example.org.";
+RedactionResult result = redactor.Redact(prompt);
+await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 // result.RedactedText: "Mail [EMAIL]."
 ```
 

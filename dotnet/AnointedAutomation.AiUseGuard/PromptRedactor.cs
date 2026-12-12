@@ -3,25 +3,23 @@
 using System;
 using System.Collections.Generic;
 using System.Text;
-using AnointedAutomation.AiUseGuard.Audit;
 
 namespace AnointedAutomation.AiUseGuard
 {
     /// <summary>
     /// The guard: it runs every detector on a prompt, keeps the longest of two overlapping matches, replaces each kept
-    /// value with its category label or a numbered placeholder, and writes one audit entry per value with a salted hash.
-    /// One value always gets one placeholder, so a repeated value reuses its token and the result restores byte for byte.
-    /// A detector whose action is <see cref="SensitiveContentAction.Block"/> refuses the whole prompt. It is
-    /// deterministic: the same prompt, options and clock give the same bytes, and a detector's order never changes the
-    /// result.
+    /// value with its category label or a numbered placeholder, and reports what it masked. One value always gets one
+    /// placeholder, so a repeated value reuses its token and the result restores byte for byte. A detector whose action
+    /// is <see cref="SensitiveContentAction.Block"/> refuses the whole prompt. It is pure and deterministic: it holds no
+    /// clock, no hash key and no sink, so the same prompt and options give the same result and
+    /// <see cref="Audit.RedactionAuditor"/> writes the audit log from that result.
     /// </summary>
     public sealed class PromptRedactor
     {
         private readonly RedactionOptions _options;
-        private readonly RedactionAuditLog _auditLog;
 
         /// <summary>Creates a redactor.</summary>
-        /// <param name="options">The detectors, mask style, salt, clock and sinks. Not null.</param>
+        /// <param name="options">The detectors and the mask style. Not null.</param>
         /// <exception cref="ArgumentNullException"><paramref name="options"/> is null.</exception>
         public PromptRedactor(RedactionOptions options)
         {
@@ -31,15 +29,14 @@ namespace AnointedAutomation.AiUseGuard
             }
 
             _options = options;
-            _auditLog = new RedactionAuditLog(options.AuditSinks);
         }
 
         /// <summary>Masks every value the detectors find in one prompt.</summary>
         /// <param name="text">The prompt. Not null.</param>
-        /// <returns>The masked prompt, the masked matches, the audit entries and the placeholder map.</returns>
+        /// <returns>The masked prompt, the masked matches and the placeholder map.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
         /// <exception cref="InvalidOperationException">A detector reported a null match or a span outside the prompt.</exception>
-        /// <exception cref="PromptBlockedException">A detector whose action is <see cref="SensitiveContentAction.Block"/> matched the prompt; nothing is masked, logged or sent.</exception>
+        /// <exception cref="PromptBlockedException">A detector whose action is <see cref="SensitiveContentAction.Block"/> matched the prompt; nothing is masked or sent.</exception>
         public RedactionResult Redact(string text)
         {
             if (text == null)
@@ -55,13 +52,10 @@ namespace AnointedAutomation.AiUseGuard
                 return new RedactionResult(
                     text,
                     Array.Empty<RedactionMatch>(),
-                    Array.Empty<RedactionAuditEntry>(),
                     new Dictionary<string, string>(StringComparer.Ordinal));
             }
 
-            DateTimeOffset occurredAt = _options.Clock.GetUtcNow();
             StringBuilder masked = new StringBuilder(text.Length);
-            List<RedactionAuditEntry> entries = new List<RedactionAuditEntry>(kept.Count);
             Dictionary<string, string> placeholders = new Dictionary<string, string>(StringComparer.Ordinal);
             Dictionary<string, string> tokensByValue = new Dictionary<string, string>(StringComparer.Ordinal);
             int cursor = 0;
@@ -71,20 +65,10 @@ namespace AnointedAutomation.AiUseGuard
                 masked.Append(text, cursor, match.start - cursor);
                 masked.Append(Mask(match, tokensByValue, placeholders));
                 cursor = match.start + match.length;
-
-                RedactionAuditEntry entry = new RedactionAuditEntry(
-                    occurredAt,
-                    match.DetectorId,
-                    match.category,
-                    match.start,
-                    match.length,
-                    ValueHasher.Hash(_options.HashSalt, match.Value));
-                entries.Add(entry);
-                _auditLog.Write(entry);
             }
 
             masked.Append(text, cursor, text.Length - cursor);
-            return new RedactionResult(masked.ToString(), kept.AsReadOnly(), entries.AsReadOnly(), placeholders);
+            return new RedactionResult(masked.ToString(), kept.AsReadOnly(), placeholders);
         }
 
         /// <summary>Runs every detector and checks each match against the prompt.</summary>
