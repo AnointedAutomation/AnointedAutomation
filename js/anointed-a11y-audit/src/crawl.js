@@ -6,7 +6,7 @@
  * same-host sitemap or page list, a page cap and one read per page, so two runs read the same pages in the same order.
  */
 
-import { mergeAxeResults } from "./axe.js";
+import { mergeAxeResults } from "./axe-import.js";
 import { evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
 import { A11yImpact, A11ySource, A11yStatus } from "./model.js";
 import { parseHtml } from "./html.js";

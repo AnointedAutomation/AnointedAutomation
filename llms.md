@@ -822,7 +822,7 @@ anointed_automation.sample_option = first;second
 
 ## JavaScript packages
 
-### @anointedautomation/anointed-a11y-audit 1.0.0
+### @anointedautomation/anointed-a11y-audit 1.1.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit
 - Runtime: Node 20+. Zero dependencies.
@@ -842,6 +842,15 @@ suite and render byte for byte. Key exports: `A11yRule`, `A11yFinding`, `A11yLev
 `logError`. Every caught failure writes one log line at Warning or higher, with the id of the call, before it is
 handled. The `anointed-a11y` command writes text, Markdown, HTML, JSON or SARIF and exits 0 on a pass, 1 on a gate
 failure and 2 on a bad argument.
+1.1.0 adds the callable command and the score. `parseCliArgs(argv)` reads the flags and `runA11yCli(argv, io)` returns
+the exit code, in the shape of `anointed-seo`'s CLI, and the root `cli.js` is the three-line `bin` that calls it. `CLI_EXIT`
+holds 0 pass, 1 gate failure and 2 invalid arguments, and `CLI_USAGE` is the help text. `pageScore` and `siteScore` are 100
+minus the weighted failed findings (critical 10, serious 5, moderate 2, minor 1), per page and as the mean of the pages
+rounded, and `SCORE_WEIGHTS` and `impactWeight` document the weights. `fingerprint(finding)` is the SHA-256 of the rule id,
+the page URL, the path and the snippet, so a baseline or a report can recognize the same problem across runs. The renderers
+are split into `src/report-text.js`, `src/report-md.js` and `src/report-html.js` over `src/report-common.js`, and the module
+names are `src/crawl.js`, `src/axe-import.js`, `src/report-text.js`, `src/report-md.js`, `src/report-html.js`,
+`src/baseline.js`, `src/score.js`, `src/sarif.js` and `src/cli.js`.
 
 ### @anointedautomation/sso 0.2.7
 
