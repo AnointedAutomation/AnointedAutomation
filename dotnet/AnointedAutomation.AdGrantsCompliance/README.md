@@ -40,13 +40,28 @@ Console.Write(ComplianceReportWriter.ToText(report));
 | `structure.ad-groups-per-campaign` | Error | Each enabled campaign holds at least 2 enabled ad groups; a Smart or Performance Max campaign is not checked | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 | `structure.ads-per-ad-group` | Warning, unconfirmed | Each enabled ad group holds at least 2 enabled ads (the rule can be switched off, and one enabled responsive search ad satisfies it by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
 | `sitelinks` | Error | The account holds at least 2 unique sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
-| `conversion-tracking` | Error, and Warning for an empty month | Conversion tracking is on, the category is `Other`, and each month logs at least 1 conversion | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) |
+| `conversion.none` | Error, and Warning for an account created before 2018-01-01 | At least one enabled conversion action is counted in Conversions; an account with tracking off always fails | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `conversion.zero-month` | Error, and Warning for the current month | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
+| `conversion.non-qualifying` | Warning | A page view, visit, time-on-site or scroll action is filed in `Other` and kept out of Conversions, the account category is `Other`, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) |
 
 ### The documented single-word exceptions
 
 `charity`, `charities`, `donate`, `donation`, `ngo`, `ngos`, `nonprofit`, `nonprofits`, `volunteer`, `volunteering`.
 Add the organization's own brand terms and approved medical conditions with `ComplianceOptions.BrandTerms` and
 `ComplianceOptions.ApprovedMedicalTerms`.
+
+### Conversions and the account creation date
+
+`ComplianceOptions.accountCreated` is the date the account was created. The account management policy requires
+conversion tracking for an account created on or after 2018-01-01, or for any account that uses conversion-based Smart
+Bidding. This kit does not read the bidding strategy, so an account created before that date gets a warning with that
+note instead of an error. When the date is not given the strictest rule applies, and the finding says so.
+
+`ComplianceOptions.NonQualifyingConversionTerms` defaults to `NonQualifyingMetrics.Words` (`page view`, `pageview`,
+`homepage`, `visit`, `time on site`, `time-on-site`, `scroll`), and `ComplianceOptions.conversionClickRatioWarning`
+defaults to `0.9`. `ComplianceOptions.clock` names the current month, so the same snapshot and the same clock give the
+same report. A snapshot built by `SnapshotBuilder` carries the conversion actions of the Conversion report; a snapshot
+built by `AccountSnapshotBuilder` names no action, and then the `Conversion tracking` cell decides.
 
 ### Two rules are marked unconfirmed
 

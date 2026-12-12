@@ -349,52 +349,5 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
         }
-
-        /// <summary>An account without conversion tracking is an error.</summary>
-        [Fact]
-        public void ConversionTracking_TrackingOff_IsAnError()
-        {
-            AccountSnapshot snapshot = SampleAccount.Snapshot(
-                new ConversionTracking(false, ConversionCategory.Other),
-                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
-
-            IReadOnlyList<AdGrantsFinding> findings = new ConversionTrackingRule().Evaluate(snapshot);
-
-            Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
-        }
-
-        /// <summary>A conversion category other than Other does not qualify.</summary>
-        [Fact]
-        public void ConversionTracking_WrongCategory_IsAnError()
-        {
-            AccountSnapshot snapshot = SampleAccount.Snapshot(
-                new ConversionTracking(true, ConversionCategory.None),
-                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
-
-            IReadOnlyList<AdGrantsFinding> findings = new ConversionTrackingRule().Evaluate(snapshot);
-
-            Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
-        }
-
-        /// <summary>A month with no conversion is a warning, because the program asks for one a month.</summary>
-        [Fact]
-        public void ConversionTracking_MonthWithoutConversion_IsAWarning()
-        {
-            List<MonthlyPerformance> months = new List<MonthlyPerformance>
-            {
-                SampleAccount.Month(2026, 1, 1000, 100, 0),
-            };
-            AccountSnapshot snapshot = SampleAccount.SnapshotOf(
-                months.AsReadOnly(),
-                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
-
-            IReadOnlyList<AdGrantsFinding> findings = new ConversionTrackingRule().Evaluate(snapshot);
-
-            Assert.Single(findings);
-            Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
-            Assert.Equal("2026-01", findings[0].Subject);
-        }
     }
 }

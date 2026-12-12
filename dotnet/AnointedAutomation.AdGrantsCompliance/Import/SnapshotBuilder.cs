@@ -62,8 +62,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             List<ReportType> loadedReports = new List<ReportType>();
             Dictionary<DateOnly, MonthDraft> months = new Dictionary<DateOnly, MonthDraft>();
             int sitelinkAssets = 0;
-            int includedActions = 0;
-            int otherCategoryActions = 0;
+            List<ConversionAction> conversionActions = new List<ConversionAction>();
 
             for (int i = 0; i < ReportOrder.Length; i++)
             {
@@ -96,7 +95,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                         sitelinkAssets = ReadSitelinkAssets(report, campaignsByName);
                         break;
                     case ReportType.Conversion:
-                        ReadConversions(report, ref includedActions, ref otherCategoryActions);
+                        ReadConversions(report, conversionActions);
                         break;
                     default:
                         ReadMonthlyAccountStats(report, months);
@@ -132,8 +131,26 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 campaignList.Add(campaigns[i].ToCampaignData());
             }
 
+            bool tracked = false;
+            bool otherCategory = false;
+            for (int i = 0; i < conversionActions.Count; i++)
+            {
+                ConversionAction action = conversionActions[i];
+                // Only an enabled action the account counts in Conversions tracks a conversion the program accepts.
+                if (!action.isEnabled || !action.includeInConversions)
+                {
+                    continue;
+                }
+
+                tracked = true;
+                if (action.IsInOtherCategory)
+                {
+                    otherCategory = true;
+                }
+            }
+
             ConversionCategory category = ConversionCategory.None;
-            if (otherCategoryActions > 0)
+            if (otherCategory)
             {
                 category = ConversionCategory.Other;
             }
@@ -142,7 +159,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 campaignList.AsReadOnly(),
                 monthList.AsReadOnly(),
                 sitelinkAssets,
-                new ConversionTracking(includedActions > 0, category),
+                new ConversionTracking(tracked, category),
+                conversionActions.AsReadOnly(),
                 loadedReports.AsReadOnly());
         }
 
@@ -331,18 +349,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
         /// <summary>Reads the conversion action report.</summary>
         /// <param name="report">The report.</param>
-        /// <param name="includedActions">The count of actions the account counts in Conversions.</param>
-        /// <param name="otherCategoryActions">The count of included actions in the Other category.</param>
+        /// <param name="actions">The actions in file order.</param>
         /// <exception cref="AdGrantsCsvException">A value is missing or not valid.</exception>
-        private static void ReadConversions(Report report, ref int includedActions, ref int otherCategoryActions)
+        private static void ReadConversions(Report report, List<ConversionAction> actions)
         {
             for (int i = 0; i < report.Rows.Count; i++)
             {
                 CsvRow row = report.Rows[i];
-                report.Required(row, "Conversion action");
+                string name = report.Required(row, "Conversion action");
                 string category = report.Required(row, "Category");
-                report.Required(row, "Type");
-                ParseStatus(row, report, "Status");
+                string type = report.Required(row, "Type");
+                EntityStatus status = ParseStatus(row, report, "Status");
                 string includeText = report.Required(row, "Include in \"Conversions\"");
                 bool include;
                 if (string.Equals(includeText, "Yes", StringComparison.OrdinalIgnoreCase))
@@ -362,16 +379,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                         "The value '" + includeText + "' is not Yes or No.");
                 }
 
-                if (!include)
-                {
-                    continue;
-                }
-
-                includedActions++;
-                if (string.Equals(category, "Other", StringComparison.OrdinalIgnoreCase))
-                {
-                    otherCategoryActions++;
-                }
+                actions.Add(new ConversionAction(name, type, category, status, include));
             }
         }
 
