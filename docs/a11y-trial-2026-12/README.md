@@ -10,6 +10,9 @@ sandbox, 2026-12-12) has no outbound network except an allowlist (npm, PyPI, the
 DNS name does not resolve and the HTTP proxy answers `403` to a `CONNECT`, so no page was read. A report is not
 written from guesses: a report with no page data is worse than no report.
 
+This record does not close #860. The issue stays open until a machine with internet access writes the four reports,
+fills the table, posts it on #860 and does the drift check. Its pull request references it, and does not close it.
+
 ## What the trial still has to do
 
 On a machine with internet access, per host, in this order, never in parallel:
@@ -64,23 +67,28 @@ What the CLI does give the trial:
 
 ## Defects confirmed while attempting the run
 
-1. A crawl that read no page at all passes the gate. A one-page probe of `https://www.anointedautomation.net/` failed
-   at the transport, wrote a JSON report with `"pagesFailed": 1` and `"failure": "The request failed: ... 403"`, then
-   printed `0 new problems ... fail-under 0: pass` and exited 0. A dead network reads as a clean site.
-2. No politeness delay exists, so the 250 ms the issue requires (and any site's tolerance) cannot be met.
-3. One report format per run, with no output folder: the three formats need three crawls of the same site.
-4. No request log: the run log cannot show requests per host, which is an acceptance criterion of #860.
-5. The flags the issue and the #856 flag spec name are absent, so the documented command cannot run.
+1. [#994](https://github.com/AnointedAutomation/AnointedAutomation/issues/994) A crawl that read no page at all
+   passes the gate. A one-page probe of `https://www.anointedautomation.net/` failed at the transport, wrote a JSON
+   report with `"pagesFailed": 1` and `"failure": "The request failed: ... 403"`, then printed
+   `0 new problems ... fail-under 0: pass` and exited 0. A dead network reads as a clean site. Severity: medium.
+2. [#995](https://github.com/AnointedAutomation/AnointedAutomation/issues/995) No politeness delay exists, so the
+   250 ms the issue requires cannot be met and requests go back to back. Severity: medium.
+3. [#996](https://github.com/AnointedAutomation/AnointedAutomation/issues/996) The flags the issue and the #856 flag
+   spec name are absent, so the documented command exits 2 and audits nothing. Severity: medium.
+4. [#997](https://github.com/AnointedAutomation/AnointedAutomation/issues/997) One report format per run, with no
+   output folder: the three formats need three crawls of the same site. Severity: low.
+5. [#998](https://github.com/AnointedAutomation/AnointedAutomation/issues/998) No request log: the run log cannot show
+   requests per host, which is an acceptance criterion of #860. Severity: low.
 
-None of these is fixed here: the issue puts tool fixes in their own issues. They are also not filed yet, because the
-numbering and severity should be set with the owner.
+Each defect is its own issue in this repository, as #860 asks. None is fixed here: the issue puts tool fixes in their
+own issues. No site was edited and nothing was filed in the sites' repositories.
 
 ## Acceptance criteria of #860
 
 - [ ] Reports for all four sites in their folders, and the table complete: **open, blocked on network access.**
-- [ ] The comment lists tool defects, each a filed issue: **open, the five defects above are ready to file.**
-- [ ] No request to a host other than the four, with request counts in the run log: **blocked on defect 4.**
-- [ ] robots.txt honored and the delay noted: **robots is honored; the delay does not exist yet (defect 2).**
+- [x] The comment lists tool defects, each a filed issue: **#994, #995, #996, #997 and #998.**
+- [ ] No request to a host other than the four, with request counts in the run log: **blocked on #998.**
+- [ ] robots.txt honored and the delay noted: **robots is honored; the delay does not exist yet (#995).**
 
 ## Out of scope
 
