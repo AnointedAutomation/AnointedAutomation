@@ -55,4 +55,20 @@ reach is not a clean site. The summary names the pages read: `read 1 of 2 pages;
 A call that cannot audit never exits 0, so a pipeline cannot read a typo as a pass. The gate summary goes to stderr and
 the report to stdout, so `--format sarif > a11y.sarif` keeps the file valid.
 
+The run log on stderr writes one line per host, in host order, then the gate summary:
+
+```text
+anointed-a11y-audit: www.example.com: 51 requests, 50 pages read, 3 paths kept out by robots.txt, no delay between requests.
+anointed-a11y-audit: read 50 of 50 pages; 12 new problems ... fail-under 0: fail.
+```
+
+Each host line ends with the delay the run used: `250 ms delay between pages` when `--delay-ms` is set, and `no delay
+between requests` when it is not.
+
+A run the guard refused every URL for prints `0 requests sent`, so an empty log is never read as a clean crawl.
+
+Save it with `2> run.log`, and a trial run can show that it sent requests to no other host, how many it sent, how it
+paced itself and how many paths robots.txt kept out. The JSON report carries the same two skip counts in `pagesSkippedByRobots` and
+`pagesSkippedByCap`.
+
 MIT licensed. Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/dotnet/AnointedAutomation.A11yAudit.Cli

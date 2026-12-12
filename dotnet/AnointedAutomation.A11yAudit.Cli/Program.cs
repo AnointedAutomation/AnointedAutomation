@@ -132,9 +132,16 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <returns>0 for a pass, 1 for a gate failure, 2 for an axe results file it cannot read.</returns>
         private static int Audit(CliOptions options, TextWriter output, TextWriter error, CrawlHttpHandler? handler)
         {
-            GuardedFetcher fetcher = handler == null
-                ? new GuardedFetcher(options.userAgent)
-                : new GuardedFetcher(handler, GuardedFetcher.DefaultTimeout, GuardedFetcher.DefaultMaxBytes);
+            // The count sits on the transport, so it sees every request the fetcher sends, redirect hops included.
+            HostRequestLog requests = new HostRequestLog();
+            CrawlHttpHandler transport = GuardedFetcher.DefaultHandler(options.userAgent);
+            if (handler != null)
+            {
+                transport = handler;
+            }
+
+            GuardedFetcher fetcher = new GuardedFetcher(
+                requests.Wrap(transport), GuardedFetcher.DefaultTimeout, GuardedFetcher.DefaultMaxBytes, options.userAgent);
 
             List<AxePageResults> imports = new List<AxePageResults>();
             for (int i = 0; i < options.AxePaths.Count; i++)
@@ -190,6 +197,8 @@ namespace AnointedAutomation.A11yAudit.Cli
 
                 File.WriteAllText(options.writeBaselinePath, A11yBaseline.FromFindings(failed).ToJson());
             }
+
+            requests.Write(error, site, options.delayMs);
 
             A11yGateResult gate = A11yGate.Evaluate(site, options.failUnder, baseline);
             int counted = gate.newFailed;

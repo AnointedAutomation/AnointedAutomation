@@ -12,7 +12,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>WCAG 2.2 AA site audit for .NET: crawls a site with guarded fetching, applies native accessibility rules to each page's HTML, imports axe-core JSON, gates CI and writes a plain-language report.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <PackageTags>accessibility;a11y;wcag;wcag22;audit;ci</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.A11yAudit</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>
