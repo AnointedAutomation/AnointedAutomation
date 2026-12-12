@@ -33,5 +33,8 @@ namespace AnointedAutomation.GrantKit.Mapping
 
         /// <summary>A sensitive value was kept out of the report.</summary>
         public const string SensitiveExcluded = "sensitive-excluded";
+
+        /// <summary>More than one answer carries the field's bank tag, so the lowest id was used.</summary>
+        public const string AmbiguousBankTag = "ambiguous-bank-tag";
     }
 }

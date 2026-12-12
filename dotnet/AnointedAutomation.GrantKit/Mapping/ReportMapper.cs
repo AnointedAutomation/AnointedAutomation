@@ -14,7 +14,7 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// a value of the wrong shape and a value over the funder's limit are findings, never exceptions, so one run
     /// reports everything that must be fixed before a deadline.
     /// </summary>
-    public sealed class ReportMapper
+    public sealed partial class ReportMapper
     {
         private const string ProfileRoot = "profile";
 
@@ -107,20 +107,21 @@ namespace AnointedAutomation.GrantKit.Mapping
                     string? path = field.SourcePath;
                     if (tag != null)
                     {
-                        MapFromBank(field, tag, fields, findings);
+                        MapFromBank(field, section.Id, tag, fields, findings);
                     }
                     else if (path != null)
                     {
-                        MapFromData(field, path, data, profile, fields, findings);
+                        MapFromData(field, section.Id, path, data, profile, fields, findings);
                     }
                 }
             }
 
-            return new MappedReport(template.Id, fields, findings);
+            return new MappedReport(template.Id, clock.utcNow, fields, findings);
         }
 
         private void MapFromBank(
             TemplateField field,
+            string sectionId,
             string tag,
             List<MappedField> fields,
             List<MappingFinding> findings)
@@ -128,7 +129,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             Answer? answer = FindByTag(tag);
             if (answer == null)
             {
-                fields.Add(new MappedField(field.Id, null, null, null));
+                fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
                 if (field.required)
                 {
                     findings.Add(new MappingFinding(
@@ -143,7 +144,15 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             string text = answer.Latest.Text;
-            fields.Add(new MappedField(field.Id, text, answer.Id, answer.latestVersion));
+            fields.Add(new MappedField(
+                field.Id,
+                sectionId,
+                text,
+                null,
+                answer.Id,
+                answer.latestVersion,
+                CountText(text, field.Limit),
+                field.Limit));
 
             TimeSpan age = clock.utcNow - answer.Latest.createdAt;
             if (age > TimeSpan.FromDays(staleAfterDays))
@@ -162,6 +171,7 @@ namespace AnointedAutomation.GrantKit.Mapping
 
         private void MapFromData(
             TemplateField field,
+            string sectionId,
             string path,
             ProgramData data,
             OrgProfile? profile,
@@ -173,7 +183,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 if (IsSensitivePath(path))
                 {
-                    fields.Add(new MappedField(field.Id, null, null, null));
+                    fields.Add(new MappedField(field.Id, sectionId, null, null, null, null, null, field.Limit));
                     findings.Add(new MappingFinding(
                         FindingCodes.SensitiveExcluded,
                         FindingSeverity.Warning,
@@ -198,7 +208,7 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
             if (node == null || (node.kind == TemplateNodeKind.Scalar && node.Scalar == null))
             {
-                fields.Add(new MappedField(field.Id, null, null, null));
+                fields.Add(new MappedField(field.Id, sectionId, null, path, null, null, null, field.Limit));
                 if (field.required)
                 {
                     findings.Add(new MappingFinding(
@@ -251,7 +261,15 @@ namespace AnointedAutomation.GrantKit.Mapping
                 }
             }
 
-            fields.Add(new MappedField(field.Id, text, null, null));
+            fields.Add(new MappedField(
+                field.Id,
+                sectionId,
+                text,
+                path,
+                null,
+                null,
+                CountText(text, field.Limit),
+                field.Limit));
             if (text != null)
             {
                 AddLimitFinding(field, text, findings);
@@ -384,6 +402,20 @@ namespace AnointedAutomation.GrantKit.Mapping
             }
 
             return false;
+        }
+
+        private static int? CountText(string? text, Limit? limit)
+        {
+            if (text == null || limit == null)
+            {
+                return null;
+            }
+            if (limit.unit == LimitUnit.Characters)
+            {
+                return new System.Globalization.StringInfo(text).LengthInTextElements;
+            }
+
+            return WordCounter.Count(text, WordCounting.Whitespace);
         }
 
         private static void AddLimitFinding(

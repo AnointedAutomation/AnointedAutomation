@@ -340,7 +340,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             for (int i = 0; i < report.Fields.Count; i++)
             {
-                if (string.Equals(report.Fields[i].Id, id, StringComparison.Ordinal))
+                if (string.Equals(report.Fields[i].FieldId, id, StringComparison.Ordinal))
                 {
                     return report.Fields[i];
                 }
