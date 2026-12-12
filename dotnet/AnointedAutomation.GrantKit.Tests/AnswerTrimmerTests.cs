@@ -124,18 +124,19 @@ namespace AnointedAutomation.GrantKit.Tests
         }
 
         /// <summary>
-        /// The clause fallback never cuts inside a markdown link either: the colon in the link target and the comma in
-        /// its text are no clause boundaries, so the cut falls at the comma before the link.
+        /// The clause fallback never cuts inside a markdown link either: the comma in the link text and the colon in
+        /// its target are no clause boundaries, so the cut falls at the comma before the link.
         /// </summary>
         [Fact]
         public void Trim_ClauseFallback_DoesNotCutInsideLink()
         {
-            string text = "First sentence here. Second part one, see [report](https://example.org/a) now, third part ends.";
+            string text = "First sentence here. Second part one, see [report, 2026](https://example.org/a) now, third part ends.";
 
             TrimResult result = AnswerTrimmer.Trim(text, Words(8));
 
             Assert.Equal("First sentence here. Second part one.", result.Text);
             Assert.DoesNotContain("https", result.Text, StringComparison.Ordinal);
+            Assert.DoesNotContain("report", result.Text, StringComparison.Ordinal);
             Assert.EndsWith(".", result.Text, StringComparison.Ordinal);
         }
 
