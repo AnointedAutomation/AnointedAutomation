@@ -16,7 +16,7 @@ namespace AnointedAutomation.Algorithms.Tests
         /// caller finds them by the names the README shows.
         /// </summary>
         [Fact]
-        public void All_ListsTheCircleAlgorithmsByName()
+        public void Catalog_All_ContainsWrapAddAndWrapDistance_SortedByName()
         {
             Assert.Equal(2, AlgorithmCatalog.All.Count);
             Assert.Equal("wrap-add", AlgorithmCatalog.All[0].Name);
@@ -26,11 +26,22 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Proves that a name is looked up exactly, so a caller that types the wrong case is told the name is unknown
-        /// instead of silently running a different algorithm.
+        /// Proves that an unknown name returns false with no algorithm, so a caller is told the name is missing instead
+        /// of silently running a different algorithm.
         /// </summary>
         [Fact]
-        public void TryFind_IsCaseSensitive()
+        public void Catalog_TryFind_Unknown_ReturnsFalse()
+        {
+            AlgorithmInfo? missing;
+            Assert.False(AlgorithmCatalog.TryFind("wrap-subtract", out missing));
+            Assert.Null(missing);
+        }
+
+        /// <summary>
+        /// Proves that a name is looked up exactly, so a caller that types the wrong case is told the name is unknown.
+        /// </summary>
+        [Fact]
+        public void Catalog_TryFind_IsCaseSensitive()
         {
             AlgorithmInfo? found;
             Assert.True(AlgorithmCatalog.TryFind("wrap-add", out found));
@@ -46,10 +57,10 @@ namespace AnointedAutomation.Algorithms.Tests
         /// wants.
         /// </summary>
         [Fact]
-        public void Build_RejectsTwoAlgorithmsWithTheSameName()
+        public void Catalog_Build_DuplicateName_Throws()
         {
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(
-                () => AlgorithmCatalog.Build(new Type[] { typeof(TwiceDeclared) }));
+                () => AlgorithmCatalog.Build(new Type[] { typeof(DuplicateOne), typeof(DuplicateTwo) }));
 
             Assert.Contains("share the name 'sample-twice'", error.Message);
         }
@@ -59,7 +70,7 @@ namespace AnointedAutomation.Algorithms.Tests
         /// it from the command line or from a consumer's code.
         /// </summary>
         [Fact]
-        public void Build_RejectsAMethodThatIsNotPublicStatic()
+        public void Catalog_Build_NonPublicStaticMethod_Throws()
         {
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(
                 () => AlgorithmCatalog.Build(new Type[] { typeof(HiddenMethod) }));
@@ -72,7 +83,7 @@ namespace AnointedAutomation.Algorithms.Tests
         /// can fill is rejected where it is written.
         /// </summary>
         [Fact]
-        public void Build_RejectsAnUnsupportedParameterType()
+        public void Catalog_Build_UnsupportedParameterType_Throws()
         {
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(
                 () => AlgorithmCatalog.Build(new Type[] { typeof(DateParameter) }));
@@ -85,7 +96,7 @@ namespace AnointedAutomation.Algorithms.Tests
         /// is rejected where it is written.
         /// </summary>
         [Fact]
-        public void Build_RejectsAnUnsupportedReturnType()
+        public void Catalog_Build_UnsupportedReturnType_Throws()
         {
             InvalidOperationException error = Assert.Throws<InvalidOperationException>(
                 () => AlgorithmCatalog.Build(new Type[] { typeof(DateResult) }));
@@ -98,10 +109,10 @@ namespace AnointedAutomation.Algorithms.Tests
         /// catalog can be typed on a command line as it is.
         /// </summary>
         [Fact]
-        public void Attribute_RejectsANameThatIsNotKebabCase()
+        public void Attribute_InvalidName_Throws()
         {
             ArgumentException error = Assert.Throws<ArgumentException>(
-                () => new AlgorithmAttribute("WrapAdd", "Adds.", "left (long)", "long", "WrapAdd 1 => 1"));
+                () => new AlgorithmAttribute("Wrap_Add", "Adds.", "left (long)", "long", "Wrap_Add 1 => 1"));
 
             Assert.Contains("must be kebab-case", error.Message);
         }
@@ -111,7 +122,7 @@ namespace AnointedAutomation.Algorithms.Tests
         /// pattern, inputs, output or example.
         /// </summary>
         [Fact]
-        public void Attribute_RejectsABlankText()
+        public void Attribute_BlankText_Throws()
         {
             Assert.Throws<ArgumentException>(
                 () => new AlgorithmAttribute("wrap-add", " ", "value (long)", "long", "wrap-add 1 => 1"));
@@ -120,9 +131,9 @@ namespace AnointedAutomation.Algorithms.Tests
         }
 
         /// <summary>
-        /// Two algorithms that carry the same name, which the catalog must refuse.
+        /// The first of two algorithms that carry the same name, which the catalog must refuse.
         /// </summary>
-        private static class TwiceDeclared
+        private static class DuplicateOne
         {
             /// <summary>The first method of the duplicate name.</summary>
             [Algorithm("sample-twice", "Says one.", "value (long)", "long", "sample-twice 1 => 1")]
@@ -130,7 +141,13 @@ namespace AnointedAutomation.Algorithms.Tests
             {
                 return value;
             }
+        }
 
+        /// <summary>
+        /// The second of two algorithms that carry the same name, which the catalog must refuse.
+        /// </summary>
+        private static class DuplicateTwo
+        {
             /// <summary>The second method of the duplicate name.</summary>
             [Algorithm("sample-twice", "Says two.", "value (long)", "long", "sample-twice 1 => 2")]
             public static long Two(long value)

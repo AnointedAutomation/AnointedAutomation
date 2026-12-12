@@ -29,11 +29,9 @@ namespace AnointedAutomation.Algorithms.Circular
         {
             RequireSize(size);
 
-            // The two remainders are each smaller than the size in magnitude, but their sum can pass the range of a long
-            // on a circle of astronomical size, so the sum is taken in decimal, which holds every long exactly.
-            decimal start = value % size;
-            decimal move = step % size;
-            decimal wrapped = (start + move) % size;
+            // Adding two longs can pass the range of a long, so the sum is taken in Int128, which holds any long plus
+            // any long exactly. The remainder is then smaller than the size and fits a long again.
+            Int128 wrapped = ((Int128)value + step) % size;
             if (wrapped < 0)
             {
                 wrapped += size;
@@ -61,14 +59,22 @@ namespace AnointedAutomation.Algorithms.Circular
         {
             RequireSize(size);
 
-            decimal forward = ((decimal)to - from) % size;
-            if (forward < 0)
-            {
-                forward += size;
-            }
+            long forward = WrapAdd(to, NegativeRemainder(from, size), size);
+            return Math.Min(forward, size - forward);
+        }
 
-            decimal backward = size - forward;
-            return (long)(forward <= backward ? forward : backward);
+        /// <summary>
+        /// Returns the remainder of <c>-value</c> divided by the size, so a walk backward across the start of the circle
+        /// can use <see cref="WrapAdd"/> without negating a long that cannot be negated.
+        /// </summary>
+        /// <param name="value">The point to walk back from.</param>
+        /// <param name="size">How many positions the circle has.</param>
+        /// <returns>A number in (-size, 0] that is congruent to <c>-value</c>.</returns>
+        private static long NegativeRemainder(long value, long size)
+        {
+            // The negation is taken in Int128 because -long.MinValue does not fit a long.
+            Int128 negated = -(Int128)value;
+            return (long)(negated % size);
         }
 
         /// <summary>
