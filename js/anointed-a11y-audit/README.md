@@ -30,7 +30,8 @@ The package installs the `anointed-a11y` command, and `npx @anointedautomation/a
 | `--write-baseline <path>` | Write this run's problems as a baseline file. |
 | `--list-rules` | List every rule, its WCAG criterion and its impact. |
 
-Exit code 0 is a pass, 1 is a gate failure and 2 is a bad argument, the same codes as the .NET tool.
+Exit code 0 is a pass, 1 is a gate failure and 2 is a bad argument, the same codes as the .NET tool. A run that read no
+page is a gate failure whatever `--fail-under` says, and the summary names the pages read: `read 1 of 2 pages; ...`.
 
 ## Library
 

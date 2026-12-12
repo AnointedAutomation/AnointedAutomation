@@ -611,14 +611,15 @@ and the CI gate, so a site gets one deterministic report whichever stack runs it
 - `Axe`: `AxeResultsImporter.Parse` and `AxeResultsImporter.Merge` read axe-core JSON text and merge it into a site result (no bundling; axe-core stays MPL-2.0 and this package
   stays MIT) and `Merge` turns one problem from both stacks into one finding with source `Both`.
 - `Report`: `A11yReportWriter` (text, Markdown, HTML, plain words and the note about the limits), `A11yJsonReport`,
-  `A11ySarifExport` (SARIF 2.1.0), `A11yBaseline` and `A11yGate` (`fail-under`, accepted problems, pass or fail).
+  `A11ySarifExport` (SARIF 2.1.0), `A11yBaseline` and `A11yGate` (`fail-under`, accepted problems, pass or fail;
+  `A11yGateResult.pagesRead` and `readNothing`, and a run that read no page fails the gate).
 - **Dependencies:** **Internal:** AnointedAutomation.Logging. **External:** none. The CLI is the gate command.
 
 ### 21. AnointedAutomation.A11yAudit.Cli v1.0.0 (`dotnet/AnointedAutomation.A11yAudit.Cli/`)
 The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). It parses the arguments,
 crawls the site with the guarded fetcher, runs the native rules plus any `--axe-results` import, writes the report
 (`--format text|markdown|html|json|sarif`, `--output`) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
-argument or unreadable input. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
+argument or unreadable input. A run that read no page fails the gate, and the summary names the pages read. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
 rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
 
 ## JavaScript Packages (`js/`)

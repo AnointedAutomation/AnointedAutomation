@@ -39,14 +39,17 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="acceptedByBaseline">How many the baseline accepted.</param>
         /// <param name="needsReview">How many findings need a person to look.</param>
         /// <param name="failUnder">The largest number of new failures that still passes.</param>
-        internal A11yGateResult(int failed, int newFailed, int acceptedByBaseline, int needsReview, int failUnder)
+        /// <param name="pagesRead">How many pages the run read, so a run that read none cannot pass.</param>
+        internal A11yGateResult(int failed, int newFailed, int acceptedByBaseline, int needsReview, int failUnder, int pagesRead)
         {
             this.failed = failed;
             this.newFailed = newFailed;
             this.acceptedByBaseline = acceptedByBaseline;
             this.needsReview = needsReview;
             this.failUnder = failUnder;
-            passed = newFailed <= failUnder;
+            this.pagesRead = pagesRead;
+            readNothing = pagesRead == 0;
+            passed = !readNothing && newFailed <= failUnder;
         }
 
         /// <summary>How many findings failed a rule.</summary>
@@ -64,14 +67,21 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The largest number of new failures that still passes.</summary>
         public int failUnder { get; }
 
-        /// <summary>True when the run passes the gate.</summary>
+        /// <summary>How many pages the run read, which is every page whose fetch did not fail.</summary>
+        public int pagesRead { get; }
+
+        /// <summary>True when the run read no page at all, so the site was never audited.</summary>
+        public bool readNothing { get; }
+
+        /// <summary>True when the run read at least one page and its new failures are at most <see cref="failUnder"/>.</summary>
         public bool passed { get; }
     }
 
     /// <summary>
-    /// The CI gate: a run passes when its new failed findings are at most <c>fail-under</c>, so a team can start with a
-    /// threshold and tighten it, or accept today's problems in a baseline and fail on the next new one. Findings that
-    /// need a person never fail the gate on their own; the report lists them.
+    /// The CI gate: a run passes when it read at least one page and its new failed findings are at most <c>fail-under</c>,
+    /// so a team can start with a threshold and tighten it, or accept today's problems in a baseline and fail on the next
+    /// new one. A run that read no page fails, because a site the audit could not reach is not a clean site. Findings
+    /// that need a person never fail the gate on their own; the report lists them.
     /// </summary>
     public static class A11yGate
     {
@@ -82,7 +92,7 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="site">The run to judge. Not null.</param>
         /// <param name="failUnder">The largest number of new failed findings that passes. Not negative.</param>
         /// <param name="baseline">The accepted findings, or null to count every failure as new.</param>
-        /// <returns>The decision and its counts.</returns>
+        /// <returns>The decision and its counts. A run whose pages all failed to load does not pass.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="site"/> is null.</exception>
         /// <exception cref="ArgumentOutOfRangeException"><paramref name="failUnder"/> is negative.</exception>
         public static A11yGateResult Evaluate(A11ySiteResult site, int failUnder, A11yBaseline? baseline)
@@ -118,7 +128,16 @@ namespace AnointedAutomation.A11yAudit
                 newFailed++;
             }
 
-            return new A11yGateResult(failed, newFailed, accepted, site.needsReviewCount, failUnder);
+            int pagesRead = 0;
+            for (int i = 0; i < site.Pages.Count; i++)
+            {
+                if (string.IsNullOrWhiteSpace(site.Pages[i].Failure))
+                {
+                    pagesRead++;
+                }
+            }
+
+            return new A11yGateResult(failed, newFailed, accepted, site.needsReviewCount, failUnder, pagesRead);
         }
     }
 }

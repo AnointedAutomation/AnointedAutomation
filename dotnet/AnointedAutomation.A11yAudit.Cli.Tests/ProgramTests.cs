@@ -264,6 +264,48 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Contains("anointed-a11y-audit:", error.ToString());
         }
 
+        /// <summary>
+        /// Proves a site that answered no page does not pass: the run exits 1 and the summary says how many pages it read,
+        /// so a network problem cannot read as a clean site.
+        /// </summary>
+        [Fact]
+        public void UnreadableSite_FailsWithOneAndSaysItReadNoPage()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--fail-under", "10" },
+                new StringWriter(),
+                error,
+                FailingHandler());
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("read 0 of 1 page", error.ToString());
+            Assert.Contains("fail-under 10: fail", error.ToString());
+            Assert.Contains("No page could be read", error.ToString());
+        }
+
+        /// <summary>Proves a run that read a page names the pages read in its summary, so a pass shows what was checked.</summary>
+        [Fact]
+        public void ReadableSite_SaysHowManyPagesItRead()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(new[] { "https://example.com/" }, new StringWriter(), error, Handler(GoodPage));
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("read 1 of 1 page; 0 new problems", error.ToString());
+            Assert.DoesNotContain("No page could be read", error.ToString());
+        }
+
+        /// <summary>Answers every page with HTTP 503, so a CLI test can see a run that read no page.</summary>
+        /// <returns>The transport.</returns>
+        private static CrawlHttpHandler FailingHandler()
+        {
+            return (Uri uri, CancellationToken cancellationToken) =>
+                Task.FromResult(new CrawlHttpResponse(503, "text/plain", Array.Empty<byte>(), null));
+        }
+
         /// <summary>Answers every path with one page, so a CLI test never touches the network.</summary>
         /// <param name="html">The page body of the site.</param>
         /// <returns>The transport.</returns>

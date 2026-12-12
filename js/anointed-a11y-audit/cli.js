@@ -160,7 +160,7 @@ function usage(writer) {
     "",
     "Exit codes:",
     "  0  the run passes the gate, or the call asked for help, version or the rule list",
-    "  1  the run has more new problems than --fail-under allows",
+    "  1  the run has more new problems than --fail-under allows, or it read no page",
     "  2  an argument or an input file was invalid",
     "",
     "The tool reads HTML only. Color contrast, focus order, keyboard traps, target size and content on hover need a",
@@ -264,9 +264,12 @@ async function main() {
   }
 
   const gate = evaluateGate(site, options.failUnder, baseline);
-  process.stderr.write(`anointed-a11y: ${gate.newFailed} new problem${gate.newFailed === 1 ? "" : "s"} `
+  process.stderr.write(`anointed-a11y: read ${gate.pagesRead} of ${site.pagesAudited} `
+    + `page${site.pagesAudited === 1 ? "" : "s"}; `
+    + `${gate.newFailed} new problem${gate.newFailed === 1 ? "" : "s"} `
     + `(${gate.acceptedByBaseline} accepted by the baseline, ${gate.needsReview} to review), `
-    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}.\n`);
+    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}.`
+    + `${gate.readNothing ? " No page could be read, so the gate fails." : ""}\n`);
 
   return gate.passed ? EXIT_PASS : EXIT_GATE_FAILED;
 }

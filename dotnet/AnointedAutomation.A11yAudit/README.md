@@ -122,6 +122,9 @@ repository.
 - `A11yJsonReport.Write` and `A11ySarifExport.Write` write the run for a pipeline and for code scanning.
 - `A11yBaseline` accepts the problems a team will fix later, and `A11yGate.Evaluate(site, failUnder, baseline)` says
   whether the run passes on its new failures.
+- A run that read no page fails the gate, whatever `failUnder` says, because a site the audit could not reach is not a
+  clean site. `A11yGateResult.pagesRead` is the pages whose fetch did not fail, and `readNothing` is true when there are
+  none.
 
 ## Reports
 
