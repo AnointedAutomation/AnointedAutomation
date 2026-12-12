@@ -53,6 +53,48 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a catch which hands the caught exception to a project log helper passes, both through a qualified
+        /// wrapper (<c>OutcomeLog.LogFailure(why, ex)</c>) and through a bare one (<c>LogTickFailure(attempt, ex)</c>): the
+        /// helper persists the exception, so the failure is recorded where it happened.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesCatchThatPassesExceptionToLogHelper()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Jobs/amazon/AmazonReviewDailyChainStep.cs",
+                "public class AmazonReviewDailyChainStep\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"review chain failed\", ex);\n        }\n    }\n}\n");
+            root.Write(
+                "src/Discord/DiscordGatewayBackgroundService.cs",
+                "public class DiscordGatewayBackgroundService\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            LogTickFailure(n, ex);\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a catch which calls a log helper without the caught exception is not a pass but Partial, because a
+        /// line that names the failure without the exception leaves the stack trace unrecorded.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_FailsCatchThatCallsLogHelperWithoutException()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Jobs/AmazonReviewDailyChainStep.cs",
+                "public class AmazonReviewDailyChainStep\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"review chain failed\");\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Jobs/AmazonReviewDailyChainStep.cs", finding.FilePath);
+            Assert.Equal(9, finding.line);
+        }
+
+        /// <summary>
         /// Proves that authentication without a second factor fails MFA, and that an authentication-free checkout is not
         /// blamed for a control it cannot apply.
         /// </summary>

@@ -69,6 +69,15 @@ namespace AnointedAutomation.Compliance
         public static Regex LogCallPattern => LoadedLogCallPattern.Value;
 
         /// <summary>
+        /// Matches a call to a project log helper, whose name starts with or carries <c>Log</c>: <c>LogTickFailure(</c>,
+        /// <c>OutcomeLog.LogFailure(</c>. A wrapper that writes the exception through the logging library is a log call
+        /// even when its own name says nothing the prefix list knows, so a catch that hands it the exception is recorded.
+        /// </summary>
+        public static readonly Regex LogHelperCallPattern = new Regex(
+            @"(?<![A-Za-z0-9_])[A-Za-z0-9_]*Log[A-Za-z0-9_]*\s*\(",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
         /// The qualifiers a log call goes through.
         /// </summary>
         public static IReadOnlyList<string> LogPrefixes => LoadedMarkers.Value.LogPrefixes;
