@@ -309,6 +309,33 @@ IReadOnlyList<YearEndStatement> statements = StatementBuilder.Build(organization
 Console.WriteLine(statements[0].ToJson());
 ```
 
+## Parity with the npm package
+
+The npm package `@anointedautomation/anointed-donation-receipts` is a port, not a redesign: the same rules, field
+names, finding codes and output bytes for the shared fixtures in
+`dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/`, so one charity can run the same rules from a .NET back
+office or a Node service.
+
+| Area | .NET | npm | Same result |
+|---|---|---|---|
+| Model | `Organization`, `Donor`, `Gift`, `GiftBenefit` | `Organization`, `Donor`, `Gift`, `GiftBenefit` | One object argument, the same validation messages as a `TypeError` |
+| Enums | `GiftKind`, `NonCashCategory`, `ReceiptSeverity`, `AcknowledgmentLevel`, `ReceiptPath`, `HouseholdJoinReason` | The same six, as frozen value objects | JSON values are the camelCase of the .NET member |
+| Money | `AmountMinor` (`long`), `MoneyFormat.Usd` | `amountMinor` (integer `Number`), `MoneyFormat.usd` | `$1,234.56`, integer arithmetic only |
+| Dates | `DateOnly` | A `YYYY-MM-DD` string checked against the real calendar | The same text |
+| Thresholds | `IrsRules` | `IrsRules` | 25000 and 7500 minor units |
+| Statement texts | `StatementTexts.Pub1771` (#830 adds `TokenReplacer`) | `StatementTexts.pub1771`, `TokenReplacer` | The same sentences and `{description}`, `{value}` and `{payment}` tokens |
+| Receipt | `ReceiptBuilder.Build` | `ReceiptBuilder.build` | The same path, level, statement, findings and `toJson()` bytes |
+| Quid pro quo | `QuidProQuo.Evaluate`, `QuidProQuoResult` | `QuidProQuo.evaluate`, `QuidProQuoResult` | The same split, disclosure and warning |
+| Insubstantial test | `InsubstantialPolicy` | `InsubstantialPolicy` | The same integer test, with the caller's yearly limits |
+| Households | `HouseholdResolver.Resolve` | `HouseholdResolver.resolve` | The same households, members, reasons and findings |
+| Statements | `StatementBuilder.Build`, `YearEndStatement` | `StatementBuilder.build`, `YearEndStatement` | The same lines, order, totals and findings |
+| Templates | `IReceiptTemplate` (the classes wait for #830) | `ReceiptTemplate`, `StatementTemplate`, `TemplateSections`, `PassThroughHtmlRenderer`, `htmlEncode` | The HTML and text stored in the shared fixtures, byte for byte |
+| JSON | `ToJson()`, two spaces, enums as camelCase strings | `toJson()`, the same writer | The same bytes, including `\uXXXX` escaping |
+
+The npm side already renders the stored `receipt.html`, `receipt.txt`, `statement-<householdId>.html` and `.txt`
+files. Until #830 and #831 land, the .NET side compares the data files and the fixture matrix records those two
+issues, so no stored byte is read by neither stack.
+
 ## Legal note
 
 This library formats acknowledgments; it is not tax or legal advice. Check your own wording and thresholds against the

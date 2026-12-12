@@ -36,7 +36,8 @@ byte for byte.
 | Insubstantial test | `InsubstantialPolicy` | `InsubstantialPolicy` | The same integer test, with the caller's yearly limits |
 | Households | `HouseholdResolver.Resolve` | `HouseholdResolver.resolve` | The same households, members, reasons and findings |
 | Statements | `StatementBuilder.Build`, `YearEndStatement` | `StatementBuilder.build`, `YearEndStatement` | The same lines, order, totals and findings |
-| Templates | `IReceiptTemplate` (implemented in a later issue) | `ReceiptTemplate`, `StatementTemplate` | The HTML and text stored in the shared fixtures, byte for byte |
+| Templates | `IReceiptTemplate` only; #830 adds the template and section classes | `ReceiptTemplate`, `StatementTemplate`, `TemplateSections`, `TokenReplacer`, `htmlEncode` | The HTML and text stored in the shared fixtures, byte for byte |
+| HTML pass-through | `PassThroughHtmlRenderer` | `PassThroughHtmlRenderer.render` | The rendered document as the same UTF-8 bytes in a `Uint8Array`, unchanged |
 | JSON | `ToJson()`, two spaces, enums as camelCase strings | `toJson()`, the same writer | The same bytes, including `\uXXXX` escaping |
 
 Two things a reviewer should know:
@@ -187,7 +188,9 @@ two-space indentation, a line feed, enums as camelCase strings, dates as `YYYY-M
 non-ASCII or HTML-sensitive character as a `\uXXXX` escape with upper-case hex digits.
 
 The templates produce the whole HTML document (print-ready, with an embedded stylesheet) and the plain text of the email
-body. Text is HTML-encoded as `System.Net.WebUtility.HtmlEncode` does: `&`, `<`, `>`, `"` and `'` become entities, and
+body. `PassThroughHtmlRenderer.render(html)` turns a rendered document into the UTF-8 bytes a file or an HTTP body
+needs, with no byte order mark and no newline added; `htmlEncode` is the #830 name for `escapeHtml`, and both write the
+same text. Text is HTML-encoded as `System.Net.WebUtility.HtmlEncode` does: `&`, `<`, `>`, `"` and `'` become entities, and
 every character from 160 to 255 becomes a numeric entity, so `José Ñúñez 李雷` prints as
 `Jos&#233; &#209;&#250;&#241;ez 李雷`.
 
@@ -200,11 +203,11 @@ output. `test/determinism.test.js` builds every shared case twice, reverses the 
 
 ## Types
 
-`index.d.ts` declares every export. `test/types/usage.ts` imports the whole public API, and `test/types.test.js`
+`index.d.ts` declares every export. `test/types-usage.ts` imports the whole public API, and `test/types.test.js`
 type-checks it with `tsc --noEmit --strict` under TypeScript 5. The test fails when no compiler can be found, so a
 machine without one cannot pass on a weaker check. The CI workflow
 (`.github/workflows/js-anointed-donation-receipts.yml`) runs `npx --yes --package typescript@5 tsc --noEmit --strict`
-as its own step, and `npm test` uses an installed compiler, a compiler on the path, or the same `npx` command.
+as its own step, over `test/types-usage.ts` and `index.d.ts`, and `npm test` uses an installed compiler, a compiler on the path, or the same `npx` command.
 
 ## Legal note
 
