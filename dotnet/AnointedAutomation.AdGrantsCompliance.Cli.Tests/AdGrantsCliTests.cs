@@ -45,8 +45,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli.Tests
                 File.ReadAllText(path);
                 return true;
             }
-            catch (UnauthorizedAccessException)
+            catch (UnauthorizedAccessException exception)
             {
+                LogMessage.Warning("AdGrantsCliTests: the file mode stopped the read.", exception);
                 return false;
             }
         }
