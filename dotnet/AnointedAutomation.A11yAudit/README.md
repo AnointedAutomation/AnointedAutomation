@@ -8,8 +8,8 @@ criterion, the same impact and the same element path.
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.A11yAudit`.
 
-This issue (#849) ships the model, the registry, the engine and the parser. Rules, crawling, axe-core import, reports and
-the command line follow in #850 to #858.
+1.0.0 ships the model, the registry, the engine, the parser and the plain-language report. Rules, crawling, axe-core
+import and the command line follow in #850 to #858.
 
 ## Model
 
@@ -28,6 +28,40 @@ A normal audit outcome is a typed result, never an exception: a failed rule is a
 
 Finding order is document order (source line, then column), then rule id ordinal, so the same bytes always produce the
 same report.
+
+## Reports
+
+`A11yReportBuilder.Build(site, generatedOn)` turns one `A11ySiteResult` into the report a church secretary or a
+communications volunteer can act on, and `A11yReportRenderer` writes it three ways from that one model, so the HTML,
+the Markdown and the text cannot disagree:
+
+| Renderer | Output |
+|---|---|
+| `A11yReportRenderer.ToHtml` | A self-contained page: `lang="en"`, a skip link, `header`, one `main`, `footer`, `h1` then `h2` then `h3`, escaped text, dark text on white and underlined links (contrast above 4.5:1), no script, no image and no external resource |
+| `A11yReportRenderer.ToMarkdown` | The same sections as Markdown headings and lists |
+| `A11yReportRenderer.ToText` | The same sections as plain text, for a terminal or an email |
+
+The report has these sections, in this order:
+
+| Section | What it says |
+|---|---|
+| Verdict | One paragraph: how many problems make the site hard to use, how many are urgent, and how many items need a person |
+| How much it matters | The failed count of each impact, in plain words: Urgent, Important, Should fix and Nice to fix |
+| Fix these first | Up to five fixes, ranked by impact weight times the number of places, divided by how hard the fix is |
+| Page by page | Per page: what is wrong, where it is, who it affects, the fix in a CMS, then the rule id, the WCAG criterion and the selector for a developer |
+| Pages with no problems | One line with the URLs of the pages that had no finding |
+| What this tool cannot check | The needs-review items grouped by rule, the pages the crawl could not read or cut short, and the criteria that need a person or a browser |
+
+`RulePlainText` holds the words of every native rule and crawler finding of this kit: what is wrong, who it affects,
+how to fix it in a CMS, and how hard the fix is (`FixEase`). A rule with no row, such as an imported axe-core result,
+falls back to the finding's own message and the line "Ask your developer about this one."
+
+Reading level: every sentence targets about grade 8 on the Flesch-Kincaid scale
+(`0.39 x words / sentences + 11.8 x syllables / words - 15.59`), and `ReadingLevelTests` keeps it there by scoring every
+plain-language row and every fixed report sentence at 9.0 or below.
+
+The report is deterministic: the only date is the `generatedOn` the caller passes, the order of every section is fixed,
+and user text is escaped for HTML and for Markdown.
 
 ## HTML parser
 
