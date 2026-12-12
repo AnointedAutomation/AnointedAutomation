@@ -116,12 +116,6 @@ namespace AnointedAutomation.A11yAudit.Cli
                 error.WriteLine("anointed-a11y-audit: " + exception.Message);
                 return ExitInvalidArguments;
             }
-            catch (AxeImportException exception)
-            {
-                LogMessage.Error("anointed-a11y-audit could not read an axe results file.", exception);
-                error.WriteLine("anointed-a11y-audit: " + exception.Message);
-                return ExitInvalidArguments;
-            }
             catch (ArgumentException exception)
             {
                 LogMessage.Error("anointed-a11y-audit could not run the audit.", exception);
@@ -135,7 +129,7 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <param name="output">Where the report goes.</param>
         /// <param name="error">Where the gate summary goes.</param>
         /// <param name="handler">The transport, or null for a real HTTP client.</param>
-        /// <returns>0 for a pass, 1 for a gate failure.</returns>
+        /// <returns>0 for a pass, 1 for a gate failure, 2 for an axe results file it cannot read.</returns>
         private static int Audit(CliOptions options, TextWriter output, TextWriter error, CrawlHttpHandler? handler)
         {
             GuardedFetcher fetcher = handler == null
@@ -154,7 +148,8 @@ namespace AnointedAutomation.A11yAudit.Cli
                 catch (AxeImportException exception)
                 {
                     LogMessage.Warning("A11yCli: axe results file " + path + " rejected", exception);
-                    throw;
+                    error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                    return ExitInvalidArguments;
                 }
             }
 

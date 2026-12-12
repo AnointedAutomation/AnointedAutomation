@@ -328,7 +328,10 @@ function withSource(finding, source) {
 
 /** Finds the native finding an axe finding duplicates: same criteria and same element start tag. */
 function findMatch(findings, axeFinding, axeCriteria, nativeCriteria) {
-  const imported = axeCriteria.get(axeFinding.ruleId) ?? [];
+  const imported = axeCriteria.get(axeFinding.ruleId);
+  if (imported === undefined) {
+    throw new Error(`The axe rule '${axeFinding.ruleId}' has no mapped criteria. Parsing the file registers every imported rule, so this is a bug.`);
+  }
   for (let index = 0; index < findings.length; index++) {
     const native = findings[index];
     if (native.source !== A11ySource.Native && native.source !== A11ySource.Both) {
