@@ -26,6 +26,22 @@ namespace AnointedAutomation.A11yAudit.Cli
         Sarif = 5
     }
 
+    /// <summary>What the gate counts: the failures a run adds, every failure, or nothing.</summary>
+    internal enum FailOn
+    {
+        /// <summary>Not determined; the enum convention for value 0. A call never runs the gate in this mode.</summary>
+        Unknown = 0,
+
+        /// <summary>Count the failed findings the baseline does not accept. The default.</summary>
+        New = 1,
+
+        /// <summary>Count every failed finding, accepted by the baseline or not.</summary>
+        Any = 2,
+
+        /// <summary>Count nothing, so the gate always passes; the report still lists every problem.</summary>
+        Never = 3
+    }
+
     /// <summary>
     /// The arguments of one call, parsed once and checked before anything is fetched, so a bad argument fails with a
     /// clear message and exit code 2 instead of a partial audit.
@@ -37,6 +53,7 @@ namespace AnointedAutomation.A11yAudit.Cli
 
         private readonly List<string> _pageUrls = new List<string>();
         private readonly List<string> _axePaths = new List<string>();
+        private readonly List<ReportFormat> _formats = new List<ReportFormat> { ReportFormat.Text };
 
         /// <summary>True when the call asks for help.</summary>
         internal bool help { get; private set; }
@@ -53,17 +70,35 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>The extra pages to audit, in the order given.</summary>
         internal IReadOnlyList<string> PageUrls { get { return _pageUrls.AsReadOnly(); } }
 
-        /// <summary>The report format. Text unless the call asked for another.</summary>
-        internal ReportFormat Format { get; private set; } = ReportFormat.Text;
+        /// <summary>The report formats, in the order given. Text unless the call asked for another.</summary>
+        internal IReadOnlyList<ReportFormat> Formats { get { return _formats.AsReadOnly(); } }
 
-        /// <summary>Where the report goes, or null for the output writer.</summary>
+        /// <summary>Where the one report goes, or null for the output writer.</summary>
         internal string? outputPath { get; private set; }
 
-        /// <summary>How many new failures still pass.</summary>
+        /// <summary>The directory that receives one report per format, or null.</summary>
+        internal string? outDirPath { get; private set; }
+
+        /// <summary>What the gate counts.</summary>
+        internal FailOn failOn { get; private set; } = FailOn.New;
+
+        /// <summary>How many counted findings still pass.</summary>
         internal int failUnder { get; private set; }
 
         /// <summary>How many pages to audit at most.</summary>
         internal int maxPages { get; private set; } = CrawlOptions.DefaultMaxPages;
+
+        /// <summary>True to keep out the paths robots.txt disallows. The default.</summary>
+        internal bool respectRobots { get; private set; } = true;
+
+        /// <summary>True to add the pages of the sitemap to the crawl. The default.</summary>
+        internal bool useSitemap { get; private set; } = true;
+
+        /// <summary>How long to wait between two page reads, in milliseconds. 0 by default.</summary>
+        internal int delayMs { get; private set; }
+
+        /// <summary>The agent every read names itself with. The tool's own unless the call asked for another.</summary>
+        internal string userAgent { get; private set; } = GuardedFetcher.DefaultUserAgent;
 
         /// <summary>The axe-core results files to import, in the order given.</summary>
         internal IReadOnlyList<string> AxePaths { get { return _axePaths.AsReadOnly(); } }
@@ -103,16 +138,40 @@ namespace AnointedAutomation.A11yAudit.Cli
                         options.listRules = true;
                         break;
                     case "--format":
-                        options.Format = ParseFormat(Next(args, ref i, argument));
+                        options.SetFormats(Next(args, ref i, argument));
                         break;
                     case "--output":
                         options.outputPath = Next(args, ref i, argument);
+                        break;
+                    case "--out-dir":
+                        options.outDirPath = Next(args, ref i, argument);
+                        break;
+                    case "--fail-on":
+                        options.failOn = ParseFailOn(Next(args, ref i, argument));
                         break;
                     case "--fail-under":
                         options.failUnder = ParseNumber(Next(args, ref i, argument), argument, 0, MaxFailUnder);
                         break;
                     case "--max-pages":
                         options.maxPages = ParseNumber(Next(args, ref i, argument), argument, 1, CrawlOptions.MaxPageCeiling);
+                        break;
+                    case "--pages":
+                        options.useSitemap = true;
+                        break;
+                    case "--no-pages":
+                        options.useSitemap = false;
+                        break;
+                    case "--respect-robots":
+                        options.respectRobots = true;
+                        break;
+                    case "--no-respect-robots":
+                        options.respectRobots = false;
+                        break;
+                    case "--delay-ms":
+                        options.delayMs = ParseNumber(Next(args, ref i, argument), argument, 0, CrawlOptions.MaxDelayMs);
+                        break;
+                    case "--user-agent":
+                        options.userAgent = ParseUserAgent(Next(args, ref i, argument));
                         break;
                     case "--axe-results":
                         options._axePaths.Add(Next(args, ref i, argument));
@@ -141,6 +200,15 @@ namespace AnointedAutomation.A11yAudit.Cli
                 }
             }
 
+            if (options.outputPath != null && options.outDirPath != null)
+            {
+                throw new CliArgumentException("The call names two places for the report; give --output or --out-dir, not both.");
+            }
+            if (options._formats.Count > 1 && options.outDirPath == null)
+            {
+                throw new CliArgumentException(
+                    "The option --format with a comma list needs --out-dir, so each report has its own file.");
+            }
             if (!options.help && !options.version && !options.listRules && options.siteUrl == null)
             {
                 throw new CliArgumentException("Name the site to audit, or ask for --help.");
@@ -194,6 +262,65 @@ namespace AnointedAutomation.A11yAudit.Cli
             }
 
             return number;
+        }
+
+        /// <summary>Reads the report formats of one comma list, in the order given.</summary>
+        /// <param name="value">The list, for example <c>json,md,html</c>.</param>
+        /// <exception cref="CliArgumentException">A name is not a format, or a format is named twice.</exception>
+        private void SetFormats(string value)
+        {
+            string[] names = value.Split(',');
+            List<ReportFormat> parsed = new List<ReportFormat>(names.Length);
+            for (int i = 0; i < names.Length; i++)
+            {
+                ReportFormat format = ParseFormat(names[i].Trim());
+                for (int p = 0; p < parsed.Count; p++)
+                {
+                    if (parsed[p] == format)
+                    {
+                        throw new CliArgumentException("The option --format names one format twice.");
+                    }
+                }
+
+                parsed.Add(format);
+            }
+
+            _formats.Clear();
+            _formats.AddRange(parsed);
+        }
+
+        /// <summary>Reads what the gate counts.</summary>
+        /// <param name="value">The name.</param>
+        /// <returns>The mode.</returns>
+        /// <exception cref="CliArgumentException">The name is not a mode.</exception>
+        private static FailOn ParseFailOn(string value)
+        {
+            switch (value.ToLowerInvariant())
+            {
+                case "new":
+                    return FailOn.New;
+                case "any":
+                    return FailOn.Any;
+                case "none":
+                    return FailOn.Never;
+                default:
+                    throw new CliArgumentException(
+                        "The option --fail-on takes new, any or none, not '" + value + "'.");
+            }
+        }
+
+        /// <summary>Reads the agent every read names itself with.</summary>
+        /// <param name="value">The agent string.</param>
+        /// <returns>The agent.</returns>
+        /// <exception cref="CliArgumentException">The value is blank.</exception>
+        private static string ParseUserAgent(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                throw new CliArgumentException("The option --user-agent needs a value that is not blank.");
+            }
+
+            return value;
         }
 
         /// <summary>Reads a report format name.</summary>
