@@ -141,7 +141,9 @@
         "StatementTexts",
         "MoneyFormat",
         "InMemoryReceiptNumbering",
+        "QuidProQuo",
         "QuidProQuoResult",
+        "InsubstantialPolicy",
         "Organization",
         "PostalAddress",
         "Donor",
@@ -149,7 +151,6 @@
         "GiftKind",
         "NonCashCategory",
         "GiftBenefit",
-
         "YearEndStatement",
         "ReceiptFinding",
         "ReceiptSeverity",
@@ -184,9 +185,12 @@
         "Organization.Ein",
         "Receipt.NonCashDescription",
         "Household.Primary",
-        "HouseholdResult.Findings"
+        "HouseholdResult.Findings",
+        "Receipt.QuidProQuoResult",
+        "QuidProQuoResult.DeductibleMinor",
+        "InsubstantialPolicy.IsInsubstantial"
       ],
-      "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory, so its receipt carries a {category}: {description} NonCashDescription with no amount and no dollar sign. ReceiptBuilder.Build returns one receipt per gift: Recommended under 250.00, Required at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws ArgumentException. IrsRules holds the only 25000 and 7500 thresholds; StatementTexts.Pub1771 holds the exact IRS wording, and the no-benefits statement is 'No goods or services were provided in exchange for this contribution.' Only a religious organization whose every benefit is intangible and religious gets the intangible-religious-benefits statement; any substantial benefit makes the statement name the benefits and their summed good-faith value; a cash-type gift with one routes to ReceiptPath.QuidProQuo while a non-cash gift keeps ReceiptPath.NonCash, and Receipt.QuidProQuoResult is null until the deductible split lands in a later issue. HouseholdResolver.Resolve groups by explicit HouseholdId, then shared email (only when MergeBySharedEmail; a plus tag is ignored only when StripPlusTag), then normalized postal address plus family name (only when GroupByAddress), never by name alone; it is deterministic, honors doNotMerge pairs and reports household.shared-email (Warning) and household.do-not-merge-honored (Info). InMemoryReceiptNumbering is thread safe. Receipt findings are receipt.missing-statement (Error) and receipt.timing (Warning, only when ReceiptOptions.DonorFilingDeadline is set); receipt.org-ein-invalid and receipt.amount-mismatch are never emitted because an invalid EIN is an argument error and one gift has one amount. The output path reads no machine clock, random value or generated id, so the same inputs and clock produce byte-identical JSON. YearEndStatement is still a placeholder. The same model and error messages exist in @anointedautomation/anointed-donation-receipts."
+      "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory, so its receipt carries a {category}: {description} NonCashDescription with no amount and no dollar sign. ReceiptBuilder.Build returns one receipt per gift: Recommended under 250.00, Required at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws ArgumentException. IrsRules holds the only 25000 and 7500 thresholds; StatementTexts.Pub1771 holds the exact IRS wording, and the no-benefits statement is 'No goods or services were provided in exchange for this contribution.' Only a religious organization whose every benefit is intangible and religious gets the intangible-religious-benefits statement; any substantial benefit makes the statement name the benefits and their summed good-faith value; a cash-type gift with one routes to ReceiptPath.QuidProQuo while a non-cash gift keeps ReceiptPath.NonCash, and the cash-type gift that carries one has a QuidProQuoResult: DeductibleMinor is the payment less the summed good-faith value, never below zero, the Publication 1771 disclosure sentence is added to Receipt.Statement only above 7500, and a benefit value above the payment keeps the deduction at 0 and adds the qpq.benefit-exceeds-payment Warning. QuidProQuo.Evaluate returns that result and InsubstantialPolicy is the caller's own test with the year's limits, because the IRS adjusts them. HouseholdResolver.Resolve groups by explicit HouseholdId, then shared email (only when MergeBySharedEmail; a plus tag is ignored only when StripPlusTag), then normalized postal address plus family name (only when GroupByAddress), never by name alone; it is deterministic, honors doNotMerge pairs and reports household.shared-email (Warning) and household.do-not-merge-honored (Info). InMemoryReceiptNumbering is thread safe. Receipt findings are receipt.missing-statement (Error) and receipt.timing (Warning, only when ReceiptOptions.DonorFilingDeadline is set); receipt.org-ein-invalid and receipt.amount-mismatch are never emitted because an invalid EIN is an argument error and one gift has one amount. The output path reads no machine clock, random value or generated id, so the same inputs and clock produce byte-identical JSON. YearEndStatement is still a placeholder. The same model and error messages exist in @anointedautomation/anointed-donation-receipts."
     },
     {
       "id": "AnointedAutomation.SEO",
@@ -441,7 +445,10 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Concepts/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": ["AnointedAutomation.Enums", "AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Enums",
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Concepts",
@@ -713,7 +720,9 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Memory/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Optimization.Memory"
@@ -735,7 +744,9 @@
         "nuget": [
           "Newtonsoft.Json 13.0.4"
         ],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Compliance"
@@ -787,7 +798,10 @@
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Voice/README.md",
       "dependencies": {
         "nuget": [],
-        "anointed": ["AnointedAutomation.Logging", "AnointedAutomation.Cryptography"]
+        "anointed": [
+          "AnointedAutomation.Logging",
+          "AnointedAutomation.Cryptography"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Voice",
@@ -983,7 +997,9 @@
           "Pomelo.EntityFrameworkCore.MySql 9.0.0",
           "MySqlConnector 2.6.2"
         ],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Repository.MySql"
@@ -1010,7 +1026,9 @@
         "nuget": [
           "Newtonsoft.Json 13.0.4"
         ],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.Serialization.Naming",
@@ -1098,7 +1116,9 @@
           "Microsoft.Bcl.Cryptography",
           "Microsoft.IdentityModel.Protocols.OpenIdConnect"
         ],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.SSO"
@@ -1150,7 +1170,9 @@
           "Microsoft.Owin.Security.OpenIdConnect",
           "System.Text.Json"
         ],
-        "anointed": ["AnointedAutomation.Logging"]
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
       },
       "keyNamespaces": [
         "AnointedAutomation.SSO.Owin"

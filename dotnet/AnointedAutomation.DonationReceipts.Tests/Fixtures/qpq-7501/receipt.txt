@@ -7,4 +7,4 @@ Gift: g0001
 Gift date: 2026-12-01
 Amount: $75.01
 Acknowledgment: recommended
-Goods or services: In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.
+Goods or services: In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00. The amount of the contribution deductible for federal income tax purposes is limited to the excess of $75.01 over the value of goods or services provided, $40.00.

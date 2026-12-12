@@ -4,8 +4,8 @@ namespace AnointedAutomation.DonationReceipts
 {
     /// <summary>
     /// Something the donor received in return for a gift (a dinner, a book, an auction item). The receipt rules use it
-    /// for the goods-or-services statement and the quid pro quo disclosure of IRS Publication 1771; this package
-    /// carries the data and the routing, not the deductible split.
+    /// for the goods-or-services statement, and <see cref="Rules.QuidProQuo"/> uses it for the disclosure and the
+    /// deductible split of IRS Publication 1771.
     /// </summary>
     public sealed class GiftBenefit
     {

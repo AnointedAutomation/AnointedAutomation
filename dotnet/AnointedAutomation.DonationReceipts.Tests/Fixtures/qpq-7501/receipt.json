@@ -11,7 +11,14 @@
   "nonCashDescription": null,
   "acknowledgment": "recommended",
   "path": "quidProQuo",
-  "statement": "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.",
-  "quidProQuoResult": null,
+  "statement": "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00. The amount of the contribution deductible for federal income tax purposes is limited to the excess of $75.01 over the value of goods or services provided, $40.00.",
+  "quidProQuoResult": {
+    "disclosureRequired": true,
+    "paymentMinor": 7501,
+    "benefitValueMinor": 4000,
+    "deductibleMinor": 3501,
+    "statement": "The amount of the contribution deductible for federal income tax purposes is limited to the excess of $75.01 over the value of goods or services provided, $40.00.",
+    "findings": []
+  },
   "findings": []
 }

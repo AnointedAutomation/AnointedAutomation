@@ -151,7 +151,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.NotEqual(StatementTexts.Pub1771.NoGoodsOrServices, receipt.Statement);
         }
 
-        /// <summary>Proves a 100.00 gift with a 40.00 concert ticket is routed to the quid pro quo path, not computed.</summary>
+        /// <summary>
+        /// Proves a 100.00 gift with a 40.00 concert ticket is routed to the quid pro quo path and carries the computed
+        /// split, so the receipt and the rule agree.
+        /// </summary>
         [Fact]
         public void Build_TicketBenefit_RoutesToQuidProQuo()
         {
@@ -164,10 +167,34 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 Options(new DateOnly(2027, 1, 15), null));
 
             Assert.Equal(ReceiptPath.QuidProQuo, receipt.Path);
-            Assert.Null(receipt.QuidProQuoResult);
-            Assert.Equal(
+            Assert.NotNull(receipt.QuidProQuoResult);
+            Assert.Equal(6000L, receipt.QuidProQuoResult.DeductibleMinor);
+            Assert.Contains(
                 "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.",
-                receipt.Statement);
+                receipt.Statement,
+                StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves the receipt statement of a disclosed quid pro quo gift holds the goods-or-services sentence and then
+        /// the Publication 1771 disclosure, so the donor reads the split without a second document.
+        /// </summary>
+        [Fact]
+        public void Build_QuidProQuo_StatementHasBothSentences()
+        {
+            List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) };
+
+            Receipt receipt = ReceiptBuilder.Build(
+                Organization(false),
+                Donor(),
+                CashGift(10000L, benefits),
+                Options(new DateOnly(2027, 1, 15), null));
+
+            string goods = "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.";
+            string disclosure = "The amount of the contribution deductible for federal income tax purposes is limited to the excess of $100.00 over the value of goods or services provided, $40.00.";
+
+            Assert.Equal(goods + " " + disclosure, receipt.Statement);
+            Assert.Equal(ReceiptPath.QuidProQuo, receipt.Path);
         }
 
         /// <summary>Proves a religious organization with only intangible religious benefits gets the Publication 1771 statement.</summary>
@@ -200,9 +227,12 @@ namespace AnointedAutomation.DonationReceipts.Tests
 
             Assert.Equal(ReceiptPath.QuidProQuo, receipt.Path);
             Assert.NotEqual(StatementTexts.Pub1771.IntangibleReligiousBenefits, receipt.Statement);
-            Assert.Equal(
+            Assert.StartsWith(
                 "In exchange for this contribution, the organization provided A religious ceremony with a good-faith estimated value of $40.00.",
-                receipt.Statement);
+                receipt.Statement,
+                StringComparison.Ordinal);
+            Assert.NotNull(receipt.QuidProQuoResult);
+            Assert.True(receipt.QuidProQuoResult.DisclosureRequired);
         }
 
         /// <summary>Proves a euro gift is rejected with the exact message, because the IRS thresholds are US dollars.</summary>
@@ -395,9 +425,12 @@ namespace AnointedAutomation.DonationReceipts.Tests
                 CashGift(10000L, benefits),
                 Options(new DateOnly(2027, 1, 15), null));
 
-            Assert.Equal(
+            Assert.StartsWith(
                 "In exchange for this contribution, the organization provided A dinner, A book with a good-faith estimated value of $40.00.",
-                receipt.Statement);
+                receipt.Statement,
+                StringComparison.Ordinal);
+            Assert.NotNull(receipt.QuidProQuoResult);
+            Assert.Equal(6000L, receipt.QuidProQuoResult.DeductibleMinor);
         }
 
         /// <summary>Proves an insubstantial benefit does not route the gift to quid pro quo or into the statement.</summary>
