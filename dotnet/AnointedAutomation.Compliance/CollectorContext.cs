@@ -236,16 +236,24 @@ namespace AnointedAutomation.Compliance
                     return false;
                 }
 
+                // Opening the file here keeps one that exists but cannot be read out of the scan and in the scope.
+                using (FileStream probe = new FileStream(info.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    probe.ReadByte();
+                }
+
                 return true;
             }
             catch (IOException ex)
             {
-                LogMessage.Warning("CollectorContext.IsScannable: the file '" + relativePath + "' could not be inspected.", ex);
+                LogMessage.Warning("CollectorContext.IsScannable: the file '" + relativePath + "' could not be read and is listed as unreadable.", ex);
+                RecordUnreadable(relativePath);
                 return false;
             }
             catch (UnauthorizedAccessException ex)
             {
-                LogMessage.Warning("CollectorContext.IsScannable: the file '" + relativePath + "' could not be inspected.", ex);
+                LogMessage.Warning("CollectorContext.IsScannable: the file '" + relativePath + "' could not be read and is listed as unreadable.", ex);
+                RecordUnreadable(relativePath);
                 return false;
             }
             catch (ArgumentException ex)
@@ -272,11 +280,12 @@ namespace AnointedAutomation.Compliance
         internal ScannedTextCache TextCache => textCache;
 
         /// <summary>
-        /// Reads one file for the text cache, listing it as unreadable when the read fails, so a check that saw empty
-        /// text is never a silent partial audit.
+        /// Reads one file for the text cache, listing it as unreadable and throwing when the read fails, so a file is
+        /// never scanned as empty text and the collector that needed it fails instead of passing.
         /// </summary>
         /// <param name="relativePath">The path of the file relative to <see cref="RootPath"/>.</param>
-        /// <returns>The text, or an empty string when the read failed (TryReadTextFile logs why).</returns>
+        /// <returns>The text.</returns>
+        /// <exception cref="UnreadableFileException">The file could not be read (TryReadTextFile logs why).</exception>
         private string ReadForCache(string relativePath)
         {
             string text;
@@ -285,12 +294,20 @@ namespace AnointedAutomation.Compliance
                 return text;
             }
 
+            RecordUnreadable(relativePath);
+            throw new UnreadableFileException(relativePath);
+        }
+
+        /// <summary>
+        /// Records an admitted file that could not be read.
+        /// </summary>
+        /// <param name="relativePath">The repository relative path.</param>
+        private void RecordUnreadable(string relativePath)
+        {
             lock (scopeGate)
             {
                 unreadableFiles.Add(relativePath);
             }
-
-            return string.Empty;
         }
 
         /// <summary>

@@ -66,9 +66,10 @@ namespace AnointedAutomation.Compliance
         public string Path { get; }
 
         /// <summary>
-        /// The text of the file, read on demand when it was not given; an empty string when a read fails, in which case
-        /// the reader logs why and the path is listed in <see cref="ScanScope.UnreadableFiles"/>.
+        /// The text of the file, read on demand when it was not given.
         /// </summary>
+        /// <exception cref="UnreadableFileException">The read failed: the reader logs why and lists the path in
+        /// <see cref="ScanScope.UnreadableFiles"/>, and the collector fails rather than scanning empty text.</exception>
         public string Text
         {
             get

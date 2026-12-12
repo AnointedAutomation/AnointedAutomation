@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.Compliance;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Compliance.Cli
 {
@@ -133,6 +134,7 @@ namespace AnointedAutomation.Compliance.Cli
                     }
                     catch (ArgumentException ex)
                     {
+                        LogMessage.Warning("ComplianceCommand.TryParse: the --exclude glob '" + value + "' was rejected as a usage error.", ex);
                         error = "The --exclude glob is not valid: " + ex.Message;
                         return false;
                     }

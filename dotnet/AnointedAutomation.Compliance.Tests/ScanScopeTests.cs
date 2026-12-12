@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.Compliance.Cli;
 using Newtonsoft.Json.Linq;
@@ -174,7 +175,7 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// An admitted file whose read fails is listed as unreadable, never scanned as silently empty text.
+        /// An admitted file whose read fails throws and is listed as unreadable, never scanned as empty text.
         /// </summary>
         [Fact]
         public void Scan_FileUnreadableAfterAdmission_IsListed()
@@ -187,7 +188,15 @@ namespace AnointedAutomation.Compliance.Tests
 
             foreach (ScannedFile file in scan.Files)
             {
-                _ = file.Text;
+                if (string.Equals(file.Path, "src/Gone.cs", StringComparison.Ordinal))
+                {
+                    UnreadableFileException thrown = Assert.Throws<UnreadableFileException>(() => file.Text);
+                    Assert.Equal("src/Gone.cs", thrown.RelativePath);
+                }
+                else
+                {
+                    Assert.Equal("token", file.Text);
+                }
             }
 
             ScanScope scope = context.SnapshotScope();
@@ -289,6 +298,93 @@ namespace AnointedAutomation.Compliance.Tests
         /// </summary>
         /// <param name="relativePath">The path relative to the checkout.</param>
         /// <param name="text">The contents.</param>
+        /// <summary>
+        /// A file that exists but cannot be opened is kept out of the scan and listed as unreadable, never scanned as
+        /// empty text.
+        /// </summary>
+        [Fact]
+        public void Scan_LockedFile_IsListedAsUnreadableAndNotScanned()
+        {
+            Write("src/open.cs", "x");
+            Write("src/locked.cs", "password = \"hunter2\"");
+            CollectorContext context = new CollectorContext(root);
+
+            using (FileStream holder = new FileStream(Path.Combine(root, "src", "locked.cs"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                SharedEvidenceScan scan = SharedEvidenceScan.Load(context);
+
+                Assert.Single(scan.Files);
+                Assert.Equal("src/open.cs", scan.Files[0].Path);
+            }
+
+            Assert.Equal(new[] { "src/locked.cs" }, context.SnapshotScope().UnreadableFiles);
+        }
+
+        /// <summary>
+        /// A collector that meets an unreadable file fails rather than passing, and the run lists the file in the scope,
+        /// the JSON and the SARIF run properties.
+        /// </summary>
+        [Fact]
+        public void Run_UnreadableFile_FailsControlAndIsReportedInJsonAndSarif()
+        {
+            Write("src/gone.cs", "x");
+            CollectorContext context = new CollectorContext(root);
+            SharedEvidenceScan scan = SharedEvidenceScan.Load(context);
+            File.Delete(Path.Combine(root, "src", "gone.cs"));
+            List<IComplianceCollector> collectors = new List<IComplianceCollector> { new TextReadingCollector(scan) };
+
+            ComplianceRun run = CollectorRunner.Run(ComplianceFramework.Soc2, "1.0.0", context, collectors);
+
+            Assert.Equal(ControlStatus.Fail, run.Controls[0].status);
+            ScanScope scope = Assert.IsType<ScanScope>(run.Scope);
+            Assert.Equal(new[] { "src/gone.cs" }, scope.UnreadableFiles);
+
+            ComplianceRun roundTripped = ComplianceJson.Deserialize(ComplianceJson.Serialize(run));
+            ScanScope roundTrippedScope = Assert.IsType<ScanScope>(roundTripped.Scope);
+            Assert.Equal(new[] { "src/gone.cs" }, roundTrippedScope.UnreadableFiles);
+
+            JObject log = JObject.Parse(SarifExport.ToSarif(run));
+            JArray runs = Assert.IsType<JArray>(log["runs"]);
+            JObject properties = Assert.IsType<JObject>(runs[0]["properties"]);
+            JArray unreadable = Assert.IsType<JArray>(properties["unreadableFiles"]);
+            Assert.Equal(new[] { "src/gone.cs" }, unreadable.ToObject<string[]>());
+        }
+
+        /// <summary>
+        /// Reads the text of every scanned file and passes, so a test sees whether an unreadable file fails it instead.
+        /// </summary>
+        private sealed class TextReadingCollector : IComplianceCollector
+        {
+            /// <summary>
+            /// The scan whose files are read.
+            /// </summary>
+            private readonly SharedEvidenceScan scan;
+
+            /// <summary>
+            /// Creates the collector.
+            /// </summary>
+            /// <param name="scan">The scan whose files are read.</param>
+            public TextReadingCollector(SharedEvidenceScan scan)
+            {
+                this.scan = scan;
+            }
+
+            /// <inheritdoc/>
+            public string ControlId => "TEST-READ-ALL";
+
+            /// <inheritdoc/>
+            public ControlResult Collect(CollectorContext context)
+            {
+                long characters = 0;
+                foreach (ScannedFile file in scan.Files)
+                {
+                    characters += file.Text.Length;
+                }
+
+                return new ControlResult { ControlId = ControlId, Title = "Reads " + characters + " characters", status = ControlStatus.Pass };
+            }
+        }
+
         private void Write(string relativePath, string text)
         {
             string path = Path.Combine(root, relativePath);
