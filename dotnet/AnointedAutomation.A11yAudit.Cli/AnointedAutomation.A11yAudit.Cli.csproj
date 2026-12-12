@@ -14,7 +14,7 @@
     <Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
     <Description>A dotnet tool that audits a site for WCAG 2.2 AA accessibility: native rules on each page's HTML, axe-core JSON import, a CI gate and a plain-language report.</Description>
     <RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <PackageTags>accessibility;a11y;wcag;wcag22;audit;ci;cli;dotnet-tool</PackageTags>
     <PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.A11yAudit.Cli</PackageReleaseNotes>
     <Authors>Anointed Automation Corporation, Alexander Fields</Authors>

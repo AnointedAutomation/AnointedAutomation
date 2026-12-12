@@ -249,6 +249,77 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             }
         }
 
+        /// <summary>Proves the run log counts the requests of one host, so #860 can show what the run asked for.</summary>
+        [Fact]
+        public void RunLog_CountsTheRequestsOfOneHost()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--fail-under", "100" },
+                new StringWriter(),
+                error,
+                RunLogHandler());
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains(
+                "anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt.",
+                error.ToString());
+        }
+
+        /// <summary>Proves the run log writes one line per host, so a run that names another host shows it.</summary>
+        [Fact]
+        public void RunLog_ListsEachHostWithItsOwnCount()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--url", "https://other.example/x", "--fail-under", "100" },
+                new StringWriter(),
+                error,
+                RunLogHandler());
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("anointed-a11y-audit: example.com: 4 requests, 2 pages read, 1 path kept out by robots.txt.", error.ToString());
+            Assert.Contains("anointed-a11y-audit: other.example: 1 request, 1 page read.", error.ToString());
+        }
+
+        /// <summary>Proves a run that sent no request says so, so an empty run log is not read as a clean crawl.</summary>
+        [Fact]
+        public void RunLog_SaysWhenNoRequestWasSent()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "http://127.0.0.1/", "--fail-under", "100" },
+                new StringWriter(),
+                error,
+                RunLogHandler());
+
+            Assert.Equal(1, exitCode);
+            Assert.Contains("anointed-a11y-audit: 0 requests sent", error.ToString());
+        }
+
+        /// <summary>Proves the JSON report carries the two skip counts, so a stored run says what the crawl left out.</summary>
+        [Fact]
+        public void JsonFormat_CarriesTheSkipCounts()
+        {
+            StringWriter output = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--format", "json", "--fail-under", "100" },
+                output,
+                new StringWriter(),
+                RunLogHandler());
+
+            Assert.Equal(0, exitCode);
+            using (JsonDocument document = JsonDocument.Parse(output.ToString()))
+            {
+                Assert.Equal(1, document.RootElement.GetProperty("pagesSkippedByRobots").GetInt32());
+                Assert.Equal(0, document.RootElement.GetProperty("pagesSkippedByCap").GetInt32());
+            }
+        }
+
         /// <summary>Proves a missing input file is a bad argument (exit 2), not a passing audit.</summary>
         [Fact]
         public void MissingAxeFile_ReturnsTwo()
@@ -320,6 +391,35 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
                 }
 
                 return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(html), null));
+            };
+        }
+
+        /// <summary>
+        /// Answers a site whose home page links one page robots.txt allows and one it disallows, so a run log test
+        /// counts four requests and two pages and reads a real robots.txt.
+        /// </summary>
+        /// <returns>The transport.</returns>
+        private static CrawlHttpHandler RunLogHandler()
+        {
+            const string home = "<html lang=\"en\"><head><title>Home</title></head><body><main><h1>Home</h1>"
+                + "<a href=\"/private\">Private</a><a href=\"/b\">B</a></main></body></html>";
+            const string robots = "User-agent: *\nDisallow: /private\n";
+            return (Uri uri, CancellationToken cancellationToken) =>
+            {
+                if (string.Equals(uri.AbsolutePath, "/robots.txt", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(new CrawlHttpResponse(200, "text/plain", Encoding.UTF8.GetBytes(robots), null));
+                }
+                if (string.Equals(uri.AbsolutePath, "/sitemap.xml", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(new CrawlHttpResponse(404, "text/plain", Array.Empty<byte>(), null));
+                }
+                if (string.Equals(uri.AbsolutePath, "/", StringComparison.Ordinal))
+                {
+                    return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(home), null));
+                }
+
+                return Task.FromResult(new CrawlHttpResponse(200, "text/html; charset=utf-8", Encoding.UTF8.GetBytes(GoodPage), null));
             };
         }
 

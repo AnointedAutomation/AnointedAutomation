@@ -148,6 +148,18 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The agent a fetcher names itself with unless the caller gives another one.</summary>
         public const string DefaultUserAgent = "anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)";
 
+        /// <summary>
+        /// The transport a fetcher that names itself with this agent reads through, so a caller can wrap it to count or
+        /// log every request a run sends, one hop included.
+        /// </summary>
+        /// <param name="userAgent">The agent the transport names itself with. Not null or blank.</param>
+        /// <returns>The transport, which sends each request with <paramref name="userAgent"/>.</returns>
+        /// <exception cref="ArgumentException"><paramref name="userAgent"/> is blank.</exception>
+        public static CrawlHttpHandler DefaultHandler(string userAgent)
+        {
+            return new GuardedFetcher(userAgent).ReadOverHttpAsync;
+        }
+
         /// <summary>The one client the default transport uses; it never follows a redirect itself, so the guard sees it.</summary>
         private static readonly HttpClient Client = CreateClient();
 

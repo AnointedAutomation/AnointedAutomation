@@ -82,6 +82,8 @@ same-host link in document order, breadth first.
 
 - `GuardedFetcher` refuses a loopback or private host on every hop, follows at most one redirect (same host only), caps
   the body at 2 MB, times out after 10 seconds and returns a typed failure instead of an exception.
+- `GuardedFetcher.DefaultHandler(userAgent)` returns the transport the default fetcher reads through, so a caller can
+  wrap it to count or log every request a run sends; the CLI counts them per host and writes them to its run log.
 - The page cap is 1 to 500 (`CrawlOptions.MaxPageCeiling`) and the default is 50.
 - robots.txt is obeyed for the `*` group and for `anointed-a11y-audit`, with the longest `Allow`/`Disallow` match winning.
 - Two spellings of one page fetch once: the fragment is dropped, the host is lower case and a default port is removed.
