@@ -26,4 +26,10 @@
     <ProjectReference Include="..\AnointedAutomation.Deliverability.Cli\AnointedAutomation.Deliverability.Cli.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="..\AnointedAutomation.Deliverability.Tests\TestData\parity\cli\**\*"
+          Link="TestData\parity\cli\%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

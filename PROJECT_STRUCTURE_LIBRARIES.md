@@ -556,10 +556,18 @@ name) and captured response fixtures under `Dns/Fixtures`; the only test that to
 default. No `PackageReference`; the checks land in #838-#847.
 
 ### 18. AnointedAutomation.Deliverability.Cli v1.0.0 (`dotnet/AnointedAutomation.Deliverability.Cli/`)
-The `anointed-deliverability` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-deliverability`). `public static int
-Main` prints the usage to stdout and returns 0 for `--help`, and prints it to stderr and returns 2 for no arguments or
-any other argument; the checks and JSON output land in #844. Tests: `AnointedAutomation.Deliverability.Cli.Tests`
-(`Main_Help_Returns0`, `Main_UnknownArg_Returns2`).
+The `anointed-deliverability` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-deliverability`). `Program.Main`
+builds `UdpTcpDnsResolver` from `DnsResolverOptions.FromSystem()` or from `--nameserver` / `--timeout` and passes a
+resolver factory to `DeliverabilityCli.RunAsync(args, input, output, error, resolverFactory, ct)`: `check <domain>` runs
+SPF, DKIM, DMARC, reverse DNS and the readiness score (`DmarcChecker` gets the checked domain as its organizational
+domain, so no Public Suffix List is bundled), `headers <file|->` runs the RFC 8058 validator and `sms
+<registration.json>` runs the 10DLC preflight. `--json` prints the report, `--fail-under` sets the score floor, the score
+is 100 less 20 per error and 5 per warning and never below zero, and the exit codes are 0 passed, 1 failed and 2 usage
+error. Every handled error is logged at Warning through `AnointedAutomation.Logging` and the same line goes to standard
+error, and `--version` reads `AssemblyInformationalVersion` and throws when it is absent, so no version is invented. The
+npm bin (`js/anointed-deliverability/cli.js`) still prints the usage only: it gains the commands in #981, after the npm
+port of the checks.
+Tests: `AnointedAutomation.Deliverability.Cli.Tests`.
 
 ### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
 Per-gift written acknowledgments for charitable gifts with no runtime dependencies (epic #825; the skeleton and shared

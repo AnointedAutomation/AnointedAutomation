@@ -22,7 +22,7 @@ will read DNS through. The checks themselves ship in the epic's child issues:
 | `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
 | Gmail and Yahoo bulk-sender readiness score | #842 |
 | 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes | #844 |
+| CLI with JSON output and CI exit codes (the dotnet tool; the npm bin is #981) | #844 |
 | npm port of the checks and scorer with identical findings | #845 |
 | Deterministic fake-resolver suite and cross-stack fixtures | #846 |
 
@@ -120,7 +120,9 @@ npx anointed-deliverability --help
 ```
 
 This release carries the command shape only: `--help` prints the usage and exits 0, and every other invocation prints
-the usage to standard error and exits 2. The checks, the JSON report and `--fail-under` land with #844.
+the usage to standard error and exits 2. The checks, the JSON report and `--fail-under` need the npm port of the checks
+(#845); the dotnet tool (`anointed-deliverability`) already runs them. The npm bin gains the same commands in #981,
+which waits for that port.
 
 ## Sources
 

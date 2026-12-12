@@ -1,0 +1,53 @@
+{
+  "command": "check",
+  "target": "example.org",
+  "score": 100,
+  "passed": true,
+  "errorCount": 0,
+  "warningCount": 0,
+  "infoCount": 6,
+  "findings": [
+    {
+      "code": "readiness.not-assessed",
+      "severity": "info",
+      "message": "The Gmail requirement message-format was not assessed, so it is not counted as a pass.",
+      "evidence": "gmail:message-format",
+      "docUrl": "https://support.google.com/a/answer/81126"
+    },
+    {
+      "code": "readiness.not-assessed",
+      "severity": "info",
+      "message": "The Gmail requirement one-click-unsubscribe was not assessed, so it is not counted as a pass.",
+      "evidence": "gmail:one-click-unsubscribe",
+      "docUrl": "https://support.google.com/a/answer/81126"
+    },
+    {
+      "code": "readiness.not-assessed",
+      "severity": "info",
+      "message": "The Gmail requirement tls was not assessed, so it is not counted as a pass.",
+      "evidence": "gmail:tls",
+      "docUrl": "https://support.google.com/a/answer/81126"
+    },
+    {
+      "code": "readiness.not-assessed",
+      "severity": "info",
+      "message": "The Yahoo requirement message-format was not assessed, so it is not counted as a pass.",
+      "evidence": "yahoo:message-format",
+      "docUrl": "https://senders.yahooinc.com/best-practices"
+    },
+    {
+      "code": "readiness.not-assessed",
+      "severity": "info",
+      "message": "The Yahoo requirement one-click-unsubscribe was not assessed, so it is not counted as a pass.",
+      "evidence": "yahoo:one-click-unsubscribe",
+      "docUrl": "https://senders.yahooinc.com/best-practices"
+    },
+    {
+      "code": "readiness.not-assessed",
+      "severity": "info",
+      "message": "The Yahoo requirement tls was not assessed, so it is not counted as a pass.",
+      "evidence": "yahoo:tls",
+      "docUrl": "https://senders.yahooinc.com/best-practices"
+    }
+  ]
+}

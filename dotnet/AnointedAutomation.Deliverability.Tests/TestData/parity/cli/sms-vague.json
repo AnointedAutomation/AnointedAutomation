@@ -1,0 +1,18 @@
+{
+  "brandLegalName": "Grace Notes",
+  "useCase": "None",
+  "description": "We text members.",
+  "sampleMessages": [
+    "Grace Notes: reply STOP to opt out."
+  ],
+  "optInMethod": "WebForm",
+  "optInEvidence": "Members tick the SMS box on https://gracenotes.example.org/sms.",
+  "optOutKeywords": [
+    "STOP"
+  ],
+  "helpKeywords": [],
+  "messagesContainLinks": false,
+  "messagesContainPhoneNumbers": false,
+  "ageGatedContent": false,
+  "prohibitedContent": false
+}

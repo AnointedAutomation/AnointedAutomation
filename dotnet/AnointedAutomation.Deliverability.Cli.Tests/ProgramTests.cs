@@ -2,75 +2,82 @@
 
 using System;
 using System.IO;
+using System.Threading.Tasks;
 using Xunit;
 
 namespace AnointedAutomation.Deliverability.Cli.Tests
 {
-    /// <summary>Covers #836: the command shape, its usage page and its exit codes.</summary>
+    /// <summary>Covers #844: the command shape of the entry point, its usage page and its exit codes.</summary>
     public class ProgramTests
     {
         /// <summary>Proves <c>--help</c> prints the usage to standard output and exits 0.</summary>
         [Fact]
-        public void Main_Help_Returns0()
+        public async Task Main_Help_Returns0()
         {
             StringWriter output = new StringWriter();
             TextWriter originalOut = Console.Out;
             Console.SetOut(output);
+            int exitCode;
             try
             {
-                Assert.Equal(0, Program.Main(new[] { "--help" }));
+                exitCode = await Program.Main(new[] { "--help" });
             }
             finally
             {
                 Console.SetOut(originalOut);
             }
 
+            Assert.Equal(0, exitCode);
             Assert.Contains("Usage: anointed-deliverability", output.ToString(), StringComparison.Ordinal);
         }
 
         /// <summary>Proves an unknown argument prints the usage to standard error and exits 2.</summary>
         [Fact]
-        public void Main_UnknownArg_Returns2()
+        public async Task Main_UnknownArg_Returns2()
         {
             StringWriter error = new StringWriter();
             TextWriter originalError = Console.Error;
             Console.SetError(error);
+            int exitCode;
             try
             {
-                Assert.Equal(2, Program.Main(new[] { "--bogus" }));
+                exitCode = await Program.Main(new[] { "--bogus" });
             }
             finally
             {
                 Console.SetError(originalError);
             }
 
+            Assert.Equal(2, exitCode);
             Assert.Contains("Usage: anointed-deliverability", error.ToString(), StringComparison.Ordinal);
         }
 
         /// <summary>Proves no arguments is a usage error, not a silent success.</summary>
         [Fact]
-        public void Main_NoArgs_Returns2()
+        public async Task Main_NoArgs_Returns2()
         {
             StringWriter error = new StringWriter();
             TextWriter originalError = Console.Error;
             Console.SetError(error);
+            int exitCode;
             try
             {
-                Assert.Equal(2, Program.Main(Array.Empty<string>()));
+                exitCode = await Program.Main(Array.Empty<string>());
             }
             finally
             {
                 Console.SetError(originalError);
             }
 
+            Assert.Equal(2, exitCode);
             Assert.Contains("Usage: anointed-deliverability", error.ToString(), StringComparison.Ordinal);
         }
 
         /// <summary>Proves a null argument array is rejected rather than dereferenced.</summary>
         [Fact]
-        public void Main_NullArgs_Throws()
+        public async Task Main_NullArgs_Throws()
         {
-            Assert.Throws<ArgumentNullException>(() => Program.Main(null!));
+            await Assert.ThrowsAsync<ArgumentNullException>(() => Program.Main(null!));
         }
     }
 }

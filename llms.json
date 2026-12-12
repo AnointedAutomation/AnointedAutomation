@@ -129,19 +129,28 @@
       "id": "AnointedAutomation.Deliverability.Cli",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "The anointed-deliverability dotnet tool: the command shape for the email deliverability preflight. This release supports --help only; the checks, the JSON report and --fail-under ship with #844.",
+      "description": "The anointed-deliverability dotnet tool for the email deliverability preflight: check <domain>, headers <file|-> and sms <registration.json>, with --json and --fail-under.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md",
       "dependencies": {
         "nuget": [],
         "anointed": [
-          "AnointedAutomation.Deliverability"
+          "AnointedAutomation.Deliverability",
+          "AnointedAutomation.Logging"
         ]
       },
-      "keyNamespaces": [],
-      "keyTypes": [],
-      "notes": "Install with dotnet tool install --global AnointedAutomation.Deliverability.Cli; the command is anointed-deliverability. Exit codes: 0 for --help, 2 for no arguments or any other argument until #844 adds the checks."
+      "keyNamespaces": [
+        "AnointedAutomation.Deliverability.Cli"
+      ],
+      "keyTypes": [
+        "DeliverabilityCli",
+        "DeliverabilityCliOptions",
+        "CliRunResult",
+        "CliCommand",
+        "Program"
+      ],
+      "notes": "Install with dotnet tool install --global AnointedAutomation.Deliverability.Cli; the command is anointed-deliverability. check <domain> runs SPF, DKIM, DMARC, the reverse DNS of --sender-ip and the readiness score and prints Sender profile: bulk=<true|false>, <marketing|transactional> then Score: <n>/100; headers <file|-> and sms <registration.json> print findings only, and - reads stdin. --json prints {command,target,score,passed,errorCount,warningCount,infoCount,findings:[{code,severity,message,evidence,docUrl}]}. Exit codes: 0 passed, 1 any error finding or a score below --fail-under, 2 a usage error (the message and the usage go to stderr). The score is 100 less 20 per error and 5 per warning, never below zero. check passes the checked domain as the DMARC organizational domain, because the tool bundles no Public Suffix List, and every handled error is logged at Warning through AnointedAutomation.Logging."
     },
     {
       "id": "AnointedAutomation.DonationReceipts",
