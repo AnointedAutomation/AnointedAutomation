@@ -93,8 +93,39 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
+        /// Matches a string literal that holds a SQL shape and is then concatenated: "select ... from", "insert into",
+        /// "update &lt;table&gt; set" or "delete from" before the closing quote and the '+'. A message that only contains
+        /// one of those verbs, such as "delete:" or "could not update ", is not a query and does not match.
+        /// </summary>
+        private const string QueryShapeConcatenationPattern =
+            @"(?i)\b(?:(?:select)\b[^;""\r\n]*\bfrom\b|(?:insert)\s+into\b|(?:update)\s+[^\s"";]+\s+set\b|(?:delete)\s+from\b)"
+                + @"[^;""\r\n]*[""]\s*\+\s*(?![""])";
+
+        /// <summary>
+        /// Matches a string literal that holds a query verb and is concatenated where it flows into a known query sink,
+        /// so a statement built in pieces is still reported even when no single literal carries the whole shape.
+        /// </summary>
+        private const string QuerySinkConcatenationPattern =
+            @"(?i)(?:\bsqlcommand\b|\bfromsqlraw\b|\bexecutesqlraw\b|\bcursor\.execute\b|\.query\s*\()[^;\r\n]*"
+                + @"\b(?:select|insert|update|delete)\b[^;""\r\n]*[""]\s*\+\s*(?![""])";
+
+        /// <summary>
+        /// Tells whether a line holds only a comment, so text that is prose is not mistaken for code.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <returns>True when the line is a comment.</returns>
+        public static bool IsCommentLine(string line)
+        {
+            string trimmed = line.Trim();
+            return trimmed.StartsWith("//", StringComparison.Ordinal)
+                || trimmed.StartsWith("/*", StringComparison.Ordinal)
+                || trimmed.StartsWith("*", StringComparison.Ordinal)
+                || trimmed.StartsWith("#", StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// The dangerous coding patterns that secure coding prohibits: dynamic evaluation, an unsafe HTML sink, shell
-        /// execution and a query built by concatenation.
+        /// execution and a query built by concatenation that has a SQL shape or reaches a query sink.
         /// </summary>
         public static readonly Regex[] DangerousPatterns =
         {
@@ -103,7 +134,8 @@ namespace AnointedAutomation.Compliance
             new Regex(@"\.innerHTML\s*=", RegexOptions.CultureInvariant),
             new Regex(@"pickle\.loads\s*\(", RegexOptions.CultureInvariant),
             new Regex(@"os\.system\s*\(", RegexOptions.CultureInvariant),
-            new Regex(@"(?i)\b(?:select|insert|update|delete)\b[^;""\r\n]*[""]\s*\+", RegexOptions.CultureInvariant)
+            new Regex(QueryShapeConcatenationPattern, RegexOptions.CultureInvariant),
+            new Regex(QuerySinkConcatenationPattern, RegexOptions.CultureInvariant)
         };
 
         /// <summary>
@@ -932,15 +964,7 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
-                    string trimmed = lines[i].Trim();
-                    if (trimmed.StartsWith("//", StringComparison.Ordinal)
-                        || trimmed.StartsWith("*", StringComparison.Ordinal)
-                        || trimmed.StartsWith("#", StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    if (!MatchesDangerousPattern(lines[i]))
+                    if (IsoPracticeMarkers.IsCommentLine(lines[i]) || !MatchesDangerousPattern(lines[i]))
                     {
                         continue;
                     }
@@ -1088,6 +1112,11 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
+                    if (IsoPracticeMarkers.IsCommentLine(lines[i]))
+                    {
+                        continue;
+                    }
+
                     if (MatchesDangerous(lines[i]))
                     {
                         Fail(result, InFile(

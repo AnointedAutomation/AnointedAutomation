@@ -436,6 +436,82 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that an audit key that only starts with the word "delete" is not reported as a query, because its
+        /// literal has no SQL shape and reaches no query sink, so a correct controller stops failing secure coding.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_AuditKeyConcatenation_DeleteColon_IsNotAQuery()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/MerchantDiscountsController.cs.txt",
+                "public class MerchantDiscountsController\n{\n    [HttpGet(\"/merchants/{id}/discounts\")]\n    public string AuditKey(string id)\n    {\n        return \"delete:\" + id;\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that an English message that happens to contain the word "update" is not reported as a query, so a
+        /// user facing error string stops failing secure coding.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_ProseMessageWithUpdateWord_IsNotAQuery()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/MerchantSubscriptionsController.cs.txt",
+                "public class MerchantSubscriptionsController\n{\n    [HttpGet(\"/merchants/{id}/subscriptions\")]\n    public string Error(string name)\n    {\n        return \"Could not update \" + name + \" because the subscription is active.\";\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a "delete from" statement built by concatenation still fails secure coding, so the tightened
+        /// pattern keeps reporting a real query.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_DeleteFromConcatenation_StillFails()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Discounts.cs.txt",
+                "public class Discounts\n{\n    [HttpGet(\"/discounts\")]\n    public string Delete(string id)\n    {\n        return database.ExecuteQuery(\"delete from discounts where id = \" + id);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Discounts.cs.txt", finding.FilePath);
+            Assert.Equal(6, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a statement built in pieces and passed to FromSqlRaw still fails secure coding, because the
+        /// literal flows into a known query sink even when no single literal carries the whole SQL shape.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_FromSqlRawWithConcatenation_StillFails()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Discounts.cs.txt",
+                "public class Discounts\n{\n    [HttpGet(\"/discounts\")]\n    public string All(string column)\n    {\n        return context.Discounts.FromSqlRaw(\"select \" + column + \" from discounts\").ToList().ToString();\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Discounts.cs.txt", finding.FilePath);
+            Assert.Equal(6, finding.line);
+        }
+
+        /// <summary>
         /// Proves that a checkout with no security scanner fails security testing, because a known weakness would reach a
         /// release untested.
         /// </summary>
