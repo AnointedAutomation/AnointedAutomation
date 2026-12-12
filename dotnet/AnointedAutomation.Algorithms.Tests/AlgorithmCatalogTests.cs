@@ -12,17 +12,76 @@ namespace AnointedAutomation.Algorithms.Tests
     public class AlgorithmCatalogTests
     {
         /// <summary>
-        /// Proves that the catalog reads both circle algorithms from the attribute on their methods, in name order, so a
-        /// caller finds them by the names the README shows.
+        /// Proves that the catalog reads every algorithm from the attribute on its method, in name order, so a caller
+        /// finds them by the names the README shows.
         /// </summary>
         [Fact]
-        public void Catalog_All_ContainsWrapAddAndWrapDistance_SortedByName()
+        public void Catalog_All_IsSortedByNameAndHoldsTheCircleAlgorithms()
         {
-            Assert.Equal(2, AlgorithmCatalog.All.Count);
-            Assert.Equal("wrap-add", AlgorithmCatalog.All[0].Name);
-            Assert.Equal("wrap-distance", AlgorithmCatalog.All[1].Name);
-            Assert.Equal(3, AlgorithmCatalog.All[0].Parameters.Count);
-            Assert.Equal("wrap-add 11 3 12 => 2", AlgorithmCatalog.All[0].Example);
+            Assert.Equal(28, AlgorithmCatalog.All.Count);
+            for (int i = 1; i < AlgorithmCatalog.All.Count; i++)
+            {
+                Assert.True(
+                    string.CompareOrdinal(AlgorithmCatalog.All[i - 1].Name, AlgorithmCatalog.All[i].Name) < 0,
+                    "the catalog is not in name order at " + AlgorithmCatalog.All[i].Name);
+            }
+
+            AlgorithmInfo? add;
+            Assert.True(AlgorithmCatalog.TryFind("wrap-add", out add));
+            Assert.NotNull(add);
+            Assert.Equal(3, add.Parameters.Count);
+            Assert.Equal("wrap-add 11 3 12 => 2", add.Example);
+
+            AlgorithmInfo? distance;
+            Assert.True(AlgorithmCatalog.TryFind("wrap-distance", out distance));
+            Assert.NotNull(distance);
+        }
+
+        /// <summary>
+        /// Proves that every algorithm ported from Stride is in the catalog under its kebab-case name with a
+        /// plain-words pattern, so a person or a tool finds it by the pattern it solves.
+        /// </summary>
+        [Fact]
+        public void Catalog_All_ContainsStridePorts()
+        {
+            string[] ports = new string[]
+            {
+                "lerp",
+                "inverse-lerp",
+                "smooth-step",
+                "smoother-step",
+                "exp-decay",
+                "clamp",
+                "snap",
+                "is-in-range",
+                "next-power-of-two",
+                "previous-power-of-two",
+                "align-up",
+                "align-down",
+                "is-aligned",
+                "degrees-to-radians",
+                "radians-to-degrees",
+                "degrees-to-revolutions",
+                "revolutions-to-degrees",
+                "radians-to-revolutions",
+                "revolutions-to-radians",
+                "gradians-to-degrees",
+                "gradians-to-radians",
+                "radians-to-gradians",
+                "revolutions-to-gradians",
+                "gradians-to-revolutions",
+                "srgb-to-linear",
+                "linear-to-srgb"
+            };
+
+            foreach (string name in ports)
+            {
+                AlgorithmInfo? info;
+                Assert.True(AlgorithmCatalog.TryFind(name, out info), "the catalog is missing '" + name + "'.");
+                Assert.NotNull(info);
+                Assert.False(string.IsNullOrWhiteSpace(info.Pattern));
+                Assert.True(info.Method.IsStatic);
+            }
         }
 
         /// <summary>
