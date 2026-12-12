@@ -1,0 +1,16 @@
+{
+  "reason": "The #852 text alternative, ARIA, language and label rules ship in the .NET kit first; the npm port (#857) adds them to the JavaScript kit. Until then the folders and coverage rows are skipped by the JavaScript tests.",
+  "rules": [
+    "area-alt",
+    "aria-allowed-role",
+    "aria-hidden-focusable",
+    "aria-required-attr",
+    "aria-valid-attr",
+    "aria-valid-attr-value",
+    "autocomplete-valid",
+    "empty-link",
+    "html-lang-valid",
+    "label-content-name-mismatch",
+    "object-alt"
+  ]
+}

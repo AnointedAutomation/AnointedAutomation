@@ -620,7 +620,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 return autocomplete.Trim().ToLowerInvariant();
             }
 
-            return RuleSupport.AccessibleName(document, element).ToLowerInvariant();
+            return AccessibleName.Compute(document, element).Name.ToLowerInvariant();
         }
     }
 

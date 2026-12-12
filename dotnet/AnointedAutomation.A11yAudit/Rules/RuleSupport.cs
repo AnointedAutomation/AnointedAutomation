@@ -52,109 +52,9 @@ namespace AnointedAutomation.A11yAudit.Rules
         }
 
         /// <summary>
-        /// The accessible name of an element from <c>aria-labelledby</c>, <c>aria-label</c>, its own text, a nested
-        /// <c>img</c> alt or its <c>title</c>, in that order.
-        /// </summary>
-        /// <param name="document">The page, for <c>aria-labelledby</c> lookups.</param>
-        /// <param name="element">The element to name.</param>
-        /// <returns>The name, or an empty string when it has none.</returns>
-        internal static string AccessibleName(HtmlDocument document, HtmlElement element)
-        {
-            string labelledBy = LabelText(document, element.GetAttribute("aria-labelledby"));
-            if (labelledBy.Length > 0)
-            {
-                return labelledBy;
-            }
-
-            string? ariaLabel = element.GetAttribute("aria-label");
-            if (ariaLabel != null && ariaLabel.Trim().Length > 0)
-            {
-                return ariaLabel.Trim();
-            }
-
-            string text = element.TextContent();
-            if (text.Length > 0)
-            {
-                return text;
-            }
-
-            for (int i = 0; i < element.Children.Count; i++)
-            {
-                HtmlElement child = element.Children[i];
-                if (string.Equals(child.TagName, "img", StringComparison.Ordinal))
-                {
-                    string? alt = child.GetAttribute("alt");
-                    if (alt != null && alt.Trim().Length > 0)
-                    {
-                        return alt.Trim();
-                    }
-                }
-            }
-
-            string? title = element.GetAttribute("title");
-            return title == null ? string.Empty : title.Trim();
-        }
-
-        /// <summary>
         /// Tells whether a form control has a label: a <c>label</c> whose <c>for</c> names its id, a wrapping
         /// <c>label</c>, <c>aria-label</c>, <c>aria-labelledby</c> or a <c>title</c>.
         /// </summary>
-        /// <param name="document">The page, for label lookups.</param>
-        /// <param name="control">The <c>input</c>, <c>select</c> or <c>textarea</c>.</param>
-        /// <returns>True when the control has a label.</returns>
-        internal static bool HasLabel(HtmlDocument document, HtmlElement control)
-        {
-            string? ariaLabel = control.GetAttribute("aria-label");
-            if (ariaLabel != null && ariaLabel.Trim().Length > 0)
-            {
-                return true;
-            }
-
-            if (LabelText(document, control.GetAttribute("aria-labelledby")).Length > 0)
-            {
-                return true;
-            }
-
-            string? title = control.GetAttribute("title");
-            if (title != null && title.Trim().Length > 0)
-            {
-                return true;
-            }
-
-            HtmlElement? parent = control.Parent;
-            while (parent != null)
-            {
-                if (string.Equals(parent.TagName, "label", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-                parent = parent.Parent;
-            }
-
-            string? id = control.GetAttribute("id");
-            if (id == null || id.Length == 0)
-            {
-                return false;
-            }
-
-            for (int i = 0; i < document.AllElements.Count; i++)
-            {
-                HtmlElement element = document.AllElements[i];
-                if (!string.Equals(element.TagName, "label", StringComparison.Ordinal))
-                {
-                    continue;
-                }
-
-                string? target = element.GetAttribute("for");
-                if (target != null && string.Equals(target.Trim(), id, StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
         /// <summary>Tells whether a form control needs a label: it is an input of a text-like type, a select or a textarea.</summary>
         /// <param name="element">The element to read.</param>
         /// <returns>True when a label is expected.</returns>
@@ -412,37 +312,6 @@ namespace AnointedAutomation.A11yAudit.Rules
                 element.line,
                 element.column,
                 A11ySource.Native);
-        }
-
-        /// <summary>Reads the text of the elements an <c>aria-labelledby</c> attribute names.</summary>
-        /// <param name="document">The page to read.</param>
-        /// <param name="labelledBy">The space-separated ids, or null.</param>
-        /// <returns>The joined text, or an empty string.</returns>
-        private static string LabelText(HtmlDocument document, string? labelledBy)
-        {
-            if (labelledBy == null || labelledBy.Trim().Length == 0)
-            {
-                return string.Empty;
-            }
-
-            List<string> parts = new List<string>();
-            string[] ids = labelledBy.Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-            for (int i = 0; i < ids.Length; i++)
-            {
-                HtmlElement? target = document.GetElementById(ids[i]);
-                if (target == null)
-                {
-                    continue;
-                }
-
-                string text = target.TextContent();
-                if (text.Length > 0)
-                {
-                    parts.Add(text);
-                }
-            }
-
-            return string.Join(" ", parts);
         }
 
         /// <summary>Tells whether an inline style hides the element.</summary>

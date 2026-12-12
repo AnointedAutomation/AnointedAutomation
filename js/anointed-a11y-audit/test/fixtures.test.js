@@ -20,6 +20,11 @@ const COVERAGE_START = "<!-- coverage:start -->";
 const COVERAGE_END = "<!-- coverage:end -->";
 const PAGE_COUNT = 10;
 
+/** The rules the .NET kit ships before the npm port (#857), so this kit skips their folders and coverage rows. */
+const NATIVE_ONLY = new Set(
+  JSON.parse(await readText(new URL("native-only-rules.json", FIXTURE_ROOT))).rules,
+);
+
 /** The first page of the small site a site rule is evaluated on; it offers a help link. */
 const SITE_MATE_PAGE = `<!DOCTYPE html>
 <html lang="en">
@@ -176,9 +181,14 @@ async function output(names) {
  */
 test("EveryRegisteredRule_HasPassAndFailFixtures", async () => {
   const ids = ruleRegistry.allRules().map((rule) => rule.id).sort();
-  const folders = await listRuleFolders();
+  const allFolders = await listRuleFolders();
+  const folders = allFolders.filter((folder) => !NATIVE_ONLY.has(folder));
 
   assert.deepEqual(ids, folders);
+  for (const id of NATIVE_ONLY) {
+    assert.ok(allFolders.includes(id), `The .NET only rule '${id}' has no fixture folder.`);
+    assert.equal(ids.includes(id), false, `The .NET only rule '${id}' is also in the JavaScript registry.`);
+  }
   for (const folder of folders) {
     for (const file of ["pass.html", "fail.html", "fail.expected.json"]) {
       const text = await readText(new URL(`rules/${folder}/${file}`, FIXTURE_ROOT));
@@ -273,6 +283,9 @@ test("Coverage_RegistryAndTableAgree", async () => {
     }
 
     for (const id of row.rules) {
+      if (NATIVE_ONLY.has(id)) {
+        continue;
+      }
       assert.ok(byId.has(id), `The criterion '${row.criterion}' names the unknown rule '${id}'.`);
       assert.ok(byId.get(id).criteria.includes(row.criterion), `The rule '${id}' does not test '${row.criterion}'.`);
     }

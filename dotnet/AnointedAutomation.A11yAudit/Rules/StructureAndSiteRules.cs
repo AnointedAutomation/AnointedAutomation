@@ -141,7 +141,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 {
                     continue;
                 }
-                if (RuleSupport.AccessibleName(document, element).Length > 0)
+                if (AccessibleName.Compute(document, element).Name.Length > 0)
                 {
                     continue;
                 }
@@ -258,7 +258,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                string key = role + "|" + RuleSupport.AccessibleName(document, element).ToLowerInvariant();
+                string key = role + "|" + AccessibleName.Compute(document, element).Name.ToLowerInvariant();
                 if (seen.Add(key))
                 {
                     continue;

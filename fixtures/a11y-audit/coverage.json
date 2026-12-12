@@ -7,7 +7,9 @@
     "rules": [
       "img-alt",
       "input-image-alt",
-      "svg-name"
+      "svg-name",
+      "area-alt",
+      "object-alt"
     ],
     "reason": "A native rule decides the whole criterion from the HTML."
   },
@@ -101,9 +103,11 @@
     "criterion": "1.3.5",
     "title": "Identify Input Purpose",
     "level": "AA",
-    "status": "manual",
-    "rules": [],
-    "reason": "The purpose of a field needs a person."
+    "status": "partly",
+    "rules": [
+      "autocomplete-valid"
+    ],
+    "reason": "An autocomplete value that is not an HTML field name is a failure; the purpose of a field with no autocomplete needs a person."
   },
   {
     "criterion": "1.4.1",
@@ -271,7 +275,8 @@
     "level": "A",
     "status": "checked",
     "rules": [
-      "link-name"
+      "link-name",
+      "empty-link"
     ],
     "reason": "A native rule decides the whole criterion from the HTML."
   },
@@ -332,9 +337,11 @@
     "criterion": "2.5.3",
     "title": "Label in Name",
     "level": "A",
-    "status": "manual",
-    "rules": [],
-    "reason": "Compares the visible label with the name, which needs a person."
+    "status": "partly",
+    "rules": [
+      "label-content-name-mismatch"
+    ],
+    "reason": "A name that does not hold the words the control shows is a failure; a name built from an image needs a person."
   },
   {
     "criterion": "2.5.4",
@@ -370,7 +377,8 @@
     "level": "A",
     "status": "checked",
     "rules": [
-      "html-lang"
+      "html-lang",
+      "html-lang-valid"
     ],
     "reason": "A native rule decides the whole criterion from the HTML."
   },
@@ -378,9 +386,11 @@
     "criterion": "3.1.2",
     "title": "Language of Parts",
     "level": "AA",
-    "status": "manual",
-    "rules": [],
-    "reason": "Needs a person who knows the language."
+    "status": "partly",
+    "rules": [
+      "html-lang-valid"
+    ],
+    "reason": "A lang value that is not a BCP 47 tag is a failure; whether the right language is set needs a person."
   },
   {
     "criterion": "3.2.1",
@@ -488,7 +498,12 @@
       "button-name",
       "link-name",
       "form-control-label",
-      "duplicate-id"
+      "duplicate-id",
+      "aria-valid-attr",
+      "aria-valid-attr-value",
+      "aria-required-attr",
+      "aria-allowed-role",
+      "aria-hidden-focusable"
     ],
     "reason": "A native rule decides the whole criterion from the HTML."
   },

@@ -1,4 +1,4 @@
-﻿# AnointedAutomation.A11yAudit
+# AnointedAutomation.A11yAudit
 
 Jesus is King ✝️
 
@@ -27,12 +27,16 @@ return gate.passed ? 0 : 1;
 
 ## What it checks
 
-Thirty-five native page rules and one site rule, each with its WCAG 2.2 criterion, level, impact, plain-language help
+Forty-six native page rules and one site rule, each with its WCAG 2.2 criterion, level, impact, plain-language help
 and W3C Understanding page. `RuleRegistry.AllRules()` lists them; the CLI prints them with `--list-rules`.
+Eleven of them (`area-alt`, `object-alt`, `empty-link`, `html-lang-valid`, the five static `aria-*` rules,
+`autocomplete-valid` and `label-content-name-mismatch`) landed with #852 and are in this package first; the npm kit
+gains them in #857, and `fixtures/a11y-audit/native-only-rules.json` lists them until then.
 
 | Rule | WCAG | Impact |
 |---|---|---|
 | `img-alt`, `input-image-alt`, `svg-name` | 1.1.1 | critical, critical, serious |
+| `area-alt`, `object-alt` | 1.1.1 | critical, serious |
 | `heading-order`, `landmark-one-main`, `landmark-unique`, `empty-heading` | 1.3.1, 2.4.6 | moderate |
 | `page-has-heading-one` | 1.3.1, 2.4.6 | moderate |
 | `region` | 1.3.1 | minor, needs review |
@@ -40,6 +44,7 @@ and W3C Understanding page. `RuleRegistry.AllRules()` lists them; the CLI prints
 | `table-caption` | 1.3.1 | minor, needs review |
 | `scope-attr-valid` | 1.3.1 | moderate |
 | `form-control-label` | 1.3.1, 3.3.2, 4.1.2 | critical |
+| `autocomplete-valid` | 1.3.5 | serious |
 | `link-in-text-block` | 1.4.1 | minor, needs review |
 | `meta-viewport` | 1.4.4 | critical |
 | `meta-refresh` | 2.2.1 | critical |
@@ -48,14 +53,20 @@ and W3C Understanding page. `RuleRegistry.AllRules()` lists them; the CLI prints
 | `page-title` | 2.4.2 | serious |
 | `tabindex` | 2.4.3 | serious |
 | `link-name`, `button-name`, `frame-title` | 2.4.4, 4.1.2 | serious, critical, serious |
+| `empty-link` | 2.4.4 | minor |
 | `focus-not-obscured` | 2.4.11 | moderate, needs review |
+| `label-content-name-mismatch` | 2.5.3 | serious |
 | `dragging-movements` | 2.5.7 | moderate, needs review |
 | `target-size` | 2.5.8 | serious |
 | `html-lang` | 3.1.1 | serious |
+| `html-lang-valid` | 3.1.1, 3.1.2 | serious |
 | `consistent-help` (site rule) | 3.2.6 | moderate |
 | `redundant-entry` | 3.3.7 | minor, needs review |
 | `accessible-authentication` | 3.3.8 | serious |
 | `duplicate-id` | 4.1.2 | serious |
+| `aria-valid-attr`, `aria-valid-attr-value`, `aria-required-attr` | 4.1.2 | critical |
+| `aria-allowed-role` | 4.1.2 | minor |
+| `aria-hidden-focusable` | 4.1.2 | serious |
 
 A finding is either `Failed` or `NeedsReview`: a rule that HTML alone cannot decide reports a review for a person,
 never a pass, so the gate fails on real barriers only. Only inline style is read, because the kit runs no CSS engine.
@@ -173,7 +184,7 @@ differ.
 <!-- coverage:start -->
 | Criterion | Level | Status | Rules | Reason |
 | --- | --- | --- | --- | --- |
-| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name | A native rule decides the whole criterion from the HTML. |
+| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name, area-alt, object-alt | A native rule decides the whole criterion from the HTML. |
 | 1.2.1 | A | manual |  | Needs the media and a person to hear it. |
 | 1.2.2 | A | manual |  | Needs the media and a person to check the captions. |
 | 1.2.3 | A | manual |  | Needs the media and a person. |
@@ -183,7 +194,7 @@ differ.
 | 1.3.2 | A | manual |  | The reading order needs a person. |
 | 1.3.3 | A | manual |  | The wording of the instructions needs a person. |
 | 1.3.4 | AA | manual |  | Needs the stylesheet and a browser. |
-| 1.3.5 | AA | manual |  | The purpose of a field needs a person. |
+| 1.3.5 | AA | partly | autocomplete-valid | An autocomplete value that is not an HTML field name is a failure; the purpose of a field with no autocomplete needs a person. |
 | 1.4.1 | A | partly | link-in-text-block | A link inside text with no underline is flagged; the rendered colors need a browser. |
 | 1.4.2 | A | manual |  | Needs the audio and a person. |
 | 1.4.3 | AA | manual |  | Needs the rendered colors, so a browser or axe-core. |
@@ -202,19 +213,19 @@ differ.
 | 2.4.1 | A | checked | bypass, skip-link-target | A native rule decides the whole criterion from the HTML. |
 | 2.4.2 | A | checked | page-title | A native rule decides the whole criterion from the HTML. |
 | 2.4.3 | A | checked | tabindex | A native rule decides the whole criterion from the HTML. |
-| 2.4.4 | A | checked | link-name | A native rule decides the whole criterion from the HTML. |
+| 2.4.4 | A | checked | link-name, empty-link | A native rule decides the whole criterion from the HTML. |
 | 2.4.5 | AA | manual |  | Needs the whole site and a person. |
 | 2.4.6 | AA | partly | page-has-heading-one, empty-heading | A page with no h1 and an empty heading are failures; whether the words describe the content needs a person. |
 | 2.4.7 | AA | manual |  | Needs a browser. |
 | 2.4.11 | AA | partly | focus-not-obscured | A fixed or sticky bar is flagged; whether it covers the focus needs a browser. |
 | 2.5.1 | A | manual |  | Needs a pointer and a person. |
 | 2.5.2 | A | manual |  | Needs a pointer. |
-| 2.5.3 | A | manual |  | Compares the visible label with the name, which needs a person. |
+| 2.5.3 | A | partly | label-content-name-mismatch | A name that does not hold the words the control shows is a failure; a name built from an image needs a person. |
 | 2.5.4 | A | manual |  | Needs a device that moves. |
 | 2.5.7 | AA | partly | dragging-movements | A draggable element is flagged; whether an alternative control exists needs a person. |
 | 2.5.8 | AA | partly | target-size | An inline size below 24 by 24 pixels is a failure; the rendered size needs a browser. |
-| 3.1.1 | A | checked | html-lang | A native rule decides the whole criterion from the HTML. |
-| 3.1.2 | AA | manual |  | Needs a person who knows the language. |
+| 3.1.1 | A | checked | html-lang, html-lang-valid | A native rule decides the whole criterion from the HTML. |
+| 3.1.2 | AA | partly | html-lang-valid | A lang value that is not a BCP 47 tag is a failure; whether the right language is set needs a person. |
 | 3.2.1 | A | manual |  | Needs a browser. |
 | 3.2.2 | A | manual |  | Needs a browser. |
 | 3.2.3 | AA | manual |  | Needs a person to compare the pages. |
@@ -226,7 +237,7 @@ differ.
 | 3.3.4 | AA | manual |  | Needs a real submission. |
 | 3.3.7 | A | partly | redundant-entry | Two fields that ask for the same detail are flagged; the whole flow needs a person. |
 | 3.3.8 | AA | partly | accessible-authentication | autocomplete="off" and a blocked paste are failures; other sign-in methods need a person. |
-| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label, duplicate-id | A native rule decides the whole criterion from the HTML. |
+| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label, duplicate-id, aria-valid-attr, aria-valid-attr-value, aria-required-attr, aria-allowed-role, aria-hidden-focusable | A native rule decides the whole criterion from the HTML. |
 | 4.1.3 | AA | manual |  | Needs the running page and a screen reader. |
 <!-- coverage:end -->
 
