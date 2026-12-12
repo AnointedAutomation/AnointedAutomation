@@ -248,8 +248,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 CampaignDraft campaign = Campaign(report, campaignsByName, row);
                 AdGroupDraft adGroup = AdGroup(report, adGroups, campaign, row);
                 string text = report.Required(row, "Keyword");
-                report.Required(row, "Match type");
-                ParseStatus(row, report, "Keyword status");
+                string matchType = report.Required(row, "Match type");
+                EntityStatus status = ParseStatus(row, report, "Keyword status");
                 int? score = NumberParser.ParseQualityScore(
                     report.Required(row, "Quality Score"),
                     ReportType.Keyword,
@@ -271,7 +271,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                     qualityScore = score.Value;
                 }
 
-                adGroup.Keywords.Add(new KeywordData(text, qualityScore, impressions, clicks));
+                adGroup.Keywords.Add(new KeywordData(text, qualityScore, impressions, clicks, matchType, status));
             }
         }
 

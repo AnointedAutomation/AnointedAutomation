@@ -6,26 +6,13 @@ using System.Collections.Generic;
 namespace AnointedAutomation.AdGrantsCompliance.Rules
 {
     /// <summary>
-    /// Single-word keywords are not permitted, except the words the policy lists, the organization's own brand terms
-    /// and approved medical conditions. A keyword is single-word when it holds no whitespace after trimming.
+    /// Single-word keywords are not permitted, except the ten words the policy lists, the organization's own brand terms
+    /// and approved medical conditions. Match-type punctuation, case and extra spaces do not change the verdict: the
+    /// keyword and every allowed term are compared in their normalized form, so <c>[Volunteer]</c> is <c>volunteer</c>.
+    /// A paused keyword or a negative keyword is not checked, because it cannot serve or spend.
     /// </summary>
     public sealed class SingleWordKeywordRule : AdGrantsRule
     {
-        /// <summary>The words the single keyword policy allows on their own.</summary>
-        private static readonly string[] DocumentedWords =
-        {
-            "charity",
-            "charities",
-            "donate",
-            "donation",
-            "ngo",
-            "ngos",
-            "nonprofit",
-            "nonprofits",
-            "volunteer",
-            "volunteering",
-        };
-
         private readonly HashSet<string> _allowed;
 
         /// <summary>Creates the rule.</summary>
@@ -50,10 +37,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 throw new ArgumentNullException(nameof(approvedMedicalTerms));
             }
 
-            _allowed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int i = 0; i < DocumentedWords.Length; i++)
+            _allowed = new HashSet<string>(StringComparer.Ordinal);
+            IReadOnlyList<string> exceptions = SingleKeywordExceptions.Words;
+            for (int i = 0; i < exceptions.Count; i++)
             {
-                _allowed.Add(DocumentedWords[i]);
+                _allowed.Add(exceptions[i]);
             }
             AddTerms(brandTerms, "a brand term");
             AddTerms(approvedMedicalTerms, "an approved medical term");
@@ -62,7 +50,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         /// <summary>The documented single-word exceptions, in the order the policy lists them.</summary>
         public static IReadOnlyList<string> DocumentedExceptions
         {
-            get { return Array.AsReadOnly(DocumentedWords); }
+            get { return SingleKeywordExceptions.Words; }
         }
 
         /// <summary>Reports every single-word keyword that is not an allowed exception.</summary>
@@ -82,37 +70,28 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     for (int k = 0; k < adGroup.Keywords.Count; k++)
                     {
                         KeywordData keyword = adGroup.Keywords[k];
-                        string text = keyword.Text.Trim();
-                        if (!IsSingleWord(text) || _allowed.Contains(text))
+                        if (!keyword.isEnabled || keyword.IsNegativeMatchType)
                         {
                             continue;
                         }
 
-                        string message = "The single-word keyword '" + text + "' in campaign '" + campaign.Name
-                            + "' is not one of the documented exceptions. Make it a phrase of two or more words, or"
-                            + " pause it.";
-                        findings.Add(Finding(AdGrantSeverity.Error, message, text));
+                        string normalized = KeywordText.Normalize(keyword.Text);
+                        if (KeywordText.TokenCount(normalized) != 1 || _allowed.Contains(normalized))
+                        {
+                            continue;
+                        }
+
+                        string message = "The single-word keyword '" + normalized + "' in campaign '" + campaign.Name
+                            + "', ad group '" + adGroup.Name + "' is not on the policy exception list or your configured"
+                            + " brand or medical terms. Replace it with a specific phrase of two or more words, or add it"
+                            + " to BrandTerms or ApprovedMedicalTerms if it is your organization's brand or an approved"
+                            + " medical condition.";
+                        findings.Add(Finding(AdGrantSeverity.Error, message, keyword.Text));
                     }
                 }
             }
 
             return findings.AsReadOnly();
-        }
-
-        /// <summary>True when the text has no whitespace inside it.</summary>
-        /// <param name="text">The keyword text, trimmed. Not null.</param>
-        /// <returns>True when the text is one word.</returns>
-        private static bool IsSingleWord(string text)
-        {
-            for (int i = 0; i < text.Length; i++)
-            {
-                if (char.IsWhiteSpace(text[i]))
-                {
-                    return false;
-                }
-            }
-
-            return true;
         }
 
         private void AddTerms(IReadOnlyList<string> terms, string what)
@@ -124,7 +103,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 {
                     throw new ArgumentException("A term list holds " + what + " that is blank.");
                 }
-                _allowed.Add(term.Trim());
+                _allowed.Add(KeywordText.Normalize(term));
             }
         }
     }

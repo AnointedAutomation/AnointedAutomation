@@ -9,7 +9,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
     /// <summary>
     /// Keywords with a Quality Score at or below the threshold are not permitted. The compliance guide's prose names
     /// Quality Score 1 and 2, while its automated-rule text says above 3, so the threshold is an option and the rule is
-    /// marked unconfirmed. A keyword whose export has no score is not reported.
+    /// marked unconfirmed. A keyword whose export has no score is not reported, and a paused or negative keyword is not
+    /// checked, because it cannot serve or spend.
     /// </summary>
     public sealed class QualityScoreRule : AdGrantsRule
     {
@@ -54,14 +55,21 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     for (int k = 0; k < adGroup.Keywords.Count; k++)
                     {
                         KeywordData keyword = adGroup.Keywords[k];
+                        if (!keyword.isEnabled || keyword.IsNegativeMatchType)
+                        {
+                            continue;
+                        }
                         if (keyword.qualityScore < 1 || keyword.qualityScore > _threshold)
                         {
                             continue;
                         }
 
                         string message = "The keyword '" + keyword.Text + "' in campaign '" + campaign.Name
-                            + "' has a Quality Score of " + keyword.qualityScore.ToString(CultureInfo.InvariantCulture)
-                            + ", which Ad Grants does not permit. Rewrite the ad and landing page for it, or pause it.";
+                            + "', ad group '" + adGroup.Name + "' has Quality Score "
+                            + keyword.qualityScore.ToString(CultureInfo.InvariantCulture)
+                            + ", at or below the configured threshold of " + _threshold.ToString(CultureInfo.InvariantCulture)
+                            + ". The compliance guide's prose disallows 1 and 2; its automated-rule text says above 3."
+                            + " Pause or remove this keyword, or improve its ad and landing page relevance.";
                         findings.Add(Finding(AdGrantSeverity.Error, message, keyword.Text));
                     }
                 }
