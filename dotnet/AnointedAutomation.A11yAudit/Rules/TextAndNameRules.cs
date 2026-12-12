@@ -300,7 +300,7 @@ namespace AnointedAutomation.A11yAudit.Rules
             List<A11yFinding> findings = new List<A11yFinding>();
             foreach (HtmlElement button in Elements(document, "button"))
             {
-                if (RuleSupport.AccessibleName(document, button).Length > 0)
+                if (AccessibleName.Compute(document, button).Name.Length > 0)
                 {
                     continue;
                 }
@@ -345,7 +345,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                 {
                     continue;
                 }
-                if (RuleSupport.AccessibleName(document, link).Length > 0)
+                if (AccessibleName.Compute(document, link).Name.Length > 0)
                 {
                     continue;
                 }
@@ -387,7 +387,8 @@ namespace AnointedAutomation.A11yAudit.Rules
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
-                if (!RuleSupport.NeedsLabel(element) || RuleSupport.IsHidden(element) || RuleSupport.HasLabel(document, element))
+                if (!RuleSupport.NeedsLabel(element) || RuleSupport.IsHidden(element)
+                    || AccessibleName.Compute(document, element).Name.Length > 0)
                 {
                     continue;
                 }

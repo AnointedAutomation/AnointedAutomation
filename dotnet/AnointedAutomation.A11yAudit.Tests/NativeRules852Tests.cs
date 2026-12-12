@@ -39,14 +39,14 @@ namespace AnointedAutomation.A11yAudit.Tests
         public void WrappingLabel_NamesInput()
         {
             const string html = "<html lang=\"en\"><head><title>T</title></head><body><form>"
-                + "<label>Email <input id=\"f\" type=\"email\"></label></form></body></html>";
+                + "<label>Query <input id=\"f\" type=\"search\"></label></form></body></html>";
             HtmlDocument document = HtmlDocument.Parse(html);
             HtmlElement? input = document.GetElementById("f");
             Assert.NotNull(input);
 
             AccessibleNameResult name = AccessibleName.Compute(document, input);
 
-            Assert.Equal("Email", name.Name);
+            Assert.Equal("Query", name.Name);
             Assert.Empty(Findings("form-control-label", html));
         }
 
@@ -144,8 +144,10 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <summary>Proves the HTML autofill sequence for a shipping street address passes and a made-up name fails.</summary>
         [Theory]
         [InlineData("shipping street-address", true)]
-        [InlineData("email", true)]
+        [InlineData("username", true)]
         [InlineData("on", true)]
+        [InlineData("home tel", true)]
+        [InlineData("home street-address", false)]
         [InlineData("foo", false)]
         [InlineData("shipping foo", false)]
         public void AutocompleteValidRule_TokenSequence(string value, bool passes)

@@ -70,6 +70,22 @@ namespace AnointedAutomation.A11yAudit.Rules
                 || string.Equals(element.TagName, "textarea", StringComparison.Ordinal);
         }
 
+        /// <summary>Tells whether a field name belongs to the phone or email family, the only fields a contact token may precede.</summary>
+        /// <param name="field">The field name.</param>
+        /// <returns>True for a phone or email field.</returns>
+        private static bool IsContactField(string field)
+        {
+            for (int i = 0; i < AriaTables.ContactFieldNames.Count; i++)
+            {
+                if (string.Equals(AriaTables.ContactFieldNames[i], field, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         /// <summary>
         /// Tells whether a value is on, off, or a field name with the optional section, shipping or billing and contact
         /// tokens in front of it.
@@ -104,6 +120,10 @@ namespace AnointedAutomation.A11yAudit.Rules
             }
             if (index < parts.Length && ContactTokens.Contains(parts[index]))
             {
+                if (index + 1 >= parts.Length || !IsContactField(parts[index + 1]))
+                {
+                    return false;
+                }
                 index++;
             }
             if (index != parts.Length - 1)

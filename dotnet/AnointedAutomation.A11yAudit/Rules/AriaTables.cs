@@ -89,6 +89,13 @@ namespace AnointedAutomation.A11yAudit.Rules
             "tel-local-suffix", "tel-extension", "email", "impp", "webauthn"
         };
 
+        /// <summary>The field names a home, work, mobile, fax or pager token may precede: the phone and email family.</summary>
+        internal static readonly IReadOnlyList<string> ContactFieldNames = new string[]
+        {
+            "tel", "tel-country-code", "tel-national", "tel-area-code", "tel-local", "tel-local-prefix",
+            "tel-local-suffix", "tel-extension", "email", "impp"
+        };
+
         /// <summary>The role an element may take, from ARIA in HTML, or null when the element accepts any role.</summary>
         /// <param name="element">The element to read.</param>
         /// <returns>The allowed role names, empty for a role no element may take, or null for any role.</returns>
