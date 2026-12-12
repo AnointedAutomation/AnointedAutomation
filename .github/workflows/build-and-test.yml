@@ -142,6 +142,9 @@ jobs:
       - name: Run SEO.Cli Tests
         run: dotnet test AnointedAutomation.SEO.Cli.Tests/AnointedAutomation.SEO.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run AdGrantsCompliance Tests
+        run: dotnet test AnointedAutomation.AdGrantsCompliance.Tests/AnointedAutomation.AdGrantsCompliance.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run A11yAudit Tests
         run: dotnet test AnointedAutomation.A11yAudit.Tests/AnointedAutomation.A11yAudit.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
