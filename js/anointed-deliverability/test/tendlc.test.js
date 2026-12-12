@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkTenDlc, loadTenDlcRules, readDefaultTenDlcRulesJson } from "../src/tendlc.js";
+import { checkTenDlc, loadCampaignRegistration, loadTenDlcRules, readDefaultTenDlcRulesJson } from "../src/tendlc.js";
 
 const BASE = Object.freeze({
   brandLegalName: "Grace Church",
@@ -256,6 +256,64 @@ test("CustomTable_DisabledRule_NotReported", () => {
   const result = checkTenDlc(draft({ ageGatedContent: true }), { rules: table });
 
   assert.ok(!codes(result).includes("campaign.age-gated"));
+});
+
+// Proves an unknown field in a registration JSON is rejected, so a typo never silently becomes an empty field.
+test("UnknownField_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, brandLegalNames: "Grace Church" });
+
+  assert.throws(() => loadCampaignRegistration(json), /unknown field brandLegalNames/u);
+});
+
+// Proves a use case that names no member is rejected when the registration loads.
+test("BadUseCase_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, useCase: "Charities" });
+
+  assert.throws(() => loadCampaignRegistration(json), /names no campaign use case: Charities/u);
+});
+
+// Proves a registration JSON that leaves out a required field is rejected.
+test("MissingRequiredField_LoaderThrows", () => {
+  const registration = { ...BASE };
+  delete registration.sampleMessages;
+
+  assert.throws(() => loadCampaignRegistration(JSON.stringify(registration)), /needs sampleMessages/u);
+});
+
+// Proves a boolean written as a string is rejected, so a truthy "false" can never load as a boolean true.
+test("BooleanFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, messagesContainLinks: "false" });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs messagesContainLinks as a boolean/u);
+});
+
+// Proves a string field of another type is rejected, so a number can never load as a brand name.
+test("StringFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, brandLegalName: 5 });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs brandLegalName as a string/u);
+});
+
+// Proves a list field that is not an array of strings is rejected.
+test("ListFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, sampleMessages: "Grace Church: Sunday service starts at 9." });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs sampleMessages as a list of strings/u);
+});
+
+// Proves an optional string field of another type is rejected, so a number can never load as a URL.
+test("OptionalStringFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, termsUrl: 42 });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs termsUrl as a string or null/u);
+});
+
+// Proves the loader reads a complete draft, so the strict checks never reject a valid registration.
+test("Loader_ReadsCompleteRegistration", () => {
+  const registration = loadCampaignRegistration(JSON.stringify(BASE));
+
+  assert.equal(registration.brandLegalName, "Grace Church");
+  assert.equal(checkTenDlc(registration).readyToSubmit, true);
 });
 
 // Proves a table rule whose code has no check is rejected when the table loads.

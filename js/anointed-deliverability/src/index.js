@@ -17,6 +17,7 @@ export {
 export {
   CampaignUseCase,
   checkTenDlc,
+  loadCampaignRegistration,
   loadTenDlcRules,
   OptInMethod,
   readDefaultTenDlcRulesJson,

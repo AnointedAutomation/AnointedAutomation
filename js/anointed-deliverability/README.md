@@ -248,7 +248,7 @@ byte, so a weight changes without a code change. `scoreReadinessWithTable(input,
 exception for an ordinary audit outcome. The rules, their severities, the shortener hosts, the marketing keywords and
 the opt-out pattern live in `data/tendlc-rules.json`, the .NET `tendlc-rules.json` copied byte for byte, and every rule
 carries the source that explains it and the date a maintainer last checked it. `readyToSubmit` is true when no finding
-is an error. `loadTenDlcRules(json)` reads an alternative table.
+is an error. `loadCampaignRegistration(json)` reads a draft from JSON and rejects an unknown field, a missing required field or an unknown enum name, and `loadTenDlcRules(json)` reads an alternative table.
 
 ## Sources
 

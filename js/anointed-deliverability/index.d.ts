@@ -333,6 +333,9 @@ export interface TenDlcResult {
   findings: readonly DeliverabilityFinding[];
 }
 
+/** Reads a campaign registration from JSON, with camelCase field names and no unknown fields. */
+export declare function loadCampaignRegistration(json: string): CampaignRegistration;
+
 /** Checks a 10DLC campaign registration draft against the rules table this package ships. */
 export declare function checkTenDlc(
   registration: CampaignRegistration,
