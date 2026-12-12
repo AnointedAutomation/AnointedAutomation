@@ -47,21 +47,44 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// <exception cref="DirectoryNotFoundException">The source fixtures folder is missing.</exception>
         internal static IReadOnlyList<string> CaseNames()
         {
-            string sourceRoot = Path.Combine(
-                RepositoryRoot(),
-                "dotnet",
-                "AnointedAutomation.DonationReceipts.Tests",
-                "Fixtures");
-            if (!Directory.Exists(sourceRoot))
-            {
-                throw new DirectoryNotFoundException("The source fixture folder " + sourceRoot + " is missing.");
-            }
-
+            string sourceRoot = SourceFixturesRoot();
             string[] folders = Directory.GetDirectories(sourceRoot);
             List<string> names = new List<string>(folders.Length);
             for (int i = 0; i < folders.Length; i++)
             {
                 names.Add(Path.GetRelativePath(sourceRoot, folders[i]));
+            }
+
+            names.Sort(StringComparer.Ordinal);
+            return names;
+        }
+
+        /// <summary>
+        /// Lists the files stored in one case folder of the source <c>Fixtures</c> folder, so the test matrix can hold a
+        /// case to its exact file set: a file the loader does not know, or a missing one, is a failure, not a silent skip.
+        /// </summary>
+        /// <param name="caseName">The case folder name.</param>
+        /// <returns>The file names inside the case folder, sorted ordinally.</returns>
+        /// <exception cref="ArgumentException"><paramref name="caseName"/> is empty.</exception>
+        /// <exception cref="DirectoryNotFoundException">The case folder does not exist.</exception>
+        internal static IReadOnlyList<string> CaseFileNames(string caseName)
+        {
+            if (string.IsNullOrWhiteSpace(caseName))
+            {
+                throw new ArgumentException("A fixture case name is required.", nameof(caseName));
+            }
+
+            string folder = Path.Combine(SourceFixturesRoot(), caseName);
+            if (!Directory.Exists(folder))
+            {
+                throw new DirectoryNotFoundException("Fixture case " + caseName + " is not in " + folder + ".");
+            }
+
+            string[] files = Directory.GetFiles(folder);
+            List<string> names = new List<string>(files.Length);
+            for (int i = 0; i < files.Length; i++)
+            {
+                names.Add(Path.GetFileName(files[i]));
             }
 
             names.Sort(StringComparer.Ordinal);
@@ -164,6 +187,24 @@ namespace AnointedAutomation.DonationReceipts.Tests
         internal static string RepositoryFileText(params string[] relativeParts)
         {
             return File.ReadAllText(Path.Combine(RepositoryRoot(), Path.Combine(relativeParts)));
+        }
+
+        /// <summary>The source <c>Fixtures</c> folder of the test project, which git holds under version control.</summary>
+        /// <returns>The absolute path of the source fixture folder.</returns>
+        /// <exception cref="DirectoryNotFoundException">The source fixtures folder is missing.</exception>
+        private static string SourceFixturesRoot()
+        {
+            string sourceRoot = Path.Combine(
+                RepositoryRoot(),
+                "dotnet",
+                "AnointedAutomation.DonationReceipts.Tests",
+                "Fixtures");
+            if (!Directory.Exists(sourceRoot))
+            {
+                throw new DirectoryNotFoundException("The source fixture folder " + sourceRoot + " is missing.");
+            }
+
+            return sourceRoot;
         }
 
         private static FixtureInput Parse(string caseName, JsonElement root)
