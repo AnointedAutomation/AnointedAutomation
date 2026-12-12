@@ -155,6 +155,9 @@ Console.WriteLine(policy.ToText());
 
 Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
 
+
+- Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md
+- Fix guide: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.Deliverability`, `AnointedAutomation.Deliverability.Dns`, `AnointedAutomation.Deliverability.Dkim`, `AnointedAutomation.Deliverability.Spf`, `AnointedAutomation.Deliverability.Dmarc`, `AnointedAutomation.Deliverability.Unsubscribe`, `AnointedAutomation.Deliverability.TenDlc`, `AnointedAutomation.Deliverability.Ptr`, `AnointedAutomation.Deliverability.Readiness`
 - Key types: `DeliverabilityFinding`, `DeliverabilitySeverity`, `DeliverabilityReport`, `IDnsResolver`, `DnsResult`, `DnsStatus`, `UdpTcpDnsResolver`, `DnsResolverOptions`, `DkimChecker`, `DkimResult`, `DkimSelectorResult`, `DkimCheckOptions`, `SpfChecker`, `SpfResult`, `DmarcChecker`, `DmarcResult`, `DmarcPolicy`, `DmarcRecordSource`, `UnsubscribeHeaderChecker`, `UnsubscribeResult`, `MessageKind`, `TenDlcPreflight`, `CampaignRegistration`, `CampaignRegistrationJson`, `TenDlcResult`, `CampaignUseCase`, `OptInMethod`, `PtrChecker`, `PtrResult`, `PtrIpResult`, `ReadinessScorer`, `ReadinessReport`, `ProviderReadiness`, `RequirementResult`, `ReadinessInput`, `SenderProfile`, `SenderVolume`, `RequirementStatus`
@@ -185,6 +188,8 @@ The `anointed-deliverability` dotnet tool for the email deliverability preflight
 
 - Depends on: NuGet none; AnointedAutomation `AnointedAutomation.Deliverability`, `AnointedAutomation.Logging`
 - Notes: `check <domain>` runs SPF, DKIM, DMARC, the reverse DNS of `--sender-ip` and the readiness score through the library's `UdpTcpDnsResolver`, and prints `Sender profile: bulk=<true|false>, <marketing|transactional>` then `Score: <n>/100`; `headers <file|->` and `sms <registration.json>` print findings only, and `-` reads stdin. `--json` prints `{"command","target","score","passed","errorCount","warningCount","infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}`. Exit codes: `0` passed, `1` any error finding or a score below `--fail-under`, `2` a usage error (the message and the usage go to stderr). The score is 100 less 20 per error and 5 per warning, never below zero. `check` passes the checked domain as the DMARC organizational domain, because the tool bundles no Public Suffix List, and every handled error is logged at Warning through `AnointedAutomation.Logging`.
+- Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md
+- Fix guide: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli
 
 ```bash
@@ -979,6 +984,8 @@ React Native and Expo sign-in button and useAnointedSignIn hook: open the partne
 
 ### @anointedautomation/anointed-deliverability 1.0.0
 
+- Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md
+- Fix guide: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-deliverability
 - Runtime: Node 20+. Zero dependencies.
 - Not on npm yet (checked 2026-12-11): clone the repository and import `src/index.js` from `js/anointed-deliverability`.

@@ -30,6 +30,7 @@
     <None Include="Dns\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="TenDlc\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
     <None Include="TestData\**" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\deliverability\fix-guide.md" Link="fix-guide.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

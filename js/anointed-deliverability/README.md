@@ -2,32 +2,66 @@
 Jesus is King ✝️
 
 
-Email deliverability preflight for Node.js, with no runtime dependencies. This release checks a sending domain's SPF,
-DKIM and DMARC records. The `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses,
-the Gmail and Yahoo bulk-sender readiness score, and the 10DLC SMS campaign arrive with #845 part 2.
+Email deliverability preflight for Node.js, with no runtime dependencies. It checks a sending domain's SPF, DKIM and
+DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses, the
+Gmail and Yahoo bulk-sender readiness score, and a 10DLC SMS campaign before anything is sent.
 
-The checks are a port of the .NET package `AnointedAutomation.Deliverability`: the same finding codes, severities,
-messages and JSON, so a team can run the same preflight from Node or .NET and get the same answers.
+The checks are a port of the [.NET package](../../dotnet/AnointedAutomation.Deliverability/README.md)
+`AnointedAutomation.Deliverability`: the same finding codes, severities, messages and JSON, so a team can run the same
+preflight from Node or .NET and get the same answers.
 
 MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointedautomation/anointed-deliverability`.
 
+## Coverage
+
+| Area | Checks | Source RFC or page |
+|---|---|---|
+| SPF | `checkSpf`: record publication, token syntax, the 10-lookup and 2-void-lookup limits, `include` and `redirect` loops, the `all` verdict, record size, authorized ranges | RFC 7208 |
+| DKIM | `checkDkim`: selector keys, CNAME chains, key type and size, revoked and test keys, SHA-1-only signing | RFC 6376, RFC 8301 |
+| DMARC | `checkDmarc`: policy, alignment, aggregate and forensic reporting, external report authorization, subdomain policy | RFC 7489 |
+| Unsubscribe headers | `checkUnsubscribeHeaders`: `List-Unsubscribe`, the `List-Unsubscribe-Post` one-click token, DKIM coverage of both headers | RFC 2369, RFC 8058 |
+| Readiness score | `scoreReadiness`: one 0 to 100 score and a ready flag per provider, with the failed and unassessed requirements | Google sender guidelines, Yahoo Sender Hub |
+| 10DLC campaign | `checkTenDlc`: use case, description, samples, opt-in, opt-out, help, privacy policy, terms, prohibited content | The Campaign Registry, CTIA |
+| DNS | `createNodeDnsResolver`, the six-method resolver contract: every network read, with timeouts and size limits | RFC 1035 |
+
+## Quick start
+
+```js
+import { checkSpf, createNodeDnsResolver } from "@anointedautomation/anointed-deliverability";
+
+const resolver = createNodeDnsResolver({ servers: "system", timeoutMs: 5000, tries: 1 });
+const spf = await checkSpf("example.org", resolver);
+
+for (const finding of spf.findings) {
+  console.log(`${finding.code}: ${finding.message}`);
+}
+```
+
+The checks never throw for an audit outcome: a missing, duplicated or broken record is a finding. Pass any object with the
+six resolver methods to run the same check over fixed answers, as the tests and the
+[examples](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/examples/deliverability) do.
+
+## Fix guide
+
+Every finding code has one plain-language entry with what it means, why Gmail and Yahoo care and the record to change:
+[Deliverability fix guide](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md).
+Send that page to the person who owns DNS, not the RFC.
+
+## Limits
+
+- No live reputation data. This package does not read Postmaster Tools, a blocklist, a seed list or a complaint feed, so
+  a score of 100 says the published records are right, not that the mail lands in the inbox.
+- No content checking. Nothing reads the body of a message, so spam and phishing checks are out of scope.
+- No TLS or format probe. The readiness rows `tls` and `message-format` are always not assessed.
+- No Public Suffix List. The caller passes the organizational domain, because a bundled list would go stale.
+- DNS changes take up to 48 hours to appear. A new record can pass a minute later on one resolver and fail on another
+  until the change propagates.
+
 ## Status
 
-The npm package ships the SPF, DKIM and DMARC checks. The header, reverse DNS, readiness and 10DLC checks arrive with
-#845 part 2. The command-line report lands with #844.
-
-| Area | Issue |
-|---|---|
-| DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| SPF per RFC 7208 (record syntax, lookup limit, includes and redirects) | #838 |
-| DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
-| DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
-| Forward-confirmed reverse DNS and the Gmail and Yahoo bulk-sender readiness score | #842 |
-| 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes (the dotnet tool; the npm bin is #981) | #844 |
-| npm port of the checks and scorer with identical findings | #845 |
-| Deterministic fake-resolver suite and cross-stack fixtures | #846 |
+The npm package ships every check in the coverage table above. The command-line report is the dotnet tool
+`AnointedAutomation.Deliverability.Cli`, which runs the same command today; the npm bin runs it once #981 lands, so a CI
+job uses the dotnet tool (see [the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)).
 
 ### Parity fixtures
 
@@ -88,6 +122,12 @@ const resolver = {
   queryCname: async (name) => new DnsResult(DnsStatus.nodata, []),
 };
 ```
+
+To add a custom resolver, pass any object with these six methods to a check, for example
+`checkSpf("example.org", myResolver)`. It may wrap a provider client, a cache or a fixture, as long as every query
+returns a `DnsResult` instead of throwing for a DNS outcome. The
+[example resolver](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/node/check.mjs)
+is the smallest one, and it answers from a fixed map.
 
 `DnsStatus` has `ok`, `nxdomain`, `nodata`, `timeout` and `servfail`, matching `DnsStatus` in the .NET package without
 the undetermined value. An `ok` answer needs at least one record and every other status carries none, so a failed lookup
@@ -224,6 +264,12 @@ npx anointed-deliverability --help
 This release carries the command shape only: `--help` prints the usage and exits 0, and every other invocation prints
 the usage to standard error and exits 2. The checks are available from the library; the JSON report and `--fail-under`
 need the npm bin, which lands with #981, and the dotnet tool (`anointed-deliverability`) already runs them.
+
+The dotnet tool runs the same check today: `anointed-deliverability check example.org --selector s1 --marketing
+--fail-under 80`. Its full reference is in
+[the CLI README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md),
+and [the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)
+shows the step that fails a build below a score.
 
 ## Unsubscribe headers
 
