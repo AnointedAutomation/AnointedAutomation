@@ -119,6 +119,87 @@ export function loadTenDlcRules(rulesJson) {
   return validateTable(parsed);
 }
 
+const REGISTRATION_FIELDS = Object.freeze([
+  "brandLegalName",
+  "ein",
+  "useCase",
+  "description",
+  "sampleMessages",
+  "optInMethod",
+  "optInEvidence",
+  "optOutKeywords",
+  "helpKeywords",
+  "helpResponse",
+  "messageFrequency",
+  "privacyPolicyUrl",
+  "privacyPolicyText",
+  "termsUrl",
+  "messagesContainLinks",
+  "messagesContainPhoneNumbers",
+  "ageGatedContent",
+  "prohibitedContent",
+]);
+
+const REQUIRED_REGISTRATION_FIELDS = Object.freeze([
+  "brandLegalName",
+  "useCase",
+  "description",
+  "sampleMessages",
+  "optInMethod",
+  "optOutKeywords",
+  "helpKeywords",
+  "messagesContainLinks",
+  "messagesContainPhoneNumbers",
+  "ageGatedContent",
+  "prohibitedContent",
+]);
+
+/**
+ * Reads a campaign registration from JSON with the same field names the .NET `CampaignRegistrationJson.Load` reads:
+ * camelCase, use case and opt-in method as member names, and no unknown fields. A missing required field, an unknown
+ * field and a value that names no enum member all throw, so a typo in a draft never silently becomes an empty field.
+ *
+ * @param {string} json The JSON text.
+ * @returns {CampaignRegistration} The registration, frozen.
+ * @throws {TypeError} The text is not a string, is empty, is not valid JSON, names an unknown field, leaves out a
+ *   required field, or names no use case or opt-in method.
+ */
+export function loadCampaignRegistration(json) {
+  if (typeof json !== "string" || json.trim() === "") {
+    throw new TypeError("Campaign registration JSON is required.");
+  }
+
+  let parsed;
+  try {
+    parsed = JSON.parse(json);
+  } catch (error) {
+    logWarning(`The campaign registration JSON is not valid JSON: ${error.message}`);
+    throw new TypeError(`The campaign registration JSON is not valid JSON: ${error.message}`, { cause: error });
+  }
+
+  if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new TypeError("The campaign registration JSON holds no registration.");
+  }
+  for (const name of Object.keys(parsed)) {
+    if (!REGISTRATION_FIELDS.includes(name)) {
+      throw new TypeError(`The campaign registration JSON has the unknown field ${name}.`);
+    }
+  }
+  for (const name of REQUIRED_REGISTRATION_FIELDS) {
+    if (!Object.hasOwn(parsed, name)) {
+      throw new TypeError(`The campaign registration JSON needs ${name}.`);
+    }
+  }
+  if (!Object.values(CampaignUseCase).includes(parsed.useCase)) {
+    throw new TypeError(`The campaign registration JSON names no campaign use case: ${parsed.useCase}.`);
+  }
+  if (!Object.values(OptInMethod).includes(parsed.optInMethod)) {
+    throw new TypeError(`The campaign registration JSON names no opt-in method: ${parsed.optInMethod}.`);
+  }
+
+  return Object.freeze({ ...parsed });
+}
+
 /**
  * Reads the table shipped in this package.
  *

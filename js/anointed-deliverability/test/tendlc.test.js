@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { checkTenDlc, loadTenDlcRules, readDefaultTenDlcRulesJson } from "../src/tendlc.js";
+import { checkTenDlc, loadCampaignRegistration, loadTenDlcRules, readDefaultTenDlcRulesJson } from "../src/tendlc.js";
 
 const BASE = Object.freeze({
   brandLegalName: "Grace Church",
@@ -256,6 +256,36 @@ test("CustomTable_DisabledRule_NotReported", () => {
   const result = checkTenDlc(draft({ ageGatedContent: true }), { rules: table });
 
   assert.ok(!codes(result).includes("campaign.age-gated"));
+});
+
+// Proves an unknown field in a registration JSON is rejected, so a typo never silently becomes an empty field.
+test("UnknownField_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, brandLegalNames: "Grace Church" });
+
+  assert.throws(() => loadCampaignRegistration(json), /unknown field brandLegalNames/u);
+});
+
+// Proves a use case that names no member is rejected when the registration loads.
+test("BadUseCase_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, useCase: "Charities" });
+
+  assert.throws(() => loadCampaignRegistration(json), /names no campaign use case: Charities/u);
+});
+
+// Proves a registration JSON that leaves out a required field is rejected.
+test("MissingRequiredField_LoaderThrows", () => {
+  const registration = { ...BASE };
+  delete registration.sampleMessages;
+
+  assert.throws(() => loadCampaignRegistration(JSON.stringify(registration)), /needs sampleMessages/u);
+});
+
+// Proves the loader reads a complete draft, so the strict checks never reject a valid registration.
+test("Loader_ReadsCompleteRegistration", () => {
+  const registration = loadCampaignRegistration(JSON.stringify(BASE));
+
+  assert.equal(registration.brandLegalName, "Grace Church");
+  assert.equal(checkTenDlc(registration).readyToSubmit, true);
 });
 
 // Proves a table rule whose code has no check is rejected when the table loads.

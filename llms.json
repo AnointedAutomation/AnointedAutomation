@@ -1689,6 +1689,7 @@
         "checkTenDlc",
         "checkUnsubscribeHeaders",
         "createNodeDnsResolver",
+        "loadCampaignRegistration",
         "loadTenDlcRules",
         "parseHeaderBlock",
         "readDefaultRequirementsJson",
