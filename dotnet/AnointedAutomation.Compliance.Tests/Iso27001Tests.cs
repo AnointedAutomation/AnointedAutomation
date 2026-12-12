@@ -385,6 +385,62 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that secret words inside log message text are not arguments, so a message such as "(wrong current
+        /// password) for user ..." passes; the API reported six false leaks of this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSecretWordInsideLogMessageText()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/PasswordResetService.cs.txt",
+                "public class PasswordResetService\n{\n    public void Refuse(User user)\n    {\n        _logger.LogWarning(\"Reset refused (wrong current password) for user {UserId}\", user.UserId);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a helper declaration with a secret parameter is not a leak, so a method such as
+        /// <c>LogFingerprint(string? secret) =&gt; Hash(secret);</c> passes: it hashes the value before it can reach a log.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresMethodDeclarationWithSecretParameter()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Utilities/HashUtil.cs.txt",
+                "public class HashUtil\n{\n    private static string LogFingerprint(string? secret) => Hash(secret);\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that an interpolated secret variable still fails, at the call's line, because stripping the message text
+        /// keeps the interpolation hole: <c>$\"... {password}\"</c> is still an argument that reaches the log.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnInterpolatedPasswordVariable()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/SessionService.cs.txt",
+                "public class SessionService\n{\n    public void Record(string password)\n    {\n        _logger.LogWarning($\"Session could not be renewed with {password}\");\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/SessionService.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
         /// Proves that an endpoint with no input validation fails application security requirements, because the
         /// application then accepts input it never checked.
         /// </summary>

@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
@@ -94,12 +95,201 @@ namespace AnointedAutomation.Compliance
         public static readonly string[] ConfigurationExtensions = { ".json", ".yml", ".yaml", ".toml", ".config", ".properties", ".ini", ".conf" };
 
         /// <summary>
-        /// Matches a log or print call that passes a credential, a secret or a personal identifier.
+        /// Matches a log or print call that passes a credential, a secret or a personal identifier, capturing the secret
+        /// word so the caller can tell an argument from message text.
         /// </summary>
         public static readonly Regex SecretArgumentInLog = new Regex(
             @"\b(?:log|logger|console|trace|debug|print|audit)[\w.]*\s*\([^;\r\n]*"
-                + @"\b(?:password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
+                + @"\b(?<secret>password|passwd|secret|apikey|accesstoken|refreshtoken|privatekey|ssn|creditcard|cardnumber)\s*[,)]",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a method or record declaration, so a secret in a parameter list is a helper signature and not a value
+        /// that reaches a log. The parameter list is captured, so the body of the declaration is still checked.
+        /// </summary>
+        private static readonly Regex DeclarationPattern = new Regex(
+            @"^\s*(?:\[[^\]]*\]\s*)*(?:"
+                + @"(?:(?:public|private|protected|internal|static|virtual|override|abstract|sealed|async|partial|extern|unsafe|new|readonly)\s+)+[\w<>\[\],\.\?]+\s+\w+\s*\((?<parameters>[^)]*)\)"
+                + @"|(?:record|class|struct|interface)\s+\w+\s*\((?<parameters>[^)]*)\)"
+                + @")",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Tells whether a line passes a secret to a log call, which needs a real argument and not the word alone.
+        /// Message text is stripped first, so <c>"... (wrong current password)"</c> is not an argument. A secret that is
+        /// only a parameter of a helper declaration is not a leak either, as <c>LogFingerprint(string? secret) =&gt;</c>
+        /// keeps the value out of the log. An argument wrapped in a hashing, fingerprinting or masking call is safe.
+        /// </summary>
+        /// <param name="line">The line of code.</param>
+        /// <returns>True when the line passes a secret value to a log or print call.</returns>
+        public static bool LeaksSecret(string line)
+        {
+            if (string.IsNullOrWhiteSpace(line))
+            {
+                return false;
+            }
+
+            string code = StripStringLiterals(line);
+            MatchCollection calls = SecretArgumentInLog.Matches(code);
+            if (calls.Count == 0)
+            {
+                return false;
+            }
+
+            int parametersEnd = -1;
+            Match declaration = DeclarationPattern.Match(code);
+            if (declaration.Success)
+            {
+                Group parameters = declaration.Groups["parameters"];
+                parametersEnd = parameters.Index + parameters.Length;
+            }
+
+            foreach (Match call in calls)
+            {
+                Group secret = call.Groups["secret"];
+                if (secret.Index < parametersEnd)
+                {
+                    continue;
+                }
+
+                int openParen = call.Value.IndexOf('(');
+                if (openParen < 0)
+                {
+                    return true;
+                }
+
+                if (SecretMarkers.IsWrappedInSafeCall(code, call.Index + openParen, secret.Index))
+                {
+                    continue;
+                }
+
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Replaces the content of every string literal with nothing, keeping the interpolation holes as a parenthesised
+        /// expression. The word <c>password</c> in a message is then gone, while <c>{password}</c> still reads as an
+        /// argument, so an interpolated secret still fails.
+        /// </summary>
+        /// <param name="line">The line to strip.</param>
+        /// <returns>The line without string literal text.</returns>
+        private static string StripStringLiterals(string line)
+        {
+            StringBuilder kept = new StringBuilder(line.Length);
+            int i = 0;
+            while (i < line.Length)
+            {
+                char current = line[i];
+                if (current != '"')
+                {
+                    kept.Append(current);
+                    i++;
+                    continue;
+                }
+
+                if (i + 2 < line.Length && line[i + 1] == '"' && line[i + 2] == '"')
+                {
+                    int rawEnd = line.IndexOf("\"\"\"", i + 3, StringComparison.Ordinal);
+                    kept.Append("\"\"");
+                    i = rawEnd < 0 ? line.Length : rawEnd + 3;
+                    continue;
+                }
+
+                bool verbatim = (i > 0 && line[i - 1] == '@') || (i > 1 && line[i - 1] == '$' && line[i - 2] == '@');
+                bool interpolated = (i > 0 && line[i - 1] == '$') || (i > 1 && line[i - 1] == '@' && line[i - 2] == '$');
+
+                kept.Append('"');
+                i++;
+                while (i < line.Length)
+                {
+                    char c = line[i];
+                    if (verbatim)
+                    {
+                        if (c == '"')
+                        {
+                            if (i + 1 < line.Length && line[i + 1] == '"')
+                            {
+                                i += 2;
+                                continue;
+                            }
+
+                            i++;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        if (c == '\\')
+                        {
+                            i += 2;
+                            continue;
+                        }
+
+                        if (c == '"')
+                        {
+                            i++;
+                            break;
+                        }
+                    }
+
+                    if (!interpolated || c != '{')
+                    {
+                        i++;
+                        continue;
+                    }
+
+                    if (i + 1 < line.Length && line[i + 1] == '{')
+                    {
+                        i += 2;
+                        continue;
+                    }
+
+                    int holeEnd = ClosingBrace(line, i);
+                    kept.Append('(');
+                    int holeLength = holeEnd - i - 1;
+                    if (holeLength > 0)
+                    {
+                        kept.Append(line, i + 1, holeLength);
+                    }
+
+                    kept.Append(')');
+                    i = holeEnd + 1;
+                }
+            }
+
+            return kept.ToString();
+        }
+
+        /// <summary>
+        /// Finds the brace that closes the interpolation hole that starts at the given index.
+        /// </summary>
+        /// <param name="line">The line to read.</param>
+        /// <param name="open">The index of the opening brace.</param>
+        /// <returns>The index of the closing brace, or the last index of the line when the hole is not closed.</returns>
+        private static int ClosingBrace(string line, int open)
+        {
+            int depth = 0;
+            for (int i = open; i < line.Length; i++)
+            {
+                if (line[i] == '{')
+                {
+                    depth++;
+                }
+                else if (line[i] == '}')
+                {
+                    depth--;
+                    if (depth == 0)
+                    {
+                        return i;
+                    }
+                }
+            }
+
+            return line.Length - 1;
+        }
 
         /// <summary>
         /// The markers that show input is validated against an explicit requirement.
@@ -782,7 +972,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (!IsoPracticeMarkers.SecretArgumentInLog.IsMatch(lines[i]))
+                    if (!IsoPracticeMarkers.LeaksSecret(lines[i]))
                     {
                         continue;
                     }
