@@ -1,0 +1,50 @@
+[
+{
+  "year": 2026,
+  "organizationName": "Example Community Fellowship",
+  "organizationEin": "00-0000000",
+  "donorId": "donor-1",
+  "donorName": "Pat Example",
+  "lines": [
+    {
+      "receiptNumber": "R-000001",
+      "giftDate": "2026-01-15",
+      "amountMinor": 12500,
+      "nonCashDescription": null,
+      "statement": "No goods or services were provided in exchange for this contribution."
+    },
+    {
+      "receiptNumber": "R-000002",
+      "giftDate": "2026-03-01",
+      "amountMinor": 25000,
+      "nonCashDescription": null,
+      "statement": "No goods or services were provided in exchange for this contribution."
+    },
+    {
+      "receiptNumber": "R-000003",
+      "giftDate": "2026-06-10",
+      "amountMinor": 10000,
+      "nonCashDescription": null,
+      "statement": "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00."
+    },
+    {
+      "receiptNumber": "R-000004",
+      "giftDate": "2026-09-05",
+      "amountMinor": null,
+      "nonCashDescription": "Property: A used upright piano",
+      "statement": "No goods or services were provided in exchange for this contribution."
+    },
+    {
+      "receiptNumber": "R-000005",
+      "giftDate": "2026-12-31",
+      "amountMinor": 7500,
+      "nonCashDescription": null,
+      "statement": "No goods or services were provided in exchange for this contribution."
+    }
+  ],
+  "totalCashMinor": 55000,
+  "nonCashGiftCount": 1,
+  "statement": "This statement lists the gifts Pat Example made to Example Community Fellowship during 2026. Each line states what, if anything, was provided in exchange for that gift.",
+  "findings": []
+}
+]

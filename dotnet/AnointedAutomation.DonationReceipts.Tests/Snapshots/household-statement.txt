@@ -1,0 +1,18 @@
+Example Community Fellowship
+Year-end giving statement for 2026
+
+Donor: Pat Example
+Year: 2026
+Cash total: $225.00
+Non-cash gifts: 1
+
+Gifts
+2026-01-15 R-000001 $125.00
+Goods or services: No goods or services were provided in exchange for this contribution.
+2026-06-10 R-000002 $100.00
+Goods or services: In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.
+2026-09-05 R-000003 Property: A used upright piano
+Goods or services: No goods or services were provided in exchange for this contribution.
+
+Summary: This statement lists the gifts Pat Example made to Example Community Fellowship during 2026. Each line states what, if anything, was provided in exchange for that gift.
+EIN: 00-0000000

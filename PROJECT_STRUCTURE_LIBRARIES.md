@@ -576,9 +576,10 @@ Namespaces: `AnointedAutomation.DonationReceipts` (models, households and the in
 - Statements (`.Statements`): `YearEndStatementBuilder`.
 - No `PackageReference`; `PackageReadmeFile` README.md. Tests (`AnointedAutomation.DonationReceipts.Tests`, xunit):
   `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `QuidProQuoTests`,
-  `ReceiptTemplateTests`, `YearEndStatementTests`, `VectorTests` with `VectorFixture` (the shared
-  `Vectors/receipt-vectors.json` the npm suite reads too), `HouseholdResolverTests`, `MoneyFormatTests`,
-  `InMemoryReceiptNumberingTests`, `SourceGuardTests`.
+  `ReceiptTemplateTests`, `YearEndStatementTests`, `TemplateTests` (the four committed `Snapshots/`), `ReadmeTests`,
+  `FixtureMatrixTests`, `DeterminismTests` with `FixtureLoader` and `FixtureRunner` (the shared `Fixtures/` folders the
+  npm suite reads too), `HouseholdResolverTests`, `MoneyFormatTests`, `InMemoryReceiptNumberingTests`,
+  `SourceGuardTests`.
 
 ## JavaScript Packages (`js/`)
 
@@ -636,8 +637,9 @@ The npm port of the receipts, for Node 20+ with no runtime dependencies: `Organi
   constructor throws a `TypeError` with the same message as the .NET package.
 - `Receipt.toJson()` and `YearEndStatement.toJson()` write the same JSON bytes as the .NET package.
 - `index.d.ts`: TypeScript definitions for every export.
-- Tests (node:test): `test/models.test.js`, `test/receipt.test.js`, `test/statement.test.js`, `test/vectors.test.js`,
-  which reads the shared `dotnet/AnointedAutomation.DonationReceipts.Tests/Vectors/receipt-vectors.json`.
+- Tests (node:test): `test/models.test.js`, `test/receipt.test.js`, `test/statement.test.js`, `test/templates.test.js`,
+  `test/readme.test.js` and `test/fixtures.test.js` with `test/fixtures.js`, which reads the shared
+  `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/` folders.
 
 ### Framework kits (`js/anointed-sso-vue`, `-nuxt`, `-angular`, `-sveltekit`, `-react-native`), all v0.1.0
 - **sso-vue**: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`. Peer `vue >= 3.3`.

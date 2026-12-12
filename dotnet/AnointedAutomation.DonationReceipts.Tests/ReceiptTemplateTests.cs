@@ -17,6 +17,11 @@ namespace AnointedAutomation.DonationReceipts.Tests
     /// </summary>
     public class ReceiptTemplateTests
     {
+        private static HtmlReceiptTemplate Template()
+        {
+            return new HtmlReceiptTemplate(TemplateSections.Default, "en");
+        }
+
         private static PostalAddress Address()
         {
             return new PostalAddress("1 Example Way", null, "Exampleville", "EX", "00000", "US");
@@ -51,7 +56,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             Receipt receipt = Build("Example & <Donor>", 12500L, new List<GiftBenefit>(), null, NonCashCategory.None);
 
-            string html = new HtmlReceiptTemplate().RenderHtml(receipt);
+            string html = Template().RenderHtml(receipt);
 
             Assert.Contains("<dd>Example &amp; &lt;Donor&gt;</dd>", html);
             Assert.DoesNotContain("<Donor>", html);
@@ -63,7 +68,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             Receipt receipt = Build("Example Donor", 12500L, new List<GiftBenefit>(), null, NonCashCategory.None);
 
-            string html = new HtmlReceiptTemplate().RenderHtml(receipt);
+            string html = Template().RenderHtml(receipt);
 
             Assert.StartsWith("<!DOCTYPE html>\n", html);
             Assert.Contains("<dd>R-000001</dd>", html);
@@ -79,8 +84,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             Receipt receipt = Build("Example Donor", null, new List<GiftBenefit>(), "A used piano", NonCashCategory.Property);
 
-            string html = new HtmlReceiptTemplate().RenderHtml(receipt);
-            string text = new HtmlReceiptTemplate().RenderText(receipt);
+            string html = Template().RenderHtml(receipt);
+            string text = Template().RenderText(receipt);
 
             Assert.Contains("Property: A used piano", html);
             Assert.Contains("Property: A used piano", text);
@@ -95,8 +100,8 @@ namespace AnointedAutomation.DonationReceipts.Tests
             List<GiftBenefit> benefits = new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) };
             Receipt receipt = Build("Example Donor", 10000L, benefits, null, NonCashCategory.None);
 
-            string html = new HtmlReceiptTemplate().RenderHtml(receipt);
-            string text = new HtmlReceiptTemplate().RenderText(receipt);
+            string html = Template().RenderHtml(receipt);
+            string text = Template().RenderText(receipt);
 
             Assert.Contains("<h2>Quid pro quo disclosure</h2>", html);
             Assert.Contains("<p>Deductible amount: $60.00</p>", html);
@@ -109,7 +114,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         {
             Receipt receipt = Build("Example Donor", 12500L, new List<GiftBenefit>(), null, NonCashCategory.None);
 
-            string text = new HtmlReceiptTemplate().RenderText(receipt);
+            string text = Template().RenderText(receipt);
 
             Assert.StartsWith("Example Charity\nWritten acknowledgment of a charitable contribution\n", text);
             Assert.Contains("Receipt number: R-000001\n", text);
@@ -126,7 +131,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         public void RenderHtml_CalledTwice_IsByteIdentical()
         {
             Receipt receipt = Build("Example Donor", 12500L, new List<GiftBenefit>(), null, NonCashCategory.None);
-            HtmlReceiptTemplate template = new HtmlReceiptTemplate();
+            HtmlReceiptTemplate template = Template();
 
             Assert.Equal(template.RenderHtml(receipt), template.RenderHtml(receipt));
             Assert.Equal(Encoding.UTF8.GetBytes(template.RenderText(receipt)), Encoding.UTF8.GetBytes(template.RenderText(receipt)));
@@ -139,7 +144,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Receipt receipt = Build("Example Donor", 12500L, new List<GiftBenefit>(), null, NonCashCategory.None);
             FakeRenderer renderer = new FakeRenderer();
 
-            byte[] bytes = ReceiptDocument.Render(receipt, new HtmlReceiptTemplate(), renderer, new RenderOptions("Receipt R-000001"));
+            byte[] bytes = ReceiptDocument.Render(receipt, Template(), renderer, new RenderOptions("Receipt R-000001"));
 
             Assert.Equal(Encoding.UTF8.GetBytes(renderer.RenderedHtml), bytes);
             Assert.Contains("<dd>R-000001</dd>", renderer.RenderedHtml);
@@ -151,7 +156,7 @@ namespace AnointedAutomation.DonationReceipts.Tests
         public void HtmlTextAndUtf8_ReturnTheTemplateOutput()
         {
             Receipt receipt = Build("Example Donor", 12500L, new List<GiftBenefit>(), null, NonCashCategory.None);
-            HtmlReceiptTemplate template = new HtmlReceiptTemplate();
+            HtmlReceiptTemplate template = Template();
 
             string html = ReceiptDocument.Html(receipt, template);
 
@@ -165,10 +170,10 @@ namespace AnointedAutomation.DonationReceipts.Tests
         public void Document_NullArguments_Throw()
         {
             Receipt receipt = Build("Example Donor", 12500L, new List<GiftBenefit>(), null, NonCashCategory.None);
-            HtmlReceiptTemplate template = new HtmlReceiptTemplate();
+            HtmlReceiptTemplate template = Template();
 
-            Assert.Throws<ArgumentNullException>(() => new HtmlReceiptTemplate().RenderHtml(null!));
-            Assert.Throws<ArgumentNullException>(() => new HtmlReceiptTemplate().RenderText(null!));
+            Assert.Throws<ArgumentNullException>(() => Template().RenderHtml((Receipt)null!));
+            Assert.Throws<ArgumentNullException>(() => Template().RenderText((Receipt)null!));
             Assert.Throws<ArgumentNullException>(() => ReceiptDocument.Html(null!, template));
             Assert.Throws<ArgumentNullException>(() => ReceiptDocument.Html(receipt, null!));
             Assert.Throws<ArgumentNullException>(() => ReceiptDocument.Text(receipt, null!));

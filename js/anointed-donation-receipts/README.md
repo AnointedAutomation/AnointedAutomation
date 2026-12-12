@@ -24,6 +24,7 @@ import {
   PostalAddress,
   ReceiptBuilder,
   StatementTexts,
+  TemplateSections,
 } from "@anointedautomation/anointed-donation-receipts";
 
 const address = new PostalAddress({
@@ -66,10 +67,12 @@ const receipt = ReceiptBuilder.build(organization, donor, gift, {
   donorFilingDeadline: null,
 });
 
+const template = new HtmlReceiptTemplate({ sections: TemplateSections.Default, language: "en" });
+
 console.log(receipt.amountMinor);   // 12500
 console.log(receipt.acknowledgment); // "recommended"
 console.log(receipt.statement);     // "No goods or services were provided in exchange for this contribution."
-console.log(HtmlReceiptTemplate.renderText(receipt));
+console.log(template.renderText(receipt));
 console.log(receipt.toJson());
 ```
 
@@ -108,8 +111,13 @@ A constructor throws a `TypeError` with the same message the .NET package throws
 | `InMemoryReceiptNumbering` | `{ prefix: "R-", start: 1 }` yields `R-000001`, `R-000002`, ... |
 | `usd(minor)` | `$1,234.56`, built from integer arithmetic, locale-free. |
 | `Receipt` | `receiptNumber`, `issuedOn`, `organizationName`, `organizationEin`, `donorId`, `donorName`, `giftId`, `giftDate`, `amountMinor`, `nonCashDescription`, `acknowledgment`, `path`, `statement`, `quidProQuoResult`, `findings`, `toJson()`. |
-| `escapeHtml(value)` | Escapes `&`, `<`, `>`, `"` and `'`; a null value becomes empty text. |
-| `HtmlReceiptTemplate` | `renderHtml(receipt)`, `renderText(receipt)`: the stock layout, byte-identical per receipt. |
+| `escapeHtml(value)` | Escapes `&`, `<`, `>`, `"` and `'`, and every code point from 160 to 255 as a numeric reference, exactly like `System.Net.WebUtility.HtmlEncode`. |
+| `quidProQuoFor(gift, reportableBenefits, texts)` | The quid pro quo split for one payment, or `null` when no disclosure is required. |
+| `QuidProQuoResult` | `paymentMinor`, `benefitValueMinor`, `deductibleMinor`, `disclosure`, `deductibleText()`. |
+| `HtmlReceiptTemplate` | `renderHtml(document)`, `renderText(document)` for a `Receipt` or a `YearEndStatement`: the stock layout, byte-identical per document. |
+| `TemplateSections` / `TemplateSections.Default` | The header and footer HTML fragments, with `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}` tokens. |
+| `TokenReplacer.replace(template, values)` | Substitutes `{name}` tokens in one pass and throws on an unknown token. |
+| `PassThroughHtmlRenderer.render(html)` | The reference renderer: the HTML as UTF-8 `Uint8Array`, nothing added. |
 
 ### What the rules encode
 
@@ -178,7 +186,7 @@ contains no dollar sign.
 
 `HouseholdResolver.resolve(donors, options)` groups donors so a couple, a family or a shared email receives one
 statement. Grouping runs over donor ids sorted ordinally: the same explicit `householdId`, then the same email when
-`mergeBySharedEmail` is true (trimmed, case-insensitive; a plus tag is ignored only when `stripPlusTag` is true), then
+`mergeBySameEmail` is true (trimmed, case-insensitive; a plus tag is ignored only when `stripPlusTag` is true), then
 the same normalized address and family name when `groupByAddress` is true. A name alone never merges donors, and a
 `doNotMerge` pair is always kept apart.
 
@@ -187,7 +195,7 @@ import { HouseholdOptions, HouseholdResolver } from "@anointedautomation/anointe
 
 const result = HouseholdResolver.resolve([donor, spouse], new HouseholdOptions({
   groupByAddress: false,
-  mergeBySharedEmail: true,
+  mergeBySameEmail: true,
   stripPlusTag: false,
   doNotMerge: [],
 }));
@@ -216,23 +224,70 @@ console.log(statement.statement);
 console.log(statement.toJson());
 ```
 
-## One JSON for both stacks
+## Templates, sections and the optional renderer
 
-`Receipt.toJson()` and `YearEndStatement.toJson()` write the same bytes as the .NET package: camelCase names in
-declaration order, two-space indentation, a line feed, enum values as camelCase strings and dates as `YYYY-MM-DD`.
-`dotnet/AnointedAutomation.DonationReceipts.Tests/Vectors/receipt-vectors.json` holds the shared fixtures, and both test
-suites read that one file, so a change that makes the stacks disagree fails on the side that moved.
-
-## Rendering a PDF
-
-This package renders HTML and text and has no PDF engine; pass the HTML to the renderer you already use:
+`HtmlReceiptTemplate` renders a receipt or a year-end statement as a self-contained HTML document and as plain text,
+with every value escaped. It points at no script, stylesheet, font or image, prints with `@media print`, and reads no
+clock, so the same document always renders the same bytes. A caller with its own wording implements the same methods
+or passes its own `TemplateSections`:
 
 ```js
-import { ReceiptBuilder, HtmlReceiptTemplate } from "@anointedautomation/anointed-donation-receipts";
+import { HtmlReceiptTemplate, TemplateSections } from "@anointedautomation/anointed-donation-receipts";
 
-const html = HtmlReceiptTemplate.renderHtml(ReceiptBuilder.build(organization, donor, gift, options));
+const sections = new TemplateSections({
+  header: "<h1>{organizationName}</h1>\n<p>Theology of the gift</p>\n",
+  footer: "<p>Questions? Ask {signerName}, {signerTitle}. EIN {organizationEin}</p>\n",
+});
+
+const template = new HtmlReceiptTemplate({ sections, language: "en" });
+const html = template.renderHtml(receipt);
+const text = template.renderText(statement);
+```
+
+The header and footer may carry `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and
+`{issuedOn}`; every value is escaped and an unknown token throws. `TemplateSections.Default` holds the shipped sections
+and a caller passes it explicitly, so no document is laid out by a default nobody chose. `TokenReplacer.replace`
+substitutes the tokens, and `PassThroughHtmlRenderer.render(html)` returns the HTML as UTF-8 bytes for a caller that
+stores or emails the document. A PDF needs your own engine, because this package has no rendering dependency: pass the
+HTML to the renderer you already use.
+
+```js
+const html = template.renderHtml(receipt);
 await writeReceiptPdf(html); // your renderer, for example Playwright, WeasyPrint or a hosted service
 ```
+
+## Shared fixtures with the .NET package
+
+`Receipt.toJson()` and `YearEndStatement.toJson()` write the same bytes as the .NET package: camelCase names in
+declaration order, two-space indentation, a line feed, enum values as camelCase strings and dates as `YYYY-MM-DD`, and
+the HTML is byte identical too. Both test suites read one fixture set,
+`dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/`, where each case folder holds an `input.json` and the exact
+`receipt.json`, `receipt.html`, `receipt.txt`, `statements.json`, `statement-<householdId>.html`,
+`statement-<householdId>.txt` or `households.json` the run must produce. A change that makes the stacks disagree fails
+on the side that moved.
+
+## .NET and JS parity
+
+| Rule | .NET | JS |
+|---|---|---|
+| Build one receipt | `ReceiptBuilder.Build` | `ReceiptBuilder.build` |
+| Build one statement | `YearEndStatementBuilder.Build` | `YearEndStatementBuilder.build` |
+| Resolve households | `HouseholdResolver.Resolve` | `HouseholdResolver.resolve` |
+| Quid pro quo split | `QuidProQuoRules.Evaluate` | `quidProQuoFor` |
+| Thresholds | `IrsRules` | `IrsRules` |
+| Statement wording | `StatementTexts` / `.Pub1771` | `StatementTexts` / `.Pub1771` |
+| Money | `MoneyFormat.Usd` | `usd` |
+| Template | `HtmlReceiptTemplate` | `HtmlReceiptTemplate` |
+| Sections | `TemplateSections` | `TemplateSections` |
+| Tokens | `TokenReplacer.Replace` | `TokenReplacer.replace` |
+| Pass-through renderer | `PassThroughHtmlRenderer` | `PassThroughHtmlRenderer` |
+| Statement line | `YearEndLine` | `YearEndLine` |
+| Household types | `Household`, `HouseholdMember`, `HouseholdJoinReason`, `HouseholdResult` | the same names in camelCase |
+
+## Examples
+
+The `examples/` folder holds two runnable programs: `node examples/receipt.mjs` prints one acknowledgment as HTML and
+text, and `node examples/statement.mjs` prints year-end statements for the household. Both use fictional data only.
 
 ## Legal note
 

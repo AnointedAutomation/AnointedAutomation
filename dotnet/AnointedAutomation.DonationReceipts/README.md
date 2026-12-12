@@ -31,7 +31,7 @@ MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomat
 | `Household` | `Id`, `Primary`, `Members` | One statement recipient; `Primary` is the ordinal-smallest donor id. |
 | `HouseholdMember` | `Donor`, `Reason` | Why the resolver joined the donor. |
 | `HouseholdJoinReason` | `None`, `Primary`, `HouseholdId`, `SharedEmail`, `AddressAndFamilyName` | Reported per member. |
-| `HouseholdOptions` | `GroupByAddress`, `MergeBySharedEmail`, `StripPlusTag`, `DoNotMerge` | Every setting is a required constructor argument. |
+| `HouseholdOptions` | `GroupByAddress`, `MergeBySameEmail`, `StripPlusTag`, `DoNotMerge` | Every setting is a required constructor argument. |
 | `HouseholdResult` | `Households`, `Findings` | What `HouseholdResolver.Resolve` returns. |
 
 Money is always integer minor units (`long AmountMinor`, USD cents when the currency is USD), never a floating point
@@ -76,9 +76,11 @@ Organization organization = new Organization("Example Charity", "12-3456789", ad
 | `MoneyFormat` | `Usd(long)` | `$1,234.56`, locale-free. |
 | `IClock` / `FixedClock` | `Today()` | The only source of "today". |
 | `IReceiptNumbering` | `Next()` | Assigns the receipt number; the kit never generates an id itself. |
-| `IReceiptTemplate` | `RenderHtml`, `RenderText` | Renders a receipt; `Receipt` carries no HTML. |
+| `IReceiptTemplate` | `RenderHtml`, `RenderText` (receipt overloads and year-end statement overloads) | Renders a receipt or a statement; the document carries no HTML. |
 | `IReceiptRenderer` / `RenderOptions` | `Render` | Turns rendered HTML into document bytes, for the optional PDF. |
-| `HtmlReceiptTemplate` | `RenderHtml`, `RenderText` | The stock layout; both forms print the same data in the same order. |
+| `HtmlReceiptTemplate` | `HtmlReceiptTemplate(TemplateSections, string language)`, `RenderHtml`, `RenderText` | The stock layout; both forms print the same data in the same order. |
+| `TemplateSections` / `TemplateSections.Default` | `Header`, `Footer` | The rewordable header and footer, with `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}` tokens. |
+| `PassThroughHtmlRenderer` | `Render(string, RenderOptions)` | The reference renderer: the HTML as UTF-8 bytes, nothing added. |
 | `ReceiptDocument` | `Html`, `Text`, `Render`, `Utf8` | Turns a receipt into a document: HTML, text, renderer bytes or UTF-8 bytes. |
 | `YearEndStatementBuilder` | `Build(Organization, Donor, IReadOnlyList<Receipt>, int)` | Returns one `YearEndStatement`. |
 
@@ -171,9 +173,14 @@ token-item judgment stays the caller's explicit setting, never the library's gue
 
 ### Templates and the optional renderer
 
-`Receipt` carries no markup. `HtmlReceiptTemplate` prints it as a self-contained HTML document and as plain text, both
-in the same order, with every value escaped; the layout reads no clock, culture or random value, so the same receipt
-renders the same bytes. A caller with its own wording implements `IReceiptTemplate` instead.
+`Receipt` carries no markup. `HtmlReceiptTemplate` prints a receipt or a year-end statement as a self-contained HTML
+document and as plain text, both in the same order, with every value escaped; it names no script, stylesheet, font or
+image, prints with `@media print`, and reads no clock, culture or random value, so the same document renders the same
+bytes. The template takes the caller's `TemplateSections` and a language code such as `en` or `en-US`, so no document
+is laid out by a default nobody chose. The header and footer are rewordable and may carry `{organizationName}`,
+`{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}`; every value is escaped and an unknown token is an
+`ArgumentException`. The body and the goods-or-services statement are fixed, because they carry the legal text. A caller
+with its own layout implements `IReceiptTemplate` instead.
 
 A PDF needs a renderer, because this package has no rendering dependency: implement `IReceiptRenderer` over the engine
 you already use and pass it with `RenderOptions`. `ReceiptDocument` holds that seam:
@@ -182,10 +189,14 @@ you already use and pass it with `RenderOptions`. `ReceiptDocument` holds that s
 using AnointedAutomation.DonationReceipts.Rendering;
 using AnointedAutomation.DonationReceipts.Templates;
 
-HtmlReceiptTemplate template = new HtmlReceiptTemplate();
+HtmlReceiptTemplate template = new HtmlReceiptTemplate(TemplateSections.Default, "en");
 string html = ReceiptDocument.Html(receipt, template);
 string text = ReceiptDocument.Text(receipt, template);
-byte[] utf8 = ReceiptDocument.Utf8(html);
+
+// The reference renderer, for a caller that stores or emails the HTML without a PDF engine.
+byte[] utf8 = new PassThroughHtmlRenderer().Render(html, new RenderOptions("Receipt " + receipt.ReceiptNumber));
+
+// A PDF needs the caller's engine: implement IReceiptRenderer over it.
 // byte[] pdf = ReceiptDocument.Render(receipt, template, myPdfRenderer, new RenderOptions("Receipt " + receipt.ReceiptNumber));
 ```
 
@@ -218,11 +229,21 @@ A statement repeats each gift's acknowledgment wording, so a donor has one docum
 per-gift receipt. A gift in another year is reported as `statement.gift-outside-year` and left out of the total, and a
 repeated receipt number is `statement.duplicate-receipt` with both lines kept, because hiding a line would hide a gift.
 
-## Cross-stack test vectors
+## Shared fixtures with the npm package
 
-`dotnet/AnointedAutomation.DonationReceipts.Tests/Vectors/receipt-vectors.json` holds seven fixtures: the inputs, the
-fixed clock date, the fixed receipt number and the exact JSON the receipt must produce. The .NET tests and the npm
-tests both read that one file, so the two stacks cannot drift apart without a test failing on the side that moved.
+`dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/` holds one folder per case: an `input.json` with the clock,
+the numbering, the organization, the donors and the gifts, and the exact files the run must produce (`receipt.json`,
+`receipt.html`, `receipt.txt`, `statements.json`, `statement-{householdId}.html` and `.txt`, or `households.json`). The
+.NET tests and the npm tests both read that one set, so the two stacks cannot drift apart without a test failing on the
+side that moved. `Fixtures/**` is marked `-text` in `.gitattributes`, so the expected bytes never change with a checkout,
+and there is no regenerate script: an expected file changes only through a reviewed edit. `AnointedAutomation.DonationReceipts.Tests/README.md`
+maps every IRS rule to the case that proves it.
+
+`Snapshots/` holds the four committed template documents (a cash receipt, a quid pro quo receipt, a non-cash receipt and
+a year-end statement, each as HTML and text) that `TemplateTests` compares byte for byte.
+
+The runnable example lives in `dotnet/examples/AnointedAutomation.DonationReceipts.Example/`; it prints one
+acknowledgment as HTML and one statement as text from fictional data only, and the quick start above is its code.
 
 ## Non-cash gifts
 
@@ -272,7 +293,7 @@ options produce the same households, members and findings in the same order, wha
 Grouping runs over donor ids sorted ordinally, in this order:
 
 1. The same explicit `Donor.HouseholdId`.
-2. The same email address, when `MergeBySharedEmail` is true (trimmed, case-insensitive; a plus tag in the local part
+2. The same email address, when `MergeBySameEmail` is true (trimmed, case-insensitive; a plus tag in the local part
    is ignored only when `StripPlusTag` is true, so `a+x@example.com` matches `a@example.com`).
 3. The same normalized postal address and the same family name, when `GroupByAddress` is true (each address field is
    trimmed, upper-cased and its runs of whitespace collapsed; a name alone never merges donors).
@@ -283,7 +304,7 @@ that match:
 ```csharp
 HouseholdOptions options = new HouseholdOptions(
     groupByAddress: false,
-    mergeBySharedEmail: true,
+    mergeBySameEmail: true,
     stripPlusTag: false,
     doNotMerge: new List<(string, string)> { ("donor-1", "donor-2") });
 

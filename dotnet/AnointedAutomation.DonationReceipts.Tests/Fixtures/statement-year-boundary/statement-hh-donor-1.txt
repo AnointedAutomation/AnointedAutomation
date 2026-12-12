@@ -1,16 +1,14 @@
-Year-end giving statement 2026
-Organization: Example Charity
-EIN: 12-3456789
-Issued on: 2027-01-15
-Household: hh-donor-1
-Donors: Example Donor
-Gift 1
-Receipt number: R-000001
-Gift date: 2026-01-01
-Gift: g0002
-Donor: donor-1
-Amount: $200.00
-Acknowledgment: recommended
-Goods or services: No goods or services were provided in exchange for this contribution.
-Cash total: $200.00
+Example Community Fellowship
+Year-end giving statement for 2026
+
+Donor: Pat Example
+Year: 2026
+Cash total: $50.00
 Non-cash gifts: 0
+
+Gifts
+2026-01-01 R-000002 $50.00
+Goods or services: No goods or services were provided in exchange for this contribution.
+
+Summary: This statement lists the gifts Pat Example made to Example Community Fellowship during 2026. Each line states what, if anything, was provided in exchange for that gift.
+EIN: 00-0000000

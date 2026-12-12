@@ -1,42 +1,22 @@
 [
-  {
-    "householdId": "hh-donor-1",
-    "year": 2028,
-    "issuedOn": "2029-01-15",
-    "organizationName": "Example Charity",
-    "organizationEin": "12-3456789",
-    "signerName": null,
-    "signerTitle": null,
-    "primaryDonorId": "donor-1",
-    "donorNames": [
-      "Example Donor"
-    ],
-    "lines": [
-      {
-        "receiptNumber": "R-000001",
-        "giftId": "g0001",
-        "donorId": "donor-1",
-        "giftDate": "2028-02-29",
-        "amountMinor": 50000,
-        "nonCashDescription": null,
-        "acknowledgment": "required",
-        "path": "standard",
-        "statement": "No goods or services were provided in exchange for this contribution."
-      },
-      {
-        "receiptNumber": "R-000002",
-        "giftId": "g0002",
-        "donorId": "donor-1",
-        "giftDate": "2028-03-01",
-        "amountMinor": null,
-        "nonCashDescription": "Property: A used upright piano",
-        "acknowledgment": "required",
-        "path": "nonCash",
-        "statement": "No goods or services were provided in exchange for this contribution."
-      }
-    ],
-    "cashTotalMinor": 50000,
-    "nonCashCount": 1,
-    "findings": []
-  }
+{
+  "year": 2024,
+  "organizationName": "Example Community Fellowship",
+  "organizationEin": "00-0000000",
+  "donorId": "donor-1",
+  "donorName": "Pat Example",
+  "lines": [
+    {
+      "receiptNumber": "R-000001",
+      "giftDate": "2024-02-29",
+      "amountMinor": 12500,
+      "nonCashDescription": null,
+      "statement": "No goods or services were provided in exchange for this contribution."
+    }
+  ],
+  "totalCashMinor": 12500,
+  "nonCashGiftCount": 0,
+  "statement": "This statement lists the gifts Pat Example made to Example Community Fellowship during 2024. Each line states what, if anything, was provided in exchange for that gift.",
+  "findings": []
+}
 ]

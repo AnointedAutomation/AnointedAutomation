@@ -186,7 +186,7 @@ test("households merge by shared email and honor doNotMerge", () => {
 
   const merged = HouseholdResolver.resolve([first, second, third], new HouseholdOptions({
     groupByAddress: false,
-    mergeBySharedEmail: true,
+    mergeBySameEmail: true,
     stripPlusTag: false,
     doNotMerge: [["donor-1", "donor-2"]],
   }));
@@ -212,13 +212,13 @@ test("households group by id and never by name alone", () => {
 
   const byId = HouseholdResolver.resolve([second, first], new HouseholdOptions({
     groupByAddress: false,
-    mergeBySharedEmail: false,
+    mergeBySameEmail: false,
     stripPlusTag: false,
     doNotMerge: [],
   }));
   const byName = HouseholdResolver.resolve([donor("donor-1"), donor("donor-2")], new HouseholdOptions({
     groupByAddress: false,
-    mergeBySharedEmail: false,
+    mergeBySameEmail: false,
     stripPlusTag: false,
     doNotMerge: [],
   }));
@@ -236,7 +236,7 @@ test("households group by id and never by name alone", () => {
 test("households group by address and family name", () => {
   const options = new HouseholdOptions({
     groupByAddress: true,
-    mergeBySharedEmail: false,
+    mergeBySameEmail: false,
     stripPlusTag: false,
     doNotMerge: [],
   });
@@ -255,8 +255,8 @@ test("households honor the plus tag option", () => {
   const first = donor("donor-1", { emails: ["a@example.com"] });
   const second = donor("donor-2", { emails: ["a+receipts@example.com"] });
 
-  const off = HouseholdResolver.resolve([first, second], new HouseholdOptions({ groupByAddress: false, mergeBySharedEmail: true, stripPlusTag: false, doNotMerge: [] }));
-  const on = HouseholdResolver.resolve([first, second], new HouseholdOptions({ groupByAddress: false, mergeBySharedEmail: true, stripPlusTag: true, doNotMerge: [] }));
+  const off = HouseholdResolver.resolve([first, second], new HouseholdOptions({ groupByAddress: false, mergeBySameEmail: true, stripPlusTag: false, doNotMerge: [] }));
+  const on = HouseholdResolver.resolve([first, second], new HouseholdOptions({ groupByAddress: false, mergeBySameEmail: true, stripPlusTag: true, doNotMerge: [] }));
 
   assert.equal(off.households.length, 2);
   assert.equal(on.households.length, 1);

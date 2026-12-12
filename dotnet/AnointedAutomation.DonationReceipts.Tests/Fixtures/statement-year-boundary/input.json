@@ -6,41 +6,32 @@
     "start": 1
   },
   "year": 2026,
-  "donorFilingDeadline": null,
   "householdOptions": {
     "groupByAddress": false,
-    "mergeBySharedEmail": false,
+    "mergeBySameEmail": false,
     "stripPlusTag": false,
     "doNotMerge": []
   },
   "organization": {
-    "legalName": "Example Charity",
-    "ein": "12-3456789",
-    "address": {
-      "line1": "1 Example Way",
-      "line2": null,
-      "city": "Exampleville",
-      "region": "EX",
-      "postalCode": "00000",
-      "countryCode": "US"
-    },
+    "legalName": "Example Community Fellowship",
+    "ein": "00-0000000",
     "isReligiousOrg": false,
-    "signerName": null,
-    "signerTitle": null
+    "signerName": "Pat Example",
+    "signerTitle": "Treasurer"
+  },
+  "address": {
+    "line1": "1 Example Way",
+    "line2": null,
+    "city": "Exampleville",
+    "region": "EX",
+    "postalCode": "00000",
+    "countryCode": "US"
   },
   "donors": [
     {
       "id": "donor-1",
-      "displayName": "Example Donor",
-      "familyName": "Donor",
-      "address": {
-        "line1": "1 Example Way",
-        "line2": null,
-        "city": "Exampleville",
-        "region": "EX",
-        "postalCode": "00000",
-        "countryCode": "US"
-      },
+      "displayName": "Pat Example",
+      "familyName": "Example",
       "emails": [],
       "householdId": null
     }
@@ -51,10 +42,10 @@
       "donorId": "donor-1",
       "date": "2025-12-31",
       "kind": "cash",
-      "amountMinor": 30000,
+      "amountMinor": 12500,
       "currency": "USD",
       "description": null,
-      "nonCashCategory": "none",
+      "nonCashCategory": null,
       "fundOrNote": null,
       "benefits": []
     },
@@ -63,10 +54,10 @@
       "donorId": "donor-1",
       "date": "2026-01-01",
       "kind": "cash",
-      "amountMinor": 20000,
+      "amountMinor": 5000,
       "currency": "USD",
       "description": null,
-      "nonCashCategory": "none",
+      "nonCashCategory": null,
       "fundOrNote": null,
       "benefits": []
     }

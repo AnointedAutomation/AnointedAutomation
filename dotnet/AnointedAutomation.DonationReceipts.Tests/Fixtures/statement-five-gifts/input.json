@@ -1,0 +1,108 @@
+{
+  "kind": "statement",
+  "clock": "2027-01-15",
+  "numbering": {
+    "prefix": "R-",
+    "start": 1
+  },
+  "year": 2026,
+  "householdOptions": {
+    "groupByAddress": false,
+    "mergeBySameEmail": false,
+    "stripPlusTag": false,
+    "doNotMerge": []
+  },
+  "organization": {
+    "legalName": "Example Community Fellowship",
+    "ein": "00-0000000",
+    "isReligiousOrg": false,
+    "signerName": "Pat Example",
+    "signerTitle": "Treasurer"
+  },
+  "address": {
+    "line1": "1 Example Way",
+    "line2": null,
+    "city": "Exampleville",
+    "region": "EX",
+    "postalCode": "00000",
+    "countryCode": "US"
+  },
+  "donors": [
+    {
+      "id": "donor-1",
+      "displayName": "Pat Example",
+      "familyName": "Example",
+      "emails": [],
+      "householdId": null
+    }
+  ],
+  "gifts": [
+    {
+      "id": "g0001",
+      "donorId": "donor-1",
+      "date": "2026-01-15",
+      "kind": "cash",
+      "amountMinor": 12500,
+      "currency": "USD",
+      "description": null,
+      "nonCashCategory": null,
+      "fundOrNote": null,
+      "benefits": []
+    },
+    {
+      "id": "g0002",
+      "donorId": "donor-1",
+      "date": "2026-03-01",
+      "kind": "check",
+      "amountMinor": 25000,
+      "currency": "USD",
+      "description": null,
+      "nonCashCategory": null,
+      "fundOrNote": null,
+      "benefits": []
+    },
+    {
+      "id": "g0003",
+      "donorId": "donor-1",
+      "date": "2026-06-10",
+      "kind": "cash",
+      "amountMinor": 10000,
+      "currency": "USD",
+      "description": null,
+      "nonCashCategory": null,
+      "fundOrNote": null,
+      "benefits": [
+        {
+          "description": "A concert ticket",
+          "fairMarketValueMinor": 4000,
+          "isInsubstantial": false,
+          "isIntangibleReligious": false
+        }
+      ]
+    },
+    {
+      "id": "g0004",
+      "donorId": "donor-1",
+      "date": "2026-09-05",
+      "kind": "noncash",
+      "amountMinor": null,
+      "currency": "USD",
+      "description": "A used upright piano",
+      "nonCashCategory": "property",
+      "fundOrNote": null,
+      "benefits": []
+    },
+    {
+      "id": "g0005",
+      "donorId": "donor-1",
+      "date": "2026-12-31",
+      "kind": "ach",
+      "amountMinor": 7500,
+      "currency": "USD",
+      "description": null,
+      "nonCashCategory": null,
+      "fundOrNote": null,
+      "benefits": []
+    }
+  ]
+}

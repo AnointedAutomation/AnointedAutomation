@@ -1,10 +1,10 @@
 {
   "receiptNumber": "R-000001",
   "issuedOn": "2027-01-15",
-  "organizationName": "Example Charity",
-  "organizationEin": "12-3456789",
+  "organizationName": "Example Community Fellowship",
+  "organizationEin": "00-0000000",
   "donorId": "donor-1",
-  "donorName": "Example Donor",
+  "donorName": "Pat Example",
   "giftId": "g0001",
   "giftDate": "2026-12-01",
   "amountMinor": 30000,

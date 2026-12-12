@@ -351,13 +351,39 @@ export const ReceiptBuilder: {
 export function escapeHtml(value: string | null | undefined): string;
 
 /**
- * The stock acknowledgment layout: a self-contained HTML document and a plain-text body that print the same data in
- * the same order. Every value is escaped and no clock is read, so the same receipt renders the same bytes.
+ * The two parts of a document a caller may reword, matching TemplateSections in the .NET package. Each part is an HTML
+ * fragment that may carry `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}`.
  */
-export const HtmlReceiptTemplate: {
-  renderHtml(receipt: Receipt): string;
-  renderText(receipt: Receipt): string;
+export class TemplateSections {
+  constructor(fields: { header: string; footer: string });
+  readonly header: string;
+  readonly footer: string;
+  /** The header and footer the package ships; pass it explicitly. */
+  static readonly Default: TemplateSections;
+}
+
+/** Substitutes `{name}` tokens in one text in a single pass; an unknown token throws. */
+export const TokenReplacer: {
+  replace(template: string, values: Record<string, string>): string;
 };
+
+/** The reference renderer: the HTML as UTF-8 bytes, with nothing added. */
+export const PassThroughHtmlRenderer: {
+  render(html: string): Uint8Array;
+};
+
+/**
+ * The stock layout for receipts and year-end statements: a self-contained HTML document and a plain-text body that
+ * print the same data in the same order. Every value is escaped and no clock is read, so the same document renders
+ * the same bytes. The header and footer are the TemplateSections the caller passes explicitly.
+ */
+export class HtmlReceiptTemplate {
+  constructor(fields: { sections: TemplateSections; language: string });
+  readonly sections: TemplateSections;
+  readonly language: string;
+  renderHtml(document: Receipt | YearEndStatement): string;
+  renderText(document: Receipt | YearEndStatement): string;
+}
 
 export interface YearEndLineFields {
   receiptNumber: string;
@@ -454,7 +480,7 @@ export class Household {
 
 export interface HouseholdOptionsFields {
   groupByAddress: boolean;
-  mergeBySharedEmail: boolean;
+  mergeBySameEmail: boolean;
   stripPlusTag: boolean;
   doNotMerge: Array<[string, string]>;
 }
@@ -463,7 +489,7 @@ export interface HouseholdOptionsFields {
 export class HouseholdOptions {
   constructor(fields: HouseholdOptionsFields);
   readonly groupByAddress: boolean;
-  readonly mergeBySharedEmail: boolean;
+  readonly mergeBySameEmail: boolean;
   readonly stripPlusTag: boolean;
   readonly doNotMerge: Array<[string, string]>;
 }

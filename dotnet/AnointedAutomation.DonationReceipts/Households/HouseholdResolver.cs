@@ -9,7 +9,7 @@ namespace AnointedAutomation.DonationReceipts
     /// <summary>
     /// Groups donors into <see cref="Household"/>s so a family or a shared email receives one statement instead of
     /// several. Grouping runs in a fixed order over donor ids sorted ordinally: an explicit household id first, then a
-    /// shared email when <see cref="HouseholdOptions.MergeBySharedEmail"/> is on, then an identical normalized postal
+    /// shared email when <see cref="HouseholdOptions.MergeBySameEmail"/> is on, then an identical normalized postal
     /// address plus the same family name when <see cref="HouseholdOptions.GroupByAddress"/> is on. A name alone never
     /// merges donors, and the pairs in <see cref="HouseholdOptions.DoNotMerge"/> are always kept apart.
     /// </summary>
@@ -170,7 +170,7 @@ namespace AnointedAutomation.DonationReceipts
                 Join(first, i, HouseholdJoinReason.HouseholdId);
             }
 
-            if (options.MergeBySharedEmail)
+            if (options.MergeBySameEmail)
             {
                 Dictionary<string, int> firstByEmail = new Dictionary<string, int>(StringComparer.Ordinal);
                 for (int i = 0; i < count; i++)

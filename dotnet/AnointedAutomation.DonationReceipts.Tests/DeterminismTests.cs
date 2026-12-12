@@ -2,89 +2,114 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Nodes;
 using Xunit;
 
 namespace AnointedAutomation.DonationReceipts.Tests
 {
     /// <summary>
-    /// Covers #833: the same fixture built twice produces the same bytes, a shuffled input produces the same bytes, and
-    /// the stored 2,000 gift statement list holds every gift. The only randomness is a seeded shuffle in test code.
+    /// Covers #833: the output path reads no wall clock, no randomness and no generated id, and it does not depend on
+    /// the order the caller hands over donors and gifts. Each case is built twice and once more from shuffled input, and
+    /// every byte must match.
     /// </summary>
     public class DeterminismTests
     {
-        /// <summary>
-        /// Proves every case produces the same bytes when it is built a second time from the same input, so nothing in
-        /// the output path depends on ambient state.
-        /// </summary>
-        [Fact]
-        public void AllCases_BuiltTwice_Identical()
+        /// <summary>Every case, including the generated 2,000-gift one.</summary>
+        /// <returns>The case names.</returns>
+        public static IEnumerable<object[]> Cases()
         {
             IReadOnlyList<string> names = FixtureLoader.CaseNames();
-            Assert.NotEmpty(names);
-
             for (int i = 0; i < names.Count; i++)
             {
-                FixtureInput first = FixtureLoader.Load(names[i]);
-                FixtureInput second = FixtureLoader.Load(names[i]);
-                IReadOnlyList<string> outputs = first.OutputFileNames;
-                for (int f = 0; f < outputs.Count; f++)
-                {
-                    Assert.Equal(first.Render(outputs[f]), second.Render(outputs[f]));
-                }
+                yield return new object[] { names[i] };
             }
         }
 
-        /// <summary>
-        /// Proves a shuffled input produces the same bytes as the file order, so neither stack may depend on the order
-        /// of donors or gifts.
-        /// </summary>
-        [Fact]
-        public void AllCases_ShuffledInput_Identical()
+        /// <summary>Proves building the same case twice produces the same bytes.</summary>
+        /// <param name="caseName">The case folder name.</param>
+        [Theory]
+        [MemberData(nameof(Cases))]
+        public void AllCases_BuiltTwice_Identical(string caseName)
         {
-            IReadOnlyList<string> names = FixtureLoader.CaseNames();
-            Assert.NotEmpty(names);
+            JsonObject input = Input(caseName);
+
+            IReadOnlyDictionary<string, string> first = FixtureRunner.Outputs(input);
+            IReadOnlyDictionary<string, string> second = FixtureRunner.Outputs(input.DeepClone().AsObject());
+
+            AssertSame(first, second);
+        }
+
+        /// <summary>Proves reversing the donors and the gifts changes no byte.</summary>
+        /// <param name="caseName">The case folder name.</param>
+        [Theory]
+        [MemberData(nameof(Cases))]
+        public void AllCases_ShuffledGifts_Identical(string caseName)
+        {
+            JsonObject input = Input(caseName);
+            JsonObject shuffled = input.DeepClone().AsObject();
             Random random = new Random(42);
+            shuffled["donors"] = Shuffled(shuffled["donors"]!.AsArray(), random);
+            shuffled["gifts"] = Shuffled(shuffled["gifts"]!.AsArray(), random);
 
-            for (int i = 0; i < names.Count; i++)
-            {
-                FixtureInput fixture = FixtureLoader.Load(names[i]);
-                FixtureInput shuffled = fixture.Shuffled(random);
-                IReadOnlyList<string> outputs = fixture.OutputFileNames;
-                for (int f = 0; f < outputs.Count; f++)
-                {
-                    Assert.Equal(fixture.Render(outputs[f]), shuffled.Render(outputs[f]));
-                }
-            }
+            IReadOnlyDictionary<string, string> original = FixtureRunner.Outputs(input);
+            IReadOnlyDictionary<string, string> reversed = FixtureRunner.Outputs(shuffled);
+
+            AssertSame(original, reversed);
         }
 
-        /// <summary>
-        /// Proves the stored expected statement list of the 2,000 gift year is complete: 2,000 gift lines, a gap-free
-        /// numbering from <c>R-000001</c> to <c>R-002000</c>, and the expected cash total. The list stays a fixture
-        /// file; the comparison against a built statement lands with #831, which produces it.
-        /// </summary>
-        [Fact]
-        public void StoredTwoThousandGiftStatements_AreComplete()
+        /// <summary>The input of one case: a stored file, or the fixed loop the 2,000-gift case names.</summary>
+        /// <param name="caseName">The case folder name.</param>
+        /// <returns>The parsed input.</returns>
+        private static JsonObject Input(string caseName)
         {
-            const string caseName = FixtureLoader.GeneratedCaseName;
-            string expected = FixtureLoader.Expected(caseName, FixtureLoader.StatementsJsonOutput);
-
-            Assert.Equal(2000, CountOf(expected, "\"giftId\":"));
-            Assert.Contains("\"receiptNumber\": \"R-000001\"", expected, StringComparison.Ordinal);
-            Assert.Contains("\"receiptNumber\": \"R-002000\"", expected, StringComparison.Ordinal);
-            Assert.Contains("\"cashTotalMinor\": 4001000", expected, StringComparison.Ordinal);
-        }
-
-        private static int CountOf(string text, string value)
-        {
-            int count = 0;
-            int index = text.IndexOf(value, StringComparison.Ordinal);
-            while (index >= 0)
+            if (string.Equals(caseName, FixtureLoader.GeneratedCase, System.StringComparison.Ordinal))
             {
-                count++;
-                index = text.IndexOf(value, index + value.Length, StringComparison.Ordinal);
+                return GeneratedInput.TwoThousandGifts();
             }
 
-            return count;
+            return FixtureLoader.Load(caseName).Root;
+        }
+
+        /// <summary>Returns a new array with the items of one array shuffled by a seeded generator.</summary>
+        /// <param name="array">The array to shuffle.</param>
+        /// <param name="random">The seeded generator, so the shuffle is the same on every run.</param>
+        /// <returns>The shuffled copy.</returns>
+        private static JsonArray Shuffled(JsonArray array, Random random)
+        {
+            List<JsonNode?> items = new List<JsonNode?>(array.Count);
+            for (int i = 0; i < array.Count; i++)
+            {
+                items.Add(array[i]);
+            }
+
+            for (int i = items.Count - 1; i > 0; i--)
+            {
+                int j = random.Next(i + 1);
+                JsonNode? item = items[i];
+                items[i] = items[j];
+                items[j] = item;
+            }
+
+            JsonArray shuffled = new JsonArray();
+            for (int i = 0; i < items.Count; i++)
+            {
+                shuffled.Add(items[i]!.DeepClone());
+            }
+
+            return shuffled;
+        }
+
+        /// <summary>Asserts two result sets hold the same file names and the same text.</summary>
+        /// <param name="expected">The first set.</param>
+        /// <param name="actual">The second set.</param>
+        private static void AssertSame(IReadOnlyDictionary<string, string> expected, IReadOnlyDictionary<string, string> actual)
+        {
+            Assert.Equal(expected.Count, actual.Count);
+            foreach (KeyValuePair<string, string> entry in expected)
+            {
+                Assert.True(actual.ContainsKey(entry.Key), "The result has no " + entry.Key + ".");
+                Assert.Equal(entry.Value, actual[entry.Key]);
+            }
         }
     }
 }

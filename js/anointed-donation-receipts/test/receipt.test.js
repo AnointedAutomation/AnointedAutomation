@@ -17,6 +17,7 @@ import {
   ReceiptPath,
   ReceiptSeverity,
   StatementTexts,
+  TemplateSections,
   acknowledgmentFor,
   quidProQuoFor,
   usd,
@@ -58,6 +59,8 @@ function options(issuedOn = "2027-01-15", donorFilingDeadline = null) {
     donorFilingDeadline,
   };
 }
+
+const template = new HtmlReceiptTemplate({ sections: TemplateSections.Default, language: "en" });
 
 function benefit(description, valueMinor, isInsubstantial = false, isIntangibleReligious = false) {
   return new GiftBenefit({ description, fairMarketValueMinor: valueMinor, isInsubstantial, isIntangibleReligious });
@@ -230,8 +233,8 @@ test("template renders and escapes the receipt", () => {
   const escaped = new Donor({ id: "donor-1", displayName: "Example & <Donor>", familyName: "Donor", address: address(), emails: [], householdId: null });
   const receipt = ReceiptBuilder.build(organization(), escaped, gift(), options());
 
-  const html = HtmlReceiptTemplate.renderHtml(receipt);
-  const text = HtmlReceiptTemplate.renderText(receipt);
+  const html = template.renderHtml(receipt);
+  const text = template.renderText(receipt);
 
   assert.match(html, /<dd>Example &amp; &lt;Donor&gt;<\/dd>/);
   assert.doesNotMatch(html, /<Donor>/);
@@ -248,8 +251,8 @@ test("template renders and escapes the receipt", () => {
 test("template prints the quid pro quo disclosure", () => {
   const receipt = ReceiptBuilder.build(organization(), donor(), gift({ amountMinor: 10000, benefits: [benefit("A concert ticket", 4000)] }), options());
 
-  assert.match(HtmlReceiptTemplate.renderHtml(receipt), /<p>Deductible amount: \$60\.00<\/p>/);
-  assert.match(HtmlReceiptTemplate.renderText(receipt), /Deductible amount: \$60\.00\n/);
+  assert.match(template.renderHtml(receipt), /<p>Deductible amount: \$60\.00<\/p>/);
+  assert.match(template.renderText(receipt), /Deductible amount: \$60\.00\n/);
 });
 
 /**
@@ -258,9 +261,9 @@ test("template prints the quid pro quo disclosure", () => {
 test("template is deterministic and validates its input", () => {
   const receipt = ReceiptBuilder.build(organization(), donor(), gift(), options());
 
-  assert.equal(HtmlReceiptTemplate.renderHtml(receipt), HtmlReceiptTemplate.renderHtml(receipt));
-  assert.throws(() => HtmlReceiptTemplate.renderHtml(null), TypeError);
-  assert.throws(() => HtmlReceiptTemplate.renderText(null), TypeError);
+  assert.equal(template.renderHtml(receipt), template.renderHtml(receipt));
+  assert.throws(() => template.renderHtml(null), TypeError);
+  assert.throws(() => template.renderText(null), TypeError);
 });
 
 /**

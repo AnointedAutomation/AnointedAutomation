@@ -1,17 +1,22 @@
 {
   "receiptNumber": "R-000001",
   "issuedOn": "2027-01-15",
-  "organizationName": "Example Charity",
-  "organizationEin": "12-3456789",
+  "organizationName": "Example Community Fellowship",
+  "organizationEin": "00-0000000",
   "donorId": "donor-1",
-  "donorName": "Example Donor",
+  "donorName": "Pat Example",
   "giftId": "g0001",
   "giftDate": "2026-12-01",
   "amountMinor": 10000,
   "nonCashDescription": null,
   "acknowledgment": "recommended",
   "path": "quidProQuo",
-  "statement": "In exchange for this contribution, the organization provided A signed book with a good-faith estimated value of $150.00.",
-  "quidProQuoResult": null,
+  "statement": "In exchange for this contribution, the organization provided A weekend retreat with a good-faith estimated value of $120.00.",
+  "quidProQuoResult": {
+    "paymentMinor": 10000,
+    "benefitValueMinor": 12000,
+    "deductibleMinor": 0,
+    "disclosure": "The amount of the contribution deductible for federal income tax purposes is limited to the excess of $100.00 over the value of goods or services provided, $120.00."
+  },
   "findings": []
 }
