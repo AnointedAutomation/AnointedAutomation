@@ -318,7 +318,7 @@ dotnet tool install --global AnointedAutomation.A11yAudit.Cli
 anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
 ```
 
-### AnointedAutomation.Search 2.0.1
+### AnointedAutomation.Search 2.0.2
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
 
@@ -426,7 +426,7 @@ string svg = QrRenderer.ToSvg(matrix);
 byte[] png = QrRenderer.ToPng(matrix, moduleSize: 10);
 ```
 
-### AnointedAutomation.Logging 3.0.2
+### AnointedAutomation.Logging 3.0.3
 
 A tiny log record plus a static event you can route to any sink. A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.
 
@@ -719,7 +719,7 @@ GenericRepository<Customer> repo = new GenericRepository<Customer>(dbContext);
 Customer c = await repo.FindSingleAsync(x => x.Email == "a@b.com");
 ```
 
-### AnointedAutomation.Serialization 2.0.2
+### AnointedAutomation.Serialization 2.0.3
 
 One home for naming rules, JSON presets and tolerant converters, shared by the other packages. Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.
 
@@ -742,7 +742,7 @@ builder.Services.AddControllers()
 string snake = JsonSerializer.Serialize(payload, JsonPresets.SnakeCase);
 ```
 
-### AnointedAutomation.Shopify 3.1.0
+### AnointedAutomation.Shopify 3.1.1
 
 Shopify REST models without pulling in a whole client library. Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
 

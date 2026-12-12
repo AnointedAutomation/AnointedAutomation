@@ -765,7 +765,7 @@
     },
     {
       "id": "AnointedAutomation.Search",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "targetFramework": "net10.0",
       "description": "In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Search",
@@ -1010,7 +1010,7 @@
     },
     {
       "id": "AnointedAutomation.Logging",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "targetFramework": "net10.0;net472",
       "description": "A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Logging",
@@ -1459,7 +1459,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",
@@ -1491,7 +1491,7 @@
     },
     {
       "id": "AnointedAutomation.Shopify",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "targetFramework": "net10.0",
       "description": "Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Shopify",
