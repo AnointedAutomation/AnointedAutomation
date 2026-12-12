@@ -15,6 +15,29 @@ export const DnsStatus = Object.freeze({
 const STATUSES = Object.freeze(Object.values(DnsStatus));
 
 /**
+ * The .NET name of a status, so a message that quotes one reads the same in both kits: `Ok`, `NxDomain`, `NoData`,
+ * `Timeout` or `ServerFail`.
+ *
+ * @param {string} status The status.
+ * @returns {string} The .NET enum member name.
+ */
+export function statusLabel(status) {
+  if (status === DnsStatus.ok) {
+    return "Ok";
+  }
+  if (status === DnsStatus.nxdomain) {
+    return "NxDomain";
+  }
+  if (status === DnsStatus.nodata) {
+    return "NoData";
+  }
+  if (status === DnsStatus.timeout) {
+    return "Timeout";
+  }
+  return "ServerFail";
+}
+
+/**
  * One DNS answer: the status and the records the answer carries as text. An `ok` answer has at least one record;
  * every other status carries none, so a failed lookup can never be mistaken for an empty answer. TXT records are the
  * joined character-strings of one record and MX records are `"<preference> <host>"`. A `servfail` answer keeps the

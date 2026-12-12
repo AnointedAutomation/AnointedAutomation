@@ -1,0 +1,1 @@
+{"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.multiple-records","severity":"error","message":"The domain example.com publishes 2 SPF records, and RFC 7208 allows one, so receivers return permerror.","evidence":"v=spf1 -all | v=spf1 include:_spf.example.net -all","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.5"}]}

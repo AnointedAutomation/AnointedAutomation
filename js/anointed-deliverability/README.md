@@ -3,15 +3,17 @@ Jesus is King ✝️
 
 
 Email deliverability preflight for Node.js, with no runtime dependencies. It checks a sending domain's SPF, DKIM and
-DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, Gmail and Yahoo bulk-sender readiness, and a
-10DLC SMS campaign before anything is sent.
+DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses, Gmail
+and Yahoo bulk-sender readiness, and a 10DLC SMS campaign before anything is sent.
+
+The checks are a port of the .NET package `AnointedAutomation.Deliverability`: the same finding codes, severities,
+messages and JSON, so a team can run the same preflight from Node or .NET and get the same answers.
 
 MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointedautomation/anointed-deliverability`.
 
 ## Status
 
-This release is the skeleton tracked by #836: the typed finding and report, and the `DnsResult` contract every check
-will read DNS through. The checks themselves ship in the epic's child issues:
+Every check ships. The command-line report lands with #844.
 
 | Area | Issue |
 |---|---|
@@ -20,13 +22,18 @@ will read DNS through. The checks themselves ship in the epic's child issues:
 | DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
 | DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
 | `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
-| Gmail and Yahoo bulk-sender readiness score | #842 |
+| Forward-confirmed reverse DNS and the Gmail and Yahoo bulk-sender readiness score | #842 |
 | 10DLC campaign-registration preflight | #843 |
 | CLI with JSON output and CI exit codes (the dotnet tool; the npm bin is #981) | #844 |
 | npm port of the checks and scorer with identical findings | #845 |
 | Deterministic fake-resolver suite and cross-stack fixtures | #846 |
 
-The default resolver ships here (see [DNS](#dns)); a caller can still pass its own.
+### Parity fixtures
+
+`test/fixtures/parity/cases.json` holds the shared cases and `test/fixtures/parity/expected/` holds the JSON the .NET
+package writes for each one. `test/parity.test.js` runs the same cases here and fails when a code, severity, message,
+evidence or docUrl differs. The expected files were written by the .NET package itself, so regenerate them with the .NET
+checkers when a case changes. The shared fixture folder belongs to #846.
 
 ## Findings
 
@@ -84,7 +91,7 @@ const resolver = {
 `DnsStatus` has `ok`, `nxdomain`, `nodata`, `timeout` and `servfail`, matching `DnsStatus` in the .NET package without
 the undetermined value. An `ok` answer needs at least one record and every other status carries none, so a failed lookup
 can never be mistaken for an empty answer. A TXT record is the joined character-strings of one record and an MX record
-is `"<preference> <host>"`. CNAME is part of the contract because the DKIM selector check (#839) follows alias chains.
+is `"<preference> <host>"`. CNAME is part of the contract because the DKIM selector check follows alias chains.
 
 `test/fake-resolver.js` has a `FakeDnsResolver` for tests: `set(type, name, result)`, `queryCount(type, name)`, names
 matched after trimming one trailing dot and ignoring case, and `nxdomain` for a name with no answer set.
@@ -103,15 +110,109 @@ if (spf.status === DnsStatus.ok) {
 }
 ```
 
-Every option is required: `servers` is an array of name servers or `"system"` for the operating system's list,
-`timeoutMs` is an integer from 100 to 60000 and `tries` is an integer from 1 to 4. A missing or out-of-range value
-throws a `TypeError`; nothing is guessed. `ENOTFOUND` maps to `nxdomain`, `ENODATA` to `nodata`, `ETIMEOUT` to
+`servers`, `timeoutMs` and `tries` are required: `servers` is an array of name servers or `"system"` for the operating
+system's list, `timeoutMs` is an integer from 100 to 60000 and `tries` is an integer from 1 to 4. A missing or
+out-of-range value throws a `TypeError`; nothing is guessed. `logger` is optional: it is a function that receives one line
+per failed lookup, naming the query and the client code, before the outcome is mapped or the failure is rethrown. It
+defaults to `process.emitWarning`, so a failed lookup is never silent. `ENOTFOUND` maps to `nxdomain`, `ENODATA` to `nodata`, `ETIMEOUT` to
 `timeout`, and `ESERVFAIL`, `EREFUSED` and any other code to `servfail` with the code kept on `result.error`, so the
 caller can report what the server said. A failure that carries no code is not a DNS outcome (a broken client, a bug), so
 it is rethrown instead of hidden behind a status. The character-strings of one TXT record are joined (RFC 7208 section 3.3), MX
 records are sorted by preference, and one resolver asks each name and type once: two concurrent lookups of the same
 question share one call. The .NET default is `UdpTcpDnsResolver`, a minimal RFC 1035 client with the same contract, no
 DNS-over-HTTPS and no public resolver hard-coded.
+
+## SPF
+
+`checkSpf(domain, resolver)` reads the record at the domain and walks its tree per RFC 7208. It returns an `SpfResult`
+with `record`, `lookupCount`, `voidLookupCount`, `lookupPath`, `authorizedRanges` and `findings`.
+
+```js
+import { checkSpf, createNodeDnsResolver } from "@anointedautomation/anointed-deliverability";
+
+const resolver = createNodeDnsResolver({ servers: "system", timeoutMs: 5000, tries: 1 });
+const spf = await checkSpf("example.com", resolver);
+console.log(spf.lookupCount, spf.authorizedRanges);
+```
+
+| Code | Severity | What it means |
+|---|---|---|
+| `spf.missing` | error | The domain, or a redirect target, publishes no SPF record. |
+| `spf.multiple-records` | error | More than one SPF record at one name, which RFC 7208 forbids. |
+| `spf.syntax` | error | A token that is not valid SPF. |
+| `spf.include-missing` | error | An include target publishes no SPF record. |
+| `spf.include-loop` | error | An include or redirect closes a loop in the tree. |
+| `spf.too-many-lookups` | error | More than 10 DNS lookups. |
+| `spf.too-many-void-lookups` | error | More than 2 lookups that came back NXDOMAIN or NODATA. |
+| `spf.too-many-mx-hosts` | error | An `mx` term names more than 10 hosts. |
+| `spf.all-pass` | error | The record ends with `+all` or a bare `all`. |
+| `spf.all-neutral` | warning | The record ends with `?all`. |
+| `spf.no-all` | warning | No `all` and no `redirect`, so receivers get no default verdict. |
+| `spf.ptr-used` | warning | The record uses `ptr`, which RFC 7208 discourages. |
+| `spf.dns-error` | warning | A DNS query timed out or failed. |
+| `spf.all-softfail` | info | The record ends with `~all`. |
+| `spf.redirect-ignored` | info | `redirect` next to `all`, so the redirect is ignored. |
+| `spf.macros-not-evaluated` | info | The record uses a macro, which is checked for syntax only. |
+| `spf.record-large` | info | The record is over 450 bytes. |
+| `spf.lookup-traversal-capped` | info | The walk stopped at 50 lookups, so the counts are a lower bound. |
+| `spf.ranges-truncated` | info | The tree authorizes more than 500 ranges. |
+
+## DKIM
+
+`checkDkim(domain, selectors, options, resolver)` reads the key record at `<selector>._domainkey.<domain>` for each
+selector, following a CNAME chain of at most eight hops. DKIM keys are not discoverable, so the caller passes the
+selectors it signs with; `{ discoverCommonSelectors: true }` probes `DkimCommonSelectors` instead, and a discovered
+selector with no record is not reported.
+
+```js
+import { checkDkim } from "@anointedautomation/anointed-deliverability";
+
+const dkim = await checkDkim("example.com", ["selector1"], {}, resolver);
+console.log(dkim.selectors[0].keyBits);
+```
+
+| Code | Severity | What it means |
+|---|---|---|
+| `dkim.none-found` | error | No key was found under the selectors that were checked. |
+| `dkim.selector-missing` | error | A selector the caller asked for has no key record. |
+| `dkim.cname-chain-too-long` | error | The CNAME chain is longer than eight hops. |
+| `dkim.syntax` | error | The key record is not valid per RFC 6376 section 3.6.1. |
+| `dkim.key-type` | error | `k=` is neither `rsa` nor `ed25519`. |
+| `dkim.key-too-short` | error | The RSA key is under 1024 bits. |
+| `dkim.key-short` | info | The RSA key is under 2048 bits, the recommended size. |
+| `dkim.key-revoked` | warning | `p=` is empty, which revokes the key. |
+| `dkim.test-mode` | warning | `t=` contains `y`. |
+| `dkim.sha1-only` | warning | `h=` allows only sha1, which RFC 8301 deprecates. |
+| `dkim.dns-error` | warning | The TXT query timed out or failed. |
+
+## DMARC
+
+`checkDmarc(domain, organizationalDomain, resolver)` reads `_dmarc.<domain>`, falls back to the organizational domain
+(RFC 7489 section 6.6.3), checks the tags of section 6.3 and the external reporting authorization of section 7.1, and
+reports the effective policy. The organizational domain is the caller's registrable domain: the package bundles no
+Public Suffix List, so the caller says where the organizational domain is.
+
+```js
+import { checkDmarc } from "@anointedautomation/anointed-deliverability";
+
+const dmarc = await checkDmarc("mail.example.com", "example.com", resolver);
+console.log(dmarc.effectivePolicy);   // reject, quarantine, noneMonitor, missing or none
+```
+
+| Code | Severity | What it means |
+|---|---|---|
+| `dmarc.missing` | error | No DMARC record at the domain or its organizational domain. |
+| `dmarc.multiple-records` | error | More than one DMARC record at one name. |
+| `dmarc.syntax` | error | A part that is not `tag=value`, a misplaced `v` or `p`, or a bad `pct`. |
+| `dmarc.policy-invalid` | error | No `p` tag, or a `p` or `sp` value that is not none, quarantine or reject. |
+| `dmarc.alignment-invalid` | error | `adkim` or `aspf` is neither `r` nor `s`. |
+| `dmarc.report-uri-scheme` | error | A report URI is neither `mailto` nor `https`. |
+| `dmarc.report-uri-unauthorized` | warning | An external `mailto` destination publishes no authorization record. |
+| `dmarc.no-rua` | warning | No `rua`, so the owner receives no aggregate reports. |
+| `dmarc.pct-partial` | warning | `pct` is below 100. |
+| `dmarc.policy-none` | info | `p=none`, which monitors without blocking. |
+| `dmarc.subdomain-weaker` | info | `sp` is weaker than `p`. |
+| `dmarc.dns-error` | warning | A TXT query timed out or failed. |
 
 ## Command
 
@@ -120,9 +221,8 @@ npx anointed-deliverability --help
 ```
 
 This release carries the command shape only: `--help` prints the usage and exits 0, and every other invocation prints
-the usage to standard error and exits 2. The checks, the JSON report and `--fail-under` need the npm port of the checks
-(#845); the dotnet tool (`anointed-deliverability`) already runs them. The npm bin gains the same commands in #981,
-which waits for that port.
+the usage to standard error and exits 2. The checks are available from the library; the JSON report and `--fail-under`
+need the npm bin, which lands with #981, and the dotnet tool (`anointed-deliverability`) already runs them.
 
 ## Sources
 
@@ -133,6 +233,8 @@ change, and a newer RFC can obsolete an old one.
   the 2 void-lookup limit, `include`, `redirect` and `all`.
 - RFC 6376, DomainKeys Identified Mail (DKIM) Signatures: https://www.rfc-editor.org/rfc/rfc6376. Selector records at
   `<selector>._domainkey.<domain>`, tags `v`, `k`, `p`, `t`; an empty `p=` means the key is revoked.
+- RFC 8301, Cryptographic Algorithm and Key Usage Update to DKIM: https://www.rfc-editor.org/rfc/rfc8301. The 1024-bit
+  minimum RSA key and the deprecation of sha1.
 - RFC 7489, Domain-based Message Authentication, Reporting, and Conformance (DMARC):
   https://www.rfc-editor.org/rfc/rfc7489. The record at `_dmarc.<domain>`, tags `v`, `p`, `sp`, `pct`, `rua`, `adkim`,
   `aspf`. RFC 7489 is the DMARC specification this kit follows; the IETF has DMARCbis in progress, so check
@@ -152,7 +254,7 @@ change, and a newer RFC can obsolete an old one.
   `p=none` for bulk senders, DKIM keys of at least 1024 bits, `List-Unsubscribe` with the RFC 8058 POST method, spam
   rate below 0.3%, unsubscribe honored within 2 days.
 - 10DLC: US A2P SMS campaign registration through The Campaign Registry and the carriers. Rules differ by carrier and
-  change, so the preflight reads a data table (#843) instead of hard-coding them.
+  change, so the preflight reads a data table instead of hard-coding them.
 
 ## License
 

@@ -3,3 +3,6 @@
 export { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
 export { DnsResult, DnsStatus } from "./dns.js";
 export { createNodeDnsResolver } from "./node-dns-resolver.js";
+export { checkSpf, SpfResult } from "./spf.js";
+export { checkDkim, DkimCommonSelectors, DkimResult, DkimSelectorResult } from "./dkim.js";
+export { checkDmarc, DmarcPolicy, DmarcRecordSource, DmarcResult } from "./dmarc.js";
