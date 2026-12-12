@@ -158,30 +158,6 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Finds the first source or configuration file outside a test harness that contains a token, so a fixture or a
-        /// test helper never stands in for product behaviour.
-        /// </summary>
-        /// <param name="token">The token to look for.</param>
-        /// <returns>The file, or null when no such file contains the token.</returns>
-        protected ScannedFile? FirstNonTestCodeOrConfigContaining(string token)
-        {
-            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
-            {
-                if (IsTestSource(file.Path))
-                {
-                    continue;
-                }
-
-                if (file.Contains(token))
-                {
-                    return file;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
         /// Finds the first source or configuration file that is not a test harness and contains one of the tokens, so a
         /// fixture or a test helper never stands in for product behaviour.
         /// </summary>
@@ -651,7 +627,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string token in TlsTokens)
             {
-                ScannedFile? file = FirstNonTestCodeOrConfigContaining(token);
+                ScannedFile? file = FirstNonTestCodeOrConfigWith(new[] { token }, out _);
                 if (file != null)
                 {
                     Pass(result, "TLS is enforced or used ('" + token + "').", file.Path, file.LineOf(token));
@@ -661,7 +637,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string token in NetworkTokens)
             {
-                ScannedFile? file = FirstNonTestCodeOrConfigContaining(token);
+                ScannedFile? file = FirstNonTestCodeOrConfigWith(new[] { token }, out _);
                 if (file != null)
                 {
                     Fail(result, InFile(
