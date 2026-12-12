@@ -1,0 +1,228 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.IO;
+using System.Text.Json;
+using Xunit;
+
+namespace AnointedAutomation.Algorithms.Cli.Tests
+{
+    /// <summary>
+    /// Unit tests for the <c>anointed-algo</c> command line: it lists the catalog, describes one algorithm, runs one and
+    /// answers every bad call with the message and the exit code the tool promises.
+    /// </summary>
+    public class CliAppTests
+    {
+        /// <summary>
+        /// Proves that <c>list</c> writes one line per algorithm as name, a tab, then the pattern, in catalog order, so a
+        /// script can read the names and a person can see what each one solves.
+        /// </summary>
+        [Fact]
+        public void List_PrintsWrapAddWithPattern()
+        {
+            CliResult result = Run("list");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
+            Assert.Equal(2, lines.Length);
+            Assert.Equal(
+                "wrap-add\tAnything that wraps around: clocks, compass headings, weekdays, months, ring buffers, rotating schedules.",
+                lines[0]);
+            Assert.StartsWith("wrap-distance\t", lines[1], StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves that <c>describe wrap-add</c> writes the card as JSON with the name, the pattern, the inputs, the output,
+        /// the example and one parameter per argument, each with its parameter name and C# type.
+        /// </summary>
+        [Fact]
+        public void Describe_WrapAdd_PrintsCardJson()
+        {
+            CliResult result = Run("describe", "wrap-add");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            using JsonDocument card = JsonDocument.Parse(result.Output);
+            JsonElement root = card.RootElement;
+            Assert.Equal("wrap-add", root.GetProperty("name").GetString());
+            Assert.StartsWith("Anything that wraps around:", root.GetProperty("pattern").GetString()!, StringComparison.Ordinal);
+            Assert.Equal("value (long), step (long, may be negative), size (long > 0)", root.GetProperty("inputs").GetString());
+            Assert.Equal("long in [0, size)", root.GetProperty("output").GetString());
+            Assert.Equal("wrap-add 11 3 12 => 2", root.GetProperty("example").GetString());
+
+            JsonElement parameters = root.GetProperty("parameters");
+            Assert.Equal(3, parameters.GetArrayLength());
+            Assert.Equal("value", parameters[0].GetProperty("name").GetString());
+            Assert.Equal("long", parameters[0].GetProperty("type").GetString());
+            Assert.Equal("step", parameters[1].GetProperty("name").GetString());
+            Assert.Equal("long", parameters[1].GetProperty("type").GetString());
+            Assert.Equal("size", parameters[2].GetProperty("name").GetString());
+            Assert.Equal("long", parameters[2].GetProperty("type").GetString());
+        }
+
+        /// <summary>
+        /// Proves that the documented clock example prints one line of JSON with the algorithm, the typed inputs and the
+        /// result, so a script computes with the library instead of by hand.
+        /// </summary>
+        [Fact]
+        public void Run_WrapAdd_ClockExample_PrintsResultTwo()
+        {
+            CliResult result = Run("wrap-add", "11", "3", "12");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            Assert.Equal("{\"algorithm\":\"wrap-add\",\"inputs\":[11,3,12],\"result\":2}\n", result.Output);
+        }
+
+        /// <summary>
+        /// Proves that a negative step is read as a backward move, so moving one hour back from 11 on a 12 hour clock gives
+        /// 10 rather than a wrapping error.
+        /// </summary>
+        [Fact]
+        public void Run_WrapAdd_NegativeStep_ParsesNegative()
+        {
+            CliResult result = Run("wrap-add", "1", "-3", "12");
+
+            Assert.Equal(0, result.ExitCode);
+            using JsonDocument payload = JsonDocument.Parse(result.Output);
+            Assert.Equal(-3, payload.RootElement.GetProperty("inputs")[1].GetInt64());
+            Assert.Equal(10, payload.RootElement.GetProperty("result").GetInt64());
+        }
+
+        /// <summary>
+        /// Proves that an unknown name writes the one line that says how to see the names, on stderr only, and exits 2, so a
+        /// script cannot read a typo as a result.
+        /// </summary>
+        [Fact]
+        public void Run_UnknownName_Exit2_Stderr()
+        {
+            CliResult result = Run("nope");
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Equal("unknown algorithm 'nope'; run 'anointed-algo list'\n", result.Error);
+        }
+
+        /// <summary>
+        /// Proves that too few arguments write how many the algorithm expects and what they are, and exit 2, so the caller
+        /// reads the shape of the call instead of guessing.
+        /// </summary>
+        [Fact]
+        public void Run_WrongArgCount_Exit2_ShowsInputs()
+        {
+            CliResult result = Run("wrap-add", "11", "3");
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Equal(
+                "wrap-add expects 3 args: value (long), step (long, may be negative), size (long > 0)\n",
+                result.Error);
+        }
+
+        /// <summary>
+        /// Proves that a word where a number belongs names the parameter that refused it, and exits 2, so the caller knows
+        /// which argument to fix.
+        /// </summary>
+        [Fact]
+        public void Run_NotANumber_Exit2_NamesParameter()
+        {
+            CliResult result = Run("wrap-add", "11", "three", "12");
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Equal("argument 'step' must be long: got 'three'\n", result.Error);
+        }
+
+        /// <summary>
+        /// Proves that a circle of size zero makes the algorithm throw, which the tool reports as one error line and exit 1,
+        /// so a failure inside the algorithm is told apart from a bad call.
+        /// </summary>
+        [Fact]
+        public void Run_AlgorithmThrows_Exit1()
+        {
+            CliResult result = Run("wrap-add", "11", "3", "0");
+
+            Assert.Equal(1, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.StartsWith("error: The circle size must be greater than zero", result.Error, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Proves that a call with no command writes the usage text on stderr and exits 2, so the tool never answers a bare
+        /// call with a result or a pass.
+        /// </summary>
+        [Fact]
+        public void NoArgs_Exit2_Usage()
+        {
+            CliResult result = Run();
+
+            Assert.Equal(2, result.ExitCode);
+            Assert.Equal(string.Empty, result.Output);
+            Assert.Contains("Usage: anointed-algo list", result.Error);
+            Assert.Contains("anointed-algo describe <name>", result.Error);
+            Assert.Contains("anointed-algo <name> <args...>", result.Error);
+        }
+
+        /// <summary>
+        /// Proves that help writes the usage text on stdout and exits 0 for each of its three spellings, so asking how to
+        /// call the tool is never an error.
+        /// </summary>
+        [Fact]
+        public void Help_Exit0_UsageOnStdout()
+        {
+            string[] spellings = new string[] { "help", "--help", "-h" };
+            for (int i = 0; i < spellings.Length; i++)
+            {
+                CliResult result = Run(spellings[i]);
+
+                Assert.Equal(0, result.ExitCode);
+                Assert.Equal(string.Empty, result.Error);
+                Assert.Contains("Usage: anointed-algo list", result.Output);
+                Assert.Contains("Exit codes:", result.Output);
+            }
+        }
+
+        /// <summary>
+        /// Runs the tool with the given arguments and captures both writers.
+        /// </summary>
+        /// <param name="args">The command line.</param>
+        /// <returns>The exit code and what each writer received.</returns>
+        private static CliResult Run(params string[] args)
+        {
+            using StringWriter stdout = new StringWriter();
+            using StringWriter stderr = new StringWriter();
+            int exitCode = CliApp.Run(args, stdout, stderr);
+            CliResult result = new CliResult(exitCode, stdout.ToString(), stderr.ToString());
+            return result;
+        }
+
+        /// <summary>
+        /// One run of the tool: its exit code and the text of each writer.
+        /// </summary>
+        private sealed class CliResult
+        {
+            /// <summary>
+            /// Keeps what one run wrote.
+            /// </summary>
+            /// <param name="exitCode">The exit code.</param>
+            /// <param name="output">What stdout received.</param>
+            /// <param name="error">What stderr received.</param>
+            internal CliResult(int exitCode, string output, string error)
+            {
+                ExitCode = exitCode;
+                Output = output;
+                Error = error;
+            }
+
+            /// <summary>Gets the exit code.</summary>
+            internal int ExitCode { get; }
+
+            /// <summary>Gets what stdout received.</summary>
+            internal string Output { get; }
+
+            /// <summary>Gets what stderr received.</summary>
+            internal string Error { get; }
+        }
+    }
+}

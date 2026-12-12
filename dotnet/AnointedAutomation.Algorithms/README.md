@@ -35,15 +35,46 @@ for (int y = 0; y < matrix.Size; y++)
 
 To turn the matrix into an SVG or PNG, add [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging).
 
+## Circles and the catalog
+
+Anything that wraps around is a circle: clocks, compass headings, weekdays, months, ring buffers and rotating schedules. Learn it once, then recognize it everywhere.
+
+```csharp
+using AnointedAutomation.Algorithms.Circular;
+
+long hour = CircularArithmetic.WrapAdd(11, 3, 12);      // 3 hours after 11 on a 12 hour clock: 2
+long back = CircularArithmetic.WrapAdd(1, -3, 12);      // 3 hours before 1: 10
+long gap = CircularArithmetic.WrapDistance(11, 1, 12);  // shortest way round: 2
+```
+
+Every algorithm in the library carries an `[Algorithm]` attribute that says, in plain words, the pattern it solves, its inputs, its output and one worked example. `AlgorithmCatalog.All` reads those attributes from the public static methods, so a person or a tool finds an algorithm by what it is for:
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Algorithms;
+
+IReadOnlyList<AlgorithmInfo> all = AlgorithmCatalog.All;
+AlgorithmInfo? info;
+if (AlgorithmCatalog.TryFind("wrap-add", out info))
+{
+    Console.WriteLine(info.Example); // wrap-add 11 3 12 => 2
+}
+```
+
+The [anointed-algo](https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli) dotnet tool is the same catalog on a command line.
+
 ## API overview
 
-Namespace: `AnointedAutomation.Algorithms.QrCode`
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
 | `QrEncoder` | static class | `QrMatrix Encode(string text, QrErrorCorrectionLevel ecc = QrErrorCorrectionLevel.M)` encodes UTF-8 text into a QR symbol. |
 | `QrMatrix` | sealed class | The encoded symbol. `int Size` is the module count per side; `bool IsDark(int x, int y)` reads one module. |
 | `QrErrorCorrectionLevel` | enum | `L` (~7% recovery), `M` (~15%), `Q` (~25%), `H` (~30%). |
+| `CircularArithmetic` | static class | `long WrapAdd(long value, long step, long size)` and `long WrapDistance(long from, long to, long size)` do modular arithmetic on any circle. |
+| `AlgorithmCatalog` | static class | `All` lists every algorithm, `TryFind(name, out info)` finds one by its kebab-case name, and `Build(types)` reads a set of types. |
+| `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
 
 What `Encode` does for you:
 
