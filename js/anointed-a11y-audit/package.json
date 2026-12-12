@@ -1,0 +1,49 @@
+{
+  "name": "@anointedautomation/anointed-a11y-audit",
+  "version": "1.0.0",
+  "description": "WCAG 2.2 AA site audit for Node 20+, with no runtime dependencies: a shared rule and finding model, a rule registry and a dependency-free HTML parser that native rules read, plus axe-core JSON import, a CI gate and a plain-language report.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "bin": {
+    "anointed-a11y-audit": "./cli.js"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "cli.js",
+    "index.d.ts",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "anointed-automation",
+    "accessibility",
+    "a11y",
+    "wcag",
+    "audit",
+    "cli"
+  ],
+  "author": "Anointed Automation Corporation.",
+  "license": "MIT",
+  "homepage": "https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-a11y-audit#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnointedAutomation/AnointedAutomation.git",
+    "directory": "js/anointed-a11y-audit"
+  },
+  "bugs": {
+    "url": "https://github.com/AnointedAutomation/AnointedAutomation/issues"
+  }
+}

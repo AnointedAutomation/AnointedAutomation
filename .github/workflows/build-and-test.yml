@@ -139,6 +139,12 @@ jobs:
       - name: Run SEO.Cli Tests
         run: dotnet test AnointedAutomation.SEO.Cli.Tests/AnointedAutomation.SEO.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run A11yAudit Tests
+        run: dotnet test AnointedAutomation.A11yAudit.Tests/AnointedAutomation.A11yAudit.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run A11yAudit CLI Tests
+        run: dotnet test AnointedAutomation.A11yAudit.Cli.Tests/AnointedAutomation.A11yAudit.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run DonationReceipts Tests
         run: dotnet test AnointedAutomation.DonationReceipts.Tests/AnointedAutomation.DonationReceipts.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 

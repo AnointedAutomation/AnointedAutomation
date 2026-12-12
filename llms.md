@@ -194,6 +194,42 @@ dotnet tool install --global AnointedAutomation.SEO.Cli
 anointed-seo https://example.com --json --fail-under 80
 ```
 
+### AnointedAutomation.A11yAudit 1.0.0
+
+WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. Every rule reports through the same machine readable result type (`A11yFinding`), so the same DNS-free HTML parse gives the same report on every run.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.A11yAudit` (model, registry, engine), `AnointedAutomation.A11yAudit.Html` (parser and DOM)
+- Key types: `A11yRule`, `A11yFinding`, `A11yPageResult`, `A11ySiteResult`, `PageContext`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`, `IA11yRule`, `ISiteRule`, `RuleRegistry`, `A11yEngine`, `HtmlDocument`, `HtmlElement`
+- Key members: `A11yFinding.Snippet` (HTML-escaped and cut to 200 characters), `A11yFinding.Path` (tag names from `html` down with `#id` and 1-based `:nth-of-type(n)`), `HtmlDocument.AllElements` (document order), `RuleRegistry.Find` (throws `KeyNotFoundException` naming the id)
+- Notes: 1.0.0 ships the model, the registry, the engine and the parser; the rule issues (#852, #853) add entries to `RuleRegistry`, whose page and site lists are empty today. Findings are ordered by source line, then column, then rule id. Invalid arguments throw `ArgumentException` naming the argument; a failed audit is a typed result, never an exception of a failed rule.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit/README.md)
+
+```bash
+dotnet add package AnointedAutomation.A11yAudit
+```
+
+```csharp
+using AnointedAutomation.A11yAudit;
+
+PageContext page = new PageContext("https://example.com/", false);
+IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(html, page);
+```
+
+### AnointedAutomation.A11yAudit.Cli 1.0.0
+
+The `anointed-a11y-audit` dotnet tool for the accessibility audit. 1.0.0 is the stub #849 creates: any call prints `anointed-a11y-audit: not implemented yet (see #856)` on stderr and exits with code 2, so CI never reads a stub as a passing audit. #856 owns the argument parsing, the crawl and the report.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.A11yAudit
+- Namespaces: `AnointedAutomation.A11yAudit.Cli`
+- Key types: `anointed-a11y-audit`
+- Notes: exit code 2 for every call until #856.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.A11yAudit.Cli (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.A11yAudit.Cli/README.md)
+
+```bash
+dotnet tool install --global AnointedAutomation.A11yAudit.Cli
+```
+
 ### AnointedAutomation.Search 2.0.1
 
 Full-text search in-process, without Lucene.NET or Elasticsearch. In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
@@ -714,6 +750,17 @@ anointed_automation.sample_option = first;second
 ```
 
 ## JavaScript packages
+
+### @anointedautomation/anointed-a11y-audit 1.0.0
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit
+- Runtime: Node 20+. Zero dependencies.
+- Not on npm yet: clone the repository and import `src/index.js` from `js/anointed-a11y-audit`.
+
+WCAG 2.2 AA audit kit: the shared rule and finding model (`A11yRule`, `A11yFinding`), the rule registry and the
+dependency-free HTML parser (`parseHtml`). The numeric `A11yLevel`, `A11yImpact`, `A11yStatus` and `A11ySource` values
+equal the .NET enums. Key exports: `A11yRule`, `A11yFinding`, `A11yLevel`, `A11yImpact`, `A11yStatus`, `A11ySource`,
+`ruleRegistry`, `parseHtml`, `HtmlDocument`, `HtmlElement`. The `anointed-a11y-audit` command is a stub until #856.
 
 ### @anointedautomation/sso 0.2.7
 
