@@ -329,7 +329,25 @@ export class TenDlcPreflight {
  * @throws {TypeError} The registration is missing or not a CampaignRegistration.
  */
 export function checkTenDlc(registration) {
-  return TenDlcPreflight.loadDefault().check(registration);
+  return sharedPreflight().check(registration);
+}
+
+/** The preflight over the shipped table, built on first use and reused after that. */
+let defaultPreflight = null;
+
+/**
+ * Returns the preflight over the rules table the package ships, building it once. A caller that checks many drafts must
+ * not pay a file read, a JSON parse and a compile of every rule pattern on each call, so this is the one place the
+ * default is built.
+ *
+ * @returns {TenDlcPreflight} The shared preflight.
+ * @throws {Error} The shipped table is missing or invalid.
+ */
+function sharedPreflight() {
+  if (defaultPreflight === null) {
+    defaultPreflight = TenDlcPreflight.loadDefault();
+  }
+  return defaultPreflight;
 }
 
 /**

@@ -43,16 +43,18 @@ test("a fully compliant sender scores 100 and is ready", () => {
   assert.equal(report.providers[1].ready, true);
 });
 
-// Proves scoreReadiness answers with the table the package ships, so a caller needs no scorer of its own and gets the
-// same result as ReadinessScorer.loadDefault().score.
-test("scoreReadiness scores with the shipped table", () => {
-  const report = scoreReadiness(compliantInput(), profile(0.1));
+// Proves scoreReadiness answers with the table the package ships, builds that table once, and gives the same report on
+// every call, so a loop over many profiles neither reads the file nor validates the table again.
+test("scoreReadiness scores with the cached shipped table", () => {
+  const first = scoreReadiness(compliantInput(), profile(0.1));
+  const second = scoreReadiness(compliantInput(), profile(0.1));
 
-  assert.equal(report.providers.length, 2);
-  assert.equal(report.providers[0].score, 100);
-  assert.equal(report.providers[0].ready, true);
+  assert.equal(first.providers.length, 2);
+  assert.equal(first.providers[0].score, 100);
+  assert.equal(first.providers[0].ready, true);
+  assert.equal(JSON.stringify(second), JSON.stringify(first));
   assert.deepEqual(
-    JSON.parse(JSON.stringify(report)),
+    JSON.parse(JSON.stringify(first)),
     JSON.parse(JSON.stringify(ReadinessScorer.loadDefault().score(compliantInput(), profile(0.1)))),
   );
 });

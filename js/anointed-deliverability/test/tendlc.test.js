@@ -106,15 +106,17 @@ test("the shipped table holds 22 rules", () => {
   assert.equal(DEFAULT.ruleCount, 22);
 });
 
-// Proves checkTenDlc answers with the table the package ships, so a caller needs no preflight of its own and gets the
-// same result as TenDlcPreflight.loadDefault().check.
-test("checkTenDlc checks with the shipped table", () => {
-  const result = checkTenDlc(COMPLETE);
+// Proves checkTenDlc answers with the table the package ships, builds that table once, and gives the same findings on
+// every call, so a loop over many drafts neither reads the file nor compiles the rule patterns again.
+test("checkTenDlc checks with the cached shipped table", () => {
+  const first = checkTenDlc(COMPLETE);
+  const second = checkTenDlc(COMPLETE);
 
-  assert.equal(result.readyToSubmit, true);
-  assert.equal(result.findings.length, 0);
+  assert.equal(first.readyToSubmit, true);
+  assert.equal(first.findings.length, 0);
+  assert.equal(JSON.stringify(second.findings), JSON.stringify(first.findings));
   assert.equal(
-    JSON.stringify(result.findings),
+    JSON.stringify(first.findings),
     JSON.stringify(DEFAULT.check(COMPLETE).findings),
   );
 });

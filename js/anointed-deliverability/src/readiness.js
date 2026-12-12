@@ -420,7 +420,24 @@ export class ReadinessScorer {
  * @throws {TypeError} The input or the profile is missing or not the right shape.
  */
 export function scoreReadiness(input, profile) {
-  return ReadinessScorer.loadDefault().score(input, profile);
+  return sharedScorer().score(input, profile);
+}
+
+/** The scorer over the shipped table, built on first use and reused after that. */
+let defaultScorer = null;
+
+/**
+ * Returns the scorer over the table the package ships, building it once. A caller that scores in a loop must not pay a
+ * file read, a JSON parse and a table validation on every call, so this is the one place the default is built.
+ *
+ * @returns {ReadinessScorer} The shared scorer.
+ * @throws {Error} The shipped table is missing or invalid.
+ */
+function sharedScorer() {
+  if (defaultScorer === null) {
+    defaultScorer = ReadinessScorer.loadDefault();
+  }
+  return defaultScorer;
 }
 
 /**
