@@ -1,96 +1,17 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { htmlEncode } from "./html.js";
 import { usd } from "./money.js";
+import { TemplateSections } from "./template-sections.js";
+
+/** The sections both documents are built from. */
+const SECTIONS = new TemplateSections();
 
 /**
  * The HTML and plain text of a receipt and of a year-end statement. The templates decide wording and layout only; the
  * rules that decide what an acknowledgment must say live in the rule modules. The output is the same bytes the .NET
  * package writes for the shared fixtures, because it is built from strings and integer arithmetic only.
  */
-
-const HTML_ESCAPES = Object.freeze({
-  0x22: "&quot;",
-  0x26: "&amp;",
-  0x27: "&#39;",
-  0x3c: "&lt;",
-  0x3e: "&gt;",
-});
-
-/** The stylesheet both documents print. */
-const STYLE = [
-  "<style>",
-  "body { font-family: system-ui, sans-serif; line-height: 1.4; margin: 2rem; color: #111111; }",
-  "h1 { font-size: 1.4rem; margin: 0 0 1rem 0; }",
-  "table { border-collapse: collapse; }",
-  "th, td { text-align: left; padding: 0.25rem 1rem 0.25rem 0; vertical-align: top; }",
-  ".statement { margin: 1rem 0 0 0; }",
-  "@media print {",
-  "  body { margin: 0; }",
-  "}",
-  "</style>",
-];
-
-/**
- * Encodes text for HTML the way `System.Net.WebUtility.HtmlEncode` does: the five HTML-sensitive characters, and
- * every character from code point 160 to 255 as a numeric entity, so an accented name survives any encoding and a
- * character above that range stays as it is. This is the `htmlEncode` of the .NET template stack, and `escapeHtml` is
- * the name #924 already shipped for it.
- *
- * @param {string} text The text to encode.
- * @returns {string} The encoded text.
- */
-export function htmlEncode(text) {
-  let encoded = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const code = text.charCodeAt(i);
-    if (Object.hasOwn(HTML_ESCAPES, code)) {
-      encoded += HTML_ESCAPES[code];
-    } else if (code >= 0xa0 && code <= 0xff) {
-      encoded += `&#${code};`;
-    } else {
-      encoded += text[i];
-    }
-  }
-  return encoded;
-}
-
-/** The #924 name for {@link htmlEncode}, kept so an existing consumer does not change. */
-export const escapeHtml = htmlEncode;
-
-/**
- * Builds the head every document shares.
- *
- * @param {string} title The document title.
- * @returns {string[]} The head lines.
- */
-function head(title) {
-  return [
-    "<!DOCTYPE html>",
-    '<html lang="en">',
-    "<head>",
-    '<meta charset="utf-8">',
-    `<title>${escapeHtml(title)}</title>`,
-    ...STYLE,
-    "</head>",
-    "<body>",
-  ];
-}
-
-/**
- * Builds the organization header both documents print.
- *
- * @param {string} organizationName The legal name.
- * @param {string} organizationEin The employer identification number.
- * @returns {string[]} The header lines.
- */
-function organizationHeader(organizationName, organizationEin) {
-  return [
-    "<header>",
-    `<p class="organization">${escapeHtml(organizationName)}</p>`,
-    `<p class="ein">EIN ${escapeHtml(organizationEin)}</p>`,
-    "</header>",
-  ];
-}
 
 /**
  * Renders one receipt as the whole HTML document and as the plain text of the email body.
@@ -106,29 +27,27 @@ export class ReceiptTemplate {
     const title = `Donation receipt ${receipt.receiptNumber}`;
     const amountRow = receipt.nonCashDescription === null
       ? `<tr><th scope="row">Amount</th><td>${usd(receipt.amountMinor)}</td></tr>`
-      : `<tr><th scope="row">Non-cash gift</th><td>${escapeHtml(receipt.nonCashDescription)}</td></tr>`;
+      : `<tr><th scope="row">Non-cash gift</th><td>${htmlEncode(receipt.nonCashDescription)}</td></tr>`;
 
     const lines = [
-      ...head(title),
-      ...organizationHeader(receipt.organizationName, receipt.organizationEin),
+      ...SECTIONS.head(title),
+      ...SECTIONS.organizationHeader(receipt.organizationName, receipt.organizationEin),
       "<main>",
-      `<h1>${escapeHtml(title)}</h1>`,
+      `<h1>${htmlEncode(title)}</h1>`,
       "<table>",
       "<tbody>",
-      `<tr><th scope="row">Receipt number</th><td>${escapeHtml(receipt.receiptNumber)}</td></tr>`,
-      `<tr><th scope="row">Issued on</th><td>${escapeHtml(receipt.issuedOn)}</td></tr>`,
-      `<tr><th scope="row">Donor</th><td>${escapeHtml(receipt.donorName)}</td></tr>`,
-      `<tr><th scope="row">Gift</th><td>${escapeHtml(receipt.giftId)}</td></tr>`,
-      `<tr><th scope="row">Gift date</th><td>${escapeHtml(receipt.giftDate)}</td></tr>`,
+      `<tr><th scope="row">Receipt number</th><td>${htmlEncode(receipt.receiptNumber)}</td></tr>`,
+      `<tr><th scope="row">Issued on</th><td>${htmlEncode(receipt.issuedOn)}</td></tr>`,
+      `<tr><th scope="row">Donor</th><td>${htmlEncode(receipt.donorName)}</td></tr>`,
+      `<tr><th scope="row">Gift</th><td>${htmlEncode(receipt.giftId)}</td></tr>`,
+      `<tr><th scope="row">Gift date</th><td>${htmlEncode(receipt.giftDate)}</td></tr>`,
       amountRow,
-      `<tr><th scope="row">Acknowledgment</th><td>${escapeHtml(receipt.acknowledgment)}</td></tr>`,
+      `<tr><th scope="row">Acknowledgment</th><td>${htmlEncode(receipt.acknowledgment)}</td></tr>`,
       "</tbody>",
       "</table>",
-      `<p class="statement">${escapeHtml(receipt.statement)}</p>`,
+      `<p class="statement">${htmlEncode(receipt.statement)}</p>`,
       "</main>",
-      "<footer>",
-      `<p class="issued">Issued on ${escapeHtml(receipt.issuedOn)}</p>`,
-      "</footer>",
+      ...SECTIONS.footer(receipt.issuedOn),
       "</body>",
       "</html>",
     ];
@@ -182,19 +101,19 @@ export class StatementTemplate {
     const rows = statement.lines.map((line) => {
       const amount = line.nonCashDescription === null
         ? usd(line.amountMinor)
-        : `${escapeHtml(line.nonCashDescription)} (not valued)`;
-      return `<tr><td>${escapeHtml(line.giftDate)}</td><td>${escapeHtml(line.receiptNumber)}</td><td>${escapeHtml(line.giftId)}</td><td>${amount}</td><td>${escapeHtml(line.statement)}</td></tr>`;
+        : `${htmlEncode(line.nonCashDescription)} (not valued)`;
+      return `<tr><td>${htmlEncode(line.giftDate)}</td><td>${htmlEncode(line.receiptNumber)}</td><td>${htmlEncode(line.giftId)}</td><td>${amount}</td><td>${htmlEncode(line.statement)}</td></tr>`;
     });
 
     const lines = [
-      ...head(title),
-      ...organizationHeader(statement.organizationName, statement.organizationEin),
+      ...SECTIONS.head(title),
+      ...SECTIONS.organizationHeader(statement.organizationName, statement.organizationEin),
       "<main>",
-      `<h1>${escapeHtml(title)}</h1>`,
+      `<h1>${htmlEncode(title)}</h1>`,
       "<table>",
       "<tbody>",
-      `<tr><th scope="row">Household</th><td>${escapeHtml(statement.householdId)}</td></tr>`,
-      `<tr><th scope="row">Donors</th><td>${escapeHtml(statement.donorNames.join(", "))}</td></tr>`,
+      `<tr><th scope="row">Household</th><td>${htmlEncode(statement.householdId)}</td></tr>`,
+      `<tr><th scope="row">Donors</th><td>${htmlEncode(statement.donorNames.join(", "))}</td></tr>`,
       `<tr><th scope="row">Gifts</th><td>${statement.lines.length}</td></tr>`,
       `<tr><th scope="row">Cash total</th><td>${usd(statement.cashTotalMinor)}</td></tr>`,
       `<tr><th scope="row">Non-cash gifts</th><td>${statement.nonCashCount}</td></tr>`,
@@ -209,9 +128,7 @@ export class StatementTemplate {
       "</tbody>",
       "</table>",
       "</main>",
-      "<footer>",
-      `<p class="issued">Issued on ${escapeHtml(statement.issuedOn)}</p>`,
-      "</footer>",
+      ...SECTIONS.footer(statement.issuedOn),
       "</body>",
       "</html>",
     ];

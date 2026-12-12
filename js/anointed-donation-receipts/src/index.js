@@ -8,6 +8,7 @@
  */
 export * from "./dates.js";
 export * from "./households.js";
+export * from "./html.js";
 export * from "./json.js";
 export * from "./models.js";
 export * from "./money.js";
@@ -15,4 +16,6 @@ export * from "./receipts.js";
 export * from "./rendering.js";
 export * from "./rules.js";
 export * from "./statements.js";
+export * from "./template-sections.js";
 export * from "./templates.js";
+export * from "./token-replacer.js";

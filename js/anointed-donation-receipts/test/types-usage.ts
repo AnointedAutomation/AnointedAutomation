@@ -32,6 +32,8 @@ import {
   StatementOptions,
   StatementTemplate,
   StatementTexts,
+  TemplateSections,
+  TokenReplacer,
   YearEndStatement,
   escapeHtml,
   htmlEncode,
@@ -132,6 +134,10 @@ const households = HouseholdResolver.resolve([donor], statementOptions.household
 const finding = new ReceiptFinding({ code: "receipt.timing", severity: ReceiptSeverity.Warning, message: "Late.", subjectId: gift.id });
 const money: string = usd(10000) + MoneyFormat.usd(10000) + escapeHtml("a & b") + htmlEncode("a & b");
 const htmlBytes: Uint8Array = new PassThroughHtmlRenderer().render(html);
+const sections = new TemplateSections();
+const head: string[] = sections.head("Donation receipt R-000001");
+const footer: string[] = sections.footer("2027-01-15");
+const replaced: string = new TokenReplacer({ value: "$40.00" }).replace("{value}");
 const jsonText: string = toJsonText({ findings: [finding] });
 const threshold: number = IrsRules.acknowledgmentThresholdMinor;
 
@@ -151,6 +157,9 @@ export const sample = {
   households,
   money,
   htmlBytes,
+  head,
+  footer,
+  replaced,
   jsonText,
   threshold,
 };

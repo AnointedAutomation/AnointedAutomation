@@ -492,6 +492,20 @@ export class PassThroughHtmlRenderer {
   render(html: string): Uint8Array;
 }
 
+/** The head, organization header and footer every HTML document is built from. */
+export class TemplateSections {
+  head(title: string): string[];
+  organizationHeader(organizationName: string, organizationEin: string): string[];
+  footer(issuedOn: string): string[];
+}
+
+/** Replaces {name} tokens in a statement text with the values the caller supplies. */
+export class TokenReplacer {
+  constructor(tokens: Record<string, string>);
+  readonly tokens: Readonly<Record<string, string>>;
+  replace(text: string): string;
+}
+
 /** Renders one receipt as HTML and plain text. */
 export class ReceiptTemplate {
   renderHtml(receipt: Receipt): string;

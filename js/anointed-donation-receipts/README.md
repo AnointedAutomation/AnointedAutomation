@@ -36,7 +36,7 @@ byte for byte.
 | Insubstantial test | `InsubstantialPolicy` | `InsubstantialPolicy` | The same integer test, with the caller's yearly limits |
 | Households | `HouseholdResolver.Resolve` | `HouseholdResolver.resolve` | The same households, members, reasons and findings |
 | Statements | `StatementBuilder.Build`, `YearEndStatement` | `StatementBuilder.build`, `YearEndStatement` | The same lines, order, totals and findings |
-| Templates | `HtmlReceiptTemplate`, `TemplateSections`, `TokenReplacer` (#830) | `ReceiptTemplate`, `StatementTemplate`, the section helpers and `htmlEncode` | The HTML and text stored in the shared fixtures, byte for byte |
+| Templates | `IReceiptTemplate` only; #830 adds the template and section classes | `ReceiptTemplate`, `StatementTemplate`, `TemplateSections`, `TokenReplacer`, `htmlEncode` | The HTML and text stored in the shared fixtures, byte for byte |
 | HTML pass-through | `PassThroughHtmlRenderer` | `PassThroughHtmlRenderer.render` | The rendered document as the same UTF-8 bytes in a `Uint8Array`, unchanged |
 | JSON | `ToJson()`, two spaces, enums as camelCase strings | `toJson()`, the same writer | The same bytes, including `\uXXXX` escaping |
 
