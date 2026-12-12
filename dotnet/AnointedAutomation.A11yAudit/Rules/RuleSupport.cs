@@ -194,39 +194,160 @@ namespace AnointedAutomation.A11yAudit.Rules
             return level >= '1' && level <= '6' ? level - '0' : 0;
         }
 
-        /// <summary>Tells whether the page has a skip link: an in-page link to an id that exists.</summary>
-        /// <param name="document">The page to read.</param>
-        /// <returns>True when a link to a real in-page target comes before any other link.</returns>
-        internal static bool HasSkipLink(HtmlDocument document)
+        /// <summary>The landmark a role names, for the elements HTML gives a landmark role.</summary>
+        private static readonly Dictionary<string, string> RoleLandmarks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
+            { "banner", "banner" },
+            { "complementary", "complementary" },
+            { "contentinfo", "contentinfo" },
+            { "form", "form" },
+            { "main", "main" },
+            { "navigation", "navigation" },
+            { "region", "region" },
+            { "search", "search" }
+        };
+
+        /// <summary>
+        /// The landmark role of an element: an explicit ARIA landmark role, or the one its tag carries. A <c>form</c>
+        /// and a <c>section</c> are landmarks only when a name makes them one, as the ARIA mapping says.
+        /// </summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>The role name, or an empty string when the element is not a landmark.</returns>
+        internal static string LandmarkRole(HtmlElement element)
+        {
+            string? role = element.GetAttribute("role");
+            if (role != null)
+            {
+                string trimmed = role.Trim();
+                string? mapped;
+                if (RoleLandmarks.TryGetValue(trimmed, out mapped))
+                {
+                    return mapped;
+                }
+
+                if (trimmed.Length > 0)
+                {
+                    return string.Empty;
+                }
+            }
+
+            string tag = element.TagName;
+            if (string.Equals(tag, "main", StringComparison.Ordinal))
+            {
+                return "main";
+            }
+            if (string.Equals(tag, "nav", StringComparison.Ordinal))
+            {
+                return "navigation";
+            }
+            if (string.Equals(tag, "header", StringComparison.Ordinal))
+            {
+                return "banner";
+            }
+            if (string.Equals(tag, "footer", StringComparison.Ordinal))
+            {
+                return "contentinfo";
+            }
+            if (string.Equals(tag, "aside", StringComparison.Ordinal))
+            {
+                return "complementary";
+            }
+            if (string.Equals(tag, "form", StringComparison.Ordinal) || string.Equals(tag, "section", StringComparison.Ordinal))
+            {
+                return HasName(element) ? (string.Equals(tag, "form", StringComparison.Ordinal) ? "form" : "region") : string.Empty;
+            }
+
+            return string.Empty;
+        }
+
+        /// <summary>Tells whether an element carries a name a screen reader announces, from a label or a title.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True when an aria-label, an aria-labelledby or a title is present and not blank.</returns>
+        internal static bool HasName(HtmlElement element)
+        {
+            string? labelledBy = element.GetAttribute("aria-labelledby");
+            if (labelledBy != null && labelledBy.Trim().Length > 0)
+            {
+                return true;
+            }
+
+            string? ariaLabel = element.GetAttribute("aria-label");
+            if (ariaLabel != null && ariaLabel.Trim().Length > 0)
+            {
+                return true;
+            }
+
+            string? title = element.GetAttribute("title");
+            return title != null && title.Trim().Length > 0;
+        }
+
+        /// <summary>Tells whether an element can take the keyboard focus.</summary>
+        /// <param name="element">The element to read.</param>
+        /// <returns>True for a link, a button, a form control and an element with a tabindex.</returns>
+        internal static bool IsFocusable(HtmlElement element)
+        {
+            if (element.HasAttribute("tabindex"))
+            {
+                return true;
+            }
+
+            string tag = element.TagName;
+            if (string.Equals(tag, "a", StringComparison.Ordinal) || string.Equals(tag, "area", StringComparison.Ordinal))
+            {
+                return element.HasAttribute("href");
+            }
+
+            return string.Equals(tag, "button", StringComparison.Ordinal)
+                || string.Equals(tag, "input", StringComparison.Ordinal)
+                || string.Equals(tag, "select", StringComparison.Ordinal)
+                || string.Equals(tag, "textarea", StringComparison.Ordinal)
+                || string.Equals(tag, "summary", StringComparison.Ordinal);
+        }
+
+        /// <summary>Tells whether an element carries an id or a name with the given value.</summary>
+        /// <param name="document">The page to read.</param>
+        /// <param name="value">The id or name to look for, compared ordinal.</param>
+        /// <returns>True when an element has that id or that name.</returns>
+        internal static bool HasIdOrName(HtmlDocument document, string value)
+        {
+            if (value.Length == 0)
+            {
+                return false;
+            }
+
             for (int i = 0; i < document.AllElements.Count; i++)
             {
                 HtmlElement element = document.AllElements[i];
-                if (!string.Equals(element.TagName, "a", StringComparison.Ordinal))
+                string? id = element.GetAttribute("id");
+                if (id != null && string.Equals(id, value, StringComparison.Ordinal))
                 {
-                    continue;
+                    return true;
                 }
 
-                string? href = element.GetAttribute("href");
-                if (href == null)
-                {
-                    continue;
-                }
-
-                string target = href.Trim();
-                if (target.Length < 2 || target[0] != '#')
-                {
-                    // The first link is a real destination, so the page offers no way past the blocks before it.
-                    return false;
-                }
-
-                if (document.GetElementById(target.Substring(1)) != null)
+                string? name = element.GetAttribute("name");
+                if (name != null && string.Equals(name, value, StringComparison.Ordinal))
                 {
                     return true;
                 }
             }
 
             return false;
+        }
+
+        /// <summary>The element a page-level finding reports: the body, or the root of a page without one.</summary>
+        /// <param name="document">The page to read.</param>
+        /// <returns>The body element when the page has one.</returns>
+        internal static HtmlElement BodyOrRoot(HtmlDocument document)
+        {
+            for (int i = 0; i < document.AllElements.Count; i++)
+            {
+                if (string.Equals(document.AllElements[i].TagName, "body", StringComparison.Ordinal))
+                {
+                    return document.AllElements[i];
+                }
+            }
+
+            return document.Root;
         }
 
         /// <summary>Builds a failed finding on one element.</summary>

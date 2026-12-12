@@ -174,13 +174,13 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Single(Findings(findings, "empty-heading"));
         }
 
-        /// <summary>Proves a page with no main landmark fails landmark-main.</summary>
+        /// <summary>Proves a page with no main landmark fails landmark-one-main.</summary>
         [Fact]
         public void PageWithoutMainLandmark_Fails()
         {
             IReadOnlyList<A11yFinding> findings = Evaluate(Page("<div>content</div>"));
 
-            Assert.Single(Findings(findings, "landmark-main"));
+            Assert.Single(Findings(findings, "landmark-one-main"));
         }
 
         /// <summary>Proves one id used twice fails duplicate-id on both elements, because a label reaches only one.</summary>
@@ -193,50 +193,53 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal(2, Findings(findings, "duplicate-id").Count);
         }
 
-        /// <summary>Proves a header cell with no scope fails table-header-scope.</summary>
+        /// <summary>Proves a scope attribute on a data cell fails scope-attr-valid, because HTML allows it on a header only.</summary>
         [Fact]
-        public void TableHeaderWithoutScope_Fails()
+        public void ScopeOnADataCell_Fails()
         {
-            IReadOnlyList<A11yFinding> findings = Evaluate(Page("<main><table><tr><th>Year</th></tr><tr><td>2026</td></tr></table></main>"));
+            IReadOnlyList<A11yFinding> findings = Evaluate(
+                Page("<main><table><tr><th scope=\"col\">Year</th></tr><tr><td scope=\"col\">2026</td></tr></table></main>"));
 
-            Assert.Single(Findings(findings, "table-header-scope"));
+            Assert.Single(Findings(findings, "scope-attr-valid"));
         }
 
-        /// <summary>Proves a page with a menu and no skip link fails bypass-blocks.</summary>
+        /// <summary>Proves a page with no main landmark and no skip link fails bypass.</summary>
         [Fact]
         public void PageWithMenuAndNoSkipLink_Fails()
         {
-            IReadOnlyList<A11yFinding> findings = Evaluate(Page("<nav><a href=\"/about\">About</a></nav><main>x</main>"));
+            IReadOnlyList<A11yFinding> findings = Evaluate(Page("<nav><a href=\"/about\">About</a></nav><div>x</div>"));
 
-            Assert.Single(Findings(findings, "bypass-blocks"));
+            Assert.Single(Findings(findings, "bypass"));
         }
 
-        /// <summary>Proves a skip link that points at a real id passes bypass-blocks.</summary>
+        /// <summary>Proves a skip link that points at a real id passes bypass.</summary>
         [Fact]
         public void SkipLinkToRealId_Passes()
         {
             IReadOnlyList<A11yFinding> findings = Evaluate(
-                Page("<a href=\"#main\">Skip to content</a><nav><a href=\"/about\">About</a></nav><main id=\"main\">x</main>"));
+                Page("<a href=\"#main\">Skip to content</a><nav><a href=\"/about\">About</a></nav><div id=\"main\">x</div>"));
 
-            Assert.Empty(Findings(findings, "bypass-blocks"));
+            Assert.Empty(Findings(findings, "bypass"));
         }
 
-        /// <summary>Proves target-size asks a person to look instead of failing, because HTML cannot measure a size.</summary>
+        /// <summary>Proves target-size asks a person to look at a target sized in a unit HTML cannot measure.</summary>
         [Fact]
-        public void TargetSize_NeedsReview()
+        public void TargetSizeInAnotherUnit_NeedsReview()
         {
-            IReadOnlyList<A11yFinding> findings = Evaluate(Page("<main><a href=\"/a\">A</a></main>"));
+            IReadOnlyList<A11yFinding> findings = Evaluate(
+                Page("<main><p><a href=\"/a\" style=\"width:2em\">A</a></p></main>"));
 
             A11yFinding finding = Assert.Single(Findings(findings, "target-size"));
             Assert.Equal(A11yStatus.NeedsReview, finding.status);
         }
 
-        /// <summary>Proves a personal-detail field with no autocomplete token needs a person to look (WCAG 3.3.7).</summary>
+        /// <summary>Proves a form that asks for the same detail twice needs a person to look (WCAG 3.3.7).</summary>
         [Fact]
-        public void PersonalFieldWithoutAutocomplete_NeedsReview()
+        public void RepeatedDetail_NeedsReview()
         {
             IReadOnlyList<A11yFinding> findings = Evaluate(
-                Page("<main><form><label for=\"n\">Your name</label><input id=\"n\" name=\"guestName\"></form></main>"));
+                Page("<main><form><label for=\"a\">Email</label><input id=\"a\" type=\"email\" autocomplete=\"email\">"
+                    + "<label for=\"b\">Email again</label><input id=\"b\" type=\"email\" autocomplete=\"email\"></form></main>"));
 
             A11yFinding finding = Assert.Single(Findings(findings, "redundant-entry"));
             Assert.Equal(A11yStatus.NeedsReview, finding.status);

@@ -41,9 +41,9 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Equal("https://example.com/about", finding.PageUrl);
         }
 
-        /// <summary>Proves the site rule stays quiet when every page has the help link in the same place.</summary>
+        /// <summary>Proves a site with no help link on any page asks a person to look, because WCAG 3.2.6 then may not apply.</summary>
         [Fact]
-        public void EvaluateSite_NoHelpOnAnyPage_Passes()
+        public void EvaluateSite_NoHelpOnAnyPage_NeedsReview()
         {
             List<(PageContext Context, string Html)> pages = new List<(PageContext, string)>
             {
@@ -51,7 +51,11 @@ namespace AnointedAutomation.A11yAudit.Tests
                 (new PageContext("https://example.com/about", false), "<html lang=\"en\"><head><title>b</title></head><body><main><a href=\"/\">Home</a></main></body></html>")
             };
 
-            Assert.Empty(A11yEngine.EvaluateSite(pages));
+            IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluateSite(pages);
+
+            A11yFinding finding = Assert.Single(findings);
+            Assert.Equal("consistent-help", finding.RuleId);
+            Assert.Equal(A11yStatus.NeedsReview, finding.status);
         }
 
         /// <summary>Proves a null page entry is refused instead of read, so a caller error is not hidden.</summary>

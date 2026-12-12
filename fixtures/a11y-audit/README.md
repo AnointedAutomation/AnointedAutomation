@@ -57,12 +57,14 @@ one stack accepts and the other rejects shows a parity bug.
 
 ## Coverage
 
-`coverage.json` is an array, sorted by criterion: `{"criterion": "1.1.1", "level": "A", "status": "checked",
-"rules": ["img-alt", "input-image-alt", "svg-name"]}`. `status` is `checked` when a native rule decides the criterion
-from the HTML, `partly` when a rule tests part of it or asks a person to confirm, and `manual` when no static check can
-decide it. A `checked` or `partly` row names at least one rule id; a `manual` row names none. Every named rule id must
-exist in the registry, and every criterion of a registered rule must appear in the table;
-`Coverage_RegistryAndTableAgree` enforces both.
+`coverage.json` is an array of the 55 WCAG 2.2 A and AA criteria, sorted by criterion:
+`{"criterion": "1.1.1", "title": "Non-text Content", "level": "A", "status": "checked", "rules": ["img-alt",
+"input-image-alt", "svg-name"], "reason": "A native rule decides the whole criterion from the HTML."}`. `status` is
+`checked` when a native rule decides the criterion from the HTML, `partly` when a rule tests part of it or asks a person
+to confirm, and `manual` when no static check can decide it; `reason` says which. A `checked` or `partly` row names at
+least one rule id; a `manual` row names none. Every named rule id must exist in the registry, and every criterion of a
+registered rule must appear in the table; `Coverage_RegistryAndTableAgree` enforces both, and
+`WcagCoverageTests.CoverageFile_EqualsRows` keeps this file equal to `WcagCoverage.Rows`.
 
 Both package READMEs carry the same table between `<!-- coverage:start -->` and `<!-- coverage:end -->`. The table is
 the rendering of `coverage.json`, and `Coverage_ReadmeTableMatchesJson` fails when the two differ. Change

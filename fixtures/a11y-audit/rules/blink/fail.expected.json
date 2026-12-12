@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/blink/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 218,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "blink",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/blink/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1) > blink:nth-of-type(1)",
+      "snippet": "&lt;blink&gt;",
+      "message": "This blink element flashes text, and a person cannot pause it. Remove the element.",
+      "line": 10,
+      "column": 39,
+      "source": "native"
+    }
+  ]
+}

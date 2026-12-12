@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/skip-link-target/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 254,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "skip-link-target",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/skip-link-target/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;#content&quot;&gt;",
+      "message": "This link points at \"#content\", but no element on the page has that id, so the link does nothing.",
+      "line": 8,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

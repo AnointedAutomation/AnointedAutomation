@@ -1,0 +1,10 @@
+{
+  "url": "https://example.org/rules/landmark-unique/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 282,
+  "truncated": false,
+  "failure": null,
+  "findings": []
+}

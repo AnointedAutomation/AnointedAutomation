@@ -47,7 +47,7 @@ Your site has 4 problems that make it hard for some visitors to use; 2 are urgen
   Where: Give
   Who it affects: A person with low vision may not see that it is a link.
   How to fix: In your page editor, underline the link or put it on its own line.
-  For your developer: link-in-text-block, html \> body \> main \> p:nth-of-type(2) \> a:nth-of-type(1)
+  For your developer: link-in-text-block, WCAG 1.4.1 (A), html \> body \> main \> p:nth-of-type(2) \> a:nth-of-type(1)
 
 ## Pages with no problems
 

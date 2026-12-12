@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/link-in-text-block/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 252,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "link-in-text-block",
+      "status": "needsReview",
+      "impact": "minor",
+      "pageUrl": "https://example.org/rules/link-in-text-block/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > p:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a href=&quot;/about&quot;&gt;",
+      "message": "This link sits in a block of text without an underline, so the only cue may be color. Check that the link is easy to tell apart.",
+      "line": 10,
+      "column": 37,
+      "source": "native"
+    }
+  ]
+}

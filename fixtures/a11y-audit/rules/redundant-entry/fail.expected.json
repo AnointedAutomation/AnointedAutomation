@@ -3,19 +3,19 @@
   "finalUrl": null,
   "statusCode": null,
   "contentType": null,
-  "bytesRead": 243,
+  "bytesRead": 389,
   "truncated": false,
   "failure": null,
   "findings": [
     {
       "ruleId": "redundant-entry",
       "status": "needsReview",
-      "impact": "moderate",
+      "impact": "minor",
       "pageUrl": "https://example.org/rules/redundant-entry/fail",
-      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > input#email:nth-of-type(1)",
-      "snippet": "&lt;input id=&quot;email&quot; type=&quot;email&quot; name=&quot;email&quot;&gt;",
-      "message": "This field asks for a personal detail and has no autocomplete token. Check whether a person must type it again, and add autocomplete such as \"name\" or \"email\".",
-      "line": 11,
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > input#again:nth-of-type(2)",
+      "snippet": "&lt;input id=&quot;again&quot; type=&quot;email&quot; name=&quot;emailAgain&quot; autocomplete=&quot;email&quot;&gt;",
+      "message": "This form asks for \"email\" a second time. Check that a person does not have to type it again, or fill it in for them.",
+      "line": 14,
       "column": 1,
       "source": "native"
     }
