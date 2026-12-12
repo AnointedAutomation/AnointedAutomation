@@ -38,6 +38,34 @@ namespace AnointedAutomation.AiUseGuard.Tests.Guarding
             }
         }
 
+        /// <summary>
+        /// Proves a keyed model registered after the plain one is left alone: the plain model is guarded and the keyed
+        /// model still resolves under its key.
+        /// </summary>
+        [Fact]
+        public void AddAiUseGuard_KeyedModelRegisteredAfterPlain_GuardsPlainModelAndKeepsKeyedModel()
+        {
+            ServiceCollection services = new ServiceCollection();
+            services.AddTransient<ILanguageModel>(provider => new RecordingLanguageModel("plain-model"));
+            services.AddKeyedTransient<ILanguageModel>(
+                "secondary",
+                (provider, key) => new RecordingLanguageModel("keyed-model"));
+
+            services.AddAiUseGuard(provider => Options());
+
+            Assert.Equal(2, services.Count);
+            using (ServiceProvider provider = services.BuildServiceProvider())
+            {
+                ILanguageModel plain = provider.GetRequiredService<ILanguageModel>();
+                ILanguageModel keyed = provider.GetRequiredKeyedService<ILanguageModel>("secondary");
+
+                Assert.IsType<RedactingLanguageModel>(plain);
+                Assert.Equal("plain-model+aiuseguard", plain.Name);
+                Assert.IsType<RecordingLanguageModel>(keyed);
+                Assert.Equal("keyed-model", keyed.Name);
+            }
+        }
+
         /// <summary>Proves the helper refuses a container that has no language model to wrap.</summary>
         [Fact]
         public void AddAiUseGuard_NoModelRegistered_ThrowsInvalidOperation()

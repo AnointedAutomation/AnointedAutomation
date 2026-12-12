@@ -13,7 +13,10 @@ namespace AnointedAutomation.AiUseGuard.Guarding
     /// </summary>
     public static class AiUseGuardServiceCollectionExtensions
     {
-        /// <summary>Decorates the last registered <see cref="ILanguageModel"/> with the guard.</summary>
+        /// <summary>
+        /// Decorates the last registered <see cref="ILanguageModel"/> with the guard. Keyed registrations are left
+        /// alone: they are not the plain port, and wrapping one would lose its key.
+        /// </summary>
         /// <param name="services">The container. Not null.</param>
         /// <param name="optionsFactory">
         /// Builds the decorator options from the container, once per resolution. Not null.
@@ -40,7 +43,7 @@ namespace AnointedAutomation.AiUseGuard.Guarding
             for (int i = services.Count - 1; i >= 0; i--)
             {
                 ServiceDescriptor candidate = services[i];
-                if (candidate.ServiceType == typeof(ILanguageModel))
+                if (candidate.ServiceType == typeof(ILanguageModel) && !candidate.IsKeyedService)
                 {
                     last = candidate;
                     break;
