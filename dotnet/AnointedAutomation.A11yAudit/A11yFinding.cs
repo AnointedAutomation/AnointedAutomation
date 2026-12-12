@@ -7,8 +7,8 @@ namespace AnointedAutomation.A11yAudit
 {
     /// <summary>
     /// One accessibility result on one page: which rule failed or needs review, how much it matters, the element it
-    /// concerns, an escaped HTML snippet of that element and the plain-language message. A finding is a typed result,
-    /// never an exception: a failed audit is a finding, not a throw.
+    /// concerns, an escaped HTML snippet of that element, the visible words near it and the plain-language message. A
+    /// finding is a typed result, never an exception: a failed audit is a finding, not a throw.
     /// </summary>
     public sealed class A11yFinding
     {
@@ -31,6 +31,14 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="line">The 1-based source line of the element's start tag. At least 1.</param>
         /// <param name="column">The 1-based source column of the element's start tag. At least 1.</param>
         /// <param name="source">Where the finding came from. <see cref="A11ySource.None"/> is rejected.</param>
+        /// <param name="elementText">
+        /// The element's own visible text, from <c>TextContent()</c>. Blank or null when the element has no text, for
+        /// example an image.
+        /// </param>
+        /// <param name="headingText">
+        /// The text of the nearest heading before the element, so a report can say where a wordless element sits. Blank or
+        /// null when the page has no such heading.
+        /// </param>
         /// <exception cref="ArgumentException">
         /// A string is null or blank, the status, impact or source is None, or the line or column is below 1.
         /// </exception>
@@ -44,7 +52,9 @@ namespace AnointedAutomation.A11yAudit
             string message,
             int line,
             int column,
-            A11ySource source)
+            A11ySource source,
+            string? elementText = null,
+            string? headingText = null)
         {
             if (string.IsNullOrWhiteSpace(ruleId))
             {
@@ -103,6 +113,8 @@ namespace AnointedAutomation.A11yAudit
             this.line = line;
             this.column = column;
             this.source = source;
+            ElementText = string.IsNullOrWhiteSpace(elementText) ? null : elementText;
+            HeadingText = string.IsNullOrWhiteSpace(headingText) ? null : headingText;
         }
 
         /// <summary>Stable kebab-case rule id, for example <c>img-alt</c>.</summary>
@@ -134,6 +146,12 @@ namespace AnointedAutomation.A11yAudit
 
         /// <summary>Where the finding came from.</summary>
         public A11ySource source { get; }
+
+        /// <summary>The element's own visible text, or null when it has none. The report reads it first for its place.</summary>
+        public string? ElementText { get; }
+
+        /// <summary>The text of the nearest heading before the element, or null when there is none.</summary>
+        public string? HeadingText { get; }
 
         /// <summary>Renders the finding as <c>[impact] ruleId: message (path)</c>.</summary>
         /// <returns>The readable line.</returns>

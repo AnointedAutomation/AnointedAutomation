@@ -38,10 +38,10 @@ namespace AnointedAutomation.A11yAudit.Tests
             {
                 Page("https://example.com/", new A11yFinding[]
                 {
-                    Finding("img-alt", A11yImpact.Critical, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12),
-                    Finding("form-label", A11yImpact.Serious, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20),
-                    Finding("heading-order", A11yImpact.Moderate, "html > body > main > h4:nth-of-type(1)", "<h4>Directions</h4>", "Do not skip a heading level.", 30),
-                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(2) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 40)
+                    Finding("img-alt", A11yImpact.Critical, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, null, "Our team"),
+                    Finding("form-label", A11yImpact.Serious, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20, null, "Sign up"),
+                    Finding("heading-order", A11yImpact.Moderate, "html > body > main > h4:nth-of-type(1)", "<h4>Directions</h4>", "Do not skip a heading level.", 30, "Directions", null),
+                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(2) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 40, "Give", null)
                 }),
                 Page("https://example.com/about", new A11yFinding[0])
             });
@@ -85,7 +85,25 @@ namespace AnointedAutomation.A11yAudit.Tests
             {
                 Page("https://example.com/", new A11yFinding[]
                 {
-                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8)
+                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, "Give", null)
+                })
+            });
+        }
+
+        /// <summary>
+        /// Builds a site with one finding whose place comes from the element text, one from the heading above it and one
+        /// from the snippet alone, so the place test covers all three branches.
+        /// </summary>
+        /// <returns>The site result.</returns>
+        internal static A11ySiteResult WhereOrder()
+        {
+            return Site(new A11yPageResult[]
+            {
+                Page("https://example.com/", new A11yFinding[]
+                {
+                    Finding("link-in-text-block", A11yImpact.Minor, "html > body > main > p:nth-of-type(1) > a:nth-of-type(1)", "<a href=\"/give\">Give</a>", "Make the link stand out from the text.", 8, "Give", "Ways to give"),
+                    Finding("img-alt", A11yImpact.Critical, "html > body > main > img:nth-of-type(1)", "<img src=\"team.jpg\">", "Give the image a short alt text.", 12, null, "Our team"),
+                    Finding("form-label", A11yImpact.Serious, "html > body > main > form:nth-of-type(1) > input:nth-of-type(1)", "<input type=\"email\" name=\"email\">", "Give the form field a label.", 20)
                 })
             });
         }
@@ -127,6 +145,8 @@ namespace AnointedAutomation.A11yAudit.Tests
         /// <param name="snippet">The element snippet, not escaped yet.</param>
         /// <param name="message">The rule message.</param>
         /// <param name="line">The 1-based source line.</param>
+        /// <param name="elementText">The element's own visible text, or null when it has none.</param>
+        /// <param name="headingText">The text of the nearest heading before the element, or null when there is none.</param>
         /// <returns>The finding.</returns>
         private static A11yFinding Finding(
             string ruleId,
@@ -134,9 +154,11 @@ namespace AnointedAutomation.A11yAudit.Tests
             string path,
             string snippet,
             string message,
-            int line)
+            int line,
+            string? elementText = null,
+            string? headingText = null)
         {
-            return new A11yFinding(ruleId, A11yStatus.Failed, impact, SiteUrl, path, snippet, message, line, 1, A11ySource.Native);
+            return new A11yFinding(ruleId, A11yStatus.Failed, impact, SiteUrl, path, snippet, message, line, 1, A11ySource.Native, elementText, headingText);
         }
 
         /// <summary>Builds one needs-review finding.</summary>

@@ -16,7 +16,7 @@ import and the command line follow in #850 to #858.
 | Type | What it holds |
 |---|---|
 | `A11yRule` | A stable kebab-case id (`img-alt`), the WCAG 2.2 success criteria it tests (`1.1.1`), the level (A or AA), the impact (critical, serious, moderate, minor), plain-language help and the W3C Understanding page |
-| `A11yFinding` | The rule id, status (failed or needs review), impact, page URL, selector path, escaped HTML snippet of at most 200 characters, message, source line and column, and source (native, axe or both) |
+| `A11yFinding` | The rule id, status (failed or needs review), impact, page URL, selector path, escaped HTML snippet of at most 200 characters, message, source line and column, source (native, axe or both), and the element's own visible text and the text of the heading above it, which give the report its plain-language place |
 | `A11yPageResult` | The page URL, final URL, status, content type, bytes read, truncation flag, failure reason and findings |
 | `A11ySiteResult` | The site URL, page results, audited, capped, robots-skipped and failed counts, failures per impact, needs-review count and site findings |
 | `PageContext` | The absolute page URL and whether the body was truncated at the byte cap |
@@ -48,7 +48,7 @@ The report has these sections, in this order:
 | Verdict | One paragraph: how many problems make the site hard to use, how many are urgent, and how many items need a person |
 | How much it matters | The failed count of each impact, in plain words: Urgent, Important, Should fix and Nice to fix |
 | Fix these first | Up to five fixes, ranked by impact weight times the number of places, divided by how hard the fix is |
-| Page by page | Per page: what is wrong, where it is, who it affects, the fix in a CMS, then the rule id, the WCAG criterion and the selector for a developer |
+| Page by page | Per page: what is wrong, where it is (the element's own text, else the heading above it, else its HTML), who it affects, the fix in a CMS, then the rule id, the WCAG criterion and the selector for a developer |
 | Pages with no problems | One line with the URLs of the pages that had no finding |
 | What this tool cannot check | The needs-review items grouped by rule, the pages the crawl could not read or cut short, and the criteria that need a person or a browser |
 

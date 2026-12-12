@@ -38,6 +38,9 @@ namespace AnointedAutomation.A11yAudit
         /// <summary>The prefix of the one line that lists the pages with no findings.</summary>
         internal const string CleanPagesPrefix = "No problems found on: ";
 
+        /// <summary>The label before the place of a finding.</summary>
+        internal const string WhereLabel = "Where: ";
+
         /// <summary>Builds the report for one site.</summary>
         /// <param name="site">The audited site. Not null.</param>
         /// <param name="generatedOn">The date the report says it was checked on. The caller supplies it, so a test is deterministic.</param>
@@ -226,7 +229,7 @@ namespace AnointedAutomation.A11yAudit
             return sections;
         }
 
-        /// <summary>Dialogs one failed finding as the words a content owner reads, then the developer line.</summary>
+        /// <summary>Turns one failed finding into the words a content owner reads, then the developer line.</summary>
         /// <param name="finding">The failed finding.</param>
         /// <returns>The report item.</returns>
         private static A11yReport.ReportItem ReportItem(A11yFinding finding)
@@ -234,10 +237,31 @@ namespace AnointedAutomation.A11yAudit
             RulePlainText.PlainText text = RulePlainText.Get(finding.RuleId, finding.Message);
             return new A11yReport.ReportItem(
                 text.WhatIsWrong,
-                "Find this on the page: " + Condense(WebUtility.HtmlDecode(finding.Snippet)),
+                Where(finding),
                 text.WhyItMatters,
                 text.HowToFix,
                 DeveloperLine(finding));
+        }
+
+        /// <summary>
+        /// Writes the place of a finding the way a content owner finds it: the element's own words first, then the words of
+        /// the heading above it, and only the element's HTML when the page gives no words.
+        /// </summary>
+        /// <param name="finding">The failed finding.</param>
+        /// <returns>The place, with its label.</returns>
+        private static string Where(A11yFinding finding)
+        {
+            if (!string.IsNullOrWhiteSpace(finding.ElementText))
+            {
+                return WhereLabel + Condense(finding.ElementText);
+            }
+
+            if (!string.IsNullOrWhiteSpace(finding.HeadingText))
+            {
+                return WhereLabel + Condense(finding.HeadingText);
+            }
+
+            return WhereLabel + Condense(WebUtility.HtmlDecode(finding.Snippet));
         }
 
         /// <summary>

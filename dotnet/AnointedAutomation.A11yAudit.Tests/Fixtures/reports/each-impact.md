@@ -26,25 +26,25 @@ Your site has 4 problems that make it hard for some visitors to use; 2 are urgen
 ### https://example.com/
 
 - This photo has no description.
-  Find this on the page: \<img src="team.jpg"\>
+  Where: Our team
   Who it affects: A person using a screen reader hears only "image", so they miss what the photo shows.
   How to fix: In your page editor, click the photo, open its settings and type a short description in the Alt text box.
   For your developer: img-alt, html \> body \> main \> img:nth-of-type(1)
 
 - A form field has no label.
-  Find this on the page: \<input type="email" name="email"\>
+  Where: Sign up
   Who it affects: A person using a screen reader cannot tell what to type in this field.
   How to fix: In your page editor, open the form field and add a label that says what to enter.
   For your developer: form-label, html \> body \> main \> form:nth-of-type(1) \> input:nth-of-type(1)
 
 - The headings jump a level, for example from Heading 2 to Heading 4.
-  Find this on the page: \<h4\>Directions\</h4\>
+  Where: Directions
   Who it affects: A person who moves by heading hears a list with gaps, so the page is hard to follow.
   How to fix: In your page editor, change the level so each heading is one step below the one above it.
   For your developer: heading-order, html \> body \> main \> h4:nth-of-type(1)
 
 - A link inside a sentence looks like the text around it.
-  Find this on the page: \<a href="/give"\>Give\</a\>
+  Where: Give
   Who it affects: A person with low vision may not see that it is a link.
   How to fix: In your page editor, underline the link or put it on its own line.
   For your developer: link-in-text-block, html \> body \> main \> p:nth-of-type(2) \> a:nth-of-type(1)
