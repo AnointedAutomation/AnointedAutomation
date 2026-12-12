@@ -17,6 +17,13 @@ namespace AnointedAutomation.AiUseGuard
         /// <summary>The category of every value this detector reports.</summary>
         RedactionCategory category { get; }
 
+        /// <summary>
+        /// What the guard does with a match. Every built-in detector masks, which is
+        /// <see cref="SensitiveContentAction.Mask"/>; a sensitive category pack can ask for
+        /// <see cref="SensitiveContentAction.Block"/> instead.
+        /// </summary>
+        SensitiveContentAction action { get; }
+
         /// <summary>Finds every value of this detector's category in the prompt.</summary>
         /// <param name="text">The prompt. Not null; a blank prompt gives no match.</param>
         /// <returns>The matches, in a deterministic order.</returns>

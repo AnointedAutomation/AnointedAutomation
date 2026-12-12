@@ -29,6 +29,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <summary>The category of every match.</summary>
         public RedactionCategory category { get { return RedactionCategory.Phone; } }
 
+        /// <summary>Masks what it finds; it never blocks the prompt.</summary>
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
+
         /// <summary>Finds every phone number in the prompt.</summary>
         /// <param name="text">The prompt. Not null.</param>
         /// <returns>One match per number, in document order.</returns>

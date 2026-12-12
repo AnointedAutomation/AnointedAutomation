@@ -10,8 +10,10 @@ namespace AnointedAutomation.AiUseGuard
     /// <summary>
     /// The guard: it runs every detector on a prompt, keeps the longest of two overlapping matches, replaces each kept
     /// value with its category label or a numbered placeholder, and writes one audit entry per value with a salted hash.
-    /// It is deterministic: the same prompt, options and clock give the same bytes, and a detector's order never changes
-    /// the result.
+    /// One value always gets one placeholder, so a repeated value reuses its token and the result restores byte for byte.
+    /// A detector whose action is <see cref="SensitiveContentAction.Block"/> refuses the whole prompt. It is
+    /// deterministic: the same prompt, options and clock give the same bytes, and a detector's order never changes the
+    /// result.
     /// </summary>
     public sealed class PromptRedactor
     {
@@ -37,6 +39,7 @@ namespace AnointedAutomation.AiUseGuard
         /// <returns>The masked prompt, the masked matches, the audit entries and the placeholder map.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
         /// <exception cref="InvalidOperationException">A detector reported a null match or a span outside the prompt.</exception>
+        /// <exception cref="PromptBlockedException">A detector whose action is <see cref="SensitiveContentAction.Block"/> matched the prompt; nothing is masked, logged or sent.</exception>
         public RedactionResult Redact(string text)
         {
             if (text == null)
@@ -60,12 +63,13 @@ namespace AnointedAutomation.AiUseGuard
             StringBuilder masked = new StringBuilder(text.Length);
             List<RedactionAuditEntry> entries = new List<RedactionAuditEntry>(kept.Count);
             Dictionary<string, string> placeholders = new Dictionary<string, string>(StringComparer.Ordinal);
+            Dictionary<string, string> tokensByValue = new Dictionary<string, string>(StringComparer.Ordinal);
             int cursor = 0;
             for (int i = 0; i < kept.Count; i++)
             {
                 RedactionMatch match = kept[i];
                 masked.Append(text, cursor, match.start - cursor);
-                masked.Append(Mask(match, placeholders));
+                masked.Append(Mask(match, tokensByValue, placeholders));
                 cursor = match.start + match.length;
 
                 RedactionAuditEntry entry = new RedactionAuditEntry(
@@ -114,6 +118,10 @@ namespace AnointedAutomation.AiUseGuard
                     if (!string.Equals(text.Substring(match.start, match.length), match.Value, StringComparison.Ordinal))
                     {
                         throw new InvalidOperationException("The detector '" + detector.Id + "' returned a value that is not at its span.");
+                    }
+                    if (detector.action == SensitiveContentAction.Block)
+                    {
+                        throw new PromptBlockedException(detector.Id, match.category);
                     }
 
                     candidates.Add(match);
@@ -164,15 +172,23 @@ namespace AnointedAutomation.AiUseGuard
             return string.CompareOrdinal(left.DetectorId, right.DetectorId);
         }
 
-        /// <summary>Writes the replacement of one match.</summary>
+        /// <summary>Writes the replacement of one match, reusing the token a value already has.</summary>
         /// <param name="match">The match to replace.</param>
+        /// <param name="tokensByValue">The value-to-token map, so a repeated value keeps one token.</param>
         /// <param name="placeholders">The token-to-value map, filled for the placeholder style.</param>
         /// <returns>The replacement text.</returns>
-        private string Mask(RedactionMatch match, Dictionary<string, string> placeholders)
+        private string Mask(RedactionMatch match, Dictionary<string, string> tokensByValue, Dictionary<string, string> placeholders)
         {
             if (_options.maskStyle == RedactionMaskStyle.Placeholder)
             {
-                string token = "[[PII-" + (placeholders.Count + 1) + "]]";
+                string? existing;
+                if (tokensByValue.TryGetValue(match.Value, out existing))
+                {
+                    return existing;
+                }
+
+                string token = "[[PII-" + (tokensByValue.Count + 1) + "]]";
+                tokensByValue.Add(match.Value, token);
                 placeholders.Add(token, match.Value);
                 return token;
             }

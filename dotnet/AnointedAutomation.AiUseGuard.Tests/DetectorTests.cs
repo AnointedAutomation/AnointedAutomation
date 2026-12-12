@@ -171,5 +171,62 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Throws<ArgumentException>(() => new RedactionMatch("email", RedactionCategory.Email, 0, 5, "a@b.cc"));
             Assert.Throws<ArgumentException>(() => new RedactionMatch(" ", RedactionCategory.Email, 0, 5, "a@b.c"));
         }
+
+        /// <summary>Proves the Social Security detector finds the spaced form and a bare number that follows an SSN cue.</summary>
+        [Fact]
+        public void SocialSecurityDetector_FindsSpacedAndCuedBareForms()
+        {
+            SocialSecurityNumberDetector detector = new SocialSecurityNumberDetector();
+
+            Assert.Single(detector.Detect("SSN 123 45 6789."));
+            Assert.Single(detector.Detect("SSN: 123456789."));
+            Assert.Single(detector.Detect("Social Security number 123456789."));
+            Assert.Empty(detector.Detect("Order 123456789 shipped."));
+            Assert.Empty(detector.Detect("SSN 000 45 6789."));
+            Assert.Empty(detector.Detect("SSN 666456789."));
+        }
+
+        /// <summary>Proves a pack keyword must be a whole word, so a longer word that holds it is not masked.</summary>
+        [Fact]
+        public void SensitiveCategoryDetector_RequiresAWholeWord()
+        {
+            SensitiveCategoryPack pack = new SensitiveCategoryPack("notes", RedactionCategory.CounselingNote, new string[] { "confession" });
+            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(pack);
+
+            Assert.Empty(detector.Detect("The confessional was quiet."));
+            Assert.Empty(detector.Detect("A preconfession chat."));
+            Assert.Single(detector.Detect("The confession was long."));
+        }
+
+        /// <summary>Proves a sentence below the pack's minHits is not masked and one at the threshold is.</summary>
+        [Fact]
+        public void SensitiveCategoryDetector_AppliesMinimumHits()
+        {
+            SensitiveCategoryPack pack = new SensitiveCategoryPack(
+                "notes",
+                RedactionCategory.CounselingNote,
+                new string[] { "counseling session", "therapy session" },
+                2,
+                SensitiveContentAction.Mask);
+            SensitiveCategoryDetector detector = new SensitiveCategoryDetector(pack);
+
+            Assert.Empty(detector.Detect("We booked a counseling session."));
+            Assert.Single(detector.Detect("We booked a counseling session and a therapy session."));
+        }
+
+        /// <summary>Proves a malformed pack names the pack and the field in its error.</summary>
+        [Fact]
+        public void SensitiveCategoryPack_NamesThePackAndFieldInAnError()
+        {
+            ArgumentException threshold = Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack(
+                "notes", RedactionCategory.CounselingNote, new string[] { "confession" }, 0, SensitiveContentAction.Mask));
+            Assert.Contains("notes", threshold.Message);
+            Assert.Contains("minHits", threshold.Message);
+
+            ArgumentException action = Assert.Throws<ArgumentException>(() => new SensitiveCategoryPack(
+                "notes", RedactionCategory.CounselingNote, new string[] { "confession" }, 1, SensitiveContentAction.None));
+            Assert.Contains("notes", action.Message);
+            Assert.Contains("action", action.Message);
+        }
     }
 }

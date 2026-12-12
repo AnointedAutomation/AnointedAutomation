@@ -50,8 +50,28 @@ namespace AnointedAutomation.AiUseGuard
 
         /// <summary>
         /// Replace the value with a numbered token, for example <c>[[PII-1]]</c>, and keep the token-to-value map in the
-        /// result, so a caller that must restore the value can do so and the raw value never enters the prompt.
+        /// result, so a caller that must restore the value can do so and the raw value never enters the prompt. One value
+        /// always gets one token, so a repeated value reuses the token it already has.
         /// </summary>
         Placeholder = 2
+    }
+
+    /// <summary>
+    /// What a detector tells the guard to do with a match: mask it, or refuse the prompt. <see cref="None"/> is the
+    /// undetermined value (the enum convention for value 0); a detector never carries it.
+    /// </summary>
+    public enum SensitiveContentAction
+    {
+        /// <summary>Not determined.</summary>
+        None = 0,
+
+        /// <summary>Mask the match and continue.</summary>
+        Mask = 1,
+
+        /// <summary>
+        /// Refuse the prompt: <see cref="PromptRedactor.Redact"/> throws <see cref="PromptBlockedException"/> before it
+        /// writes an audit entry or reaches a language model.
+        /// </summary>
+        Block = 2
     }
 }

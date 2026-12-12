@@ -49,15 +49,20 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
         public string Name { get; }
 
+        internal string Reply { get; set; } = "raw reply";
+
         internal string LastPrompt { get; private set; } = string.Empty;
 
         internal CancellationToken LastToken { get; private set; }
+
+        internal int CallCount { get; private set; }
 
         public Task<string> Complete(string prompt, CancellationToken ct)
         {
             LastPrompt = prompt;
             LastToken = ct;
-            return Task.FromResult("raw reply");
+            CallCount++;
+            return Task.FromResult(Reply);
         }
     }
 
@@ -67,6 +72,8 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public string Id { get { return "broken"; } }
 
         public RedactionCategory category { get { return RedactionCategory.Custom; } }
+
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         public IReadOnlyList<RedactionMatch> Detect(string text)
         {
@@ -87,6 +94,8 @@ namespace AnointedAutomation.AiUseGuard.Tests
         public string Id { get { return "phrase"; } }
 
         public RedactionCategory category { get { return RedactionCategory.Custom; } }
+
+        public SensitiveContentAction action { get { return SensitiveContentAction.Mask; } }
 
         public IReadOnlyList<RedactionMatch> Detect(string text)
         {

@@ -42,8 +42,10 @@ RedactionResult result = redactor.Redact("Pastor Anna Hale (anna@example.org) as
 
 - `CategoryLabel` (the default) writes the category: `[EMAIL]`, `[PHONE]`, `[SSN]`, `[NAME]`, `[ADDRESS]`,
   `[PASTORAL_NOTE]`, `[COUNSELING_NOTE]`, and `[SENSITIVE]` for a category the application defines.
-- `Placeholder` writes `[[PII-1]]`, `[[PII-2]]` and keeps `result.Placeholders` as the token-to-value map, so a value can
-  be restored after the reply. The map holds raw values: keep it out of logs and out of the prompt.
+- `Placeholder` writes `[[PII-1]]`, `[[PII-2]]` and keeps `result.Placeholders` as the token-to-value map. One value gets
+  one token, so a repeated value reuses its token, and `result.Restore(text)` puts the values back: restoring
+  `result.RedactedText` gives the original prompt byte for byte. The map holds raw values: keep it out of logs and out of
+  the prompt.
 
 ## Decorating a language model
 
@@ -57,7 +59,15 @@ string reply = await guarded.Complete(prompt, cancellationToken);
 ```
 
 The decorator implements the same port and keeps the inner model's `Name`, so it drops over the Anthropic, OpenAI or
-Gemini adapter with no change to the adapter and no change to the caller. It does not touch the reply.
+Gemini adapter with no change to the adapter and no change to the caller. The reply comes back unchanged by default; pass
+`restorePlaceholders: true` with the placeholder style to put the original values back into the reply:
+
+```csharp
+ILanguageModel restoring = new RedactingLanguageModel(model, redactor, restorePlaceholders: true);
+```
+
+A sensitive category pack whose action is `Block` refuses the prompt: `Complete` throws `PromptBlockedException`, the
+inner model is never called and no audit entry is written. The exception names the detector and the category only.
 
 ## Adding your own detector
 
@@ -66,6 +76,7 @@ public sealed class StaffDirectoryDetector : IPiiDetector
 {
     public string Id => "staff-directory";
     public RedactionCategory category => RedactionCategory.PersonName;
+    public SensitiveContentAction action => SensitiveContentAction.Mask;
 
     public IReadOnlyList<RedactionMatch> Detect(string text)
     {
@@ -83,7 +94,7 @@ wins) and reports it in the audit log under its `Id`.
 |---|---|---|
 | `EmailDetector` | `name@example.org` | on |
 | `PhoneNumberDetector` | `(555) 123-4567`, `555-123-4567`, `+1 555 123 4567` | on |
-| `SocialSecurityNumberDetector` | `123-45-6789`, with the groups the SSA never issues rejected | on |
+| `SocialSecurityNumberDetector` | `123-45-6789`, `123 45 6789`, and a bare `123456789` after an `SSN` cue; the groups the SSA never issues are rejected | on |
 | `PersonNameDetector` | a name after `Mr`/`Mrs`/`Ms`/`Dr`/`Pastor`/`Rev`, and every name in an optional gazetteer | on, with no gazetteer |
 | `StreetAddressDetector` | `12 Chapel Lane`, `221B Baker Street` | on |
 | `SensitiveCategoryDetector` | the whole sentence that holds a pack keyword | on, for `SensitiveCategoryPack.PastoralNotes` and `.CounselingNotes` |
@@ -91,6 +102,25 @@ wins) and reports it in the audit log under its `Id`.
 A bare name needs the gazetteer (`new PersonNameDetector(new[] { "Mary Johnson" })`), because two capitalized words are
 also a street or a book title. A sensitive keyword masks its whole sentence, because the sensitive part is the note, not
 the two words that name it.
+
+## Sensitive category packs
+
+A pack carries its phrases, a threshold and an action:
+
+```csharp
+SensitiveCategoryPack pack = new SensitiveCategoryPack(
+    "confession-notes",
+    RedactionCategory.CounselingNote,
+    new[] { "confession", "counseling session" },
+    minHits: 2,
+    action: SensitiveContentAction.Block);
+
+detectors.Add(new SensitiveCategoryDetector(pack));
+```
+
+A phrase must be a whole word, so `confession` does not hit inside `confessional`. A sentence with fewer `minHits` phrases
+is left alone. `Mask` (the default) masks the sentence; `Block` refuses the prompt. A malformed pack throws
+`ArgumentException` with a message that names the pack and the field.
 
 ## Audit log
 
@@ -125,7 +155,9 @@ acknowledgement. Output is deterministic and dates only come from `effectiveDate
 ## Determinism
 
 Same prompt, options and clock give the same bytes: no `DateTime.Now`, no random value and no identifier generated
-inside the guard. The clock is injected, and the audit entry order follows the masked spans.
+inside the guard. The clock is injected, and the audit entry order follows the masked spans. `result.ToJson()` writes the
+redacted text, the spans, the audit entries and the placeholder tokens with fixed keys and order, so two runs give the
+same bytes; it holds no raw value.
 
 ## License
 

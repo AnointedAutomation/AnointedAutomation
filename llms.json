@@ -260,6 +260,8 @@
         "IPiiDetector",
         "RedactionCategory",
         "RedactionMaskStyle",
+        "SensitiveContentAction",
+        "PromptBlockedException",
         "RedactionAuditEntry",
         "IRedactionAuditSink",
         "RedactionAuditLog",
@@ -286,6 +288,8 @@
         "RedactionResult.Matches",
         "RedactionResult.AuditEntries",
         "RedactionResult.Placeholders",
+        "RedactionResult.Restore",
+        "RedactionResult.ToJson",
         "RedactionAuditEntry.occurredAt",
         "RedactionAuditEntry.DetectorId",
         "RedactionAuditEntry.category",
@@ -296,7 +300,7 @@
         "SensitiveCategoryPack.PastoralNotes",
         "SensitiveCategoryPack.CounselingNotes"
       ],
-      "notes": "Every option is required and checked: RedactionOptions takes the detectors, mask style, hash salt, TimeProvider clock and sinks, and RedactionCategory.None and RedactionMaskStyle.None are the undetermined value 0, never a valid setting. Detection is heuristic and the mask is not encryption: a name after Mr, Mrs, Ms, Dr, Pastor or Rev is masked, a bare name needs the gazetteer, a ten-digit number in the usual forms is a phone number, and a sensitive keyword masks its whole sentence. The redactor keeps the longest match at a position and then every match that does not overlap it, so detector order never changes the output. A RedactionMatch carries the raw value for masking only; the audit entry holds occurredAt (from the injected clock), DetectorId, category, start, length and ValueHash, which is SHA-256 of the salt, a newline and the value as lower-case hex, so a raw value never reaches a log, a sink or an exception. RedactionResult.Placeholders holds the token-to-value map for the placeholder style and is for the caller only. JsonLinesRedactionAuditSink writes one JSON object per line with keys occurredAt, detectorId, category, start, length and valueHash. The same prompt, options and clock give the same bytes, and AiUsePolicyTemplate.Generate dates only from effectiveDate."
+      "notes": "Every option is required and checked: RedactionOptions takes the detectors, mask style, hash salt, TimeProvider clock and sinks, and RedactionCategory.None and RedactionMaskStyle.None are the undetermined value 0, never a valid setting. Detection is heuristic and the mask is not encryption: a name after Mr, Mrs, Ms, Dr, Pastor or Rev is masked, a bare name needs the gazetteer, a ten-digit number in the usual forms is a phone number, and a sensitive keyword masks its whole sentence. The redactor keeps the longest match at a position and then every match that does not overlap it, so detector order never changes the output. A RedactionMatch carries the raw value for masking only; the audit entry holds occurredAt (from the injected clock), DetectorId, category, start, length and ValueHash, which is SHA-256 of the salt, a newline and the value as lower-case hex, so a raw value never reaches a log, a sink or an exception. RedactionResult.Placeholders holds the token-to-value map for the placeholder style and is for the caller only; one value gets one token, so a repeated value reuses it and Restore(text) round-trips the original byte for byte, and ToJson() writes the redacted text, spans, audit entries and tokens with fixed keys and holds no raw value. A pack phrase must be a whole word, a sentence below SensitiveCategoryPack.minHits is left alone, and action Block throws PromptBlockedException before an audit entry or an inner model call. A Social Security number is found dashed, spaced or bare after an SSN cue. JsonLinesRedactionAuditSink writes one JSON object per line with keys occurredAt, detectorId, category, start, length and valueHash. The same prompt, options and clock give the same bytes, and AiUsePolicyTemplate.Generate dates only from effectiveDate."
     },
     {
       "id": "AnointedAutomation.SEO",

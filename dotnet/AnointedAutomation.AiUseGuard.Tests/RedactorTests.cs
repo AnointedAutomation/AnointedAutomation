@@ -190,5 +190,80 @@ namespace AnointedAutomation.AiUseGuard.Tests
             Assert.Throws<ArgumentException>(() => new RedactionOptions(
                 BuiltInDetectors.All(), RedactionMaskStyle.CategoryLabel, "salt", new FixedClock(TestGuards.Now), null!));
         }
+
+        /// <summary>Proves a repeated value gets one token that both occurrences share, and one map entry.</summary>
+        [Fact]
+        public void Redact_ReusesOnePlaceholderForARepeatedValue()
+        {
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt"));
+
+            RedactionResult result = redactor.Redact("Send to a@b.com and then a@b.com again.");
+
+            Assert.Equal("Send to [[PII-1]] and then [[PII-1]] again.", result.RedactedText);
+            Assert.Single(result.Placeholders);
+            Assert.Equal("a@b.com", result.Placeholders["[[PII-1]]"]);
+            Assert.Equal(2, result.Matches.Count);
+        }
+
+        /// <summary>Proves Restore gives the original prompt back byte for byte, with a repeated value and a phone number.</summary>
+        [Fact]
+        public void Restore_ReturnsTheOriginalText()
+        {
+            string text = "Mail a@b.com, call 555-123-4567, then mail a@b.com again.";
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt"));
+
+            RedactionResult result = redactor.Redact(text);
+
+            Assert.Contains("[[PII-1]]", result.RedactedText);
+            Assert.Equal(text, result.Restore(result.RedactedText));
+            Assert.Throws<ArgumentNullException>(() => result.Restore(null!));
+        }
+
+        /// <summary>Proves a blocking pack throws PromptBlockedException with no value and writes no audit entry.</summary>
+        [Fact]
+        public void Redact_ThrowsForABlockPack()
+        {
+            RecordingAuditSink sink = new RecordingAuditSink();
+            SensitiveCategoryPack pack = new SensitiveCategoryPack(
+                "confession-notes",
+                RedactionCategory.CounselingNote,
+                new string[] { "confession" },
+                1,
+                SensitiveContentAction.Block);
+            IPiiDetector[] detectors = new IPiiDetector[] { new SensitiveCategoryDetector(pack) };
+            RedactionOptions options = new RedactionOptions(
+                detectors,
+                RedactionMaskStyle.CategoryLabel,
+                "test-salt",
+                new FixedClock(TestGuards.Now),
+                new IRedactionAuditSink[] { sink });
+            PromptRedactor redactor = new PromptRedactor(options);
+
+            PromptBlockedException error = Assert.Throws<PromptBlockedException>(() => redactor.Redact("Her confession was long."));
+
+            Assert.Equal("confession-notes", error.DetectorId);
+            Assert.Equal(RedactionCategory.CounselingNote, error.category);
+            Assert.DoesNotContain("Her confession was long", error.Message);
+            Assert.Empty(sink.Entries);
+        }
+
+        /// <summary>Proves ToJson is the same bytes across runs and carries no raw value or placeholder value.</summary>
+        [Fact]
+        public void ToJson_IsByteIdenticalAndHidesValues()
+        {
+            string text = "Mail mary@example.org or call 555-123-4567.";
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder, "test-salt"));
+
+            RedactionResult first = redactor.Redact(text);
+            RedactionResult second = redactor.Redact(text);
+            string json = first.ToJson();
+
+            Assert.Equal(json, second.ToJson());
+            Assert.Contains("\"redactedText\":\"Mail [[PII-1]] or call [[PII-2]].\"", json);
+            Assert.Contains("\"detectorId\":\"email\"", json);
+            Assert.Contains("\"placeholderTokens\":[\"[[PII-1]]\",\"[[PII-2]]\"]", json);
+            Assert.DoesNotContain("mary@example.org", json);
+            Assert.DoesNotContain("555-123-4567", json);
+        }
     }
 }
