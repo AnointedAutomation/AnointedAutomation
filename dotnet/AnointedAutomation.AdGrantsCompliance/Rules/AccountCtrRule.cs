@@ -52,7 +52,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             {
                 MonthlyPerformance month = snapshot.Months[i];
                 string label = month.Month.ToString("yyyy-MM", CultureInfo.InvariantCulture);
-                bool below = month.ClickThroughRatePercent < _minimumCtrPercent;
+                // A month the export has no impressions or no clicks for is no data, so it is never a miss.
+                if (!month.ClickThroughRatePercent.HasValue)
+                {
+                    previousMonth = month.Month;
+                    hasPrevious = true;
+                    previousBelow = false;
+                    continue;
+                }
+
+                decimal rate = month.ClickThroughRatePercent.Value;
+                bool below = rate < _minimumCtrPercent;
                 // Two months in a row means the calendar month before this one, so a gap in the export never counts.
                 bool consecutive = below && previousBelow && hasPrevious && previousMonth.AddMonths(1) == month.Month;
                 previousMonth = month.Month;
@@ -64,7 +74,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 }
 
                 string message = "The account CTR for " + label + " is "
-                    + month.ClickThroughRatePercent.ToString("0.00", CultureInfo.InvariantCulture)
+                    + rate.ToString("0.00", CultureInfo.InvariantCulture)
                     + " percent, below " + _minimumCtrPercent.ToString("0.##", CultureInfo.InvariantCulture)
                     + " percent.";
                 if (consecutive)

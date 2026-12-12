@@ -34,14 +34,25 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             for (int i = 0; i < snapshot.Campaigns.Count; i++)
             {
                 CampaignData campaign = snapshot.Campaigns[i];
-                if (campaign.GeoTargets.Count == 0)
+                // Only the targets the ads show in count: a campaign that only excludes places shows everywhere.
+                int includedTargets = 0;
+                for (int j = 0; j < campaign.GeoTargets.Count; j++)
+                {
+                    if (!campaign.GeoTargets[j].excluded)
+                    {
+                        includedTargets++;
+                    }
+                }
+
+                if (includedTargets == 0)
                 {
                     string message = "Campaign '" + campaign.Name + "' has no location target. Add the cities or the"
                         + " region you serve.";
                     findings.Add(Finding(AdGrantSeverity.Error, message, campaign.Name));
                 }
 
-                if (campaign.geoSetting != GeoSetting.Presence)
+                // An export that states no location setting is no data, so it is not a presence or interest finding.
+                if (campaign.geoSetting != GeoSetting.Unknown && campaign.geoSetting != GeoSetting.Presence)
                 {
                     string message = "Campaign '" + campaign.Name + "' targets presence or interest. Ad Grants requires"
                         + " the presence setting, so people outside your area are not shown the ads.";
@@ -51,6 +62,16 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 for (int j = 0; j < campaign.GeoTargets.Count; j++)
                 {
                     GeoTarget target = campaign.GeoTargets[j];
+                    // An excluded location is kept away from the ads, so how broad it is does not matter.
+                    if (target.excluded)
+                    {
+                        continue;
+                    }
+                    // A report that names a location without its kind is no data about how broad the target is.
+                    if (target.specificity == GeoSpecificity.Unknown)
+                    {
+                        continue;
+                    }
                     if (target.specificity == GeoSpecificity.City || target.specificity == GeoSpecificity.Region)
                     {
                         continue;

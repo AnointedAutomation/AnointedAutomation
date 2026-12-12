@@ -203,6 +203,63 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
         }
 
+        /// <summary>
+        /// Proves a campaign an export gives no location setting for is not called presence or interest, because an
+        /// imported account would otherwise always fail geo on false data.
+        /// </summary>
+        [Fact]
+        public void GeoTargeting_UnknownSetting_IsNotReported()
+        {
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOf(
+                    GeoSetting.Unknown,
+                    new List<GeoTarget> { SampleAccount.City("Denver") }.AsReadOnly(),
+                    SampleAccount.AdGroup("mentoring", 2)));
+
+            Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
+        }
+
+        /// <summary>Proves an excluded location is not called too broad, because the ads never show there.</summary>
+        [Fact]
+        public void GeoTargeting_ExcludedCountry_IsNotReported()
+        {
+            List<GeoTarget> targets = new List<GeoTarget>
+            {
+                SampleAccount.City("Denver"),
+                new GeoTarget("United States", GeoSpecificity.Country, true),
+            };
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOf(
+                    GeoSetting.Presence,
+                    targets.AsReadOnly(),
+                    SampleAccount.AdGroup("mentoring", 2)));
+
+            Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
+        }
+
+        /// <summary>
+        /// Proves a campaign whose only target is an exclusion is an error, because it shows its ads everywhere and
+        /// the excluded row must not stand in for a target.
+        /// </summary>
+        [Fact]
+        public void GeoTargeting_OnlyExcludedTargets_IsAnError()
+        {
+            List<GeoTarget> targets = new List<GeoTarget>
+            {
+                new GeoTarget("United States", GeoSpecificity.Country, true),
+            };
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOf(
+                    GeoSetting.Presence,
+                    targets.AsReadOnly(),
+                    SampleAccount.AdGroup("mentoring", 2)));
+
+            IReadOnlyList<AdGrantsFinding> findings = new GeoTargetingRule().Evaluate(snapshot);
+
+            Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
+        }
+
         /// <summary>A campaign with no target at all is an error.</summary>
         [Fact]
         public void GeoTargeting_NoTarget_IsAnError()

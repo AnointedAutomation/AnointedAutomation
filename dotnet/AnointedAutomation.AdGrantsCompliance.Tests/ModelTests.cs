@@ -108,7 +108,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             MonthlyPerformance month = SampleAccount.Month(2026, 1, 0, 0, 0);
 
-            Assert.Equal(0m, month.ClickThroughRatePercent);
+            Assert.True(month.ClickThroughRatePercent.HasValue);
+            Assert.Equal(0m, month.ClickThroughRatePercent.Value);
         }
     }
 }
