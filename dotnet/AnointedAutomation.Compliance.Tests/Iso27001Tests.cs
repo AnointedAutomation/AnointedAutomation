@@ -311,6 +311,42 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a named argument <c>httpOnly: false</c> in code does not fail configuration management: it is a
+        /// call argument, not a configuration default, and a CSRF double-submit cookie must stay readable by script.
+        /// </summary>
+        [Fact]
+        public void ConfigurationManagement_IgnoresHttpOnlyFalseNamedArgumentInCode()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Services/Auth/SessionCookie.cs",
+                "public class SessionCookie\n{\n    public void Append(string name, string value)\n    {\n        AppendCookie(name, value, httpOnly: false);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT");
+
+            Assert.NotEqual(ControlStatus.Fail, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that <c>"httpOnly": false</c> in a JSON configuration file still fails configuration management, at
+        /// the line that sets it, because there it really is a shipped default a hardened baseline would not have.
+        /// </summary>
+        [Fact]
+        public void ConfigurationManagement_FailsOnHttpOnlyFalseInJsonConfig()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("appsettings.json", "{\n  \"Cookie\": {\n    \"httpOnly\": false\n  }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("appsettings.json", finding.FilePath);
+            Assert.Equal(3, finding.line);
+        }
+
+        /// <summary>
         /// Proves that a log call which passes a secret fails data leakage prevention, at the call's line, because the
         /// value leaves the process in the log.
         /// </summary>

@@ -63,11 +63,29 @@ namespace AnointedAutomation.Compliance
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Matches an insecure configuration default that a hardened baseline would not ship.
+        /// The insecure defaults that a hardened baseline would not ship, in a configuration file or in code alike:
+        /// debug mode on, a detailed error page, any-origin CORS, a skipped certificate check. These name a call or a
+        /// setting that is insecure wherever it appears.
         /// </summary>
-        public static readonly Regex InsecureDefault = new Regex(
+        private const string InsecureDefaultPattern =
             @"""(?:debug|debugmode)""\s*:\s*true|\bdebug\s*=\s*true|\benabledetailederrors\b|\benabledeveloperexceptionpage\b"
-                + @"|\ballowanyorigin\b|\binsecureskipverify\b|\bverifyssl\s*=\s*false|\bhttponly\s*:\s*false",
+                + @"|\ballowanyorigin\b|\binsecureskipverify\b|\bverifyssl\s*=\s*false";
+
+        /// <summary>
+        /// Matches an insecure default in a configuration file, where <c>"httpOnly": false</c> is a setting a hardened
+        /// baseline would not ship.
+        /// </summary>
+        public static readonly Regex InsecureConfigurationDefault = new Regex(
+            InsecureDefaultPattern + @"|\bhttponly\b""?\s*:\s*false",
+            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches an insecure default in code. A named argument such as <c>httpOnly: false</c> is a call argument and
+        /// not a configuration default: a CSRF double-submit cookie must stay readable by script, so the cookie flag is
+        /// not part of this pattern.
+        /// </summary>
+        public static readonly Regex InsecureCodeDefault = new Regex(
+            InsecureDefaultPattern,
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
@@ -627,6 +645,12 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
+                // A configuration file states a default a hardened baseline would not ship. In code, a named argument
+                // such as httpOnly: false is a call argument, so only the settings that are insecure wherever they
+                // appear are read here.
+                Regex insecureDefault = IsConfigurationFile(file.Path)
+                    ? IsoPracticeMarkers.InsecureConfigurationDefault
+                    : IsoPracticeMarkers.InsecureCodeDefault;
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
@@ -639,7 +663,7 @@ namespace AnointedAutomation.Compliance
                         continue;
                     }
 
-                    if (!IsoPracticeMarkers.InsecureDefault.IsMatch(lines[i]))
+                    if (!insecureDefault.IsMatch(lines[i]))
                     {
                         continue;
                     }
@@ -667,6 +691,31 @@ namespace AnointedAutomation.Compliance
             }
 
             NotApplicable(result, "The checkout declares no configuration file, so configuration management does not apply to its code.");
+        }
+
+        /// <summary>
+        /// Tells whether a path is a configuration baseline rather than code, so a configuration key and a named
+        /// argument are told apart.
+        /// </summary>
+        /// <param name="path">The repository relative path.</param>
+        /// <returns>True when the path is a configuration file.</returns>
+        private static bool IsConfigurationFile(string path)
+        {
+            if (string.Equals(Path.GetFileName(path), "Dockerfile", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            string extension = Path.GetExtension(path);
+            foreach (string candidate in IsoPracticeMarkers.ConfigurationExtensions)
+            {
+                if (string.Equals(extension, candidate, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         /// <summary>
