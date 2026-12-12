@@ -31,7 +31,7 @@ anointed-a11y-audit https://example.com/ --pages --max-pages 50 --format json,md
 | `--no-pages` | Keep the crawl to the start page and the links it reads. |
 | `--respect-robots` | Obey robots.txt. This is the default. |
 | `--no-respect-robots` | Read every page the crawl finds, even where robots.txt says no. |
-| `--delay-ms <n>` | Wait this many milliseconds between two page reads, 0 to 600000. The default is 0. |
+| `--delay-ms <n>` | Wait this many milliseconds between two page reads, 0 to 600000. The default is 250, the politeness floor of #860; `--delay-ms 0` reads without a pause. |
 | `--user-agent <value>` | Send this User-Agent with every read instead of the tool's own. |
 | `--url <page>` | Audit one more page. Repeat the option for more. |
 | `--axe-results <path>` | Merge an axe-core JSON result. Repeat the option for one file per page. |
@@ -58,12 +58,12 @@ the report to stdout, so `--format sarif > a11y.sarif` keeps the file valid.
 The run log on stderr writes one line per host, in host order, then the gate summary:
 
 ```text
-anointed-a11y-audit: www.example.com: 51 requests, 50 pages read, 3 paths kept out by robots.txt, no delay between requests.
+anointed-a11y-audit: www.example.com: 51 requests, 50 pages read, 3 paths kept out by robots.txt, 250 ms delay between pages.
 anointed-a11y-audit: read 50 of 50 pages; 12 new problems ... fail-under 0: fail.
 ```
 
-Each host line ends with the delay the run used: `250 ms delay between pages` when `--delay-ms` is set, and `no delay
-between requests` when it is not.
+Each host line ends with the delay the run used: `250 ms delay between pages` by default, and `no delay between
+requests` with `--delay-ms 0`.
 
 A run the guard refused every URL for prints `0 requests sent`, so an empty log is never read as a clean crawl.
 

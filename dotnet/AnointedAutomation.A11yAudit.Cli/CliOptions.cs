@@ -94,8 +94,8 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <summary>True to add the pages of the sitemap to the crawl. The default.</summary>
         internal bool useSitemap { get; private set; } = true;
 
-        /// <summary>How long to wait between two page reads, in milliseconds. 0 by default.</summary>
-        internal int delayMs { get; private set; }
+        /// <summary>How long to wait between two page reads, in milliseconds. 250 by default.</summary>
+        internal int delayMs { get; private set; } = CrawlOptions.DefaultDelayMs;
 
         /// <summary>The agent every read names itself with. The tool's own unless the call asked for another.</summary>
         internal string userAgent { get; private set; } = GuardedFetcher.DefaultUserAgent;

@@ -55,6 +55,15 @@ export function resetLogger() {
 }
 
 /**
+ * Describes the wait a crawl used between two page reads, in the words the .NET run log uses.
+ * @param {number} delayMs The milliseconds the crawl waited between two page reads. Zero for no wait.
+ * @returns {string} The pacing, for example "250 ms delay between pages" or "no delay between requests".
+ */
+export function pacingSuffix(delayMs) {
+  return delayMs === 0 ? "no delay between requests" : `${delayMs} ms delay between pages`;
+}
+
+/**
  * Logs a failure the kit recovers from, such as a page that did not answer or a link it skipped.
  * @param {string} id The id of the call that failed.
  * @param {string} message What failed.

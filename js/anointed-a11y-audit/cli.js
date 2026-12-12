@@ -8,9 +8,9 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { AxeImportError, parseAxeResults } from "./src/axe.js";
-import { auditSite } from "./src/crawl.js";
+import { auditSite, DEFAULT_DELAY_MS, MAX_DELAY_MS } from "./src/crawl.js";
 import { baselineFromSite, evaluateGate, parseBaseline } from "./src/gate.js";
-import { logError } from "./src/log.js";
+import { logError, pacingSuffix } from "./src/log.js";
 import { ruleRegistry } from "./src/registry.js";
 import { toHtml, toJson, toMarkdown, toText } from "./src/report.js";
 import { toSarif } from "./src/sarif.js";
@@ -57,6 +57,7 @@ function parseArguments(args) {
     outputPath: null,
     failUnder: 0,
     maxPages: 50,
+    delayMs: DEFAULT_DELAY_MS,
     axePaths: [],
     baselinePath: null,
     writeBaselinePath: null,
@@ -101,6 +102,10 @@ function parseArguments(args) {
         break;
       case "--max-pages":
         options.maxPages = number(next(index, argument), argument, 1, 500);
+        index++;
+        break;
+      case "--delay-ms":
+        options.delayMs = number(next(index, argument), argument, 0, MAX_DELAY_MS);
         index++;
         break;
       case "--url":
@@ -150,6 +155,7 @@ function usage(writer) {
     "  --output <path>       Write the report to a file instead of the terminal.",
     "  --fail-under <n>      How many new problems still pass (default 0).",
     "  --max-pages <n>       How many pages to audit, 1 to 500 (default 50).",
+    "  --delay-ms <n>        Milliseconds to wait between two reads, 0 to 600000 (default 250).",
     "  --url <page>          Audit one more page; repeat the option for more.",
     "  --axe-results <path>  Merge an axe-core JSON result; repeat the option for more pages.",
     "  --baseline <path>     Do not count the problems this baseline accepts.",
@@ -244,6 +250,7 @@ async function main() {
   try {
     site = await auditSite(options.siteUrl, {
       maxPages: options.maxPages,
+      delayMs: options.delayMs,
       pageUrls: options.pageUrls,
       axeImports: imports,
     });
@@ -268,7 +275,7 @@ async function main() {
     + `page${site.pagesAudited === 1 ? "" : "s"}; `
     + `${gate.newFailed} new problem${gate.newFailed === 1 ? "" : "s"} `
     + `(${gate.acceptedByBaseline} accepted by the baseline, ${gate.needsReview} to review), `
-    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}.`
+    + `fail-under ${gate.failUnder}: ${gate.passed ? "pass" : "fail"}. ${pacingSuffix(options.delayMs)}.`
     + `${gate.readNothing ? " No page could be read, so the gate fails." : ""}\n`);
 
   return gate.passed ? EXIT_PASS : EXIT_GATE_FAILED;

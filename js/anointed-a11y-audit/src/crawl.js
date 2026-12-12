@@ -18,6 +18,12 @@ export const DEFAULT_MAX_PAGES = 50;
 /** The largest page cap a crawl accepts, so a mistake cannot read a whole site. */
 export const MAX_PAGE_CEILING = 500;
 
+/** The default wait between two page reads, in milliseconds: the politeness floor of #860. */
+export const DEFAULT_DELAY_MS = 250;
+
+/** The longest wait between two page reads, in milliseconds. */
+export const MAX_DELAY_MS = 600000;
+
 /** The default byte cap of one page. */
 export const DEFAULT_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -28,6 +34,18 @@ export const DEFAULT_TIMEOUT_MS = 10000;
 const AGENT_NAME = "anointed-a11y-audit";
 
 const PAGE_EXTENSIONS = new Set(["html", "htm", "xhtml", "php", "asp"]);
+
+/**
+ * Waits the given milliseconds. This is the real sleeper; a test injects its own through `options.sleep`, so no test
+ * waits.
+ * @param {number} ms The milliseconds to wait.
+ * @returns {Promise<void>} Resolves after the wait.
+ */
+function sleepMs(ms) {
+  return new Promise((resolve) => {
+    setTimeout(resolve, ms);
+  });
+}
 
 /**
  * Tells whether a host is a loopback, private, link-local or unspecified address.
@@ -337,7 +355,7 @@ function parseRobots(text) {
  * Crawls one site: the start page, the pages the caller names, the same-host pages of the sitemap and every same-host
  * link in document order, breadth first, up to the page cap.
  * @param {string} startUrl The absolute http or https URL to start from.
- * @param {{maxPages?: number, respectRobots?: boolean, useSitemap?: boolean, pageUrls?: string[], fetcher?: Function}} [options] How far to crawl.
+ * @param {{maxPages?: number, respectRobots?: boolean, useSitemap?: boolean, pageUrls?: string[], delayMs?: number, sleep?: Function, fetcher?: Function}} [options] How far to crawl.
  * @returns {Promise<{pages: object[], pagesSkippedByCap: number, pagesSkippedByRobots: number}>} The pages and the skip counts.
  */
 export async function crawlSite(startUrl, options = {}) {
@@ -346,6 +364,12 @@ export async function crawlSite(startUrl, options = {}) {
     throw new TypeError(`The page cap must be between 1 and ${MAX_PAGE_CEILING}.`);
   }
 
+  const delayMs = options.delayMs ?? DEFAULT_DELAY_MS;
+  if (!Number.isInteger(delayMs) || delayMs < 0 || delayMs > MAX_DELAY_MS) {
+    throw new RangeError(`The delay must be between 0 and ${MAX_DELAY_MS} milliseconds.`);
+  }
+
+  const sleep = options.sleep ?? sleepMs;
   const fetchOne = options.fetcher ?? createGuardedFetch();
   const start = normalizeUrl(startUrl);
   const startUri = new URL(start);
@@ -421,6 +445,10 @@ export async function crawlSite(startUrl, options = {}) {
     if (pages.length >= maxPages) {
       pagesSkippedByCap = queue.length + 1;
       break;
+    }
+
+    if (pages.length > 0 && delayMs > 0) {
+      await sleep(delayMs);
     }
 
     const page = await fetchOne(url);

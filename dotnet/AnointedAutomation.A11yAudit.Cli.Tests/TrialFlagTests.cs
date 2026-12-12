@@ -234,6 +234,22 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             Assert.Equal(1, PagesAudited(withoutSitemap.ToString()));
         }
 
+        /// <summary>Proves a call that omits --delay-ms still paces itself at the 250 ms default, so #860's floor holds without a flag.</summary>
+        [Fact]
+        public void DelayMs_Omitted_Defaults250()
+        {
+            StringWriter error = new StringWriter();
+
+            int exitCode = Program.Run(
+                new[] { "https://example.com/", "--fail-under", "10" },
+                new StringWriter(),
+                error,
+                Handler(BrokenPage));
+
+            Assert.Equal(0, exitCode);
+            Assert.Contains("250 ms delay between pages", error.ToString());
+        }
+
         /// <summary>Proves a delay above the range is refused with the option name, so a typo cannot pause a run for hours.</summary>
         [Fact]
         public void DelayAboveTheRange_ReturnsTwo()

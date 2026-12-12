@@ -21,6 +21,9 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <summary>The longest wait between two page reads, in milliseconds.</summary>
         public const int MaxDelayMs = 600000;
 
+        /// <summary>The default wait between two page reads, in milliseconds: the politeness floor of #860.</summary>
+        public const int DefaultDelayMs = 250;
+
         private readonly List<string> _pageUrls;
 
         /// <summary>Creates crawl options.</summary>
@@ -28,7 +31,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
         /// <param name="respectRobots">True to keep out the paths robots.txt disallows.</param>
         /// <param name="useSitemap">True to add the pages of <c>/sitemap.xml</c> to the crawl.</param>
         /// <param name="pageUrls">Extra pages to audit, in the order given. Not null.</param>
-        /// <param name="delayMs">Milliseconds to wait between two page reads, 0 to <see cref="MaxDelayMs"/>.</param>
+        /// <param name="delayMs">Milliseconds to wait between two page reads, 0 to <see cref="MaxDelayMs"/>. The default is <see cref="DefaultDelayMs"/>.</param>
         /// <exception cref="ArgumentOutOfRangeException">The cap or the delay is outside its range.</exception>
         /// <exception cref="ArgumentNullException"><paramref name="pageUrls"/> is null.</exception>
         public CrawlOptions(
@@ -36,7 +39,7 @@ namespace AnointedAutomation.A11yAudit.Crawl
             bool respectRobots = true,
             bool useSitemap = true,
             IReadOnlyList<string>? pageUrls = null,
-            int delayMs = 0)
+            int delayMs = DefaultDelayMs)
         {
             if (maxPages < 1 || maxPages > MaxPageCeiling)
             {

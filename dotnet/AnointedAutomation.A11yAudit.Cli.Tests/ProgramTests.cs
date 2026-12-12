@@ -256,7 +256,7 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--fail-under", "100" },
+                new[] { "https://example.com/", "--delay-ms", "0", "--fail-under", "100" },
                 new StringWriter(),
                 error,
                 RunLogHandler());
@@ -269,7 +269,7 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
 
         /// <summary>
         /// Proves each host line states the pacing, so a saved run log shows that the crawl did not pause between requests
-        /// when no delay is set (issue #998 asks for the delay used).
+        /// when the call asks for no delay (issue #998 asks for the delay used).
         /// </summary>
         [Fact]
         public void RunLog_StatesThatNoDelayWasUsed()
@@ -277,7 +277,7 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--url", "https://other.example/x", "--fail-under", "100" },
+                new[] { "https://example.com/", "--url", "https://other.example/x", "--delay-ms", "0", "--fail-under", "100" },
                 new StringWriter(),
                 error,
                 RunLogHandler());
@@ -320,7 +320,7 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--url", "https://other.example/x", "--fail-under", "100" },
+                new[] { "https://example.com/", "--url", "https://other.example/x", "--delay-ms", "0", "--fail-under", "100" },
                 new StringWriter(),
                 error,
                 RunLogHandler());

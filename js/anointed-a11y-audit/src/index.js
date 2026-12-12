@@ -42,9 +42,11 @@ export {
 export { countSyllables, countWords, fleschKincaidGrade } from "./reading-level.js";
 export { BASELINE_VERSION, baselineFromFindings, baselineFromSite, evaluateGate, parseBaseline } from "./gate.js";
 export {
+  DEFAULT_DELAY_MS,
   DEFAULT_MAX_BYTES,
   DEFAULT_MAX_PAGES,
   DEFAULT_TIMEOUT_MS,
+  MAX_DELAY_MS,
   MAX_PAGE_CEILING,
   auditSite,
   crawlSite,

@@ -24,13 +24,16 @@ The package installs the `anointed-a11y` command, and `npx @anointedautomation/a
 | `--output <path>` | Write the report to a file instead of the terminal. |
 | `--fail-under <n>` | How many new problems still pass. The default is 0. |
 | `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |
+| `--delay-ms <n>` | Wait this many milliseconds before every page read but the first, 0 to 600000. The default is 250, the politeness floor of #860; `--delay-ms 0` reads without a pause. |
 | `--url <page>` | Audit one more page. Repeat the option for more. |
 | `--axe-results <path>` | Merge an axe-core JSON result. Repeat the option for one file per page. |
 | `--baseline <path>` | Do not count the problems this baseline accepts. |
 | `--write-baseline <path>` | Write this run's problems as a baseline file. |
 | `--list-rules` | List every rule, its WCAG criterion and its impact. |
 
-Exit code 0 is a pass, 1 is a gate failure and 2 is a bad argument, the same codes as the .NET tool. A run that read no
+Every read after the first waits 250 ms by default, so a crawl is polite to a site the tool does not own, and the
+summary line names the pacing: `250 ms delay between pages` or `no delay between requests`. Exit code 0 is a pass, 1 is
+a gate failure and 2 is a bad argument, the same codes as the .NET tool. A run that read no
 page is a gate failure whatever `--fail-under` says, and the summary names the pages read: `read 1 of 2 pages; ...`.
 
 ## Library
@@ -51,7 +54,7 @@ console.log(toMarkdown(site));
 | `evaluateSite(pages)` | Runs the site rules over every page |
 | `auditPages(siteUrl, pages)` | Audits pages in hand, offline, and returns the site result |
 | `auditSite(startUrl, options)` | Crawls, runs the rules, merges `options.axeImports` and returns the site result |
-| `crawlSite(startUrl, options)` | Crawls only, with the page cap, robots.txt, the sitemap and the same-host rule |
+| `crawlSite(startUrl, options)` | Crawls only, with the page cap, robots.txt, the sitemap, the same-host rule and the `delayMs` wait |
 | `parseAxeResults(json, fileName)`, `mergeAxeResults(site, imports)` | Reads axe-core output and merges it into one report |
 | `toText`, `toMarkdown`, `toHtml`, `toJson` | The run report in four formats |
 | `toSarif(site)` | The run as SARIF 2.1.0, for GitHub code scanning and other SARIF readers |
