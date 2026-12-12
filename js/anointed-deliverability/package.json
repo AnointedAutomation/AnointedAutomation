@@ -16,6 +16,7 @@
   },
   "files": [
     "src",
+    "data",
     "cli.js",
     "index.d.ts",
     "README.md"
