@@ -1,0 +1,43 @@
+{
+  "organization": {
+    "name": "Example Youth Mission",
+    "city": "Example City",
+    "state": "EX",
+    "counties": [
+      "Example County",
+      "Example County Two"
+    ]
+  },
+  "programs": [
+    {
+      "name": "Youth",
+      "participants": 40,
+      "budget": 12000.5,
+      "startDate": "2026-01-15"
+    },
+    {
+      "name": "Seniors",
+      "participants": 25,
+      "budget": 8000.25,
+      "startDate": "2026-02-01"
+    }
+  ],
+  "outcomes": {
+    "enrolled": 80,
+    "completed": 65
+  },
+  "evaluation": {
+    "method": "Quarterly surveys and attendance logs."
+  },
+  "results": {
+    "peopleServed": 65
+  },
+  "report": {
+    "quarter": "2026 Q2",
+    "quarterEnd": "2026-06-30"
+  },
+  "budget": {
+    "matchPercent": 25,
+    "lines": "Personnel: 4,000; Supplies: 1,000"
+  }
+}

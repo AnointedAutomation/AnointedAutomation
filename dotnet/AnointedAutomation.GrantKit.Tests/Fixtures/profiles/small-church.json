@@ -1,0 +1,26 @@
+{
+  "ein": "12-3456702",
+  "organization_name": "Example Small Church",
+  "address_line_1": "200 Example Street",
+  "city": "Example Village",
+  "state": "EX",
+  "zip": "00002",
+  "website_url": "https://example.org/small-church",
+  "year_founded": "1998",
+  "mission": "Example Small Church gathers neighbours to serve young people and older adults.",
+  "ntee_code": "X20",
+  "subsection_code": "03",
+  "programs": [
+    {
+      "name": "Youth",
+      "description": "Weekend mentoring and tutoring.",
+      "target_population": "Young people",
+      "areas_served": ["Example Village"]
+    }
+  ],
+  "total_revenue": 96000,
+  "expenses_total": 91000,
+  "board_chair_name": "Example Chair",
+  "board_of_directors": ["Example Director Three"],
+  "demographics_noted": "kept for a later report"
+}

@@ -1,0 +1,17 @@
+{
+  "organization": { "name": "Example Community Trust" },
+  "programs": [
+    {
+      "name": "Youth",
+      "participants": 40,
+      "budget": 12000.50,
+      "startDate": "2026-01-15"
+    },
+    {
+      "name": "Seniors",
+      "participants": 25,
+      "budget": 8000.25,
+      "startDate": "2026-02-01"
+    }
+  ]
+}
