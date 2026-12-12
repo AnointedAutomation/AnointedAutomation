@@ -118,8 +118,10 @@ export class A11yFinding {
    * @param {number} line The 1-based source line of the start tag.
    * @param {number} column The 1-based source column of the start tag.
    * @param {number} source One of A11ySource, not None.
+   * @param {string|null} elementText The element's own visible text, or null when it has none.
+   * @param {string|null} headingText The text of the nearest heading before the element, or null when there is none.
    */
-  constructor(ruleId, status, impact, pageUrl, path, snippet, message, line, column, source) {
+  constructor(ruleId, status, impact, pageUrl, path, snippet, message, line, column, source, elementText = null, headingText = null) {
     if (typeof ruleId !== "string" || ruleId.trim() === "") {
       throw new TypeError("A finding needs a rule id.");
     }
@@ -154,6 +156,8 @@ export class A11yFinding {
     this.line = line;
     this.column = column;
     this.source = source;
+    this.elementText = typeof elementText === "string" && elementText.trim() !== "" ? elementText : null;
+    this.headingText = typeof headingText === "string" && headingText.trim() !== "" ? headingText : null;
   }
 
   /** @returns {string} The finding as "[impact] ruleId: message (path)". */

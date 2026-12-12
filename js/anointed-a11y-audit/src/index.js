@@ -14,6 +14,32 @@ export { allFindings, auditPages, compareFindings, evaluatePage, evaluateSite, f
 export { AxeImportError, mergeAxeResults, parseAxeResults } from "./axe.js";
 export { LOG_PREFIX, logError, logWarning, resetLogger, setLogger } from "./log.js";
 export { jsonReport, toHtml, toJson, toMarkdown, toText } from "./report.js";
+export { toSarif, SARIF_VERSION } from "./sarif.js";
+export {
+  CLEAN_PAGES_PREFIX,
+  DEVELOPER_LABEL,
+  HOW_TO_FIX_LABEL,
+  NEEDS_REVIEW_ONLY_PAGE,
+  REPORT_FOOTER,
+  REPORT_TITLE,
+  WHERE_LABEL,
+  WHO_LABEL,
+  buildReport,
+  renderReportHtml,
+  renderReportMarkdown,
+  renderReportText,
+  templateSentences,
+} from "./plain-report.js";
+export {
+  CRAWLER_IDS,
+  FixEase,
+  UNKNOWN_HOW_TO_FIX,
+  UNKNOWN_WHY_IT_MATTERS,
+  allPlainText,
+  hasPlainText,
+  plainText,
+} from "./plain-text.js";
+export { countSyllables, countWords, fleschKincaidGrade } from "./reading-level.js";
 export { BASELINE_VERSION, baselineFromFindings, baselineFromSite, evaluateGate, parseBaseline } from "./gate.js";
 export {
   DEFAULT_MAX_BYTES,

@@ -67,6 +67,8 @@ export class A11yFinding {
     line: number,
     column: number,
     source: A11ySourceValue,
+    elementText?: string | null,
+    headingText?: string | null,
   );
   readonly ruleId: string;
   readonly status: A11yStatusValue;
@@ -79,6 +81,10 @@ export class A11yFinding {
   readonly line: number;
   readonly column: number;
   readonly source: A11ySourceValue;
+  /** The element's own visible text, or null when it has none. The plain-language report reads it first. */
+  readonly elementText: string | null;
+  /** The text of the nearest heading before the element, or null when there is none. */
+  readonly headingText: string | null;
   toString(): string;
 }
 
@@ -301,3 +307,109 @@ export function crawlSite(
 ): Promise<{ pages: FetchResult[]; pagesSkippedByCap: number; pagesSkippedByRobots: number }>;
 
 export function auditSite(startUrl: string, options?: CrawlOptions): Promise<SiteResult>;
+
+/** How hard a fix is for a content editor. None is the undetermined value and a row never carries it. */
+export const FixEase: {
+  readonly None: 0;
+  readonly Easy: 1;
+  readonly Medium: 2;
+  readonly Hard: 3;
+};
+
+export type FixEaseValue = 0 | 1 | 2 | 3;
+
+/** One plain-language row of a rule: what is wrong, who it hurts, how to fix it and how hard that is. */
+export interface PlainTextRow {
+  readonly ruleId: string;
+  readonly whatIsWrong: string;
+  readonly whyItMatters: string;
+  readonly howToFix: string;
+  readonly ease: FixEaseValue;
+}
+
+/** The crawler finding ids, in the order the report lists them. */
+export const CRAWLER_IDS: readonly string[];
+export const UNKNOWN_WHY_IT_MATTERS: string;
+export const UNKNOWN_HOW_TO_FIX: string;
+
+/** Tells whether a rule id has a plain-language row. */
+export function hasPlainText(ruleId: string): boolean;
+/** Reads the plain-language row of a rule, or the fallback row when the table has none. */
+export function plainText(ruleId: string, fallbackWhatIsWrong: string): PlainTextRow;
+/** Every row, sorted by rule id. */
+export function allPlainText(): PlainTextRow[];
+
+/** The syllables of one word, by the short formula. */
+export function countSyllables(word: string): number;
+/** The words of a text, where a word is a run of letters or digits. */
+export function countWords(text: string): number;
+/** The Flesch-Kincaid grade of a text, where 8 means about the eighth school year. */
+export function fleschKincaidGrade(text: string): number;
+
+/** One impact and its count, with the word the report shows. */
+export interface ImpactCount {
+  word: string;
+  count: number;
+}
+
+/** One of the top five fixes: the rule, what is wrong, how many places and how to fix it. */
+export interface TopFix {
+  ruleId: string;
+  whatIsWrong: string;
+  occurrences: number;
+  howToFix: string;
+}
+
+/** One problem on one page: what is wrong, where, who it affects, the fix and the developer line. */
+export interface ReportItem {
+  whatIsWrong: string;
+  where: string;
+  whoItAffects: string;
+  howToFix: string;
+  developerLine: string;
+}
+
+/** One page of the report and the failed findings on it. */
+export interface ReportPageSection {
+  url: string;
+  items: ReportItem[];
+}
+
+/** One thing the tool could not check. */
+export interface CannotCheckItem {
+  text: string;
+}
+
+/** The plain-language report as content, before it is rendered. */
+export interface PlainReport {
+  siteUrl: string;
+  verdict: string;
+  generatedOn: string;
+  counts: readonly ImpactCount[];
+  topFixes: readonly TopFix[];
+  pages: readonly ReportPageSection[];
+  cleanPages: readonly string[];
+  cannotCheck: readonly CannotCheckItem[];
+}
+
+/** Builds the plain-language report of one site, from the site result and an injected yyyy-mm-dd date. */
+export function buildReport(site: SiteResult, generatedOn: string): PlainReport;
+export function renderReportHtml(report: PlainReport): string;
+export function renderReportMarkdown(report: PlainReport): string;
+export function renderReportText(report: PlainReport): string;
+/** Every fixed sentence the report uses, so a test can score the templates on the reading level. */
+export function templateSentences(): string[];
+
+export const REPORT_TITLE: string;
+export const REPORT_FOOTER: string;
+export const NEEDS_REVIEW_ONLY_PAGE: string;
+export const CLEAN_PAGES_PREFIX: string;
+export const WHERE_LABEL: string;
+export const WHO_LABEL: string;
+export const HOW_TO_FIX_LABEL: string;
+export const DEVELOPER_LABEL: string;
+
+/** The SARIF version the writer produces. */
+export const SARIF_VERSION: string;
+/** Writes a run as a SARIF 2.1.0 document, with no trailing newline. */
+export function toSarif(site: SiteResult): string;

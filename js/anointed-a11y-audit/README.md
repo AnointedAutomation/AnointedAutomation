@@ -17,7 +17,7 @@ npx @anointedautomation/anointed-a11y-audit https://example.com/ --format html -
 
 | Option | What it does |
 |---|---|
-| `--format <text\|markdown\|html\|json>` | The report format. Text is the default. |
+| `--format <text\|markdown\|html\|json\|sarif>` | The report format. Text is the default. |
 | `--output <path>` | Write the report to a file instead of the terminal. |
 | `--fail-under <n>` | How many new problems still pass. The default is 0. |
 | `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |
@@ -49,13 +49,38 @@ console.log(toMarkdown(site));
 | `auditSite(startUrl, options)` | Crawls, runs the rules, merges `options.axeImports` and returns the site result |
 | `crawlSite(startUrl, options)` | Crawls only, with the page cap, robots.txt, the sitemap and the same-host rule |
 | `parseAxeResults(json, fileName)`, `mergeAxeResults(site, imports)` | Reads axe-core output and merges it into one report |
-| `toText`, `toMarkdown`, `toHtml`, `toJson` | The plain-language report in four formats |
+| `toText`, `toMarkdown`, `toHtml`, `toJson` | The run report in four formats |
+| `toSarif(site)` | The run as SARIF 2.1.0, for GitHub code scanning and other SARIF readers |
+| `buildReport(site, date)`, `renderReportText`, `renderReportMarkdown`, `renderReportHtml` | The plain-language report a content owner acts on: verdict, top five fixes, page by page, what the tool cannot check |
+| `plainText`, `allPlainText`, `FixEase`, `countSyllables`, `fleschKincaidGrade` | The words per rule and the reading-level check behind them |
 | `parseBaseline`, `baselineFromSite`, `evaluateGate` | The baseline and the CI gate |
 | `ruleRegistry` | The one list of rules, `find(id)` and `allRules()` |
 | `setLogger`, `resetLogger`, `logWarning`, `logError` | The log sink: every caught failure writes one line at Warning or higher, with the id of the call, before it is handled |
 
 The two stacks share the fixtures and the expected finding sequence in `test/fixtures/`, and both test suites read
-them, so a rule that changes on one side fails the other side's test.
+them, so a rule that changes on one side fails the other side's test. The report snapshots in `test/fixtures/reports/`
+come from the .NET suite, and this kit must render them byte for byte.
+
+## Parity with the .NET package
+
+| .NET (`AnointedAutomation.A11yAudit`) | npm (`@anointedautomation/anointed-a11y-audit`) |
+|---|---|
+| `RuleRegistry` | `ruleRegistry` (`find`, `allRules`) |
+| `A11yEngine.EvaluatePage` / `EvaluateSite` | `evaluatePage` / `evaluateSite` |
+| `A11ySiteAuditor.RunAsync` | `auditSite` |
+| `SiteCrawler` / `GuardedFetcher` | `crawlSite` / `createGuardedFetch` |
+| `AxeResultsImporter.Parse` / `Merge` | `parseAxeResults` / `mergeAxeResults` |
+| `A11yReportWriter.ToText` / `ToMarkdown` / `ToHtml`, `A11yJsonReport.Write` | `toText` / `toMarkdown` / `toHtml` / `toJson` |
+| `A11ySarifExport.Write` | `toSarif` |
+| `A11yReportBuilder.Build` | `buildReport` |
+| `A11yReportRenderer.ToText` / `ToMarkdown` / `ToHtml` | `renderReportText` / `renderReportMarkdown` / `renderReportHtml` |
+| `RulePlainText` | `plainText`, `allPlainText`, `hasPlainText` |
+| `FixEase` | `FixEase` |
+| `ReadingLevel` | `countSyllables`, `countWords`, `fleschKincaidGrade` |
+| `A11yBaseline`, `A11yGate` | `parseBaseline`, `baselineFromSite`, `evaluateGate` |
+
+The rule ids, the WCAG criteria, the impacts, the messages, the plain-language text, the report layouts and the JSON
+are the same on both sides, and the numeric enum values equal the .NET enums.
 
 A malformed transport answer, a page list that is not a list of URLs and a malformed axe results file fail fast with a
 `TypeError` or an `AxeImportError`; the kit never reads them as an empty page or an empty list. `setLogger` routes the log

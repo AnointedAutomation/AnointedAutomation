@@ -13,12 +13,13 @@ import { baselineFromSite, evaluateGate, parseBaseline } from "./src/gate.js";
 import { logError } from "./src/log.js";
 import { ruleRegistry } from "./src/registry.js";
 import { toHtml, toJson, toMarkdown, toText } from "./src/report.js";
+import { toSarif } from "./src/sarif.js";
 
 const EXIT_PASS = 0;
 const EXIT_GATE_FAILED = 1;
 const EXIT_INVALID_ARGUMENTS = 2;
 const MAX_FAIL_UNDER = 100000;
-const FORMATS = new Set(["text", "markdown", "md", "html", "json"]);
+const FORMATS = new Set(["text", "markdown", "md", "html", "json", "sarif"]);
 
 /** A bad argument: the call cannot run, and the tool answers with exit code 2. */
 class CliArgumentError extends Error {}
@@ -85,7 +86,7 @@ function parseArguments(args) {
         const value = next(index, argument);
         index++;
         if (!FORMATS.has(value.toLowerCase())) {
-          throw new CliArgumentError(`The option --format takes text, markdown, html or json, not '${value}'.`);
+          throw new CliArgumentError(`The option --format takes text, markdown, html, json or sarif, not '${value}'.`);
         }
         options.format = value.toLowerCase() === "md" ? "markdown" : value.toLowerCase();
         break;
@@ -145,7 +146,7 @@ function usage(writer) {
     "Audits a site against WCAG 2.2 AA, writes a plain-language report and fails the build on new problems.",
     "",
     "Options:",
-    "  --format <text|markdown|html|json>  Report format (default text).",
+    "  --format <text|markdown|html|json|sarif>  Report format (default text).",
     "  --output <path>       Write the report to a file instead of the terminal.",
     "  --fail-under <n>      How many new problems still pass (default 0).",
     "  --max-pages <n>       How many pages to audit, 1 to 500 (default 50).",
@@ -191,6 +192,8 @@ function report(site, format) {
       return toHtml(site);
     case "json":
       return toJson(site);
+    case "sarif":
+      return toSarif(site);
     default:
       return toText(site);
   }
