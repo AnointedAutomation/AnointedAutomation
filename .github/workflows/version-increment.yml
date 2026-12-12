@@ -71,6 +71,7 @@ jobs:
             ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="AnointedAutomation.A11yAudit"
             ["AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"]="AnointedAutomation.A11yAudit.Cli"
             ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="AnointedAutomation.DonationReceipts"
+            ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="AnointedAutomation.GrantKit"
             ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="AnointedAutomation.Deliverability"
             ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="AnointedAutomation.Deliverability.Cli"
             ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="AnointedAutomation.Imaging"

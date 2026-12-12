@@ -72,6 +72,52 @@ await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 // result.RedactedText: "Mail [EMAIL]."
 ```
 
+### AnointedAutomation.GrantKit 1.0.0
+
+Reusable grant answers and a funder report mapper for .NET with no runtime dependencies. `AnswerBank` keeps answers to common grant questions (mission, need, outcomes, evaluation, sustainability, board) as numbered versions with an author label, a date, a word count and a free-text note of where the wording was used, plus case-insensitive topic tags with all/any search, tag rename and merge, a rollback that keeps every version, retire and unretire, and a lossless schema-versioned JSON import and export. `ReportMapper.Map` fills a `ReportTemplate` loaded by `TemplateLoader.FromJson` from plain JSON program data: it resolves each field's `DataPath` to every matching value in document order, applies the field's `TransformSpec`, fills a tagged field from the answer with the lowest id among those that carry the tag, trims that answer with `AnswerTrimmer`, and returns the fields with typed `MappingFinding`s in template order and then code order.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.GrantKit.Bank`, `AnointedAutomation.GrantKit.Templates`, `AnointedAutomation.GrantKit.Mapping`, `AnointedAutomation.GrantKit.Trimming`
+- Key types: `AnswerBank`, `Answer`, `AnswerVersion`, `TagMatch`, `IAnswerBankStore`, `InMemoryAnswerBankStore`, `IGrantClock`, `FixedGrantClock`, `AnswerBankJson`, `GrantKitFormatException`, `ReportTemplate`, `ReportSection`, `ReportField`, `TemplateLoader`, `Limit`, `LimitUnit`, `DataPath`, `DataPathSegment`, `SelectorKind`, `PathResolver`, `PathResult`, `TransformRegistry`, `TransformSpec`, `TransformOutcome`, `TransformStatus`, `AnswerTrimmer`, `TrimOptions`, `TrimResult`, `WordCounter`, `WordCounting`, `ReportMapper`, `MappingOptions`, `MappedReport`, `MappedField`, `MappingFinding`, `FindingCodes`, `FindingSeverity`
+- Key members: `AnswerBank.Add`, `AnswerBank.AddVersion`, `AnswerBank.Get`, `AnswerBank.Latest`, `AnswerBank.Rollback`, `AnswerBank.Retire`, `AnswerBank.Unretire`, `AnswerBank.FindByTags`, `AnswerBank.RenameTag`, `AnswerBank.MergeTags`, `AnswerBank.ToJson`, `AnswerBank.SchemaVersion` (1), `AnswerVersion.createdDate`, `AnswerVersion.wordCount`, `TemplateLoader.FromJson`, `ReportTemplate.Sections`, `ReportField.SourcePath`, `ReportField.BankTag`, `ReportField.Transform`, `ReportField.Limit`, `DataPath.Parse`, `DataPath.Root`, `DataPath.Segments`, `PathResolver.Resolve`, `PathResult.found`, `PathResult.Values`, `PathResult.FailedAt`, `TransformRegistry.Parse`, `TransformRegistry.Apply`, `TransformRegistry.IsKnown`, `TransformRegistry.Names`, `AnswerTrimmer.Trim`, `TrimResult.fits`, `TrimResult.RemovedSegments`, `WordCounter.Count`, `ReportMapper.Map`, `MappedReport.ToJson`, `MappedReport.mappedAt`, `MappedReport.Fields`, `MappedReport.Findings`, `MappedField.FieldId`, `MappedField.SectionId`, `MappedField.Text`, `MappedField.SourcePath`, `MappedField.AnswerId`, `MappedField.answerVersion`, `MappedField.count`, `MappedField.Limit`, `MappingOptions.Clock`, `MappingOptions.staleAfter`, `MappingOptions.wordCounting`, `MappingFinding.code`, `MappingFinding.severity`, `MappingFinding.RemovedSegments`, `FindingCodes.MissingRequired`, `FindingCodes.AmbiguousBankTag`, `Limit.count`, `Limit.unit`, `SelectorKind.All`
+- Notes: a version number starts at 1 and increases by one, and the caller never supplies it; `Add` creates version 1, `AddVersion` creates the highest number plus one and makes it latest, and `Rollback` moves the latest pointer to an earlier number without deleting a version. A tag is trimmed and lower-cased with the invariant culture; `FindByTags` returns answers in id order and never a retired one. A data path is `segment ('.' segment)*` with `segment := name selector?`, `name := [A-Za-z_][A-Za-z0-9_-]*` and `selector := '[' (digits | '*' | name '=' value) ']'`, so `programs[name=Youth].participants`, `programs[*].budget` and `programs[0].name` all resolve; a filter compares with the ordinal rule against the property's string form, `PathResolver.Resolve` returns every match flattened in document order with `found` false and `FailedAt` where it stopped, and a root of `profile` reaches nothing until #877. The transforms are written `name` or `name:argument`: `sum`, `average` and `count` take no argument (an array counts its items), `percent:<path>` divides the values by the denominator path and rounds to 1 decimal, `join:<separator>` defaults to `, `, `date-format:<format>` reads an ISO `yyyy-MM-dd` date, `round:<0-6>` rounds half away from zero and `currency:<USD>` writes two grouped decimals and the code; numbers are `decimal`, every number is written with the invariant culture, a bad argument throws at load and a value of the wrong shape returns `TransformStatus.TypeMismatch` with a message. `AnswerTrimmer` cuts at sentence boundaries first and clause boundaries second, never mid-word or mid-link, counts characters as Unicode text elements, and returns `fits` false with a `trim-impossible` Error finding when the first sentence alone is too long. `ReportMapper.Map` requires a bank when any field carries a tag, returns every field in template order, never cuts program-data text, and orders findings by template order and then code order: `missing-required` (Error), `path-not-found` (Warning), `type-mismatch` (Error), `over-limit` (Warning, or Error when the answer cannot be cut), `stale-answer` (Warning) and `ambiguous-bank-tag` (Info). A tag field uses the answer with the lowest id among the non-retired answers that carry the tag and records the answer id and version; time comes only from `MappingOptions.Clock`; the same inputs and clock give byte-identical JSON.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md)
+
+```bash
+dotnet add package AnointedAutomation.GrantKit
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using AnointedAutomation.GrantKit.Bank;
+using AnointedAutomation.GrantKit.Mapping;
+using AnointedAutomation.GrantKit.Templates;
+using AnointedAutomation.GrantKit.Trimming;
+
+AnswerBank bank = new AnswerBank(
+    new InMemoryAnswerBankStore(),
+    new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)));
+bank.Add("mission", "Mission statement", new List<string> { "mission" }, "We help people in need.", "AF", null);
+
+string templateJson = "{\"id\":\"example\",\"name\":\"Example Trust\",\"sections\":[{\"id\":\"main\",\"title\":\"Main\",\"fields\":[{\"id\":\"participants\",\"label\":\"Participants served\",\"source\":\"programs[*].participants\",\"transform\":\"sum\",\"required\":true},{\"id\":\"mission\",\"label\":\"Mission statement\",\"bankTag\":\"mission\",\"limit\":{\"words\":20}}]}]}";
+ReportTemplate template = TemplateLoader.FromJson(templateJson);
+
+using JsonDocument data = JsonDocument.Parse("{\"programs\":[{\"name\":\"Youth\",\"participants\":40},{\"name\":\"Seniors\",\"participants\":25}]}");
+MappedReport report = ReportMapper.Map(
+    template,
+    data.RootElement,
+    bank,
+    new MappingOptions(
+        new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)),
+        TimeSpan.FromDays(365),
+        WordCounting.Whitespace));
+
+Console.WriteLine(report.Fields[0].Text);   // 65
+Console.WriteLine(report.ToJson());
+```
+
 ### AnointedAutomation.SEO 1.3.0
 
 Agent and search readiness for .NET with no runtime dependencies. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
