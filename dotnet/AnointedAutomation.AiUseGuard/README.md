@@ -88,7 +88,8 @@ string reply = await guarded.Complete(prompt, cancellationToken);
 ```
 
 The decorator implements the same port and keeps the inner model's `Name`, so it drops over the Anthropic, OpenAI or
-Gemini adapter with no change to the adapter and no change to the caller. The reply comes back unchanged by default; pass
+Gemini adapter with no change to the adapter and no change to the caller. A composition test in each adapter's test
+project proves it: the adapter sends the masked prompt and the caller gets the adapter's reply. The reply comes back unchanged by default; pass
 `restorePlaceholders: true` with the placeholder style to put the original values back into the reply:
 
 ```csharp

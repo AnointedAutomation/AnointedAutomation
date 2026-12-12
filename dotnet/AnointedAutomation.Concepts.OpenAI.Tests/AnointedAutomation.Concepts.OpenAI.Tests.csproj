@@ -25,6 +25,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\AnointedAutomation.AiUseGuard\AnointedAutomation.AiUseGuard.csproj" />
     <ProjectReference Include="..\AnointedAutomation.Concepts.OpenAI\AnointedAutomation.Concepts.OpenAI.csproj" />
   </ItemGroup>
 
