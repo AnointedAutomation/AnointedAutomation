@@ -15,7 +15,7 @@ namespace AnointedAutomation.GrantKit.Tests
     {
         /// <summary>The Markdown output is exactly the committed golden file.</summary>
         [Fact]
-        public void Markdown_MatchesTheGoldenFile()
+        public void Markdown_MatchesGolden()
         {
             string expected = ReadGolden("report.md");
             string actual = new MarkdownRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
@@ -25,7 +25,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
         /// <summary>The plain text output is exactly the committed golden file.</summary>
         [Fact]
-        public void Text_MatchesTheGoldenFile()
+        public void Text_MatchesGolden()
         {
             string expected = ReadGolden("report.txt");
             string actual = new TextRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
@@ -35,7 +35,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
         /// <summary>The JSON output is exactly the committed golden file.</summary>
         [Fact]
-        public void Json_MatchesTheGoldenFile()
+        public void Json_MatchesGolden()
         {
             string expected = ReadGolden("report.json");
             string actual = new JsonRenderer().Render(RendererFixture.Template(), RendererFixture.Report());
