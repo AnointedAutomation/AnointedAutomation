@@ -11,7 +11,28 @@
   "nonCashDescription": null,
   "acknowledgment": "recommended",
   "path": "quidProQuo",
-  "statement": "In exchange for this contribution, the organization provided A signed book with a good-faith estimated value of $150.00.",
-  "quidProQuoResult": null,
-  "findings": []
+  "statement": "In exchange for this contribution, the organization provided A signed book with a good-faith estimated value of $150.00. The amount of the contribution deductible for federal income tax purposes is limited to the excess of $100.00 over the value of goods or services provided, $150.00.",
+  "quidProQuoResult": {
+    "disclosureRequired": true,
+    "paymentMinor": 10000,
+    "benefitValueMinor": 15000,
+    "deductibleMinor": 0,
+    "statement": "The amount of the contribution deductible for federal income tax purposes is limited to the excess of $100.00 over the value of goods or services provided, $150.00.",
+    "findings": [
+      {
+        "code": "qpq.benefit-exceeds-payment",
+        "severity": "warning",
+        "message": "Gift g0001 benefit value $150.00 exceeds the payment $100.00, so the deductible amount is zero.",
+        "subjectId": "g0001"
+      }
+    ]
+  },
+  "findings": [
+    {
+      "code": "qpq.benefit-exceeds-payment",
+      "severity": "warning",
+      "message": "Gift g0001 benefit value $150.00 exceeds the payment $100.00, so the deductible amount is zero.",
+      "subjectId": "g0001"
+    }
+  ]
 }

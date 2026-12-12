@@ -63,6 +63,21 @@ namespace AnointedAutomation.DonationReceipts.Receipts
             string statement = StatementFor(organization, gift, reportableBenefits, options.Texts);
 
             List<ReceiptFinding> findings = new List<ReceiptFinding>();
+            QuidProQuoResult? quidProQuoResult = null;
+            if (path == ReceiptPath.QuidProQuo)
+            {
+                // IRS Publication 1771, "Quid pro quo contributions": a receipt for a payment over 75.00 that came
+                // with goods or services states the deductible split right after the goods-or-services sentence, so the
+                // donor reads one statement and not two.
+                quidProQuoResult = QuidProQuo.Evaluate(gift, options.Texts, organization.IsReligiousOrg);
+                findings.AddRange(quidProQuoResult.Findings);
+                string? disclosure = quidProQuoResult.Statement;
+                if (quidProQuoResult.DisclosureRequired && disclosure != null)
+                {
+                    statement = statement + " " + disclosure;
+                }
+            }
+
             if (string.IsNullOrWhiteSpace(statement))
             {
                 // IRS Publication 1771, "Written acknowledgment": an acknowledgment with no goods-or-services
@@ -116,7 +131,7 @@ namespace AnointedAutomation.DonationReceipts.Receipts
                 acknowledgment,
                 path,
                 statement,
-                null,
+                quidProQuoResult,
                 findings);
         }
 

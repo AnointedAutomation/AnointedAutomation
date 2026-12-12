@@ -566,11 +566,13 @@ model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, 
 - Abstractions (`.Abstractions`): `IClock` / `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`
   / `RenderOptions`.
 - Receipts (`.Receipts`): `ReceiptBuilder`, `ReceiptOptions`, `ReceiptPath` and `InMemoryReceiptNumbering`.
-- Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuoResult` and `StatementTexts`.
+- Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuo` (the $75 disclosure and
+  the deductible split), `QuidProQuoResult`, `InsubstantialPolicy` (caller-supplied yearly limits) and `StatementTexts`.
 - Formatting (`.Formatting`): `MoneyFormat`.
 - No `PackageReference`; `PackageReadmeFile` README.md. Tests (`AnointedAutomation.DonationReceipts.Tests`, xunit):
-  `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `HouseholdResolverTests`,
-  `MoneyFormatTests`, `InMemoryReceiptNumberingTests`, `SourceGuardTests`.
+  `ModelValidationTests`, `FixedClockTests`, `ReceiptBuilderTests`, `NonCashReceiptTests`, `QuidProQuoTests`,
+  `InsubstantialPolicyTests`, `HouseholdResolverTests`, `MoneyFormatTests`, `InMemoryReceiptNumberingTests`,
+  `SourceGuardTests`.
 
 ## JavaScript Packages (`js/`)
 

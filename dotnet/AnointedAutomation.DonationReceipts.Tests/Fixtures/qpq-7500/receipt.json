@@ -12,6 +12,13 @@
   "acknowledgment": "recommended",
   "path": "quidProQuo",
   "statement": "In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.",
-  "quidProQuoResult": null,
+  "quidProQuoResult": {
+    "disclosureRequired": false,
+    "paymentMinor": 7500,
+    "benefitValueMinor": 4000,
+    "deductibleMinor": 3500,
+    "statement": null,
+    "findings": []
+  },
   "findings": []
 }

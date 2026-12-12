@@ -92,7 +92,10 @@ namespace AnointedAutomation.DonationReceipts
         /// <summary>The goods-or-services statement, filled from the caller's statement texts.</summary>
         public string Statement { get; }
 
-        /// <summary>The quid pro quo result, when the quid pro quo rules have run; null in this release.</summary>
+        /// <summary>
+        /// The quid pro quo split and disclosure, for a cash-type gift that came with goods or services; null on every
+        /// other path, where no disclosure applies.
+        /// </summary>
         public QuidProQuoResult? QuidProQuoResult { get; }
 
         /// <summary>The findings the rules produced, ordered by code.</summary>

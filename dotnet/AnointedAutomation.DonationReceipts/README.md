@@ -5,8 +5,9 @@ Per-gift receipt rules and household de-duplication for charitable gifts, with n
 written-acknowledgment rule, the exact IRS Publication 1771 "no goods or services" statement, the
 intangible-religious-benefits statement, the goods-and-services statement with a good-faith value, typed compliance
 findings, non-cash acknowledgments that describe property without valuing it, and a deterministic household resolver.
-The model is checked at construction; `ReceiptBuilder` returns a receipt as data. HTML, the deductible split and
-year-end statements land in later issues of the epic.
+The model is checked at construction; `ReceiptBuilder` returns a receipt as data. The $75 quid pro quo disclosure and
+the deductible split are computed in integer minor units. HTML and year-end statements land in later issues of the
+epic.
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.DonationReceipts`.
 
@@ -67,6 +68,9 @@ Organization organization = new Organization("Example Charity", "12-3456789", ad
 | `AcknowledgmentPolicy` | `For(Gift)` | Per gift, never per donor. |
 | `ReceiptPath` | `None`, `Standard`, `QuidProQuo`, `NonCash` | Which rules produced the receipt. |
 | `StatementTexts` / `StatementTexts.Pub1771` | `NoGoodsOrServices`, `IntangibleReligiousBenefits`, `GoodsOrServicesProvided`, `QuidProQuo` | One table, overridable per organization; no hidden default. |
+| `QuidProQuo` | `Evaluate(Gift, StatementTexts, bool organizationIsReligious)` | The $75 disclosure and the deductible split. |
+| `QuidProQuoResult` | `DisclosureRequired`, `PaymentMinor`, `BenefitValueMinor`, `DeductibleMinor`, `Statement`, `Findings` | Carried on `Receipt.QuidProQuoResult`; `Statement` is null when no disclosure is due. |
+| `InsubstantialPolicy` | `IsInsubstantial(paymentMinor, benefitValueMinor)`, `LowCostArticleMaxMinor`, `MaxBenefitMinor`, `MaxPercentOfPaymentBasisPoints` | The caller passes the year's limits, because the IRS adjusts them every year. |
 | `ReceiptOptions` | `Texts`, `Clock`, `Numbering`, `DonorFilingDeadline` | The texts, clock and numbering are required; a null deadline turns the timing finding off. |
 | `ReceiptBuilder` | `Build(Organization, Donor, Gift, ReceiptOptions)` | Returns one `Receipt`. |
 | `InMemoryReceiptNumbering` | `Next()` | Thread-safe prefix plus a zero-padded counter, for tests and one process run. |
@@ -108,6 +112,13 @@ Console.WriteLine(receipt.ToJson());
   summed good-faith value, including on a non-cash gift, which must never claim that nothing was provided. A cash-type
   gift with one routes to `ReceiptPath.QuidProQuo`; a non-cash gift keeps `ReceiptPath.NonCash` but still states the
   goods and services. A benefit that needs a value but has none is an `ArgumentException`, never an assumed price.
+- **Quid pro quo disclosure.** A cash-type payment over 75.00 that came with a substantial benefit is a quid pro quo
+  contribution, and exactly 75.00 is not over the threshold. The receipt then states the goods or services, a space,
+  then the Publication 1771 disclosure, which names the payment, the good-faith value and the excess. The deductible
+  part is `payment - benefit value`, never below zero, on every payment, because the donor subtracts the benefit even
+  when no disclosure is due. A benefit worth more than the payment keeps the deduction at zero and adds the
+  `qpq.benefit-exceeds-payment` Warning. Nothing in the rule is a constant the library picks: the insubstantial test is
+  the caller's `InsubstantialPolicy` or the per-benefit `IsInsubstantial` flag.
 - **Intangible religious benefits.** Only a religious organization, and only when every benefit is intangible and
   religious, gets the Publication 1771 intangible-religious-benefits statement. The same benefit at a non-religious
   organization is ordinary goods or services.
