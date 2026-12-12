@@ -19,12 +19,13 @@ namespace AnointedAutomation.Concepts.Conscience
     public interface IJudgmentStore
     {
         /// <summary>
-        /// Stores one judgment.
+        /// Stores one judgment, or returns the record already stored for the same owner, action key and
+        /// model. The call is idempotent, so two concurrent checks of one action cannot fail each other.
         /// </summary>
         /// <param name="record">The record to store; not null.</param>
         /// <param name="cancellationToken">Cancels the write.</param>
-        /// <returns>A task that completes when the record is stored.</returns>
-        Task Add(JudgmentRecord record, CancellationToken cancellationToken);
+        /// <returns>The stored record: <paramref name="record"/> when it was new, otherwise the first one.</returns>
+        Task<JudgmentRecord> AddOrGet(JudgmentRecord record, CancellationToken cancellationToken);
 
         /// <summary>
         /// Finds the owner's judgment for an action key and model.
@@ -48,8 +49,7 @@ namespace AnointedAutomation.Concepts.Conscience
 
         /// <inheritdoc/>
         /// <exception cref="ArgumentNullException">The record is null.</exception>
-        /// <exception cref="InvalidOperationException">The owner already has a judgment for this action key and model.</exception>
-        public Task Add(JudgmentRecord record, CancellationToken cancellationToken)
+        public Task<JudgmentRecord> AddOrGet(JudgmentRecord record, CancellationToken cancellationToken)
         {
             if (record == null)
             {
@@ -60,15 +60,15 @@ namespace AnointedAutomation.Concepts.Conscience
             string key = KeyOf(record.Owner, record.ActionKey, record.Model);
             lock (gate)
             {
-                if (byKey.ContainsKey(key))
+                JudgmentRecord? stored;
+                if (byKey.TryGetValue(key, out stored))
                 {
-                    throw new InvalidOperationException("A judgment already exists for this action key and model.");
+                    return Task.FromResult(stored);
                 }
 
                 byKey.Add(key, record);
+                return Task.FromResult(record);
             }
-
-            return Task.CompletedTask;
         }
 
         /// <inheritdoc/>

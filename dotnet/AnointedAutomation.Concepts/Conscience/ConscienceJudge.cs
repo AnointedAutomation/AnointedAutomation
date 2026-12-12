@@ -4,6 +4,7 @@
 // Stewarded by Alexander Fields
 
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -23,11 +24,12 @@ namespace AnointedAutomation.Concepts.Conscience
     /// </summary>
     public sealed class ConscienceJudge
     {
-        /// <summary>How many proposed actions the judge handles.</summary>
+        /// <summary>The structured language model the judge calls once per action.</summary>
         private readonly IStructuredLanguageModel model;
         private readonly ConscienceReplyParser parser;
         private readonly IJudgmentStore store;
         private readonly OwnerScope owner;
+        private readonly ConcurrentDictionary<string, Task<ConscienceResult>> inFlight;
 
         /// <summary>
         /// Initializes a new instance of the <see cref="ConscienceJudge"/> class.
@@ -63,6 +65,7 @@ namespace AnointedAutomation.Concepts.Conscience
             this.parser = parser;
             this.store = store;
             this.owner = owner;
+            inFlight = new ConcurrentDictionary<string, Task<ConscienceResult>>(StringComparer.Ordinal);
         }
 
         /// <summary>Gets the model name recorded with each judgment.</summary>
@@ -71,7 +74,9 @@ namespace AnointedAutomation.Concepts.Conscience
         /// <summary>
         /// Judges an action. A stored judgment for the same owner, action content and model answers
         /// without a model call; otherwise one structured call is made, parsed, decided, stored and
-        /// returned. A model or parse failure is logged and rethrown, and never becomes an allow.
+        /// returned. Concurrent checks of the same content share one in-flight call, and the store keeps
+        /// the first answer, so a race never pays twice and never fails a valid check. A model or parse
+        /// failure is logged and rethrown, and never becomes an allow.
         /// </summary>
         /// <param name="action">The action to judge; not null.</param>
         /// <param name="ct">Cancels the model call.</param>
@@ -86,6 +91,35 @@ namespace AnointedAutomation.Concepts.Conscience
             }
 
             string actionKey = ActionKey.For(action);
+            JudgmentRecord? stored = await store.Find(owner, actionKey, model.Name, ct).ConfigureAwait(false);
+            if (stored != null)
+            {
+                return stored.Result;
+            }
+
+            string cacheKey = owner.OwnerId + "|" + actionKey + "|" + model.Name;
+            Task<ConscienceResult> shared = inFlight.GetOrAdd(cacheKey, delegate { return JudgeOnce(action, actionKey, ct); });
+            try
+            {
+                return await shared.ConfigureAwait(false);
+            }
+            finally
+            {
+                inFlight.TryRemove(new KeyValuePair<string, Task<ConscienceResult>>(cacheKey, shared));
+            }
+        }
+
+        /// <summary>
+        /// Makes the one paid judgment for an action content when no other check is making it. It reads the
+        /// store once more (another judge may have stored the answer after the first miss), then composes,
+        /// calls, parses and decides, and keeps whichever record the store holds first.
+        /// </summary>
+        /// <param name="action">The action to judge.</param>
+        /// <param name="actionKey">The action key.</param>
+        /// <param name="ct">Cancels the model call.</param>
+        /// <returns>The result.</returns>
+        private async Task<ConscienceResult> JudgeOnce(ConscienceAction action, string actionKey, CancellationToken ct)
+        {
             JudgmentRecord? stored = await store.Find(owner, actionKey, model.Name, ct).ConfigureAwait(false);
             if (stored != null)
             {
@@ -108,13 +142,13 @@ namespace AnointedAutomation.Concepts.Conscience
 
             ConscienceResult result = Decide(action, parsed);
             JudgmentRecord record = new JudgmentRecord(owner, actionKey, model.Name, reply, result, DateTimeOffset.UtcNow);
-            await store.Add(record, ct).ConfigureAwait(false);
-            if (result.Verdict != ConscienceVerdict.Allow)
+            JudgmentRecord kept = await store.AddOrGet(record, ct).ConfigureAwait(false);
+            if (object.ReferenceEquals(kept, record) && kept.Result.Verdict != ConscienceVerdict.Allow)
             {
-                LogMessage.Warning($"Conscience {result.Verdict} action {action.Id} by {action.Actor.Id}: {result.Reason}");
+                LogMessage.Warning($"Conscience {kept.Result.Verdict} action {action.Id} by {action.Actor.Id}: {kept.Result.Reason}");
             }
 
-            return result;
+            return kept.Result;
         }
 
         /// <summary>

@@ -143,6 +143,29 @@ namespace AnointedAutomation.Concepts.Tests
             Assert.Same(firstResult, secondResult);
         }
 
+        /// <summary>Two concurrent checks of the same content share one paid call and both succeed with the same result.</summary>
+        [Fact]
+        public async Task Judge_ConcurrentCalls_SameAction_CallModelOnce_AndBothSucceed()
+        {
+            ConscienceKit.BlockingModel model = new ConscienceKit.BlockingModel(ConscienceKit.Reply());
+            ConscienceJudge judge = new ConscienceJudge(model, new ConscienceReplyParser(), new InMemoryJudgmentStore(), ConscienceKit.Owner());
+            ConscienceAction action = Subject();
+
+            Task<ConscienceResult> first = judge.Judge(action, CancellationToken.None);
+            while (model.Calls == 0)
+            {
+                await Task.Yield();
+            }
+
+            Task<ConscienceResult> second = judge.Judge(action, CancellationToken.None);
+            model.Release();
+            ConscienceResult[] results = await Task.WhenAll(first, second);
+
+            Assert.Equal(1, model.Calls);
+            Assert.Equal(ConscienceVerdict.Allow, results[0].Verdict);
+            Assert.Same(results[0], results[1]);
+        }
+
         /// <summary>A model failure is rethrown and nothing is stored, so the action is never allowed by accident.</summary>
         [Fact]
         public async Task Judge_ModelThrows_Rethrows_NoStoreEntry()
