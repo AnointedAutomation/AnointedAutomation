@@ -87,6 +87,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 return Unusable(domain, DmarcPolicy.None, report);
             }
 
+            ReportMisplacedRecords(name, answer.Records, report);
             List<string> records = SelectRecords(answer.Records);
             if (records.Count > 1)
             {
@@ -113,6 +114,7 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 return Unusable(domain, DmarcPolicy.None, report);
             }
 
+            ReportMisplacedRecords(organizationalName, organizationalAnswer.Records, report);
             List<string> organizationalRecords = SelectRecords(organizationalAnswer.Records);
             if (organizationalRecords.Count > 1)
             {
@@ -521,6 +523,61 @@ namespace AnointedAutomation.Deliverability.Dmarc
                 }
             }
             return dmarc;
+        }
+
+        /// <summary>
+        /// Reports a TXT record that carries <c>v=DMARC1</c> outside the first tag position. Discovery discards such a
+        /// record (RFC 7489 section 6.6.3), so it never decides the policy, but the order is still the publisher's
+        /// mistake and the record is reported as <c>dmarc.syntax</c>.
+        /// </summary>
+        /// <param name="name">The name that was queried.</param>
+        /// <param name="records">The TXT records of that name.</param>
+        /// <param name="report">The report the findings go into.</param>
+        private static void ReportMisplacedRecords(string name, IReadOnlyList<string> records, DeliverabilityReport report)
+        {
+            for (int i = 0; i < records.Count; i++)
+            {
+                string record = records[i].Trim();
+                if (record.Length == 0 || IsDmarcRecord(record))
+                {
+                    continue;
+                }
+                if (!CarriesVersionTag(record))
+                {
+                    continue;
+                }
+                report.Add(Finding(
+                    "dmarc.syntax",
+                    DeliverabilitySeverity.Error,
+                    "The TXT record at " + name + " carries v=DMARC1 but not as its first tag, so receivers discard it as a DMARC record.",
+                    record,
+                    TagDoc));
+            }
+        }
+
+        /// <summary>Tells whether a TXT record carries the <c>v=DMARC1</c> tag in any position.</summary>
+        /// <param name="record">The TXT record, trimmed.</param>
+        /// <returns>True when one part is the version tag.</returns>
+        private static bool CarriesVersionTag(string record)
+        {
+            string[] parts = record.Split(';');
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string segment = parts[i].Trim();
+                int equals = segment.IndexOf('=');
+                if (equals <= 0)
+                {
+                    continue;
+                }
+                string tagName = segment.Substring(0, equals).Trim();
+                string tagValue = segment.Substring(equals + 1).Trim();
+                if (string.Equals(tagName, VersionTag, StringComparison.OrdinalIgnoreCase)
+                    && string.Equals(tagValue, VersionValue, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         /// <summary>
