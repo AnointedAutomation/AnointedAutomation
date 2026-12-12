@@ -269,6 +269,23 @@ namespace AnointedAutomation.GrantKit.Tests
         }
 
         /// <summary>
+        /// Proves a percent past the decimal range is a type-mismatch finding, not an exception, since the exponent
+        /// notation makes a value like 1e27 easy to reach.
+        /// </summary>
+        [Fact]
+        public void Map_PercentPastDecimalRange_ReportsTypeMismatch()
+        {
+            MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
+                Template(Field("share", true, "value", "percent", null)),
+                ProgramData.FromJson("{ \"value\": 1e27 }"));
+
+            Assert.Null(Assert.Single(report.Fields).Text);
+            MappingFinding finding = Assert.Single(report.Findings);
+            Assert.Equal(FindingCodes.TypeMismatch, finding.Code);
+            Assert.Equal("value", finding.Path);
+        }
+
+        /// <summary>
         /// Proves date-format writes the day as the data writes it, so a date with a negative offset never moves to
         /// the next UTC day on a funder report.
         /// </summary>

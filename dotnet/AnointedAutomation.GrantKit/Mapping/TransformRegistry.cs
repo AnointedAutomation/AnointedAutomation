@@ -176,6 +176,12 @@ namespace AnointedAutomation.GrantKit.Mapping
                 return false;
             }
 
+            // A percent past the decimal range is a finding too, never a throw.
+            if (Math.Abs(number) > decimal.MaxValue / 100m)
+            {
+                return false;
+            }
+
             text = FormatRounded(number * 100m, 2) + "%";
             return true;
         }
