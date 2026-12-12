@@ -129,17 +129,28 @@ namespace AnointedAutomation.A11yAudit.Cli
         /// <param name="output">Where the report goes.</param>
         /// <param name="error">Where the gate summary goes.</param>
         /// <param name="handler">The transport, or null for a real HTTP client.</param>
-        /// <returns>0 for a pass, 1 for a gate failure.</returns>
+        /// <returns>0 for a pass, 1 for a gate failure, 2 for an axe results file it cannot read.</returns>
         private static int Audit(CliOptions options, TextWriter output, TextWriter error, CrawlHttpHandler? handler)
         {
             GuardedFetcher fetcher = handler == null
                 ? new GuardedFetcher()
                 : new GuardedFetcher(handler, GuardedFetcher.DefaultTimeout, GuardedFetcher.DefaultMaxBytes);
 
-            IReadOnlyList<A11yFinding>? imported = null;
-            if (options.axePath != null)
+            List<AxePageResults> imports = new List<AxePageResults>();
+            for (int i = 0; i < options.AxePaths.Count; i++)
             {
-                imported = AxeReportImporter.Import(File.ReadAllText(options.axePath), options.siteUrl!);
+                string path = options.AxePaths[i];
+                try
+                {
+                    IReadOnlyList<AxePageResults> pages = AxeResultsImporter.Parse(File.ReadAllText(path), path);
+                    imports.AddRange(pages);
+                }
+                catch (AxeImportException exception)
+                {
+                    LogMessage.Warning("A11yCli: axe results file " + path + " rejected", exception);
+                    error.WriteLine("anointed-a11y-audit: " + exception.Message);
+                    return ExitInvalidArguments;
+                }
             }
 
             A11yBaseline? baseline = null;
@@ -150,9 +161,13 @@ namespace AnointedAutomation.A11yAudit.Cli
 
             CrawlOptions crawl = new CrawlOptions(options.maxPages, true, true, options.PageUrls);
             A11ySiteResult site = A11ySiteAuditor
-                .RunAsync(options.siteUrl!, crawl, fetcher, imported, CancellationToken.None)
+                .RunAsync(options.siteUrl!, crawl, fetcher, null, CancellationToken.None)
                 .GetAwaiter()
                 .GetResult();
+            if (imports.Count > 0)
+            {
+                site = AxeResultsImporter.Merge(site, imports.AsReadOnly());
+            }
 
             string report = WriteReport(site, options.Format);
             if (options.outputPath == null)
@@ -259,7 +274,7 @@ namespace AnointedAutomation.A11yAudit.Cli
             writer.WriteLine("  --fail-under <n>      How many new problems still pass (default 0).");
             writer.WriteLine("  --max-pages <n>       How many pages to audit, 1 to 500 (default 50).");
             writer.WriteLine("  --url <page>          Audit one more page; repeat the option for more.");
-            writer.WriteLine("  --axe <path>          Merge the violations of an axe-core JSON report.");
+            writer.WriteLine("  --axe-results <path>  Merge an axe-core JSON result; repeat the option for more pages.");
             writer.WriteLine("  --baseline <path>     Do not count the problems this baseline accepts.");
             writer.WriteLine("  --write-baseline <path>  Write this run's problems as a baseline file.");
             writer.WriteLine("  --list-rules          List every rule, its WCAG criterion and its impact.");
@@ -272,7 +287,7 @@ namespace AnointedAutomation.A11yAudit.Cli
             writer.WriteLine("  2  an argument or an input file was invalid");
             writer.WriteLine();
             writer.WriteLine("The tool reads HTML only. Color contrast, focus order, keyboard traps, target size and content on");
-            writer.WriteLine("hover need a browser and a person, and axe-core JSON covers them when you merge it with --axe.");
+            writer.WriteLine("hover need a browser and a person, and axe-core JSON covers them when you merge it with --axe-results.");
         }
     }
 }

@@ -51,16 +51,55 @@ namespace AnointedAutomation.A11yAudit
             A11yImpact impact,
             string help,
             string helpUrl)
+            : this(id, criteria, level, impact, help, helpUrl, false)
+        {
+        }
+
+        /// <summary>
+        /// Creates a rule an axe-core import registered. An imported best-practice rule may name no WCAG criterion and no
+        /// conformance level, because axe tests it without one; every other rule keeps the checks of the public
+        /// constructor. Only the importer calls this overload.
+        /// </summary>
+        /// <param name="id">Stable kebab-case id, for example <c>axe/color-contrast</c>. Not null or blank.</param>
+        /// <param name="criteria">
+        /// The WCAG 2.2 success criteria the rule tests; empty only for a best-practice rule. Every entry must be
+        /// <c>major.minor.sub</c>.
+        /// </param>
+        /// <param name="level">The conformance level; <see cref="A11yLevel.None"/> only for a best-practice rule.</param>
+        /// <param name="impact">How much a failure blocks a person. <see cref="A11yImpact.None"/> is rejected.</param>
+        /// <param name="help">Plain-language explanation and fix. Not null or blank.</param>
+        /// <param name="helpUrl">
+        /// The W3C Understanding page, or the help URL axe gave for a best-practice rule. Not null or blank, and an
+        /// absolute http or https URL.
+        /// </param>
+        /// <param name="allowBestPractice">True to allow no criterion and no level, as an axe best-practice rule has.</param>
+        /// <exception cref="ArgumentException">
+        /// A string is blank, a criterion is not <c>major.minor.sub</c>, the impact is
+        /// <see cref="A11yImpact.None"/>, the level is <see cref="A11yLevel.None"/> without the best-practice flag, or a
+        /// help URL is not the expected page.
+        /// </exception>
+        internal A11yRule(
+            string id,
+            IReadOnlyList<string> criteria,
+            A11yLevel level,
+            A11yImpact impact,
+            string help,
+            string helpUrl,
+            bool allowBestPractice)
         {
             if (string.IsNullOrWhiteSpace(id))
             {
                 throw new ArgumentException("A rule needs an id.", nameof(id));
             }
-            if (criteria == null || criteria.Count == 0)
+            if (criteria == null)
+            {
+                throw new ArgumentException("A rule needs a criteria list; use an empty one for a best-practice rule.", nameof(criteria));
+            }
+            if (criteria.Count == 0 && !allowBestPractice)
             {
                 throw new ArgumentException("A rule needs at least one WCAG success criterion.", nameof(criteria));
             }
-            if (level == A11yLevel.None)
+            if (level == A11yLevel.None && !allowBestPractice)
             {
                 throw new ArgumentException("A rule needs a conformance level of A or AA.", nameof(level));
             }
@@ -76,11 +115,17 @@ namespace AnointedAutomation.A11yAudit
             {
                 throw new ArgumentException("A rule needs a help URL.", nameof(helpUrl));
             }
-            if (!helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
+            if (!allowBestPractice && !helpUrl.StartsWith(HelpUrlPrefix, StringComparison.Ordinal))
             {
                 throw new ArgumentException(
                     "A rule help URL must start with " + HelpUrlPrefix + ".",
                     nameof(helpUrl));
+            }
+            if (allowBestPractice
+                && !helpUrl.StartsWith("https://", StringComparison.Ordinal)
+                && !helpUrl.StartsWith("http://", StringComparison.Ordinal))
+            {
+                throw new ArgumentException("A rule help URL must be an absolute web URL.", nameof(helpUrl));
             }
 
             List<string> copy = new List<string>(criteria.Count);

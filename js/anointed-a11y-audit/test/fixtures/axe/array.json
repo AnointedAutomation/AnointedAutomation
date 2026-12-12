@@ -1,0 +1,44 @@
+[
+  {
+    "url": "https://example.com/",
+    "violations": [
+      {
+        "id": "image-alt",
+        "impact": "critical",
+        "tags": ["cat.text-alternatives", "wcag2a", "wcag111"],
+        "help": "Images need a short text alternative.",
+        "helpUrl": "https://example.com/axe/image-alt",
+        "nodes": [
+          {
+            "html": "<img src=\"a.png\">",
+            "target": ["main > img"],
+            "failureSummary": "The image has no alt attribute."
+          }
+        ]
+      }
+    ],
+    "incomplete": [],
+    "passes": []
+  },
+  {
+    "url": "https://example.com/about",
+    "violations": [
+      {
+        "id": "resize-text",
+        "impact": "moderate",
+        "tags": ["cat.resize", "wcag2aa", "wcag1410"],
+        "help": "Text must reflow without losing content.",
+        "helpUrl": "https://example.com/axe/resize-text",
+        "nodes": [
+          {
+            "html": "<p>About</p>",
+            "target": ["main > p"],
+            "failureSummary": "The content cannot reflow."
+          }
+        ]
+      }
+    ],
+    "incomplete": [],
+    "passes": []
+  }
+]

@@ -19,7 +19,7 @@ anointed-a11y-audit https://example.com/ --format html --output a11y-report.html
 | `--fail-under <n>` | How many new problems still pass. The default is 0. |
 | `--max-pages <n>` | How many pages to audit, 1 to 500. The default is 50. |
 | `--url <page>` | Audit one more page. Repeat the option for more. |
-| `--axe <path>` | Merge the violations of an axe-core JSON report. |
+| `--axe-results <path>` | Merge an axe-core JSON result. Repeat the option for one file per page. |
 | `--baseline <path>` | Do not count the problems this baseline accepts. |
 | `--write-baseline <path>` | Write this run's problems as a baseline file. |
 | `--list-rules` | List every rule, its WCAG criterion and its impact. |

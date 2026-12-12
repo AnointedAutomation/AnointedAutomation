@@ -1,0 +1,36 @@
+{
+  "url": "https://example.com/",
+  "violations": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "tags": ["cat.color", "wcag2aa", "wcag143"],
+      "help": "Text must contrast enough with its background.",
+      "helpUrl": "https://example.com/axe/color-contrast",
+      "nodes": [
+        {
+          "html": "<p class=\"muted\">Grey text</p>",
+          "target": ["main > p.muted"],
+          "failureSummary": "Fix any of the following:\n  Contrast 2.1:1 is below 4.5:1"
+        }
+      ]
+    }
+  ],
+  "incomplete": [
+    {
+      "id": "scrollable-region-focusable",
+      "impact": null,
+      "tags": ["cat.keyboard", "wcag2a", "wcag211"],
+      "help": "A scrolling area must be reachable with a keyboard.",
+      "helpUrl": "https://example.com/axe/scrollable-region-focusable",
+      "nodes": [
+        {
+          "html": "<div class=\"scroll\">Long list</div>",
+          "target": ["div.scroll"],
+          "failureSummary": "The element has scrollable content."
+        }
+      ]
+    }
+  ],
+  "passes": []
+}

@@ -73,12 +73,34 @@ same-host link in document order, breadth first.
 - robots.txt is obeyed for the `*` group and for `anointed-a11y-audit`, with the longest `Allow`/`Disallow` match winning.
 - Two spellings of one page fetch once: the fragment is dropped, the host is lower case and a default port is removed.
 
-## axe-core import
+## Adding axe-core results
 
-The kit does not bundle or wrap axe-core. `AxeReportImporter.Import(json, pageUrl)` reads the JSON that the user's own
-axe run wrote and turns each violation node into a finding, and `Merge` turns a problem both stacks report on one
-element into one finding with source `Both`. Reading axe's JSON output imposes no MPL-2.0 obligation on this MIT code;
-axe-core itself is MPL-2.0 (file-level copyleft), which is fine to use unmodified.
+The kit does not bundle or wrap axe-core. It reads the JSON a run of axe-core on your machine wrote and merges its
+violations and incomplete items into the same report, so a rendered-only failure such as color contrast appears next to
+the native findings.
+
+Make the file on your side with `@axe-core/cli`:
+
+```bash
+npx @axe-core/cli https://example.com/ --save axe-home.json
+```
+
+or from a script with the axe API, one result object per page. Then give the files to the tool, one option per file:
+
+```bash
+anointed-a11y-audit https://example.com/ --axe-results axe-home.json --axe-results axe-about.json
+```
+
+`AxeResultsImporter.Parse(json, fileName)` returns one `AxePageResults` per page, and
+`AxeResultsImporter.Merge(site, imports)` matches a page by URL and puts the findings in the site result. An axe finding
+that duplicates a native finding on the same element (same WCAG criterion, same start tag) becomes one finding with
+source `Both`. A violation is `Failed` and an incomplete item is `NeedsReview`. A known axe id gets our own
+plain-language text and default impact; an unknown id gets axe's `help` with "(from axe-core)"; a rule with no WCAG tag
+is kept as a best-practice finding with no criterion and no level, and its rule id is `axe/<axe id>`.
+
+axe-core is MPL-2.0; this package only reads JSON that axe produced on your machine and contains no axe-core code. The
+help text of a known id is ours, written independently, and no axe rule text or test data is copied into this
+repository.
 
 ## Reports, baseline and gate
 

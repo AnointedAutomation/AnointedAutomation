@@ -11,7 +11,7 @@ export { HtmlDocument, HtmlElement, parseHtml } from "./html.js";
 export { pageRules, siteRules } from "./rules.js";
 export { ruleRegistry } from "./registry.js";
 export { allFindings, auditPages, compareFindings, evaluatePage, evaluateSite, failedByImpact } from "./engine.js";
-export { importAxe, mergeFindings } from "./axe.js";
+export { AxeImportError, mergeAxeResults, parseAxeResults } from "./axe.js";
 export { LOG_PREFIX, logError, logWarning, resetLogger, setLogger } from "./log.js";
 export { jsonReport, toHtml, toJson, toMarkdown, toText } from "./report.js";
 export { BASELINE_VERSION, baselineFromFindings, baselineFromSite, evaluateGate, parseBaseline } from "./gate.js";

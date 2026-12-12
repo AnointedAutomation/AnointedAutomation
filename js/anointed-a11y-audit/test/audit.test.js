@@ -3,27 +3,19 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  A11ySource,
   auditPages,
   baselineFromSite,
   crawlSite,
   createGuardedFetch,
   evaluateGate,
-  importAxe,
   isBlockedAddress,
-  mergeFindings,
   normalizeUrl,
   parseBaseline,
-  resetLogger,
-  setLogger,
   toHtml,
   toJson,
   toMarkdown,
   toText,
 } from "../src/index.js";
-
-const REPORT = "{\"violations\":[{\"id\":\"color-contrast\",\"impact\":\"serious\",\"help\":\"Elements must meet minimum color contrast ratio thresholds\","
-  + "\"nodes\":[{\"html\":\"<p class=\\\"muted\\\">Grey</p>\",\"target\":[\"p.muted\"],\"failureSummary\":\"Fix any of the following:\\n  Contrast 2.1\",\"line\":12,\"column\":3}]}]}";
 
 const SITE = auditPages("https://example.com/", [
   { url: "https://example.com/", html: "<html lang=\"en\"><head><title>a</title></head><body><main><img src=\"x.png\"></main></body></html>" },
@@ -52,33 +44,6 @@ function fakeSite(answers) {
 function page(title) {
   return `<html lang="en"><head><title>${title}</title></head><body><main><h1>${title}</h1></main></body></html>`;
 }
-
-// Proves a violation node becomes a finding with the axe id, impact, element and source.
-test("the axe import reads one violation node", () => {
-  const findings = importAxe(REPORT, "https://example.com/");
-
-  assert.equal(findings.length, 1);
-  assert.equal(findings[0].ruleId, "color-contrast");
-  assert.equal(findings[0].impact, 3);
-  assert.equal(findings[0].source, A11ySource.Axe);
-  assert.equal(findings[0].path, "p.muted");
-  assert.equal(findings[0].line, 12);
-  assert.match(findings[0].message, /Fix any of the following/);
-});
-
-// Proves one problem both stacks report on the same element becomes one finding with source Both.
-test("a merge marks one problem from both stacks", () => {
-  const native = importAxe(REPORT, "https://example.com/").map((finding) => ({ ...finding, source: A11ySource.Native }));
-  const merged = mergeFindings(native, importAxe(REPORT, "https://example.com/"));
-
-  assert.equal(merged.length, 1);
-  assert.equal(merged[0].source, A11ySource.Both);
-});
-
-// Proves JSON that is not an axe report is refused with a clear message, instead of reading as a clean audit.
-test("JSON without violations is refused", () => {
-  assert.throws(() => importAxe("{\"passes\":[]}", "https://example.com/"), /violations/);
-});
 
 // Proves the host guard refuses loopback and private addresses.
 test("the host guard blocks internal addresses", () => {
@@ -233,15 +198,4 @@ test("a page list that is not a list of URLs is refused", async () => {
   await assert.rejects(() => crawlSite("https://example.com/", { pageUrls: "https://example.com/a" }), /list of URLs/);
 });
 
-// Proves a catch writes its log line at Warning with the id of the call before it handles the failure.
-test("a catch logs at Warning with the id of the call", () => {
-  const lines = [];
-  setLogger((level, id) => lines.push([level, id]));
-  try {
-    assert.throws(() => importAxe("not json", "https://example.com/"), /not valid JSON/);
-  } finally {
-    resetLogger();
-  }
 
-  assert.deepEqual(lines, [["warning", "axe.importAxe"]]);
-});

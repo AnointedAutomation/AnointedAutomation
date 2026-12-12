@@ -256,7 +256,7 @@ namespace AnointedAutomation.A11yAudit.Cli.Tests
             StringWriter error = new StringWriter();
 
             int exitCode = Program.Run(
-                new[] { "https://example.com/", "--axe", Path.Combine(Path.GetTempPath(), "no-such-axe-report.json") },
+                new[] { "https://example.com/", "--axe-results", Path.Combine(Path.GetTempPath(), "no-such-axe-report.json") },
                 new StringWriter(),
                 error);
 

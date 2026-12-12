@@ -36,6 +36,36 @@ namespace AnointedAutomation.A11yAudit
             bool truncated,
             string? failure,
             IReadOnlyList<A11yFinding> findings)
+            : this(url, finalUrl, statusCode, contentType, bytesRead, truncated, failure, findings, true)
+        {
+        }
+
+        /// <summary>
+        /// Creates a page result and keeps the findings in the order given, which the axe import uses so the native
+        /// findings come first and the imported ones after them.
+        /// </summary>
+        /// <param name="url">The absolute URL that was asked for. Not null or blank.</param>
+        /// <param name="finalUrl">The URL after redirects, or null when the fetch did not end on a page.</param>
+        /// <param name="statusCode">The HTTP status, or null when no answer was read.</param>
+        /// <param name="contentType">The response content type, or null when no answer was read.</param>
+        /// <param name="bytesRead">The bytes read from the body. Not negative.</param>
+        /// <param name="truncated">True when the body was cut at the byte cap.</param>
+        /// <param name="failure">Why the page could not be read, or null when it was read.</param>
+        /// <param name="findings">The page findings, in the order to keep. Not null.</param>
+        /// <param name="sortFindings">True to sort by document order, then rule id; false to keep the given order.</param>
+        /// <exception cref="ArgumentException">
+        /// The URL is blank, the byte count is negative, the status is outside 100 to 599, or the findings are null.
+        /// </exception>
+        internal A11yPageResult(
+            string url,
+            string? finalUrl,
+            int? statusCode,
+            string? contentType,
+            long bytesRead,
+            bool truncated,
+            string? failure,
+            IReadOnlyList<A11yFinding> findings,
+            bool sortFindings)
         {
             if (string.IsNullOrWhiteSpace(url))
             {
@@ -62,7 +92,10 @@ namespace AnointedAutomation.A11yAudit
             this.truncated = truncated;
             Failure = failure;
             _findings = new List<A11yFinding>(findings);
-            A11yFindingOrder.Sort(_findings);
+            if (sortFindings)
+            {
+                A11yFindingOrder.Sort(_findings);
+            }
         }
 
         /// <summary>The absolute URL that was asked for.</summary>

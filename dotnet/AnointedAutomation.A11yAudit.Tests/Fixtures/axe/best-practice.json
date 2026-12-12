@@ -1,0 +1,20 @@
+{
+  "url": "https://example.com/best-practice",
+  "violations": [
+    {
+      "id": "region",
+      "impact": null,
+      "tags": ["best-practice"],
+      "help": "All page content must sit in a landmark.",
+      "helpUrl": "https://example.com/axe/region",
+      "nodes": [
+        {
+          "html": "<span class=\"loose\">Loose text</span>",
+          "target": ["span.loose"],
+          "failureSummary": "The content is not inside a landmark."
+        }
+      ]
+    }
+  ],
+  "incomplete": []
+}

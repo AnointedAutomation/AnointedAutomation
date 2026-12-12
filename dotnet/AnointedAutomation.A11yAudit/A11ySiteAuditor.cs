@@ -35,7 +35,10 @@ namespace AnointedAutomation.A11yAudit
         /// <param name="startUrl">The absolute http or https URL to start from.</param>
         /// <param name="options">How far to crawl. Not null.</param>
         /// <param name="fetcher">The guarded fetcher. Not null.</param>
-        /// <param name="importedFindings">Findings imported from axe-core JSON, or null for none.</param>
+        /// <param name="imports">
+        /// The axe-core results to merge, or null for none. The audit runs first and the pages are matched by URL, so an
+        /// import for a page the crawl did not read is added as a new page.
+        /// </param>
         /// <param name="cancellationToken">Cancels the audit.</param>
         /// <returns>The site result.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="options"/> or <paramref name="fetcher"/> is null.</exception>
@@ -43,7 +46,7 @@ namespace AnointedAutomation.A11yAudit
             string startUrl,
             CrawlOptions options,
             GuardedFetcher fetcher,
-            IReadOnlyList<A11yFinding>? importedFindings,
+            IReadOnlyList<AxePageResults>? imports,
             CancellationToken cancellationToken)
         {
             if (options == null)
@@ -81,25 +84,7 @@ namespace AnointedAutomation.A11yAudit
                 }
 
                 PageContext context = new PageContext(page.FinalUrl == null ? page.Url : page.FinalUrl, page.truncated);
-                IReadOnlyList<A11yFinding> native = A11yEngine.EvaluatePage(page.Body, context);
-                IReadOnlyList<A11yFinding> merged = native;
-                if (importedFindings != null && importedFindings.Count > 0)
-                {
-                    List<A11yFinding> forThisPage = new List<A11yFinding>();
-                    for (int f = 0; f < importedFindings.Count; f++)
-                    {
-                        if (string.Equals(importedFindings[f].PageUrl, context.PageUrl, StringComparison.Ordinal)
-                            || string.Equals(importedFindings[f].PageUrl, page.Url, StringComparison.Ordinal))
-                        {
-                            forThisPage.Add(importedFindings[f]);
-                        }
-                    }
-
-                    if (forThisPage.Count > 0)
-                    {
-                        merged = AxeReportImporter.Merge(native, forThisPage);
-                    }
-                }
+                IReadOnlyList<A11yFinding> findings = A11yEngine.EvaluatePage(page.Body, context);
 
                 pages.Add(new A11yPageResult(
                     page.Url,
@@ -109,7 +94,7 @@ namespace AnointedAutomation.A11yAudit
                     page.bytesRead,
                     page.truncated,
                     null,
-                    merged));
+                    findings));
 
                 if (page.truncated)
                 {
@@ -134,12 +119,19 @@ namespace AnointedAutomation.A11yAudit
                 siteFindings.AddRange(A11yEngine.EvaluateSite(parsed.AsReadOnly()));
             }
 
-            return new A11ySiteResult(
+            A11ySiteResult site = new A11ySiteResult(
                 startUrl,
                 pages.AsReadOnly(),
                 siteFindings.AsReadOnly(),
                 crawl.pagesSkippedByCap,
                 crawl.pagesSkippedByRobots);
+
+            if (imports != null && imports.Count > 0)
+            {
+                return AxeResultsImporter.Merge(site, imports);
+            }
+
+            return site;
         }
     }
 }
