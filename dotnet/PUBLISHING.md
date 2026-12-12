@@ -18,6 +18,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Concepts.Anthropic](https://www.nuget.org/packages/AnointedAutomation.Concepts.Anthropic/) (optional Claude adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.Gemini](https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini/) (optional Gemini adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.OpenAI](https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI/) (optional OpenAI adapter; publish after Concepts)
+- [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums/)
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging/)
@@ -49,7 +50,7 @@ published from it.
    version on NuGet.org. Unchanged packages are skipped.
 
 Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
-SEO.AspNetCore, SEO.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+SEO.AspNetCore, SEO.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 

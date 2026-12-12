@@ -233,6 +233,78 @@
       "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory, so its receipt carries a {category}: {description} NonCashDescription with no amount and no dollar sign. ReceiptBuilder.Build returns one receipt per gift: Recommended under 250.00, Required at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws ArgumentException. IrsRules holds the only 25000 and 7500 thresholds; StatementTexts.Pub1771 holds the exact IRS wording, and the no-benefits statement is 'No goods or services were provided in exchange for this contribution.' Only a religious organization whose every benefit is intangible and religious gets the intangible-religious-benefits statement; any substantial benefit makes the statement name the benefits and their summed good-faith value; a cash-type gift with one routes to ReceiptPath.QuidProQuo while a non-cash gift keeps ReceiptPath.NonCash, and the cash-type gift that carries one has a QuidProQuoResult: DeductibleMinor is the payment less the summed good-faith value, never below zero, the Publication 1771 disclosure sentence is added to Receipt.Statement only above 7500, and a benefit value above the payment keeps the deduction at 0 and adds the qpq.benefit-exceeds-payment Warning. QuidProQuo.Evaluate returns that result and InsubstantialPolicy is the caller's own test with the year's limits, because the IRS adjusts them. HouseholdResolver.Resolve groups by explicit HouseholdId, then shared email (only when MergeBySharedEmail; a plus tag is ignored only when StripPlusTag), then normalized postal address plus family name (only when GroupByAddress), never by name alone; it is deterministic, honors doNotMerge pairs and reports household.shared-email (Warning) and household.do-not-merge-honored (Info). InMemoryReceiptNumbering is thread safe. Receipt findings are receipt.missing-statement (Error) and receipt.timing (Warning, only when ReceiptOptions.DonorFilingDeadline is set); receipt.org-ein-invalid and receipt.amount-mismatch are never emitted because an invalid EIN is an argument error and one gift has one amount. The output path reads no machine clock, random value or generated id, so the same inputs and clock produce byte-identical JSON. StatementBuilder.Build returns one YearEndStatement per household, ordered by household id, with lines in gift date then gift id order, CashTotalMinor, DeductibleTotalMinor after any quid pro quo reduction, NonCashCount with no dollar total, ExcludedGiftCount for gifts outside the year and ToJson(); its findings are statement.gift-missing-statement (Error), statement.no-gifts (Info) and statement.over-250-without-acknowledgment (Warning, only when StatementOptions.DonorFilingDeadline is set). The same model and error messages exist in @anointedautomation/anointed-donation-receipts."
     },
     {
+      "id": "AnointedAutomation.AiUseGuard",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Prompt-side redaction of PII and sensitive content for .NET, plus a Markdown organization AI-use policy template: pluggable detectors for emails, phone numbers, US Social Security numbers, names (titled or gazetteer) and street addresses, configurable sensitive-category packs (pastoral and counseling notes) that mask the whole sentence, category-label or reversible placeholder masking, deterministic overlap resolution, a salted-hash audit entry written to pluggable sinks and a JSON Lines sink, an optional ILanguageModel decorator, and a deterministic policy generator. Detection is heuristic and the mask is not encryption.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.AiUseGuard",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AiUseGuard",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AiUseGuard/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Concepts"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.AiUseGuard",
+        "AnointedAutomation.AiUseGuard.Detectors",
+        "AnointedAutomation.AiUseGuard.Audit",
+        "AnointedAutomation.AiUseGuard.Policy"
+      ],
+      "keyTypes": [
+        "PromptRedactor",
+        "RedactionOptions",
+        "RedactionResult",
+        "RedactionMatch",
+        "IPiiDetector",
+        "RedactionCategory",
+        "RedactionMaskStyle",
+        "SensitiveContentAction",
+        "PromptBlockedException",
+        "RedactionAuditEntry",
+        "IRedactionAuditSink",
+        "RedactionAuditLog",
+        "JsonLinesRedactionAuditSink",
+        "RedactingLanguageModel",
+        "AiUsePolicyTemplate",
+        "AiUsePolicyOptions",
+        "BuiltInDetectors",
+        "EmailDetector",
+        "PhoneNumberDetector",
+        "SocialSecurityNumberDetector",
+        "NameDetector",
+        "AddressDetector",
+        "DetectorIds",
+        "SensitiveCategoryDetector",
+        "SensitiveCategoryPack"
+      ],
+      "keyMembers": [
+        "RedactionMatch.confidence",
+        "RedactionOptions.Detectors",
+        "RedactionOptions.maskStyle",
+        "RedactionOptions.HashSalt",
+        "RedactionOptions.Clock",
+        "RedactionOptions.AuditSinks",
+        "RedactionResult.RedactedText",
+        "RedactionResult.Matches",
+        "RedactionResult.AuditEntries",
+        "RedactionResult.Placeholders",
+        "RedactionResult.Restore",
+        "RedactionResult.ToJson",
+        "RedactionAuditEntry.occurredAt",
+        "RedactionAuditEntry.DetectorId",
+        "RedactionAuditEntry.category",
+        "RedactionAuditEntry.start",
+        "RedactionAuditEntry.length",
+        "RedactionAuditEntry.ValueHash",
+        "RedactingLanguageModel.Name",
+        "SensitiveCategoryPack.PastoralNotes",
+        "SensitiveCategoryPack.CounselingNotes"
+      ],
+      "notes": "Every option is required and checked: RedactionOptions takes the detectors, mask style, hash salt, TimeProvider clock and sinks, and RedactionCategory.None and RedactionMaskStyle.None are the undetermined value 0, never a valid setting. Detection is heuristic and the mask is not encryption: a name after Mr, Mrs, Ms, Dr, Pastor or Rev is masked, a bare name needs the gazetteer, a ten-digit number in the usual forms is a phone number, and a sensitive keyword masks its whole sentence. The redactor keeps the longest match at a position and then every match that does not overlap it, so detector order never changes the output. A RedactionMatch carries the raw value for masking only; the audit entry holds occurredAt (from the injected clock), DetectorId, category, start, length and ValueHash, which is SHA-256 of the salt, a newline and the value as lower-case hex, so a raw value never reaches a log, a sink or an exception. RedactionResult.Placeholders holds the token-to-value map for the placeholder style and is for the caller only; one value gets one token, so a repeated value reuses it and Restore(text) round-trips the original byte for byte, and ToJson() writes the redacted text, spans, audit entries and tokens with fixed keys and holds no raw value. A pack phrase must be a whole word, a sentence below SensitiveCategoryPack.minHits is left alone, and action Block throws PromptBlockedException before an audit entry or an inner model call. A Social Security number is found dashed, spaced or bare after an SSN cue. JsonLinesRedactionAuditSink writes one JSON object per line with keys occurredAt, detectorId, category, start, length and valueHash. The same prompt, options and clock give the same bytes, and AiUsePolicyTemplate.Generate dates only from effectiveDate. Every RedactionMatch carries a confidence from 0 to 1: a gazetteer name is pii.name.gazetteer at 0.95, a name after a title or role cue is pii.name at 0.80, a bare capitalised pair is pii.name at 0.50, a street address is pii.address at 0.85 and a PO box is 0.90. NameDetector takes an optional caller-supplied gazetteer, matched on whole tokens without a difference in case, and AddressDetector finds US street addresses with an exact span and PO boxes; BuiltInDetectors.All() runs both (no gazetteer, cue names on, the sequence pass off), and both are heuristic and offline."
+    },
+    {
       "id": "AnointedAutomation.SEO",
       "version": "1.3.0",
       "targetFramework": "net10.0",
