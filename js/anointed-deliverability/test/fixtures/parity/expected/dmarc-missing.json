@@ -1,1 +1,0 @@
-{"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"dmarc.missing","severity":"error","message":"The domain example.com publishes no DMARC record, so receivers have no policy for it and its subdomains.","evidence":"no v=DMARC1 TXT record at _dmarc.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.6.3"}]}

@@ -171,7 +171,7 @@ function multipleRecords(domain, records) {
     "spf.multiple-records",
     DeliverabilitySeverity.Error,
     `The domain ${domain} publishes ${records.length} SPF records, and RFC 7208 allows one, so receivers return permerror.`,
-    records.join(" | "),
+    [...records].sort().join(" | "),
     "4.5",
   );
 }

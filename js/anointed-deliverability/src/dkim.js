@@ -233,7 +233,7 @@ async function checkSelector(domain, selector, discovered, resolver, report) {
         "dkim.syntax",
         DeliverabilitySeverity.Error,
         `The selector ${selector} publishes ${answer.records.length} TXT records, and RFC 6376 allows one key record per selector.`,
-        answer.records.join(" | "),
+        [...answer.records].sort().join(" | "),
         KEY_RECORD_DOC_URL,
       ),
     );

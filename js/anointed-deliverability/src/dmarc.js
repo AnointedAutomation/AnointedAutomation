@@ -818,7 +818,7 @@ function multipleRecords(name, records) {
     "dmarc.multiple-records",
     DeliverabilitySeverity.Error,
     `The name ${name} publishes ${records.length} DMARC records, and RFC 7489 allows one, so receivers treat the domain as having none.`,
-    records.join(" | "),
+    [...records].sort().join(" | "),
     DISCOVERY_DOC,
   );
 }

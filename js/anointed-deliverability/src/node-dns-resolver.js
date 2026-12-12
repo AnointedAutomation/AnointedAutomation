@@ -54,8 +54,12 @@ export function createNodeDnsResolver(options) {
   }
 
   const injectedLogger = options.logger;
-  if (typeof injectedLogger !== "undefined" && typeof injectedLogger !== "function") {
-    throw new TypeError("logger must be a function.");
+  let logger = defaultLogger;
+  if (typeof injectedLogger !== "undefined") {
+    if (typeof injectedLogger !== "function") {
+      throw new TypeError("logger must be a function.");
+    }
+    logger = injectedLogger;
   }
 
   let client = injected;
@@ -66,7 +70,7 @@ export function createNodeDnsResolver(options) {
     }
   }
 
-  return new NodeDnsResolver(client, injectedLogger ?? defaultLogger);
+  return new NodeDnsResolver(client, logger);
 }
 
 /**
@@ -178,7 +182,11 @@ class NodeDnsResolver {
       // coded failure is a DNS answer; anything else (a broken client, a bug in the code above) reaches the caller with
       // its cause intact.
       const code = errorCode(error);
-      this.#logger(`DNS ${type} query for ${name} failed: ${code ?? "no error code"}.`);
+      let described = "no error code";
+      if (code !== null) {
+        described = code;
+      }
+      this.#logger(`DNS ${type} query for ${name} failed: ${described}.`);
       if (code === null) {
         throw error;
       }
