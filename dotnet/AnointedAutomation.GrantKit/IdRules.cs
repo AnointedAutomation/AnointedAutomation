@@ -13,6 +13,12 @@ namespace AnointedAutomation.GrantKit
         /// <summary>The pattern every answer, template, section and field id must match.</summary>
         internal const string Pattern = "^[a-z0-9][a-z0-9-]{0,63}\\z";
 
+        /// <summary>
+        /// The same shape as it appears in error messages. It keeps the <c>$</c> anchor of the #872 spec, because
+        /// a <c>\z</c> shown in a message would confuse the reader.
+        /// </summary>
+        internal const string DisplayPattern = "^[a-z0-9][a-z0-9-]{0,63}$";
+
         private static readonly Regex IdPattern = new Regex(Pattern, RegexOptions.CultureInvariant);
 
         /// <summary>Tells whether a value is a valid id.</summary>

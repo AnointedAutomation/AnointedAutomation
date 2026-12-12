@@ -30,8 +30,7 @@ namespace AnointedAutomation.GrantKit.Templates
             if (!IdRules.IsValid(Id))
             {
                 throw new ArgumentException(
-                    "Template id '" + Id + "' must match " + IdRules.Pattern + ".",
-                    nameof(Id));
+                    "Template id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
             }
             if (string.IsNullOrWhiteSpace(Name))
             {

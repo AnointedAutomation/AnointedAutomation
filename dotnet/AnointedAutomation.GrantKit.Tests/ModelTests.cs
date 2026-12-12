@@ -16,7 +16,7 @@ namespace AnointedAutomation.GrantKit.Tests
         private static readonly DateTimeOffset Written =
             new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero);
 
-        /// <summary>An id with a space is rejected, and the message names the bad value.</summary>
+        /// <summary>An id with a space is rejected, and the message is exactly the text #872 fixes.</summary>
         [Fact]
         public void Answer_InvalidId_Throws()
         {
@@ -28,7 +28,9 @@ namespace AnointedAutomation.GrantKit.Tests
                 1,
                 false));
 
-            Assert.Contains("Bad Id", error.Message, StringComparison.Ordinal);
+            Assert.Equal(
+                "Answer id 'Bad Id' must match ^[a-z0-9][a-z0-9-]{0,63}$.",
+                error.Message);
         }
 
         /// <summary>An id with a trailing newline is rejected, so a line break cannot reach the bank or the JSON.</summary>
@@ -167,6 +169,49 @@ namespace AnointedAutomation.GrantKit.Tests
                 {
                     new TemplateSection("summary", "Summary", new List<TemplateField> { TaggedField("org-name", "mission") }),
                 }));
+        }
+
+        /// <summary>The template id message is exactly the text #872 fixes, without the regex anchor used to match.</summary>
+        [Fact]
+        public void ReportTemplate_InvalidId_MessageExact()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(() => new ReportTemplate(
+                "Bad Id",
+                "Annual report",
+                1,
+                new List<TemplateSection>
+                {
+                    new TemplateSection("summary", "Summary", new List<TemplateField> { TaggedField("org-name", "mission") }),
+                }));
+
+            Assert.Equal(
+                "Template id 'Bad Id' must match ^[a-z0-9][a-z0-9-]{0,63}$.",
+                error.Message);
+        }
+
+        /// <summary>The section id message is exactly the text #872 fixes.</summary>
+        [Fact]
+        public void TemplateSection_InvalidId_MessageExact()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(() => new TemplateSection(
+                "Bad Id",
+                "Summary",
+                new List<TemplateField> { TaggedField("org-name", "mission") }));
+
+            Assert.Equal(
+                "Template section id 'Bad Id' must match ^[a-z0-9][a-z0-9-]{0,63}$.",
+                error.Message);
+        }
+
+        /// <summary>The field id message is exactly the text #872 fixes.</summary>
+        [Fact]
+        public void TemplateField_InvalidId_MessageExact()
+        {
+            ArgumentException error = Assert.Throws<ArgumentException>(() => TaggedField("Bad Id", "mission"));
+
+            Assert.Equal(
+                "Template field id 'Bad Id' must match ^[a-z0-9][a-z0-9-]{0,63}$.",
+                error.Message);
         }
 
         /// <summary>A section with no fields is rejected.</summary>

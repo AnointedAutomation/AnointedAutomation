@@ -34,8 +34,7 @@ namespace AnointedAutomation.GrantKit.Bank
             if (!IdRules.IsValid(Id))
             {
                 throw new ArgumentException(
-                    "Answer id '" + Id + "' must match " + IdRules.Pattern + ".",
-                    nameof(Id));
+                    "Answer id '" + Id + "' must match " + IdRules.DisplayPattern + ".");
             }
             if (string.IsNullOrWhiteSpace(Title))
             {
