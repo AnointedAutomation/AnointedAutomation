@@ -17,7 +17,8 @@ namespace AnointedAutomation.AiUseGuard.Policy
     /// <remarks>
     /// The title, the effective and owner line and the nine section headings are fixed, one blank line between blocks,
     /// <c>\n</c> line endings and one <c>\n</c> at the end. A list keeps the order the caller gave. The last line always
-    /// says the document is a starting template and not legal advice.
+    /// says the document is a starting template and not legal advice. When no data class is allowed, "Scope" says
+    /// <c>No data class is approved for prompts.</c> instead of ending its lead-in with an empty list.
     /// </remarks>
     public static class PolicyTemplateGenerator
     {
@@ -76,7 +77,7 @@ namespace AnointedAutomation.AiUseGuard.Policy
             values.Add("{{contactRole}}", options.ContactRole);
             values.Add("{{reviewIntervalMonths}}", options.reviewIntervalMonths.ToString(CultureInfo.InvariantCulture));
             values.Add("{{approvedTools}}", Bullets(options.ApprovedTools));
-            values.Add("{{allowedClasses}}", Classes(options.DataClasses, DataClassRule.Allowed));
+            values.Add("{{allowedClasses}}", Allowed(options.DataClasses));
             values.Add("{{forbiddenClasses}}", Classes(options.DataClasses, DataClassRule.Forbidden));
             values.Add("{{guardedCategories}}", Guarded(options.GuardedCategories));
             return values;
@@ -149,6 +150,20 @@ namespace AnointedAutomation.AiUseGuard.Policy
             }
 
             return text.ToString();
+        }
+
+        /// <summary>Writes the allowed data classes, or the sentence that no class is approved.</summary>
+        /// <param name="dataClasses">Every data class.</param>
+        /// <returns>The bullets, or the no-allowed-class sentence.</returns>
+        private static string Allowed(IReadOnlyList<DataClass> dataClasses)
+        {
+            string bullets = Classes(dataClasses, DataClassRule.Allowed);
+            if (bullets.Length == 0)
+            {
+                return "No data class is approved for prompts.";
+            }
+
+            return bullets;
         }
 
         /// <summary>Writes the data classes with one rule as bullets, in the order given.</summary>

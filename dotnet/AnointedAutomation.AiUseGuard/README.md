@@ -191,30 +191,12 @@ give the same hash, so a known value can be matched without being stored.
 
 ## AI-use policy template
 
-```csharp
-using AnointedAutomation.AiUseGuard.Policy;
-
-AiUsePolicyOptions policy = new AiUsePolicyOptions(
-    organizationName: "Grace Church",
-    policyOwner: "The lead pastor",
-    contactEmail: "safety@grace.example",
-    effectiveDate: new DateOnly(2026, 12, 10),
-    reviewMonths: 12,
-    approvedTools: new[] { "Claude (staff account)" },
-    prohibitedData: new[] { "Board meeting minutes" });
-
-string markdown = AiUsePolicyTemplate.Generate(policy);
-File.WriteAllText("AI-USE-POLICY.md", markdown);
-```
-
-The template has nine sections: why the policy exists, who it covers, what AI may be used for, what never goes into a
-prompt, approved tools, what to check before pasting, what to do after a mistake, when it is reviewed and an
-acknowledgement. Output is deterministic and dates only come from `effectiveDate`.
-
 `PolicyTemplateGenerator` writes a policy from the data classes themselves, so the document lists exactly what the guard
 is configured to protect:
 
 ```csharp
+using AnointedAutomation.AiUseGuard.Policy;
+
 PolicyOptions policy = new PolicyOptions(
     organizationName: "Grace Church",
     effectiveDate: new DateOnly(2026, 12, 10),
@@ -230,10 +212,13 @@ PolicyOptions policy = new PolicyOptions(
     guardedCategories: new[] { "email", "phone number", "pastoral note" });
 
 string markdown = PolicyTemplateGenerator.Generate(policy, PolicyText.English);
+File.WriteAllText("AI-USE-POLICY.md", markdown);
 ```
 
-An allowed class goes under `Scope` and a forbidden one under `Data we never enter`, with the guarded categories under
-them. Pass your own `PolicyText` to change any sentence or translate the policy; a token the table leaves unfilled fails
+The policy has nine sections: purpose, scope, approved tools, the data that never goes into a prompt, human review,
+disclosure, incident response, training, and review and ownership. An allowed class goes under `Scope` and a forbidden
+one under `Data we never enter`, with the guarded categories under them. When no class is allowed, `Scope` says
+`No data class is approved for prompts.` instead of an empty list. Pass your own `PolicyText` to change any sentence or translate the policy; a token the table leaves unfilled fails
 the call with `InvalidOperationException`, so the output never carries `{{name}}` or a TODO. The last line always says
 the document is a starting template and not legal advice.
 

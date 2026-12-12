@@ -109,6 +109,30 @@ namespace AnointedAutomation.AiUseGuard.Tests.Policy
             Assert.Contains("No automatic guard is configured.", markdown);
         }
 
+        /// <summary>Proves a policy with no allowed class writes the fixed sentence, so "Scope" never ends on an empty list.</summary>
+        [Fact]
+        public void Generate_NoAllowedClass_WritesNoAllowedClassSentence()
+        {
+            PolicyOptions options = new PolicyOptions(
+                "Grace Church",
+                new DateOnly(2026, 12, 10),
+                "Lead pastor",
+                new string[] { "Claude (staff account)" },
+                new DataClass[]
+                {
+                    new DataClass("Pastoral notes", "Counseling notes and prayer requests.", DataClassRule.Forbidden)
+                },
+                12,
+                "Privacy lead",
+                new string[] { "email" });
+
+            string markdown = PolicyTemplateGenerator.Generate(options, PolicyText.English);
+            string section = Section(markdown, "## Scope", "## Approved tools");
+
+            Assert.Contains("may be entered into a prompt:\n\nNo data class is approved for prompts.", section);
+            Assert.DoesNotContain("\n\n\n", section);
+        }
+
         /// <summary>Proves the output holds no token and no TODO, so a reader never sees a value the generator left out.</summary>
         [Fact]
         public void Generate_Output_HasNoUnresolvedPlaceholder()
