@@ -113,6 +113,47 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Contains("#831", readme, StringComparison.Ordinal);
         }
 
+        /// <summary>
+        /// Proves a case folder holds exactly the files the matrix knows: <c>input.json</c> unless the case is generated,
+        /// then its produced and pending expected files. A stray file cannot be skipped, so every stored byte is either
+        /// compared or waiting for the issue that compares it.
+        /// </summary>
+        /// <param name="caseName">The case under test.</param>
+        [Theory]
+        [MemberData(nameof(Cases))]
+        public void Case_HasExactFileSet(string caseName)
+        {
+            FixtureInput fixture = FixtureLoader.Load(caseName);
+            List<string> expected = new List<string>();
+            if (!string.Equals(caseName, FixtureLoader.GeneratedCaseName, StringComparison.Ordinal))
+            {
+                expected.Add(FixtureLoader.InputFile);
+            }
+
+            expected.AddRange(fixture.OutputFileNames);
+            expected.AddRange(fixture.PendingOutputFileNames);
+            expected.Sort(StringComparer.Ordinal);
+
+            IReadOnlyList<string> stored = FixtureLoader.CaseFileNames(caseName);
+
+            Assert.Equal(string.Join("\n", expected), string.Join("\n", stored));
+        }
+
+        /// <summary>
+        /// Proves the root <c>.gitattributes</c> still marks the fixture folder <c>-text</c>, so git never rewrites a line
+        /// end in an expected file and the .NET and JS stacks compare the same bytes.
+        /// </summary>
+        [Fact]
+        public void GitAttributes_KeepsFixturesExact()
+        {
+            string gitAttributes = FixtureLoader.RepositoryFileText(".gitattributes");
+
+            Assert.Contains(
+                "dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/** -text",
+                gitAttributes,
+                StringComparison.Ordinal);
+        }
+
         /// <summary>Proves every case folder has the input file, its produced output and its pending output files.</summary>
         /// <param name="caseName">The case under test.</param>
         [Theory]

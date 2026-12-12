@@ -28,6 +28,9 @@ the machine clock. `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/**
 
 There is no regenerate script. An expected file changes only through a reviewed edit, and an edit of one byte makes
 `FixtureMatrixTests.MutatedExpected_Fails` fail, which shows the comparison is exact.
+`FixtureMatrixTests.Case_HasExactFileSet` fails if a case folder holds a file the loader does not know or misses one the
+matrix names, so a stray fixture cannot be skipped. `FixtureMatrixTests.GitAttributes_KeepsFixturesExact` fails if the
+`-text` rule above is removed.
 
 ## What this stack compares today
 
@@ -70,7 +73,7 @@ table rows, so those two outputs are covered by `statement-year-boundary` and `s
 | A gift given on 31 December is acknowledged on 1 January of the next year | Calendar | `statement-year-boundary` | gift `2025-12-31` absent, gift `2026-01-01` issued `2027-01-15` |
 | A gift given on a leap day keeps its date | Calendar | `statement-leap-day` | `2028-02-29` |
 | Names outside ASCII are escaped in JSON and never lost | Serialization | `unicode-names` | `Jos\u00E9 \u00D1\u00FA\u00F1ez \u674E\u96F7` in `receipt.json`, the same name in `receipt.html` and `receipt.txt` |
-| A year-end statement holds every gift of the year per household, in date then id order, with each gift's own acknowledgment | IRS Publication 1771 | `statement-year-boundary`, `statement-leap-day` | `R-000001` to `R-000002`, one line per gift, `cashTotalMinor`, `nonCashCount` |
+| A year-end statement holds every gift of the year per household, in date then id order, with each gift's own acknowledgment | IRS Publication 1771 | `statement-year-boundary`, `statement-leap-day` | one line `R-000001`, then two lines `R-000001` to `R-000002`, `cashTotalMinor`, `nonCashCount` |
 | A gift outside the statement year is left out and counted, never moved into the year | IRS Publication 1771 | `statement-year-boundary` | gift `2025-12-31` absent, `statement.gifts-outside-year` |
 | A 2,000 gift year stays in sequence and matches its stored statement list | Determinism | `statement-2000-gifts` | `R-000001` to `R-002000`, `cashTotalMinor: 4001000` |
 | The same input always produces the same bytes | Determinism | every case, built twice and shuffled | `DeterminismTests` |
