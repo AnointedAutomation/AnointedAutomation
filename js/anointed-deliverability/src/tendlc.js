@@ -190,6 +190,23 @@ export function loadCampaignRegistration(json) {
       throw new TypeError(`The campaign registration JSON needs ${name}.`);
     }
   }
+
+  // A type mismatch throws, the way System.Text.Json throws for the .NET loader: a string "false" is not a boolean,
+  // so a draft never loads on data the checks would read wrong.
+  requireString(parsed, "brandLegalName");
+  requireString(parsed, "description");
+  requireString(parsed, "useCase");
+  requireString(parsed, "optInMethod");
+  for (const name of ["ein", "optInEvidence", "helpResponse", "messageFrequency", "privacyPolicyUrl", "privacyPolicyText", "termsUrl"]) {
+    optionalString(parsed, name);
+  }
+  for (const name of ["sampleMessages", "optOutKeywords", "helpKeywords"]) {
+    requireStringList(parsed, name);
+  }
+  for (const name of ["messagesContainLinks", "messagesContainPhoneNumbers", "ageGatedContent", "prohibitedContent"]) {
+    requireBoolean(parsed, name);
+  }
+
   if (!Object.values(CampaignUseCase).includes(parsed.useCase)) {
     throw new TypeError(`The campaign registration JSON names no campaign use case: ${parsed.useCase}.`);
   }
@@ -198,6 +215,64 @@ export function loadCampaignRegistration(json) {
   }
 
   return Object.freeze({ ...parsed });
+}
+
+/**
+ * Checks that a required field is a string.
+ *
+ * @param {object} registration The parsed registration.
+ * @param {string} name The field.
+ * @returns {void}
+ * @throws {TypeError} The value is not a string.
+ */
+function requireString(registration, name) {
+  if (typeof registration[name] !== "string") {
+    throw new TypeError(`The campaign registration JSON needs ${name} as a string.`);
+  }
+}
+
+/**
+ * Checks that an optional field is a string or null.
+ *
+ * @param {object} registration The parsed registration.
+ * @param {string} name The field.
+ * @returns {void}
+ * @throws {TypeError} The value is neither a string nor null.
+ */
+function optionalString(registration, name) {
+  const value = registration[name];
+  if (value !== undefined && value !== null && typeof value !== "string") {
+    throw new TypeError(`The campaign registration JSON needs ${name} as a string or null.`);
+  }
+}
+
+/**
+ * Checks that a field is an array of strings.
+ *
+ * @param {object} registration The parsed registration.
+ * @param {string} name The field.
+ * @returns {void}
+ * @throws {TypeError} The value is not an array of strings.
+ */
+function requireStringList(registration, name) {
+  const value = registration[name];
+  if (!Array.isArray(value) || value.some((entry) => typeof entry !== "string")) {
+    throw new TypeError(`The campaign registration JSON needs ${name} as a list of strings.`);
+  }
+}
+
+/**
+ * Checks that a field is a boolean.
+ *
+ * @param {object} registration The parsed registration.
+ * @param {string} name The field.
+ * @returns {void}
+ * @throws {TypeError} The value is not a boolean.
+ */
+function requireBoolean(registration, name) {
+  if (typeof registration[name] !== "boolean") {
+    throw new TypeError(`The campaign registration JSON needs ${name} as a boolean.`);
+  }
 }
 
 /**

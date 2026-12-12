@@ -280,6 +280,34 @@ test("MissingRequiredField_LoaderThrows", () => {
   assert.throws(() => loadCampaignRegistration(JSON.stringify(registration)), /needs sampleMessages/u);
 });
 
+// Proves a boolean written as a string is rejected, so a truthy "false" can never load as a boolean true.
+test("BooleanFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, messagesContainLinks: "false" });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs messagesContainLinks as a boolean/u);
+});
+
+// Proves a string field of another type is rejected, so a number can never load as a brand name.
+test("StringFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, brandLegalName: 5 });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs brandLegalName as a string/u);
+});
+
+// Proves a list field that is not an array of strings is rejected.
+test("ListFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, sampleMessages: "Grace Church: Sunday service starts at 9." });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs sampleMessages as a list of strings/u);
+});
+
+// Proves an optional string field of another type is rejected, so a number can never load as a URL.
+test("OptionalStringFieldType_LoaderThrows", () => {
+  const json = JSON.stringify({ ...BASE, termsUrl: 42 });
+
+  assert.throws(() => loadCampaignRegistration(json), /needs termsUrl as a string or null/u);
+});
+
 // Proves the loader reads a complete draft, so the strict checks never reject a valid registration.
 test("Loader_ReadsCompleteRegistration", () => {
   const registration = loadCampaignRegistration(JSON.stringify(BASE));
