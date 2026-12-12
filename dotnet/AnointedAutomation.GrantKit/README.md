@@ -48,7 +48,7 @@ store.Save(new Answer(
     false));
 
 ReportMapper mapper = new ReportMapper(store, new FixedGrantClock(DateTimeOffset.UtcNow), 365);
-MappedReport report = mapper.Map(template, data);
+MappedReport report = mapper.Map(template, data, null);
 
 string markdown = new MarkdownRenderer().Render(template, report);
 ```
@@ -197,22 +197,32 @@ a `stale-answer` warning.
 
 ## Organization profile
 
-`OrganizationProfileLoader.FromJson(text)` reads the organization facts a funder application asks for, named the way the
-public Candid organization data names them: `name` (required), `ein`, `mission`, `website`, `phone`, `email`, `address`,
-`city`, `state`, `postalCode`, `country`, `contactName`, `contactEmail`, `nteeCode`, `subsection`, `foundingYear` and
-`rulingYear`.
+`OrgProfileJson.Load(text)` reads one JSON object written with the field names Candid documents for application
+prepopulation: `ein`, `organization_name`, `address_line_1`, `city`, `state`, `zip`, `website_url`, `year_founded`,
+`mission`, `ntee_code`, `subsection_code`, `Programs` (with `name`, `description`, `target_population` and
+`areas_served`), `total_revenue`, `expenses_total`, `board_chair_name` and `board_of_directors`. Matching is ordinal, so
+the documented spelling is the contract.
 
 ```csharp
-ProfileImport imported = OrganizationProfileLoader.FromJson(File.ReadAllText("organization.json"));
-if (imported.Profile != null)
-{
-    Console.WriteLine(imported.Profile.Name + " " + imported.Profile.ein);
-}
+OrgProfile profile = OrgProfileJson.Load(File.ReadAllText("organization.json"));
+MappedReport report = mapper.Map(template, data, profile);
 ```
 
-An unknown key is a `profile-unknown-field` warning. An employer identification number that is not nine digits is a
-`profile-invalid-ein` error, and the profile then carries no EIN. A missing name is a `missing-required` error and yields
-no profile. Nothing is guessed and nothing is sent anywhere.
+A template field whose `source` starts with `profile.` reads the profile: `profile.mission`,
+`profile.programs[0].name`, `profile.board_of_directors`. A profile path in a template that is mapped with no profile
+is an `ArgumentException`, because nothing could fill it. The load findings of the profile come first in the report.
+
+An unknown name, at the top level or inside a program (under `Programs[i].<name>`), is kept in `OrgProfile.Extra` and is a `profile-unknown-field` info finding. An employer identification
+number that is not nine digits (with or without one dash) is a `profile-invalid-ein` warning naming the field, and
+`OrgProfile.Ein` keeps the text as written. A value of the wrong shape is a `type-mismatch` warning and the property
+stays null. Nothing is guessed and nothing is sent anywhere.
+
+### Sensitive data
+
+`demographics`, `race`, `ethnicity`, `gender` and `disability` load into `OrgProfile.Sensitive`. A report leaves them out
+unless a template field names one value inside them by path: `profile.demographics.board_women_percent` includes that
+number, while `profile.demographics` and `profile.demographics[*]` are a `sensitive-excluded` warning with no text.
+Candid is never called.
 
 ## Renderers
 

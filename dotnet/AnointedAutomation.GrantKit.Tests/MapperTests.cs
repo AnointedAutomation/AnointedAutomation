@@ -63,8 +63,8 @@ namespace AnointedAutomation.GrantKit.Tests
             store.Save(Answer("mission", new[] { "mission" }, "We feed our neighbors.", 1, Day(2026, 1, 1)));
             ReportMapper mapper = Mapper(store);
 
-            MappedReport fromJson = mapper.Map(TemplateLoader.FromJson(JsonTemplate), data);
-            MappedReport fromYaml = mapper.Map(TemplateLoader.FromYaml(YamlTemplate), data);
+            MappedReport fromJson = mapper.Map(TemplateLoader.FromJson(JsonTemplate), data, null);
+            MappedReport fromYaml = mapper.Map(TemplateLoader.FromYaml(YamlTemplate), data, null);
 
             Assert.Equal(3, fromJson.Fields.Count);
             Assert.Equal(fromJson.Fields.Count, fromYaml.Fields.Count);
@@ -91,7 +91,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("greeting", true, "organization.greeting", null, null)),
-                ProgramData.FromJson("{ \"organization\": { \"greeting\": \"Grace and peace\" } }"));
+                ProgramData.FromJson("{ \"organization\": { \"greeting\": \"Grace and peace\" } }"), null);
 
             Assert.Equal("Grace and peace", Assert.Single(report.Fields).Text);
             Assert.Empty(report.Findings);
@@ -103,7 +103,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("programs", true, "programs", null, null)),
-                ProgramData.FromJson("{ \"programs\": [\"pantry\", \"tutoring\"] }"));
+                ProgramData.FromJson("{ \"programs\": [\"pantry\", \"tutoring\"] }"), null);
 
             Assert.Equal("pantry, tutoring", Assert.Single(report.Fields).Text);
         }
@@ -114,7 +114,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("outcomes", false, "results.outcomes", null, null)),
-                ProgramData.FromJson("{ \"results\": { } }"));
+                ProgramData.FromJson("{ \"results\": { } }"), null);
 
             Assert.Null(Assert.Single(report.Fields).Text);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -129,7 +129,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("evaluation", true, "results.evaluation", null, null)),
-                ProgramData.FromJson("{ \"results\": { } }"));
+                ProgramData.FromJson("{ \"results\": { } }"), null);
 
             Assert.Single(report.Fields);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -148,7 +148,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = Mapper(store).Map(
                 Template(BankField("mission", true, "mission")),
-                ProgramData.FromJson("{ }"));
+                ProgramData.FromJson("{ }"), null);
 
             MappedField field = Assert.Single(report.Fields);
             Assert.Equal("New mission text.", field.Text);
@@ -166,7 +166,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = Mapper(store).Map(
                 Template(BankField("mission", true, "mission")),
-                ProgramData.FromJson("{ }"));
+                ProgramData.FromJson("{ }"), null);
 
             Assert.Null(Assert.Single(report.Fields).Text);
             Assert.Equal(FindingCodes.MissingRequired, Assert.Single(report.Findings).Code);
@@ -181,7 +181,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = Mapper(store).Map(
                 Template(BankField("mission", true, "mission")),
-                ProgramData.FromJson("{ }"));
+                ProgramData.FromJson("{ }"), null);
 
             Assert.Equal("We serve.", Assert.Single(report.Fields).Text);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -197,7 +197,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("mission", true, "mission", null, limit)),
-                ProgramData.FromJson("{ \"mission\": \"We feed hungry neighbors every Saturday\" }"));
+                ProgramData.FromJson("{ \"mission\": \"We feed hungry neighbors every Saturday\" }"), null);
 
             Assert.Equal("We feed hungry neighbors every Saturday", Assert.Single(report.Fields).Text);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -228,7 +228,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("value-field", true, "value", transform, null)),
-                ProgramData.FromJson(json));
+                ProgramData.FromJson(json), null);
 
             Assert.Equal(expected, Assert.Single(report.Fields).Text);
             Assert.Empty(report.Findings);
@@ -240,7 +240,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("total", true, "value", "sum", null)),
-                ProgramData.FromJson("{ \"value\": \"many\" }"));
+                ProgramData.FromJson("{ \"value\": \"many\" }"), null);
 
             Assert.Null(Assert.Single(report.Fields).Text);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -260,7 +260,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("total", true, "value", transform, null)),
-                ProgramData.FromJson("{ \"value\": [5e28, 5e28] }"));
+                ProgramData.FromJson("{ \"value\": [5e28, 5e28] }"), null);
 
             Assert.Null(Assert.Single(report.Fields).Text);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -277,7 +277,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("share", true, "value", "percent", null)),
-                ProgramData.FromJson("{ \"value\": 1e27 }"));
+                ProgramData.FromJson("{ \"value\": 1e27 }"), null);
 
             Assert.Null(Assert.Single(report.Fields).Text);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -299,7 +299,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("day", true, "value", "date-format", null)),
-                ProgramData.FromJson("{ \"value\": \"" + text + "\" }"));
+                ProgramData.FromJson("{ \"value\": \"" + text + "\" }"), null);
 
             Assert.Equal(expected, Assert.Single(report.Fields).Text);
             Assert.Empty(report.Findings);
@@ -311,7 +311,7 @@ namespace AnointedAutomation.GrantKit.Tests
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 Template(Field("organization", true, "organization", null, null)),
-                ProgramData.FromJson("{ \"organization\": { \"name\": \"Grace Table\" } }"));
+                ProgramData.FromJson("{ \"organization\": { \"name\": \"Grace Table\" } }"), null);
 
             Assert.Null(Assert.Single(report.Fields).Text);
             Assert.Equal(FindingCodes.TypeMismatch, Assert.Single(report.Findings).Code);
@@ -339,7 +339,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
                 template,
-                ProgramData.FromJson("{ \"c\": \"3\", \"a\": \"1\", \"b\": \"2\" }"));
+                ProgramData.FromJson("{ \"c\": \"3\", \"a\": \"1\", \"b\": \"2\" }"), null);
 
             Assert.Equal("one", report.Fields[0].Id);
             Assert.Equal("two", report.Fields[1].Id);
@@ -353,8 +353,8 @@ namespace AnointedAutomation.GrantKit.Tests
             ReportMapper mapper = Mapper(new InMemoryAnswerBankStore());
             ProgramData data = ProgramData.FromJson("{ }");
 
-            Assert.Throws<ArgumentNullException>(() => mapper.Map(null!, data));
-            Assert.Throws<ArgumentNullException>(() => mapper.Map(Template(Field("f", true, "a", null, null)), null!));
+            Assert.Throws<ArgumentNullException>(() => mapper.Map(null!, data, null));
+            Assert.Throws<ArgumentNullException>(() => mapper.Map(Template(Field("f", true, "a", null, null)), null!, null));
         }
 
         /// <summary>Proves a mapper with a null dependency or a stale window below one day fails at construction.</summary>

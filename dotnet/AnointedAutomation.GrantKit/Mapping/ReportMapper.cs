@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.GrantKit.Bank;
+using AnointedAutomation.GrantKit.Profile;
 using AnointedAutomation.GrantKit.Templates;
 using AnointedAutomation.GrantKit.Trimming;
 
@@ -15,6 +16,10 @@ namespace AnointedAutomation.GrantKit.Mapping
     /// </summary>
     public sealed class ReportMapper
     {
+        private const string ProfileRoot = "profile";
+
+        private const string ProfilePrefix = "profile.";
+
         private readonly IAnswerBankStore bank;
         private readonly IGrantClock clock;
         private readonly int staleAfterDays;
@@ -52,13 +57,22 @@ namespace AnointedAutomation.GrantKit.Mapping
 
         /// <summary>
         /// Fills every field of the template: from the bank answer whose topic tag the field names, or from the
-        /// program data path it names, with the field's transform and the funder's limit applied.
+        /// program data path it names, with the field's transform and the funder's limit applied. A path whose root is
+        /// <c>profile</c> resolves against the organization profile, and the profile's load findings come first in the
+        /// report.
         /// </summary>
         /// <param name="template">The template to fill. Not null.</param>
         /// <param name="data">The program data. Not null.</param>
+        /// <param name="profile">
+        /// The organization profile, or null when no field names a <c>profile.</c> path. A sensitive profile path is
+        /// left out with a <see cref="FindingCodes.SensitiveExcluded"/> finding.
+        /// </param>
         /// <returns>One row per template field, in template order, and every finding of the run.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="template"/> or <paramref name="data"/> is null.</exception>
-        public MappedReport Map(ReportTemplate template, ProgramData data)
+        /// <exception cref="ArgumentException">
+        /// A field names a <c>profile.</c> path and <paramref name="profile"/> is null.
+        /// </exception>
+        public MappedReport Map(ReportTemplate template, ProgramData data, OrgProfile? profile)
         {
             if (template == null)
             {
@@ -69,8 +83,20 @@ namespace AnointedAutomation.GrantKit.Mapping
                 throw new ArgumentNullException(nameof(data));
             }
 
-            List<MappedField> fields = new List<MappedField>();
             List<MappingFinding> findings = new List<MappingFinding>();
+            if (profile == null)
+            {
+                RequireNoProfileFields(template);
+            }
+            else
+            {
+                for (int i = 0; i < profile.LoadFindings.Count; i++)
+                {
+                    findings.Add(profile.LoadFindings[i]);
+                }
+            }
+
+            List<MappedField> fields = new List<MappedField>();
             for (int i = 0; i < template.Sections.Count; i++)
             {
                 TemplateSection section = template.Sections[i];
@@ -85,7 +111,7 @@ namespace AnointedAutomation.GrantKit.Mapping
                     }
                     else if (path != null)
                     {
-                        MapFromData(field, path, data, fields, findings);
+                        MapFromData(field, path, data, profile, fields, findings);
                     }
                 }
             }
@@ -138,10 +164,38 @@ namespace AnointedAutomation.GrantKit.Mapping
             TemplateField field,
             string path,
             ProgramData data,
+            OrgProfile? profile,
             List<MappedField> fields,
             List<MappingFinding> findings)
         {
-            TemplateNode? node = data.Find(path);
+            TemplateNode? node;
+            if (IsProfilePath(path))
+            {
+                if (IsSensitivePath(path))
+                {
+                    fields.Add(new MappedField(field.Id, null, null, null));
+                    findings.Add(new MappingFinding(
+                        FindingCodes.SensitiveExcluded,
+                        FindingSeverity.Warning,
+                        "Field '" + field.Id + "' names the sensitive profile path '" + path + "', so the report leaves "
+                            + "it out; name one value inside it to include that value.",
+                        field.Id,
+                        path));
+                    return;
+                }
+                if (profile == null)
+                {
+                    throw new ArgumentException(
+                        "Field '" + field.Id + "' names the profile path '" + path
+                            + "' but the map has no organization profile.",
+                        nameof(profile));
+                }
+                node = profile.MappingData.Find(path.Substring(ProfilePrefix.Length));
+            }
+            else
+            {
+                node = data.Find(path);
+            }
             if (node == null || (node.kind == TemplateNodeKind.Scalar && node.Scalar == null))
             {
                 fields.Add(new MappedField(field.Id, null, null, null));
@@ -202,6 +256,67 @@ namespace AnointedAutomation.GrantKit.Mapping
             {
                 AddLimitFinding(field, text, findings);
             }
+        }
+
+        private static void RequireNoProfileFields(ReportTemplate template)
+        {
+            for (int i = 0; i < template.Sections.Count; i++)
+            {
+                TemplateSection section = template.Sections[i];
+                for (int j = 0; j < section.Fields.Count; j++)
+                {
+                    TemplateField field = section.Fields[j];
+                    if (field.SourcePath != null && IsProfilePath(field.SourcePath))
+                    {
+                        throw new ArgumentException(
+                            "Field '" + field.Id + "' names the profile path '" + field.SourcePath
+                                + "' but the map has no organization profile.",
+                            "profile");
+                    }
+                }
+            }
+        }
+
+        private static bool IsProfilePath(string path)
+        {
+            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            return path.StartsWith(ProfilePrefix, StringComparison.Ordinal);
+        }
+
+        private static bool IsSensitivePath(string path)
+        {
+            if (!IsProfilePath(path))
+            {
+                return false;
+            }
+            if (string.Equals(path, ProfileRoot, StringComparison.Ordinal))
+            {
+                return true;
+            }
+
+            string rest = path.Substring(ProfilePrefix.Length);
+            if (string.Equals(rest, OrgSensitiveNames.Demographics, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsIndex, StringComparison.Ordinal))
+            {
+                return true;
+            }
+            if (rest.StartsWith(OrgSensitiveNames.DemographicsDot, StringComparison.Ordinal))
+            {
+                string leaf = rest.Substring(OrgSensitiveNames.DemographicsDot.Length);
+                if (leaf.Length == 0)
+                {
+                    return true;
+                }
+                return leaf[0] == '[';
+            }
+
+            return false;
         }
 
         private static string? PlainText(TemplateNode node)
