@@ -1,0 +1,87 @@
+# A11y audit trial run, December 2026
+
+Jesus is King ✝️
+
+This folder holds the first real-world trial of `anointed-a11y-audit` (issue #860): one read-only run per site against
+four public sites, with the JSON, Markdown and HTML reports and the run log kept under `<host>/`.
+
+**Status: the trial did not run, so there are no per-site reports yet.** The machine that attempted the run (agent
+sandbox, 2026-12-12) has no outbound network except an allowlist (npm, PyPI, the GitHub API). For the four sites the
+DNS name does not resolve and the HTTP proxy answers `403` to a `CONNECT`, so no page was read. A report is not
+written from guesses: a report with no page data is worse than no report.
+
+## What the trial still has to do
+
+On a machine with internet access, per host, in this order, never in parallel:
+
+```bash
+# one folder per host, all four names exactly as the issue gives them
+dotnet run --project dotnet/AnointedAutomation.A11yAudit.Cli -c Release -- \
+  https://www.anointedautomation.net/ --max-pages 50 \
+  --format json --output docs/a11y-trial-2026-12/www.anointedautomation.net/a11y-report.json \
+  2> docs/a11y-trial-2026-12/www.anointedautomation.net/run.log
+```
+
+Repeat for `https://www.alexanderfields.me/`, `https://www.animaldander.com/` and `https://store.anointed.company/`.
+
+Three points about the command as the CLI exists today (see "Gaps" below):
+
+- `--format` takes one value, so JSON, Markdown and HTML need three runs, and each run crawls the site again. Three
+  crawls per site are three times the load and may read a different page set if the site changes in between.
+- The second run for the drift check goes to `/tmp/a11y-run2/<host>` and is compared with `diff -r`; drift is recorded
+  in this README, not fixed.
+- The gate at serious is not a flag. Count the findings with impact `critical` or `serious` in `a11y-report.json`;
+  the gate fails when that count is more than 0.
+
+## The table the issue asks for
+
+| Site | Pages audited | Pages failed | Findings (crit/ser/mod/min) | Top five rules | Worst three pages | Score | Gate at serious | robots.txt honored | Requests to that host |
+|---|---|---|---|---|---|---|---|---|---|
+| www.anointedautomation.net | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| www.alexanderfields.me | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| www.animaldander.com | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+| store.anointed.company | not run | not run | not run | not run | not run | not run | not run | not run | not run |
+
+The per-site fix list, the false-positive list and the drift note come from that data and are also still open.
+
+## Gaps between the issue's command and the merged CLI
+
+The issue names `--pages --max-pages 50 --format json,md,html --respect-robots --delay-ms 250 --user-agent ... --out-dir`.
+The merged CLI has none of `--pages`, the comma list for `--format`, `--respect-robots`, `--delay-ms`, `--user-agent`
+or `--out-dir` (option switch: `dotnet/AnointedAutomation.A11yAudit.Cli/CliOptions.cs`). A run with that command exits 2,
+"Unknown option", and audits nothing.
+
+What the CLI does give the trial:
+
+| Requirement | State today |
+|---|---|
+| Only the four hosts | Met: `UrlGuard` keeps every request on the site's own host. |
+| robots.txt | Met, and always on: `CrawlOptions` defaults `respectRobots` to true and the CLI always passes true. |
+| User agent names the tool | Met, fixed at `anointed-a11y-audit/1.0 (+https://github.com/AnointedAutomation/AnointedAutomation)`. |
+| 250 ms politeness delay | **Not met: there is no delay option and no delay in the crawler.** Requests go back to back. |
+| Request count per host in the run log | **Not met: stderr carries only the gate summary**, so the acceptance criterion cannot be shown. |
+| JSON, Markdown and HTML in one run | **Not met: one format per run, so three crawls per site.** |
+
+## Defects confirmed while attempting the run
+
+1. A crawl that read no page at all passes the gate. A one-page probe of `https://www.anointedautomation.net/` failed
+   at the transport, wrote a JSON report with `"pagesFailed": 1` and `"failure": "The request failed: ... 403"`, then
+   printed `0 new problems ... fail-under 0: pass` and exited 0. A dead network reads as a clean site.
+2. No politeness delay exists, so the 250 ms the issue requires (and any site's tolerance) cannot be met.
+3. One report format per run, with no output folder: the three formats need three crawls of the same site.
+4. No request log: the run log cannot show requests per host, which is an acceptance criterion of #860.
+5. The flags the issue and the #856 flag spec name are absent, so the documented command cannot run.
+
+None of these is fixed here: the issue puts tool fixes in their own issues. They are also not filed yet, because the
+numbering and severity should be set with the owner.
+
+## Acceptance criteria of #860
+
+- [ ] Reports for all four sites in their folders, and the table complete: **open, blocked on network access.**
+- [ ] The comment lists tool defects, each a filed issue: **open, the five defects above are ready to file.**
+- [ ] No request to a host other than the four, with request counts in the run log: **blocked on defect 4.**
+- [ ] robots.txt honored and the delay noted: **robots is honored; the delay does not exist yet (defect 2).**
+
+## Out of scope
+
+Fixing the sites, issues in the sites' repositories, other domains, logins, and a recurring schedule.
