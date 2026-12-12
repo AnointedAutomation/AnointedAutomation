@@ -7,6 +7,7 @@ using System.IO;
 using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
+using AnointedAutomation.GrantKit.Trimming;
 
 namespace AnointedAutomation.GrantKit.Bank
 {
@@ -39,6 +40,32 @@ namespace AnointedAutomation.GrantKit.Bank
 
         /// <summary>The one time source.</summary>
         public IGrantClock Clock { get; }
+
+        /// <summary>
+        /// Trims one answer's current version to a funder limit, keeping whole sentences and then whole clauses.
+        /// </summary>
+        /// <param name="id">The answer id. Not blank.</param>
+        /// <param name="options">The limit and the word counting mode. Not null.</param>
+        /// <returns>The trimmed text, the removed parts, the counts and, when the text cannot be cut, one finding.</returns>
+        /// <exception cref="ArgumentNullException">A dependency is null.</exception>
+        /// <exception cref="ArgumentException">The id is blank or the bank has no answer with that id.</exception>
+        public TrimResult Latest(string id, TrimOptions options)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+            if (options == null)
+            {
+                throw new ArgumentNullException(nameof(options));
+            }
+            Answer? answer = Store.Find(id);
+            if (answer == null)
+            {
+                throw new ArgumentException("The bank has no answer with id '" + id + "'.", nameof(id));
+            }
+            return AnswerTrimmer.Trim(answer.Latest.Text, options);
+        }
 
         /// <summary>
         /// Writes the whole bank as JSON in a fixed order: <c>schemaVersion</c> then every answer in id order. The same
