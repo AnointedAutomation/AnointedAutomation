@@ -14,13 +14,13 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         [Fact]
         public void Resolve_LongerSpanWins()
         {
-            RedactionMatch sentence = new RedactionMatch("pastoral-notes", RedactionCategory.PastoralNote, 0, 20, "01234567890123456789");
-            RedactionMatch email = new RedactionMatch("email", RedactionCategory.Email, 5, 8, "abcd@e.f");
+            Detection sentence = new Detection("pastoral-notes", RedactionCategory.PastoralNote, 0, 20, "01234567890123456789");
+            Detection email = new Detection("email", RedactionCategory.Email, 5, 8, "abcd@e.f");
 
-            IReadOnlyList<RedactionMatch> kept = OverlapResolver.Resolve(
-                new RedactionMatch[] { email, sentence });
+            IReadOnlyList<Detection> kept = OverlapResolver.Resolve(
+                new Detection[] { email, sentence });
 
-            RedactionMatch match = Assert.Single(kept);
+            Detection match = Assert.Single(kept);
             Assert.Equal("pastoral-notes", match.DetectorId);
         }
 
@@ -28,13 +28,13 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         [Fact]
         public void Resolve_EqualLength_HigherConfidenceWins()
         {
-            RedactionMatch guessed = new RedactionMatch("pii.name", RedactionCategory.PersonName, 0, 9, "Anna Hale", 0.50);
-            RedactionMatch listed = new RedactionMatch("pii.name.gazetteer", RedactionCategory.PersonName, 0, 9, "Anna Hale", 0.95);
+            Detection guessed = new Detection("pii.name", RedactionCategory.PersonName, 0, 9, "Anna Hale", 0.50);
+            Detection listed = new Detection("pii.name.gazetteer", RedactionCategory.PersonName, 0, 9, "Anna Hale", 0.95);
 
-            IReadOnlyList<RedactionMatch> kept = OverlapResolver.Resolve(
-                new RedactionMatch[] { guessed, listed });
+            IReadOnlyList<Detection> kept = OverlapResolver.Resolve(
+                new Detection[] { guessed, listed });
 
-            RedactionMatch match = Assert.Single(kept);
+            Detection match = Assert.Single(kept);
             Assert.Equal("pii.name.gazetteer", match.DetectorId);
         }
 
@@ -42,13 +42,13 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         [Fact]
         public void Resolve_EqualConfidence_HigherStrictnessWins()
         {
-            RedactionMatch address = new RedactionMatch("pii.address", RedactionCategory.StreetAddress, 0, 5, "12 Ch", 0.80);
-            RedactionMatch number = new RedactionMatch("ssn", RedactionCategory.SocialSecurityNumber, 0, 5, "12345", 0.80);
+            Detection address = new Detection("pii.address", RedactionCategory.StreetAddress, 0, 5, "12 Ch", 0.80);
+            Detection number = new Detection("ssn", RedactionCategory.SocialSecurityNumber, 0, 5, "12345", 0.80);
 
-            IReadOnlyList<RedactionMatch> kept = OverlapResolver.Resolve(
-                new RedactionMatch[] { address, number });
+            IReadOnlyList<Detection> kept = OverlapResolver.Resolve(
+                new Detection[] { address, number });
 
-            RedactionMatch match = Assert.Single(kept);
+            Detection match = Assert.Single(kept);
             Assert.Equal(RedactionCategory.SocialSecurityNumber, match.category);
         }
 
@@ -56,13 +56,13 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         [Fact]
         public void Resolve_AllEqual_OrdinalSmallerDetectorIdWins()
         {
-            RedactionMatch second = new RedactionMatch("pii.beta", RedactionCategory.Custom, 0, 5, "abcde", 0.70);
-            RedactionMatch first = new RedactionMatch("pii.alpha", RedactionCategory.Custom, 0, 5, "abcde", 0.70);
+            Detection second = new Detection("pii.beta", RedactionCategory.Custom, 0, 5, "abcde", 0.70);
+            Detection first = new Detection("pii.alpha", RedactionCategory.Custom, 0, 5, "abcde", 0.70);
 
-            IReadOnlyList<RedactionMatch> kept = OverlapResolver.Resolve(
-                new RedactionMatch[] { second, first });
+            IReadOnlyList<Detection> kept = OverlapResolver.Resolve(
+                new Detection[] { second, first });
 
-            RedactionMatch match = Assert.Single(kept);
+            Detection match = Assert.Single(kept);
             Assert.Equal("pii.alpha", match.DetectorId);
         }
 
@@ -70,11 +70,11 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         [Fact]
         public void Resolve_NoOverlap_KeepsBothInDocumentOrder()
         {
-            RedactionMatch later = new RedactionMatch("email", RedactionCategory.Email, 10, 5, "a@b.c");
-            RedactionMatch earlier = new RedactionMatch("phone", RedactionCategory.Phone, 0, 5, "12345");
+            Detection later = new Detection("email", RedactionCategory.Email, 10, 5, "a@b.c");
+            Detection earlier = new Detection("phone", RedactionCategory.Phone, 0, 5, "12345");
 
-            IReadOnlyList<RedactionMatch> kept = OverlapResolver.Resolve(
-                new RedactionMatch[] { later, earlier });
+            IReadOnlyList<Detection> kept = OverlapResolver.Resolve(
+                new Detection[] { later, earlier });
 
             Assert.Equal(2, kept.Count);
             Assert.Equal(0, kept[0].start);
@@ -85,7 +85,7 @@ namespace AnointedAutomation.AiUseGuard.Tests.Redaction
         [Fact]
         public void Resolve_EmptyAndNullInputs()
         {
-            Assert.Empty(OverlapResolver.Resolve(new RedactionMatch[0]));
+            Assert.Empty(OverlapResolver.Resolve(new Detection[0]));
             Assert.Throws<System.ArgumentNullException>(() => OverlapResolver.Resolve(null!));
         }
     }

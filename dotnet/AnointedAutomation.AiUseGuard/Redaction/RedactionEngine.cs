@@ -39,24 +39,24 @@ namespace AnointedAutomation.AiUseGuard.Redaction
                 throw new ArgumentNullException(nameof(policy));
             }
 
-            List<RedactionMatch> masking = new List<RedactionMatch>();
-            List<RedactionMatch> blocking = new List<RedactionMatch>();
+            List<Detection> masking = new List<Detection>();
+            List<Detection> blocking = new List<Detection>();
             Collect(text, policy, masking, blocking);
 
-            List<RedactionMatch> blockingAbove = AboveConfidence(blocking, policy.minConfidence);
+            List<Detection> blockingAbove = AboveConfidence(blocking, policy.minConfidence);
             if (blockingAbove.Count > 0)
             {
                 blockingAbove.Sort(CompareByStartThenDetector);
                 return RedactionResult.Blocked(blockingAbove[0].category, blockingAbove);
             }
 
-            IReadOnlyList<RedactionMatch> kept = OverlapResolver.Resolve(
+            IReadOnlyList<Detection> kept = OverlapResolver.Resolve(
                 AboveConfidence(masking, policy.minConfidence));
             if (kept.Count == 0)
             {
                 return new RedactionResult(
                     text,
-                    Array.Empty<RedactionMatch>(),
+                    Array.Empty<Detection>(),
                     new Dictionary<string, string>(StringComparer.Ordinal));
             }
 
@@ -66,7 +66,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             int cursor = 0;
             for (int i = 0; i < kept.Count; i++)
             {
-                RedactionMatch match = kept[i];
+                Detection match = kept[i];
                 masked.Append(text, cursor, match.start - cursor);
                 masked.Append(Replacement(match, policy, placeholders, ref placeholder));
                 cursor = match.start + match.length;
@@ -209,14 +209,14 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         private static void Collect(
             string text,
             RedactionPolicy policy,
-            List<RedactionMatch> masking,
-            List<RedactionMatch> blocking)
+            List<Detection> masking,
+            List<Detection> blocking)
         {
-            IReadOnlyList<IPiiDetector> detectors = policy.Detectors;
+            IReadOnlyList<IDetector> detectors = policy.Detectors;
             for (int i = 0; i < detectors.Count; i++)
             {
-                IPiiDetector detector = detectors[i];
-                IReadOnlyList<RedactionMatch> found = detector.Detect(text);
+                IDetector detector = detectors[i];
+                IReadOnlyList<Detection> found = detector.Detect(text);
                 if (found == null)
                 {
                     throw new InvalidOperationException("The detector '" + detector.Id + "' returned no detection list.");
@@ -224,7 +224,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
 
                 for (int f = 0; f < found.Count; f++)
                 {
-                    RedactionMatch detection = found[f];
+                    Detection detection = found[f];
                     if (detection == null)
                     {
                         throw new InvalidOperationException("The detector '" + detector.Id + "' returned a null detection.");
@@ -257,9 +257,9 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <param name="detections">The detections to filter.</param>
         /// <param name="minConfidence">The least confidence a detection needs.</param>
         /// <returns>The detections that meet the minimum, in their original order.</returns>
-        private static List<RedactionMatch> AboveConfidence(List<RedactionMatch> detections, double minConfidence)
+        private static List<Detection> AboveConfidence(List<Detection> detections, double minConfidence)
         {
-            List<RedactionMatch> above = new List<RedactionMatch>(detections.Count);
+            List<Detection> above = new List<Detection>(detections.Count);
             for (int i = 0; i < detections.Count; i++)
             {
                 if (detections[i].confidence < minConfidence)
@@ -281,25 +281,25 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <returns>The replacement text.</returns>
         /// <exception cref="InvalidOperationException">The policy carries a style other than the three the engine writes.</exception>
         private static string Replacement(
-            RedactionMatch match,
+            Detection match,
             RedactionPolicy policy,
             Dictionary<string, string> placeholders,
             ref PlaceholderMaskStrategy? placeholder)
         {
             switch (policy.StyleFor(match.category))
             {
-                case RedactionMaskStyle.CategoryLabel:
+                case MaskingKind.Label:
                     return LabelMaskStrategy.Instance.Mask(match);
-                case RedactionMaskStyle.FixedMask:
+                case MaskingKind.Mask:
                     return FixedMaskStrategy.Instance.Mask(match);
-                case RedactionMaskStyle.Placeholder:
+                case MaskingKind.Placeholder:
                     if (placeholder == null)
                     {
                         placeholder = new PlaceholderMaskStrategy(placeholders);
                     }
 
                     return placeholder.Mask(match);
-                case RedactionMaskStyle.None:
+                case MaskingKind.Unknown:
                 default:
                     throw new InvalidOperationException(
                         "The policy carries a mask style the engine cannot write: " + policy.maskStyle + ".");
@@ -310,7 +310,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <param name="left">The first detection.</param>
         /// <param name="right">The second detection.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStartThenDetector(RedactionMatch left, RedactionMatch right)
+        private static int CompareByStartThenDetector(Detection left, Detection right)
         {
             if (left.start != right.start)
             {

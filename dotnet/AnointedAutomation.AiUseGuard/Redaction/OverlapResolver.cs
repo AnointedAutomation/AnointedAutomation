@@ -26,17 +26,17 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <returns>The kept detections, ordered by start.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="detections"/> is null.</exception>
         /// <exception cref="ArgumentException">An entry is null.</exception>
-        internal static IReadOnlyList<RedactionMatch> Resolve(IReadOnlyList<RedactionMatch> detections)
+        internal static IReadOnlyList<Detection> Resolve(IReadOnlyList<Detection> detections)
         {
             if (detections == null)
             {
                 throw new ArgumentNullException(nameof(detections));
             }
 
-            List<RedactionMatch> ordered = new List<RedactionMatch>(detections.Count);
+            List<Detection> ordered = new List<Detection>(detections.Count);
             for (int i = 0; i < detections.Count; i++)
             {
-                RedactionMatch detection = detections[i];
+                Detection detection = detections[i];
                 if (detection == null)
                 {
                     throw new ArgumentException("A detection entry is null.", nameof(detections));
@@ -46,10 +46,10 @@ namespace AnointedAutomation.AiUseGuard.Redaction
             }
 
             ordered.Sort(CompareByStrength);
-            List<RedactionMatch> kept = new List<RedactionMatch>(ordered.Count);
+            List<Detection> kept = new List<Detection>(ordered.Count);
             for (int i = 0; i < ordered.Count; i++)
             {
-                RedactionMatch candidate = ordered[i];
+                Detection candidate = ordered[i];
                 if (OverlapsAny(candidate, kept))
                 {
                     continue;
@@ -66,12 +66,12 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <param name="candidate">The detection to test.</param>
         /// <param name="kept">The kept detections.</param>
         /// <returns>True when one kept detection overlaps the candidate.</returns>
-        private static bool OverlapsAny(RedactionMatch candidate, List<RedactionMatch> kept)
+        private static bool OverlapsAny(Detection candidate, List<Detection> kept)
         {
             int candidateEnd = candidate.start + candidate.length;
             for (int i = 0; i < kept.Count; i++)
             {
-                RedactionMatch other = kept[i];
+                Detection other = kept[i];
                 int otherEnd = other.start + other.length;
                 if (candidate.start < otherEnd && other.start < candidateEnd)
                 {
@@ -86,7 +86,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <param name="left">The first detection.</param>
         /// <param name="right">The second detection.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStrength(RedactionMatch left, RedactionMatch right)
+        private static int CompareByStrength(Detection left, Detection right)
         {
             if (left.length != right.length)
             {
@@ -112,7 +112,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <param name="left">The first detection.</param>
         /// <param name="right">The second detection.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareByStart(RedactionMatch left, RedactionMatch right)
+        private static int CompareByStart(Detection left, Detection right)
         {
             return left.start.CompareTo(right.start);
         }

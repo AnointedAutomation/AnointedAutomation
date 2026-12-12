@@ -40,7 +40,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
 
         /// <summary>Runs one detector over the hostile text and asserts that it finishes in under one second.</summary>
         /// <param name="detector">The detector to run.</param>
-        private static void AssertScanUnderOneSecond(IPiiDetector detector)
+        private static void AssertScanUnderOneSecond(IDetector detector)
         {
             Stopwatch watch = Stopwatch.StartNew();
             detector.Detect(BuildAdversarialText());

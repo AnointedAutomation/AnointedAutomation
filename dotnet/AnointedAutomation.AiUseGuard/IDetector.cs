@@ -9,7 +9,7 @@ namespace AnointedAutomation.AiUseGuard
     /// overlaps and masks what remains, so a team adds a detector (a staff directory, a member list, a house style) and
     /// the guard picks it up with no other change.
     /// </summary>
-    public interface IPiiDetector
+    public interface IDetector
     {
         /// <summary>The stable id of the detector, for example <c>email</c>. It names the detector in the audit log.</summary>
         string Id { get; }
@@ -18,16 +18,16 @@ namespace AnointedAutomation.AiUseGuard
         RedactionCategory category { get; }
 
         /// <summary>
-        /// What the guard does with a match. Every built-in detector masks, which is
+        /// What the guard does with a detection. Every built-in detector masks, which is
         /// <see cref="SensitiveContentAction.Mask"/>; a sensitive category pack can ask for
         /// <see cref="SensitiveContentAction.Block"/> instead.
         /// </summary>
         SensitiveContentAction action { get; }
 
         /// <summary>Finds every value of this detector's category in the prompt.</summary>
-        /// <param name="text">The prompt. Not null; a blank prompt gives no match.</param>
-        /// <returns>The matches, in a deterministic order.</returns>
+        /// <param name="text">The prompt. Not null; a blank prompt gives no detection.</param>
+        /// <returns>The detections, in a deterministic order.</returns>
         /// <exception cref="System.ArgumentNullException"><paramref name="text"/> is null.</exception>
-        IReadOnlyList<RedactionMatch> Detect(string text);
+        IReadOnlyList<Detection> Detect(string text);
     }
 }

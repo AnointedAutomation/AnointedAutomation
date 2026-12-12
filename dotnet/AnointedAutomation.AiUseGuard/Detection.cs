@@ -5,13 +5,14 @@ using System;
 namespace AnointedAutomation.AiUseGuard
 {
     /// <summary>
-    /// One value a detector found in a prompt: where it starts and how long it is, which detector found it and what
-    /// category it belongs to. A match is a typed result, never an exception; an invalid span is a detector bug and is
-    /// rejected with an <see cref="ArgumentException"/>.
+    /// One value a detector found in a prompt: where it starts and how long it is, which detector found it, its
+    /// category, the detected text and how sure the signal is. Every detector reports this one type, so a team adds a
+    /// detector and the guard masks what it reports with no other change. A detection is a typed result, never an
+    /// exception; an invalid span is a detector bug and is rejected with an <see cref="ArgumentException"/>.
     /// </summary>
-    public sealed class RedactionMatch
+    public sealed class Detection
     {
-        /// <summary>Creates a match whose signal is certain of the value.</summary>
+        /// <summary>Creates a detection whose signal is certain of the value.</summary>
         /// <param name="detectorId">The stable id of the detector, for example <c>email</c>. Not null or blank.</param>
         /// <param name="category">The category of the value. <see cref="RedactionCategory.None"/> is rejected.</param>
         /// <param name="start">The 0-based offset of the value in the prompt. Not negative.</param>
@@ -28,12 +29,12 @@ namespace AnointedAutomation.AiUseGuard
         /// The detector id or the value is blank, the category is <see cref="RedactionCategory.None"/>, the start is
         /// negative, the length is below 1, or the value length differs from the length.
         /// </exception>
-        public RedactionMatch(string detectorId, RedactionCategory category, int start, int length, string value)
+        public Detection(string detectorId, RedactionCategory category, int start, int length, string value)
             : this(detectorId, category, start, length, value, 1.0)
         {
         }
 
-        /// <summary>Creates a match with the confidence of the signal that found it.</summary>
+        /// <summary>Creates a detection with the confidence of the signal that found it.</summary>
         /// <param name="detectorId">The stable id of the detector. Not null or blank.</param>
         /// <param name="category">The category of the value. <see cref="RedactionCategory.None"/> is rejected.</param>
         /// <param name="start">The 0-based offset of the value in the prompt. Not negative.</param>
@@ -43,7 +44,7 @@ namespace AnointedAutomation.AiUseGuard
         /// <paramref name="length"/>. Never write this value to a log, an audit record or an exception.
         /// </param>
         /// <param name="confidence">
-        /// How sure the signal is, from 0 to 1. A caller can drop a match below the policy's <c>MinConfidence</c>
+        /// How sure the signal is, from 0 to 1. A caller can drop a detection below the policy's <c>minConfidence</c>
         /// knob.
         /// </param>
         /// <exception cref="ArgumentException">
@@ -51,7 +52,7 @@ namespace AnointedAutomation.AiUseGuard
         /// negative, the length is below 1, the value length differs from the length, or the confidence is below 0 or
         /// above 1.
         /// </exception>
-        public RedactionMatch(
+        public Detection(
             string detectorId,
             RedactionCategory category,
             int start,
@@ -61,31 +62,31 @@ namespace AnointedAutomation.AiUseGuard
         {
             if (string.IsNullOrWhiteSpace(detectorId))
             {
-                throw new ArgumentException("A match needs the id of the detector that found it.", nameof(detectorId));
+                throw new ArgumentException("A detection needs the id of the detector that found it.", nameof(detectorId));
             }
             if (category == RedactionCategory.None)
             {
-                throw new ArgumentException("A match needs a category.", nameof(category));
+                throw new ArgumentException("A detection needs a category.", nameof(category));
             }
             if (start < 0)
             {
-                throw new ArgumentException("A match start is 0-based.", nameof(start));
+                throw new ArgumentException("A detection start is 0-based.", nameof(start));
             }
             if (length < 1)
             {
-                throw new ArgumentException("A match covers at least one character.", nameof(length));
+                throw new ArgumentException("A detection covers at least one character.", nameof(length));
             }
             if (string.IsNullOrEmpty(value))
             {
-                throw new ArgumentException("A match needs the detected value.", nameof(value));
+                throw new ArgumentException("A detection needs the detected value.", nameof(value));
             }
             if (value.Length != length)
             {
-                throw new ArgumentException("A match value must be as long as the length it reports.", nameof(value));
+                throw new ArgumentException("A detection value must be as long as the length it reports.", nameof(value));
             }
             if (double.IsNaN(confidence) || confidence < 0.0 || confidence > 1.0)
             {
-                throw new ArgumentException("A match confidence is a number from 0 to 1.", nameof(confidence));
+                throw new ArgumentException("A detection confidence is a number from 0 to 1.", nameof(confidence));
             }
 
             DetectorId = detectorId;

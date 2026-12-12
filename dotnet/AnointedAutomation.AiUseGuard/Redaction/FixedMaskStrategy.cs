@@ -25,7 +25,7 @@ namespace AnointedAutomation.AiUseGuard.Redaction
         /// <param name="match">The match to replace. Not null.</param>
         /// <returns>The run of block characters.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="match"/> is null.</exception>
-        public string Mask(RedactionMatch match)
+        public string Mask(Detection match)
         {
             if (match == null)
             {

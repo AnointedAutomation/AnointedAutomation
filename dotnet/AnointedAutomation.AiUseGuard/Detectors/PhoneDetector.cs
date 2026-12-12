@@ -17,7 +17,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// An E.164 number reports a confidence of 0.90 and a US number 0.80. The detector is deterministic: the same text
     /// gives the same matches with the same spans.
     /// </remarks>
-    public sealed partial class PhoneDetector : IPiiDetector
+    public sealed partial class PhoneDetector : IDetector
     {
         /// <summary>The confidence of an E.164 number.</summary>
         private const double E164Confidence = 0.90;
@@ -49,14 +49,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="text">The text to scan. Not null; an empty text gives an empty list.</param>
         /// <returns>One match per number, ordered by start, then by length from longest to shortest.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
             if (text == null)
             {
                 throw new ArgumentNullException(nameof(text));
             }
 
-            List<RedactionMatch> matches = new List<RedactionMatch>();
+            List<Detection> matches = new List<Detection>();
             foreach (Match match in E164Pattern().Matches(text))
             {
                 AddIfValid(matches, text, match, E164Confidence);
@@ -112,7 +112,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="match">The pattern match.</param>
         /// <param name="confidence">The confidence of the form that matched.</param>
         private static void AddIfValid(
-            List<RedactionMatch> matches,
+            List<Detection> matches,
             string text,
             Match match,
             double confidence)
@@ -124,7 +124,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 return;
             }
 
-            matches.Add(new RedactionMatch(
+            matches.Add(new Detection(
                 DetectorIds.Phone,
                 RedactionCategory.Phone,
                 match.Index,
@@ -250,7 +250,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="left">The first match.</param>
         /// <param name="right">The second match.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(RedactionMatch left, RedactionMatch right)
+        private static int CompareMatches(Detection left, Detection right)
         {
             if (left.start != right.start)
             {
@@ -267,13 +267,13 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <summary>Drops a match that shares a character with a longer match already kept.</summary>
         /// <param name="matches">The matches in document order.</param>
         /// <returns>The kept matches, in document order.</returns>
-        private static IReadOnlyList<RedactionMatch> KeepNonOverlapping(List<RedactionMatch> matches)
+        private static IReadOnlyList<Detection> KeepNonOverlapping(List<Detection> matches)
         {
-            List<RedactionMatch> kept = new List<RedactionMatch>(matches.Count);
+            List<Detection> kept = new List<Detection>(matches.Count);
             int end = 0;
             for (int i = 0; i < matches.Count; i++)
             {
-                RedactionMatch match = matches[i];
+                Detection match = matches[i];
                 if (match.start < end)
                 {
                     continue;

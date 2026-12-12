@@ -14,9 +14,9 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     {
         /// <summary>Lists the default detectors, in the order they run.</summary>
         /// <returns>A new read-only list; a detector instance holds no state.</returns>
-        public static IReadOnlyList<IPiiDetector> All()
+        public static IReadOnlyList<IDetector> All()
         {
-            return Array.AsReadOnly<IPiiDetector>(new IPiiDetector[]
+            return Array.AsReadOnly<IDetector>(new IDetector[]
             {
                 new EmailDetector(new EmailDetectorOptions(detectObfuscated: false)),
                 new PhoneDetector(),

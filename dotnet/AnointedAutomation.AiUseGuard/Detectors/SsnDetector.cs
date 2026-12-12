@@ -17,7 +17,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// A dashed number reports 0.90, a spaced one 0.85 and a bare one 0.60; a nearby cue adds 0.09. The detector is
     /// deterministic: the same text gives the same matches with the same spans.
     /// </remarks>
-    public sealed partial class SsnDetector : IPiiDetector
+    public sealed partial class SsnDetector : IDetector
     {
         /// <summary>The confidence of a dashed number.</summary>
         private const double DashedConfidence = 0.90;
@@ -67,14 +67,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="text">The text to scan. Not null; an empty text gives an empty list.</param>
         /// <returns>One match per number, ordered by start, then by length from longest to shortest.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
             if (text == null)
             {
                 throw new ArgumentNullException(nameof(text));
             }
 
-            List<RedactionMatch> matches = new List<RedactionMatch>();
+            List<Detection> matches = new List<Detection>();
             foreach (Match match in SeparatedPattern().Matches(text))
             {
                 double confidence = match.Value[3] == '-' ? DashedConfidence : SpacedConfidence;
@@ -109,7 +109,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="match">The pattern match.</param>
         /// <param name="confidence">The confidence of the form that matched.</param>
         private void AddIfIssued(
-            List<RedactionMatch> matches,
+            List<Detection> matches,
             string text,
             Match match,
             double confidence)
@@ -126,7 +126,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 confidence += ContextKeywordBonus;
             }
 
-            matches.Add(new RedactionMatch(
+            matches.Add(new Detection(
                 DetectorIds.Ssn,
                 RedactionCategory.SocialSecurityNumber,
                 match.Index,
@@ -276,7 +276,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="left">The first match.</param>
         /// <param name="right">The second match.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(RedactionMatch left, RedactionMatch right)
+        private static int CompareMatches(Detection left, Detection right)
         {
             if (left.start != right.start)
             {

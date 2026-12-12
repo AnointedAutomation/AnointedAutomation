@@ -18,9 +18,9 @@ namespace AnointedAutomation.AiUseGuard.Tests
             AddressDetector detector = new AddressDetector();
             string text = "123 Main St Apt 4, Springfield, IL 62704";
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect(text);
+            IReadOnlyList<Detection> matches = detector.Detect(text);
 
-            RedactionMatch match = Assert.Single(matches);
+            Detection match = Assert.Single(matches);
             Assert.Equal(DetectorIds.Address, match.DetectorId);
             Assert.Equal(RedactionCategory.StreetAddress, match.category);
             Assert.Equal(0, match.start);
@@ -35,7 +35,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             AddressDetector detector = new AddressDetector();
 
-            RedactionMatch match = Assert.Single(detector.Detect("PO Box 12"));
+            Detection match = Assert.Single(detector.Detect("PO Box 12"));
             Assert.Equal(0, match.start);
             Assert.Equal(9, match.length);
             Assert.Equal("PO Box 12", match.Value);
@@ -48,7 +48,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             AddressDetector detector = new AddressDetector();
 
-            RedactionMatch match = Assert.Single(detector.Detect("Send it to P.O. Box 99 today."));
+            Detection match = Assert.Single(detector.Detect("Send it to P.O. Box 99 today."));
             Assert.Equal("P.O. Box 99", match.Value);
         }
 
@@ -68,7 +68,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             AddressDetector detector = new AddressDetector();
             string text = "123 Main St, Springfield, IL 62704-1234";
 
-            RedactionMatch match = Assert.Single(detector.Detect(text));
+            Detection match = Assert.Single(detector.Detect(text));
             Assert.Equal(text.Length, match.length);
             Assert.Equal(text, match.Value);
         }
@@ -79,7 +79,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             AddressDetector detector = new AddressDetector();
 
-            RedactionMatch match = Assert.Single(detector.Detect("She lives at 12 Chapel Lane, Brookfield, IL 60513 today."));
+            Detection match = Assert.Single(detector.Detect("She lives at 12 Chapel Lane, Brookfield, IL 60513 today."));
             Assert.Equal(13, match.start);
             Assert.Equal("12 Chapel Lane, Brookfield, IL 60513", match.Value);
         }
@@ -120,7 +120,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             AddressDetector detector = new AddressDetector();
             string text = "123 Main St Apt 4, Springfield";
 
-            RedactionMatch match = Assert.Single(detector.Detect(text));
+            Detection match = Assert.Single(detector.Detect(text));
             Assert.Equal(text, match.Value);
         }
 
@@ -130,11 +130,11 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             AddressDetector detector = new AddressDetector();
 
-            RedactionMatch shortMatch = Assert.Single(detector.Detect("123 Main St #4"));
+            Detection shortMatch = Assert.Single(detector.Detect("123 Main St #4"));
             Assert.Equal("123 Main St #4", shortMatch.Value);
 
             string full = "123 Main St #4, Springfield, IL 62704";
-            RedactionMatch fullMatch = Assert.Single(detector.Detect(full));
+            Detection fullMatch = Assert.Single(detector.Detect(full));
             Assert.Equal(full, fullMatch.Value);
         }
 
@@ -145,7 +145,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
             AddressDetector detector = new AddressDetector();
             string text = "45 N Oak Ave";
 
-            RedactionMatch match = Assert.Single(detector.Detect(text));
+            Detection match = Assert.Single(detector.Detect(text));
             Assert.Equal(text, match.Value);
         }
 
@@ -155,7 +155,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             AddressDetector detector = new AddressDetector();
 
-            IReadOnlyList<RedactionMatch> matches = detector.Detect("12 Chapel Lane and 9 Oak Rd");
+            IReadOnlyList<Detection> matches = detector.Detect("12 Chapel Lane and 9 Oak Rd");
 
             Assert.Equal(2, matches.Count);
             Assert.Equal("12 Chapel Lane", matches[0].Value);

@@ -19,7 +19,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// setting does the same for a whole guard.
     /// </para>
     /// </summary>
-    public sealed class NameDetector : IPiiDetector
+    public sealed class NameDetector : IDetector
     {
         /// <summary>The confidence of a name the caller listed in the gazetteer.</summary>
         private const double GazetteerConfidence = 0.95;
@@ -128,7 +128,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="text">The prompt. Not null; a blank prompt gives no match.</param>
         /// <returns>One match per name, ordered by start, and by length descending at the same start.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
             if (text == null)
             {
@@ -137,7 +137,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
             List<Token> tokens = Tokenize(text);
             bool[] covered = new bool[tokens.Count];
-            List<RedactionMatch> matches = new List<RedactionMatch>();
+            List<Detection> matches = new List<Detection>();
 
             if (_gazetteer.Count > 0)
             {
@@ -163,7 +163,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="tokens">The tokens of the prompt.</param>
         /// <param name="covered">The tokens a match already covers; this pass marks what it finds.</param>
         /// <param name="matches">The match list to add to.</param>
-        private void CollectGazetteer(string text, List<Token> tokens, bool[] covered, List<RedactionMatch> matches)
+        private void CollectGazetteer(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
         {
             int index = 0;
             while (index < tokens.Count)
@@ -184,7 +184,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
                     int start = tokens[index].start;
                     int end = tokens[index + entry.Length - 1].end;
-                    matches.Add(new RedactionMatch(
+                    matches.Add(new Detection(
                         DetectorIds.NameGazetteer,
                         category,
                         start,
@@ -213,7 +213,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="tokens">The tokens of the prompt.</param>
         /// <param name="covered">The tokens a match already covers; this pass marks what it finds.</param>
         /// <param name="matches">The match list to add to.</param>
-        private void CollectCues(string text, List<Token> tokens, bool[] covered, List<RedactionMatch> matches)
+        private void CollectCues(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
         {
             for (int index = 0; index < tokens.Count; index++)
             {
@@ -243,7 +243,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
 
                 int start = tokens[index + 1].start;
                 int end = tokens[endIndex - 1].end;
-                matches.Add(new RedactionMatch(
+                matches.Add(new Detection(
                     DetectorIds.Name,
                     category,
                     start,
@@ -264,7 +264,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="tokens">The tokens of the prompt.</param>
         /// <param name="covered">The tokens a match already covers; this pass marks what it finds.</param>
         /// <param name="matches">The match list to add to.</param>
-        private void CollectCapitalisedSequences(string text, List<Token> tokens, bool[] covered, List<RedactionMatch> matches)
+        private void CollectCapitalisedSequences(string text, List<Token> tokens, bool[] covered, List<Detection> matches)
         {
             int index = 0;
             while (index < tokens.Count)
@@ -294,7 +294,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 {
                     int start = tokens[startIndex].start;
                     int end = tokens[endIndex].end;
-                    matches.Add(new RedactionMatch(
+                    matches.Add(new Detection(
                         DetectorIds.Name,
                         category,
                         start,
@@ -456,7 +456,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="left">The first match.</param>
         /// <param name="right">The second match.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(RedactionMatch left, RedactionMatch right)
+        private static int CompareMatches(Detection left, Detection right)
         {
             int result = left.start.CompareTo(right.start);
             if (result != 0)

@@ -17,7 +17,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
     /// A standard address reports a confidence of 0.95 and an obfuscated one 0.70. The detector is deterministic: the
     /// same text gives the same matches with the same spans.
     /// </remarks>
-    public sealed partial class EmailDetector : IPiiDetector
+    public sealed partial class EmailDetector : IDetector
     {
         /// <summary>The longest address this detector accepts, the RFC 5321 forward-path limit.</summary>
         private const int MaxAddressLength = 254;
@@ -75,14 +75,14 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="text">The text to scan. Not null; an empty text gives an empty list.</param>
         /// <returns>One match per address, ordered by start, then by length from longest to shortest.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
-        public IReadOnlyList<RedactionMatch> Detect(string text)
+        public IReadOnlyList<Detection> Detect(string text)
         {
             if (text == null)
             {
                 throw new ArgumentNullException(nameof(text));
             }
 
-            List<RedactionMatch> matches = new List<RedactionMatch>();
+            List<Detection> matches = new List<Detection>();
             foreach (Match match in AddressPattern().Matches(text))
             {
                 AddIfValid(matches, text, match, StandardConfidence);
@@ -121,7 +121,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="match">The pattern match.</param>
         /// <param name="confidence">The confidence of the form that matched.</param>
         private static void AddIfValid(
-            List<RedactionMatch> matches,
+            List<Detection> matches,
             string text,
             Match match,
             double confidence)
@@ -135,7 +135,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
                 return;
             }
 
-            matches.Add(new RedactionMatch(
+            matches.Add(new Detection(
                 DetectorIds.Email,
                 RedactionCategory.Email,
                 match.Index,
@@ -222,7 +222,7 @@ namespace AnointedAutomation.AiUseGuard.Detectors
         /// <param name="left">The first match.</param>
         /// <param name="right">The second match.</param>
         /// <returns>A negative number, zero or a positive number.</returns>
-        private static int CompareMatches(RedactionMatch left, RedactionMatch right)
+        private static int CompareMatches(Detection left, Detection right)
         {
             if (left.start != right.start)
             {

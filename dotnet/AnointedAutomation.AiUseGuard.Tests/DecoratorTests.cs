@@ -73,7 +73,7 @@ namespace AnointedAutomation.AiUseGuard.Tests
         {
             RecordingLanguageModel inner = new RecordingLanguageModel("claude-test");
             inner.Reply = "The address is [EMAIL_1].";
-            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), RedactionMaskStyle.Placeholder));
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Options(BuiltInDetectors.All(), MaskingKind.Placeholder));
 
             RedactingLanguageModel restoring = new RedactingLanguageModel(inner, redactor, true);
             string restored = await restoring.Complete("Mail mary@example.org.", CancellationToken.None);
@@ -96,10 +96,10 @@ namespace AnointedAutomation.AiUseGuard.Tests
                 new string[] { "confession" },
                 1,
                 SensitiveContentAction.Block);
-            IPiiDetector[] detectors = new IPiiDetector[] { new SensitiveCategoryDetector(pack) };
+            IDetector[] detectors = new IDetector[] { new SensitiveCategoryDetector(pack) };
             RedactingLanguageModel model = new RedactingLanguageModel(
                 inner,
-                new PromptRedactor(TestGuards.Options(detectors, RedactionMaskStyle.Placeholder)));
+                new PromptRedactor(TestGuards.Options(detectors, MaskingKind.Placeholder)));
 
             await Assert.ThrowsAsync<PromptBlockedException>(() => model.Complete("Her confession was long.", CancellationToken.None));
 
