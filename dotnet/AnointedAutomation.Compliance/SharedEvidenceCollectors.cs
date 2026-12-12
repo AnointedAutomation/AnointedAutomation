@@ -158,6 +158,30 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Finds the first source or configuration file outside a test harness that contains a token, so a fixture or a
+        /// test helper never stands in for product behaviour.
+        /// </summary>
+        /// <param name="token">The token to look for.</param>
+        /// <returns>The file, or null when no such file contains the token.</returns>
+        protected ScannedFile? FirstNonTestCodeOrConfigContaining(string token)
+        {
+            foreach (ScannedFile file in Scan.CodeOrConfigFiles())
+            {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
+                if (file.Contains(token))
+                {
+                    return file;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
         /// Finds the first source or configuration file that is not a test harness and contains one of the tokens, so a
         /// fixture or a test helper never stands in for product behaviour.
         /// </summary>
@@ -401,7 +425,8 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reports every credential-shaped literal that is not a placeholder or an environment reference.
+        /// Reports every credential-shaped literal that is not a placeholder or an environment reference, in product
+        /// source only: a test fixture may carry the very literal the check prohibits.
         /// </summary>
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
@@ -409,6 +434,11 @@ namespace AnointedAutomation.Compliance
             int reported = 0;
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
             {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
@@ -581,7 +611,8 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Reports plaintext endpoints, passes on TLS evidence and is not applicable without network calls.
+        /// Reports plaintext endpoints in product source only, passes on TLS evidence and is not applicable without
+        /// network calls: a test that calls a local stub over http is not a product endpoint.
         /// </summary>
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
@@ -589,6 +620,11 @@ namespace AnointedAutomation.Compliance
             int reported = 0;
             foreach (ScannedFile file in Scan.CodeOrConfigFiles())
             {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length && reported < MaxFindings; i++)
                 {
@@ -615,7 +651,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string token in TlsTokens)
             {
-                ScannedFile? file = Scan.FirstCodeOrConfigContaining(token);
+                ScannedFile? file = FirstNonTestCodeOrConfigContaining(token);
                 if (file != null)
                 {
                     Pass(result, "TLS is enforced or used ('" + token + "').", file.Path, file.LineOf(token));
@@ -625,7 +661,7 @@ namespace AnointedAutomation.Compliance
 
             foreach (string token in NetworkTokens)
             {
-                ScannedFile? file = Scan.FirstCodeOrConfigContaining(token);
+                ScannedFile? file = FirstNonTestCodeOrConfigContaining(token);
                 if (file != null)
                 {
                     Fail(result, InFile(
@@ -1372,13 +1408,18 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Finds the first source file that handles data requiring an inventory.
+        /// Finds the first product source file that handles data requiring an inventory.
         /// </summary>
         /// <returns>The file, or null when none does.</returns>
         private ScannedFile? FirstDataFile()
         {
             foreach (ScannedFile file in Scan.CodeFiles())
             {
+                if (IsTestSource(file.Path))
+                {
+                    continue;
+                }
+
                 foreach (string token in DataTokens)
                 {
                     if (file.Contains(token))

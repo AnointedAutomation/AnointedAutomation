@@ -38,6 +38,10 @@ Markdown and text, plus the data inventory files. There are no network calls.
 
 - **Code or configuration.** A secret is just as likely in a `.json`, `.yaml`, `.env` or `.csproj` as in source, so the
   secret and TLS checks read both. Documents are not treated as implementations.
+- **Test harnesses.** The secrets, encryption-in-transit and data-inventory checks skip any path a test harness owns (a
+  `test`, `tests`, `testdata`, `spec` or `__tests__` directory, or a directory whose name ends in `.test` or `.tests`,
+  such as `AnointedAutomation.API.Tests`). A fixture may hold the very literal the check prohibits, and a test that
+  calls a stub over http is not a product endpoint. The same literal or URL in product source still fails.
 - **Secrets.** A credential-shaped assignment whose value is a placeholder (`${...}`, `process.env`, `changeme`,
   `example`, `your-`, `xxxx`) is not reported. The finding never repeats the value, so the report does not leak it.
 - **Encryption at rest.** The check passes on any encryption marker (`encryption`, `aes`, `kms`, `tde`,
