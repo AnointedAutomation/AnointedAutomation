@@ -5,6 +5,84 @@ using System.Collections.Generic;
 
 namespace AnointedAutomation.AdGrantsCompliance
 {
+    /// <summary>One CSV report a person downloads from Google Ads.</summary>
+    public enum ReportType
+    {
+        /// <summary>Not determined.</summary>
+        None = 0,
+
+        /// <summary>The campaign report.</summary>
+        Campaign = 1,
+
+        /// <summary>The ad group report.</summary>
+        AdGroup = 2,
+
+        /// <summary>The ad report.</summary>
+        Ad = 3,
+
+        /// <summary>The keyword report, which carries the Quality Score.</summary>
+        Keyword = 4,
+
+        /// <summary>The sitelink asset report.</summary>
+        SitelinkAsset = 5,
+
+        /// <summary>The conversion action report.</summary>
+        Conversion = 6,
+
+        /// <summary>The monthly account performance report, which may hold one row per campaign per month.</summary>
+        MonthlyAccountStats = 7,
+
+        /// <summary>The campaign location report.</summary>
+        Location = 8
+    }
+
+    /// <summary>The served state of a campaign, an ad group or a keyword, as the export names it.</summary>
+    public enum EntityStatus
+    {
+        /// <summary>Not determined.</summary>
+        Unknown = 0,
+
+        /// <summary>The entity can serve.</summary>
+        Enabled = 1,
+
+        /// <summary>The entity is paused.</summary>
+        Paused = 2,
+
+        /// <summary>The entity is removed.</summary>
+        Removed = 3
+    }
+
+    /// <summary>The campaign type, as the export names it.</summary>
+    public enum CampaignType
+    {
+        /// <summary>Not determined.</summary>
+        Unknown = 0,
+
+        /// <summary>A Search campaign.</summary>
+        Search = 1,
+
+        /// <summary>A Smart campaign.</summary>
+        Smart = 2,
+
+        /// <summary>A Display campaign.</summary>
+        Display = 3,
+
+        /// <summary>A Performance Max campaign.</summary>
+        PerformanceMax = 4,
+
+        /// <summary>A Video campaign.</summary>
+        Video = 5,
+
+        /// <summary>A Shopping campaign.</summary>
+        Shopping = 6,
+
+        /// <summary>A Demand Gen campaign.</summary>
+        DemandGen = 7,
+
+        /// <summary>An App campaign.</summary>
+        App = 8
+    }
+
     /// <summary>How a campaign targets locations. The policy requires the presence setting.</summary>
     public enum GeoSetting
     {
@@ -90,28 +168,29 @@ namespace AnointedAutomation.AdGrantsCompliance
     {
         /// <summary>Creates a location target.</summary>
         /// <param name="Name">The target as the export names it, for example <c>Denver</c>. Not null or blank.</param>
-        /// <param name="specificity">How specific the target is. <see cref="GeoSpecificity.Unknown"/> is rejected.</param>
-        /// <exception cref="ArgumentException">The name is null or blank, or the specificity is Unknown.</exception>
-        public GeoTarget(string Name, GeoSpecificity specificity)
+        /// <param name="specificity">How specific the target is. <see cref="GeoSpecificity.Unknown"/> means the export does not say.</param>
+        /// <param name="excluded">True when the campaign excludes the location instead of targeting it.</param>
+        /// <exception cref="ArgumentException">The name is null or blank.</exception>
+        public GeoTarget(string Name, GeoSpecificity specificity, bool excluded = false)
         {
             if (string.IsNullOrWhiteSpace(Name))
             {
                 throw new ArgumentException("A location target needs a name.", nameof(Name));
             }
-            if (specificity == GeoSpecificity.Unknown)
-            {
-                throw new ArgumentException("A location target needs a specificity.", nameof(specificity));
-            }
 
             this.Name = Name;
             this.specificity = specificity;
+            this.excluded = excluded;
         }
 
         /// <summary>The target as the export names it.</summary>
         public string Name { get; }
 
-        /// <summary>How specific the target is.</summary>
+        /// <summary>How specific the target is, or <see cref="GeoSpecificity.Unknown"/> when the export does not say.</summary>
         public GeoSpecificity specificity { get; }
+
+        /// <summary>True when the campaign excludes the location instead of targeting it.</summary>
+        public bool excluded { get; }
     }
 
     /// <summary>One ad of an ad group.</summary>
@@ -158,8 +237,10 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>Creates a keyword.</summary>
         /// <param name="Text">The keyword text. Not null or blank.</param>
         /// <param name="qualityScore">The Quality Score from 1 to 10, or 0 when the export has none. Above 10 is rejected.</param>
+        /// <param name="impressions">The impressions of the keyword, or null when the export has none.</param>
+        /// <param name="clicks">The clicks of the keyword, or null when the export has none.</param>
         /// <exception cref="ArgumentException">The text is null or blank, or the score is outside 0 to 10.</exception>
-        public KeywordData(string Text, int qualityScore)
+        public KeywordData(string Text, int qualityScore, long? impressions = null, long? clicks = null)
         {
             if (string.IsNullOrWhiteSpace(Text))
             {
@@ -172,6 +253,8 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             this.Text = Text;
             this.qualityScore = qualityScore;
+            this.impressions = impressions;
+            this.clicks = clicks;
         }
 
         /// <summary>The keyword text.</summary>
@@ -179,6 +262,12 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The Quality Score from 1 to 10, or 0 when the export has none.</summary>
         public int qualityScore { get; }
+
+        /// <summary>The impressions of the keyword, or null when the export has none.</summary>
+        public long? impressions { get; }
+
+        /// <summary>The clicks of the keyword, or null when the export has none.</summary>
+        public long? clicks { get; }
     }
 
     /// <summary>One ad group with its ads and keywords.</summary>
@@ -189,9 +278,15 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="Name">The ad group name. Not null or blank.</param>
         /// <param name="Ads">The ads of the ad group. Not null.</param>
         /// <param name="Keywords">The keywords of the ad group. Not null.</param>
+        /// <param name="status">The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</param>
         /// <exception cref="ArgumentException">A string is null or blank.</exception>
         /// <exception cref="ArgumentNullException">A list is null.</exception>
-        public AdGroupData(string Id, string Name, IReadOnlyList<AdData> Ads, IReadOnlyList<KeywordData> Keywords)
+        public AdGroupData(
+            string Id,
+            string Name,
+            IReadOnlyList<AdData> Ads,
+            IReadOnlyList<KeywordData> Keywords,
+            EntityStatus status = EntityStatus.Unknown)
         {
             if (string.IsNullOrWhiteSpace(Id))
             {
@@ -214,7 +309,11 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.Name = Name;
             this.Ads = Ads;
             this.Keywords = Keywords;
+            this.status = status;
         }
+
+        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        public EntityStatus status { get; }
 
         /// <summary>The ad group id from the export.</summary>
         public string Id { get; }
@@ -266,17 +365,21 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>Creates a campaign.</summary>
         /// <param name="Id">The campaign id from the export. Not null or blank.</param>
         /// <param name="Name">The campaign name. Not null or blank.</param>
-        /// <param name="geoSetting">How the campaign targets locations. <see cref="GeoSetting.Unknown"/> is rejected.</param>
+        /// <param name="geoSetting">How the campaign targets locations. <see cref="GeoSetting.Unknown"/> means the export does not say.</param>
         /// <param name="GeoTargets">The location targets. Not null.</param>
         /// <param name="AdGroups">The ad groups. Not null.</param>
-        /// <exception cref="ArgumentException">A string is null or blank, or the setting is Unknown.</exception>
+        /// <param name="status">The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</param>
+        /// <param name="type">The campaign type, or <see cref="CampaignType.Unknown"/> when the export does not say.</param>
+        /// <exception cref="ArgumentException">A string is null or blank.</exception>
         /// <exception cref="ArgumentNullException">A list is null.</exception>
         public CampaignData(
             string Id,
             string Name,
             GeoSetting geoSetting,
             IReadOnlyList<GeoTarget> GeoTargets,
-            IReadOnlyList<AdGroupData> AdGroups)
+            IReadOnlyList<AdGroupData> AdGroups,
+            EntityStatus status = EntityStatus.Unknown,
+            CampaignType type = CampaignType.Unknown)
         {
             if (string.IsNullOrWhiteSpace(Id))
             {
@@ -285,10 +388,6 @@ namespace AnointedAutomation.AdGrantsCompliance
             if (string.IsNullOrWhiteSpace(Name))
             {
                 throw new ArgumentException("A campaign needs a name.", nameof(Name));
-            }
-            if (geoSetting == GeoSetting.Unknown)
-            {
-                throw new ArgumentException("A campaign needs a location setting.", nameof(geoSetting));
             }
             if (GeoTargets == null)
             {
@@ -304,7 +403,15 @@ namespace AnointedAutomation.AdGrantsCompliance
             this.geoSetting = geoSetting;
             this.GeoTargets = GeoTargets;
             this.AdGroups = AdGroups;
+            this.status = status;
+            this.type = type;
         }
+
+        /// <summary>The served state, or <see cref="EntityStatus.Unknown"/> when the export does not say.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>The campaign type, or <see cref="CampaignType.Unknown"/> when the export does not say.</summary>
+        public CampaignType type { get; }
 
         /// <summary>The campaign id from the export.</summary>
         public string Id { get; }
@@ -327,29 +434,29 @@ namespace AnointedAutomation.AdGrantsCompliance
     {
         /// <summary>Creates a month.</summary>
         /// <param name="Month">The first day of the month.</param>
-        /// <param name="impressions">The impressions of the month. Not negative.</param>
-        /// <param name="clicks">The clicks of the month. Not negative and not above the impressions.</param>
-        /// <param name="conversions">The conversions of the month. Not negative.</param>
+        /// <param name="impressions">The impressions of the month, or null when the export has none. Not negative.</param>
+        /// <param name="clicks">The clicks of the month, or null when the export has none. Not negative and not above the impressions.</param>
+        /// <param name="conversions">The conversions of the month, or null when the export has none. Not negative.</param>
         /// <exception cref="ArgumentException">The month is default, or a count is negative or above its cap.</exception>
-        public MonthlyPerformance(DateOnly Month, long impressions, long clicks, long conversions)
+        public MonthlyPerformance(DateOnly Month, long? impressions, long? clicks, long? conversions)
         {
             if (Month == default)
             {
                 throw new ArgumentException("A month row needs a month.", nameof(Month));
             }
-            if (impressions < 0)
+            if (impressions.HasValue && impressions.Value < 0)
             {
                 throw new ArgumentException("Impressions are not negative.", nameof(impressions));
             }
-            if (clicks < 0)
+            if (clicks.HasValue && clicks.Value < 0)
             {
                 throw new ArgumentException("Clicks are not negative.", nameof(clicks));
             }
-            if (clicks > impressions)
+            if (impressions.HasValue && clicks.HasValue && clicks.Value > impressions.Value)
             {
                 throw new ArgumentException("Clicks cannot exceed impressions.", nameof(clicks));
             }
-            if (conversions < 0)
+            if (conversions.HasValue && conversions.Value < 0)
             {
                 throw new ArgumentException("Conversions are not negative.", nameof(conversions));
             }
@@ -363,25 +470,32 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The first day of the month.</summary>
         public DateOnly Month { get; }
 
-        /// <summary>The impressions of the month.</summary>
-        public long impressions { get; }
+        /// <summary>The impressions of the month, or null when the export has none.</summary>
+        public long? impressions { get; }
 
-        /// <summary>The clicks of the month.</summary>
-        public long clicks { get; }
+        /// <summary>The clicks of the month, or null when the export has none.</summary>
+        public long? clicks { get; }
 
-        /// <summary>The conversions of the month.</summary>
-        public long conversions { get; }
+        /// <summary>The conversions of the month, or null when the export has none.</summary>
+        public long? conversions { get; }
 
-        /// <summary>The account click-through rate of the month, in percent.</summary>
-        public decimal ClickThroughRatePercent
+        /// <summary>
+        /// The account click-through rate of the month, in percent, or null when the export has no impressions or no
+        /// clicks. A month with zero impressions has a rate of zero.
+        /// </summary>
+        public decimal? ClickThroughRatePercent
         {
             get
             {
-                if (this.impressions == 0)
+                if (!this.impressions.HasValue || !this.clicks.HasValue)
+                {
+                    return null;
+                }
+                if (this.impressions.Value == 0)
                 {
                     return 0m;
                 }
-                return (decimal)this.clicks * 100m / (decimal)this.impressions;
+                return (decimal)this.clicks.Value * 100m / (decimal)this.impressions.Value;
             }
         }
     }
@@ -429,6 +543,29 @@ namespace AnointedAutomation.AdGrantsCompliance
             IReadOnlyList<MonthlyPerformance> Months,
             int sitelinkAssets,
             ConversionTracking Conversion)
+            : this(
+                Campaigns,
+                Months,
+                sitelinkAssets,
+                Conversion,
+                new List<ReportType>().AsReadOnly())
+        {
+        }
+
+        /// <summary>Creates a snapshot with the list of reports it was read from.</summary>
+        /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
+        /// <param name="Months">The monthly performance, oldest first. Not null.</param>
+        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Conversion">The conversion tracking setup. Not null.</param>
+        /// <param name="loadedReports">The reports the snapshot was read from, in enum order. Not null.</param>
+        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
+        public AccountSnapshot(
+            IReadOnlyList<CampaignData> Campaigns,
+            IReadOnlyList<MonthlyPerformance> Months,
+            int sitelinkAssets,
+            ConversionTracking Conversion,
+            IReadOnlyList<ReportType> loadedReports)
         {
             if (Campaigns == null)
             {
@@ -450,11 +587,16 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentNullException(nameof(Conversion));
             }
+            if (loadedReports == null)
+            {
+                throw new ArgumentNullException(nameof(loadedReports));
+            }
 
             this.Campaigns = Campaigns;
             this.Months = Months;
             this.sitelinkAssets = sitelinkAssets;
             this.Conversion = Conversion;
+            this.loadedReports = loadedReports;
         }
 
         /// <summary>The campaigns, in export order.</summary>
@@ -468,5 +610,8 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The conversion tracking setup.</summary>
         public ConversionTracking Conversion { get; }
+
+        /// <summary>The reports the snapshot was read from, in enum order.</summary>
+        public IReadOnlyList<ReportType> loadedReports { get; }
     }
 }

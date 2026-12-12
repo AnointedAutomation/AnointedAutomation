@@ -51,6 +51,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 for (int j = 0; j < campaign.GeoTargets.Count; j++)
                 {
                     GeoTarget target = campaign.GeoTargets[j];
+                    // A report that names a location without its kind is no data about how broad the target is.
+                    if (target.specificity == GeoSpecificity.Unknown)
+                    {
+                        continue;
+                    }
                     if (target.specificity == GeoSpecificity.City || target.specificity == GeoSpecificity.Region)
                     {
                         continue;

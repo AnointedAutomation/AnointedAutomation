@@ -49,7 +49,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             for (int i = 0; i < snapshot.Months.Count; i++)
             {
                 MonthlyPerformance month = snapshot.Months[i];
-                if (month.conversions > 0)
+                // A month the export has no conversions for is no data, so it is not an empty month.
+                if (!month.conversions.HasValue || month.conversions.Value > 0)
                 {
                     continue;
                 }
