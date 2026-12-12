@@ -11,8 +11,10 @@ namespace AnointedAutomation.Deliverability.Tests
     /// <summary>
     /// Covers the parity fixture loader of #846: a fixture name that is absent is NXDOMAIN, a listed name without the
     /// asked type is NODATA, a status word answers as that status, and a type or status the resolver cannot answer is
-    /// refused instead of guessed.
+    /// refused instead of guessed. It sits in the non-parallel parity collection, because one test asserts on the
+    /// process-wide creation counter that checker tests elsewhere increment at the same time.
     /// </summary>
+    [Collection(ParityCollectionDefinition.Name)]
     public class FakeDnsResolverFromFixtureTests
     {
         /// <summary>Proves a name the fixture does not list answers NXDOMAIN.</summary>
@@ -83,7 +85,10 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Equal("one", result.Records[2]);
         }
 
-        /// <summary>Proves every fixture resolver is counted, so a test can tell a fake from a real one.</summary>
+        /// <summary>
+        /// Proves every fixture resolver is counted, so a test can tell a fake from a real one. Safe to assert the
+        /// exact delta because no other collection runs during the parity collection.
+        /// </summary>
         [Fact]
         public void FromFixture_CountsCreation()
         {

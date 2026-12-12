@@ -25,11 +25,20 @@ namespace AnointedAutomation.Deliverability.Tests
         /// <summary>Creates an empty resolver and counts it, so a test can prove a fixture built one.</summary>
         internal FakeDnsResolver()
         {
-            Created++;
+            Interlocked.Increment(ref _created);
         }
 
-        /// <summary>How many fake resolvers this process has constructed.</summary>
-        internal static int Created { get; private set; }
+        /// <summary>
+        /// How many fake resolvers this process has constructed. The counter is atomic because checker tests in other
+        /// collections build fakes at the same time; only a test in the non-parallel parity collection may assert on
+        /// its value.
+        /// </summary>
+        internal static int Created
+        {
+            get { return Volatile.Read(ref _created); }
+        }
+
+        private static int _created;
 
         /// <summary>
         /// Builds a resolver from a parity fixture's <c>records</c> object, the shape the shared fixtures use: a map of
