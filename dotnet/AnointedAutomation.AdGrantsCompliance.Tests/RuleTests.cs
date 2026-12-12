@@ -203,6 +203,40 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(AdGrantSeverity.Warning, findings[0].severity);
         }
 
+        /// <summary>
+        /// Proves a campaign an export gives no location setting for is not called presence or interest, because an
+        /// imported account would otherwise always fail geo on false data.
+        /// </summary>
+        [Fact]
+        public void GeoTargeting_UnknownSetting_IsNotReported()
+        {
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOf(
+                    GeoSetting.Unknown,
+                    new List<GeoTarget> { SampleAccount.City("Denver") }.AsReadOnly(),
+                    SampleAccount.AdGroup("mentoring", 2)));
+
+            Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
+        }
+
+        /// <summary>Proves an excluded location is not called too broad, because the ads never show there.</summary>
+        [Fact]
+        public void GeoTargeting_ExcludedCountry_IsNotReported()
+        {
+            List<GeoTarget> targets = new List<GeoTarget>
+            {
+                SampleAccount.City("Denver"),
+                new GeoTarget("United States", GeoSpecificity.Country, true),
+            };
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOf(
+                    GeoSetting.Presence,
+                    targets.AsReadOnly(),
+                    SampleAccount.AdGroup("mentoring", 2)));
+
+            Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
+        }
+
         /// <summary>A campaign with no target at all is an error.</summary>
         [Fact]
         public void GeoTargeting_NoTarget_IsAnError()

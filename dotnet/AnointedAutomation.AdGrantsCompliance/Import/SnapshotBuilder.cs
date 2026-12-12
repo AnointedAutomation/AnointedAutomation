@@ -62,8 +62,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             List<ReportType> loadedReports = new List<ReportType>();
             Dictionary<DateOnly, MonthDraft> months = new Dictionary<DateOnly, MonthDraft>();
             int sitelinkAssets = 0;
-            bool conversionTracking = false;
-            bool otherCategory = false;
+            int includedActions = 0;
+            int otherCategoryActions = 0;
 
             for (int i = 0; i < ReportOrder.Length; i++)
             {
@@ -96,7 +96,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                         sitelinkAssets = ReadSitelinkAssets(report, campaignsByName);
                         break;
                     case ReportType.Conversion:
-                        ReadConversions(report, ref conversionTracking, ref otherCategory);
+                        ReadConversions(report, ref includedActions, ref otherCategoryActions);
                         break;
                     default:
                         ReadMonthlyAccountStats(report, months);
@@ -133,7 +133,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
 
             ConversionCategory category = ConversionCategory.None;
-            if (otherCategory)
+            if (otherCategoryActions > 0)
             {
                 category = ConversionCategory.Other;
             }
@@ -142,7 +142,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 campaignList.AsReadOnly(),
                 monthList.AsReadOnly(),
                 sitelinkAssets,
-                new ConversionTracking(conversionTracking, category),
+                new ConversionTracking(includedActions > 0, category),
                 loadedReports.AsReadOnly());
         }
 
@@ -331,10 +331,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
 
         /// <summary>Reads the conversion action report.</summary>
         /// <param name="report">The report.</param>
-        /// <param name="conversionTracking">True when an included action exists.</param>
-        /// <param name="otherCategory">True when an included action is in the Other category.</param>
+        /// <param name="includedActions">The count of actions the account counts in Conversions.</param>
+        /// <param name="otherCategoryActions">The count of included actions in the Other category.</param>
         /// <exception cref="AdGrantsCsvException">A value is missing or not valid.</exception>
-        private static void ReadConversions(Report report, ref bool conversionTracking, ref bool otherCategory)
+        private static void ReadConversions(Report report, ref int includedActions, ref int otherCategoryActions)
         {
             for (int i = 0; i < report.Rows.Count; i++)
             {
@@ -367,10 +367,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                     continue;
                 }
 
-                conversionTracking = true;
+                includedActions++;
                 if (string.Equals(category, "Other", StringComparison.OrdinalIgnoreCase))
                 {
-                    otherCategory = true;
+                    otherCategoryActions++;
                 }
             }
         }
@@ -395,7 +395,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                     ReportType.MonthlyAccountStats,
                     "Clicks",
                     row.LineNumber);
-                long? conversions = NumberParser.ParseCount(
+                // Conversions are fractional: an attribution model gives part of a conversion, such as 7.50.
+                decimal? conversions = NumberParser.ParseDecimal(
                     report.Required(row, "Conversions"),
                     ReportType.MonthlyAccountStats,
                     "Conversions",
@@ -906,7 +907,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             private bool _hasConversions;
             private long _impressions;
             private long _clicks;
-            private long _conversions;
+            private decimal _conversions;
 
             internal long? impressions
             {
@@ -934,7 +935,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 }
             }
 
-            internal long? conversions
+            internal decimal? conversions
             {
                 get
                 {
@@ -947,14 +948,18 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                 }
             }
 
-            internal void Add(long? impressions, long? clicks, long? conversions)
+            internal void Add(long? impressions, long? clicks, decimal? conversions)
             {
-                Add(impressions, ref this._impressions, ref this._hasImpressions);
-                Add(clicks, ref this._clicks, ref this._hasClicks);
-                Add(conversions, ref this._conversions, ref this._hasConversions);
+                AddCount(impressions, ref this._impressions, ref this._hasImpressions);
+                AddCount(clicks, ref this._clicks, ref this._hasClicks);
+                if (conversions.HasValue)
+                {
+                    this._conversions = this._conversions + conversions.Value;
+                    this._hasConversions = true;
+                }
             }
 
-            private static void Add(long? value, ref long total, ref bool hasValue)
+            private static void AddCount(long? value, ref long total, ref bool hasValue)
             {
                 if (!value.HasValue)
                 {

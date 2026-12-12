@@ -438,7 +438,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <param name="clicks">The clicks of the month, or null when the export has none. Not negative and not above the impressions.</param>
         /// <param name="conversions">The conversions of the month, or null when the export has none. Not negative.</param>
         /// <exception cref="ArgumentException">The month is default, or a count is negative or above its cap.</exception>
-        public MonthlyPerformance(DateOnly Month, long? impressions, long? clicks, long? conversions)
+        public MonthlyPerformance(DateOnly Month, long? impressions, long? clicks, decimal? conversions)
         {
             if (Month == default)
             {
@@ -476,8 +476,8 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The clicks of the month, or null when the export has none.</summary>
         public long? clicks { get; }
 
-        /// <summary>The conversions of the month, or null when the export has none.</summary>
-        public long? conversions { get; }
+        /// <summary>The conversions of the month, or null when the export has none. Fractional, because attribution gives part of a conversion.</summary>
+        public decimal? conversions { get; }
 
         /// <summary>
         /// The account click-through rate of the month, in percent, or null when the export has no impressions or no

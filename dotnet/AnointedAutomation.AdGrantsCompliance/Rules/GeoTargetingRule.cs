@@ -41,7 +41,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     findings.Add(Finding(AdGrantSeverity.Error, message, campaign.Name));
                 }
 
-                if (campaign.geoSetting != GeoSetting.Presence)
+                // An export that states no location setting is no data, so it is not a presence or interest finding.
+                if (campaign.geoSetting != GeoSetting.Unknown && campaign.geoSetting != GeoSetting.Presence)
                 {
                     string message = "Campaign '" + campaign.Name + "' targets presence or interest. Ad Grants requires"
                         + " the presence setting, so people outside your area are not shown the ads.";
@@ -51,6 +52,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 for (int j = 0; j < campaign.GeoTargets.Count; j++)
                 {
                     GeoTarget target = campaign.GeoTargets[j];
+                    // An excluded location is kept away from the ads, so how broad it is does not matter.
+                    if (target.excluded)
+                    {
+                        continue;
+                    }
                     // A report that names a location without its kind is no data about how broad the target is.
                     if (target.specificity == GeoSpecificity.Unknown)
                     {

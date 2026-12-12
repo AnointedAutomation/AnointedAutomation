@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.AdGrantsCompliance.Import;
+using AnointedAutomation.AdGrantsCompliance.Rules;
 using Xunit;
 
 namespace AnointedAutomation.AdGrantsCompliance.Tests
@@ -208,8 +209,37 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal(new DateOnly(2026, 11, 1), snapshot.Months[0].Month);
             Assert.Equal(3500L, snapshot.Months[0].impressions);
             Assert.Equal(170L, snapshot.Months[0].clicks);
-            Assert.Equal(9L, snapshot.Months[0].conversions);
+            Assert.Equal(9m, snapshot.Months[0].conversions);
             Assert.Equal(2030L, snapshot.Months[1].impressions);
+        }
+
+        /// <summary>Proves a fractional conversions cell, which an attribution model gives, loads as 7.50.</summary>
+        [Fact]
+        public void FromReports_FractionalConversions_Loads()
+        {
+            ReportSet reports = new ReportSet();
+            reports.Add(ReportType.Campaign, "Campaign,Campaign status,Campaign type\nMeals for Families,Enabled,Search\n");
+            reports.Add(
+                ReportType.MonthlyAccountStats,
+                "Month,Impr.,Clicks,Conversions\nDecember 2026,100,10,7.50\n");
+
+            AccountSnapshot snapshot = SnapshotBuilder.FromReports(reports);
+
+            Assert.Equal(7.50m, snapshot.Months[0].conversions);
+        }
+
+        /// <summary>
+        /// Proves the geo rule reads an imported snapshot without a false finding: the export states no location setting,
+        /// and the location rows name no target kind, so both are no data.
+        /// </summary>
+        [Fact]
+        public void FromReports_ImportedSnapshot_HasNoFalseGeoFindings()
+        {
+            AccountSnapshot snapshot = SnapshotBuilder.FromReports(AllReports());
+
+            IReadOnlyList<AdGrantsFinding> findings = new GeoTargetingRule().Evaluate(snapshot);
+
+            Assert.Empty(findings);
         }
 
         /// <summary>Proves a status the policy does not name fails instead of being guessed as enabled.</summary>
