@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts.Gemini.Tests
         private static RedactingLanguageModel Guard(GeminiLanguageModel inner)
         {
             PromptRedactor redactor = new PromptRedactor(
-                new RedactionOptions(new IPiiDetector[] { new EmailDetector(new EmailDetectorOptions(false)) }, RedactionMaskStyle.CategoryLabel));
+                new RedactionOptions(new IDetector[] { new EmailDetector(new EmailDetectorOptions(false)) }, MaskingKind.Label));
             return new RedactingLanguageModel(inner, redactor);
         }
 
