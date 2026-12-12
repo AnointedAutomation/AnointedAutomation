@@ -356,11 +356,6 @@ function viaSeo(limits, fetchImpl, resolveHostImpl) {
       }
     }
 
-    const finalHost = new URL(finalUrl).hostname;
-    if (finalHost.toLowerCase() !== start.hostname.toLowerCase()) {
-      return failed(normalized, `The redirect leaves ${start.hostname} for ${finalHost}, so the crawler stopped after one hop.`);
-    }
-
     const body = answer.body === null ? "" : answer.body;
     const bytesRead = Buffer.byteLength(body, "utf8");
     return {
