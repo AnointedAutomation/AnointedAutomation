@@ -178,6 +178,15 @@ Passing this readiness check is not a certification; certification needs an accr
 
 ## Release notes
 
+### 1.0.3: the log-PII control matches logged values, not prose
+
+The GDPR log-PII control matched a personal data word anywhere on a log call line, so a message that only mentioned
+the word failed: "the alert email was NOT sent" and "applying the address choice for order {orderId}" both reported
+a finding although neither writes personal data. The control now reads the logged values only: an interpolation hole
+(`{Email}`, `{remoteIp}`), a format argument or a concatenated identifier such as `customer.Email`. `ip`, `ipaddress`
+and `remoteip` are matched as values, so a logged address still fails. Findings are the same for a line that does log a
+raw value.
+
 ### 1.0.2: test harnesses are not product evidence
 
 The hardcoded-credential, encryption-in-transit and data-inventory checks skipped no test source: they read every code

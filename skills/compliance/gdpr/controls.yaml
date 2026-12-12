@@ -130,9 +130,11 @@ controls:
     title: Log calls never write raw personal data to logs
     requirement: Article 5(1)(f) integrity and confidentiality and Article 32 security of processing
     check: >-
-      Match logging calls (logger, log, console, print and their level methods) that also carry a personal data word,
-      and report each line unless the same line pseudonymises, redacts, masks, hashes, anonymises, tokenises or HMACs
-      the value.
+      Match logging calls (logger, log, console, print and their level methods) and report each line whose logged
+      values name personal data: an interpolation hole such as {Email} or {remoteIp}, a format argument or a
+      concatenated identifier such as customer.Email. The prose of the message is not a logged value, so a sentence
+      that only mentions email or address is not reported. A line that pseudonymises, redacts, masks, hashes,
+      anonymises, tokenises or HMACs the value is not reported.
     remediation: Log a pseudonymous identifier instead of a name, email address or other personal data.
     human-evidence: false
 

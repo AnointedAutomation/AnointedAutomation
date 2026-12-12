@@ -102,6 +102,126 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A log message that only names a personal data word in its prose is not personal data. This proves the control
+        /// reads the logged values, so "the alert email was NOT sent" and "the address choice" pass while the hole that
+        /// carries a caller-supplied id does not become a finding.
+        /// </summary>
+        [Fact]
+        public void LogPii_ProseWordEmail_InLiteral_IsNotPii()
+        {
+            ControlResult control = LogPiiControlFor(
+                "public class Watch\n"
+                + "{\n"
+                + "    public void Run(AuditLog logger, int userId, int orderId)\n"
+                + "    {\n"
+                + "        logger.LogWarning(\"the alert email was NOT sent for {UserId}\", userId);\n"
+                + "        logger.LogInformation($\"applying the address choice for order {orderId}\");\n"
+                + "    }\n"
+                + "}\n");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// An interpolation hole that carries an email is a logged value, so the control still fails it. This proves the
+        /// change narrowed the match to values without making the control blind to the personal data it exists to catch.
+        /// </summary>
+        [Fact]
+        public void LogPii_EmailInterpolationHole_Fails()
+        {
+            ControlResult control = LogPiiControlFor(
+                "public class Mail\n"
+                + "{\n"
+                + "    public void Send(AuditLog logger, User user)\n"
+                + "    {\n"
+                + "        logger.LogInformation(\"the receipt goes to {Email}\", user.Email);\n"
+                + "    }\n"
+                + "}\n");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Assert.Single(control.Findings);
+        }
+
+        /// <summary>
+        /// An address is personal data too, so an ip hole fails. This proves the ip, ipaddress and remoteip identifiers
+        /// are matched in a hole, which the issue asks for because a logged address identifies a person.
+        /// </summary>
+        [Fact]
+        public void LogPii_IpInterpolationHole_Fails()
+        {
+            ControlResult control = LogPiiControlFor(
+                "public class SignIn\n"
+                + "{\n"
+                + "    public void Deny(AuditLog logger, string remoteIp)\n"
+                + "    {\n"
+                + "        logger.LogWarning(\"the sign-in came from {remoteIp}\");\n"
+                + "    }\n"
+                + "}\n");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Assert.Single(control.Findings);
+        }
+
+        /// <summary>
+        /// An escaped brace pair is literal text, not a hole, so a message that shows "{{Email}}" to the reader passes.
+        /// This proves the control skips both braces of an escaped pair instead of reading the second one as the start of
+        /// a hole, which would report escaped prose as personal data.
+        /// </summary>
+        [Fact]
+        public void LogPii_ProseWordEmail_InEscapedBraces_IsNotPii()
+        {
+            ControlResult control = LogPiiControlFor(
+                "public class Mail\n"
+                + "{\n"
+                + "    public void Send(AuditLog logger, int count)\n"
+                + "    {\n"
+                + "        logger.LogInformation(\"set the {{Email}} field in {Count} case(s)\", count);\n"
+                + "    }\n"
+                + "}\n");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// A hole that carries a hashed email is not raw personal data, so the control passes. This proves the narrower
+        /// value match still honours the pseudonymisation rule for an interpolation hole.
+        /// </summary>
+        [Fact]
+        public void LogPii_HashedEmailHole_Passes()
+        {
+            ControlResult control = LogPiiControlFor(
+                "public class Mail\n"
+                + "{\n"
+                + "    public void Send(AuditLog logger, User user)\n"
+                + "    {\n"
+                + "        logger.LogInformation(\"the receipt goes to {Email}\", Pseudonymiser.Hash(user.Email));\n"
+                + "    }\n"
+                + "}\n");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Writes one source file under a fresh throwaway root and returns the log-PII control for it.
+        /// </summary>
+        /// <param name="source">The source to write.</param>
+        /// <returns>The control.</returns>
+        private ControlResult LogPiiControlFor(string source)
+        {
+            string root = NewTempRoot();
+            string path = Path.Combine(root, "src", "Watch.cs.txt");
+            string? directory = Path.GetDirectoryName(path);
+            Assert.NotNull(directory);
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(path, source);
+
+            return FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-LOG-PII");
+        }
+
+        /// <summary>
         /// Finds one control in a run by id.
         /// </summary>
         /// <param name="run">The run to search.</param>
