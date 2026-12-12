@@ -1,0 +1,13 @@
+schemaVersion: 1
+id: sample-report
+name: Sample report
+sections:
+  - id: summary
+    title: Summary
+    fields:
+      - id: org-name
+        label: Organization name
+        type: text
+        required: true
+        source: organization.name
+        transform: shout
