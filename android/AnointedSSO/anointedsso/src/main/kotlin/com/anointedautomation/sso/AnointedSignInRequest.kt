@@ -49,6 +49,7 @@ sealed class AnointedCallback {
 class AnointedSignInRequest(
     start: String,
     val callback: AnointedCallback,
+    private val logger: AnointedSignInLogger,
     val state: String = randomState(),
 ) {
     /** The start route with the returnTo query parameter added. */
@@ -61,7 +62,7 @@ class AnointedSignInRequest(
     val returnTo: String
 
     init {
-        val startUri = parseUri(start, "start URL must be an absolute https URL")
+        val startUri = parseUri(start, "start URL must be an absolute https URL", logger)
         if (startUri.scheme != "https" || startUri.host.isNullOrEmpty()) {
             throw config("start URL must be an absolute https URL")
         }
@@ -84,7 +85,7 @@ class AnointedSignInRequest(
                 if (!valid || s.lowercase() == "http" || s.lowercase() == "https") {
                     throw config("callback scheme '" + s + "' is not a valid custom scheme")
                 }
-                val viaUri = parseUri(callback.via, "the scheme callback's via URL must be an absolute https URL")
+                val viaUri = parseUri(callback.via, "the scheme callback's via URL must be an absolute https URL", logger)
                 if (viaUri.scheme != "https" || viaUri.host.isNullOrEmpty()) {
                     throw config("the scheme callback's via URL must be an absolute https URL")
                 }
@@ -111,6 +112,13 @@ class AnointedSignInRequest(
         val uri = try {
             URI(url)
         } catch (e: java.net.URISyntaxException) {
+            // reason and index are the parse error. The URL itself carries aa_state and the authorization code, so it
+            // never reaches the log.
+            logger.warning(
+                AnointedSignInException.INVALID_CALLBACK,
+                "callback is not a valid URL",
+                IllegalArgumentException("invalid URI at index " + e.index + ": " + e.reason),
+            )
             throw AnointedSignInException(AnointedSignInException.INVALID_CALLBACK, "callback is not a valid URL: " + e.reason)
         }
         if (!matchesCallback(uri)) {
@@ -182,10 +190,15 @@ class AnointedSignInRequest(
 
         private fun config(message: String) = AnointedSignInException(AnointedSignInException.CONFIG, message)
 
-        private fun parseUri(value: String, message: String): URI =
+        private fun parseUri(value: String, message: String, logger: AnointedSignInLogger): URI =
             try {
                 URI(value)
             } catch (e: java.net.URISyntaxException) {
+                logger.warning(
+                    AnointedSignInException.CONFIG,
+                    message,
+                    IllegalArgumentException("invalid URI at index " + e.index + ": " + e.reason),
+                )
                 throw config(message)
             }
 
