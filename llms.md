@@ -72,6 +72,54 @@ await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 // result.RedactedText: "Mail [EMAIL]."
 ```
 
+### AnointedAutomation.GrantKit 1.0.0
+
+Reusable grant answers and a funder report mapper for .NET with no runtime dependencies. `AnswerBank` keeps answers to common grant questions (mission, need, outcomes, evaluation, sustainability, board) as numbered versions with an author label, a date, a word count and a free-text note of where the wording was used, plus case-insensitive topic tags with all/any search, tag rename and merge, a rollback that keeps every version, retire and unretire, and a lossless schema-versioned JSON import and export. `ReportMapper.Map` fills a `ReportTemplate` from plain JSON program data: it resolves each field's path, applies the field's named transform, fills a tagged field from the newest answer that carries the tag, trims the text to the field's limit and returns the fields with typed findings.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.GrantKit.Bank`, `AnointedAutomation.GrantKit.Templates`, `AnointedAutomation.GrantKit.ProgramData`, `AnointedAutomation.GrantKit.Text`, `AnointedAutomation.GrantKit.Mapping`
+- Key types: `AnswerBank`, `Answer`, `AnswerVersion`, `TagMatch`, `IAnswerBankStore`, `InMemoryAnswerBankStore`, `IGrantClock`, `FixedGrantClock`, `AnswerBankJson`, `GrantKitFormatException`, `ReportTemplate`, `ReportField`, `LimitUnit`, `ProgramDataPath`, `PathStatus`, `Transforms`, `TransformStatus`, `TextTrimmer`, `TrimResult`, `ReportMapper`, `MappingOptions`, `MappedReport`, `MappedField`, `Finding`, `FindingCode`
+- Key members: `AnswerBank.Add`, `AnswerBank.AddVersion`, `AnswerBank.Get`, `AnswerBank.Latest`, `AnswerBank.Rollback`, `AnswerBank.Retire`, `AnswerBank.Unretire`, `AnswerBank.FindByTags`, `AnswerBank.RenameTag`, `AnswerBank.MergeTags`, `AnswerBank.ToJson`, `AnswerBank.SchemaVersion` (1), `AnswerVersion.createdDate`, `AnswerVersion.wordCount`, `ReportMapper.Map`, `ReportTemplate.Fields`, `ReportField.Path`, `ReportField.BankTag`, `ReportField.Transform`, `ReportField.limit`, `ProgramDataPath.Parse`, `ProgramDataPath.Resolve`, `Transforms.Apply`, `Transforms.IsKnown`, `Transforms.IsArgumentValid`, `TextTrimmer.Trim`, `TextTrimmer.CountWords`, `MappedReport.ToJson`, `MappedReport.Findings`, `MappedReport.IsComplete`, `MappingOptions.staleAnswerAfter`, `Finding.code`, `Finding.RemovedText`, `TagMatch.None`
+- Notes: a version number starts at 1 and increases by one, and the caller never supplies it; `Add` creates version 1, `AddVersion` creates the highest number plus one and makes it latest, and `Rollback` moves the latest pointer to an earlier number without deleting a version. A tag is trimmed and lower-cased with the invariant culture; `FindByTags` returns answers in id order and never a retired one. The path grammar is `step ('.' step)*` with `step := name ('[' digits ']' | '[' name '=' value ']')?`, so `programs[name=Youth].participants` and `programs[0].budget.lines[1].amount` both resolve, a filter compares with the ordinal rule, and a path reports `Found`, `Missing` or `TypeMismatch`. The transforms are `sum`, `count`, `average` (decimals argument, default 2), `percent` (decimals, default 1), `join` (separator, default ", "), `date-format` (format from yyyy yy MMM MM M dd d HH H mm m ss s and the literals `-/.:, T_`, default `yyyy-MM-dd`), `round` (decimals, default 0, half away from zero) and `currency` (code argument, two decimals and thousands grouping); numbers are `decimal` and every number is written with the invariant culture. A field has exactly one source: a path or a bank tag, its transform is checked when the field is made, an unknown transform or a broken path fails at load, and a field with a limit names its unit. `ReportMapper.Map` returns a `MappedReport` whose fields are in form order whether or not a value was found, with findings in field order: `missing-required`, `path-not-found`, `type-mismatch`, `over-limit` (the removed text is on the finding) and `stale-answer` (the answer is older than `MappingOptions.staleAnswerAfter`). Time comes only from `MappingOptions.Clock`, a tag field uses the newest answer that carries the tag and records its version, and the same inputs and clock give byte-identical JSON.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md)
+
+```bash
+dotnet add package AnointedAutomation.GrantKit
+```
+
+```csharp
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using AnointedAutomation.GrantKit.Bank;
+using AnointedAutomation.GrantKit.Mapping;
+using AnointedAutomation.GrantKit.Templates;
+
+AnswerBank bank = new AnswerBank(
+    new InMemoryAnswerBankStore(),
+    new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)));
+bank.Add("mission", "Mission statement", new List<string> { "mission" }, "We help people in need.", "AF", null);
+
+List<ReportField> fields = new List<ReportField>
+{
+    new ReportField("participants", "Participants served", "programs[name=Youth].monthlyParticipants", null, "sum", null, true, 0, LimitUnit.None),
+    new ReportField("mission", "Mission statement", null, "mission", null, null, true, 20, LimitUnit.Words)
+};
+ReportTemplate template = new ReportTemplate("example", "Example Trust", fields);
+
+string programDataJson = "{\"programs\":[{\"name\":\"Youth\",\"monthlyParticipants\":[30,40,50]}]}";
+using JsonDocument data = JsonDocument.Parse(programDataJson);
+MappedReport report = ReportMapper.Map(
+    template,
+    data.RootElement,
+    bank,
+    new MappingOptions(
+        new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)),
+        TimeSpan.FromDays(365)));
+
+Console.WriteLine(report.ToJson());
+```
+
 ### AnointedAutomation.SEO 1.3.0
 
 Agent and search readiness for .NET with no runtime dependencies. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.

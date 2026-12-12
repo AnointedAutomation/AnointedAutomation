@@ -61,6 +61,54 @@
   },
   "packages": [
     {
+      "id": "AnointedAutomation.GrantKit",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Reusable grant answers and a funder report mapper for .NET with no runtime dependencies: a bank of answers to common grant questions kept as numbered versions with an author label, a date, a word count and a note of where the wording was used, case-insensitive topic tags with all/any search, tag rename and merge, rollback that keeps history, retire and unretire, a lossless schema-versioned JSON import and export, a program-data path resolver with array index and name=value filter, the named transforms sum, count, average, percent, join, date-format, round and currency, a word and character trimmer, and ReportMapper.Map that fills a ReportTemplate from program data and the bank and returns typed findings with byte-identical JSON.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.GrantKit",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GrantKit",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GrantKit/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.GrantKit.Bank",
+        "AnointedAutomation.GrantKit.Templates",
+        "AnointedAutomation.GrantKit.ProgramData",
+        "AnointedAutomation.GrantKit.Text",
+        "AnointedAutomation.GrantKit.Mapping"
+      ],
+      "keyTypes": [
+        "AnswerBank",
+        "Answer",
+        "AnswerVersion",
+        "TagMatch",
+        "IAnswerBankStore",
+        "InMemoryAnswerBankStore",
+        "IGrantClock",
+        "FixedGrantClock",
+        "AnswerBankJson",
+        "GrantKitFormatException",
+        "ReportTemplate",
+        "ReportField",
+        "LimitUnit",
+        "ProgramDataPath",
+        "PathStatus",
+        "Transforms",
+        "TransformStatus",
+        "TextTrimmer",
+        "TrimResult",
+        "ReportMapper",
+        "MappingOptions",
+        "MappedReport",
+        "MappedField",
+        "Finding",
+        "FindingCode"
+      ],
+      "notes": "A version number starts at 1 and increases by one, and the caller never supplies it: Add creates version 1, AddVersion creates the highest number plus one and makes it latest, and Rollback moves the latest pointer to an earlier number without deleting a version. A tag is trimmed and lower-cased with the invariant culture; FindByTags returns answers in id order and never a retired one. The path grammar is step ('.' step)* with step := name ('[' digits ']' | '[' name '=' value ']')?, so programs[name=Youth].participants and programs[0].budget.lines[1].amount both resolve, a filter compares with the ordinal rule, and a path reports Found, Missing or TypeMismatch. The transforms are sum, count, average (decimals argument, default 2), percent (decimals, default 1), join (separator, default ', '), date-format (format from yyyy yy MMM MM M dd d HH H mm m ss s plus the literals -/.:, T_, default yyyy-MM-dd), round (decimals, default 0, half away from zero) and currency (code argument, two decimals and thousands grouping); numbers are decimal and every number is written with the invariant culture. A field has exactly one source, a path or a bank tag, an unknown transform or a broken path fails at load, and a field with a limit names its unit. ReportMapper.Map returns a MappedReport whose fields are in form order whether or not a value was found, with findings in field order: missing-required, path-not-found, type-mismatch, over-limit (the removed text is on the finding) and stale-answer (older than MappingOptions.staleAnswerAfter). Time comes only from MappingOptions.Clock, a tag field uses the newest answer that carries the tag and records its version, and the same inputs and clock give byte-identical JSON. The bank JSON is schema version 1 and its import refuses an unknown property, another schema version, a duplicate id, a missing property, a value of the wrong kind, versions not numbered 1 up, a latestVersion that names no version, a createdAt that is not the exact exported ISO 8601 instant with an offset, and a wordCount that does not match its text with a GrantKitFormatException naming the JSON path and its line and column."
+    },
+    {
       "id": "AnointedAutomation.Deliverability",
       "version": "1.0.0",
       "targetFramework": "net10.0",
