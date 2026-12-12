@@ -1,0 +1,19 @@
+SEO audit https://example.com/: 63/100 (passed)
+[Warning] meta.description.short: Description is only 66 characters. (https://example.com/)
+[Warning] meta.og.incomplete: Missing Open Graph tags: og:title, og:description, og:image. (https://example.com/)
+[Info] meta.twitter.missing: The document has no twitter:card, so shared links fall back to Open Graph. (https://example.com/)
+[Info] jsonld.missing: The page carries no JSON-LD structured data. (https://example.com/)
+[Warning] audit.robots.missing: robots.txt is missing, so crawlers get no policy. (/robots.txt)
+[Warning] audit.sitemap.missing: No XML sitemap at the conventional path. (/sitemap.xml)
+[Info] audit.llms.missing: No llms.txt, so agents get no curated index. (/llms.txt)
+[Info] audit.llms-json.missing: No llms.json beside llms.txt. (/llms.json)
+[Info] feed.missing: No agent product feed at the conventional paths.
+Resources:
+  https://example.com/ -> 200 (text/html; charset=utf-8)
+  /robots.txt -> 404
+  /sitemap.xml -> 404
+  /llms.txt -> 404
+  /llms.json -> 404
+  /openai.json -> 404
+  /feed.json -> 404
+  /products.jsonl -> 404
