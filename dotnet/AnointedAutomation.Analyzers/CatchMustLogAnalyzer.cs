@@ -871,6 +871,9 @@ namespace AnointedAutomation.Analyzers
         /// Matches an assembly name against a configured glob. <c>*</c> is the only wildcard: a <c>?</c> or any other
         /// character stands for itself, so a glob cannot match by accident. The comparison ignores case.
         /// </summary>
+        /// <param name="pattern">The configured glob, for example <c>*.Cli</c>.</param>
+        /// <param name="value">The assembly name to match.</param>
+        /// <returns>True when the whole assembly name matches the glob.</returns>
         private static bool GlobMatches(string pattern, string value)
         {
             string expression = "^" + Regex.Escape(pattern).Replace("\\*", ".*") + "$";
