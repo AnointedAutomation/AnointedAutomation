@@ -123,9 +123,9 @@ the rule above and reports the detector in the audit log under its `Id`.
 
 | Detector | What it finds | Default |
 |---|---|---|
-| `EmailDetector` | `name@example.org` | on |
-| `PhoneNumberDetector` | `(555) 123-4567`, `555-123-4567`, `+1 555 123 4567` | on |
-| `SocialSecurityNumberDetector` | `123-45-6789`, `123 45 6789`, and a bare `123456789` after an `SSN` cue; the groups the SSA never issues are rejected | on |
+| `EmailDetector` | `name@example.org` (0.95); `name [at] host dot com` (0.70) when `EmailDetectorOptions.DetectObfuscated` is on | on, plain addresses only |
+| `PhoneDetector` | `(555) 234-5678`, `555-234-5678`, `555.234.5678`, `+1 555 234 5678` (0.80), `+442071838750` E.164 (0.90) | on |
+| `SsnDetector` | `123-45-6789` (0.90), `123 45 6789` (0.85), and `123456789` (0.60) when `SsnDetectorOptions.AllowUndashed` is on; the groups the SSA never issues are rejected, and an `SSN` or `social security` cue within 32 characters adds 0.09 | on, `allowUndashed: false`, `useContextKeywords: true` |
 | `NameDetector` | a gazetteer name (`pii.name.gazetteer`, 0.95) and a name after a title or a role cue (`pii.name`, 0.80); a bare capitalised sequence of two or three tokens (`pii.name`, 0.50) only when you turn that pass on | on, with cue names only |
 | `AddressDetector` | `123 Main St Apt 4, Springfield, IL 62704` (0.85), `PO Box 12` (0.90) | on |
 | `SensitiveCategoryDetector` | the whole sentence that holds a pack keyword | on, for `SensitiveCategoryPack.PastoralNotes` and `.CounselingNotes` |
