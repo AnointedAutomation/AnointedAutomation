@@ -39,6 +39,21 @@ test("an unknown status throws", () => {
   });
 });
 
+// Proves a servfail answer keeps the resolver's error code, so the caller can report what the server said.
+test("a servfail result keeps its error code", () => {
+  const result = new DnsResult(DnsStatus.servfail, [], "ESERVFAIL");
+
+  assert.equal(result.error, "ESERVFAIL");
+});
+
+// Proves only a servfail answer carries an error code, so a normal outcome cannot look like a failure.
+test("an nxdomain result with an error code throws", () => {
+  assert.throws(() => new DnsResult(DnsStatus.nxdomain, [], "ENOTFOUND"), {
+    name: "TypeError",
+    message: "Only a servfail DNS result carries an error code.",
+  });
+});
+
 // Proves a record must be text, because the report reads it as a string.
 test("a non string record throws", () => {
   assert.throws(() => new DnsResult(DnsStatus.ok, [10]), {

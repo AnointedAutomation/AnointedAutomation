@@ -17,16 +17,18 @@ const STATUSES = Object.freeze(Object.values(DnsStatus));
 /**
  * One DNS answer: the status and the records the answer carries as text. An `ok` answer has at least one record;
  * every other status carries none, so a failed lookup can never be mistaken for an empty answer. TXT records are the
- * joined character-strings of one record and MX records are `"<preference> <host>"`.
+ * joined character-strings of one record and MX records are `"<preference> <host>"`. A `servfail` answer keeps the
+ * resolver's error code on `error`, so the caller can report what the server said without a log dependency.
  */
 export class DnsResult {
   /**
    * @param {"ok"|"nxdomain"|"nodata"|"timeout"|"servfail"} status The outcome.
    * @param {string[]} records The records as text. Required for `ok`, empty otherwise.
-   * @throws {TypeError} The status is unknown, a record is not a string, an ok answer has no records, or a non-ok
-   *   answer carries records.
+   * @param {string|null} [error] The resolver's error code, for a `servfail` answer only.
+   * @throws {TypeError} The status is unknown, a record is not a string, an ok answer has no records, a non-ok
+   *   answer carries records, or a non-servfail answer carries an error code.
    */
-  constructor(status, records) {
+  constructor(status, records, error = null) {
     if (!STATUSES.includes(status)) {
       throw new TypeError("A DNS result needs a DnsStatus.");
     }
@@ -44,9 +46,16 @@ export class DnsResult {
     if (status !== DnsStatus.ok && records.length > 0) {
       throw new TypeError("Only an ok DNS result carries records.");
     }
+    if (error !== null && typeof error !== "string") {
+      throw new TypeError("A DNS error code must be a string.");
+    }
+    if (error !== null && status !== DnsStatus.servfail) {
+      throw new TypeError("Only a servfail DNS result carries an error code.");
+    }
 
     this.status = status;
     this.records = Object.freeze([...records]);
+    this.error = error;
     Object.freeze(this);
   }
 }

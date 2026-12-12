@@ -2,3 +2,4 @@
 
 export { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
 export { DnsResult, DnsStatus } from "./dns.js";
+export { createNodeDnsResolver } from "./node-dns-resolver.js";

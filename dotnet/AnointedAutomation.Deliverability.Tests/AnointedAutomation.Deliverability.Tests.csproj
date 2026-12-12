@@ -26,4 +26,8 @@
     <ProjectReference Include="..\AnointedAutomation.Deliverability\AnointedAutomation.Deliverability.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Include="Dns\Fixtures\**" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

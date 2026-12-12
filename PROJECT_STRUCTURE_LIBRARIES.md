@@ -541,8 +541,14 @@ exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed"
 `IDnsResolver` contract lives in `AnointedAutomation.Deliverability.Dns`:
 `QueryTxtAsync`, `QueryAAsync`, `QueryAaaaAsync`, `QueryMxAsync`, `QueryPtrAsync`, `QueryCnameAsync`, each returning a
 `DnsResult` with a `DnsStatus` (`Ok`, `NxDomain`, `NoData`, `Timeout`, `ServerFail`), so ordinary DNS
-outcomes are statuses, never exceptions. Tests (`AnointedAutomation.Deliverability.Tests`, xunit) use `FakeDnsResolver`
-(`Set`, `QueryCount`, `NxDomain` for an unset name). No `PackageReference`; the checks land in #837-#847.
+outcomes are statuses, never exceptions. `UdpTcpDnsResolver` is the default resolver: a dependency-free RFC 1035 UDP
+then TCP client (`System.Net.Sockets`) with an EDNS0 record, a TCP retry on the truncation bit, a 4096 byte UDP and
+65535 byte TCP cap, backwards-only compression pointers, a per-run cache by type and name and a `SemaphoreSlim`
+concurrency limit; `DnsResolverOptions(Nameservers, QueryTimeout, Retries, MaxConcurrency)` is explicit,
+`Recommended(nameservers)` is 5 s / 1 / 8 and `FromSystem()` reads the operating system's DNS addresses. Tests
+(`AnointedAutomation.Deliverability.Tests`, xunit) use `FakeDnsResolver` (`Set`, `QueryCount`, `NxDomain` for an unset
+name) and captured response fixtures under `Dns/Fixtures`; the only test that touches the network is skipped by
+default. No `PackageReference`; the checks land in #838-#847.
 
 ### 18. AnointedAutomation.Deliverability.Cli v1.0.0 (`dotnet/AnointedAutomation.Deliverability.Cli/`)
 The `anointed-deliverability` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-deliverability`). `public static int
