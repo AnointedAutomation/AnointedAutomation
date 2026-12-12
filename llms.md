@@ -996,16 +996,18 @@ let items = try await signIn.signIn() // query items your server added, e.g. ite
 
 ## Android library
 
-### AnointedSSO (Android) 0.2.1
+### AnointedSSO (Android) 0.3.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/android/AnointedSSO
-- Install: Maven Central, `implementation("com.anointedautomation:anointedsso:0.2.1")` (or include the `anointedsso` module from source). minSdk 24. Depends on `androidx.browser`; the Compose button is optional.
+- Install: Maven Central, `implementation("com.anointedautomation:anointedsso:0.3.0")` (or include the `anointedsso` module from source). minSdk 24. Depends on `androidx.browser`; the Compose button is optional.
 - The app never holds the client secret: `AnointedSignIn.signIn(activity)` opens the partner's own server start route (`@anointedautomation/sso`) in a Custom Tab; the server finishes OIDC and redirects to the app's callback, carrying the `aa_state` that `handleCallback(intent)` checks (constant time).
+- Failures: every catch records through the required `AnointedSignInLogger` (`warning(code, message, error)`, supplied by the host app) before it clears, returns or throws. The kit writes nothing to Logcat and never passes a secret or URL.
 - Callbacks: `AnointedCallback.Https(host, path)` (App Link) or `AnointedCallback.Scheme(name, via)` (an https server route that forwards the query to `name://anointed-sign-in`).
 
 ```kotlin
 val signIn = AnointedSignIn(Uri.parse("https://api.yourapp.com/auth/anointed/start"),
-                            AnointedCallback.Https("app.yourapp.com", "/anointed/done"))
+                            AnointedCallback.Https("app.yourapp.com", "/anointed/done"),
+                            logger) // AnointedSignInLogger: forward warnings to your backend log
 signIn.signIn(activity)
 val params = signIn.handleCallback(intent) // query params your server added, e.g. params["code"]
 ```

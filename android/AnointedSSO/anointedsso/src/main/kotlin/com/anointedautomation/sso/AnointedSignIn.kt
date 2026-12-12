@@ -25,9 +25,9 @@ class AnointedMemoryStore : AnointedPendingStore {
 
 /**
  * Optional store that survives the app process being killed while the Custom Tab is open. Pass it as
- * `AnointedSignIn(start, callback, AnointedPreferencesStore(context))`.
+ * `AnointedSignIn(start, callback, logger, AnointedPreferencesStore(context, logger))`.
  */
-class AnointedPreferencesStore(context: Context) : AnointedPendingStore {
+class AnointedPreferencesStore(context: Context, private val logger: AnointedSignInLogger) : AnointedPendingStore {
     private val prefs = context.applicationContext.getSharedPreferences("anointed_sso", Context.MODE_PRIVATE)
 
     override fun save(request: AnointedSignInRequest) {
@@ -50,7 +50,7 @@ class AnointedPreferencesStore(context: Context) : AnointedPendingStore {
             "scheme" -> AnointedCallback.Scheme(a, b)
             else -> return null
         }
-        return AnointedSignInRequest(start, callback, state)
+        return AnointedSignInRequest(start, callback, logger, state)
     }
 
     override fun clear() { prefs.edit().clear().apply() }
@@ -63,15 +63,18 @@ class AnointedPreferencesStore(context: Context) : AnointedPendingStore {
 class AnointedSignIn(
     private val startUrl: Uri,
     private val callback: AnointedCallback,
+    private val logger: AnointedSignInLogger,
     private val store: AnointedPendingStore = AnointedMemoryStore(),
 ) {
     /** Opens the start route in a Custom Tab with a fresh aa_state. Throws [AnointedSignInException]. */
     fun signIn(activity: Activity) {
-        val request = AnointedSignInRequest(startUrl.toString(), callback)
+        val request = AnointedSignInRequest(startUrl.toString(), callback, logger)
         store.save(request)
         try {
             CustomTabsIntent.Builder().build().launchUrl(activity, Uri.parse(request.startUrl))
         } catch (e: android.content.ActivityNotFoundException) {
+            // The exception carries no URL, state or person, so it is recorded whole.
+            logger.warning(AnointedSignInException.PRESENTATION, "no browser can open the sign-in page", e)
             store.clear()
             throw AnointedSignInException(AnointedSignInException.PRESENTATION, "no browser can open the sign-in page")
         }
