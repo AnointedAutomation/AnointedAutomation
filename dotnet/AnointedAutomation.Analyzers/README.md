@@ -21,6 +21,7 @@ dotnet add package AnointedAutomation.Analyzers
 | AA0004 | Do not hide a missing value with a fallback default | Warning, no fix | [AA0004](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0004.md) |
 | AA0005 | Log the exception at Warning or higher, or rethrow it | Warning, no fix | [AA0005](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0005.md) |
 | AA0006 | No empty catch | Error, no fix | [AA0006](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0006.md) |
+| AA0007 | Use the Anointed hybrid member casing | Warning, code fix | [AA0007](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/AA0007.md) |
 
 The docs index is [docs/README.md](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/docs/README.md).
 
