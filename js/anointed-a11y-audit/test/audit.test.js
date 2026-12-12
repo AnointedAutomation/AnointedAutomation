@@ -139,13 +139,15 @@ test("the guarded fetch of anointed-seo reads one page", async () => {
   assert.equal(answer.failure, null);
 });
 
-// Proves this kit keeps its same-host rule over the guarded fetcher: a redirect to another host is a typed failure, not a
-// silent read of the other host.
+// Proves this kit keeps its same-host rule over the guarded fetcher: an off-host redirect is a typed failure and no
+// request ever goes to the other host, because the Location is checked before the one hop.
 test("the guarded fetch refuses a redirect off the host", async () => {
+  const requested = [];
   const fetchOne = createGuardedFetch({
-    fetchImpl: async (url) => (url.startsWith("https://other.example/")
-      ? new Response("<html></html>", { status: 200, headers: { "content-type": "text/html" } })
-      : new Response(null, { status: 301, headers: { location: "https://other.example/" } })),
+    fetchImpl: async (url) => {
+      requested.push(url);
+      return new Response(null, { status: 301, headers: { location: "https://other.example/" } });
+    },
     resolveHost: async () => ["93.184.216.34"],
   });
 
@@ -153,6 +155,7 @@ test("the guarded fetch refuses a redirect off the host", async () => {
 
   assert.equal(answer.statusCode, null);
   assert.match(answer.failure, /leaves example\.com for other\.example/);
+  assert.deepEqual(requested, ["https://example.com/old"]);
 });
 
 // Proves the sitemap goes through the crawl planner of anointed-seo: same-origin pages only, once each, in sitemap order.

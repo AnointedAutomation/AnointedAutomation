@@ -317,19 +317,45 @@ function viaSeo(limits, fetchImpl, resolveHostImpl) {
 
     let answer;
     try {
-      answer = await fetcher.getFollowing(normalized);
+      answer = await fetcher.getOnce(normalized);
     } catch (error) {
       logWarning("crawl.createGuardedFetch", `The request for ${normalized} failed, so the page is a typed failure.`, error);
       return failed(normalized, `The request failed: ${error.message}`);
     }
-    if (answer.blocked !== null && answer.blocked !== undefined) {
-      return failed(normalized, `The host ${start.hostname} is not a public http or https address, so the crawler will not read it.`);
-    }
-    if (answer.error !== null && answer.error !== undefined) {
-      return failed(normalized, answer.error);
+    let problem = seoFailure(answer, start.hostname);
+    if (problem !== null) {
+      return failed(normalized, problem);
     }
 
-    const finalUrl = normalizeUrl(answer.finalUrl);
+    // getOnce never follows a redirect, so the host check below runs before any request goes to the target.
+    let finalUrl = normalized;
+    if (answer.location !== null && answer.location !== undefined) {
+      let target;
+      try {
+        target = new URL(answer.location, start);
+      } catch (error) {
+        logWarning("crawl.createGuardedFetch", `The redirect target '${answer.location}' of ${normalized} is not a URL, so the crawler stopped.`, error);
+        return failed(normalized, `The redirect target '${answer.location}' is not a URL.`);
+      }
+      if (isBlockedAddress(target.hostname)) {
+        return failed(normalized, `The redirect goes to the loopback or private host ${target.hostname}, so the crawler stopped.`);
+      }
+      if (target.hostname.toLowerCase() !== start.hostname.toLowerCase()) {
+        return failed(normalized, `The redirect leaves ${start.hostname} for ${target.hostname}, so the crawler stopped after one hop.`);
+      }
+      finalUrl = normalizeUrl(target.href);
+      try {
+        answer = await fetcher.getOnce(finalUrl);
+      } catch (error) {
+        logWarning("crawl.createGuardedFetch", `The redirect target ${finalUrl} of ${normalized} failed, so the page is a typed failure.`, error);
+        return failed(normalized, `The redirect target failed: ${error.message}`);
+      }
+      problem = seoFailure(answer, target.hostname);
+      if (problem !== null) {
+        return failed(normalized, problem);
+      }
+    }
+
     const finalHost = new URL(finalUrl).hostname;
     if (finalHost.toLowerCase() !== start.hostname.toLowerCase()) {
       return failed(normalized, `The redirect leaves ${start.hostname} for ${finalHost}, so the crawler stopped after one hop.`);
@@ -348,6 +374,22 @@ function viaSeo(limits, fetchImpl, resolveHostImpl) {
       failure: answer.statusCode >= 200 && answer.statusCode <= 299 ? null : `The page answered HTTP ${answer.statusCode}.`,
     };
   };
+}
+
+/**
+ * Turns a blocked or failed answer of the guarded fetcher of anointed-seo into a page failure message.
+ * @param {object} answer The answer of getOnce or getFollowing.
+ * @param {string} host The host that was read.
+ * @returns {string|null} The message, or null when the answer carries a status.
+ */
+function seoFailure(answer, host) {
+  if (answer.blocked !== null && answer.blocked !== undefined) {
+    return `The host ${host} is not a public http or https address, so the crawler will not read it.`;
+  }
+  if (answer.error !== null && answer.error !== undefined) {
+    return answer.error;
+  }
+  return null;
 }
 
 /** A typed failure with no answer. */
