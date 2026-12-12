@@ -103,7 +103,7 @@ namespace AnointedAutomation.Deliverability.Tests.Dmarc
         /// 6.6.3 discards it), so the domain is reported as having none rather than as having a broken one.
         /// </summary>
         [Fact]
-        public async Task VersionNotFirst_IsNotADmarcRecord()
+        public async Task BadTag_VNotFirst_IsNotADmarcRecord()
         {
             FakeDnsResolver resolver = new FakeDnsResolver();
             resolver.Set("TXT", "_dmarc.example.com", Txt("p=reject; v=DMARC1"));
@@ -113,6 +113,24 @@ namespace AnointedAutomation.Deliverability.Tests.Dmarc
             Assert.Equal(DmarcPolicy.Missing, result.EffectivePolicy);
             Assert.Equal(DeliverabilitySeverity.Error, Single(result, "dmarc.missing").Severity);
             Assert.Null(Finding(result, "dmarc.syntax"));
+        }
+
+        /// <summary>
+        /// Proves a part that is not <c>tag=value</c> is a <c>dmarc.syntax</c> error, as the RFC 7489 section 6.3 grammar
+        /// requires, while the tags around it are still read.
+        /// </summary>
+        [Fact]
+        public async Task BadPart_SyntaxError()
+        {
+            FakeDnsResolver resolver = new FakeDnsResolver();
+            resolver.Set("TXT", "_dmarc.example.com", Txt("v=DMARC1; p=reject; not-a-tag; rua=mailto:d@example.com"));
+
+            DmarcResult result = await DmarcChecker.CheckAsync("example.com", "example.com", resolver);
+
+            Assert.Equal(DmarcPolicy.Reject, result.EffectivePolicy);
+            DeliverabilityFinding finding = Single(result, "dmarc.syntax");
+            Assert.Equal(DeliverabilitySeverity.Error, finding.Severity);
+            Assert.Equal("not-a-tag", finding.Evidence);
         }
 
         /// <summary>
