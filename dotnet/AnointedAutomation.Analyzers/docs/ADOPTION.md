@@ -3,15 +3,16 @@
 Jesus is King ✝️
 
 This repository publishes `AnointedAutomation.Analyzers` and now builds itself with them. Every rule starts as a
-warning, never as a new build break, except **AA0003**, **AA0004** and **AA0006**, which are errors with zero hits. The counts below
-are the real analyzer output of `dotnet build dotnet/AnointedAutomation.sln -c Release -t:Rebuild` on 2026-12-11, the
-adoption change. They are semantic, so a hit is a real violation: the regex reference `code_rule_sweep.py` counted shapes that
-the analyzer accepts by design (a typed-result `catch` that returns, a catch that delegates to a logging helper, the CLI
-writing to stderr, the cryptography no-oracle catches).
+warning, never as a new build break, except **AA0003**, **AA0004** and **AA0006**, which are errors with zero hits.
+The counts below are the real analyzer output of
+`dotnet build dotnet/AnointedAutomation.sln -c Release -t:Rebuild` on 2026-12-11, the adoption change. They are
+semantic, so a hit is a real violation: the regex reference `code_rule_sweep.py` counted shapes that the analyzer
+accepts by design (a typed-result `catch` that returns, a catch that delegates to a logging helper, the CLI writing
+to stderr, the cryptography no-oracle catches).
 
 The build stays green because `dotnet/Directory.Build.props` lists AA0001, AA0002 and AA0005 in
-`<WarningsNotAsErrors>`; every project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surprise break.
-AA0003, AA0004 and AA0006 are not in that list.
+`<WarningsNotAsErrors>`; every project keeps `TreatWarningsAsErrors`, so the rules are enforced without a surprise
+break. AA0003, AA0004 and AA0006 are not in that list.
 
 ## Counts at adoption
 
@@ -78,8 +79,8 @@ request of its own, and the flip only makes sense once AA0004 is at zero in the 
 packages land first, so the rule never fails a build on a hit the same change did not fix.
 
 A rule is flipped to `error` and removed from `<WarningsNotAsErrors>` in the same pull request that takes its count to
-zero, and this page and `CONTRIBUTING.md` are updated with it. The final pull request deletes the `<WarningsNotAsErrors>`
-line.
+zero, and this page and `CONTRIBUTING.md` are updated with it. The final pull request deletes the
+`<WarningsNotAsErrors>` line.
 
 ## What the adoption changed
 
@@ -88,8 +89,7 @@ line.
    referenced: they run in the IDE and in `dotnet format`, never in a build. It also exposes `IsTestProject` so AA0001
    can exempt tests, and lists AA0001, AA0002 and AA0005 in `<WarningsNotAsErrors>`.
 2. The root `.editorconfig` sets every rule's severity (AA0001, AA0002 and AA0005 `warning`, AA0003, AA0004 and AA0006
-   `error`) and this
-   repository's AA0005 options: `aa0005.stderr_assemblies = *.Cli` and
+   `error`) and this repository's AA0005 options: `aa0005.stderr_assemblies = *.Cli` and
    `aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography`. `aa0005.logger_methods` is unset on purpose, so the
    built-in default list applies and cannot drift.
 3. The empty catches are fixed, so AA0006 is an error from day one: `APIMiddlewares/Security/CountryDataRefresher.cs`,
