@@ -41,7 +41,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens is null)
+            if (tokens == null)
             {
                 throw new ArgumentNullException(nameof(tokens));
             }
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>The edge grams of <paramref name="term"/> of length minGram..maxGram, shortest first.</summary>
         public static List<string> Grams(string term, int minGram, int maxGram)
         {
-            if (term is null)
+            if (term == null)
             {
                 throw new ArgumentNullException(nameof(term));
             }

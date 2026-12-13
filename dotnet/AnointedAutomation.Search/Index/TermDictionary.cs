@@ -19,7 +19,7 @@ namespace AnointedAutomation.Search.Index
         /// <param name="terms">The terms.</param>
         public TermDictionary(IEnumerable<string> terms)
         {
-            if (terms is null)
+            if (terms == null)
             {
                 throw new ArgumentNullException(nameof(terms));
             }
@@ -51,7 +51,7 @@ namespace AnointedAutomation.Search.Index
         /// <summary>The half open index range [lo, hi) of terms starting with <paramref name="prefix"/>.</summary>
         public void PrefixRange(string prefix, out int lo, out int hi)
         {
-            if (prefix is null)
+            if (prefix == null)
             {
                 throw new ArgumentNullException(nameof(prefix));
             }

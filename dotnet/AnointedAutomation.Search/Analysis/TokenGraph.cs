@@ -29,7 +29,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>The tokens of <see cref="MainPath"/>.</summary>
         public static List<Token> MainPathTokens(List<Token> tokens)
         {
-            if (tokens is null)
+            if (tokens == null)
             {
                 throw new ArgumentNullException(nameof(tokens));
             }
@@ -61,7 +61,7 @@ namespace AnointedAutomation.Search.Analysis
                         break;
                     }
                 }
-                if (chosen is null)
+                if (chosen == null)
                 {
                     foreach (Token t in pair.Value)
                     {
@@ -75,12 +75,12 @@ namespace AnointedAutomation.Search.Analysis
                     // from the dropped "d") begins inside a word split on a number or case change. Taking it
                     // would swallow the real words after it ("effect"), so the position is skipped instead,
                     // and "3d-effect" reads like "3d effect".
-                    if (chosen is not null && words.Count > 0 && words[words.Count - 1].EndOffset == chosen.StartOffset)
+                    if (chosen != null && words.Count > 0 && words[words.Count - 1].EndOffset == chosen.StartOffset)
                     {
                         continue;
                     }
                 }
-                if (chosen is null)
+                if (chosen == null)
                 {
                     chosen = pair.Value[0];
                 }

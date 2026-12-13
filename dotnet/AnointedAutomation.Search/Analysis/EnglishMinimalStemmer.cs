@@ -20,7 +20,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <returns>The stemmed word.</returns>
         public static string Stem(string word)
         {
-            if (word is null)
+            if (word == null)
             {
                 throw new ArgumentNullException(nameof(word));
             }
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens is null)
+            if (tokens == null)
             {
                 throw new ArgumentNullException(nameof(tokens));
             }

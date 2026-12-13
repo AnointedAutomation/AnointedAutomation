@@ -32,7 +32,7 @@ namespace AnointedAutomation.Search.Scoring
         /// extra positions per gap). positions[i] are the sorted positions of the i-th phrase term.</summary>
         public static bool PhraseMatches(IReadOnlyList<int[]> positions, int slop)
         {
-            if (positions is null)
+            if (positions == null)
             {
                 throw new ArgumentNullException(nameof(positions));
             }
