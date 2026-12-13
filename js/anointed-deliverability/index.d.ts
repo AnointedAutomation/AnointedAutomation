@@ -192,6 +192,24 @@ export declare function checkDmarc(
   resolver: DnsResolver,
 ): Promise<DmarcResult>;
 
+/** How one sending address's reverse DNS came out. */
+export interface PtrIpResultJson {
+  ip: string;
+  ptrName: string | null;
+  forwardConfirmed: boolean;
+}
+
+export interface PtrResultJson {
+  ips: readonly PtrIpResultJson[];
+  findings: readonly DeliverabilityFinding[];
+}
+
+/**
+ * Checks the reverse DNS of the sending addresses: a PTR name for every address, confirmed by an A or AAAA record that
+ * is the address again. The .NET `PtrChecker`.
+ */
+export declare function checkPtr(sendingIps: string[], resolver: DnsResolver): Promise<PtrResultJson>;
+
 /** The message kind a check reads; `none` is the undetermined value and every check rejects it. */
 export declare const MessageKind: {
   readonly None: "none";
@@ -347,3 +365,43 @@ export declare function loadTenDlcRules(rulesJson: string): { parameters: object
 
 /** Reads the 10DLC rules table this package ships, the .NET `tendlc-rules.json` copied byte for byte. */
 export declare function readDefaultTenDlcRulesJson(): string;
+
+/** The parsed command line `run` reads; `none` is the undetermined command and a run never dispatches it. */
+export interface DeliverabilityCliOptions {
+  command: "none" | "check" | "headers" | "sms";
+  target: string | null;
+  selectors: string[];
+  discoverSelectors: boolean;
+  senderIps: string[];
+  profile: "none" | "marketing" | "transactional";
+  profileGiven: boolean;
+  bulk: boolean;
+  /** The rate as the caller wrote it, or null when `--spam-rate` was not given. */
+  spamRatePercent: string | null;
+  nameservers: string[];
+  /** The per-query timeout, or null when `--timeout` was not given. */
+  timeoutMs: number | null;
+  json: boolean;
+  failUnder: number | null;
+  help: boolean;
+  version: boolean;
+}
+
+/** Where a run writes, reads standard input and gets the resolver a `check` run uses. */
+export interface DeliverabilityCliIo {
+  /** Called with each piece of standard output. Defaults to `process.stdout.write`. */
+  stdout?: (text: string) => void;
+  /** Called with each piece of standard error, including the `warning:` line. Defaults to `process.stderr.write`. */
+  stderr?: (text: string) => void;
+  /** The text `headers -` reads, or a function that returns it. */
+  stdin?: string | (() => string | Promise<string>);
+  /** The resolver, or a function that builds one from the parsed `--nameserver` and `--timeout` values. */
+  resolver?: DnsResolver | ((options: DeliverabilityCliOptions) => DnsResolver);
+}
+
+/**
+ * Runs the `anointed-deliverability` command, the same commands, flags, output and exit codes as the .NET tool.
+ *
+ * @returns The exit code: 0 passed, 1 failed, 2 invalid arguments.
+ */
+export declare function run(argv: string[], io?: DeliverabilityCliIo): Promise<number>;
