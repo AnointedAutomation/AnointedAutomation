@@ -131,7 +131,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             Assert.NotNull(failed.InnerException);
             Assert.Equal(3, handler.Requests.Count);
             Assert.Equal(2, logger.Entries.Count(e => e.messageType == MessageType.Warning));
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
         }
 
@@ -215,7 +215,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.NotNull(failed.InnerException);
             Assert.Single(handler.Requests);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.ExceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
             Assert.DoesNotContain(TestKit.ApiKey, failed.Message, StringComparison.Ordinal);
             AssertKeyNeverLogged(logger);
         }
@@ -228,7 +228,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
             AnthropicApiException failed = await Assert.ThrowsAnyAsync<AnthropicApiException>(() => model.Complete("the prompt", CancellationToken.None));
 
             Assert.Single(handler.Requests);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
         }
 
         [Fact]
@@ -270,7 +270,7 @@ namespace AnointedAutomation.Concepts.Anthropic.Tests
 
             Assert.Contains(setting, failed.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(TestKit.ApiKey, failed.Message, StringComparison.Ordinal);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.ExceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
         }
 
         [Fact]
