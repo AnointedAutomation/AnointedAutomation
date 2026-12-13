@@ -137,8 +137,8 @@ namespace AnointedAutomation.Compliance
 
         /// <summary>
         /// Tells whether the name that a line calls is a log call, so a name that only starts with a log word, such as
-        /// <c>PrintfulWebhookState</c> or <c>PrintifyWebhookSignature.Verify</c>, is not taken for one. The name is the
-        /// one before the parenthesis, never a prefix of it.
+        /// <c>PrintableWebhookState</c> or <c>PrinterSignature.Verify</c>, is not taken for one. The name is the one
+        /// before the parenthesis, never a prefix of it.
         /// </summary>
         /// <param name="name">The name of the call, without its receiver.</param>
         /// <returns>True when the call writes a log line.</returns>
