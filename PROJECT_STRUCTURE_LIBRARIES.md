@@ -565,8 +565,9 @@ domain, so no Public Suffix List is bundled), `headers <file|->` runs the RFC 80
 is 100 less 20 per error and 5 per warning and never below zero, and the exit codes are 0 passed, 1 failed and 2 usage
 error. Every handled error is logged at Warning through `AnointedAutomation.Logging` and the same line goes to standard
 error, and `--version` reads `AssemblyInformationalVersion` and throws when it is absent, so no version is invented. The
-npm bin (`js/anointed-deliverability/cli.js`) still prints the usage only: it gains the commands in #981, after the npm
-port of the checks.
+npm bin (`npx anointed-deliverability`, `js/anointed-deliverability/cli.js`) runs the same three commands, flags,
+readable text, JSON and exit codes, checked against the `cli` goldens (#981); `src/cli.js` holds `run(argv, io)` so a
+test injects a fake resolver.
 Tests: `AnointedAutomation.Deliverability.Cli.Tests`.
 
 ### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
