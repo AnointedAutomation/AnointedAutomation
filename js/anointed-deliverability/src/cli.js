@@ -173,20 +173,23 @@ class ReadError extends Error {}
  * pass a fake resolver, a standard input string and captured writers.
  *
  * @param {string[]} argv The command line, without the executable name.
- * @param {{stdout?: Function, stderr?: Function, stdin?: string|Function, resolver?: object|Function}} [io] Where the
- *   run writes and reads: `stdout` and `stderr` take one string, `stdin` is the text for `headers -` (or a function
- *   that returns it), and `resolver` is the resolver a `check` run uses, or a function that builds it from the parsed
- *   `--nameserver` and `--timeout` values. A test passes a fake.
+ * @param {{stdout: Function, stderr: Function, stdin?: string|Function, resolver?: object|Function}} io Where the run
+ *   writes and reads: `stdout` and `stderr` are required and take one string, `stdin` is the text for `headers -` (or a
+ *   function that returns it), and `resolver` is the resolver a `check` run uses, or a function that builds it from the
+ *   parsed `--nameserver` and `--timeout` values. A test passes a fake.
  * @returns {Promise<number>} The exit code: 0 passed, 1 failed, 2 invalid arguments.
- * @throws {TypeError} The command line is not an array of strings.
+ * @throws {TypeError} The command line is not an array of strings, io is not an object, or a writer is missing.
  */
-export async function run(argv, io = {}) {
+export async function run(argv, io) {
   if (!Array.isArray(argv)) {
     throw new TypeError("run takes the command line as an array of strings.");
   }
+  if (io === null || typeof io !== "object" || Array.isArray(io)) {
+    throw new TypeError("run takes an io object with stdout and stderr writers.");
+  }
 
-  const stdout = writerOf(io.stdout, process.stdout);
-  const stderr = writerOf(io.stderr, process.stderr);
+  const stdout = writerOf(io.stdout, "stdout");
+  const stderr = writerOf(io.stderr, "stderr");
 
   let options;
   try {
@@ -805,17 +808,18 @@ function version() {
 }
 
 /**
- * Turns an injected writer into a function, so the run never touches the console of a test.
+ * Checks that the caller supplied a writer, so no output is ever written to a stream the caller did not name.
  *
- * @param {Function|undefined} injected The writer the caller passed.
- * @param {object} fallback The console stream to write to otherwise.
+ * @param {unknown} injected The writer the caller passed.
+ * @param {string} name The io field the writer belongs to, for the message.
  * @returns {Function} The writer.
+ * @throws {TypeError} The writer is missing or is not a function.
  */
-function writerOf(injected, fallback) {
-  if (typeof injected === "function") {
-    return injected;
+function writerOf(injected, name) {
+  if (typeof injected !== "function") {
+    throw new TypeError(`run needs a ${name} writer function.`);
   }
-  return (text) => fallback.write(text);
+  return injected;
 }
 
 /**

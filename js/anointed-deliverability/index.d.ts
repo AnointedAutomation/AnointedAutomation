@@ -389,10 +389,10 @@ export interface DeliverabilityCliOptions {
 
 /** Where a run writes, reads standard input and gets the resolver a `check` run uses. */
 export interface DeliverabilityCliIo {
-  /** Called with each piece of standard output. Defaults to `process.stdout.write`. */
-  stdout?: (text: string) => void;
-  /** Called with each piece of standard error, including the `warning:` line. Defaults to `process.stderr.write`. */
-  stderr?: (text: string) => void;
+  /** Called with each piece of standard output. Required, so a run never writes to a stream the caller did not name. */
+  stdout: (text: string) => void;
+  /** Called with each piece of standard error, including the `warning:` line. Required, for the same reason. */
+  stderr: (text: string) => void;
   /** The text `headers -` reads, or a function that returns it. */
   stdin?: string | (() => string | Promise<string>);
   /** The resolver, or a function that builds one from the parsed `--nameserver` and `--timeout` values. */
@@ -404,4 +404,4 @@ export interface DeliverabilityCliIo {
  *
  * @returns The exit code: 0 passed, 1 failed, 2 invalid arguments.
  */
-export declare function run(argv: string[], io?: DeliverabilityCliIo): Promise<number>;
+export declare function run(argv: string[], io: DeliverabilityCliIo): Promise<number>;

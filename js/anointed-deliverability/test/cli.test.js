@@ -110,6 +110,14 @@ test("headers_stdin_readsInput", async () => {
   assert.match(io.output(), /unsub\.signature-not-verified/);
 });
 
+// Proves run refuses an io object without both writers, so a caller that forgets one gets an error instead of output
+// that leaks to the process streams.
+test("run_withoutWriters_throws", async () => {
+  await assert.rejects(() => run(["--help"], { stdout: () => {} }), /stderr writer function/);
+  await assert.rejects(() => run(["--help"], { stderr: () => {} }), /stdout writer function/);
+  await assert.rejects(() => run(["--help"]), /io object/);
+});
+
 // Proves the published tarball ships the bin and the CLI module it wires, so npx runs the real command.
 test("npmPack_listsCliAndSrcCli", () => {
   const result = spawnSync("npm", ["pack", "--dry-run", "--json"], { cwd: packageRoot, encoding: "utf8" });

@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { isIP } from "node:net";
 import { statusLabel } from "./dns.js";
 import { DeliverabilityFinding, DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
 
@@ -158,16 +159,16 @@ function canonicalAddress(text) {
     return null;
   }
   const trimmed = text.trim();
-  if (trimmed === "" || !/^[0-9A-Fa-f:.]+$/.test(trimmed)) {
+  const version = isIP(trimmed);
+  if (version === 0) {
     return null;
   }
-
-  try {
-    const host = new URL(`http://[${trimmed}]/`).hostname;
-    return host.slice(1, -1);
-  } catch {
-    return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(trimmed) && trimmed.split(".").every((part) => Number(part) <= 255)
-      ? trimmed
-      : null;
+  if (version === 4) {
+    return trimmed;
   }
+
+  // Node has no separate IPv6 canonicaliser, and the URL host parser is exactly that: it lower-cases the address and
+  // compresses the zero groups, so "2001:0DB8:0:0:0:0:0:1" and "2001:db8::1" compare equal. isIP already accepted the
+  // text as an IPv6 address, so the parse cannot fail and no catch is needed.
+  return new URL(`https://[${trimmed}]/`).hostname.slice(1, -1);
 }
