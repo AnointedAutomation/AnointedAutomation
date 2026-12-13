@@ -1471,6 +1471,26 @@ namespace AnointedAutomation.Compliance
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
+        /// The prefixes that start a comment line, which documents a setting rather than declaring one.
+        /// </summary>
+        private static readonly string[] CommentPrefixes = { "//", "/*", "*", "#", "<!--" };
+
+        /// <summary>
+        /// The extensions in which <c>name: true</c> is a named argument of a call and not a key of a literal.
+        /// </summary>
+        private static readonly string[] NamedArgumentExtensions = { ".cs", ".swift", ".kt", ".kts" };
+
+        /// <summary>
+        /// Matches the text before an assignment when it is a member or index access on an existing object
+        /// (<c>settings.Flag</c>, <c>flags["X"]</c>), which sets state at run time. A member of <c>this</c>, <c>self</c> or
+        /// <c>base</c> is the object declaring its own default, so it is not matched. A bare name, a typed declaration and
+        /// an initializer entry such as <c>["X"] = true</c> inside an object creation are not matched either.
+        /// </summary>
+        private static readonly Regex RuntimeAssignmentTargetPattern = new Regex(
+            @"^\s*(?!(?:this|self|base)\b)[A-Za-z_@$][A-Za-z0-9_@$]*(?:\.[A-Za-z_@$][A-Za-z0-9_@$]*|\[[^\]]*\])+\s*$",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
         /// The privacy toggles a setting name can carry, matched only as a whole segment of the name.
         /// </summary>
         private static readonly HashSet<string> PrivacySegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -1519,7 +1539,7 @@ namespace AnointedAutomation.Compliance
                 string[] lines = file.Text.Split('\n');
                 for (int i = 0; i < lines.Length; i++)
                 {
-                    if (!IsPrivacySettingDefaultOn(lines[i]))
+                    if (!IsPrivacySettingDefaultOn(lines[i], file.Path))
                     {
                         continue;
                     }
@@ -1555,15 +1575,57 @@ namespace AnointedAutomation.Compliance
 
         /// <summary>
         /// Tells whether a line turns on a setting whose name carries a privacy toggle as a whole segment, so an
-        /// internal operational flag such as an analytics rollup job is not read as a user privacy setting.
+        /// internal operational flag such as an analytics rollup job is not read as a user privacy setting. A comment
+        /// documents a setting without declaring it, a <c>name: true</c> in C#, Swift or Kotlin is a named argument of a
+        /// call, and a <c>settings.Flag = true;</c> statement sets state at run time, so none of the three is a default.
         /// </summary>
         /// <param name="line">The line to read.</param>
+        /// <param name="path">The repository relative path of the file, which decides how <c>name: true</c> reads.</param>
         /// <returns>True when a privacy setting on the line is assigned true.</returns>
-        private static bool IsPrivacySettingDefaultOn(string line)
+        private static bool IsPrivacySettingDefaultOn(string line, string path)
         {
+            string trimmed = line.TrimStart();
+            foreach (string prefix in CommentPrefixes)
+            {
+                if (trimmed.StartsWith(prefix, StringComparison.Ordinal))
+                {
+                    return false;
+                }
+            }
+
+            bool colonIsNamedArgument = IsNamedArgumentLanguage(path);
             foreach (Match match in AssignedTruePattern.Matches(line))
             {
+                if (colonIsNamedArgument && line[match.Index] == ':')
+                {
+                    continue;
+                }
+
+                if (RuntimeAssignmentTargetPattern.IsMatch(line.Substring(0, match.Index)))
+                {
+                    continue;
+                }
+
                 if (IsPrivacyName(NameBeforeAssignment(line, match.Index)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Tells whether <c>name: true</c> in a file is a named argument of a call, which it is in C#, Swift and Kotlin
+        /// and is not in a JavaScript, TypeScript or Python object literal.
+        /// </summary>
+        /// <param name="path">The repository relative path of the file.</param>
+        /// <returns>True when the colon names an argument.</returns>
+        private static bool IsNamedArgumentLanguage(string path)
+        {
+            foreach (string extension in NamedArgumentExtensions)
+            {
+                if (path.EndsWith(extension, StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
                 }
@@ -1577,7 +1639,7 @@ namespace AnointedAutomation.Compliance
         /// </summary>
         /// <param name="name">The setting name, or null when no name could be read.</param>
         /// <returns>True when the name is a privacy setting.</returns>
-        private static bool IsPrivacyName(string? name)
+        internal static bool IsPrivacyName(string? name)
         {
             if (name == null)
             {
