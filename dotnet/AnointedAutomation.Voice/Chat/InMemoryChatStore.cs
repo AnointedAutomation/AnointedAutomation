@@ -55,7 +55,8 @@ namespace AnointedAutomation.Voice.Chat
             {
                 lock (existing.Gate)
                 {
-                    if (existing.UserId != userId || CryptographicOperations.FixedTimeEquals(existing.IdentityKey, bundle.IdentityKey.Span) == false)
+                    if (!string.Equals(existing.UserId, userId, StringComparison.Ordinal)
+                        || CryptographicOperations.FixedTimeEquals(existing.IdentityKey, bundle.IdentityKey.Span) == false)
                     {
                         return Task.FromResult(ChatStatus.IdentityMismatch);
                     }
@@ -263,7 +264,7 @@ namespace AnointedAutomation.Voice.Chat
                 ChatReport report = filtered[index];
                 if (after == false)
                 {
-                    if (report.Id == afterId)
+                    if (string.Equals(report.Id, afterId, StringComparison.Ordinal))
                     {
                         after = true;
                     }
@@ -285,7 +286,7 @@ namespace AnointedAutomation.Voice.Chat
             {
                 foreach (ChatReport report in _reports.Values)
                 {
-                    if (report.Id == reportId)
+                    if (string.Equals(report.Id, reportId, StringComparison.Ordinal))
                     {
                         return Task.FromResult<ChatReport?>(report);
                     }
@@ -308,7 +309,7 @@ namespace AnointedAutomation.Voice.Chat
             {
                 foreach (ChatReport report in _reports.Values)
                 {
-                    if (report.Id == reportId)
+                    if (string.Equals(report.Id, reportId, StringComparison.Ordinal))
                     {
                         report.State = newState;
                         return Task.FromResult(true);

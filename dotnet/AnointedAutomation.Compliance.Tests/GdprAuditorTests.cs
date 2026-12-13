@@ -614,7 +614,7 @@ namespace AnointedAutomation.Compliance.Tests
         {
             foreach (ControlResult control in run.Controls)
             {
-                if (control.ControlId == controlId)
+                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
                 {
                     return control;
                 }

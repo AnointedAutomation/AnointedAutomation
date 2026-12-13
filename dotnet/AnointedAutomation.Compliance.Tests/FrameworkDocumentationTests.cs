@@ -32,7 +32,8 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(catalog.Count, documented.Count);
             foreach (FrameworkControlDefinition definition in catalog)
             {
-                List<YamlControl> matches = documented.FindAll(item => item.Id == definition.Id);
+                List<YamlControl> matches = documented.FindAll(
+                    item => string.Equals(item.Id, definition.Id, StringComparison.Ordinal));
 
                 Assert.True(matches.Count == 1, framework + "/controls.yaml must list " + definition.Id + " exactly once.");
                 Assert.Equal(definition.Title, matches[0].Title);
