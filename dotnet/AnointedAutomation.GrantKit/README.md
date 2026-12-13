@@ -145,8 +145,15 @@ An `Answer` has a stable id (`^[a-z0-9][a-z0-9-]{0,63}$`), a title, topic tags a
   each answer you build.
 - `AnswerBank.Latest(id, options)` returns the current version trimmed to a limit, as the Trimming section shows.
 
-A template field with a `bankTag` takes the answer whose tags carry that tag. When more than one live answer has it, the
-newest `Latest.createdAt` wins and the ordinal-smaller id breaks a tie, so the choice never depends on dictionary order.
+A template field with a `bankTag` takes the answer whose tags carry that tag, and a retired answer is skipped. When
+several live answers carry it, which one wins depends on the entry point:
+
+- `new ReportMapper(...).Map(template, data, profile)` uses the newest `Latest.createdAt`, and the ordinal-smaller id
+  breaks a tie. The run adds no finding for it.
+- `ReportMapper.Map(template, jsonElement, bank, options)` uses the lowest id, and the run adds an Info
+  `ambiguous-bank-tag` finding.
+
+Neither rule depends on dictionary order, so the same bank always gives the same report.
 
 ## Trimming
 
@@ -154,7 +161,7 @@ newest `Latest.createdAt` wins and the ordinal-smaller id breaks a tie, so the c
 result is a `TrimResult` with `Text`, `fits`, `trimmed`, `originalCount`, `finalCount`, `RemovedSegments` and, when the
 text cannot be cut, one `trim-impossible` finding. Nothing is cut silently: every removed piece is named.
 
-- A **word** limit counts runs of non-whitespace with `WordCounter.Whitespace`; `WordCounter.Unicode` also splits on
+- A **word** limit counts runs of non-whitespace with `WordCounting.Whitespace`; `WordCounting.Unicode` also splits on
   punctuation except a hyphen and an apostrophe, which is how some funder forms count.
 - A **character** limit counts grapheme clusters (`StringInfo.LengthInTextElements`), so an emoji or an accented letter
   counts as one character.
@@ -324,7 +331,7 @@ everything to fix before a deadline.
 | `profile-unknown-field` | Info | The profile names a field the kit does not know. The value is kept in `OrgProfile.Extra`. |
 | `profile-invalid-ein` | Warning | The employer identification number is not nine digits, with or without one dash. The text is kept as written. |
 | `sensitive-excluded` | Warning | A template field names a sensitive group as a whole, so nothing is written. |
-| `ambiguous-bank-tag` | Info | More than one live answer carries the tag, so the lowest id was used. |
+| `ambiguous-bank-tag` | Info | The `JsonElement` run only: more than one live answer carries the tag, so the lowest id was used. The template-plus-profile run takes the newest answer instead and adds no finding. |
 
 ## Organization profile and Candid
 
