@@ -30,7 +30,9 @@ using AnointedAutomation.GrantKit.Templates;
 This is one small template, one bank answer and one program data object. It writes a report, and every problem it
 meets would be a finding rather than an exception.
 
-<!-- ReadmeExampleTests.QuickStart_RunsAndProducesReport runs this block as written. Keep the two in step. -->
+<!-- ReadmeExampleTests.QuickStart_RunsAndProducesReport runs this block as written, and
+ReadmeExampleTests.Readme_QuickStartOutputMatchesTheRenderedReport checks the report printed below against what it
+writes. Keep them in step. -->
 ```csharp
 string templateYaml = @"schemaVersion: 1
 id: example-foundation-annual

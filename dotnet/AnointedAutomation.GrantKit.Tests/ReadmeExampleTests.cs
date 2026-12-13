@@ -12,9 +12,9 @@ using Xunit;
 namespace AnointedAutomation.GrantKit.Tests
 {
     /// <summary>
-    /// Proves the README and the llms files tell the truth: the quick start runs as written, the Candid statement and
-    /// both Candid links are present, the second line is the faith line, and the package is in all three llms files at
-    /// the version its project file declares.
+    /// Proves the README and the llms files tell the truth: the quick start runs as written, the report the README
+    /// shows is the bytes the renderer writes, the Candid statement and both Candid links are present, the second line
+    /// is the faith line, and the package is in all three llms files at the version its project file declares.
     /// </summary>
     public sealed class ReadmeExampleTests
     {
@@ -24,67 +24,43 @@ namespace AnointedAutomation.GrantKit.Tests
 
         private const string FaithLine = "Jesus is King ✝️";
 
+        private const string MarkdownFence = "```markdown\n";
+
         /// <summary>
-        /// Proves the README quick start compiles and writes the report the README shows: Markdown with a heading and
-        /// the mission text the bank answer holds.
+        /// Proves the README quick start compiles and writes a report: Markdown with a heading, the program-data value,
+        /// the bank answer text, and no finding, so a reader who pastes the block gets output.
         /// </summary>
         [Fact]
         public void QuickStart_RunsAndProducesReport()
         {
-            // Keep in step with README.md "Quick start".
-            string templateYaml = @"schemaVersion: 1
-id: example-foundation-annual
-name: Example foundation annual report
-sections:
-  - id: organization
-    title: Organization
-    fields:
-      - id: org-name
-        label: Organization name
-        type: text
-        required: true
-        source: organization.name
-      - id: mission
-        label: Mission statement
-        type: text
-        required: true
-        bankTag: mission
-        limit:
-          max: 40
-          unit: words";
-
-            string programJson = @"{ ""organization"": { ""name"": ""Grace Table"" } }";
-
-            ReportTemplate template = TemplateLoader.FromYaml(templateYaml);
-            ProgramData data = ProgramData.FromJson(programJson);
-
-            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
-            store.Save(new Answer(
-                "mission",
-                "Mission statement",
-                new string[] { "mission" },
-                new AnswerVersion[]
-                {
-                    new AnswerVersion(
-                        1,
-                        "We feed hungry neighbors.",
-                        "staff",
-                        new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
-                        null),
-                },
-                1,
-                false));
-
-            IGrantClock clock = new FixedGrantClock(new DateTimeOffset(2026, 12, 12, 0, 0, 0, TimeSpan.Zero));
-            ReportMapper mapper = new ReportMapper(store, clock, 365);
-            MappedReport report = mapper.Map(template, data, null);
-
-            string markdown = new MarkdownRenderer().Render(template, report);
+            (string markdown, MappedReport report) = RunQuickStart();
 
             Assert.StartsWith("# ", markdown);
             Assert.Contains("We feed hungry neighbors.", markdown);
             Assert.Contains("Grace Table", markdown);
             Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves the Markdown block the README prints under the quick start is the exact text the renderer writes, byte
+        /// for byte, so the worked example cannot drift from the code it claims to show.
+        /// </summary>
+        [Fact]
+        public void Readme_QuickStartOutputMatchesTheRenderedReport()
+        {
+            string readme = File.ReadAllText(Path.Combine(RepositoryRoot(), PackageFolder, "README.md"));
+
+            int start = readme.IndexOf(MarkdownFence, StringComparison.Ordinal);
+            Assert.True(start >= 0, "README.md has no markdown code block under the quick start.");
+            start = start + MarkdownFence.Length;
+
+            int end = readme.IndexOf("\n```", start, StringComparison.Ordinal);
+            Assert.True(end > start, "the markdown code block in README.md is not closed.");
+            string shown = readme.Substring(start, end - start + 1);
+
+            (string rendered, _) = RunQuickStart();
+
+            Assert.Equal(shown, rendered);
         }
 
         /// <summary>
@@ -150,14 +126,73 @@ sections:
 
                     found = true;
                     Assert.Equal("1.0.0", item.GetProperty("version").GetString());
-                    string? readme = item.GetProperty("readme").GetString();
-                    Assert.NotNull(readme);
-                    Assert.EndsWith("/" + PackageFolder + "/README.md", readme);
+                    string? readmeItem = item.GetProperty("readme").GetString();
+                    Assert.NotNull(readmeItem);
+                    Assert.EndsWith("/" + PackageFolder + "/README.md", readmeItem);
                     Assert.True(File.Exists(Path.Combine(root, PackageFolder, "README.md")));
                 }
 
                 Assert.True(found, "llms.json has no " + PackageId + " package entry.");
             }
+        }
+
+        /// <summary>
+        /// Runs the quick start in the README as written and returns the Markdown it writes with the report it mapped.
+        /// </summary>
+        /// <returns>The rendered Markdown and the mapped report.</returns>
+        private static (string Markdown, MappedReport Report) RunQuickStart()
+        {
+            // Keep in step with README.md "Quick start".
+            string templateYaml = @"schemaVersion: 1
+id: example-foundation-annual
+name: Example foundation annual report
+sections:
+  - id: organization
+    title: Organization
+    fields:
+      - id: org-name
+        label: Organization name
+        type: text
+        required: true
+        source: organization.name
+      - id: mission
+        label: Mission statement
+        type: text
+        required: true
+        bankTag: mission
+        limit:
+          max: 40
+          unit: words";
+
+            string programJson = @"{ ""organization"": { ""name"": ""Grace Table"" } }";
+
+            ReportTemplate template = TemplateLoader.FromYaml(templateYaml);
+            ProgramData data = ProgramData.FromJson(programJson);
+
+            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+            store.Save(new Answer(
+                "mission",
+                "Mission statement",
+                new string[] { "mission" },
+                new AnswerVersion[]
+                {
+                    new AnswerVersion(
+                        1,
+                        "We feed hungry neighbors.",
+                        "staff",
+                        new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero),
+                        null),
+                },
+                1,
+                false));
+
+            IGrantClock clock = new FixedGrantClock(new DateTimeOffset(2026, 12, 12, 0, 0, 0, TimeSpan.Zero));
+            ReportMapper mapper = new ReportMapper(store, clock, 365);
+            MappedReport report = mapper.Map(template, data, null);
+
+            string markdown = new MarkdownRenderer().Render(template, report);
+
+            return (markdown, report);
         }
 
         private static string RepositoryRoot()
