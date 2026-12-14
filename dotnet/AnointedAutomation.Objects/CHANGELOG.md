@@ -1,5 +1,10 @@
 # Changelog: AnointedAutomation.Objects
 
+## 5.3.0 (additive)
+
+`ResponseData` and `ResponseData<T>` `Links` gain `Sponsor` (`https://github.com/sponsors/AnointedAutomation`), the GitHub
+Sponsors page for the project. Every existing link is unchanged.
+
 ## 5.2.0 (breaking)
 
 The parameterized constructors of `Bill`, `Contact`, `User` (the legacy 14-parameter overload), `GoogleObjects` and
