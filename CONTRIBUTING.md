@@ -68,6 +68,12 @@ public static long WrapAdd(long value, long step, long size)
 
 The `anointed-algo` tool reads the same attribute, so a new algorithm answers `anointed-algo list`, `describe` and a direct call without any code change in the tool (the calculator reads the catalog).
 
+## Releasing packages
+
+Every release follows the [Release checklist](dotnet/PUBLISHING.md#release-checklist): version bumps above the live
+registry version, every publish list, the docs lists and the changelog. `.github/scripts/check-package-lists.sh` runs on
+every pull request and fails when a publishable package is missing from a list; run it before you push.
+
 ## Keep llms.* in sync
 
 When a package is added, renamed, re-versioned, or changes its dependencies or key public types, update the root `llms.txt`, `llms.md` and `llms.json` in the same change. Only name public APIs that exist in the code.
