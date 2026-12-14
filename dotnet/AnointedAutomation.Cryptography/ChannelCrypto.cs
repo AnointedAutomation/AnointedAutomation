@@ -4,6 +4,7 @@ using System;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Unicode;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -103,6 +104,7 @@ namespace AnointedAutomation.Cryptography
             int ciphertextOffset = headerLength;
             int signatureOffset = ciphertextOffset + content.Length + TagLength;
             byte[] wire = GC.AllocateUninitializedArray<byte>(signatureOffset + SignatureLength, pinned: true);
+            bool sealedOk = false;
             try
             {
                 wire[0] = Format;
@@ -141,15 +143,16 @@ namespace AnointedAutomation.Cryptography
                     CryptographicOperations.ZeroMemory(signatureMessage);
                 }
 
+                sealedOk = true;
                 return wire;
-            }
-            catch
-            {
-                CryptographicOperations.ZeroMemory(wire);
-                throw;
             }
             finally
             {
+                if (sealedOk == false)
+                {
+                    CryptographicOperations.ZeroMemory(wire);
+                }
+
                 CryptographicOperations.ZeroMemory(key);
                 CryptographicOperations.ZeroMemory(channelBytes);
                 CryptographicOperations.ZeroMemory(userBytes);
@@ -356,15 +359,13 @@ namespace AnointedAutomation.Cryptography
                 return null;
             }
 
-            string senderUserId;
-            try
-            {
-                senderUserId = new UTF8Encoding(false, true).GetString(wire.Slice(offset, userIdLength));
-            }
-            catch (ArgumentException)
+            ReadOnlySpan<byte> senderUserIdBytes = wire.Slice(offset, userIdLength);
+            if (Utf8.IsValid(senderUserIdBytes) == false)
             {
                 return null;
             }
+
+            string senderUserId = Encoding.UTF8.GetString(senderUserIdBytes);
 
             offset += userIdLength;
             if (wire.Length - offset < 1)

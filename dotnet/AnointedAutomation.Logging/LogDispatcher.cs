@@ -154,7 +154,7 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Runs one subscriber; a subscriber that throws is reported on <see cref="Console.Error"/> and never
+        /// Runs one subscriber; a subscriber that throws is logged at Warning with the full exception and never
         /// propagates into the code that merely logged.
         /// </summary>
         private static void Invoke(LogMessage.LogAddedEventHandler handler, LogMessage log)
@@ -165,8 +165,8 @@ namespace AnointedAutomation.Optimization.Logging
             }
             catch (Exception ex)
             {
-                // Last-resort console write, kept on purpose: this catch runs inside the logging pipeline, so logging the
-                // subscriber's failure through LogMessage would re-enter Raise and could recurse without end.
+                // Logged through LoggingFaults: it writes a Warning with the full exception, and falls back to the console
+                // only for a failure that happens while another one is being logged, so it cannot recurse without end.
                 // FullName, not ToString(): the text names the type the way the old code did, and an unnamed generic
                 // parameter has no full name, so "" (the old output for a null declaring type) says that.
                 Type? declaringType = handler.Method.DeclaringType;
@@ -179,7 +179,7 @@ namespace AnointedAutomation.Optimization.Logging
                         declaringTypeName = declaringTypeFullName;
                     }
                 }
-                Console.Error.WriteLine($"[AnointedAutomation.Logging] LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}: {ex}");
+                LoggingFaults.LogFailure($"LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}", ex);
             }
         }
     }

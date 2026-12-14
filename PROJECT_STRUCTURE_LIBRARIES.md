@@ -533,7 +533,7 @@ on Windows (`test-owin-windows` CI job).
 - `AnointedAutomation.Voice.LoadClient` (not packed): spike gate runner, prints a JSON report.
 
 ### 17. AnointedAutomation.Deliverability v1.0.0 (`dotnet/AnointedAutomation.Deliverability/`)
-Email and SMS deliverability preflight with no runtime dependencies (skeleton, epic #835).
+Email and SMS deliverability preflight with one runtime dependency, AnointedAutomation.Logging (skeleton, epic #835).
 `DeliverabilityFinding(code, severity, message, evidence, docUrl)` rejects a blank code, message, evidence or docUrl
 and `DeliverabilitySeverity.None`; `DeliverabilityReport` sorts findings by severity descending then code and evidence,
 exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed","errorCount","warningCount",
@@ -728,7 +728,7 @@ A generic repository and helper for MySQL over Entity Framework Core and the Pom
 - README.md: usage and reference.
 
 ### 34. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
-Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.
+Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.
 
 - Tests: `AnointedAutomation.SEO.Tests`.
 - README.md: usage and reference.

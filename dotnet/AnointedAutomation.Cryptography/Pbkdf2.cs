@@ -146,6 +146,7 @@ namespace AnointedAutomation.Cryptography
             ArgumentNullException.ThrowIfNull(password);
             int byteCount = Encoding.UTF8.GetByteCount(password);
             byte[] encoded = SecretBuffer.Allocate(byteCount);
+            bool complete = false;
             try
             {
                 int written = Encoding.UTF8.GetBytes(password, encoded);
@@ -154,12 +155,15 @@ namespace AnointedAutomation.Cryptography
                     throw new InvalidOperationException("The UTF-8 password encoding wrote an unexpected number of bytes.");
                 }
 
+                complete = true;
                 return encoded;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(encoded);
-                throw;
+                if (complete == false)
+                {
+                    CryptographicOperations.ZeroMemory(encoded);
+                }
             }
         }
 

@@ -55,7 +55,7 @@ All types are in the `AnointedAutomation.Optimization.Logging` namespace.
 | `LogMessage(MessageType messageType, string message)` | Sets `timeStamp` (`DateTime.UtcNow`), `MessageSource`, `LocalOperationName` (stack walk) and raises `LogAdded`. |
 | `LogMessage(long id, MessageType messageType, string message)` | Same as above, with an id. |
 | `static string MessageSourceSetter` | Program name copied into every new message's `MessageSource`. |
-| `static event LogAddedEventHandler LogAdded` | Raised whenever a message is constructed with a type and text. Each subscriber runs in isolation: one that throws is reported on `Console.Error` and never breaks the caller. |
+| `static event LogAddedEventHandler LogAdded` | Raised whenever a message is constructed with a type and text. Each subscriber runs in isolation: one that throws is logged at Warning with the full exception and never breaks the caller. |
 | `long id` | Optional identifier. |
 | `string LocalOperationName` | Factories: the exact call site as `File.Member:line` (compiler caller info, no stack walk). Typed constructors: the calling method from the stack (`Namespace.Class.Method`). |
 | `string Message` | The log text. |
@@ -112,7 +112,7 @@ Other AnointedAutomation packages build on this one and expose their own log buf
 
 ## Logging (2.1.0)
 
-The package now targets `net10.0` and `net472`, so the classic ASP.NET package `AnointedAutomation.SSO.Owin` can log through `LogMessage`. The two `Console.Error` writes inside this library (a subscriber that throws, and a property whose `ToString` throws) are deliberate last-resort output: logging them through `LogMessage` would re-enter the pipeline and could recurse.
+The package now targets `net10.0` and `net472`, so the classic ASP.NET package `AnointedAutomation.SSO.Owin` can log through `LogMessage`. A subscriber that throws, and a property whose `ToString` throws, are logged at Warning through `LogMessage` with the full exception. A failure that happens while another one is being logged on the same thread is the only case written to `Console.Error`, as the last resort, because logging it again through `LogMessage` could recurse.
 
 ## License
 

@@ -8,6 +8,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Deliverability.TenDlc
 {
@@ -208,6 +209,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
             }
             catch (JsonException ex)
             {
+                LogMessage.Warning("The 10DLC rules table is not valid JSON for this package.", ex);
                 throw new InvalidDataException("The 10DLC rules table is not valid JSON for this package: " + ex.Message, ex);
             }
             if (table == null)
@@ -532,6 +534,7 @@ namespace AnointedAutomation.Deliverability.TenDlc
             }
             catch (ArgumentException ex)
             {
+                LogMessage.Warning("The 10DLC rules table has a " + name + " that is not a valid regular expression.", ex);
                 throw new InvalidDataException("The 10DLC rules table has a " + name + " that is not a valid regular expression: " + ex.Message, ex);
             }
         }

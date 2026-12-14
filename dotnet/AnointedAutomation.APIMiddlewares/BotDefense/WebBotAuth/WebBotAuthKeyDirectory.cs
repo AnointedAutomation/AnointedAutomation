@@ -224,13 +224,8 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             {
                 throw new ArgumentNullException(nameof(options));
             }
-            SocketsHttpHandler handler = HostGuard.CreateHandler(options.AllowPrivateHosts, options.ResolveHost, LogConnectFailure);
+            SocketsHttpHandler handler = HostGuard.CreateHandler(options.AllowPrivateHosts, options.ResolveHost, IPBlacklistMiddleware.AddLog);
             return new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(10) };
-        }
-
-        private static void LogConnectFailure(string host, IPAddress address, Exception ex)
-        {
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth could not connect to key directory host " + host + " at " + address + "; trying the next validated address.", ex));
         }
 
         /// <inheritdoc />

@@ -2,6 +2,7 @@
 
 using System;
 using System.Security.Cryptography;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -35,15 +36,20 @@ namespace AnointedAutomation.Cryptography
         public static byte[] GenerateKey()
         {
             byte[] key = SecretBuffer.Allocate(AesGcm256.KeyLength);
+            bool generated = false;
             try
             {
                 RandomNumberGenerator.Fill(key);
+                generated = true;
                 return key;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(key);
-                throw;
+                // Zero the key when generation failed; the exception itself propagates to the caller, which owns its report.
+                if (generated == false)
+                {
+                    CryptographicOperations.ZeroMemory(key);
+                }
             }
         }
 
@@ -84,16 +90,21 @@ namespace AnointedAutomation.Cryptography
             }
 
             byte[] sealedBlob = GC.AllocateUninitializedArray<byte>(SealedOverhead + plaintext.Length, pinned: true);
+            bool sealedOk = false;
             try
             {
                 nonce.CopyTo(sealedBlob);
                 AesGcm256.Seal(key, nonce, plaintext, aad, sealedBlob.AsSpan(NonceLength));
+                sealedOk = true;
                 return sealedBlob;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(sealedBlob);
-                throw;
+                // Zero the partial blob when sealing failed; the exception propagates to the caller.
+                if (sealedOk == false)
+                {
+                    CryptographicOperations.ZeroMemory(sealedBlob);
+                }
             }
         }
 
@@ -272,6 +283,7 @@ namespace AnointedAutomation.Cryptography
 
             byte[] key = SecretBuffer.Allocate(KeyLength);
             byte[] sealedBackup = GC.AllocateUninitializedArray<byte>(HeaderLength + plaintext.Length + TagLength, pinned: true);
+            bool sealedOk = false;
             try
             {
                 Pbkdf2.DeriveSha512(password, salt, Pbkdf2.RecoveryIterations, key);
@@ -280,16 +292,16 @@ namespace AnointedAutomation.Cryptography
                 nonce.CopyTo(sealedBackup.AsSpan(1 + SaltLength));
                 ReadOnlySpan<byte> aad = sealedBackup.AsSpan(0, 1 + SaltLength);
                 AesGcm256.Seal(key, nonce, plaintext, aad, sealedBackup.AsSpan(HeaderLength));
+                sealedOk = true;
                 return sealedBackup;
-            }
-            catch
-            {
-                CryptographicOperations.ZeroMemory(sealedBackup);
-                throw;
             }
             finally
             {
                 CryptographicOperations.ZeroMemory(key);
+                if (sealedOk == false)
+                {
+                    CryptographicOperations.ZeroMemory(sealedBackup);
+                }
             }
         }
 
@@ -365,8 +377,9 @@ namespace AnointedAutomation.Cryptography
                 opened = true;
                 return true;
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
+                LogMessage.Warning("Opening a recovery backup failed: an argument was rejected while deriving the key or opening the backup.", ex);
                 return false;
             }
             finally

@@ -240,8 +240,8 @@ namespace AnointedAutomation.Optimization.Logging
         }
 
         /// <summary>
-        /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is written to
-        /// <see cref="Console.Error"/> with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
+        /// Invariant text of a property value. Its ToString is caller code: if it throws, the failure is
+        /// logged at Warning with the full exception and the value's type name is used, so logging never throws. Returns null when the value's ToString returns null.
         /// </summary>
         internal static string? SafeText(object value)
         {
@@ -252,9 +252,9 @@ namespace AnointedAutomation.Optimization.Logging
             catch (Exception ex)
             {
                 string? typeName = value.GetType().FullName;
-                // Last-resort console write, kept on purpose: this runs while a LogMessage is being built, so logging the
-                // failure through LogMessage would build another message and could recurse without end.
-                Console.Error.WriteLine($"[AnointedAutomation.Logging] ToString of a {typeName} log property threw; the type name was logged instead: {ex}");
+                // Logged through LoggingFaults: a Warning with the full exception, and the console only when this runs while
+                // another pipeline failure is being logged, so it cannot recurse without end.
+                LoggingFaults.LogFailure($"ToString of a {typeName} log property threw; the type name was logged instead", ex);
                 return "<" + typeName + " ToString threw " + ex.GetType().Name + ">";
             }
         }

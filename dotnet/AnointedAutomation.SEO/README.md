@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Agent and search readiness for .NET, with no runtime dependencies. Every checker reports through the same machine readable
+Agent and search readiness for .NET, with one runtime dependency, AnointedAutomation.Logging (every failure it handles is logged through it). Every checker reports through the same machine readable
 result type (`SeoFinding` / `SeoReport`), so one report can carry sitemap, robots, llms, structured data and meta findings
 together and be scored once.
 

@@ -51,7 +51,8 @@ dotnet_diagnostic.AA0006.severity = error
 dotnet_diagnostic.AA0007.severity = none
 
 # This repository's compliant shapes for AA0005: the CLI writes its errors to stderr, and the cryptography library
-# cannot log why a decryption failed without creating an oracle.
+# never logs why a decryption failed (it logs only that an open did not authenticate, with no key, nonce or plaintext),
+# so a catch there that only returns a constant is compliant.
 aa0005.stderr_assemblies = *.Cli
 aa0005.no_oracle_namespaces = AnointedAutomation.Cryptography
 

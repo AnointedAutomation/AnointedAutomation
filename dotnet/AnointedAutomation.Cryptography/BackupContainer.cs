@@ -5,6 +5,7 @@ using System.Buffers.Binary;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -458,12 +459,14 @@ namespace AnointedAutomation.Cryptography
                     index++;
                 }
             }
-            catch (ArgumentException)
+            catch (ArgumentException ex)
             {
+                LogMessage.Warning("Opening a backup container failed: the container is malformed.", ex);
                 return BackupOpenError.Malformed;
             }
-            catch (CryptographicException)
+            catch (CryptographicException ex)
             {
+                LogMessage.Warning("Opening a backup container failed: a cryptographic operation rejected the container.", ex);
                 return BackupOpenError.AuthFailed;
             }
             finally

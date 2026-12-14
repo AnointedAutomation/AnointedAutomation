@@ -4,7 +4,9 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Security.Cryptography;
+using System.Buffers;
 using System.Text;
+using System.Text.Unicode;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -161,6 +163,7 @@ namespace AnointedAutomation.Cryptography
             byte[] privateKey = GC.AllocateUninitializedArray<byte>(X25519.KeyLength, pinned: true);
             byte[] publicKey = new byte[X25519.KeyLength];
             byte[] signature = new byte[Ed25519.SignatureLength];
+            bool created = false;
             try
             {
                 RandomNumberGenerator.Fill(privateKey);
@@ -168,12 +171,16 @@ namespace AnointedAutomation.Cryptography
                 Span<byte> message = stackalloc byte[SignedPrekeyMessage.Length];
                 BuildSignedPrekeyMessage(id, publicKey, message);
                 identity.Sign(message, signature);
-                return new SignedPrekey(id, privateKey, publicKey, signature);
+                SignedPrekey prekey = new SignedPrekey(id, privateKey, publicKey, signature);
+                created = true;
+                return prekey;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(privateKey);
-                throw;
+                if (created == false)
+                {
+                    CryptographicOperations.ZeroMemory(privateKey);
+                }
             }
         }
 
@@ -265,16 +272,21 @@ namespace AnointedAutomation.Cryptography
         {
             byte[] privateKey = GC.AllocateUninitializedArray<byte>(X25519.KeyLength, pinned: true);
             byte[] publicKey = new byte[X25519.KeyLength];
+            bool created = false;
             try
             {
                 RandomNumberGenerator.Fill(privateKey);
                 X25519.PublicKeyFromPrivate(privateKey, publicKey);
-                return new OneTimePrekey(id, privateKey, publicKey);
+                OneTimePrekey prekey = new OneTimePrekey(id, privateKey, publicKey);
+                created = true;
+                return prekey;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(privateKey);
-                throw;
+                if (created == false)
+                {
+                    CryptographicOperations.ZeroMemory(privateKey);
+                }
             }
         }
 
@@ -450,8 +462,6 @@ namespace AnointedAutomation.Cryptography
     {
         internal const int MaximumDeviceIdLength = 128;
 
-        private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
-
         internal static bool IsValidDeviceId(string deviceId)
         {
             if (deviceId == null || deviceId.Length < 1 || deviceId.Length > MaximumDeviceIdLength)
@@ -495,31 +505,18 @@ namespace AnointedAutomation.Cryptography
                 return minimumLength == 0;
             }
 
-            int byteCount;
-            try
+            // Strict conversion without exceptions: unpaired surrogates report InvalidData, and a value longer than the
+            // allowed length reports DestinationTooSmall, so a rejected value never reaches a catch.
+            int capacity = Math.Min(maximumLength, destination.Length);
+            OperationStatus status = Utf8.FromUtf16(value, destination.Slice(0, capacity), out int charsRead, out int bytesWritten, replaceInvalidSequences: false, isFinalBlock: true);
+            if (status != OperationStatus.Done || bytesWritten < minimumLength)
             {
-                byteCount = StrictUtf8.GetByteCount(value);
-            }
-            catch (ArgumentException)
-            {
+                destination.Slice(0, bytesWritten).Clear();
                 return false;
             }
 
-            if (byteCount < minimumLength || byteCount > maximumLength || byteCount > destination.Length)
-            {
-                return false;
-            }
-
-            try
-            {
-                written = StrictUtf8.GetBytes(value, destination);
-            }
-            catch (ArgumentException)
-            {
-                return false;
-            }
-
-            return written == byteCount;
+            written = bytesWritten;
+            return true;
         }
     }
 }

@@ -90,7 +90,7 @@ await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 
 ### AnointedAutomation.SEO 1.3.0
 
-Agent and search readiness for .NET with no runtime dependencies. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
+Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.SEO` (results), `.Sitemaps`, `.IndexNow`, `.JsonLd`, `.Meta`, `.Redirects`, `.Llms`, `.Robots`, `.Markdown`, `.Feeds`, `.Audit`, `.Crawling`
@@ -154,7 +154,7 @@ Console.WriteLine(policy.ToText());
 
 ### AnointedAutomation.Deliverability 1.0.0
 
-Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
+Email deliverability preflight for .NET with one runtime dependency, AnointedAutomation.Logging: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
 
 
 - Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md

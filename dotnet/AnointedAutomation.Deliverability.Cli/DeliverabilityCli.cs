@@ -352,11 +352,11 @@ namespace AnointedAutomation.Deliverability.Cli
                     }
                     catch (IOException exception)
                     {
-                        return UsageFailure(error, options.Target, exception);
+                        return LogUsageFailure(error, options.Target, exception);
                     }
                     catch (UnauthorizedAccessException exception)
                     {
-                        return UsageFailure(error, options.Target, exception);
+                        return LogUsageFailure(error, options.Target, exception);
                     }
                     break;
 
@@ -367,11 +367,11 @@ namespace AnointedAutomation.Deliverability.Cli
                     }
                     catch (IOException exception)
                     {
-                        return UsageFailure(error, options.Target, exception);
+                        return LogUsageFailure(error, options.Target, exception);
                     }
                     catch (UnauthorizedAccessException exception)
                     {
-                        return UsageFailure(error, options.Target, exception);
+                        return LogUsageFailure(error, options.Target, exception);
                     }
                     catch (ArgumentException exception)
                     {
@@ -525,12 +525,12 @@ namespace AnointedAutomation.Deliverability.Cli
             return report;
         }
 
-        /// <summary>Reports a file that could not be read, logs the cause and returns a usage error.</summary>
+        /// <summary>Logs at Warning, through Log, a file that could not be read with the cause, writes it for the user and returns a usage error.</summary>
         /// <param name="error">Standard error.</param>
         /// <param name="target">The path or <c>-</c> the run tried to read.</param>
         /// <param name="exception">The failure.</param>
         /// <returns>The outcome.</returns>
-        private static CliRunResult UsageFailure(TextWriter error, string? target, Exception exception)
+        private static CliRunResult LogUsageFailure(TextWriter error, string? target, Exception exception)
         {
             string cause = "Cannot read " + target + ": " + exception.Message;
             Log(error, cause, exception);

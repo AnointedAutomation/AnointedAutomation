@@ -129,13 +129,13 @@ namespace AnointedAutomation.Shopify.GraphQL
                         if (indeterminate)
                         {
                             string stoppedSnippet = Snippet(lastBody);
-                            Emit(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
+                            LogEvent(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
                                 $"Shopify GraphQL {request.OperationName} outcome UNKNOWN: an earlier send met HTTP {lastStatus} and the resend was stopped ({notSentReason}); not resent, reconcile before acting again. Body: {stoppedSnippet}",
                                 stoppedSnippet, null);
                         }
                         else
                         {
-                            Emit(ShopifyGraphQlLogKind.NotSent, MessageType.Warning, request.OperationName, lastStatus,
+                            LogEvent(ShopifyGraphQlLogKind.NotSent, MessageType.Warning, request.OperationName, lastStatus,
                                 $"Shopify GraphQL {request.OperationName} not sent: {notSentReason}", null, null);
                         }
                         return new ShopifyGraphQlFinalResult(stopped, lastStatus, lastBody, lastResponse, notSentReason, lastThrottled,
@@ -189,7 +189,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                     {
                         Exception? notJson = result.ParseError;
                         string snippet = Snippet(result.Body);
-                        Emit(ShopifyGraphQlLogKind.NonJsonAnswer, MessageType.Error, request.OperationName, result.Status,
+                        LogEvent(ShopifyGraphQlLogKind.NonJsonAnswer, MessageType.Error, request.OperationName, result.Status,
                             $"Shopify GraphQL {request.OperationName} returned HTTP {result.Status} with a non-JSON body: {snippet}", snippet, notJson);
                         return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Failed, result.Status, result.Body, null,
                             "non-JSON body", false, notJson, sends, null);
@@ -241,7 +241,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                         {
                             unknownOutcome = true;
                         }
-                        Emit(ShopifyGraphQlLogKind.Retry, MessageType.Warning, request.OperationName, lastStatus,
+                        LogEvent(ShopifyGraphQlLogKind.Retry, MessageType.Warning, request.OperationName, lastStatus,
                             $"Shopify GraphQL {request.OperationName} retrying after {decision.Reason} (HTTP {lastStatus}) in {(long)decision.Delay.TotalMilliseconds} ms",
                             null, result.NetworkError);
                         if (decision.Delay > TimeSpan.Zero)
@@ -251,7 +251,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                         continue;
                     case ShopifyRetryAction.StopIndeterminate:
                         string indeterminateSnippet = Snippet(result.Body);
-                        Emit(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
+                        LogEvent(ShopifyGraphQlLogKind.IndeterminateOutcome, MessageType.Critical, request.OperationName, lastStatus,
                             $"Shopify GraphQL {request.OperationName} outcome UNKNOWN: {decision.Reason} (HTTP {lastStatus}); not resent, reconcile before acting again. Body: {indeterminateSnippet}",
                             indeterminateSnippet, result.NetworkError);
                         return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Indeterminate, lastStatus, result.Body, result.Response,
@@ -261,7 +261,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                             ? decision.Reason + ": " + result.Response.ErrorSummary
                             : decision.Reason;
                         string gaveUpSnippet = Snippet(result.Body);
-                        Emit(ShopifyGraphQlLogKind.GaveUp, MessageType.Error, request.OperationName, lastStatus,
+                        LogEvent(ShopifyGraphQlLogKind.GaveUp, MessageType.Error, request.OperationName, lastStatus,
                             $"Shopify GraphQL {request.OperationName} gave up: {reason} (HTTP {lastStatus}). Body: {gaveUpSnippet}",
                             gaveUpSnippet, result.NetworkError);
                         return new ShopifyGraphQlFinalResult(ShopifyCallOutcome.Failed, lastStatus, result.Body, result.Response,
@@ -284,11 +284,11 @@ namespace AnointedAutomation.Shopify.GraphQL
             }
             if (response.HasData)
             {
-                Emit(ShopifyGraphQlLogKind.PartialData, MessageType.Warning, request.OperationName, response.StatusCode,
+                LogEvent(ShopifyGraphQlLogKind.PartialData, MessageType.Warning, request.OperationName, response.StatusCode,
                     $"Shopify GraphQL {request.OperationName} returned partial data with errors: {errors}", null, null);
                 return response;
             }
-            Emit(ShopifyGraphQlLogKind.QueryFailed, MessageType.Error, request.OperationName, response.StatusCode,
+            LogEvent(ShopifyGraphQlLogKind.QueryFailed, MessageType.Error, request.OperationName, response.StatusCode,
                 $"Shopify GraphQL {request.OperationName} failed (HTTP {response.StatusCode}): {errors}", null, null);
             throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, errors, null);
         }
@@ -311,7 +311,7 @@ namespace AnointedAutomation.Shopify.GraphQL
             string? error = ShopifyGraphQlErrors.FirstMutationError(response.Root, mutationField);
             if (error != null)
             {
-                Emit(ShopifyGraphQlLogKind.MutationNotApplied, MessageType.Error, request.OperationName, response.StatusCode,
+                LogEvent(ShopifyGraphQlLogKind.MutationNotApplied, MessageType.Error, request.OperationName, response.StatusCode,
                     $"Shopify GraphQL mutation {request.OperationName} ({mutationField}) did not apply (HTTP {response.StatusCode}): {error}", null, null);
                 throw new ShopifyGraphQlException(request.OperationName, response.StatusCode, ShopifyCallOutcome.Failed, error, null);
             }
@@ -320,7 +320,7 @@ namespace AnointedAutomation.Shopify.GraphQL
         }
 
         /// <summary>Hand one row to the consumer's sink, or log it through AnointedAutomation.Logging when none is set.</summary>
-        private void Emit(ShopifyGraphQlLogKind kind, MessageType level, string operation, int status, string message,
+        private void LogEvent(ShopifyGraphQlLogKind kind, MessageType level, string operation, int status, string message,
             string? bodySnippet, Exception? exception)
         {
             if (_options.LogSink != null)
@@ -367,13 +367,13 @@ namespace AnointedAutomation.Shopify.GraphQL
                 }
                 catch (HttpRequestException ex)
                 {
-                    Emit(ShopifyGraphQlLogKind.NetworkFailure, MessageType.Warning, request.OperationName, 0,
+                    LogEvent(ShopifyGraphQlLogKind.NetworkFailure, MessageType.Warning, request.OperationName, 0,
                         $"Shopify GraphQL {request.OperationName} network failure", null, ex);
                     return Attempt.Network(ex);
                 }
                 catch (TaskCanceledException ex)
                 {
-                    Emit(ShopifyGraphQlLogKind.Timeout, MessageType.Warning, request.OperationName, 0,
+                    LogEvent(ShopifyGraphQlLogKind.Timeout, MessageType.Warning, request.OperationName, 0,
                         $"Shopify GraphQL {request.OperationName} timed out", null, ex);
                     return Attempt.Network(ex);
                 }
@@ -392,7 +392,7 @@ namespace AnointedAutomation.Shopify.GraphQL
                         catch (JsonException ex)
                         {
                             string snippet = Snippet(body);
-                            Emit(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, request.OperationName, status,
+                            LogEvent(ShopifyGraphQlLogKind.NonJsonBody, MessageType.Warning, request.OperationName, status,
                                 $"Shopify GraphQL {request.OperationName} HTTP {status} body is not JSON: {snippet}", snippet, ex);
                             parseError = ex;
                         }

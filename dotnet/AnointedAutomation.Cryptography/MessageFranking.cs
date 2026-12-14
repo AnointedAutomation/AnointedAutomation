@@ -213,6 +213,7 @@ namespace AnointedAutomation.Cryptography
             byte[] userBytes = userBuffer.Slice(0, userLength).ToArray();
             byte[] deviceBytes = Encoding.ASCII.GetBytes(senderDeviceId);
             byte[] message = GC.AllocateUninitializedArray<byte>(StampLabel.Length + 1 + Length + 1 + userBytes.Length + 1 + deviceBytes.Length + MessageIdLength + 8, pinned: true);
+            bool built = false;
             try
             {
                 StampLabel.CopyTo(message, 0);
@@ -232,15 +233,16 @@ namespace AnointedAutomation.Cryptography
                 messageId.CopyTo(message.AsSpan(offset));
                 offset += MessageIdLength;
                 BinaryPrimitives.WriteInt64BigEndian(message.AsSpan(offset), serverTimeMs);
+                built = true;
                 return message;
-            }
-            catch
-            {
-                CryptographicOperations.ZeroMemory(message);
-                throw;
             }
             finally
             {
+                if (built == false)
+                {
+                    CryptographicOperations.ZeroMemory(message);
+                }
+
                 CryptographicOperations.ZeroMemory(userBytes);
                 CryptographicOperations.ZeroMemory(deviceBytes);
             }

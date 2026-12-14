@@ -7,6 +7,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Text;
 using System.Threading;
+using System.Threading.Channels;
 using System.Threading.Tasks;
 using AnointedAutomation.Optimization.Logging;
 
@@ -25,7 +26,9 @@ namespace AnointedAutomation.Voice
         private readonly VoiceMetrics _metrics;
         private readonly BoundedFrameQueue _queue;
         private readonly BoundedFrameQueue _mediaQueue;
-        private readonly SemaphoreSlim _wake = new SemaphoreSlim(0, 1);
+        // One pending wakeup is enough: a signal while one is already pending is dropped by TryWrite (it returns false),
+        // so signalling never throws.
+        private readonly Channel<bool> _wake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1) { SingleReader = true });
         private readonly CancellationTokenSource _closeCts = new CancellationTokenSource();
         private readonly byte[] _userIdAscii;
         private int _closeReason;
@@ -83,15 +86,7 @@ namespace AnointedAutomation.Voice
 
         private void SignalWriter()
         {
-            try
-            {
-                _wake.Release();
-            }
-            catch (SemaphoreFullException)
-            {
-                // The write loop is already awake; one pending wakeup is enough.
-                return;
-            }
+            _wake.Writer.TryWrite(true);
         }
 
         /// <summary>Runs both loops until the connection closes, then leaves the room.</summary>
@@ -289,7 +284,7 @@ namespace AnointedAutomation.Voice
                         {
                             break;
                         }
-                        await _wake.WaitAsync(CancellationToken.None).ConfigureAwait(false);
+                        await _wake.Reader.ReadAsync(CancellationToken.None).ConfigureAwait(false);
                     }
                     VoiceProtocol.WriteHeader(buffer, VoiceFrameType.Closing, 1);
                     buffer[VoiceProtocol.HeaderSize] = (byte)CloseReason;

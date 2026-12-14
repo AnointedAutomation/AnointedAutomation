@@ -7,6 +7,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Shared
 {
@@ -62,10 +63,12 @@ namespace AnointedAutomation.Shared
             }
             catch (SocketException ex)
             {
+                LogMessage.Warning("The host " + host + " could not be resolved.", ex);
                 throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
             }
             catch (ArgumentException ex)
             {
+                LogMessage.Warning("The host " + host + " could not be resolved: the name is not valid.", ex);
                 throw new HttpRequestException("The host " + host + " could not be resolved.", ex);
             }
             if (addresses == null || addresses.Count == 0)
@@ -92,12 +95,13 @@ namespace AnointedAutomation.Shared
         /// <param name="allowPrivateHosts">When true, non-public names and addresses are allowed.</param>
         /// <param name="resolveHost">The resolver, or null to use the system resolver.</param>
         /// <param name="connectFailed">
-        /// Called with the host, the address and the exception each time one validated address cannot be connected,
-        /// so a package with a logger records it. Null when the package has no logger; every failure is still kept
-        /// as the inner exception of the <see cref="HttpRequestException"/> thrown when no address connects.
+        /// Called with the Warning log entry that was just written, each time one validated address cannot be connected,
+        /// so a package that keeps its own log buffer can keep the entry too. Null when it keeps none; the failure is
+        /// logged either way, and every failure is also kept as the inner exception of the
+        /// <see cref="HttpRequestException"/> thrown when no address connects.
         /// </param>
         /// <returns>The handler; the caller owns it.</returns>
-        internal static SocketsHttpHandler CreateHandler(bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, Action<string, IPAddress, Exception>? connectFailed)
+        internal static SocketsHttpHandler CreateHandler(bool allowPrivateHosts, Func<string, CancellationToken, Task<IReadOnlyList<IPAddress>>>? resolveHost, Action<LogMessage>? connectFailed)
         {
             SocketsHttpHandler handler = new SocketsHttpHandler { AllowAutoRedirect = false };
             handler.ConnectCallback = async (context, cancellationToken) =>
@@ -120,9 +124,10 @@ namespace AnointedAutomation.Shared
                     }
                     catch (SocketException ex)
                     {
+                        LogMessage entry = LogMessage.Warning("Could not connect to host " + host + " at " + addresses[i] + "; trying the next validated address.", ex);
                         if (connectFailed != null)
                         {
-                            connectFailed(host, addresses[i], ex);
+                            connectFailed(entry);
                         }
                         socket.Dispose();
                         failures.Add(ex);
