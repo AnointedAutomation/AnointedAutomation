@@ -62,6 +62,12 @@
     "funding": {
         "channels": [
             {
+                "guid": "github-sponsors",
+                "type": "payment-provider",
+                "address": "https://github.com/sponsors/AnointedAutomation",
+                "description": "GitHub Sponsors for the AnointedAutomation organization: monthly or one-time sponsorship through GitHub."
+            },
+            {
                 "guid": "bank",
                 "type": "bank",
                 "address": "",
@@ -78,6 +84,7 @@
                 "currency": "USD",
                 "frequency": "yearly",
                 "channels": [
+                    "github-sponsors",
                     "bank"
                 ]
             }

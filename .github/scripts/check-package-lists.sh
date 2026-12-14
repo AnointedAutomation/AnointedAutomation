@@ -81,7 +81,7 @@ while IFS= read -r csproj; do
       gaps+=("$id is missing from $list")
     fi
   done
-done < <(find dotnet -name '*.csproj' | LC_ALL=C sort)
+done < <(find dotnet -name '*.csproj' -not -path '*/bin/*' -not -path '*/obj/*' | LC_ALL=C sort)
 
 npm_checked=0
 for manifest in js/*/package.json; do
