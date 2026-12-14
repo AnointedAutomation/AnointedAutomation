@@ -123,23 +123,23 @@ namespace AnointedAutomation.Concepts.OpenAI
                 }
                 catch (ClientResultException ex) when (ex.Status == 401 || ex.Status == 403)
                 {
-                    throw AuthFailure(ex, ex.Status);
+                    throw LogAuthFailure(ex, ex.Status);
                 }
                 catch (ClientResultException ex) when (ex.Status == 429)
                 {
-                    await Backoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (ClientResultException ex) when (ex.Status == 408)
                 {
-                    await Backoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (ClientResultException ex) when (ex.Status >= 500 && ex.Status <= 599)
                 {
-                    await Backoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (ClientResultException ex) when (ex.Status == 0)
                 {
-                    await Backoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (ClientResultException ex)
                 {
@@ -148,15 +148,15 @@ namespace AnointedAutomation.Concepts.OpenAI
                 }
                 catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
                 {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (TimeoutException ex)
                 {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (HttpRequestException ex)
                 {
-                    await Backoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
             }
         }
@@ -185,7 +185,7 @@ namespace AnointedAutomation.Concepts.OpenAI
             return text.ToString();
         }
 
-        private OpenAIConfigurationException AuthFailure(Exception ex, int status)
+        private OpenAIConfigurationException LogAuthFailure(Exception ex, int status)
         {
             OpenAIConfigurationException failed = new OpenAIConfigurationException(
                 "The OpenAI API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
@@ -193,7 +193,7 @@ namespace AnointedAutomation.Concepts.OpenAI
             return failed;
         }
 
-        private async Task Backoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
+        private async Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
         {
             // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
             ct.ThrowIfCancellationRequested();

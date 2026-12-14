@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using AnointedAutomation.A11yAudit;
 using AnointedAutomation.A11yAudit.Axe;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.A11yAudit.Tests
@@ -116,6 +117,36 @@ namespace AnointedAutomation.A11yAudit.Tests
             Assert.Contains("malformed.json", exception.Message);
             Assert.Contains("line ", exception.Message);
             Assert.Contains("byte ", exception.Message);
+        }
+
+        /// <summary>Proves malformed JSON reaches the log at Warning, with the exception, before the import rethrows it.</summary>
+        [Fact]
+        public void Parse_Malformed_LogsAWarningWithTheExceptionBeforeItThrows()
+        {
+            string path = Fixture("malformed.json");
+            List<LogMessage> seen = new List<LogMessage>();
+            LogMessage.LogAddedEventHandler handler = (sender, e) =>
+            {
+                lock (seen)
+                {
+                    seen.Add(e.Log);
+                }
+            };
+            LogMessage.LogAdded += handler;
+            try
+            {
+                Assert.Throws<AxeImportException>(() => AxeResultsImporter.Parse(File.ReadAllText(path), path));
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+            }
+
+            LogMessage warning = Assert.Single(seen, log => log.messageType == MessageType.Warning
+                && log.Message != null
+                && log.Message.Contains("malformed.json", StringComparison.Ordinal));
+            Assert.NotNull(warning.ExceptionType);
+            Assert.Contains("JsonReaderException", warning.ExceptionType, StringComparison.Ordinal);
         }
 
         /// <summary>
