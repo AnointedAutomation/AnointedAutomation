@@ -27,7 +27,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "At least 2 ads per ad group",
                 AdGrantSeverity.Warning,
                 PolicySources.ComplianceGuide,
-                FindingConfidence.Unconfirmed)
+                FindingConfidence.Unconfirmed,
+                "Older program guidance asked for at least 2 ads per ad group; the guide text verified 2026-12-09 does not list this minimum.",
+                "A second ad lets Google show the message that works better, and a group with one ad has nothing to compare.")
         {
             _required = required;
             _treatRsaAsSatisfying = treatRsaAsSatisfying;

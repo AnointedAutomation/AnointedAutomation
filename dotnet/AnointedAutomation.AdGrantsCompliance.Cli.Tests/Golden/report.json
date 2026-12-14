@@ -1,0 +1,48 @@
+{
+  "passed": false,
+  "counts": {
+    "error": 1,
+    "warning": 1,
+    "info": 0
+  },
+  "findings": [
+    {
+      "ruleId": "structure.ad-groups-per-campaign",
+      "severity": "Error",
+      "confidence": "Confirmed",
+      "message": "Campaign 'Community Outreach' has 1 enabled ad group(s); the policy requires at least 2. Add a second ad group with its own tightly themed keywords and ads, or merge this campaign into another.",
+      "subject": "Community Outreach",
+      "sourceUrl": "https://support.google.com/nonprofits/answer/9314402",
+      "verifiedOn": "2026-12-09"
+    },
+    {
+      "ruleId": "structure.ads-per-ad-group",
+      "severity": "Warning",
+      "confidence": "Unconfirmed",
+      "message": "Ad group 'Community Outreach / Mentoring' has 1 enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified 2026-12-09 does not list it, so treat this as a risk, not a confirmed violation. Add a second ad, or a responsive search ad.",
+      "subject": "Community Outreach / Mentoring",
+      "sourceUrl": "https://support.google.com/nonprofits/answer/9314402",
+      "verifiedOn": "2026-12-09"
+    }
+  ],
+  "policySources": [
+    {
+      "id": "compliance-guide",
+      "title": "Ad Grants policy compliance guide",
+      "url": "https://support.google.com/nonprofits/answer/9314402",
+      "verifiedOn": "2026-12-09"
+    },
+    {
+      "id": "account-management",
+      "title": "Account management policy",
+      "url": "https://support.google.com/nonprofits/answer/117827",
+      "verifiedOn": "2026-12-09"
+    },
+    {
+      "id": "single-word-keywords",
+      "title": "Single keyword policy",
+      "url": "https://support.google.com/nonprofits/answer/7587473",
+      "verifiedOn": "2026-12-09"
+    }
+  ]
+}

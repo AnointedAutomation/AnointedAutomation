@@ -21,7 +21,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "At least 2 ad groups per campaign",
                 AdGrantSeverity.Error,
                 PolicySources.ComplianceGuide,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "The compliance guide asks for at least 2 ad groups per campaign.",
+                "Ad groups keep the keywords and the ads tightly themed, and one group cannot test or divide the message.")
         {
         }
 

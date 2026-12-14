@@ -15,7 +15,7 @@ cites and the date that page was checked.
 it is not legal advice or a guarantee of program status.
 
 MIT licensed. Targets net10.0, with no runtime dependencies beyond the base class library. Installs with
-`dotnet add package AnointedAutomation.AdGrantsCompliance`, and the `anointed-adgrants` gate with
+`dotnet add package AnointedAutomation.AdGrantsCompliance`, and the `adgrants-lint` gate with
 `dotnet tool install --global AnointedAutomation.AdGrantsCompliance.Cli`.
 
 ## Quick start
@@ -53,15 +53,18 @@ Console.Write(report.Passed); // false when any finding is an error
 `ComplianceOptions.clock` has no default, because the current month decides whether an empty month is a warning or an
 error. Supply it, or the linter refuses the run.
 
-The same check from a shell, with the `anointed-adgrants` dotnet tool:
+The same check from a shell, with the `adgrants-lint` dotnet tool:
 
 ```
 dotnet tool install --global AnointedAutomation.AdGrantsCompliance.Cli
-anointed-adgrants --dir exports/ad-grants --fail-on error
+adgrants-lint exports/ad-grants --fail-on error --format markdown
 ```
 
-The tool reads the seven files it needs from the folder and exits 0 when the gate passes, 1 when it fails and 2 for
-invalid arguments or an unreadable export. It reads the seven files with the compatibility column set listed in its
+The tool reads the exports of the folder, writes a text, Markdown, JSON or SARIF 2.1.0 report to standard output, and
+exits 0 when the gate passes, 1 on findings at or above `--fail-on`, and 2 for invalid arguments or an unreadable export.
+`--baseline` hides the findings a recorded baseline already lists, `--write-baseline` records one, `--options` reads
+`ComplianceOptions` from a JSON file and `--map Type=file` reads a report from another file name. Its file names and
+every option are in its
 [README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance.Cli/README.md);
 the library path above uses the column map below.
 
@@ -212,6 +215,18 @@ All three were verified on `2026-12-09` (`PolicySources.VerifiedOn`).
 `Policy sources` list. `ComplianceReportWriter.ToJson(report)` writes `passed`, `counts`, `findings` (each with
 `ruleId`, `severity`, `confidence`, `message`, `subject`, `sourceUrl`, `verifiedOn`) and `policySources`. Both use LF
 line endings and end with one newline, so the same account and the same clock give the same bytes.
+
+`AnointedAutomation.AdGrantsCompliance.Reporting` adds three renderers that take the report and the rules that ran:
+
+- `TextRenderer.Render(report, rules)` writes one plain line per finding, then the counts.
+- `MarkdownRenderer.Render(report, rules)` writes a plain-language checklist, one section per rule in rule id order, with
+  what the policy says (`AdGrantsRule.PolicySummary`), why it matters (`AdGrantsRule.WhyItMatters`), the findings, the
+  source URL with the verified date, and a note when the rule is unconfirmed.
+- `SarifRenderer.Render(report, rules)` writes a SARIF 2.1.0 log for code scanning.
+
+`Baseline.Write(report)` writes the fingerprints of the error and warning findings, sorted ordinally.
+`Baseline.Parse(json).Apply(report, out int suppressed)` removes the findings a baseline lists before you render, so a
+monthly check reports only what is new.
 
 ## Scope and limits
 

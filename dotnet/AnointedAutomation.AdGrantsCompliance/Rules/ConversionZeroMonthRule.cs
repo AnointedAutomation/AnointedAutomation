@@ -27,7 +27,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "At least 1 conversion every month",
                 AdGrantSeverity.Error,
                 PolicySources.AccountManagement,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "The account records at least 1 conversion each month.",
+                "A month with no conversion is the first sign the account is not working toward the program's goals.")
         {
             if (clock == null)
             {

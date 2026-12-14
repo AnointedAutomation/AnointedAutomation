@@ -23,7 +23,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "Conversion tracking is set up",
                 AdGrantSeverity.Error,
                 PolicySources.AccountManagement,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "Conversion tracking is on, and an enabled conversion action is counted in Conversions.",
+                "The program asks for measurable results, and an account that tracks no conversion cannot show any.")
         {
             _accountCreated = accountCreated;
         }

@@ -29,7 +29,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                 "Non-qualifying conversions are excluded",
                 AdGrantSeverity.Warning,
                 PolicySources.AccountManagement,
-                FindingConfidence.Confirmed)
+                FindingConfidence.Confirmed,
+                "Page views, visits and time on site do not count as conversions for the program.",
+                "Counting an action the program does not accept hides a month that really recorded no conversion.")
         {
             if (nonQualifyingTerms == null)
             {

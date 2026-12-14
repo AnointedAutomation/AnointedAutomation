@@ -2,28 +2,26 @@
 
 using System;
 using System.IO;
+using AnointedAutomation.AdGrantsCompliance.Import;
 using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.AdGrantsCompliance.Cli
 {
     /// <summary>
-    /// The entry point of the <c>anointed-adgrants</c> dotnet tool. It turns an export that cannot be read, or one that
-    /// is malformed, into the documented exit code 2, one error log line and one line on the error writer, so the tool
+    /// The entry point of the <c>adgrants-lint</c> dotnet tool. It turns an export that cannot be read, or one that is
+    /// malformed, into the documented exit code 2, one error log line and one line on the error writer, so the tool
     /// never ends in a stack trace.
     /// </summary>
     internal static class Program
     {
         /// <summary>The prefix every message of the tool carries.</summary>
-        private const string Prefix = "anointed-adgrants: ";
+        private const string Prefix = "adgrants-lint: ";
 
         /// <summary>What failed when a row of an export breaks its format.</summary>
         private const string MalformedExport = "an export is malformed";
 
-        /// <summary>What failed when the exports do not describe a whole account.</summary>
-        private const string IncompleteAccount = "the exports do not describe a whole account";
-
-        /// <summary>What failed when a file of the folder cannot be read at all.</summary>
-        private const string UnreadableExport = "an export could not be read";
+        /// <summary>What failed when a folder or a file cannot be read.</summary>
+        private const string UnreadableFile = "a file could not be read";
 
         private static int Main(string[] args)
         {
@@ -34,32 +32,32 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
         /// <param name="args">The command line, without the program name. Not null.</param>
         /// <param name="output">Where the report goes. Not null.</param>
         /// <param name="error">Where the one-line failure message goes. Not null.</param>
-        /// <returns>0 on pass, 1 on gate failure, 2 on invalid arguments or an unreadable export.</returns>
+        /// <returns>0 on pass, 1 on findings at or above the gate, 2 on invalid arguments or an unreadable file.</returns>
         internal static int Run(string[] args, TextWriter output, TextWriter error)
         {
             try
             {
-                return AdGrantsCli.Run(args, output, error);
+                return AdGrantsCli.RunAsync(args, output, error).GetAwaiter().GetResult();
             }
-            catch (AdGrantsFormatException exception)
+            catch (AdGrantsCsvException exception)
             {
                 LogMessage.Error(Prefix + MalformedExport + ": " + exception.Message, exception);
                 return Fail(error, MalformedExport, exception);
             }
-            catch (InvalidOperationException exception)
+            catch (ArgumentException exception)
             {
-                LogMessage.Error(Prefix + IncompleteAccount + ": " + exception.Message, exception);
-                return Fail(error, IncompleteAccount, exception);
+                LogMessage.Error(Prefix + "an options or baseline file is not valid: " + exception.Message, exception);
+                return Fail(error, "an options or baseline file is not valid", exception);
             }
             catch (IOException exception)
             {
-                LogMessage.Error(Prefix + UnreadableExport + ": " + exception.Message, exception);
-                return Fail(error, UnreadableExport, exception);
+                LogMessage.Error(Prefix + UnreadableFile + ": " + exception.Message, exception);
+                return Fail(error, UnreadableFile, exception);
             }
             catch (UnauthorizedAccessException exception)
             {
-                LogMessage.Error(Prefix + UnreadableExport + ": " + exception.Message, exception);
-                return Fail(error, UnreadableExport, exception);
+                LogMessage.Error(Prefix + UnreadableFile + ": " + exception.Message, exception);
+                return Fail(error, UnreadableFile, exception);
             }
         }
 
@@ -68,12 +66,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
         /// returns exit code 2. The caller writes the exception to the log first.
         /// </summary>
         /// <param name="error">Where the one-line message goes. Not null.</param>
-        /// <param name="what">What failed, for example <see cref="UnreadableExport"/>. Not null.</param>
+        /// <param name="what">What failed, for example <see cref="UnreadableFile"/>. Not null.</param>
         /// <param name="exception">The caught exception. Not null.</param>
-        /// <returns>2, the exit code of an unreadable or malformed export.</returns>
+        /// <returns>2, the exit code of an unreadable or malformed file.</returns>
         private static int Fail(TextWriter error, string what, Exception exception)
         {
-            error.WriteLine(Prefix + what + ": " + Sentence(exception.Message) + " Fix the export and run the command again.");
+            error.WriteLine(Prefix + what + ": " + Sentence(exception.Message) + " Fix the file and run the command again.");
             return 2;
         }
 
