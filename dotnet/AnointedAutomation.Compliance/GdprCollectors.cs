@@ -948,20 +948,77 @@ namespace AnointedAutomation.Compliance
         private static readonly Regex LogCallPattern = LoggingMarkers.LogCallPattern;
 
         /// <summary>
-        /// Matches a personal data identifier in a logged value, such as an interpolation hole or a format argument. The
-        /// prose of the message is not a logged value, so the word <c>email</c> in "the alert email was NOT sent" is not
-        /// personal data; the value <c>{Email}</c> and the argument <c>user.Email</c> are.
+        /// The personal data names a logged value can end with, written as joined lower-case words. A value counts when the
+        /// last words of its last member spell one of them: <c>user.Email</c>, <c>customerEmail</c>, <c>RemoteIp</c>,
+        /// <c>ShippingAddress</c>; never <c>EmailSent</c>, <c>email.Length</c> or <c>Ship</c>.
         /// </summary>
-        private static readonly Regex PiiTokenPattern = new Regex(
-            @"\b(email|emailaddress|phone|phonenumber|ssn|socialsecuritynumber|dateofbirth|dob|fullname|firstname|lastname|address|ipaddress|remoteip|ip|passport|iban|nationalid)\b",
+        private static readonly string[] PiiNames =
+        {
+            "email", "emailaddress", "phone", "phonenumber", "ssn", "socialsecuritynumber", "dateofbirth", "dob", "fullname",
+            "firstname", "lastname", "address", "ipaddress", "ip", "remoteip", "clientip", "passport", "iban", "nationalid"
+        };
+
+        /// <summary>
+        /// Matches an identifier chain such as <c>user.Email</c>, <c>request?.RemoteIp</c> or <c>ex.GetType().FullName</c>.
+        /// </summary>
+        private static readonly Regex IdentifierChainPattern = new Regex(
+            @"[A-Za-z_][A-Za-z0-9_]*(?:\(\))?(?:\s*\??\.\s*[A-Za-z_][A-Za-z0-9_]*(?:\(\))?)*",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// The last words of an owner whose <c>FullName</c> member is a person's name. Elsewhere <c>x.FullName</c> is the
+        /// .NET path or qualified name of a file, directory, type, assembly or collection namespace, not personal data.
+        /// </summary>
+        private static readonly string[] PersonOwnerWords =
+        {
+            "user", "customer", "member", "person", "contact", "recipient", "profile", "account", "buyer", "ticket", "employee",
+            "patient", "student", "owner", "subscriber", "applicant", "sender", "signer"
+        };
+
+        /// <summary>
+        /// Splits a member name into its words: camel-case humps, upper-case runs and digits.
+        /// </summary>
+        private static readonly Regex NameWordPattern = new Regex(
+            @"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|[0-9]+",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Matches a call that hides the value before it is written, which is the compliant pattern: a pseudonymising,
+        /// masking or hashing helper, or a project <c>*ForLog</c> helper that renders a value safe for the log.
+        /// </summary>
+        private static readonly Regex PseudonymisationPattern = new Regex(
+            @"(pseudonym|redact|mask|hash|anonymi|tokeni|sha256|hmac|ForLog\b)",
             RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Matches a call that hides the value before it is written, which is the compliant pattern.
+        /// Tells whether a source line hands raw personal data to a log call. Only logged values count: the holes of an
+        /// interpolated or structured message (<c>{email}</c>, <c>${user.email}</c>) and the code outside string literals
+        /// from the log call to the end of the line (format arguments and concatenated values). A word inside the message
+        /// text, such as "the alert email was not sent", is prose and never counts.
         /// </summary>
-        private static readonly Regex PseudonymisationPattern = new Regex(
-            @"(pseudonym|redact|mask|hash|anonymi|tokeni|sha256|hmac)",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        /// <param name="line">The source line.</param>
+        /// <returns>True when the line logs a personal data value without hiding it first.</returns>
+        internal static bool LogsPersonalData(string line)
+        {
+            Match call = LogCallPattern.Match(line);
+            if (!call.Success || PseudonymisationPattern.IsMatch(line))
+            {
+                return false;
+            }
+
+            string values = LoggedValues(line.Substring(call.Index));
+            foreach (Match chain in IdentifierChainPattern.Matches(values))
+            {
+                int next = chain.Index + chain.Length;
+                bool endsInCall = next < values.Length && values[next] == '(';
+                if (IsPiiValue(chain.Value, endsInCall))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
 
         /// <summary>
         /// Creates the collector.
@@ -990,12 +1047,7 @@ namespace AnointedAutomation.Compliance
                 for (int i = 0; i < lines.Length; i++)
                 {
                     string line = lines[i];
-                    if (!LogCallPattern.IsMatch(line) || PseudonymisationPattern.IsMatch(line))
-                    {
-                        continue;
-                    }
-
-                    if (!PiiTokenPattern.IsMatch(LoggedValues(line)))
+                    if (!LogsPersonalData(line))
                     {
                         continue;
                     }
@@ -1044,7 +1096,7 @@ namespace AnointedAutomation.Compliance
             while (index < line.Length)
             {
                 char current = line[index];
-                if (current == '"' || current == '\'')
+                if (current == '"' || current == '\'' || current == '`')
                 {
                     bool verbatim = current == '"' && index > 0 && line[index - 1] == '@';
                     index = CopyHolesAndSkipProse(line, index, verbatim, current, values);
@@ -1115,6 +1167,101 @@ namespace AnointedAutomation.Compliance
             }
 
             return index;
+        }
+
+        /// <summary>
+        /// Tells whether an identifier chain names a personal data value: the last words of its last member spell one of
+        /// <see cref="PiiNames"/>. When the chain ends in a method call, <c>user.Email.ToLower()</c>, the member the call is
+        /// made on is read as well, so a transformed value is still the personal data it was.
+        /// </summary>
+        /// <param name="chain">The identifier chain, for example <c>user.Email</c>.</param>
+        /// <param name="endsInCall">Whether the last member of the chain is the name of a method being called.</param>
+        /// <returns>True when the value is personal data.</returns>
+        private static bool IsPiiValue(string chain, bool endsInCall)
+        {
+            string[] members = chain.Split('.');
+            int last = members.Length - 1;
+            if (IsPiiMember(members, last))
+            {
+                return true;
+            }
+
+            return (endsInCall || members[last].EndsWith("()", StringComparison.Ordinal)) && last > 0 && IsPiiMember(members, last - 1);
+        }
+
+        /// <summary>
+        /// Tells whether one member of an identifier chain names personal data: its last words spell one of
+        /// <see cref="PiiNames"/>, and it is not a <c>FullName</c> that is a path or a qualified name.
+        /// </summary>
+        /// <param name="members">The members of the chain.</param>
+        /// <param name="index">The index of the member to read.</param>
+        /// <returns>True when the member is personal data.</returns>
+        private static bool IsPiiMember(string[] members, int index)
+        {
+            List<string> words = MemberWords(members[index]);
+            if (index > 0 && IsNonPersonFullName(words, MemberWords(members[index - 1])))
+            {
+                return false;
+            }
+
+            string suffix = string.Empty;
+            for (int i = words.Count - 1; i >= 0; i--)
+            {
+                suffix = words[i] + suffix;
+                foreach (string name in PiiNames)
+                {
+                    if (string.Equals(suffix, name, StringComparison.Ordinal))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Splits one member of an identifier chain into lower-case words.
+        /// </summary>
+        /// <param name="member">The member, for example <c>RemoteIp</c> or <c>GetType()</c>.</param>
+        /// <returns>The words.</returns>
+        private static List<string> MemberWords(string member)
+        {
+            List<string> words = new List<string>();
+            foreach (Match word in NameWordPattern.Matches(member))
+            {
+                words.Add(word.Value.ToLowerInvariant());
+            }
+
+            return words;
+        }
+
+        /// <summary>
+        /// Tells whether a member access is a <c>FullName</c> whose owner is not a person, such as
+        /// <c>file.FullName</c> or <c>GetType().FullName</c>.
+        /// </summary>
+        /// <param name="words">The words of the last member.</param>
+        /// <param name="ownerWords">The words of the member before it.</param>
+        /// <returns>True when the value is a path or qualified name.</returns>
+        private static bool IsNonPersonFullName(List<string> words, List<string> ownerWords)
+        {
+            if (words.Count != 2 || !string.Equals(words[0] + words[1], "fullname", StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            foreach (string ownerWord in ownerWords)
+            {
+                foreach (string person in PersonOwnerWords)
+                {
+                    if (string.Equals(ownerWord, person, StringComparison.Ordinal))
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
         }
 
         /// <summary>
