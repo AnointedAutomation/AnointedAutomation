@@ -10,7 +10,7 @@ namespace AnointedAutomation.Concepts
     /// <see cref="Act"/> that <see cref="Reality.Witness(Act)"/> reads against God's character. It
     /// answers to the entry's own Scripture, upholds the facets the entry declares, and restores what
     /// the entry says it restores. This replaces the hand-written virtue classes: the catalog is the
-    /// one definition of each virtue. Added in 5.0.0.
+    /// one definition of each virtue. Added in 4.1.0.
     /// </summary>
     public sealed class CataloguedVirtue : MoralConcept
     {

@@ -1,6 +1,6 @@
 # Changelog: AnointedAutomation.Concepts
 
-## 5.0.0 (breaking)
+## 4.1.0 (breaking)
 
 The virtue catalog is now the single definition of every virtue, the way the sin catalog already is. Bumped major because public types were removed.
 
@@ -14,7 +14,7 @@ The virtue catalog is now the single definition of every virtue, the way the sin
 - `Creed.ToJson()` gains a `conscienceCharter` object and `Creed.ToPrompt()` gains a `## Conscience charter` section listing each facet question with its verse.
 - New `ConscienceGate.Check(ConscienceAction)`, the deterministic conscience: one pure, rules-only method with no AI, no I/O and no state. An action declares its traits from the closed `ActionTrait` enum, so nothing parses free text. A clear sin blocks outright (deceit, taking without consent, harm, false witness, exploiting someone vulnerable, extortion, fraud) and the result names the `SinId`s, the violated `CharterFacetId`s and their verses. `Allow` needs a non-empty trait list in which every trait is benign; everything else, including `ActionTrait.Unknown` and an empty list, is `NeedsJudgment`, so the gate never allows by default. New `ConscienceAction` (id, actor, description, intent, traits, neighbors; an action that can touch another agent must name its neighbors), `ConscienceResult` (verdict, `ConscienceSource`, the facets upheld and violated, the sins, the scripture, the affected neighbors, a reason and an optional loving alternative), `ConscienceVerdict` (`Unknown = 0`, `Allow`, `Block`, `NeedsJudgment`, `Escalate`; the gate sets the middle three) and `ConscienceSource` (`Unknown = 0`, `Gate`, `Judgment`).
 
-## 4.1.0 (additive)
+## 4.1.0 (additive, first part)
 
 Adds the virtue catalog, the mirror of the sin catalog. Nothing existing was removed or changed in behavior.
 

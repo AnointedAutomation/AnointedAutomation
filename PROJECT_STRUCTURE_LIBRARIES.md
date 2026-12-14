@@ -482,7 +482,7 @@ All billing models include complete XML documentation
 - `JsonFlattener` - flattens nested JSON to an underscore-keyed dictionary (dependency-free System.Text.Json)
 - `Roman` - integer to/from Roman numerals with overline groups for large numbers
 - `FileManagement` / `FileComparator` - idempotent file/directory helpers and byte-for-byte compare
-- `BsonMap` - null-safe strict/coercing accessors over MongoDB `BsonDocument` / `BsonValue`; the one implementation of the 18 shared accessors, also used by Repository.Mongo 6.0.0
+- `BsonMap` - null-safe strict/coercing accessors over MongoDB `BsonDocument` / `BsonValue`; the one implementation of the 18 shared accessors, also used by Repository.Mongo 5.3.0
 - The `JsonElement` accessors are not here: use `AnointedAutomation.Serialization.Json.JsonElementExtensions`
 
 **Dependencies:**
