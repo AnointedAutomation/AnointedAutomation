@@ -48,12 +48,6 @@ namespace AnointedAutomation.Compliance
         private const string CsTextSuffix = ".cs.txt";
 
         /// <summary>
-        /// The maximum number of files read from one checkout. A checkout over the limit fails the run: a partial read would
-        /// report Pass, Fail or NotApplicable on evidence that was never looked at.
-        /// </summary>
-        private const int MaxScannedFiles = 4000;
-
-        /// <summary>
         /// Creates a scan.
         /// </summary>
         /// <param name="context">The checkout the files were read from.</param>
@@ -87,7 +81,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="context">The checkout to scan.</param>
         /// <returns>The scan.</returns>
         /// <exception cref="ArgumentNullException"><paramref name="context"/> is null.</exception>
-        /// <exception cref="InvalidOperationException">The checkout has more files than the scan reads.</exception>
+        /// <exception cref="InvalidOperationException">The checkout has more files than <see cref="ScanOptions.MaxScannedFiles"/> allows.</exception>
         public static SharedEvidenceScan Load(CollectorContext context)
         {
             if (context == null)
@@ -104,17 +98,14 @@ namespace AnointedAutomation.Compliance
                     continue;
                 }
 
-                if (seen.Count > MaxScannedFiles)
+                if (seen.Count > context.Options.MaxScannedFiles)
                 {
-                    throw new InvalidOperationException(
-                        "The checkout has more than " + MaxScannedFiles + " files to scan, so an audit would rest on partial evidence. "
-                        + "Point --path at a smaller directory, or exclude generated and vendored folders.");
+                    throw ScanLimit.Exceeded(context);
                 }
 
-                string text;
-                if (context.TryReadTextFile(path, out text))
+                if (context.IsScannable(path))
                 {
-                    files.Add(new ScannedFile(path, text));
+                    files.Add(new ScannedFile(path, context));
                 }
             }
 
