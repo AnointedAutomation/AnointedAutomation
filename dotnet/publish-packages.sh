@@ -55,6 +55,7 @@ get_version() {
 declare -A PACKAGES=(
     ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="anointedautomation.algorithms"
     ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="anointedautomation.algorithms.cli"
+    ["AnointedAutomation.Agents.Terminal/AnointedAutomation.Agents.Terminal.csproj"]="anointedautomation.agents.terminal"
     ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="anointedautomation.search"
     ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="anointedautomation.seo"
     ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
@@ -143,6 +144,7 @@ SKIPPED_COUNT=0
 ORDERED_PROJECTS=(
     "AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"
     "AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"
+    "AnointedAutomation.Agents.Terminal/AnointedAutomation.Agents.Terminal.csproj"
     "AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"
     "AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"
     "AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"

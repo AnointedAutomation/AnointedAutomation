@@ -77,6 +77,9 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
+      - name: Install tmux
+        run: sudo apt-get update && sudo apt-get install -y tmux
+
       - name: Run Logging Tests
         run: dotnet test AnointedAutomation.Logging.Tests/AnointedAutomation.Logging.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
@@ -111,6 +114,9 @@ jobs:
 
       - name: Run Algorithms Cli Tests
         run: dotnet test AnointedAutomation.Algorithms.Cli.Tests/AnointedAutomation.Algorithms.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run Agents Terminal Tests
+        run: dotnet test AnointedAutomation.Agents.Terminal.Tests/AnointedAutomation.Agents.Terminal.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
       - name: Run Imaging Tests
         run: dotnet test AnointedAutomation.Imaging.Tests/AnointedAutomation.Imaging.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"

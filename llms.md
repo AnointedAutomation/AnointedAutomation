@@ -56,6 +56,23 @@ anointed-algo wrap-add 11 3 12
 ```
 
 
+### AnointedAutomation.Agents.Terminal 1.0.0
+
+Drive a command-line program inside a tmux session and read its screen: a tmux session driver, ANSI screen helpers, a review verdict parser, a commit attribution guard and a GitHub issue queue ordering.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: AnointedAutomation.Agents.Terminal
+- Key types: `TmuxSession`, `TmuxErrors`, `TmuxSessionGoneException`, `TmuxCommandException`, `AnsiScreen`, `ReviewVerdictParser`, `ReviewVerdict`, `CommitAttribution`, `IssueQueue`, `QueueIssue`
+- Notes: TmuxSession runs one private tmux server per session (tmux -L name) with an environment that is not inherited; SendTextAsync types literal text then Enter; CapturePaneAsync reads the screen. A vanished session throws TmuxSessionGoneException; any other tmux failure throws TmuxCommandException. ReviewVerdictParser reads only the first non-blank line and needs a sha marker. IssueQueue orders security, bug, other, then documentation, then severity, then oldest. Needs tmux on the host.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Agents.Terminal (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Agents.Terminal/README.md)
+
+```csharp
+TmuxSession session = await TmuxSession.StartAsync("agent1", "/work", "bash", environment, ct);
+await session.SendTextAsync("echo hi", ct);
+string screen = AnsiScreen.StripAnsi(await session.CapturePaneAsync(false, ct));
+```
+
+
 ### AnointedAutomation.AiUseGuard 1.0.0
 
 Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template. The guard masks values before a prompt reaches an LLM and records each one in an audit log that holds an HMAC of the value, never the value, so raw values never reach the log, the audit record or an exception.

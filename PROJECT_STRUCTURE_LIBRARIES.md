@@ -850,6 +850,14 @@ AnointedAutomation.Optimization
 └── (no internal dependencies; external MongoDB.Bson only)
 ```
 
+### AnointedAutomation.Agents.Terminal v1.0.0 (`dotnet/AnointedAutomation.Agents.Terminal/`)
+
+**Purpose & Functionality:**
+- Drives a command-line program inside tmux and reads its screen; no package dependencies, needs tmux on the host
+- `TmuxSession`: one private tmux server per session (`tmux -L name`), environment not inherited; start, send text, send keys, capture pane, alive check, kill. A vanished session throws `TmuxSessionGoneException`; other failures throw `TmuxCommandException`
+- `AnsiScreen`: strip escapes, tail, redact secret prefixes. `ReviewVerdictParser`: review verdict for a head sha. `CommitAttribution`: detect and strip AI attribution. `IssueQueue`: orders issues by type, severity, age
+- Tests: `dotnet/AnointedAutomation.Agents.Terminal.Tests/` (xunit; tmux tests carry `Category=RequiresTmux` and skip when tmux is absent; CI installs tmux)
+
 ## Key Architectural Notes
 
 1. **Namespace Structure**: Libraries use `AnointedAutomation.{Feature}` pattern with sub-namespaces

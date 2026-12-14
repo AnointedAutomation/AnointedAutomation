@@ -770,6 +770,35 @@
       "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
+      "id": "AnointedAutomation.Agents.Terminal",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Drive a command-line program inside a tmux session and read its screen: a tmux session driver, ANSI screen helpers, a review verdict parser, a commit attribution guard and a GitHub issue queue ordering.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Agents.Terminal",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Agents.Terminal",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Agents.Terminal/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Agents.Terminal"
+      ],
+      "keyTypes": [
+        "TmuxSession",
+        "TmuxErrors",
+        "TmuxSessionGoneException",
+        "TmuxCommandException",
+        "AnsiScreen",
+        "ReviewVerdictParser",
+        "ReviewVerdict",
+        "CommitAttribution",
+        "IssueQueue",
+        "QueueIssue"
+      ],
+      "notes": "TmuxSession runs one private tmux server per session (tmux -L name) with an environment that is not inherited; SendTextAsync types literal text then Enter; CapturePaneAsync reads the screen. A vanished session throws TmuxSessionGoneException; any other tmux failure throws TmuxCommandException. ReviewVerdictParser reads only the first non-blank line and needs a sha marker. IssueQueue orders security, bug, other, then documentation, then severity, then oldest. Needs tmux on the host."
+    },
+    {
       "id": "AnointedAutomation.Search",
       "version": "2.0.2",
       "targetFramework": "net10.0",
