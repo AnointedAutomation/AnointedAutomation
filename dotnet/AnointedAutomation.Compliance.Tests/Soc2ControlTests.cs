@@ -365,6 +365,82 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A catch that hands the caught exception, or its ToString(), to a project log helper records it, whether the
+        /// helper is a local method or is reached through a log type.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesLogHelperGivenTheExceptionToStringOrPromiseError()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/ChainStep.cs.txt",
+                "public class ChainStep\n{\n    public void Run(int n)\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"review chain step failed\", ex);\n        }\n\n        try\n        {\n            Work();\n        }\n        catch (InvalidOperationException failure)\n        {\n            LogTickFailure(n, failure);\n        }\n    }\n}\n");
+            root.Write("src/sync.js", "sync().catch((err) => logFailure('sync', err));\n");
+            root.Write(
+                "src/AuditController.cs.txt",
+                "public class AuditController\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (ShippingAuditException ex)\n        {\n            AddFailureLogContext(\"error\", ex.ToString());\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// A catch that calls a log helper but drops the exception, or passes only its message, does not record the
+        /// failure, and a sign-in call is not a log helper.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PartialsLogHelperGivenNoExceptionOrOnlyItsMessage()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Worker.cs.txt",
+                "public class Worker\n{\n    public void Run()\n    {\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            LogTickFailure(\"tick failed\");\n        }\n\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            OutcomeLog.LogFailure(\"failed\", ex.Message);\n        }\n\n        try\n        {\n            Work();\n        }\n        catch (Exception ex)\n        {\n            LoginAgain(ex);\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Assert.Equal(3, control.Findings.Count);
+        }
+
+        /// <summary>
+        /// A catch that only throws a wrapper with the caught exception as its cause logs nothing where the failure was
+        /// caught, so it is Partial in C# and in Kotlin: every catch logs.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PartialsWrapAndRethrowInCSharpAndKotlin()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Store.cs.txt",
+                "public class Store\n{\n    public void Save()\n    {\n        try\n        {\n            Work();\n        }\n        catch (IOException ex)\n        {\n            throw new StoreException(\"save failed\", ex);\n        }\n    }\n}\n");
+            root.Write("src/Client.kt", "class Client {\n    fun open() {\n        try {\n            connect()\n        } catch (e: Exception) {\n            throw SignInException(\"no browser\", e)\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Assert.Equal(2, control.Findings.Count);
+        }
+
+        /// <summary>
+        /// The caught variable is read from every catch clause shape the scanner knows.
+        /// </summary>
+        /// <param name="clause">The clause, without parentheses.</param>
+        /// <param name="expected">The variable, or null when the clause names none.</param>
+        [Theory]
+        [InlineData("Exception ex", "ex")]
+        [InlineData("System.IO.IOException failure", "failure")]
+        [InlineData("e: Exception", "e")]
+        [InlineData("err => logFailure(err)", "err")]
+        [InlineData("(err) => logFailure(err)", "err")]
+        [InlineData("Exception", null)]
+        public void ErrorLogging_CaughtVariable_ReadsEveryClauseShape(string clause, string? expected)
+        {
+            Assert.Equal(expected, Soc2ExceptionLoggingCollector.CaughtVariable(clause));
+        }
+
+        /// <summary>
         /// Proves that a promise style catch whose handler rejects with the error is Partial rather than a pass, and that the
         /// handler parameter is not mistaken for a log line.
         /// </summary>
