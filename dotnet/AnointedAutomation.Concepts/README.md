@@ -139,13 +139,13 @@ effects.Register(SinId.Stealing, new MyDebuff());
 effects.Apply(SinId.Stealing, character);
 ```
 
-## Virtue catalog (4.1.0; the catalog is the only definition since 5.0.0)
+## Virtue catalog (4.1.0; the catalog is the only definition)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Virtues/`)
 
 A typed catalog of 59 virtues, the mirror of the sin catalog. The nine fruits of the Spirit come first, in the order of Galatians 5:22-23, with their Greek and Hebrew terms; the rest follow by `VirtueCategory`. Each entry carries a stable `VirtueId` (persist it; there is no 0 and no `Unknown`: a virtue is never unknown, so use `VirtueId?` for "no virtue"), a short label, at least one validated `ScriptureReference`, and an optional note. Typed references stay within the 66-book `BibleBook` canon (NASB base); Orthodox and deuterocanonical parallels (Wisdom, Sirach, Tobit, Judith, Maccabees, Baruch and the Song of the Three) are recorded in the note, so the wider canon is not left out.
 
-`VirtueCatalog.Concept(id)` returns a `CataloguedVirtue` (a `MoralConcept` over its entry, one shared instance per id), so a virtue can go straight into an `Act`. Since 5.0.0 the catalog is the only definition: the hand-written virtue classes were removed, and each entry now carries the facets of God's character the virtue upholds (`UpholdsFacets`) and how much it restores (`Restoration`). Love is the documented exception: it is the love triad (`Love`), not a `MoralConcept`, so `VirtueCatalog.Concept(VirtueId.Love)` throws `InvalidOperationException` and points to `Love.Agape()`.
+`VirtueCatalog.Concept(id)` returns a `CataloguedVirtue` (a `MoralConcept` over its entry, one shared instance per id), so a virtue can go straight into an `Act`. Since 4.1.0 the catalog is the only definition: the hand-written virtue classes were removed, and each entry now carries the facets of God's character the virtue upholds (`UpholdsFacets`) and how much it restores (`Restoration`). Love is the documented exception: it is the love triad (`Love`), not a `MoralConcept`, so `VirtueCatalog.Concept(VirtueId.Love)` throws `InvalidOperationException` and points to `Love.Agape()`.
 
 Every sin maps to the virtues that oppose it: `SinEntry.OpposingVirtues` returns a closer set when the catalog names one for the id, otherwise the defaults for the sin's `SinCategory`.
 
@@ -158,7 +158,7 @@ IReadOnlyList<VirtueEntry> opposing = SinCatalog.Get(SinId.Stealing).OpposingVir
 Resolution r = Reality.Revealed().Witness(new Act("fed the hungry", VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
 ```
 
-## Conscience charter (5.0.0)
+## Conscience charter (4.1.0)
 
 Namespace: `AnointedAutomation.Concepts.Conscience` (source folder `Conscience/`)
 
@@ -182,7 +182,7 @@ Neighbor neighbor = new Neighbor(
     true);
 ```
 
-### Deterministic gate (5.0.0)
+### Deterministic gate (4.1.0)
 
 The rules-first layer of the conscience. `ConscienceGate.Check(ConscienceAction)` is one pure method: it reads the traits an action declares from the closed `ActionTrait` list against a fixed rule table and returns a `ConscienceResult` with the verdict, the layer that decided it (`ConscienceSource`), the sins and charter facets hit, and their verses. It calls no AI, keeps no state and logs nothing.
 

@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts
         /// Gets a virtue as the <see cref="CataloguedVirtue"/> to put in an <see cref="Act"/> for
         /// <see cref="Reality.Witness(Act)"/>, e.g.
         /// <c>new Act("...", VirtueCatalog.Concept(VirtueId.Compassion))</c>. This replaces the
-        /// hand-written virtue classes, which were removed in 5.0.0.
+        /// hand-written virtue classes, which were removed in 4.1.0.
         /// </summary>
         /// <param name="id">A catalogued id other than <see cref="VirtueId.Love"/>.</param>
         /// <returns>The concept (one shared instance per id).</returns>
