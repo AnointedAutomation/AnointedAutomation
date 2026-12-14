@@ -111,6 +111,7 @@ class AnointedSignInRequest(
         val uri = try {
             URI(url)
         } catch (e: java.net.URISyntaxException) {
+            android.util.Log.w(LOG_TAG, "The sign-in callback is not a valid URL", e)
             throw AnointedSignInException(AnointedSignInException.INVALID_CALLBACK, "callback is not a valid URL: " + e.reason)
         }
         if (!matchesCallback(uri)) {
@@ -186,6 +187,7 @@ class AnointedSignInRequest(
             try {
                 URI(value)
             } catch (e: java.net.URISyntaxException) {
+                android.util.Log.w(LOG_TAG, "A sign-in configuration URL is not valid", e)
                 throw config(message)
             }
 

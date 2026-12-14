@@ -150,6 +150,27 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that an Android catch which writes the exception through the platform log at warning or error level,
+        /// <c>Log.w(tag, message, e)</c> or <c>Log.e(tag, message, e)</c>, is recorded and passes the control.
+        /// </summary>
+        /// <param name="level">The Android log level method.</param>
+        [Theory]
+        [InlineData("w")]
+        [InlineData("e")]
+        public void ErrorLogging_PassesKotlinCatchThatWritesTheExceptionToTheAndroidLog(string level)
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/SignIn.kt",
+                "class SignIn {\n    fun open() {\n        try {\n            launch()\n        } catch (e: ActivityNotFoundException) {\n            android.util.Log." + level + "(TAG, \"no browser\", e)\n            throw SignInException(\"no browser\")\n        }\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
         /// Proves that a catch clause which names only a type, <c>catch (Exception)</c>, has no exception to pass, so a log
         /// helper call there does not pass the control: the failure is reported as Partial.
         /// </summary>

@@ -56,6 +56,8 @@ class AnointedPreferencesStore(context: Context) : AnointedPendingStore {
     override fun clear() { prefs.edit().clear().apply() }
 }
 
+internal const val LOG_TAG = "AnointedSignIn"
+
 /**
  * "Sign in with Anointed Automation" for Android. The app never holds the client secret: [signIn] opens
  * your server's start route in a Custom Tab, and [handleCallback] checks the state that came back.
@@ -72,6 +74,7 @@ class AnointedSignIn(
         try {
             CustomTabsIntent.Builder().build().launchUrl(activity, Uri.parse(request.startUrl))
         } catch (e: android.content.ActivityNotFoundException) {
+            android.util.Log.w(LOG_TAG, "No browser can open the sign-in start route", e)
             store.clear()
             throw AnointedSignInException(AnointedSignInException.PRESENTATION, "no browser can open the sign-in page")
         }
