@@ -139,7 +139,7 @@ effects.Register(SinId.Stealing, new MyDebuff());
 effects.Apply(SinId.Stealing, character);
 ```
 
-## Virtue catalog (4.1.0; the catalog is the only definition since 4.1.0)
+## Virtue catalog (4.1.0; the catalog is the only definition)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Virtues/`)
 

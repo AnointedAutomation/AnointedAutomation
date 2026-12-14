@@ -1,8 +1,10 @@
 # Changelog: AnointedAutomation.Concepts
 
-## 4.1.0, conscience charter and virtue classes folded into the catalog (breaking part, shipped in the same 4.1.0 by owner decision: no major bump)
+## 4.1.0 (breaking, shipped as a minor by owner decision: no major bump)
 
-The virtue catalog is now the single definition of every virtue, the way the sin catalog already is. Bumped major because public types were removed.
+Adds the virtue catalog and the conscience charter, and folds the virtue classes into the catalog.
+
+The virtue catalog is now the single definition of every virtue, the way the sin catalog already is. Public types were removed, which would normally need a major bump; the owner decided to ship it as a minor.
 
 - Removed the 58 public virtue classes: `Compassion`, `Protection`, `Kindness`, `RejoicingInTruth`, `Patience`, `SelfSacrifice`, `Forgiveness`, `Healing`, `Hospitality`, `HonoringTheVulnerable`, `TeachingTruth`, `RestoringLife`, `Atonement`, `JustRecompense`, `Deliverance`, `DefendingTheWeak`, `Righteousness`, `Pardon`, `CovenantFaithfulness`, `CreationOrder`, `ObedienceToGod`, `PromiseFulfilled`, `Trustworthiness`, `Humility`, `Generosity`, `Repentance`, `Trust`, `Worship`, `Peacemaking`, `CourageousFaith`, `Wisdom`, `Integrity`, `Reverence`, `Thankfulness`, `Contentment`, `Diligence`, `Discernment`, `Friendship`, `Grace`, `Provision`, `Comfort`, `Joy`, `Peace`, `Goodness`, `Fidelity`, `Gentleness`, `SelfControl`, `FeedingTheHungry`, `GivingDrink`, `ClothingTheNaked`, `CaringForTheSick`, `VisitingThePrisoner`, `PovertyOfSpirit`, `Mourning`, `Meekness`, `HungerForRighteousness`, `Purity` and `Endurance` (from `Virtues.cs`, `MoreVirtues.cs`, `AuditConcepts.cs` and `CanonConcepts.cs`). Replace `new Compassion()` with `VirtueCatalog.Concept(VirtueId.Compassion)`.
 - New `CataloguedVirtue`: a `MoralConcept` over a `VirtueEntry`, with `Entry`, `Name`, `Scripture`, `Restoration` and `Upholds(DivineAttribute)`. `VirtueCatalog.Concept(VirtueId)` now returns it (one shared instance per id, except `VirtueId.Love`, which is the `Love` triad and still throws).
@@ -14,7 +16,7 @@ The virtue catalog is now the single definition of every virtue, the way the sin
 - `Creed.ToJson()` gains a `conscienceCharter` object and `Creed.ToPrompt()` gains a `## Conscience charter` section listing each facet question with its verse.
 - New `ConscienceGate.Check(ConscienceAction)`, the deterministic conscience: one pure, rules-only method with no AI, no I/O and no state. An action declares its traits from the closed `ActionTrait` enum, so nothing parses free text. A clear sin blocks outright (deceit, taking without consent, harm, false witness, exploiting someone vulnerable, extortion, fraud) and the result names the `SinId`s, the violated `CharterFacetId`s and their verses. `Allow` needs a non-empty trait list in which every trait is benign; everything else, including `ActionTrait.Unknown` and an empty list, is `NeedsJudgment`, so the gate never allows by default. New `ConscienceAction` (id, actor, description, intent, traits, neighbors; an action that can touch another agent must name its neighbors), `ConscienceResult` (verdict, `ConscienceSource`, the facets upheld and violated, the sins, the scripture, the affected neighbors, a reason and an optional loving alternative), `ConscienceVerdict` (`Unknown = 0`, `Allow`, `Block`, `NeedsJudgment`, `Escalate`; the gate sets the middle three) and `ConscienceSource` (`Unknown = 0`, `Gate`, `Judgment`).
 
-## 4.1.0, virtue catalog (additive part)
+### Virtue catalog
 
 Adds the virtue catalog, the mirror of the sin catalog. Nothing existing was removed or changed in behavior.
 
