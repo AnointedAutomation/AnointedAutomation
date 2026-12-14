@@ -7,7 +7,7 @@
         "name": "Anointed Automation Corporation",
         "email": "fields.alexander@anointedautomation.net",
         "phone": "",
-        "description": "Anointed Automation Corporation is a small US software company (Georgia) that builds and maintains the AnointedAutomation open source libraries under the MIT license. We publish every package openly on NuGet, npm, PyPI, Packagist and Maven Central.",
+        "description": "Anointed Automation Corporation is a small US software company (Georgia) that builds and maintains the AnointedAutomation open source libraries under the MIT license. We publish our packages openly on NuGet, npm, PyPI, Packagist and Maven Central.",
         "webpageUrl": {
             "url": "https://github.com/AnointedAutomation"
         }
@@ -16,15 +16,27 @@
         {
             "guid": "anointedautomation-libraries",
             "name": "AnointedAutomation libraries",
-            "description": "A family of dependency-light open source libraries for .NET, JavaScript, Python, PHP, Swift and Android. Highlights: AnointedAutomation.Search (in-process full-text search with no dependencies, Apache Lucene and tantivy translated to C#), AnointedAutomation.Algorithms and Imaging (dependency-free algorithms, an ISO/IEC 18004 QR encoder and SVG/PNG rendering), Concepts and Mathematics (concept modeling and an epistemics engine), an OpenID Connect sign-in kit for JavaScript frameworks (React, Next.js, Vue, Nuxt, Angular, SvelteKit, React Native), Python, PHP, Swift, Android and .NET, plus shared logging, repository, middleware and serialization packages. The 30 NuGet packages have about 139,000 downloads.",
+            "description": "A family of dependency-light MIT libraries for .NET, JavaScript, Python, PHP, Swift and Android. Search: in-process full-text search with no dependencies (Apache Lucene and tantivy translated to C#). Identity and security: an OpenID Connect sign-in kit (React, Next.js, Vue, Nuxt, Angular, SvelteKit, React Native, Python, PHP, Swift, Android, .NET SSO and OWIN), API security middleware, AiUseGuard (PII redaction for AI prompts) and Cryptography (unreleased, under security review). Audit and compliance tools for small organizations, nonprofits and churches: Compliance (SOC 2, ISO 27001, HIPAA and GDPR readiness), A11yAudit (accessibility), SEO, Deliverability (email authentication), AdGrantsCompliance (Google Ad Grants rules), DonationReceipts and GrantKit, most with CLIs. Computing: Algorithms, Mathematics, Optimization, Imaging (QR codes to SVG and PNG), Concepts (concept modeling and an epistemics engine, with Anthropic, OpenAI and Gemini adapters) and Voice (TLS voice relay with Opus forwarding). Plus Roslyn analyzers and shared logging, repository, serialization and model packages. The 30 published NuGet packages have about 139,000 downloads.",
             "webpageUrl": {
                 "url": "https://github.com/AnointedAutomation/AnointedAutomation"
             },
             "repositoryUrl": {
                 "url": "https://github.com/AnointedAutomation/AnointedAutomation"
             },
-            "licenses": ["spdx:MIT"],
-            "tags": ["dotnet", "csharp", "search-engine", "full-text-search", "algorithms", "authentication", "openid-connect", "developer-tools", "libraries"]
+            "licenses": [
+                "spdx:MIT"
+            ],
+            "tags": [
+                "dotnet",
+                "csharp",
+                "search-engine",
+                "full-text-search",
+                "algorithms",
+                "authentication",
+                "openid-connect",
+                "developer-tools",
+                "libraries"
+            ]
         }
     ],
     "funding": {
@@ -45,7 +57,9 @@
                 "amount": 25000,
                 "currency": "USD",
                 "frequency": "yearly",
-                "channels": ["bank"]
+                "channels": [
+                    "bank"
+                ]
             }
         ]
     }
