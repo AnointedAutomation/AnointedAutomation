@@ -49,9 +49,13 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         {
             foreach (Type mapped in assembly.GetTypes())
             {
+                // A type in the global namespace has no namespace, so it sits outside every prefix. Skipping it is the
+                // honest answer; an empty string would pretend it matched.
+                string? mappedNamespace = mapped.Namespace;
                 if (!mapped.IsClass || mapped.IsAbstract || mapped.IsGenericTypeDefinition
                     || mapped.Name.Contains('<', StringComparison.Ordinal)
-                    || !(mapped.Namespace ?? string.Empty).StartsWith(namespacePrefix, StringComparison.Ordinal)
+                    || mappedNamespace == null
+                    || !mappedNamespace.StartsWith(namespacePrefix, StringComparison.Ordinal)
                     || BsonClassMap.IsClassMapRegistered(mapped))
                 {
                     continue;

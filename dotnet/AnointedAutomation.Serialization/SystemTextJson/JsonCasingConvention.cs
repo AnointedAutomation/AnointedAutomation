@@ -51,8 +51,14 @@ namespace AnointedAutomation.Serialization.SystemTextJson
             options.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.CamelCase));
             options.Converters.Add(new UtcDateTimeJsonConverter());
 
-            DefaultJsonTypeInfoResolver resolver =
-                options.TypeInfoResolver as DefaultJsonTypeInfoResolver ?? new DefaultJsonTypeInfoResolver();
+            // A fresh JsonSerializerOptions has no resolver at all, so creating one is the normal path; an existing
+            // DefaultJsonTypeInfoResolver is reused so the caller keeps the modifiers already on it.
+            DefaultJsonTypeInfoResolver? existing = options.TypeInfoResolver as DefaultJsonTypeInfoResolver;
+            DefaultJsonTypeInfoResolver resolver = new DefaultJsonTypeInfoResolver();
+            if (existing != null)
+            {
+                resolver = existing;
+            }
             resolver.Modifiers.Add(ApplyConvention);
             options.TypeInfoResolver = resolver;
         }

@@ -68,15 +68,28 @@ export function storedFiles(caseName) {
 }
 
 /**
+ * Reads the models a case asks a stack to build, so a test can tell a receipt case from a statement case. The one
+ * generated case is built here rather than read from a file it does not have.
+ *
+ * @param {string} caseName The case folder name.
+ * @returns {object} The parsed input file.
+ */
+export function inputOf(caseName) {
+  if (caseName === GENERATED_CASE) {
+    return generatedCase();
+  }
+
+  return JSON.parse(readFileSync(new URL(`${caseName}/input.json`, FIXTURE_ROOT), "utf8"));
+}
+
+/**
  * Builds one case and renders the files the npm stack produces for it.
  *
  * @param {string} caseName The case folder name.
  * @returns {{ outputs: Map<string, string>, householdIds: string[] }} The rendered files and the household ids.
  */
 export function renderCase(caseName) {
-  const input = caseName === GENERATED_CASE
-    ? generatedCase()
-    : JSON.parse(readFileSync(new URL(`${caseName}/input.json`, FIXTURE_ROOT), "utf8"));
+  const input = inputOf(caseName);
 
   const rendered = input.kind === "receipt" ? renderReceipt(input) : renderStatement(input);
   if (caseName === GENERATED_CASE) {

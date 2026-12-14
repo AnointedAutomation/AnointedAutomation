@@ -81,8 +81,14 @@ namespace AnointedAutomation.Repository.Mongo.Bson
             }
 
             string[] deny = denyList == null ? Array.Empty<string>() : denyList.ToArray();
-            return t => (t.Namespace ?? string.Empty).StartsWith(namespacePrefix, StringComparison.Ordinal)
-                && !deny.Contains(t.Name, StringComparer.Ordinal);
+            return t =>
+            {
+                string? ns = t.Namespace;
+                // A type in the global namespace has no namespace, so it matches no prefix.
+                return ns != null
+                    && ns.StartsWith(namespacePrefix, StringComparison.Ordinal)
+                    && !deny.Contains(t.Name, StringComparer.Ordinal);
+            };
         }
 
         private static void RegisterConvention(string namespacePrefix, string[] deny, bool ignoreExtraElements)

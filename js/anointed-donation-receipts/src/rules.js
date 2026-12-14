@@ -2,6 +2,7 @@
 
 import { GiftKind, ReceiptFinding } from "./models.js";
 import { usd } from "./money.js";
+import { TokenReplacer } from "./token-replacer.js";
 
 /**
  * The dollar thresholds the IRS sets for charitable acknowledgments and disclosures. They are legal facts rather
@@ -212,9 +213,10 @@ export const QuidProQuo = Object.freeze({
 
     let statement = null;
     if (disclosureRequired) {
-      statement = texts.quidProQuo
-        .replaceAll("{payment}", usd(paymentMinor))
-        .replaceAll("{value}", usd(benefitValueMinor));
+      statement = new TokenReplacer({
+        payment: usd(paymentMinor),
+        value: usd(benefitValueMinor),
+      }).replace(texts.quidProQuo);
     }
 
     return new QuidProQuoResult({
@@ -416,9 +418,10 @@ function statementFor(organization, gift, reportable, texts) {
       valueMinor += benefit.fairMarketValueMinor;
     }
 
-    return texts.goodsOrServicesProvided
-      .replaceAll("{description}", descriptions.join(", "))
-      .replaceAll("{value}", usd(valueMinor));
+    return new TokenReplacer({
+      description: descriptions.join(", "),
+      value: usd(valueMinor),
+    }).replace(texts.goodsOrServicesProvided);
   }
 
   if (organization.isReligiousOrg && gift.benefits.length > 0

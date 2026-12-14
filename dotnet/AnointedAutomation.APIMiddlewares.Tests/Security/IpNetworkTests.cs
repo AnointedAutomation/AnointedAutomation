@@ -86,8 +86,12 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
         public void List_FindMatchReturnsFirstMatchingRule()
         {
             IpNetworkList list = IpNetworkList.Parse(new string[] { "10.0.0.0/8", "2001:db8::/32" });
-            Assert.Equal("10.0.0.0/8", list.FindMatch(IPAddress.Parse("10.1.2.3"))?.Text);
-            Assert.Equal("2001:db8::/32", list.FindMatch(IPAddress.Parse("2001:db8::5"))?.Text);
+            IpNetwork? ipv4 = list.FindMatch(IPAddress.Parse("10.1.2.3"));
+            Assert.NotNull(ipv4);
+            Assert.Equal("10.0.0.0/8", ipv4.Text);
+            IpNetwork? ipv6 = list.FindMatch(IPAddress.Parse("2001:db8::5"));
+            Assert.NotNull(ipv6);
+            Assert.Equal("2001:db8::/32", ipv6.Text);
             Assert.Null(list.FindMatch(IPAddress.Parse("8.8.8.8")));
             Assert.False(IpNetworkList.Empty.Contains(IPAddress.Parse("8.8.8.8")));
         }

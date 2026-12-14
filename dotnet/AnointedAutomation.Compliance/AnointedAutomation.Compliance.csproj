@@ -31,6 +31,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="Resources/logging-markers.json" />
+    <EmbeddedResource Include="Resources/secret-safe-calls.json" />
     <EmbeddedResource Include="Resources/dependency-advisories.json" />
   </ItemGroup>
 

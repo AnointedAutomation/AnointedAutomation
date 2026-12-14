@@ -167,7 +167,19 @@ namespace AnointedAutomation.Optimization.Logging
             {
                 // Last-resort console write, kept on purpose: this catch runs inside the logging pipeline, so logging the
                 // subscriber's failure through LogMessage would re-enter Raise and could recurse without end.
-                Console.Error.WriteLine($"[AnointedAutomation.Logging] LogAdded subscriber {handler.Method.DeclaringType?.FullName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}: {ex}");
+                // FullName, not ToString(): the text names the type the way the old code did, and an unnamed generic
+                // parameter has no full name, so "" (the old output for a null declaring type) says that.
+                Type? declaringType = handler.Method.DeclaringType;
+                string declaringTypeName = string.Empty;
+                if (declaringType != null)
+                {
+                    string? declaringTypeFullName = declaringType.FullName;
+                    if (declaringTypeFullName != null)
+                    {
+                        declaringTypeName = declaringTypeFullName;
+                    }
+                }
+                Console.Error.WriteLine($"[AnointedAutomation.Logging] LogAdded subscriber {declaringTypeName}.{handler.Method.Name} threw while handling a {log.messageType} log from {log.LocalOperationName}: {ex}");
             }
         }
     }

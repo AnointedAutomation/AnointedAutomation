@@ -54,7 +54,11 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
         public Task DisposeAsync()
         {
-            Runner?.Dispose();
+            IMongoRunner? runner = Runner;
+            if (runner != null)
+            {
+                runner.Dispose();
+            }
             return Task.CompletedTask;
         }
     }

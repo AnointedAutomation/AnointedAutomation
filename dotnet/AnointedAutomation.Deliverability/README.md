@@ -8,26 +8,63 @@ DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, Gmail and 
 
 MIT licensed. Targets net10.0. Installs with `dotnet add package AnointedAutomation.Deliverability`.
 
+## Coverage
+
+| Area | Checks | Source RFC or page |
+|---|---|---|
+| SPF | `SpfChecker`: record publication, token syntax, the 10-lookup and 2-void-lookup limits, `include` and `redirect` loops, the `all` verdict, record size, authorized ranges | RFC 7208 |
+| DKIM | `DkimChecker`: selector keys, CNAME chains, key type and size, revoked and test keys, SHA-1-only signing | RFC 6376, RFC 8301 |
+| DMARC | `DmarcChecker`: policy, alignment, aggregate and forensic reporting, external report authorization, subdomain policy | RFC 7489 |
+| Unsubscribe headers | `UnsubscribeHeaderChecker`: `List-Unsubscribe`, the `List-Unsubscribe-Post` one-click token, DKIM coverage of both headers | RFC 2369, RFC 8058 |
+| Reverse DNS | `PtrChecker`: forward-confirmed PTR records for every sending address | Google sender guidelines |
+| Readiness score | `ReadinessScorer`: one 0 to 100 score and a ready flag per provider, with the failed and unassessed requirements | Google sender guidelines, Yahoo Sender Hub |
+| 10DLC campaign | `TenDlcPreflight`: use case, description, samples, opt-in, opt-out, help, privacy policy, terms, prohibited content | The Campaign Registry, CTIA |
+| DNS | `IDnsResolver`, `UdpTcpDnsResolver`: every network read, with timeouts and size limits | RFC 1035 |
+
+## Quick start
+
+```csharp
+using AnointedAutomation.Deliverability;
+using AnointedAutomation.Deliverability.Dns;
+using AnointedAutomation.Deliverability.Spf;
+
+DnsResolverOptions options = DnsResolverOptions.Recommended(DnsResolverOptions.FromSystem());
+UdpTcpDnsResolver resolver = new UdpTcpDnsResolver(options);
+
+SpfResult spf = await SpfChecker.CheckAsync("example.org", resolver);
+foreach (DeliverabilityFinding finding in spf.Findings)
+{
+    Console.WriteLine(finding.Code + ": " + finding.Message);
+}
+```
+
+The checks never throw for an audit outcome: a missing, duplicated or broken record is a finding. Pass any other
+`IDnsResolver` to run the same check over fixed answers, as the tests and the
+[examples](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/examples/deliverability) do.
+
+## Fix guide
+
+Every finding code has one plain-language entry with what it means, why Gmail and Yahoo care and the record to change:
+[Deliverability fix guide](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md).
+Send that page to the person who owns DNS, not the RFC.
+
+## Limits
+
+- No live reputation data. This package does not read Postmaster Tools, a blocklist, a seed list or a complaint feed,
+  so a score of 100 says the published records are right, not that the mail lands in the inbox.
+- No content checking. Nothing reads the body of a message, so spam and phishing checks are out of scope.
+- No TLS or format probe. The readiness rows `tls` and `message-format` are always `NotAssessed`.
+- No Public Suffix List. The caller passes the organizational domain, because a bundled list would go stale.
+- DNS changes take up to 48 hours to appear. A new record can pass a minute later on one resolver and fail on another
+  until the change propagates.
+
 ## Status
 
-This release adds the SPF check tracked by #838, the DKIM selector check tracked by #839, the DMARC check
-tracked by #840, the unsubscribe header check tracked by #841 and the 10DLC campaign preflight tracked by #843 to
-the skeleton from #836: the typed finding and report, the `DnsResult` contract every check reads DNS through,
-`SpfChecker`, `DkimChecker`, `DmarcChecker`, `UnsubscribeHeaderChecker` and `TenDlcPreflight`. The other checks
-ship in the epic's child issues:
-
-| Area | Issue |
-|---|---|
-| DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| Gmail and Yahoo bulk-sender readiness score | #842 |
-| 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes | #844 |
-| npm port of the checks and scorer with identical findings | #845 |
-| Deterministic fake-resolver suite and cross-stack fixtures | #846 |
-
-Until #837 lands there is no default resolver in this package; a check cannot touch the network, so every test and
-every caller supplies an `IDnsResolver`.
+The package ships every check in the coverage table above: the SPF, DKIM and DMARC checks, the unsubscribe header
+check, the reverse DNS check, the Gmail and Yahoo readiness score and the 10DLC preflight. A check runs over the default
+`UdpTcpDnsResolver` and takes any other `IDnsResolver`, so a test needs no network. The command-line report ships as
+the `AnointedAutomation.Deliverability.Cli` dotnet tool, and the npm package `@anointedautomation/anointed-deliverability`
+returns the same codes, messages and JSON.
 
 ## Findings
 
@@ -278,7 +315,17 @@ age-gated and prohibited-content flags. `CampaignUseCase` uses The Campaign Regi
 check as a finding, never thrown.
 
 The rules are a data table, `TenDlc/tendlc-rules.json`, embedded in this package as
-`AnointedAutomation.Deliverability.tendlc-rules.json`, because carrier requirements change and differ. The table holds
+`AnointedAutomation.Deliverability.tendlc-rules.json`, because carrier requirements change and differ.
+
+### How to update the 10DLC table
+
+1. Open `TenDlc/tendlc-rules.json` and change the rule, its `severity`, its `enabled` flag or its `source`.
+2. Set `lastVerified` on every rule you re-checked to the date you checked it, so the next reader knows how old it is.
+3. Do not add a code this package has no check for. A bad table, an unknown key or a duplicate code is refused at load
+   with `InvalidDataException`, so the mistake cannot reach a caller.
+4. Copy the file to `js/anointed-deliverability/data/tendlc-rules.json` unchanged. A test compares the two files byte for
+   byte, so the npm port reports the same findings.
+5. Cite the page that states the rule in `source`, and re-read it. Carrier rules change without a notice. The table holds
 the parameters (minimum description length, sample limits, shortener hosts, marketing keywords, opt-out pattern) and
 one entry per rule with its `severity`, an `enabled` flag, the `source` that explains it and the `lastVerified` date.
 `TenDlcPreflight.Load(stream)` reads a custom table, so a caller can disable a rule without a release; a table with an
@@ -406,6 +453,12 @@ public interface IDnsResolver
     Task<DnsResult> QueryCnameAsync(string name, CancellationToken ct);
 }
 ```
+
+To add a custom resolver, implement these six methods in a class of your own and pass the instance to any check, for
+example `SpfChecker.CheckAsync("example.org", new MyResolver())`. A resolver may wrap a provider SDK, a cache or a
+fixture, as long as every query returns a `DnsResult` instead of throwing for a DNS outcome. The
+[example resolver](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/dotnet/Program.cs)
+is the smallest one, and it answers from a fixed map.
 
 A `DnsResult` is a `Status` and the text `Records` of the answer. Ordinary DNS outcomes are statuses, never exceptions:
 `Ok`, `NxDomain`, `NoData`, `Timeout` and `ServerFail` (plus the undetermined `None`, which a resolver never returns and

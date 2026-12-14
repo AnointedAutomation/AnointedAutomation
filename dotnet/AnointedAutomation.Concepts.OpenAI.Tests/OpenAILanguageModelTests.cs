@@ -63,7 +63,9 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             Assert.Equal(TestKit.ValidReply, reply);
             Assert.Single(handler.Requests);
             Assert.Equal(HttpMethod.Post, handler.Requests[0].Method);
-            Assert.Equal("https://api.openai.com/v1/chat/completions", handler.Requests[0].RequestUri?.ToString());
+            Uri? requestUri = handler.Requests[0].RequestUri;
+            Assert.NotNull(requestUri);
+            Assert.Equal("https://api.openai.com/v1/chat/completions", requestUri.ToString());
             AuthenticationHeaderValue? authorization = handler.Requests[0].Headers.Authorization;
             Assert.NotNull(authorization);
             Assert.Equal("Bearer " + TestKit.ApiKey, authorization.ToString());
@@ -168,7 +170,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             Assert.NotNull(failed.InnerException);
             Assert.Equal(3, handler.Requests.Count);
             Assert.Equal(2, logger.Entries.Count(e => e.messageType == MessageType.Warning));
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
             AssertKeyNeverLogged(logger);
         }
 
@@ -307,7 +309,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             // Assert
             Assert.Equal(400, failed.Status);
             Assert.Single(handler.Requests);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -363,7 +365,7 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
             // Assert
             Assert.Contains(setting, failed.Message, StringComparison.Ordinal);
             Assert.DoesNotContain(TestKit.ApiKey, failed.Message, StringComparison.Ordinal);
-            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && e.ExceptionType == failed.GetType().FullName);
+            Assert.Contains(logger.Entries, e => e.messageType == MessageType.Critical && string.Equals(e.ExceptionType, failed.GetType().FullName, StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -512,7 +514,13 @@ namespace AnointedAutomation.Concepts.OpenAI.Tests
                     Assert.True(element.TryGetProperty("additionalProperties", out JsonElement additional), "An object with properties lacks additionalProperties.");
                     Assert.Equal(JsonValueKind.False, additional.ValueKind);
                     Assert.True(element.TryGetProperty("required", out JsonElement required), "An object with properties lacks required.");
-                    List<string> requiredNames = required.EnumerateArray().Select(r => r.GetString() ?? string.Empty).ToList();
+                    List<string> requiredNames = new List<string>();
+                    foreach (JsonElement requiredName in required.EnumerateArray())
+                    {
+                        string? name = requiredName.GetString();
+                        Assert.NotNull(name);
+                        requiredNames.Add(name);
+                    }
                     foreach (JsonProperty property in properties.EnumerateObject())
                     {
                         Assert.Contains(property.Name, requiredNames);

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<OutputType>Exe</OutputType>
+		<TargetFramework>net10.0</TargetFramework>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<ImplicitUsings>disable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<PackAsTool>true</PackAsTool>
+		<ToolCommandName>anointed-algo</ToolCommandName>
+		<PackageId>AnointedAutomation.Algorithms.Cli</PackageId>
+		<Version>1.0.0</Version>
+		<PackageProjectUrl>https://www.anointedautomation.net/open-source</PackageProjectUrl>
+		<Title>AnointedAutomation.Algorithms.Cli</Title>
+		<Company>Anointed Automation Corporation - Alexander Fields</Company>
+		<Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
+		<Description>anointed-algo: a command-line calculator that runs any AnointedAutomation.Algorithms algorithm and prints JSON.</Description>
+		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
+		<PackageTags>algorithms;calculator;cli;dotnet-tool</PackageTags>
+		<PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/develop/dotnet/AnointedAutomation.Algorithms.Cli</PackageReleaseNotes>
+		<Authors>Anointed Automation Corporation, Alexander Fields</Authors>
+		<PackageReadmeFile>README.md</PackageReadmeFile>
+		<PackageLicenseExpression>MIT</PackageLicenseExpression>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\AnointedAutomation.Algorithms\AnointedAutomation.Algorithms.csproj" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<InternalsVisibleTo Include="AnointedAutomation.Algorithms.Cli.Tests" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<None Include="README.md" Pack="true" PackagePath="/" />
+	</ItemGroup>
+
+</Project>

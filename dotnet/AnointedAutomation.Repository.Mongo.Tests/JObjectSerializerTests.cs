@@ -100,8 +100,12 @@ namespace AnointedAutomation.Repository.Mongo.Tests
 
             // Assert
             Assert.NotNull(result);
-            Assert.Equal("test", result["name"]?.ToString());
-            Assert.Equal(456, result["value"]?.ToObject<int>());
+            JToken? name = result["name"];
+            Assert.NotNull(name);
+            Assert.Equal("test", name.ToString());
+            JToken? value = result["value"];
+            Assert.NotNull(value);
+            Assert.Equal(456, value.ToObject<int>());
         }
 
         [Fact]
@@ -216,9 +220,21 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             Assert.NotNull(result);
 
             // Assert
-            Assert.Equal(original["id"]?.ToString(), result["id"]?.ToString());
-            Assert.Equal(original["count"]?.ToObject<int>(), result["count"]?.ToObject<int>());
-            Assert.Equal(original["active"]?.ToObject<bool>(), result["active"]?.ToObject<bool>());
+            JToken? originalId = original["id"];
+            JToken? resultId = result["id"];
+            Assert.NotNull(originalId);
+            Assert.NotNull(resultId);
+            Assert.Equal(originalId.ToString(), resultId.ToString());
+            JToken? originalCount = original["count"];
+            JToken? resultCount = result["count"];
+            Assert.NotNull(originalCount);
+            Assert.NotNull(resultCount);
+            Assert.Equal(originalCount.ToObject<int>(), resultCount.ToObject<int>());
+            JToken? originalActive = original["active"];
+            JToken? resultActive = result["active"];
+            Assert.NotNull(originalActive);
+            Assert.NotNull(resultActive);
+            Assert.Equal(originalActive.ToObject<bool>(), resultActive.ToObject<bool>());
         }
     }
 }

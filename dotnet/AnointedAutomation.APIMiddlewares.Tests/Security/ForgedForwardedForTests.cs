@@ -245,7 +245,9 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
             DefaultHttpContext context = Make("127.0.0.1", "203.0.113.9", null);
             context.RequestServices = new ServiceCollection().BuildServiceProvider();
 
-            Assert.Equal("127.0.0.1", ClientIpResolver.Resolve(context, null, false)?.ToString());
+            IPAddress? resolved = ClientIpResolver.Resolve(context, null, false);
+            Assert.NotNull(resolved);
+            Assert.Equal("127.0.0.1", resolved.ToString());
         }
 
         /// <summary>

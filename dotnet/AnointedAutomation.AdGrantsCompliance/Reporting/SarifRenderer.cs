@@ -150,7 +150,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
         private static string Kind(string ruleId)
         {
             if (string.Equals(ruleId, "account-ctr", StringComparison.Ordinal)
-                || string.Equals(ruleId, "conversion-tracking", StringComparison.Ordinal))
+                || string.Equals(ruleId, "conversion.zero-month", StringComparison.Ordinal))
             {
                 return "month";
             }

@@ -3,11 +3,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  PassThroughHtmlRenderer,
   ReceiptBuilder,
   ReceiptTemplate,
   StatementBuilder,
   StatementTemplate,
   escapeHtml,
+  htmlEncode,
 } from "../src/index.js";
 import { donor, gift, organization, receiptOptions, statementOptions } from "./sample.js";
 
@@ -78,6 +80,39 @@ test("html encodes accents and keeps the characters above 255", () => {
  */
 test("html escapes the five sensitive characters", () => {
   assert.equal(escapeHtml("a & b < c > d \" e ' f"), "a &amp; b &lt; c &gt; d &quot; e &#39; f");
+});
+
+/**
+ * Proves the `htmlEncode` name the .NET template stack uses is the same encoder as `escapeHtml`, so a ported caller
+ * gets the .NET bytes.
+ */
+test("htmlEncode is the same encoder as escapeHtml", () => {
+  assert.equal(htmlEncode("José & <b>"), escapeHtml("José & <b>"));
+  assert.equal(htmlEncode("José & <b>"), "Jos&#233; &amp; &lt;b&gt;");
+});
+
+/**
+ * Proves the pass-through renderer writes the rendered document as UTF-8 bytes and changes nothing, so a stored HTML
+ * file and an HTTP body carry the same bytes.
+ */
+test("the pass-through renderer writes the document as utf-8 bytes", () => {
+  const receipt = ReceiptBuilder.build(organization(), donor(), gift({ amountMinor: 25000 }), receiptOptions());
+  const html = new ReceiptTemplate().renderHtml(receipt);
+  const bytes = new PassThroughHtmlRenderer().render(html);
+
+  assert.ok(bytes instanceof Uint8Array);
+  assert.equal(bytes.length, new TextEncoder().encode(html).length);
+  assert.equal(new TextDecoder().decode(bytes), html);
+  assert.equal(bytes[0], 0x3c);
+});
+
+/**
+ * Proves the pass-through renderer refuses a value that is not rendered HTML, so it never writes an empty file or a
+ * text of the wrong type.
+ */
+test("the pass-through renderer refuses a non-text document", () => {
+  assert.throws(() => new PassThroughHtmlRenderer().render(""), TypeError);
+  assert.throws(() => new PassThroughHtmlRenderer().render(undefined), TypeError);
 });
 
 /**

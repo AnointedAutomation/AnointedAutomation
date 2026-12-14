@@ -92,7 +92,7 @@ namespace AnointedAutomation.Cryptography.Tests
         public void Iterate_OneMillionIterations_WhenSlowVectorsEnabled_ReturnsExpectedOutput()
         {
             // Arrange
-            if (Environment.GetEnvironmentVariable("RUN_SLOW_VECTORS") != "1")
+            if (!string.Equals(Environment.GetEnvironmentVariable("RUN_SLOW_VECTORS"), "1", StringComparison.Ordinal))
             {
                 return;
             }

@@ -28,7 +28,8 @@ namespace AnointedAutomation.Compliance.Tests
             {
                 string profile = definition.profile == AppStoreProfile.Apple ? "apple" : "google";
                 List<YamlControl> matches = documented.FindAll(
-                    item => item.Id == definition.Id && item.Profile == profile);
+                    item => string.Equals(item.Id, definition.Id, StringComparison.Ordinal)
+                        && string.Equals(item.Profile, profile, StringComparison.Ordinal));
 
                 Assert.True(matches.Count == 1, "controls.yaml must list " + definition.Id + " once for " + profile + ".");
                 Assert.Equal(definition.Title, matches[0].Title);

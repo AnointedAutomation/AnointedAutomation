@@ -8,9 +8,11 @@ import { FakeDnsResolver } from "./fake-resolver.js";
 import { BadBase64, Ed25519, Rsa1024, Rsa2048, Rsa512 } from "./dkim-fixtures.js";
 
 // Covers #839: the DKIM selector check per RFC 6376, answered by the fake resolver so no test touches the network.
+// Each test carries the name of its .NET twin in DkimCheckerTests, in camelCase, so a reviewer can line the two up
+// one by one.
 
 // Proves a 2048-bit rsa key record is read as 2048 bits and reports nothing.
-test("a 2048-bit rsa key reports nothing", async () => {
+test("rsa2048_NoFindings", async () => {
   const result = await checkDkim("example.com", ["q"], {}, resolverWith(Rsa2048));
 
   assert.equal(result.findings.length, 0);
@@ -21,7 +23,7 @@ test("a 2048-bit rsa key reports nothing", async () => {
 });
 
 // Proves a 1024-bit rsa key is accepted with an info finding, because 2048 is the recommendation.
-test("a 1024-bit rsa key is a key-short info", async () => {
+test("rsa1024_KeyShortInfo", async () => {
   const result = await checkDkim("example.com", ["q"], {}, resolverWith(Rsa1024));
 
   const finding = required(result, "dkim.key-short");
@@ -31,7 +33,7 @@ test("a 1024-bit rsa key is a key-short info", async () => {
 });
 
 // Proves a 512-bit rsa key is an error, because receivers reject keys under 1024 bits.
-test("a 512-bit rsa key is a key-too-short error", async () => {
+test("rsa512_KeyTooShortError", async () => {
   const result = await checkDkim("example.com", ["q"], {}, resolverWith(Rsa512));
 
   assert.equal(required(result, "dkim.key-too-short").severity, DeliverabilitySeverity.Error);
@@ -39,7 +41,7 @@ test("a 512-bit rsa key is a key-too-short error", async () => {
 });
 
 // Proves an empty p= is read as a revoked key, and no key length is invented for it.
-test("an empty p= is a revoked key", async () => {
+test("emptyP_RevokedWarning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "q._domainkey.example.com", txt("v=DKIM1; k=rsa; p="));
 
@@ -52,7 +54,7 @@ test("an empty p= is a revoked key", async () => {
 });
 
 // Proves t=y is a test-mode warning and does not hide the valid key.
-test("the t=y flag is a test-mode warning", async () => {
+test("testFlag_TestModeWarning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "q._domainkey.example.com", txt(`v=DKIM1; k=rsa; t=y:s; p=${Rsa2048}`));
 
@@ -64,7 +66,7 @@ test("the t=y flag is a test-mode warning", async () => {
 });
 
 // Proves a 32-byte ed25519 key is read as a 256-bit key with no findings.
-test("a 32-byte ed25519 key reports nothing", async () => {
+test("ed25519_32Bytes_NoFindings", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "q._domainkey.example.com", txt(`v=DKIM1; k=ed25519; p=${Ed25519}`));
 
@@ -76,7 +78,7 @@ test("a 32-byte ed25519 key reports nothing", async () => {
 });
 
 // Proves a p= that is not base64 is a syntax error, not a guess at a key.
-test("a p= that is not base64 is a syntax error", async () => {
+test("badBase64_SyntaxError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "q._domainkey.example.com", txt(`v=DKIM1; k=rsa; p=${BadBase64}`));
 
@@ -87,7 +89,7 @@ test("a p= that is not base64 is a syntax error", async () => {
 });
 
 // Proves a two-hop CNAME chain is followed to the provider's name before the TXT read.
-test("a CNAME chain is followed", async () => {
+test("cnameChain_Followed", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("CNAME", "q._domainkey.example.com", dns("a.example.net"));
   resolver.set("CNAME", "a.example.net", dns("b.example.net"));
@@ -102,7 +104,7 @@ test("a CNAME chain is followed", async () => {
 });
 
 // Proves a chain of nine CNAME hops is an error and the ninth name is never queried for TXT.
-test("a nine-hop CNAME chain is too long", async () => {
+test("cnameNineHops_TooLongError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("CNAME", "q._domainkey.example.com", dns("h1.example.net"));
   for (let i = 1; i <= 8; i++) {
@@ -118,7 +120,7 @@ test("a nine-hop CNAME chain is too long", async () => {
 });
 
 // Proves a selector the caller asked for but that has no record is an error and that no key found is an error too.
-test("a requested selector with no record is an error", async () => {
+test("requestedSelectorMissing_Error", async () => {
   const resolver = new FakeDnsResolver();
 
   const result = await checkDkim("example.com", ["q"], {}, resolver);
@@ -129,7 +131,7 @@ test("a requested selector with no record is an error", async () => {
 });
 
 // Proves an empty selector list fails fast when discovery is off, before any DNS read.
-test("no selectors and no discovery throws", async () => {
+test("noSelectorsNoDiscovery_Throws", async () => {
   const resolver = new FakeDnsResolver();
 
   await assert.rejects(() => checkDkim("example.com", [], {}, resolver), /Pass at least one selector/);
@@ -137,7 +139,7 @@ test("no selectors and no discovery throws", async () => {
 });
 
 // Proves discovery probes the common names, reports the one it finds and does not report the missing ones.
-test("discovery finds selector1 and ignores the missing names", async () => {
+test("discovery_FindsSelector1_IgnoresMissing", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "selector1._domainkey.example.com", txt(`v=DKIM1; k=rsa; p=${Rsa2048}`));
 
@@ -152,7 +154,7 @@ test("discovery finds selector1 and ignores the missing names", async () => {
 });
 
 // Proves an h= list of only sha1 is a warning under RFC 8301, even when the key itself is valid.
-test("an h= list of only sha1 warns", async () => {
+test("sha1Only_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "q._domainkey.example.com", txt(`v=DKIM1; k=rsa; h=sha1; p=${Rsa2048}`));
 
@@ -164,7 +166,7 @@ test("an h= list of only sha1 warns", async () => {
 });
 
 // Proves an unknown k= value is an error and no key length is guessed.
-test("an unknown k= value is a key-type error", async () => {
+test("unknownKeyType_KeyTypeError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "q._domainkey.example.com", txt(`v=DKIM1; k=ecdsa; p=${Rsa2048}`));
 
@@ -176,7 +178,7 @@ test("an unknown k= value is a key-type error", async () => {
 });
 
 // Proves a TIMEOUT answer is a warning naming the name and status, not an exception.
-test("a DNS timeout is a warning", async () => {
+test("dnsTimeout_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "q._domainkey.example.com", new DnsResult(DnsStatus.timeout, []));
 

@@ -565,8 +565,9 @@ domain, so no Public Suffix List is bundled), `headers <file|->` runs the RFC 80
 is 100 less 20 per error and 5 per warning and never below zero, and the exit codes are 0 passed, 1 failed and 2 usage
 error. Every handled error is logged at Warning through `AnointedAutomation.Logging` and the same line goes to standard
 error, and `--version` reads `AssemblyInformationalVersion` and throws when it is absent, so no version is invented. The
-npm bin (`js/anointed-deliverability/cli.js`) still prints the usage only: it gains the commands in #981, after the npm
-port of the checks.
+npm bin (`npx anointed-deliverability`, `js/anointed-deliverability/cli.js`) runs the same three commands, flags,
+readable text, JSON and exit codes, checked against the `cli` goldens (#981); `src/cli.js` holds `run(argv, io)` so a
+test injects a fake resolver.
 Tests: `AnointedAutomation.Deliverability.Cli.Tests`.
 
 ### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
@@ -629,6 +630,42 @@ crawls the site with the guarded fetcher, runs the native rules plus any `--axe-
 (`--format text|markdown|html|json|sarif`, `--output`, `--out-dir` for one file per format from one crawl) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
 argument or unreadable input. A run that read no page fails the gate, and the summary names the pages read. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
 rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
+
+### 22. AnointedAutomation.Cryptography v0.1.0 (`dotnet/AnointedAutomation.Cryptography/`)
+The cryptography behind the chat relay and device linking, with an open security review (#743). Not packable yet:
+`IsPackable=false`, version 0.1.0, `net10.0`, no dependency outside the base class library.
+
+- Primitives: `X25519`, `Ed25519`, `Hkdf` (RFC 5869), `Pbkdf2` (RFC 8018) and `AesGcm256` (NIST SP 800-38D), with the
+  sizes as constants (`AesGcm256.KeyLength` 32, `NonceLength` 12, `TagLength` 16).
+- Identity: `IdentityKeys` with `SignedPrekey`, `OneTimePrekey`, `OneTimePrekeyPublic`, `KeyBundle` and `KeyBundles`,
+  `DeviceProof`, and `IdentityVerification` for safety numbers and contact codes.
+- Device linking: `DeviceLink`, `LinkRequest` and `LinkRequestPublic`, with a six digit approval code shown on both
+  devices.
+- Messages: `MessageEnvelope` for a set of devices, `MessageFranking` and `FrankedContent` for relay reports,
+  `ChannelCrypto` with `ChannelKeyring`, `ChannelHeader`, `ChannelOpenResult`, `ChannelError` and `ReplayLedger` for
+  group channels, and `VoiceKeys` for one voice channel in one epoch.
+- Storage and encoding: `BackupContainer` with `BackupOpenError` (STREAM segments), `BlobCrypto`, `RecoveryBackup`
+  (PBKDF2-HMAC-SHA-512), `WireEncoding` and `CryptographyInfo`.
+- **Dependencies:** **Internal:** none. **External:** none.
+- Tests: `AnointedAutomation.Cryptography.Tests` (Wycheproof and RFC vectors, fuzz, wire encoding).
+- README.md: usage and reference.
+
+### 23. AnointedAutomation.Compliance.Cli v1.0.0 (`dotnet/AnointedAutomation.Compliance.Cli/`)
+The `anointed-compliance` command: it runs the SOC 2, ISO 27001, HIPAA and GDPR readiness auditors over a local checkout,
+writes JSON and SARIF, and exits on a failure rule. Not packable yet (`IsPackable=false`, version 1.0.0). Readiness
+only, never a certification.
+
+- `ComplianceCommand` parses `run --framework <soc2|iso27001|hipaa|gdpr> --path <directory>` plus `--json`, `--sarif`,
+  `--soa` (ISO/IEC 27001 only), `--baseline`, `--update-baseline` and `--fail-on <new|any|none>`. The framework and an
+  existing directory are required, and each option is accepted once.
+- `ComplianceCli` writes the reports, prints the summary and returns 0 (rule met, `none`, or `--help`), 1 (rule not met)
+  or 2 (usage error, unreadable baseline, failed audit or write). `ComplianceBaseline` loads, writes and diffs the
+  baseline.
+- `--fail-on new` compares against `.github/compliance-baselines/<framework>.json`; a missing baseline is exit code 2,
+  never an empty backlog.
+- **Dependencies:** **Internal:** AnointedAutomation.Compliance, AnointedAutomation.Logging. **External:** none.
+- Tests: `AnointedAutomation.Compliance.Tests` (`ComplianceCliTests`).
+- README.md: usage and reference.
 
 ## JavaScript Packages (`js/`)
 
@@ -694,12 +731,12 @@ the household resolver, year-end statements, HTML and text templates and the fix
 - Tests: `test/*.test.js` (node:test). `test/parity.test.js` compares every produced receipt JSON/HTML/text and
   statement list/HTML/text with `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/` byte for byte.
 
-### @anointedautomation/anointed-a11y-audit v1.0.0 (`js/anointed-a11y-audit/`)
+### @anointedautomation/anointed-a11y-audit v1.2.0 (`js/anointed-a11y-audit/`)
 WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies, the JS mirror of AnointedAutomation.A11yAudit.
 
 - `src/model.js`: `A11yRule`, `A11yFinding` (escaped 200-character snippet), `A11yLevel`, `A11yImpact`, `A11yStatus`
   and `A11ySource` (numeric values equal the .NET enums).
-- `src/rules.js` + `src/registry.js`: the nineteen native rules and `ruleRegistry` (`find`, `allRules`).
+- `src/rules.js` + `src/registry.js`: the forty-six native page rules, the site rule and `ruleRegistry` (`find`, `allRules`).
   `src/engine.js`: `evaluatePage`, `evaluateSite`, `auditPages` (offline) and the shared finding order.
 - `src/crawl.js`: `createGuardedFetch` (host guard, one same-host redirect, byte cap, timeout), `crawlSite` (page cap,
   robots.txt, sitemap, same-host, one read per page) and `auditSite`. `src/axe.js`: `parseAxeResults`, `mergeAxeResults`.

@@ -96,7 +96,8 @@ namespace AnointedAutomation.Voice.Tests
             foreach (TypeDefinitionHandle handle in reader.TypeDefinitions)
             {
                 TypeDefinition definition = reader.GetTypeDefinition(handle);
-                if (reader.GetString(definition.Name) == type.Name && reader.GetString(definition.Namespace) == type.Namespace)
+                if (string.Equals(reader.GetString(definition.Name), type.Name, StringComparison.Ordinal)
+                    && string.Equals(reader.GetString(definition.Namespace), type.Namespace, StringComparison.Ordinal))
                 {
                     return definition;
                 }

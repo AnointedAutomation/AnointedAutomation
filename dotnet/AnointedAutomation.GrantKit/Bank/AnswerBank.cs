@@ -68,6 +68,57 @@ namespace AnointedAutomation.GrantKit.Bank
         }
 
         /// <summary>
+        /// Finds every answer that carries the tags, retired answers included, ordered by id in ordinal order so the
+        /// same bank always answers a lookup the same way.
+        /// </summary>
+        /// <param name="tags">The tags to look for, at least one. Each is matched case-insensitively.</param>
+        /// <param name="match">Whether one tag or every tag must be present. <see cref="TagMatch.None"/> is rejected.</param>
+        /// <returns>The matching answers, in id order.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="tags"/> is null.</exception>
+        /// <exception cref="ArgumentException">
+        /// The list is empty, a tag is blank, or <paramref name="match"/> is None.
+        /// </exception>
+        public IReadOnlyList<Answer> FindByTags(IEnumerable<string> tags, TagMatch match)
+        {
+            if (tags == null)
+            {
+                throw new ArgumentNullException(nameof(tags));
+            }
+            if (match == TagMatch.None || (match != TagMatch.Any && match != TagMatch.All))
+            {
+                throw new ArgumentException(
+                    "A tag lookup needs a match of Any or All, not " + match + ".", nameof(match));
+            }
+
+            List<string> wanted = new List<string>();
+            foreach (string tag in tags)
+            {
+                if (string.IsNullOrWhiteSpace(tag))
+                {
+                    throw new ArgumentException("A tag to look for must not be blank.", nameof(tags));
+                }
+                wanted.Add(tag.Trim().ToLowerInvariant());
+            }
+            if (wanted.Count == 0)
+            {
+                throw new ArgumentException("A tag lookup needs at least one tag.", nameof(tags));
+            }
+
+            List<Answer> matches = new List<Answer>();
+            IReadOnlyList<Answer> answers = Store.All();
+            for (int i = 0; i < answers.Count; i++)
+            {
+                if (Carries(answers[i], wanted, match))
+                {
+                    matches.Add(answers[i]);
+                }
+            }
+
+            matches.Sort((left, right) => string.CompareOrdinal(left.Id, right.Id));
+            return matches.AsReadOnly();
+        }
+
+        /// <summary>
         /// Writes the whole bank as JSON in a fixed order: <c>schemaVersion</c> then every answer in id order. The same
         /// input gives the same bytes on every run.
         /// </summary>
@@ -97,6 +148,38 @@ namespace AnointedAutomation.GrantKit.Bank
                 }
                 return Encoding.UTF8.GetString(stream.ToArray());
             }
+        }
+
+        private static bool Carries(Answer answer, IReadOnlyList<string> wanted, TagMatch match)
+        {
+            int found = 0;
+            for (int i = 0; i < wanted.Count; i++)
+            {
+                if (HasTag(answer, wanted[i]))
+                {
+                    found++;
+                }
+            }
+
+            if (match == TagMatch.All)
+            {
+                return found == wanted.Count;
+            }
+
+            return found > 0;
+        }
+
+        private static bool HasTag(Answer answer, string tag)
+        {
+            for (int i = 0; i < answer.Tags.Count; i++)
+            {
+                if (string.Equals(answer.Tags[i], tag, StringComparison.Ordinal))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static void WriteAnswer(Utf8JsonWriter writer, Answer answer)

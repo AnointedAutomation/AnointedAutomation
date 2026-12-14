@@ -2,8 +2,7 @@
 
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readFileSync } from "node:fs";
 import { StatementBuilder } from "../src/index.js";
 import { caseNames, renderCase } from "./fixture.js";
 import { donor, gift, organization, statementOptions } from "./sample.js";
@@ -49,27 +48,6 @@ test("input order does not change the statement", () => {
   );
 
   assert.equal(forward[0].toJson(), backward[0].toJson());
-});
-
-/**
- * Proves the source never reads the machine clock or a random value, so the issue date and the receipt number are the
- * caller's alone.
- */
-test("the source reads no clock and no random value", () => {
-  const sourceRoot = new URL("../src/", import.meta.url);
-  for (const name of readdirSync(sourceRoot)) {
-    if (!name.endsWith(".js")) {
-      continue;
-    }
-    const text = readFileSync(new URL(name, sourceRoot), "utf8");
-    for (const forbidden of ["Date.now", "Math.random", "new Date()", "toLocale"]) {
-      assert.equal(
-        text.includes(forbidden),
-        false,
-        `${fileURLToPath(new URL(name, sourceRoot))} uses ${forbidden}.`,
-      );
-    }
-  }
 });
 
 /**

@@ -274,7 +274,17 @@ namespace AnointedAutomation.Repository.Mongo
         protected override void StampForReplace(TDoc document, DateTime now, string? by, IReadOnlyList<string>? fields)
         {
             base.StampForReplace(document, now, by, fields);
-            List<UpdateStamp> history = document.UpdateHistory ?? new List<UpdateStamp>();
+            // A document with null history has never been stamped (it is new, or it was stored before history
+            // existed). The first stamp starts its history; null is that stated absence, not a lost list.
+            List<UpdateStamp> history;
+            if (document.UpdateHistory == null)
+            {
+                history = new List<UpdateStamp>();
+            }
+            else
+            {
+                history = document.UpdateHistory;
+            }
             history.Add(NewStamp(now, by, fields));
             if (history.Count > UpdateHistoryLimit)
             {
@@ -285,11 +295,23 @@ namespace AnointedAutomation.Repository.Mongo
 
         private static UpdateStamp NewStamp(DateTime now, string? by, IReadOnlyList<string>? fields)
         {
+            // No field list is a legitimate call: the update itself names the change, so the stamp records no field
+            // names. Empty is what that means for a List<string>, not an invented field.
+            List<string> stampFields;
+            if (fields == null)
+            {
+                stampFields = new List<string>();
+            }
+            else
+            {
+                stampFields = fields.ToList();
+            }
+
             return new UpdateStamp
             {
                 At = now,
                 By = string.IsNullOrWhiteSpace(by) ? SystemActor : by,
-                Fields = fields?.ToList() ?? new List<string>(),
+                Fields = stampFields,
             };
         }
     }

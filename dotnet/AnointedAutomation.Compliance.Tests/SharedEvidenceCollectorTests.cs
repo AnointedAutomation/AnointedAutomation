@@ -269,10 +269,94 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// A checkout with more files than the scan reads fails the run instead of auditing a partial read.
+        /// The same credential-shaped literal sits in a test project's own file and in product source. Only the product
+        /// one is reported. This proves the credential check skips a test harness by path, so a consumer repository no
+        /// longer fails a SOC 2 or ISO/IEC 27001 control on its fixtures, while a real literal still fails.
+        /// </summary>
+        [Fact]
+        public void CredentialCollector_IgnoresLiteralInTestsProject()
+        {
+            const string Literal = "public class Fixture { private string password = \"hunter2-real-secret\"; }\n";
+
+            using TempRoot tests = new TempRoot();
+            tests.Write("AnointedAutomation.API.Tests/Fixtures/SettingsFixture.cs", Literal);
+
+            using TempRoot product = new TempRoot();
+            product.Write("src/Settings.cs", Literal);
+
+            Assert.Equal(ControlStatus.Pass, Collect(new SharedCredentialCollector(Scan(tests), TestDefinition())));
+
+            ControlResult result = CollectResult(new SharedCredentialCollector(Scan(product), TestDefinition()));
+            Assert.Equal(ControlStatus.Fail, result.status);
+            Assert.Equal("src/Settings.cs", Assert.Single(result.Findings).FilePath);
+        }
+
+        /// <summary>
+        /// The same plaintext http URL sits in a test project's own file and in product source. Only the product one is
+        /// reported, so the transit check no longer fails on a test that calls a stub, while a real endpoint still does.
+        /// A checkout whose only network call is in a test is not applicable, because the product makes none.
+        /// </summary>
+        [Fact]
+        public void EncryptionInTransitCollector_IgnoresHttpUrlInTestsProject()
+        {
+            const string Plaintext = "public class Fixture { public string Url = \"http://records.partner-service.io/v1\"; }\n";
+
+            using TempRoot tests = new TempRoot();
+            tests.Write("AnointedAutomation.API.SearchEngine.Tests/EndToEndTests.cs", Plaintext);
+
+            using TempRoot product = new TempRoot();
+            product.Write("src/Client.cs", Plaintext);
+
+            Assert.Equal(ControlStatus.NotApplicable, Collect(new SharedEncryptionInTransitCollector(Scan(tests), TestDefinition())));
+
+            ControlResult result = CollectResult(new SharedEncryptionInTransitCollector(Scan(product), TestDefinition()));
+            Assert.Equal(ControlStatus.Fail, result.status);
+            Assert.Equal("src/Client.cs", Assert.Single(result.Findings).FilePath);
+        }
+
+        /// <summary>
+        /// The only file that mentions personal data is a test project's own file, so the inventory check does not apply.
+        /// This proves a test fixture no longer claims that the product handles data it never touches.
+        /// </summary>
+        [Fact]
+        public void DataInventoryCollector_NotApplicable_WhenOnlyTestsMentionData()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("AnointedAutomation.API.Tests/PatientTests.cs", "public class PatientTests { public string Email { get; set; } }\n");
+            root.Write("src/Worker.cs", "public class Worker { public void Run() { } }\n");
+
+            ControlResult result = CollectResult(new SharedDataInventoryCollector(Scan(root), TestDefinition()));
+
+            Assert.Equal(ControlStatus.NotApplicable, result.status);
+            Assert.Empty(result.Findings);
+        }
+
+        /// <summary>
+        /// A checkout with more files than the configured limit fails the run instead of auditing a partial read, and
+        /// the error names both ways out.
         /// </summary>
         [Fact]
         public void Scan_MoreFilesThanTheLimit_Throws()
+        {
+            using TempRoot root = new TempRoot();
+            for (int i = 0; i < 11; i++)
+            {
+                root.Write("src/f" + i + ".txt", "x");
+            }
+
+            CollectorContext context = new CollectorContext(root.Path, new ScanOptions(Array.Empty<string>(), 10, ScanOptions.DefaultTextCacheBytes));
+            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => SharedEvidenceScan.Load(context));
+            Assert.Contains("partial evidence", exception.Message, StringComparison.Ordinal);
+            Assert.Contains("--max-files", exception.Message, StringComparison.Ordinal);
+            Assert.Contains("--exclude", exception.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// A checkout over the old fixed 4000 file limit scans under the default limit, so a large repository can be
+        /// audited.
+        /// </summary>
+        [Fact]
+        public void Scan_MoreThanFourThousandFiles_LoadsUnderTheDefaultLimit()
         {
             using TempRoot root = new TempRoot();
             for (int i = 0; i < 4001; i++)
@@ -280,8 +364,7 @@ namespace AnointedAutomation.Compliance.Tests
                 root.Write("src/f" + i + ".txt", "x");
             }
 
-            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(() => Scan(root));
-            Assert.Contains("partial evidence", exception.Message, StringComparison.Ordinal);
+            Assert.Equal(4001, Scan(root).Files.Count);
         }
 
         /// <summary>

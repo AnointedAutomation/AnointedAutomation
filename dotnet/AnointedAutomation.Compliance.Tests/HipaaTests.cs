@@ -278,7 +278,7 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(ControlStatus.NeedsHumanEvidence, control.status);
             Assert.NotEmpty(control.HumanEvidenceChecklist);
             Assert.Empty(control.Findings);
-            EvidenceItem document = Assert.Single(control.Evidence, item => item.Kind == "document");
+            EvidenceItem document = Assert.Single(control.Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
             Assert.Equal("docs/restore.md", document.FilePath);
         }
 
@@ -310,7 +310,7 @@ namespace AnointedAutomation.Compliance.Tests
             ComplianceRun run = HipaaAuditor.Audit(new CollectorContext(root.Path), "1.0.0");
             foreach (ControlResult control in run.Controls)
             {
-                if (control.ControlId == controlId)
+                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
                 {
                     return control;
                 }

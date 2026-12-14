@@ -6,11 +6,12 @@ import { checkSpf, DeliverabilityReport, DeliverabilitySeverity } from "../src/i
 import { DnsResult, DnsStatus } from "../src/dns.js";
 import { FakeDnsResolver } from "./fake-resolver.js";
 
-// Covers #838: the SPF check per RFC 7208, answered by the fake resolver so no test touches the network.
+// Covers #838: the SPF check per RFC 7208, answered by the fake resolver so no test touches the network. Each test
+// carries the name of its .NET twin in SpfCheckerTests, in camelCase, so a reviewer can line the two up one by one.
 
 // Proves a valid record with one include and a hard fail reports no error, counts the include as one lookup and
 // flattens the include to the range it authorizes.
-test("a valid include and hard fail report no error", async () => {
+test("valid_IncludeAndHardFail_NoErrors", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 include:_spf.example.net -all"));
   resolver.set("TXT", "_spf.example.net", txt("v=spf1 ip4:192.0.2.0/24 -all"));
@@ -23,7 +24,7 @@ test("a valid include and hard fail report no error", async () => {
 });
 
 // Proves two SPF records at one name are a permanent error, not a guess at which one wins.
-test("two records are a multiple-records error", async () => {
+test("twoRecords_MultipleRecordsError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 -all", "v=spf1 include:_spf.example.net -all"));
 
@@ -34,7 +35,7 @@ test("two records are a multiple-records error", async () => {
 });
 
 // Proves a domain with no SPF record is reported as missing, with no record to show.
-test("a domain with no SPF record is missing", async () => {
+test("noRecord_MissingError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("hello world"));
 
@@ -46,7 +47,7 @@ test("a domain with no SPF record is missing", async () => {
 
 // Proves eleven nested includes reach the real total of eleven lookups and trip the limit, instead of the walk
 // stopping at the tenth.
-test("eleven nested includes count eleven lookups", async () => {
+test("elevenNestedIncludes_TooManyLookups_Count11", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 include:i1.example.net -all"));
   for (let i = 1; i <= 10; i++) {
@@ -61,7 +62,7 @@ test("eleven nested includes count eleven lookups", async () => {
 });
 
 // Proves an include that leads back to a domain already on the path is reported as a loop.
-test("an include loop is reported", async () => {
+test("includeLoop_Reported", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 include:b.example.net -all"));
   resolver.set("TXT", "b.example.net", txt("v=spf1 include:example.com -all"));
@@ -73,7 +74,7 @@ test("an include loop is reported", async () => {
 });
 
 // Proves three addresses that do not exist are three void lookups, over the limit of two.
-test("three void lookups are reported", async () => {
+test("threeVoidLookups_Reported", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set(
     "TXT",
@@ -88,7 +89,7 @@ test("three void lookups are reported", async () => {
 });
 
 // Proves a bare or plus all is an error, because it authorizes every sender.
-test("a plus all is an all-pass error", async () => {
+test("plusAll_AllPassError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 +all"));
 
@@ -98,7 +99,7 @@ test("a plus all is an all-pass error", async () => {
 });
 
 // Proves a neutral all is a warning, because it gives receivers no verdict.
-test("a question all is a warning", async () => {
+test("questionAll_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 ?all"));
 
@@ -108,7 +109,7 @@ test("a question all is a warning", async () => {
 });
 
 // Proves a soft fail is information, not a problem.
-test("a tilde all is information", async () => {
+test("tildeAll_Info", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 ~all"));
 
@@ -119,7 +120,7 @@ test("a tilde all is information", async () => {
 });
 
 // Proves a record with no all and no redirect warns, because receivers get no default verdict.
-test("no all and no redirect warns", async () => {
+test("noAllNoRedirect_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 ip4:192.0.2.1"));
 
@@ -129,7 +130,7 @@ test("no all and no redirect warns", async () => {
 });
 
 // Proves ptr warns and still counts as one lookup, without a PTR query the check cannot make.
-test("ptr warns and counts one lookup", async () => {
+test("ptr_WarningAndCountsOne", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 ptr -all"));
 
@@ -140,7 +141,7 @@ test("ptr warns and counts one lookup", async () => {
 });
 
 // Proves an unknown mechanism is a syntax error whose evidence is the token itself.
-test("a bad token is a syntax error with the token as evidence", async () => {
+test("badToken_SyntaxErrorWithEvidence", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 foo:bar -all"));
 
@@ -152,7 +153,7 @@ test("a bad token is a syntax error with the token as evidence", async () => {
 });
 
 // Proves the terms RFC 7208 exempt from the limit, ip4, ip6, all and exp, add nothing to the count.
-test("ip4, ip6, all and exp do not count as lookups", async () => {
+test("ip4Ip6AllExp_DoNotCount", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 ip4:192.0.2.0/24 ip6:2001:db8::/32 all exp=explain.example.net"));
 
@@ -162,7 +163,7 @@ test("ip4, ip6, all and exp do not count as lookups", async () => {
 });
 
 // Proves a redirect next to an all term is reported as ignored and never followed.
-test("a redirect next to all is ignored", async () => {
+test("redirectWithAll_Ignored", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 -all redirect=_spf.example.net"));
 
@@ -175,7 +176,7 @@ test("a redirect next to all is ignored", async () => {
 
 // Proves the policy verdict comes from the redirect target, because a redirect replaces the root's record
 // (RFC 7208 section 6.1): a target ending in +all is an error even though the root has no all term.
-test("a redirect to a plus all is an all-pass error", async () => {
+test("redirectToPlusAll_AllPassError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 redirect=_spf.example.net"));
   resolver.set("TXT", "_spf.example.net", txt("v=spf1 +all"));
@@ -187,7 +188,7 @@ test("a redirect to a plus all is an all-pass error", async () => {
 });
 
 // Proves the no-all warning follows a redirect too, so a target that names no default verdict is reported.
-test("a redirect without all warns", async () => {
+test("redirectWithoutAll_NoAllWarning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 redirect=_spf.example.net"));
   resolver.set("TXT", "_spf.example.net", txt("v=spf1 ip4:192.0.2.1"));
@@ -199,7 +200,7 @@ test("a redirect without all warns", async () => {
 
 // Proves the policy flag stops at an include: a redirect inside an include target must not be read as the root's
 // verdict (RFC 7208 section 5.2), so its missing all term is not a warning and a +all there is not an error.
-test("an include then a redirect raises no policy finding", async () => {
+test("includeThenRedirect_NoPolicyFinding", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 include:_spf.vendor.net -all"));
   resolver.set("TXT", "_spf.vendor.net", txt("v=spf1 redirect=_spf2.vendor.net"));
@@ -220,7 +221,7 @@ test("an include then a redirect raises no policy finding", async () => {
 });
 
 // Proves a macro is counted as a lookup but never expanded and never queried.
-test("a macro is not evaluated", async () => {
+test("macro_NotEvaluatedInfo", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 include:%{d}._spf.example.net -all"));
 
@@ -232,7 +233,7 @@ test("a macro is not evaluated", async () => {
 });
 
 // Proves an include whose TXT record is not SPF is a permanent error for the domain.
-test("an include target with no record is include-missing", async () => {
+test("includeTargetNoRecord_IncludeMissing", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 include:_spf.example.net -all"));
   resolver.set("TXT", "_spf.example.net", txt("hello"));
@@ -243,7 +244,7 @@ test("an include target with no record is include-missing", async () => {
 });
 
 // Proves a TIMEOUT answer is a warning naming the name and the status, not an exception.
-test("a DNS timeout is a warning", async () => {
+test("dnsTimeout_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", new DnsResult(DnsStatus.timeout, []));
 
@@ -256,7 +257,7 @@ test("a DNS timeout is a warning", async () => {
 });
 
 // Proves an mx term with more than ten hosts is an error, the RFC 7208 per-mechanism limit.
-test("an mx term over ten hosts is too-many-mx-hosts", async () => {
+test("mxOverTenHosts_TooManyMxHosts", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "example.com", txt("v=spf1 mx -all"));
   const hosts = [];
@@ -272,7 +273,7 @@ test("an mx term over ten hosts is too-many-mx-hosts", async () => {
 });
 
 // Proves a record over 450 bytes is reported as information about the UDP answer size.
-test("a record over 450 bytes is information", async () => {
+test("recordOver450Bytes_Info", async () => {
   let record = "v=spf1";
   for (let i = 1; i <= 30; i++) {
     record += ` ip4:192.0.2.${i}`;
@@ -289,7 +290,7 @@ test("a record over 450 bytes is information", async () => {
 
 // Proves two runs over the same answers produce the same findings, the same counts and the same JSON, so a report can
 // be diffed between runs.
-test("the same input writes the same JSON twice", async () => {
+test("sameInput_IdenticalJsonTwice", async () => {
   const first = await checkSpf("example.com", sampleResolver());
   const second = await checkSpf("example.com", sampleResolver());
 
@@ -300,7 +301,7 @@ test("the same input writes the same JSON twice", async () => {
 });
 
 // Proves a blank domain is refused before any DNS read, so a typo never becomes a lookup.
-test("a blank domain throws", async () => {
+test("blankDomain_Throws", async () => {
   const resolver = new FakeDnsResolver();
 
   await assert.rejects(() => checkSpf(" ", resolver), TypeError);

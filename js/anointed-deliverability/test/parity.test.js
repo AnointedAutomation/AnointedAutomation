@@ -3,7 +3,14 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { checkDkim, checkDmarc, checkSpf, DeliverabilityReport } from "../src/index.js";
+import {
+  checkDkim,
+  checkDmarc,
+  checkSpf,
+  checkTenDlc,
+  checkUnsubscribeHeaders,
+  DeliverabilityReport,
+} from "../src/index.js";
 import { DnsResult, DnsStatus } from "../src/dns.js";
 
 // Covers #921: the npm port prints the same report as the .NET package for every shared fixture. The fixtures and their
@@ -45,6 +52,40 @@ test("parity_spfDkimDmarcFixtures_matchDotnetJson", async (t) => {
         `The npm report for ${name} is not the text the .NET package expects.`,
       );
     });
+  }
+});
+
+// Proves every shared unsubscribe-header and 10DLC fixture prints the report the .NET package writes for it, so a code,
+// severity, message, evidence or docUrl that drifts on either side fails here.
+test("parity_remainingFixtures_matchDotnetJson", async (t) => {
+  const folders = ["headers", "sms"];
+
+  for (const folder of folders) {
+    const directory = new URL(`${folder}/`, PARITY_ROOT);
+    const names = readdirSync(directory)
+      .filter((name) => name.endsWith(".json"))
+      .sort();
+
+    for (const name of names) {
+      await t.test(`${folder}/${name}`, () => {
+        const fixture = JSON.parse(readFileSync(new URL(name, directory), "utf8"));
+        let findings;
+        if (fixture.check === "headers") {
+          findings = checkUnsubscribeHeaders(fixture.headers, fixture.kind).findings;
+        } else {
+          assert.equal(fixture.check, "sms", `The fixture ${folder}/${name} names a check this test does not run.`);
+          findings = checkTenDlc(fixture.registration).findings;
+        }
+
+        const report = new DeliverabilityReport();
+        report.addRange(findings);
+        assert.equal(
+          reportText(JSON.parse(JSON.stringify(report))),
+          reportText(fixture.expected),
+          `The npm report for ${folder}/${name} is not the text the .NET package expects.`,
+        );
+      });
+    }
   }
 });
 

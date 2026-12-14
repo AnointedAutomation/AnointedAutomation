@@ -41,18 +41,25 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return SnapshotBuilder.FromReports(reports);
         }
 
+        /// <summary>The linter options with a fixed clock, so the report never depends on today.</summary>
+        /// <returns>The options.</returns>
+        private static ComplianceOptions Options()
+        {
+            return new ComplianceOptions { clock = new FixedClock(2026, 12, 10) };
+        }
+
         /// <summary>Runs the rules of the linter over the CLI fixture account.</summary>
         /// <returns>The report.</returns>
         private static ComplianceReport Report()
         {
-            return new ComplianceLinter(new ComplianceOptions()).Run(Snapshot());
+            return new ComplianceLinter(Options()).Run(Snapshot());
         }
 
         /// <summary>The rules that ran over the CLI fixture account, in run order.</summary>
         /// <returns>The rules.</returns>
         private static IReadOnlyList<AdGrantsRule> Rules()
         {
-            return new ComplianceLinter(new ComplianceOptions()).Rules;
+            return new ComplianceLinter(Options()).Rules;
         }
 
         /// <summary>Reads one golden file, so a test compares byte for byte.</summary>

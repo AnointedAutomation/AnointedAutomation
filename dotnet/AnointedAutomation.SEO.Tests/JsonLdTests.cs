@@ -113,9 +113,17 @@ namespace AnointedAutomation.SEO.Tests
             JsonObject node = new JsonObject();
             offer.WriteTo(node);
 
-            Assert.Equal("https://schema.org/InStock", node["availability"]?.GetValue<string>());
-            Assert.Equal("Organization", node["seller"]?["@type"]?.GetValue<string>());
-            Assert.Equal("Anointed", node["seller"]?["name"]?.GetValue<string>());
+            JsonNode? availability = node["availability"];
+            Assert.NotNull(availability);
+            Assert.Equal("https://schema.org/InStock", availability.GetValue<string>());
+            JsonNode? seller = node["seller"];
+            Assert.NotNull(seller);
+            JsonNode? sellerType = seller["@type"];
+            Assert.NotNull(sellerType);
+            Assert.Equal("Organization", sellerType.GetValue<string>());
+            JsonNode? sellerName = seller["name"];
+            Assert.NotNull(sellerName);
+            Assert.Equal("Anointed", sellerName.GetValue<string>());
         }
 
         [Fact]
@@ -135,11 +143,17 @@ namespace AnointedAutomation.SEO.Tests
             JsonObject node = new JsonObject();
             action.WriteTo(node);
 
-            Assert.Equal("SearchAction", node["@type"]?.GetValue<string>());
-            Assert.Equal("required name=search_term_string", node["query-input"]?.GetValue<string>());
-            Assert.Equal(
-                "https://example.com/search?q={search_term_string}",
-                node["target"]?["urlTemplate"]?.GetValue<string>());
+            JsonNode? type = node["@type"];
+            Assert.NotNull(type);
+            Assert.Equal("SearchAction", type.GetValue<string>());
+            JsonNode? queryInput = node["query-input"];
+            Assert.NotNull(queryInput);
+            Assert.Equal("required name=search_term_string", queryInput.GetValue<string>());
+            JsonNode? target = node["target"];
+            Assert.NotNull(target);
+            JsonNode? urlTemplate = target["urlTemplate"];
+            Assert.NotNull(urlTemplate);
+            Assert.Equal("https://example.com/search?q={search_term_string}", urlTemplate.GetValue<string>());
             Assert.True(action.Validate().Passed);
 
             SeoReport broken = new JsonLdSearchAction("https://example.com/search").Validate();
@@ -278,10 +292,18 @@ namespace AnointedAutomation.SEO.Tests
             JsonObject node = new JsonObject();
             address.WriteTo(node);
 
-            Assert.Equal("PostalAddress", node["@type"]?.GetValue<string>());
-            Assert.Equal("1 Main St", node["streetAddress"]?.GetValue<string>());
-            Assert.Equal("CA", node["addressRegion"]?.GetValue<string>());
-            Assert.Equal("US", node["addressCountry"]?.GetValue<string>());
+            JsonNode? type = node["@type"];
+            Assert.NotNull(type);
+            Assert.Equal("PostalAddress", type.GetValue<string>());
+            JsonNode? street = node["streetAddress"];
+            Assert.NotNull(street);
+            Assert.Equal("1 Main St", street.GetValue<string>());
+            JsonNode? region = node["addressRegion"];
+            Assert.NotNull(region);
+            Assert.Equal("CA", region.GetValue<string>());
+            JsonNode? country = node["addressCountry"];
+            Assert.NotNull(country);
+            Assert.Equal("US", country.GetValue<string>());
         }
     }
 }

@@ -7,8 +7,9 @@ namespace AnointedAutomation.AdGrantsCompliance
 {
     /// <summary>
     /// One Google Ad Grants policy rule: a stable id, a title, a default severity, the policy page it cites, how well
-    /// that page confirms it, and the findings it produces for a snapshot. A rule reads state only; it has no clock, no
-    /// network and no shared state, so the same snapshot always gives the same findings.
+    /// that page confirms it, and the findings it produces for a snapshot. A rule reads state only; it has no network and
+    /// no shared state, and a rule that needs the current date takes the clock in its constructor, so the same snapshot
+    /// and the same clock always give the same findings.
     /// </summary>
     public abstract class AdGrantsRule
     {

@@ -68,6 +68,7 @@
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md",
+      "fixGuide": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md",
       "dependencies": {
         "nuget": [],
         "anointed": []
@@ -133,6 +134,7 @@
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Deliverability.Cli",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md",
+      "fixGuide": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md",
       "dependencies": {
         "nuget": [],
         "anointed": [
@@ -385,6 +387,8 @@
         "TransformRegistry",
         "MappedField",
         "MappedReport",
+        "MappingOptions",
+        "TagMatch",
         "IReportRenderer",
         "MarkdownRenderer",
         "TextRenderer",
@@ -395,7 +399,7 @@
         "OrgProgram",
         "OrgProfileJson"
       ],
-      "notes": "MarkdownRenderer, TextRenderer and JsonRenderer implement IReportRenderer.Render(template, report): each writes the template's section and field order, then a summary of filled, missing and over-limit counts with the field ids, each limited field's count and maximum, the answer versions used and every finding, with LF line endings and one trailing newline, so the same inputs give the same bytes. A missing field is the line Missing: Label (id) in Markdown and text and null text in JSON; no placeholder syntax is written. A renderer refuses a report whose TemplateId differs from the template id, or that names a field the template does not have, with an ArgumentException. A MappedField has text or null and an answer id exactly when it has the answer version that filled it. TemplateLoader.FromJson and TemplateLoader.FromYaml load the same ReportTemplate from JSON or from the documented YAML subset (block mappings and sequences, plain, single-quoted and double-quoted scalars, literal and folded block strings, # comments, 2-space indent only; anchors, aliases, tags and flow style are rejected) and fail with GrantKitFormatException naming the 1-based line and column for a duplicate key, an unknown key, a field without required, an unknown type or unit, a limit below 1, both or neither of source and bankTag, an unknown transform (TransformRegistry: sum, count, average, percent, join, date-format, round, currency), an empty sections or fields list, or a schemaVersion other than 1. Answer versions start at 1 and have no gaps; Answer.Tags are trimmed, lower-case, distinct and sorted in ordinal order; Answer.Latest is the current version. A TemplateField takes exactly one of SourcePath or BankTag, and a Transform only with SourcePath. A ReportTemplate needs schemaVersion 1 and rejects a field id that appears in two sections. WordCounter.Whitespace counts runs of non-whitespace; WordCounter.Unicode also splits on punctuation except a hyphen and an apostrophe; WordCounting.None is rejected. AnswerBank.ToJson and ReportTemplate.ToJson write a fixed property order with LF line endings and invariant dates, so the same input gives identical bytes. Time comes only from IGrantClock, and FixedGrantClock and AnswerVersion reject a non-zero offset. Constructors throw ArgumentException naming the field and value; a normal outcome is a MappingFinding, never an exception. ProgramData.FromJson reads one JSON object and a source path is a dotted key walk with [n] for a sequence item; ReportMapper.Map(template, data, profile) fills every field in template order from the bank answer whose tag matches (newest answer, retired answers skipped) or from the program data path with an optional transform, and reports missing-required, path-not-found, type-mismatch, over-limit, stale-answer and sensitive-excluded findings; a path whose root is profile reads the profile MappingRoot and a template that names one refuses a null profile; OrgProfileJson.Load reads one JSON object in the names Candid documents for prepopulation (ein, organization_name, address_line_1, city, state, zip, website_url, year_founded, mission, ntee_code, subsection_code, Programs, total_revenue, expenses_total, board_chair_name, board_of_directors), keeps an unknown name in Extra with a profile-unknown-field info finding, reports a malformed employer identification number as profile-invalid-ein, and keeps demographics, race, ethnicity, gender and disability in Sensitive, out of every report unless a field names one value by path; a path whose root is profile reads the profile and a template with such a path refuses a null profile; the kit never calls Candid."
+      "notes": "MarkdownRenderer, TextRenderer and JsonRenderer implement IReportRenderer.Render(template, report): each writes the template's section and field order, then a summary of filled, missing and over-limit counts with the field ids, each limited field's count and maximum, the answer versions used and every finding, with LF line endings and one trailing newline, so the same inputs give the same bytes. A missing field is the line Missing: Label (id) in Markdown and text and null text in JSON; no placeholder syntax is written. A renderer refuses a report whose TemplateId differs from the template id, or that names a field the template does not have, with an ArgumentException. A MappedField has text or null, the section id, the source path or answer id it came from, the count against its limit and the limit itself, and an answer id exactly when it has the answer version that filled it. ReportMapper.Map(template, programData, bank, options) fills the same template from a plain JsonElement object: it refuses a null bank when a field names a BankTag, trims a bank answer to the field limit with every removed segment listed in the over-limit finding and keeps program data text untrimmed, adds an Info ambiguous-bank-tag finding and uses the lowest answer id when several answers carry the tag, and MappedReport.ToJson writes templateId, mappedAt, the fields and the findings in a fixed order. TemplateLoader.FromJson and TemplateLoader.FromYaml load the same ReportTemplate from JSON or from the documented YAML subset (block mappings and sequences, plain, single-quoted and double-quoted scalars, literal and folded block strings, # comments, 2-space indent only; anchors, aliases, tags and flow style are rejected) and fail with GrantKitFormatException naming the 1-based line and column for a duplicate key, an unknown key, a field without required, an unknown type or unit, a limit below 1, both or neither of source and bankTag, an unknown transform (TransformRegistry: sum, count, average, percent, join, date-format, round, currency), an empty sections or fields list, or a schemaVersion other than 1. Answer versions start at 1 and have no gaps; Answer.Tags are trimmed, lower-case, distinct and sorted in ordinal order; Answer.Latest is the current version. A TemplateField takes exactly one of SourcePath or BankTag, and a Transform only with SourcePath. A ReportTemplate needs schemaVersion 1 and rejects a field id that appears in two sections. WordCounter.Whitespace counts runs of non-whitespace; WordCounter.Unicode also splits on punctuation except a hyphen and an apostrophe; WordCounting.None is rejected. AnswerBank.ToJson and ReportTemplate.ToJson write a fixed property order with LF line endings and invariant dates, so the same input gives identical bytes. Time comes only from IGrantClock, and FixedGrantClock and AnswerVersion reject a non-zero offset. Constructors throw ArgumentException naming the field and value; a normal outcome is a MappingFinding, never an exception. ProgramData.FromJson reads one JSON object and a source path is a dotted key walk with [n] for a sequence item; ReportMapper.Map(template, data, profile) fills every field in template order from the bank answer whose tag matches (newest answer, retired answers skipped) or from the program data path with an optional transform, and reports missing-required, path-not-found, type-mismatch, over-limit, stale-answer and sensitive-excluded findings; a path whose root is profile reads the profile MappingRoot and a template that names one refuses a null profile; OrgProfileJson.Load reads one JSON object in the names Candid documents for prepopulation (ein, organization_name, address_line_1, city, state, zip, website_url, year_founded, mission, ntee_code, subsection_code, Programs, total_revenue, expenses_total, board_chair_name, board_of_directors), keeps an unknown name in Extra with a profile-unknown-field info finding, reports a malformed employer identification number as profile-invalid-ein, and keeps demographics, race, ethnicity, gender and disability in Sensitive, out of every report unless a field names one value by path; a path whose root is profile reads the profile and a template with such a path refuses a null profile; the kit never calls Candid."
     },
     {
       "id": "AnointedAutomation.SEO",
@@ -529,7 +533,7 @@
       "id": "AnointedAutomation.AdGrantsCompliance",
       "version": "1.0.0",
       "targetFramework": "net10.0",
-      "description": "Offline Google Ad Grants policy compliance linter: reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the 5 percent account CTR, the Quality Score and single-word keyword rules, geo-targeting, at least 2 ad groups per campaign and 2 ads per ad group, sitelink assets and conversion tracking, each finding citing its policy page and verified date. No Google Ads API, OAuth or network.",
+      "description": "Offline Google Ad Grants policy compliance linter: reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the 5 percent account CTR, the Quality Score and single-word keyword rules, geo-targeting, at least 2 ad groups per campaign and 2 ads per ad group, sitelink assets and the three conversion rules (conversion.none, conversion.zero-month and conversion.non-qualifying), each finding citing its policy page and verified date. The README documents the report and columns to export for each of the eight CSV files, the rules table with its citations, the rule coverage matrix, every ComplianceOptions value and the open questions in the policy text (Quality Score 1-2 versus above 3, 2 ads per ad group, sitelinks per account or per campaign); the test project holds invented accounts (compliant, one per rule id, one boundary per rule id, messy-mixed) and fails when a cited page is more than 180 days older than the release date. No Google Ads API, OAuth or network.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.AdGrantsCompliance",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md",
@@ -581,17 +585,22 @@
         "AccountCtrRule",
         "QualityScoreRule",
         "SingleWordKeywordRule",
+        "SingleKeywordExceptions",
         "GeoTargetingRule",
         "AdGroupsPerCampaignRule",
         "AdsPerAdGroupRule",
         "SitelinkRule",
-        "ConversionTrackingRule",
+        "ConversionAction",
+        "ConversionNoneRule",
+        "ConversionZeroMonthRule",
+        "ConversionNonQualifyingRule",
+        "NonQualifyingMetrics",
         "TextRenderer",
         "MarkdownRenderer",
         "SarifRenderer",
         "Baseline"
       ],
-      "notes": "Reporting: TextRenderer writes one plain line per finding then the counts, MarkdownRenderer writes one section per rule in rule id order with what the policy says (AdGrantsRule.PolicySummary), why it matters (AdGrantsRule.WhyItMatters), the findings, the source URL with the verified date, and a note on an unconfirmed rule, and SarifRenderer writes a SARIF 2.1.0 log whose driver is adgrants-lint and whose results carry the finding fingerprint; Baseline.Write collects the error and warning fingerprints sorted ordinally and Baseline.Apply removes the listed findings before rendering. The eight rules run in a fixed order: account-ctr (5 percent each month, a warning for one month and an error for two in a row), quality-score, single-word-keyword, geo-targeting (the presence setting and a city or region target), structure.ad-groups-per-campaign (at least 2 enabled ad groups in an enabled campaign), structure.ads-per-ad-group (at least 2 enabled ads, satisfied by one responsive search ad unless the option is off), skipping Smart and Performance Max campaigns, sitelinks (at least 2 assets) and conversion-tracking (tracking on, the Other category, at least 1 conversion a month). The documented single-word exceptions are charity, charities, donate, donation, ngo, ngos, nonprofit, nonprofits, volunteer and volunteering, plus ComplianceOptions.BrandTerms and ComplianceOptions.ApprovedMedicalTerms. Every AdGrantsFinding carries SourceUrl and verifiedOn (2026-12-09 for this release); the quality score rule and the ads per ad group rule are FindingConfidence.Unconfirmed, are warnings, and are tuned or switched off through ComplianceOptions (qualityScoreThreshold 2, requireTwoAdsPerAdGroup, treatRsaAsSatisfying). AccountSnapshotBuilder reads seven CSV exports (campaigns, ad-groups, ads, keywords, locations, sitelinks and performance), one record per line with columns found by name, and refuses a missing column, a blank value, an unknown value, a duplicate id or month, an unknown campaign or ad group and a campaign with no location row with an AdGrantsFormatException naming the export and the 1-based line. ComplianceReportWriter.ToText and ToJson write LF line endings with one trailing newline and mark an unconfirmed rule as [unconfirmed wording]. SnapshotBuilder.FromReports(ReportSet) and FromReports(ReportSet, ColumnOverrides) read the eight reports (Campaign, AdGroup, Ad, Keyword, SitelinkAsset, Conversion, MonthlyAccountStats, Location) with an in-house RFC 4180 CsvReader, skip the title and date rows above the header and every row whose first cell starts with Total, and map the English headers through ColumnMap; ColumnOverrides.Set(ReportType, canonicalColumn, actualHeader) reads a localized export, and ReportSet.Add(ReportType, string) or Add(ReportType, Stream) holds one file per report. A -- or empty cell is null, never zero, and unknown columns are ignored. Policy pages: https://support.google.com/nonprofits/answer/9314402, https://support.google.com/nonprofits/answer/117827 and https://support.google.com/nonprofits/answer/7587473, all verified on 2026-12-09."
+      "notes": "The ten rules run in a fixed order: account-ctr (5 percent each month, a warning for one month and an error for two in a row), quality-score, single-word-keyword, geo-targeting (the presence setting and a city or region target), structure.ad-groups-per-campaign (at least 2 enabled ad groups in an enabled campaign), structure.ads-per-ad-group (at least 2 enabled ads, satisfied by one responsive search ad unless the option is off), skipping Smart and Performance Max campaigns, sitelinks (at least 2 assets), conversion.none (an enabled conversion action counted in Conversions; tracking off always fails), conversion.zero-month (at least 1 conversion a month, a warning for the current month) and conversion.non-qualifying (a page view, visit, time-on-site or scroll action must be filed in Other and kept out of Conversions, each action judged by its name and type only, and conversions that nearly equal clicks warn). An account created before 2018-01-01 gets a warning with the Smart Bidding note instead of an error, a null accountCreated applies the strictest rule and says so, and the current month comes from ComplianceOptions.clock, which the caller must supply because there is no default clock. The documented single-word exceptions are charity, charities, donate, donation, ngo, ngos, nonprofit, nonprofits, volunteer and volunteering, plus ComplianceOptions.BrandTerms and ComplianceOptions.ApprovedMedicalTerms. Reporting: TextRenderer.Render(report, rules) writes one plain line per finding then the counts, MarkdownRenderer.Render(report, rules) writes one section per rule in rule id order with what the policy says (AdGrantsRule.PolicySummary), why it matters (AdGrantsRule.WhyItMatters), the findings, the source URL with the verified date and a note on an unconfirmed rule, SarifRenderer.Render(report, rules) writes a SARIF 2.1.0 log, and Baseline.Write, Baseline.Parse and Baseline.Apply suppress findings a recorded baseline already lists. Every AdGrantsFinding carries SourceUrl and verifiedOn (2026-12-09 for this release); the quality score rule and the ads per ad group rule are FindingConfidence.Unconfirmed, are warnings, and are tuned or switched off through ComplianceOptions (qualityScoreThreshold 2, requireTwoAdsPerAdGroup, treatRsaAsSatisfying). AccountSnapshotBuilder reads seven CSV exports (campaigns, ad-groups, ads, keywords, locations, sitelinks and performance), one record per line with columns found by name, and refuses a missing column, a blank value, an unknown value, a duplicate id or month, an unknown campaign or ad group and a campaign with no location row with an AdGrantsFormatException naming the export and the 1-based line. ComplianceReportWriter.ToText and ToJson write LF line endings with one trailing newline and mark an unconfirmed rule as [unconfirmed wording]. SnapshotBuilder.FromReports(ReportSet) and FromReports(ReportSet, ColumnOverrides) read the eight reports (Campaign, AdGroup, Ad, Keyword, SitelinkAsset, Conversion, MonthlyAccountStats, Location) with an in-house RFC 4180 CsvReader, skip the title and date rows above the header and every row whose first cell starts with Total, and map the English headers through ColumnMap; ColumnOverrides.Set(ReportType, canonicalColumn, actualHeader) reads a localized export, and ReportSet.Add(ReportType, string) or Add(ReportType, Stream) holds one file per report. A -- or empty cell is null, never zero, and unknown columns are ignored. Policy pages: https://support.google.com/nonprofits/answer/9314402, https://support.google.com/nonprofits/answer/117827 and https://support.google.com/nonprofits/answer/7587473, all verified on 2026-12-09."
     },
     {
       "id": "AnointedAutomation.AdGrantsCompliance.Cli",
@@ -676,7 +685,7 @@
         "HtmlDocument",
         "HtmlElement"
       ],
-      "notes": "1.0.0 ships the model, the rules, the crawler, the axe import, the reports and the gate. A finding snippet is HTML-escaped and cut to 200 characters; the selector path is tag names from html down with #id and 1-based :nth-of-type(n); a finding also carries the element's own text and the text of the heading above it, which give the plain-language report its place; findings are ordered by line, then column, then rule id. Forty-six page rules (the eleven #852 rules are .NET only until #857) and the site rule consistent-help cover structure, navigation and the WCAG 2.2 additions; region, table-caption, link-in-text-block, redundant-entry, focus-not-obscured and dragging-movements report NeedsReview only, and target-size and accessible-authentication report it where HTML cannot decide, so no rule passes what it cannot check. WcagCoverage.Rows holds the 55 WCAG 2.2 A and AA criteria, each checked, partly or manual with a reason, and WcagCoverage.ToMarkdown() renders the README table. GuardedFetcher refuses loopback and private hosts, follows at most one same-host redirect, caps a body at 2 MB and times out after 10 seconds; the page cap is 1 to 500 and robots.txt is obeyed, unless respectRobots is off; GuardedFetcher names DefaultUserAgent unless the caller gives another agent, and CrawlOptions.delayMs waits between two page reads; GuardedFetcher.DefaultHandler(userAgent) returns the transport the default fetcher reads through, so a caller can wrap it to count every request a run sends. Axe-core JSON is read, never bundled: axe-core is MPL-2.0 and this package is MIT. A11yReportBuilder.Build(site, generatedOn) builds the plain-language report for non-technical staff and A11yReportRenderer.ToHtml, ToMarkdown and ToText write it three ways from one model; RulePlainText holds the words per rule and targets about grade 8 on the Flesch-Kincaid scale. Invalid arguments throw ArgumentException naming the argument. 1.2.0 adds the #852 rules area-alt, object-alt, empty-link, html-lang-valid, aria-valid-attr, aria-valid-attr-value, aria-required-attr, aria-allowed-role, aria-hidden-focusable, autocomplete-valid and label-content-name-mismatch with their fixtures and coverage rows; they are .NET only until the npm port (#857) and fixtures/a11y-audit/native-only-rules.json lists them."
+      "notes": "1.0.0 ships the model, the rules, the crawler, the axe import, the reports and the gate. A finding snippet is HTML-escaped and cut to 200 characters; the selector path is tag names from html down with #id and 1-based :nth-of-type(n); a finding also carries the element's own text and the text of the heading above it, which give the plain-language report its place; findings are ordered by line, then column, then rule id. Forty-six page rules and the site rule consistent-help cover structure, navigation and the WCAG 2.2 additions; region, table-caption, link-in-text-block, redundant-entry, focus-not-obscured and dragging-movements report NeedsReview only, and target-size and accessible-authentication report it where HTML cannot decide, so no rule passes what it cannot check. WcagCoverage.Rows holds the 55 WCAG 2.2 A and AA criteria, each checked, partly or manual with a reason, and WcagCoverage.ToMarkdown() renders the README table. GuardedFetcher refuses loopback and private hosts, follows at most one same-host redirect, caps a body at 2 MB and times out after 10 seconds; the page cap is 1 to 500 and robots.txt is obeyed, unless respectRobots is off; GuardedFetcher names DefaultUserAgent unless the caller gives another agent, and CrawlOptions.delayMs waits between two page reads; GuardedFetcher.DefaultHandler(userAgent) returns the transport the default fetcher reads through, so a caller can wrap it to count every request a run sends. Axe-core JSON is read, never bundled: axe-core is MPL-2.0 and this package is MIT. A11yReportBuilder.Build(site, generatedOn) builds the plain-language report for non-technical staff and A11yReportRenderer.ToHtml, ToMarkdown and ToText write it three ways from one model; RulePlainText holds the words per rule and targets about grade 8 on the Flesch-Kincaid scale. Invalid arguments throw ArgumentException naming the argument. 1.2.0 adds the #852 rules area-alt, object-alt, empty-link, html-lang-valid, aria-valid-attr, aria-valid-attr-value, aria-required-attr, aria-allowed-role, aria-hidden-focusable, autocomplete-valid and label-content-name-mismatch with their fixtures and coverage rows; the npm kit carries them too since #916, so fixtures/a11y-audit/native-only-rules.json holds no rule."
     },
     {
       "id": "AnointedAutomation.A11yAudit.Cli",
@@ -702,9 +711,9 @@
     },
     {
       "id": "AnointedAutomation.Algorithms",
-      "version": "1.1.1",
+      "version": "1.1.3",
       "targetFramework": "net10.0",
-      "description": "Algorithms for .NET with no dependencies, starting with a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection.",
+      "description": "Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms/README.md",
@@ -713,18 +722,56 @@
         "anointed": []
       },
       "keyNamespaces": [
-        "AnointedAutomation.Algorithms.QrCode"
+        "AnointedAutomation.Algorithms.QrCode",
+        "AnointedAutomation.Algorithms",
+        "AnointedAutomation.Algorithms.Circular",
+        "AnointedAutomation.Algorithms.Interpolation",
+        "AnointedAutomation.Algorithms.Ranges",
+        "AnointedAutomation.Algorithms.Binary",
+        "AnointedAutomation.Algorithms.Angles",
+        "AnointedAutomation.Algorithms.Color"
       ],
       "keyTypes": [
         "QrEncoder",
         "QrMatrix",
-        "QrErrorCorrectionLevel"
+        "QrErrorCorrectionLevel",
+        "CircularArithmetic",
+        "InterpolationMath",
+        "RangeMath",
+        "BinaryMath",
+        "AngleConversion",
+        "SrgbColor",
+        "AlgorithmCatalog",
+        "AlgorithmInfo",
+        "AlgorithmAttribute"
       ],
-      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render."
+      "notes": "QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name."
+    },
+    {
+      "id": "AnointedAutomation.Algorithms.Cli",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "anointed-algo: a command-line calculator that runs any AnointedAutomation.Algorithms algorithm and prints JSON.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms.Cli",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms.Cli/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Algorithms"
+        ]
+      },
+      "keyNamespaces": [],
+      "keyTypes": [
+        "anointed-algo",
+        "list",
+        "describe"
+      ],
+      "notes": "Install with dotnet tool install -g AnointedAutomation.Algorithms.Cli. anointed-algo list prints name<TAB>pattern per algorithm; describe <name> prints the JSON card; <name> <args...> prints {\"algorithm\",\"inputs\",\"result\"} on one line, for example anointed-algo wrap-add 11 3 12 prints result 2. Arguments are read with the invariant culture. Exit 0 success, 1 the algorithm threw, 2 a usage error, an unknown algorithm or an argument that does not fit its type."
     },
     {
       "id": "AnointedAutomation.Search",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "targetFramework": "net10.0",
       "description": "In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Search",
@@ -867,6 +914,12 @@
         "Neighbor",
         "IAgent",
         "DescribedAgent",
+        "ActionTrait",
+        "ConscienceAction",
+        "ConscienceGate",
+        "ConscienceResult",
+        "ConscienceSource",
+        "ConscienceVerdict",
         "ScriptureReference",
         "ISinConsequence",
         "SinConsequenceRegistry",
@@ -963,7 +1016,7 @@
     },
     {
       "id": "AnointedAutomation.Logging",
-      "version": "3.0.2",
+      "version": "3.0.3",
       "targetFramework": "net10.0;net472",
       "description": "A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Logging",
@@ -1155,6 +1208,9 @@
         "EvidenceItem",
         "ControlResult",
         "ComplianceRun",
+        "ScanOptions",
+        "ScanScope",
+        "UnreadableFileException",
         "ComplianceJson",
         "SarifExport",
         "CollectorContext",
@@ -1182,7 +1238,7 @@
         "HipaaControlCatalog",
         "HipaaAuditor"
       ],
-      "notes": "ComplianceJson.Serialize and Deserialize validate the run first and write enums as their names. SarifExport.ToSarif validates the run and writes a SARIF 2.1.0 log (one rule per distinct rule id, severities mapped to error/warning/note, file paths repo-relative, the driver version omitted when the run has none) for upload to code scanning; the run validation rejects a finding with no rule id ('A finding has no rule id.') and an undefined severity before the log is written, and SarifExport keeps an unreachable MapLevel guard that would otherwise refuse an undefined severity with InvalidOperationException rather than upload it as none. CollectorContext finds files under a checkout root; IComplianceCollector.Collect(CollectorContext) returns one ControlResult; CollectorRunner.Run(framework, toolVersion, context, collectors) runs the collectors in order into a validated ComplianceRun and records a throwing collector as a Fail control with a COLLECTOR-FAILED finding; LicenseFilePresenceCollector (AA-DOC-LICENSE) passes on a LICENSE, LICENSE.md or LICENSE.txt file at the repository root. FindFiles never walks .git, node_modules, bin or obj; FileExists ignores case and refuses a path that resolves outside the root; CollectorRunner.Run rejects a collector without a ControlId before running anything. ComplianceRun.Disclaimer is get-only and always returns DisclaimerText, so JSON cannot blank it; CountWithStatus tallies the controls; Validate rejects undefined enum values, null collections and null entries, null non-nullable string members, invalid findings and evidence items, a run with no framework or a finish before its start, and a control with no id, no status, a pass carrying findings or a human evidence checklist, or NeedsHumanEvidence with an empty checklist. Finding.Validate rejects a finding with no rule id, an undefined or unknown severity or a negative line; EvidenceItem.Validate rejects evidence with a negative line. AppStoreAuditor.Audit(context, toolVersion) scans the checkout once and returns an AppStoreReadiness with a ComplianceRun for the apple profile and one for the google profile (framework AppStores) plus ApplePrivacyLabelDraft and GoogleDataSafetyDraft; ToPasteText renders the two store forms. AppStoreControlCatalog lists every control id, title, store, requirement and remediation, mirrored by skills/compliance/app-stores/controls.yaml and SKILL.md; AppStoreAuditor.RequiredTargetApiLevel (36) is the Play target API level the Google profile enforces. A profile whose project file is absent reports every control NotApplicable; console-only items report NeedsHumanEvidence with a checklist. GdprAuditor.Audit(context, toolVersion) scans the checkout once and returns one validated ComplianceRun (framework Gdpr, id gdpr) with one ControlResult per control in GdprControlCatalog: the personal-data inventory (field, purpose, retention) and lawful basis, the five data-subject rights, retention and deletion jobs, log calls carrying raw personal data, third-party processor transfers, the 72-hour breach notification hook, privacy by default and the privacy notice, with findings at file and line and the catalog remediation; the Article 30 record (GDPR-ROPA), processor agreements (GDPR-PROCESSOR-DPA), DPIA (GDPR-DPIA), DPO appointment (GDPR-DPO) and notice wording (GDPR-PRIVACY-NOTICE) report NeedsHumanEvidence with a checklist. GdprAuditor.BreachNotificationDeadlineHours is 72. The log check matches logging markers embedded from Resources/logging-markers.json, not a list in C# code, and skills/compliance/gdpr/SKILL.md with controls.yaml document and mirror the catalog. Soc2Auditor.Audit(context, toolVersion), Iso27001Auditor.Audit(context, toolVersion) and HipaaAuditor.Audit(context, toolVersion) reuse the shared evidence collectors (hardcoded credentials, encryption at rest and in transit, access control, audit logging, retention and deletion, backups, dependency vulnerabilities against the embedded Resources/dependency-advisories.json data, incident-response documents and the data inventory) and return one validated ComplianceRun per framework (ids soc2, iso27001, hipaa) with one ControlResult per control in Soc2ControlCatalog, Iso27001ControlCatalog or HipaaControlCatalog; skills/compliance/shared/SKILL.md documents the shared checks and skills/compliance/<framework>/SKILL.md with controls.yaml mirrors each catalog, policies, training, risk analysis, change approval, physical security, supplier and business associate agreements, the Notice of Privacy Practices and accounting of disclosures stay NeedsHumanEvidence with a checklist, and the anointed-compliance CLI (dotnet/AnointedAutomation.Compliance.Cli) with --fail-on new against a baseline powers .github/workflows/compliance-audit.yml, which fails a pull request on a new Fail. Iso27001Auditor.Audit returns one ControlResult per control in the ISO/IEC 27001:2022 Annex A catalog (asset inventory and classification, privileged access, secure authentication, configuration management, data leakage prevention, logging, monitoring, cryptography, secure development and testing and change management, with the ISMS clauses and the A.6 people and A.7 physical controls as NeedsHumanEvidence), and StatementOfApplicabilityDraft.FromRun(run).ToMarkdown() renders the Statement of Applicability draft, which the CLI writes with --soa on an ISO 27001 run. HipaaAuditor.Audit returns one ControlResult per control in the HIPAA Security Rule and Privacy Rule catalog (PHI in logs and in schemas, access control and unique user IDs, audit controls, integrity, person or entity authentication, transmission security, encryption at rest, automatic logoff, minimum-necessary queries, backups and restore tests, risk analysis, incident procedures, training, physical safeguards, policies, the Notice of Privacy Practices, accounting of disclosures, business associate agreements, PHI inventory, retention and malware protection), with business associate agreements, risk analysis, training, the contingency plan and restore test, physical safeguards, policies, the Notice of Privacy Practices and accounting of disclosures as NeedsHumanEvidence. Readiness only, not a certification."
+      "notes": "ComplianceJson.Serialize and Deserialize validate the run first and write enums as their names. SarifExport.ToSarif validates the run and writes a SARIF 2.1.0 log (one rule per distinct rule id, severities mapped to error/warning/note, file paths repo-relative, the driver version omitted when the run has none) for upload to code scanning; the run validation rejects a finding with no rule id ('A finding has no rule id.') and an undefined severity before the log is written, and SarifExport keeps an unreachable MapLevel guard that would otherwise refuse an undefined severity with InvalidOperationException rather than upload it as none. CollectorContext finds files under a checkout root; IComplianceCollector.Collect(CollectorContext) returns one ControlResult; CollectorRunner.Run(framework, toolVersion, context, collectors) runs the collectors in order into a validated ComplianceRun and records a throwing collector as a Fail control with a COLLECTOR-FAILED finding; LicenseFilePresenceCollector (AA-DOC-LICENSE) passes on a LICENSE, LICENSE.md or LICENSE.txt file at the repository root. FindFiles skips the exclude globs of ScanOptions (defaults: generated and vendored folders such as .git, node_modules, bin, obj, vendor, plus --exclude globs) and records them, and the tool's own project folders, in ExcludedPaths; ScanOptions.MaxScannedFiles (default 100000, configurable with --max-files) caps one scan and an overflow fails the run; scanned text is read on demand through a bounded cache; ComplianceRun.Scope (ScanScope, JSON scanScope, SARIF run properties) lists the globs, excluded paths, oversized files, unreadable files (an admitted file whose read fails is listed and its collector fails with UnreadableFileException, never scanned as empty text) and the limit; FileExists ignores case and refuses a path that resolves outside the root; CollectorRunner.Run rejects a collector without a ControlId before running anything. ComplianceRun.Disclaimer is get-only and always returns DisclaimerText, so JSON cannot blank it; CountWithStatus tallies the controls; Validate rejects undefined enum values, null collections and null entries, null non-nullable string members, invalid findings and evidence items, a run with no framework or a finish before its start, and a control with no id, no status, a pass carrying findings or a human evidence checklist, or NeedsHumanEvidence with an empty checklist. Finding.Validate rejects a finding with no rule id, an undefined or unknown severity or a negative line; EvidenceItem.Validate rejects evidence with a negative line. AppStoreAuditor.Audit(context, toolVersion) scans the checkout once and returns an AppStoreReadiness with a ComplianceRun for the apple profile and one for the google profile (framework AppStores) plus ApplePrivacyLabelDraft and GoogleDataSafetyDraft; ToPasteText renders the two store forms. AppStoreControlCatalog lists every control id, title, store, requirement and remediation, mirrored by skills/compliance/app-stores/controls.yaml and SKILL.md; AppStoreAuditor.RequiredTargetApiLevel (36) is the Play target API level the Google profile enforces. A profile whose project file is absent reports every control NotApplicable; console-only items report NeedsHumanEvidence with a checklist. GdprAuditor.Audit(context, toolVersion) scans the checkout once and returns one validated ComplianceRun (framework Gdpr, id gdpr) with one ControlResult per control in GdprControlCatalog: the personal-data inventory (field, purpose, retention) and lawful basis, the five data-subject rights, retention and deletion jobs, log calls carrying raw personal data, third-party processor transfers, the 72-hour breach notification hook, privacy by default and the privacy notice, with findings at file and line and the catalog remediation; the Article 30 record (GDPR-ROPA), processor agreements (GDPR-PROCESSOR-DPA), DPIA (GDPR-DPIA), DPO appointment (GDPR-DPO) and notice wording (GDPR-PRIVACY-NOTICE) report NeedsHumanEvidence with a checklist. GdprAuditor.BreachNotificationDeadlineHours is 72. The log check matches logging markers embedded from Resources/logging-markers.json, not a list in C# code, and skills/compliance/gdpr/SKILL.md with controls.yaml document and mirror the catalog. Soc2Auditor.Audit(context, toolVersion), Iso27001Auditor.Audit(context, toolVersion) and HipaaAuditor.Audit(context, toolVersion) reuse the shared evidence collectors (hardcoded credentials, encryption at rest and in transit, access control, audit logging, retention and deletion, backups, dependency vulnerabilities against the embedded Resources/dependency-advisories.json data, incident-response documents and the data inventory) and return one validated ComplianceRun per framework (ids soc2, iso27001, hipaa) with one ControlResult per control in Soc2ControlCatalog, Iso27001ControlCatalog or HipaaControlCatalog; skills/compliance/shared/SKILL.md documents the shared checks and skills/compliance/<framework>/SKILL.md with controls.yaml mirrors each catalog, policies, training, risk analysis, change approval, physical security, supplier and business associate agreements, the Notice of Privacy Practices and accounting of disclosures stay NeedsHumanEvidence with a checklist, and the anointed-compliance CLI (dotnet/AnointedAutomation.Compliance.Cli) with --fail-on new against a baseline powers .github/workflows/compliance-audit.yml, which fails a pull request on a new Fail. Iso27001Auditor.Audit returns one ControlResult per control in the ISO/IEC 27001:2022 Annex A catalog (asset inventory and classification, privileged access, secure authentication, configuration management, data leakage prevention, logging, monitoring, cryptography, secure development and testing and change management, with the ISMS clauses and the A.6 people and A.7 physical controls as NeedsHumanEvidence), and StatementOfApplicabilityDraft.FromRun(run).ToMarkdown() renders the Statement of Applicability draft, which the CLI writes with --soa on an ISO 27001 run. HipaaAuditor.Audit returns one ControlResult per control in the HIPAA Security Rule and Privacy Rule catalog (PHI in logs and in schemas, access control and unique user IDs, audit controls, integrity, person or entity authentication, transmission security, encryption at rest, automatic logoff, minimum-necessary queries, backups and restore tests, risk analysis, incident procedures, training, physical safeguards, policies, the Notice of Privacy Practices, accounting of disclosures, business associate agreements, PHI inventory, retention and malware protection), with business associate agreements, risk analysis, training, the contingency plan and restore test, physical safeguards, policies, the Notice of Privacy Practices and accounting of disclosures as NeedsHumanEvidence. Readiness only, not a certification."
     },
     {
       "id": "AnointedAutomation.Voice",
@@ -1412,7 +1468,7 @@
     },
     {
       "id": "AnointedAutomation.Serialization",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "targetFramework": "net10.0",
       "description": "Shared serialization helpers: naming rules (camel, Pascal, snake and the hybrid value/reference casing rule), System.Text.Json casing convention, presets and UTC DateTime converter, tolerant Newtonsoft.Json converters, and lenient JsonElement readers. No MongoDB dependency.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Serialization",
@@ -1444,7 +1500,7 @@
     },
     {
       "id": "AnointedAutomation.Shopify",
-      "version": "3.1.0",
+      "version": "3.1.1",
       "targetFramework": "net10.0",
       "description": "Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Shopify",
@@ -1606,7 +1662,7 @@
       "id": "AnointedAutomation.Analyzers",
       "version": "1.0.0",
       "targetFramework": "netstandard2.0",
-      "description": "Roslyn analyzers for the Anointed Automation conventions: AA0001 explicit type instead of var, AA0002 string.Equals with a StringComparison, AA0003 no is constant comparisons, AA0004 no fallback defaults (??, ??=, ?.) except throw expressions and statement-level delegate invocation, AA0005 every catch logs at Warning or higher or rethrows (a typed-result return, an assignment of the exception to a member, a call that passes it to a helper, `Console.Error` in an assembly that matches `aa0005.stderr_assemblies`, and a constant-only catch in `aa0005.no_oracle_namespaces` are compliant), AA0006 no empty catch (Error). AA0001 to AA0003 ship code fixes; every rule is semantic and configurable through .editorconfig.",
+      "description": "Roslyn analyzers for the Anointed Automation conventions: AA0001 explicit type instead of var, AA0002 string.Equals with a StringComparison, AA0003 no is constant comparisons, AA0004 no fallback defaults (??, ??=, ?.) except throw expressions and statement-level delegate invocation, AA0005 every catch logs at Warning or higher or rethrows (a typed-result return, an assignment of the exception to a member, a call that passes it to a helper, `Console.Error` in an assembly that matches `aa0005.stderr_assemblies`, and a constant-only catch in `aa0005.no_oracle_namespaces` are compliant), AA0006 no empty catch (Error), AA0007 the Anointed hybrid member casing: a value-type member, and every member of a struct, is camelCase, a reference-type member is PascalCase (Warning, code fix). AA0001 to AA0003 and AA0007 ship code fixes; every rule is semantic and configurable through .editorconfig.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Analyzers",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Analyzers",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Analyzers/README.md",
@@ -1624,6 +1680,7 @@
         "FallbackDefaultAnalyzer",
         "CatchMustLogAnalyzer",
         "EmptyCatchAnalyzer",
+        "HybridMemberCasingAnalyzer",
         "CatchClauses",
         "DiagnosticIds",
         "AnalyzerOptionsReader",
@@ -1665,11 +1722,13 @@
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-deliverability",
-      "description": "Email deliverability preflight with no runtime dependencies: DeliverabilityFinding and DeliverabilitySeverity, DeliverabilityReport with passed, the three severity counts and the same JSON shape as the .NET package, plus DnsResult and DnsStatus for the six-method DnsResolver contract (queryTxt, queryA, queryAaaa, queryMx, queryPtr, queryCname) every network read goes through, where an ordinary DNS outcome is a status and never an exception. createNodeDnsResolver takes servers, timeoutMs, tries, an optional client and an optional logger, and logs every failed lookup before it maps the outcome, through the logger or process.emitWarning by default. Part 1 of the npm port (#845 split into #921 and #923): checkSpf (SpfResult) per RFC 7208, checkDkim (DkimResult, DkimSelectorResult, DkimCommonSelectors) per RFC 6376 and checkDmarc (DmarcResult, DmarcPolicy, DmarcRecordSource) per RFC 7489, with the same codes, severities, messages and JSON as the .NET package. Part 2 adds the unsubscribe headers, the reverse DNS check, the readiness score and the 10DLC preflight. The CLI lands with #844.",
+      "description": "Email deliverability preflight with no runtime dependencies: DeliverabilityFinding and DeliverabilitySeverity, DeliverabilityReport with passed, the three severity counts and the same JSON shape as the .NET package, plus DnsResult and DnsStatus for the six-method DnsResolver contract (queryTxt, queryA, queryAaaa, queryMx, queryPtr, queryCname) every network read goes through, where an ordinary DNS outcome is a status and never an exception. createNodeDnsResolver takes servers, timeoutMs, tries, an optional client and an optional logger, and logs every failed lookup before it maps the outcome, through the logger or process.emitWarning by default. Part 1 of the npm port (#845 split into #921 and #923): checkSpf (SpfResult) per RFC 7208, checkDkim (DkimResult, DkimSelectorResult, DkimCommonSelectors) per RFC 6376 and checkDmarc (DmarcResult, DmarcPolicy, DmarcRecordSource) per RFC 7489, with the same codes, severities, messages and JSON as the .NET package. Part 2 (#923) adds checkUnsubscribeHeaders (MessageKind, parseHeaderBlock) for the RFC 2369 and RFC 8058 headers, scoreReadiness and scoreReadinessWithTable (SenderVolume, RequirementStatus, readDefaultRequirementsJson) over the readiness weight table, and checkTenDlc, loadTenDlcRules and readDefaultTenDlcRulesJson (CampaignUseCase, OptInMethod) over the 10DLC rule table; both tables are the .NET files copied byte for byte into data/. The reverse DNS check (checkPtr) and the npm bin (run) ship in #981: the same three commands, flags, readable text, JSON and exit codes as the .NET tool, checked against the shared cli goldens.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md",
+      "fixGuide": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md",
       "dependencies": [],
       "keyExports": [
+        "CampaignUseCase",
         "DeliverabilityFinding",
         "DeliverabilityReport",
         "DeliverabilitySeverity",
@@ -1681,11 +1740,26 @@
         "DmarcResult",
         "DnsResult",
         "DnsStatus",
+        "MessageKind",
+        "OptInMethod",
+        "RequirementStatus",
+        "SenderVolume",
         "SpfResult",
         "checkDkim",
         "checkDmarc",
+        "checkPtr",
         "checkSpf",
-        "createNodeDnsResolver"
+        "checkTenDlc",
+        "checkUnsubscribeHeaders",
+        "createNodeDnsResolver",
+        "loadCampaignRegistration",
+        "loadTenDlcRules",
+        "parseHeaderBlock",
+        "readDefaultRequirementsJson",
+        "readDefaultTenDlcRulesJson",
+        "run",
+        "scoreReadiness",
+        "scoreReadinessWithTable"
       ]
     },
     {
@@ -1706,9 +1780,13 @@
         "GiftKind",
         "NonCashCategory",
         "GiftBenefit",
+        "isCashType",
         "ReceiptFinding",
         "ReceiptSeverity",
         "FixedClock",
+        "addDays",
+        "isCalendarDate",
+        "yearOf",
         "IrsRules",
         "AcknowledgmentPolicy",
         "AcknowledgmentLevel",
@@ -1717,6 +1795,8 @@
         "QuidProQuo",
         "QuidProQuoResult",
         "InsubstantialPolicy",
+        "evaluateReceiptRules",
+        "ReceiptRuleResult",
         "ReceiptBuilder",
         "Receipt",
         "ReceiptOptions",
@@ -1731,6 +1811,10 @@
         "YearEndStatement",
         "StatementLine",
         "StatementTemplate",
+        "TemplateSections",
+        "TokenReplacer",
+        "PassThroughHtmlRenderer",
+        "htmlEncode",
         "MoneyFormat",
         "usd",
         "escapeHtml",
@@ -1770,14 +1854,16 @@
     },
     {
       "id": "@anointedautomation/anointed-a11y-audit",
-      "version": "1.1.0",
+      "version": "1.2.0",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-a11y-audit",
-      "description": "WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies and the npm mirror of AnointedAutomation.A11yAudit: the same thirty-five native page rules and one site rule, the rule and finding model, the dependency-free HTML parser, the guarded crawler, the axe-core JSON import, the text, Markdown, HTML and JSON reports, the plain-language report with our own words per rule and a reading-level check, the SARIF export, a baseline and a CI gate. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums, both stacks read the same fixtures, and the report snapshots come from the .NET suite.",
+      "description": "WCAG 2.2 AA audit kit for Node 20+ with one runtime dependency, @anointedautomation/anointed-seo (the guarded fetcher and the crawl planner), and the npm mirror of AnointedAutomation.A11yAudit: the same forty-six native page rules and one site rule, the rule and finding model, the dependency-free HTML parser, the guarded crawler, the axe-core JSON import, the text, Markdown, HTML and JSON reports, the plain-language report with our own words per rule and a reading-level check, the SARIF export, a baseline and a CI gate. The numeric A11yLevel, A11yImpact, A11yStatus and A11ySource values equal the .NET enums, both stacks read the same fixtures, and the report snapshots come from the .NET suite.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-a11y-audit/README.md",
-      "dependencies": [],
+      "dependencies": [
+        "@anointedautomation/anointed-seo"
+      ],
       "keyExports": [
         "A11yRule",
         "A11yFinding",

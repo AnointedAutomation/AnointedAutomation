@@ -182,6 +182,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Cli
                 }
             }
 
+            linterOptions.clock = TimeProvider.System;
             ComplianceLinter linter;
             ComplianceReport report;
             try

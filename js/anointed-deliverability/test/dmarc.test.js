@@ -8,11 +8,12 @@ import { FakeDnsResolver } from "./fake-resolver.js";
 
 // Covers #840: the DMARC record at _dmarc.<domain>, the fall back to the organizational domain, the tag checks of
 // RFC 7489 section 6.3, the external reporting authorization of section 7.1 and the effective policy the readiness
-// score reads. Every test answers from the fake resolver, so none of them touches DNS.
+// score reads. Every test answers from the fake resolver, so none of them touches DNS. Each test carries the name of
+// its .NET twin in DmarcCheckerTests, in camelCase, so a reviewer can line the two up one by one.
 
 // Proves a complete p=reject record with an internal rua is accepted with no finding at all and reports reject as the
 // effective policy.
-test("a valid reject record reports nothing", async () => {
+test("validReject_NoErrors", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; rua=mailto:d@example.com"));
 
@@ -25,7 +26,7 @@ test("a valid reject record reports nothing", async () => {
 
 // Proves a domain with no DMARC record at all is a dmarc.missing error and an undetermined usable policy, not an
 // exception.
-test("a missing record is an error", async () => {
+test("missing_Error", async () => {
   const resolver = new FakeDnsResolver();
 
   const result = await checkDmarc("example.com", "example.com", resolver);
@@ -36,7 +37,7 @@ test("a missing record is an error", async () => {
 });
 
 // Proves two DMARC records at one name are a dmarc.multiple-records error, because RFC 7489 allows one.
-test("two records are a multiple-records error", async () => {
+test("duplicate_MultipleRecordsError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject", "v=DMARC1; p=none"));
 
@@ -49,7 +50,7 @@ test("two records are a multiple-records error", async () => {
 
 // Proves p=none is reported as the monitoring policy with an info finding that names the Gmail and Yahoo minimum, not
 // as an error.
-test("p=none is the monitoring policy with an info finding", async () => {
+test("pNone_InfoAndNoneMonitor", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=none; rua=mailto:d@example.com"));
 
@@ -61,7 +62,7 @@ test("p=none is the monitoring policy with an info finding", async () => {
 });
 
 // Proves pct below 100 keeps the value on the result and raises the dmarc.pct-partial warning.
-test("pct=50 keeps the value and warns", async () => {
+test("pct50_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=quarantine; pct=50; rua=mailto:d@example.com"));
 
@@ -75,7 +76,7 @@ test("pct=50 keeps the value and warns", async () => {
 // Proves a record whose version tag is not first raises the dmarc.syntax error of the issue, and that the discarded
 // record still gives no policy: receivers ignore it, so the domain is also reported as missing one
 // (RFC 7489 section 6.6.3).
-test("a version tag that is not first is a syntax error", async () => {
+test("badTag_VNotFirst_SyntaxError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("p=reject; v=DMARC1"));
 
@@ -88,7 +89,7 @@ test("a version tag that is not first is a syntax error", async () => {
 
 // Proves a part that is not tag=value is a dmarc.syntax error, as the RFC 7489 section 6.3 grammar requires, while the
 // tags around it are still read.
-test("a part that is not tag=value is a syntax error", async () => {
+test("badPart_SyntaxError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; not-a-tag; rua=mailto:d@example.com"));
 
@@ -102,7 +103,7 @@ test("a part that is not tag=value is a syntax error", async () => {
 
 // Proves a record that does begin with the version tag but puts p later is the dmarc.syntax error of the RFC 7489
 // section 6.3 grammar, so a real DMARC record with a broken order is still reported as broken.
-test("a p tag that is not second is a syntax error", async () => {
+test("pNotSecond_SyntaxError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; sp=none; p=reject"));
 
@@ -114,7 +115,7 @@ test("a p tag that is not second is a syntax error", async () => {
 
 // Proves a subdomain whose name holds only a record that does not begin with v=DMARC1 still falls back to the
 // organizational record, because the discarded record neither blocks the fallback nor counts as a record.
-test("a bad version record at a subdomain falls back to the organizational record", async () => {
+test("subdomain_BadVersionRecord_FallsBackToOrganizational", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.mail.example.com", txt("p=reject; v=DMARC1"));
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@example.com"));
@@ -129,7 +130,7 @@ test("a bad version record at a subdomain falls back to the organizational recor
 
 // Proves a stray record that carries the version tag outside the first position is not a second DMARC record, so it
 // does not raise a false dmarc.multiple-records next to a valid record.
-test("a stray version tag record is not a second record", async () => {
+test("strayVersionTagRecord_IsNotASecondRecord", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("p=reject; v=DMARC1", "v=DMARC1; p=reject; rua=mailto:d@example.com"));
 
@@ -142,7 +143,7 @@ test("a stray version tag record is not a second record", async () => {
 
 // Proves an adkim value that is neither r nor s is a dmarc.alignment-invalid error and leaves the reported alignment
 // unset.
-test("an adkim value that is not r or s is alignment-invalid", async () => {
+test("adkimX_AlignmentInvalid", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; adkim=x; rua=mailto:d@example.com"));
 
@@ -154,7 +155,7 @@ test("an adkim value that is not r or s is alignment-invalid", async () => {
 
 // Proves an external mailto destination that publishes the authorization record at
 // <domain>._report._dmarc.<target> raises no finding (RFC 7489 section 7.1).
-test("an authorized external rua raises no finding", async () => {
+test("externalRua_WithAuthorization_NoFinding", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; rua=mailto:d@reports.example.net"));
   resolver.set("TXT", "example.com._report._dmarc.reports.example.net", txt("v=DMARC1"));
@@ -167,7 +168,7 @@ test("an authorized external rua raises no finding", async () => {
 
 // Proves an external mailto destination with no authorization record is the dmarc.report-uri-unauthorized warning, so a
 // missing authorization is visible without being an error.
-test("an unauthorized external rua warns", async () => {
+test("externalRua_WithoutAuthorization_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; rua=mailto:d@reports.example.net"));
 
@@ -178,7 +179,7 @@ test("an unauthorized external rua warns", async () => {
 
 // Proves a subdomain with no record of its own uses the organizational record, reports its source as organizational and
 // applies sp rather than p to the subdomain (RFC 7489 section 6.6.3).
-test("a subdomain uses the organizational record and its sp", async () => {
+test("subdomain_UsesOrganizationalRecord_SpApplied", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@example.com"));
 
@@ -191,7 +192,7 @@ test("a subdomain uses the organizational record and its sp", async () => {
 
 // Proves an organizational domain that is not the domain or one of its dot-suffixes is rejected as an argument error
 // before any DNS read happens.
-test("an organizational domain that is not a suffix throws", async () => {
+test("organizationalNotSuffix_Throws", async () => {
   const resolver = new FakeDnsResolver();
 
   await assert.rejects(() => checkDmarc("mail.example.com", "example.net", resolver), TypeError);
@@ -200,7 +201,7 @@ test("an organizational domain that is not a suffix throws", async () => {
 
 // Proves an external mailto destination inherited from the organizational record is authorized at the publishing
 // domain, not at the subdomain, so an inherited record is not falsely reported as unauthorized (RFC 7489 section 7.1).
-test("an inherited external rua is authorized at the publishing domain", async () => {
+test("inheritedExternalRua_UsesPublishingDomain", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; sp=quarantine; rua=mailto:d@reports.example.net"));
   resolver.set("TXT", "example.com._report._dmarc.reports.example.net", txt("v=DMARC1"));
@@ -214,7 +215,7 @@ test("an inherited external rua is authorized at the publishing domain", async (
 
 // Proves an unusable record reports no dmarc.subdomain-weaker comparison, because a record that names no usable policy
 // has no strength to compare.
-test("an unusable record reports no subdomain-weaker", async () => {
+test("unusableRecord_NoSubdomainWeaker", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; sp=none; p=reject"));
 
@@ -225,7 +226,7 @@ test("an unusable record reports no subdomain-weaker", async () => {
 
 // Proves the findings of two runs over the same answers are identical in code, severity and evidence, so the output of
 // an audit is stable.
-test("the same input gives identical findings twice", async () => {
+test("sameInput_IdenticalFindingsTwice", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set(
     "TXT",
@@ -245,7 +246,7 @@ test("the same input gives identical findings twice", async () => {
 });
 
 // Proves a DNS timeout is the dmarc.dns-error warning with an undetermined policy, never an exception.
-test("a DNS timeout is a dns-error warning with no policy", async () => {
+test("timeout_DnsErrorAndNoPolicy", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", new DnsResult(DnsStatus.timeout, []));
 
@@ -256,7 +257,7 @@ test("a DNS timeout is a dns-error warning with no policy", async () => {
 });
 
 // Proves a report URI whose scheme is neither mailto nor https is a dmarc.report-uri-scheme error.
-test("a report URI with another scheme is an error", async () => {
+test("ruafScheme_Error", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; rua=ftp://reports.example.com"));
 
@@ -266,7 +267,7 @@ test("a report URI with another scheme is an error", async () => {
 });
 
 // Proves a pct value outside 0 to 100 is a dmarc.syntax error and leaves the percentage unset.
-test("a pct above 100 is a syntax error", async () => {
+test("pctAbove100_SyntaxError", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; pct=101; rua=mailto:d@example.com"));
 
@@ -277,7 +278,7 @@ test("a pct above 100 is a syntax error", async () => {
 });
 
 // Proves a record with no p tag is a dmarc.policy-invalid error, because the policy tag is required.
-test("a record with no p tag is policy-invalid", async () => {
+test("missingPolicy_PolicyInvalid", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; rua=mailto:d@example.com"));
 
@@ -289,7 +290,7 @@ test("a record with no p tag is policy-invalid", async () => {
 
 // Proves a record with no rua tag is the dmarc.no-rua warning, because the domain owner then receives no aggregate
 // reports.
-test("a record with no rua warns", async () => {
+test("noRua_Warning", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject"));
 
@@ -300,7 +301,7 @@ test("a record with no rua warns", async () => {
 
 // Proves an sp weaker than p is the dmarc.subdomain-weaker info finding, so a weaker subdomain policy is visible to the
 // report reader.
-test("a weaker subdomain policy is information", async () => {
+test("subdomainPolicyWeaker_Info", async () => {
   const resolver = new FakeDnsResolver();
   resolver.set("TXT", "_dmarc.example.com", txt("v=DMARC1; p=reject; sp=none; rua=mailto:d@example.com"));
 

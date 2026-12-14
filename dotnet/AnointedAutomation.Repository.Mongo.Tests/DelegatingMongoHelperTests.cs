@@ -89,7 +89,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
         [MemberData(nameof(MemberNames))]
         public void EveryInterfaceMethod_PassesThroughToCurrent(string member)
         {
-            MethodInfo method = InterfaceMethods().Single(m => m.ToString() == member);
+            MethodInfo method = InterfaceMethods().Single(
+                m => string.Equals(m.ToString(), member, StringComparison.Ordinal));
             MethodInfo closed = Close(method);
             IMongoHelper inner = DispatchProxy.Create<IMongoHelper, RecordingProxy>();
             RecordingProxy recorder = (RecordingProxy)(object)inner;

@@ -166,7 +166,12 @@ namespace AnointedAutomation.Serialization.Tests
             {
                 foreach (Type m in members)
                 {
-                    Type underlying = Nullable.GetUnderlyingType(m) ?? m;
+                    Type? nullableUnderlying = Nullable.GetUnderlyingType(m);
+                    Type underlying = m;
+                    if (nullableUnderlying != null)
+                    {
+                        underlying = nullableUnderlying;
+                    }
                     bool camel = d.IsValueType || underlying.IsValueType;
                     Assert.Equal(camel ? LegacyJsonToCamel(name) : LegacyPascal(name), NamingRules.ToHybrid(name, d, m, CamelStyle.SystemTextJson));
                     Assert.Equal(camel ? LegacyMongoCamel(name) : LegacyPascal(name), NamingRules.ToHybrid(name, d, m, CamelStyle.FirstChar));

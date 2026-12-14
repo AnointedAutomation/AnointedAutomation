@@ -14,17 +14,41 @@ Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 
 **Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
 
-## Conversion tracking is set up and records at least one conversion each month (conversion-tracking)
+## Non-qualifying conversions are excluded (conversion.non-qualifying)
 
 **Status:** Pass
 
-**What the policy says:** Conversion tracking is on, counts the Other category, and records at least 1 conversion each month.
+**What the policy says:** Page views, visits and time on site do not count as conversions for the program.
 
-**Why it matters:** The program asks for measurable results, and a month with no conversion is the first sign the account is not working.
+**Why it matters:** Counting an action the program does not accept hides a month that really recorded no conversion.
 
 - Nothing to fix.
 
-**Source:** https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## Conversion tracking is set up (conversion.none)
+
+**Status:** Pass
+
+**What the policy says:** Conversion tracking is on, and an enabled conversion action is counted in Conversions.
+
+**Why it matters:** The program asks for measurable results, and an account that tracks no conversion cannot show any.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## At least 1 conversion every month (conversion.zero-month)
+
+**Status:** Pass
+
+**What the policy says:** The account records at least 1 conversion each month.
+
+**Why it matters:** A month with no conversion is the first sign the account is not working toward the program's goals.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
 
 ## Campaigns use proper location settings and specific geo-targeting (geo-targeting)
 

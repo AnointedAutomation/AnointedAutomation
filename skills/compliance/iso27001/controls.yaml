@@ -187,7 +187,7 @@ controls:
   - id: ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION
     title: Data leakage is prevented and personal data stays out of logs
     requirement: Annex A 8.12 data leakage prevention
-    check: Fail when a log or print call passes a credential, a secret or a personal identifier.
+    check: Fail when a log or print call passes a credential, a secret or a personal identifier. The argument list decides, so text inside a message and a parameter of a helper declaration do not count, and an argument wrapped in a hashing, fingerprinting or masking call is safe.
     remediation: Stop passing credentials, secrets or personal identifiers to a log or print call, and redact them at the boundary.
     human-evidence: false
 

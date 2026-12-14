@@ -2,32 +2,69 @@
 Jesus is King ✝️
 
 
-Email deliverability preflight for Node.js, with no runtime dependencies. This release checks a sending domain's SPF,
-DKIM and DMARC records. The `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses,
-the Gmail and Yahoo bulk-sender readiness score, and the 10DLC SMS campaign arrive with #845 part 2.
+Email deliverability preflight for Node.js, with no runtime dependencies. It checks a sending domain's SPF, DKIM and
+DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, the reverse DNS of the sending addresses, the
+Gmail and Yahoo bulk-sender readiness score, and a 10DLC SMS campaign before anything is sent.
 
-The checks are a port of the .NET package `AnointedAutomation.Deliverability`: the same finding codes, severities,
-messages and JSON, so a team can run the same preflight from Node or .NET and get the same answers.
+The checks are a port of the [.NET package](../../dotnet/AnointedAutomation.Deliverability/README.md)
+`AnointedAutomation.Deliverability`: the same finding codes, severities, messages and JSON, so a team can run the same
+preflight from Node or .NET and get the same answers.
 
 MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointedautomation/anointed-deliverability`.
 
+## Coverage
+
+| Area | Checks | Source RFC or page |
+|---|---|---|
+| SPF | `checkSpf`: record publication, token syntax, the 10-lookup and 2-void-lookup limits, `include` and `redirect` loops, the `all` verdict, record size, authorized ranges | RFC 7208 |
+| DKIM | `checkDkim`: selector keys, CNAME chains, key type and size, revoked and test keys, SHA-1-only signing | RFC 6376, RFC 8301 |
+| DMARC | `checkDmarc`: policy, alignment, aggregate and forensic reporting, external report authorization, subdomain policy | RFC 7489 |
+| Unsubscribe headers | `checkUnsubscribeHeaders`: `List-Unsubscribe`, the `List-Unsubscribe-Post` one-click token, DKIM coverage of both headers | RFC 2369, RFC 8058 |
+| Readiness score | `scoreReadiness`: one 0 to 100 score and a ready flag per provider, with the failed and unassessed requirements | Google sender guidelines, Yahoo Sender Hub |
+| Reverse DNS | `checkPtr`: a PTR name for every sending address, forward-confirmed by an A or AAAA record that is the address again | Google sender guidelines |
+| 10DLC campaign | `checkTenDlc`: use case, description, samples, opt-in, opt-out, help, privacy policy, terms, prohibited content | The Campaign Registry, CTIA |
+| DNS | `createNodeDnsResolver`, the six-method resolver contract: every network read, with timeouts and size limits | RFC 1035 |
+
+## Quick start
+
+```js
+import { checkSpf, createNodeDnsResolver } from "@anointedautomation/anointed-deliverability";
+
+const resolver = createNodeDnsResolver({ servers: "system", timeoutMs: 5000, tries: 1 });
+const spf = await checkSpf("example.org", resolver);
+
+for (const finding of spf.findings) {
+  console.log(`${finding.code}: ${finding.message}`);
+}
+```
+
+The checks never throw for an audit outcome: a missing, duplicated or broken record is a finding. Pass any object with the
+six resolver methods to run the same check over fixed answers, as the tests and the
+[examples](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/examples/deliverability) do.
+
+## Fix guide
+
+Every finding code has one plain-language entry with what it means, why Gmail and Yahoo care and the record to change:
+[Deliverability fix guide](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md).
+Send that page to the person who owns DNS, not the RFC.
+
+## Limits
+
+- No live reputation data. This package does not read Postmaster Tools, a blocklist, a seed list or a complaint feed, so
+  a score of 100 says the published records are right, not that the mail lands in the inbox.
+- No content checking. Nothing reads the body of a message, so spam and phishing checks are out of scope.
+- No TLS or format probe. The readiness rows `tls` and `message-format` are always not assessed.
+- No Public Suffix List. The caller passes the organizational domain, because a bundled list would go stale.
+- DNS changes take up to 48 hours to appear. A new record can pass a minute later on one resolver and fail on another
+  until the change propagates.
+
 ## Status
 
-The npm package ships the SPF, DKIM and DMARC checks. The header, reverse DNS, readiness and 10DLC checks arrive with
-#845 part 2. The command-line report lands with #844.
-
-| Area | Issue |
-|---|---|
-| DNS resolvers (JS `node:dns`, .NET minimal RFC 1035 client) with timeouts and size limits | #837 |
-| SPF per RFC 7208 (record syntax, lookup limit, includes and redirects) | #838 |
-| DKIM selector check per RFC 6376 (key record, key length, revoked or test keys) | #839 |
-| DMARC per RFC 7489 (policy, alignment, reporting, subdomain policy) | #840 |
-| `List-Unsubscribe` and `List-Unsubscribe-Post` per RFC 8058 | #841 |
-| Forward-confirmed reverse DNS and the Gmail and Yahoo bulk-sender readiness score | #842 |
-| 10DLC campaign-registration preflight | #843 |
-| CLI with JSON output and CI exit codes (the dotnet tool; the npm bin is #981) | #844 |
-| npm port of the checks and scorer with identical findings | #845 |
-| Deterministic fake-resolver suite and cross-stack fixtures | #846 |
+The npm package ships every check in the coverage table above, and `npx anointed-deliverability` runs the same three
+commands as the dotnet tool `AnointedAutomation.Deliverability.Cli`: the same flags, the same readable text and JSON,
+and the same exit codes, checked against the `cli` goldens in
+`dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/cli/`. A CI job can use either tool (see
+[the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)).
 
 ### Parity fixtures
 
@@ -88,6 +125,12 @@ const resolver = {
   queryCname: async (name) => new DnsResult(DnsStatus.nodata, []),
 };
 ```
+
+To add a custom resolver, pass any object with these six methods to a check, for example
+`checkSpf("example.org", myResolver)`. It may wrap a provider client, a cache or a fixture, as long as every query
+returns a `DnsResult` instead of throwing for a DNS outcome. The
+[example resolver](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/node/check.mjs)
+is the smallest one, and it answers from a fixed map.
 
 `DnsStatus` has `ok`, `nxdomain`, `nodata`, `timeout` and `servfail`, matching `DnsStatus` in the .NET package without
 the undetermined value. An `ok` answer needs at least one record and every other status carries none, so a failed lookup
@@ -218,12 +261,80 @@ console.log(dmarc.effectivePolicy);   // reject, quarantine, noneMonitor, missin
 ## Command
 
 ```bash
-npx anointed-deliverability --help
+npx anointed-deliverability check example.org --selector s1 --marketing
+npx anointed-deliverability check example.org --selector s1 --sender-ip 192.0.2.10 --marketing --bulk --spam-rate 0.05 --json
+npx anointed-deliverability headers message.txt
+cat message.txt | npx anointed-deliverability headers -
+npx anointed-deliverability sms registration.json
 ```
 
-This release carries the command shape only: `--help` prints the usage and exits 0, and every other invocation prints
-the usage to standard error and exits 2. The checks are available from the library; the JSON report and `--fail-under`
-need the npm bin, which lands with #981, and the dotnet tool (`anointed-deliverability`) already runs them.
+`check` needs a domain, exactly one of `--marketing` and `--transactional`, and at least one `--selector` or
+`--discover-selectors`. A compliant domain prints its score and the findings it still has to report:
+
+```console
+$ npx anointed-deliverability check example.org --selector s1 --sender-ip 192.0.2.10 --marketing --bulk --spam-rate 0.05
+Sender profile: bulk=true, marketing
+Score: 100/100
+
+INFO readiness.not-assessed: The Gmail requirement message-format was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://support.google.com/a/answer/81126
+```
+
+| Option | Meaning |
+|---|---|
+| `--selector <s>` | DKIM selector to read at `<s>._domainkey.<domain>` (repeatable). |
+| `--discover-selectors` | Also try a fixed list of common DKIM selectors. |
+| `--sender-ip <ip>` | Check the forward and reverse DNS of a sending IP (repeatable). |
+| `--marketing`, `--transactional` | The sender profile. Exactly one for `check`; `headers` defaults to the marketing rules. |
+| `--bulk` | The sender sends bulk mail. Absent means not bulk; the first output line states it. |
+| `--spam-rate <n>` | Complaint rate in percent, 0 to 100. A bulk sender that gives none is told the requirement was not assessed. |
+| `--nameserver <ip>` | DNS server to query (repeatable). Default the system servers. |
+| `--timeout <ms>` | Timeout for each DNS query in milliseconds. Default the recommended 5000. |
+| `--json` | Print the machine readable report. |
+| `--fail-under <n>` | Exit 1 when the score is below `n` (0 to 100). |
+| `-h`, `--help` | Show the help. |
+| `--version` | Show the version in `package.json`, never invented. |
+
+Exit code `0` means the check passed, `1` an error finding or a score below `--fail-under`, and `2` a usage error (an
+unknown flag, a missing value, a bad number or a missing file): the message and the usage go to standard error. The
+score is 100, less 20 per error and 5 per warning, never below zero. The full reference, including the JSON shape, is
+in
+[the dotnet CLI README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md),
+and [the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)
+shows the step that fails a build below a score.
+
+## Unsubscribe headers
+
+`checkUnsubscribeHeaders(headers, kind)` reads a header block (or a list of name and value pairs) offline: the
+`List-Unsubscribe` URIs of RFC 2369 section 3.2, the exact `List-Unsubscribe-Post: List-Unsubscribe=One-Click` token of
+RFC 8058 section 3.1, and whether a `DKIM-Signature` lists both headers in its `h=` tag (section 4). It never sends a
+request and never verifies a signature. A marketing message is one-click ready when no finding is an error; a
+transactional message has its headers checked only when they are present. `parseHeaderBlock(raw)` unfolds the raw
+header block first, so a folded line is read as one value.
+
+## Readiness score
+
+`scoreReadiness(input, profile)` turns the SPF, DKIM, DMARC, unsubscribe and PTR results into a 0 to 100 score and a
+ready flag for Gmail and Yahoo. The score is the weighted share of the requirements that passed, rounded away from
+zero; any failed hard requirement caps it at 69, and a requirement whose input was not supplied is not assessed
+rather than passed. The weights live in `data/readiness-weights.json`, the .NET `requirements.json` copied byte for
+byte, so a weight changes without a code change. `scoreReadinessWithTable(input, profile, json)` reads another table.
+
+## Reverse DNS
+
+`checkPtr(sendingIps, resolver)` reads the PTR name of every sending address and checks that an A or AAAA record of a
+PTR name is the address again (forward-confirmed reverse DNS). A missing name is `ptr.missing`, a name that does not
+point back is `ptr.not-forward-confirmed`, and both are errors because Gmail and Yahoo ask for reverse DNS that the
+forward lookup confirms. `check` runs it for every `--sender-ip`, and the readiness `ptr` requirement reads its answer.
+
+## 10DLC preflight
+
+`checkTenDlc(registration)` validates a US A2P campaign registration draft and returns typed findings, never an
+exception for an ordinary audit outcome. The rules, their severities, the shortener hosts, the marketing keywords and
+the opt-out pattern live in `data/tendlc-rules.json`, the .NET `tendlc-rules.json` copied byte for byte, and every rule
+carries the source that explains it and the date a maintainer last checked it. `readyToSubmit` is true when no finding
+is an error. `loadCampaignRegistration(json)` reads a draft from JSON and rejects an unknown field, a missing required field or an unknown enum name, and `loadTenDlcRules(json)` reads an alternative table.
 
 ## Sources
 

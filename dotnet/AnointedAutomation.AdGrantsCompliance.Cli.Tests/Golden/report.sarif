@@ -44,9 +44,19 @@
               "helpUri": "https://support.google.com/nonprofits/answer/117827"
             },
             {
-              "id": "conversion-tracking",
-              "name": "Conversion tracking is set up and records at least one conversion each month",
-              "helpUri": "https://support.google.com/nonprofits/answer/9314402"
+              "id": "conversion.none",
+              "name": "Conversion tracking is set up",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "conversion.zero-month",
+              "name": "At least 1 conversion every month",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "conversion.non-qualifying",
+              "name": "Non-qualifying conversions are excluded",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
             }
           ]
         }

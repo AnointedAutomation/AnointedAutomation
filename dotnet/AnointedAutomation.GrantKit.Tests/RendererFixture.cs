@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Collections.Generic;
 using AnointedAutomation.GrantKit.Mapping;
 using AnointedAutomation.GrantKit.Templates;
@@ -82,17 +83,28 @@ namespace AnointedAutomation.GrantKit.Tests
             return new ReportTemplate("foundation-annual", "Foundation annual report", 1, sections);
         }
 
+        /// <summary>When the fixture report was mapped.</summary>
+        internal static readonly DateTimeOffset MappedAt = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
         /// <summary>Builds the report: three filled fields, two missing fields and one over-limit finding.</summary>
         /// <returns>The mapped report.</returns>
         internal static MappedReport Report()
         {
             List<MappedField> fields = new List<MappedField>
             {
-                new MappedField("org-name", "Grace Table", null, null),
-                new MappedField("mission", MissionText, "mission-statement", 2),
-                new MappedField("evaluation", null, null, null),
-                new MappedField("people-served", "We served 120 families and 310 children in 2026.", null, null),
-                new MappedField("budget", null, null, null),
+                new MappedField("org-name", "organization", "Grace Table", "organization.name", null, null, 11, null),
+                new MappedField("mission", "organization", MissionText, null, "mission-statement", 2, 36, null),
+                new MappedField("evaluation", "organization", null, null, null, null, null, null),
+                new MappedField(
+                    "people-served",
+                    "results",
+                    "We served 120 families and 310 children in 2026.",
+                    "results.peopleServed",
+                    null,
+                    null,
+                    52,
+                    null),
+                new MappedField("budget", "results", null, null, null, null, null, null),
             };
             List<MappingFinding> findings = new List<MappingFinding>
             {
@@ -109,7 +121,7 @@ namespace AnointedAutomation.GrantKit.Tests
                     "mission",
                     null),
             };
-            return new MappedReport("foundation-annual", fields, findings);
+            return new MappedReport("foundation-annual", RendererFixture.MappedAt, fields, findings);
         }
     }
 }

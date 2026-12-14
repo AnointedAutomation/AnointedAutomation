@@ -1,24 +1,151 @@
 # @anointedautomation/anointed-a11y-audit
-
 Jesus is King ✝️
 
-A WCAG 2.2 AA site audit for Node 20+ with no runtime dependency: it crawls a site with guarded fetching, applies native
-accessibility rules to each page's HTML, imports axe-core JSON for the checks that need a browser, gates CI on the result
-and writes a plain-language report. It is the npm mirror of `AnointedAutomation.A11yAudit`: the same rule ids, criteria,
-impacts and JSON. Eleven rules of the .NET kit (`area-alt`, `object-alt`, `empty-link`, `html-lang-valid`, the five
-static `aria-*` rules, `autocomplete-valid` and `label-content-name-mismatch`) ship here in #857;
-`fixtures/a11y-audit/native-only-rules.json` lists them until then, and the tests skip them.
+A WCAG 2.2 AA site audit for Node 20+, with one runtime dependency, `@anointedautomation/anointed-seo`: it crawls a
+site through that package's guarded fetcher and crawl planner, applies native accessibility rules to each page's HTML,
+imports axe-core JSON for the checks that need a browser, gates CI on the result and writes a plain-language report. It
+is the npm mirror of `AnointedAutomation.A11yAudit`: the same rule ids, criteria, impacts and JSON, and every native rule
+of the .NET kit ships here too, `area-alt`, `object-alt`, `empty-link`, `html-lang-valid`, the five static `aria-*`
+rules, `autocomplete-valid` and `label-content-name-mismatch` included.
 
-MIT licensed. Installs with `npm install @anointedautomation/anointed-a11y-audit`.
+## Install
 
-## Command line
+MIT licensed. Not published to npm yet, so `npm install @anointedautomation/anointed-a11y-audit` answers E404. Clone the
+repository and run the kit from its folder:
 
 ```bash
-npm install --global @anointedautomation/anointed-a11y-audit
-anointed-a11y https://example.com/ --format html --output a11y-report.html
+git clone https://github.com/AnointedAutomation/AnointedAutomation.git
+cd AnointedAutomation/js/anointed-a11y-audit
+node scripts/link-sibling.mjs
+node cli.js --help
 ```
 
-The package installs the `anointed-a11y` command, and `npx @anointedautomation/anointed-a11y-audit` runs the same tool.
+`scripts/link-sibling.mjs` links the copy of `@anointedautomation/anointed-seo` in this repository, so the kit runs
+without a registry install. The package installs the `anointed-a11y` command once it is published.
+
+## Quick start
+
+The kit audits pages you hold without a fetch, or crawls a site you name. This run needs no network:
+
+```js
+import { auditPages, buildReport, evaluateGate, renderReportText } from "./src/index.js";
+
+const html = '<!DOCTYPE html><html lang="en"><head><title>Home</title></head><body><h1>Home</h1></body></html>';
+const site = auditPages("https://example.org/", [{ url: "https://example.org/", html }]);
+const gate = evaluateGate(site, 0, null);
+process.stdout.write(renderReportText(buildReport(site, "2026-12-12")));
+process.exitCode = gate.passed ? 0 : 1;
+```
+
+From a clone, import `./src/index.js`; once the package is published, the same exports come from
+`@anointedautomation/anointed-a11y-audit`. The crawler refuses a loopback host on every hop, so a site served on
+`localhost` cannot be read: point `auditSite` at a public site, or pass the pages to `auditPages`. The
+[static site example](https://github.com/AnointedAutomation/AnointedAutomation/tree/master/examples/a11y-audit/static-site)
+runs `auditPages` over three files.
+
+## What it checks
+
+
+
+The table lists every WCAG 2.2 A and AA success criterion; 4.1.1 is absent because WCAG 2.2 removed it. `checked`
+means a native rule decides the criterion from the HTML, `partly` means a rule tests part of it or asks a person to
+confirm, and `manual` means no static check can decide it. The table is generated from
+`fixtures/a11y-audit/coverage.json`, and `Coverage_ReadmeTableMatchesJson` fails when the two differ.
+
+<!-- coverage:start -->
+| Criterion | Level | Status | Rules | Reason |
+| --- | --- | --- | --- | --- |
+| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name, area-alt, object-alt | A native rule decides the whole criterion from the HTML. |
+| 1.2.1 | A | manual |  | Needs the media and a person to hear it. |
+| 1.2.2 | A | manual |  | Needs the media and a person to check the captions. |
+| 1.2.3 | A | manual |  | Needs the media and a person. |
+| 1.2.4 | AA | manual |  | Needs a live stream. |
+| 1.2.5 | AA | manual |  | Needs the media and a person. |
+| 1.3.1 | A | partly | heading-order, page-has-heading-one, empty-heading, landmark-one-main, landmark-unique, region, list, listitem, td-headers-attr, th-has-data-cells, table-caption, scope-attr-valid, form-control-label | The structure of headings, landmarks, lists, tables and labels is read from the HTML; region and table-caption ask a person. |
+| 1.3.2 | A | manual |  | The reading order needs a person. |
+| 1.3.3 | A | manual |  | The wording of the instructions needs a person. |
+| 1.3.4 | AA | manual |  | Needs the stylesheet and a browser. |
+| 1.3.5 | AA | partly | autocomplete-valid | An autocomplete value that is not an HTML field name is a failure; the purpose of a field with no autocomplete needs a person. |
+| 1.4.1 | A | partly | link-in-text-block | A link inside text with no underline is flagged; the rendered colors need a browser. |
+| 1.4.2 | A | manual |  | Needs the audio and a person. |
+| 1.4.3 | AA | manual |  | Needs the rendered colors, so a browser or axe-core. |
+| 1.4.4 | AA | partly | meta-viewport | A viewport that blocks zoom is a failure; real text resize needs a browser. |
+| 1.4.5 | AA | manual |  | Needs a person to look at the page. |
+| 1.4.10 | AA | manual |  | Needs a browser at a narrow width. |
+| 1.4.11 | AA | manual |  | Needs the rendered colors. |
+| 1.4.12 | AA | manual |  | Needs a browser and the injected stylesheet. |
+| 1.4.13 | AA | manual |  | Needs a pointer or a key press. |
+| 2.1.1 | A | manual |  | Needs a key press and a person. |
+| 2.1.2 | A | manual |  | Needs the running page. |
+| 2.1.4 | A | manual |  | Needs a key press. |
+| 2.2.1 | A | checked | meta-refresh | A native rule decides the whole criterion from the HTML. |
+| 2.2.2 | A | checked | blink, marquee | A native rule decides the whole criterion from the HTML. |
+| 2.3.1 | A | manual |  | Needs a person to watch the page. |
+| 2.4.1 | A | checked | bypass, skip-link-target | A native rule decides the whole criterion from the HTML. |
+| 2.4.2 | A | checked | page-title | A native rule decides the whole criterion from the HTML. |
+| 2.4.3 | A | checked | tabindex | A native rule decides the whole criterion from the HTML. |
+| 2.4.4 | A | checked | link-name, empty-link | A native rule decides the whole criterion from the HTML. |
+| 2.4.5 | AA | manual |  | Needs the whole site and a person. |
+| 2.4.6 | AA | partly | page-has-heading-one, empty-heading | A page with no h1 and an empty heading are failures; whether the words describe the content needs a person. |
+| 2.4.7 | AA | manual |  | Needs a browser. |
+| 2.4.11 | AA | partly | focus-not-obscured | A fixed or sticky bar is flagged; whether it covers the focus needs a browser. |
+| 2.5.1 | A | manual |  | Needs a pointer and a person. |
+| 2.5.2 | A | manual |  | Needs a pointer. |
+| 2.5.3 | A | partly | label-content-name-mismatch | A name that does not hold the words the control shows is a failure; a name built from an image needs a person. |
+| 2.5.4 | A | manual |  | Needs a device that moves. |
+| 2.5.7 | AA | partly | dragging-movements | A draggable element is flagged; whether an alternative control exists needs a person. |
+| 2.5.8 | AA | partly | target-size | An inline size below 24 by 24 pixels is a failure; the rendered size needs a browser. |
+| 3.1.1 | A | checked | html-lang, html-lang-valid | A native rule decides the whole criterion from the HTML. |
+| 3.1.2 | AA | partly | html-lang-valid | A lang value that is not a BCP 47 tag is a failure; whether the right language is set needs a person. |
+| 3.2.1 | A | manual |  | Needs a browser. |
+| 3.2.2 | A | manual |  | Needs a browser. |
+| 3.2.3 | AA | manual |  | Needs a person to compare the pages. |
+| 3.2.4 | AA | manual |  | Needs a person to compare the pages. |
+| 3.2.6 | A | checked | consistent-help | A native rule decides the whole criterion from the HTML. |
+| 3.3.1 | A | manual |  | Needs a failed submit. |
+| 3.3.2 | A | partly | form-control-label | A field with no label is a failure; whether the label explains the input needs a person. |
+| 3.3.3 | AA | manual |  | Needs a failed submit. |
+| 3.3.4 | AA | manual |  | Needs a real submission. |
+| 3.3.7 | A | partly | redundant-entry | Two fields that ask for the same detail are flagged; the whole flow needs a person. |
+| 3.3.8 | AA | partly | accessible-authentication | autocomplete="off" and a blocked paste are failures; other sign-in methods need a person. |
+| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label, duplicate-id, aria-valid-attr, aria-valid-attr-value, aria-required-attr, aria-allowed-role, aria-hidden-focusable | A native rule decides the whole criterion from the HTML. |
+| 4.1.3 | AA | manual |  | Needs the running page and a screen reader. |
+<!-- coverage:end -->
+
+### What it cannot check
+
+The kit reads HTML. It never opens a browser, so every check that needs the rendered page reports a review for a
+person: colour contrast, text resize, reflow, focus order and the focus ring, keyboard traps, pointer gestures, the
+rendered target size, motion and the quality of alt text or captions. Media, live streams and real form submissions
+need a person too.
+
+The coverage table below marks those criteria `manual` or `partly`, and the report lists each needs-review item in its
+last section, so a run never hides the work a person still has to do. Importing axe-core results adds the rendered
+checks axe can make; it still does not replace a keyboard pass or a screen reader pass, and no automated check is a
+compliance certification.
+
+### Native rules vs axe
+
+The native rules read the HTML this kit parses. They need no browser, they give the same answer on every machine, and
+they cover what a parser can decide: a missing `alt`, a skipped heading level, an unlabelled field, a bad `lang`
+value, a duplicate `id`, a broken `aria-*` reference and so on.
+
+axe-core decides more, but it needs a browser. This kit does not bundle or wrap it; it reads the JSON a run of axe-core
+wrote on your machine and merges those findings into the same report, so one report carries both.
+
+This tool does not include or modify axe-core. It can read the JSON that axe-core (MPL-2.0) writes when you run axe
+yourself. Reading that JSON places no license duty on your code.
+
+## CLI reference
+
+From a clone, the command is `node cli.js`:
+
+```bash
+node cli.js https://example.com/ --format html --output a11y-report.html
+```
+
+The package installs `anointed-a11y` once it is published, and `node cli.js` runs the same code. Both answer the same
+options and exit codes.
 
 | Option | What it does |
 |---|---|
@@ -37,6 +164,92 @@ Every read after the first waits 250 ms by default, so a crawl is polite to a si
 summary line names the pacing: `250 ms delay between pages` or `no delay between requests`. Exit code 0 is a pass, 1 is
 a gate failure and 2 is a bad argument, the same codes as the .NET tool. A run that read no
 page is a gate failure whatever `--fail-under` says, and the summary names the pages read: `read 1 of 2 pages; ...`.
+
+## Baseline workflow
+
+A baseline is the set of problems a team accepts for now. Write it once, commit it, and every later run fails only on a
+problem the baseline does not hold.
+
+```bash
+node cli.js https://example.com/ --write-baseline a11y-baseline.json
+git add a11y-baseline.json
+node cli.js https://example.com/ --baseline a11y-baseline.json
+```
+
+The file holds the rule id, the page and the selector path of each accepted finding, with `"{version}": 1` as its
+format. Needs-review items are not failures, so they never enter the baseline. A fixed problem drops out of the list,
+and a new problem on a known element is not hidden by an old entry. `parseBaseline`, `baselineFromSite` and
+`evaluateGate` do the same from code.
+
+## CI examples
+
+A generic shell step, from a checkout of this repository:
+
+```bash
+node js/anointed-a11y-audit/scripts/link-sibling.mjs
+node js/anointed-a11y-audit/cli.js https://example.com/ --format sarif > a11y.sarif
+```
+
+A GitHub Actions job that fails on a new problem and uploads the SARIF file to the code scanning tab:
+
+```yaml
+name: Accessibility
+on: [push, pull_request]
+jobs:
+  a11y:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node js/anointed-a11y-audit/scripts/link-sibling.mjs
+      - run: node js/anointed-a11y-audit/cli.js https://example.com/ --format sarif --output a11y.sarif
+      - if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: a11y.sarif
+```
+
+The gate summary goes to stderr and the report to stdout, so `--format sarif > a11y.sarif` keeps the file valid.
+Replace `example.com` with your own site.
+
+## Report samples
+
+`renderReportMarkdown` writes the plain-language report a content owner acts on. This excerpt is the report for the
+fixture page `fixtures/a11y-audit/pages/church-home.html`:
+
+```markdown
+# Accessibility report
+
+Site: https://example.org/
+Checked on: 2026-12-12
+
+## What we found
+
+Your site has 2 problems that make it hard for some visitors to use; 1 is urgent. 3 more need a person to look at them.
+
+## How much it matters
+
+- Urgent: 1
+- Important: 0
+- Should fix: 1
+- Nice to fix: 0
+
+## Fix these first
+
+1. **This photo has no description.** 1 place. In your page editor, click the photo, open its settings and type a short description in the Alt text box.
+2. **The headings jump a level, for example from Heading 2 to Heading 4.** 1 place. In your page editor, change the level so each heading is one step below the one above it.
+```
+
+## Release notes
+
+The version is in `package.json`; its notes are on the repository's
+[releases page](https://github.com/AnointedAutomation/AnointedAutomation/releases). The rule registry and the coverage
+rows are the two tables a minor release can extend.
 
 ## Library
 
@@ -150,73 +363,6 @@ an imported finding is `axe/<axe id>`.
 axe-core is MPL-2.0; this package only reads JSON that axe produced on your machine and contains no axe-core code. The
 help text of a known id is ours, written independently, and no axe rule text or test data is copied into this
 repository.
-
-## WCAG 2.2 coverage
-
-The table lists every WCAG 2.2 A and AA success criterion; 4.1.1 is absent because WCAG 2.2 removed it. `checked`
-means a native rule decides the criterion from the HTML, `partly` means a rule tests part of it or asks a person to
-confirm, and `manual` means no static check can decide it. The table is generated from
-`fixtures/a11y-audit/coverage.json`, and `Coverage_ReadmeTableMatchesJson` fails when the two differ.
-
-<!-- coverage:start -->
-| Criterion | Level | Status | Rules | Reason |
-| --- | --- | --- | --- | --- |
-| 1.1.1 | A | checked | img-alt, input-image-alt, svg-name, area-alt, object-alt | A native rule decides the whole criterion from the HTML. |
-| 1.2.1 | A | manual |  | Needs the media and a person to hear it. |
-| 1.2.2 | A | manual |  | Needs the media and a person to check the captions. |
-| 1.2.3 | A | manual |  | Needs the media and a person. |
-| 1.2.4 | AA | manual |  | Needs a live stream. |
-| 1.2.5 | AA | manual |  | Needs the media and a person. |
-| 1.3.1 | A | partly | heading-order, page-has-heading-one, empty-heading, landmark-one-main, landmark-unique, region, list, listitem, td-headers-attr, th-has-data-cells, table-caption, scope-attr-valid, form-control-label | The structure of headings, landmarks, lists, tables and labels is read from the HTML; region and table-caption ask a person. |
-| 1.3.2 | A | manual |  | The reading order needs a person. |
-| 1.3.3 | A | manual |  | The wording of the instructions needs a person. |
-| 1.3.4 | AA | manual |  | Needs the stylesheet and a browser. |
-| 1.3.5 | AA | partly | autocomplete-valid | An autocomplete value that is not an HTML field name is a failure; the purpose of a field with no autocomplete needs a person. |
-| 1.4.1 | A | partly | link-in-text-block | A link inside text with no underline is flagged; the rendered colors need a browser. |
-| 1.4.2 | A | manual |  | Needs the audio and a person. |
-| 1.4.3 | AA | manual |  | Needs the rendered colors, so a browser or axe-core. |
-| 1.4.4 | AA | partly | meta-viewport | A viewport that blocks zoom is a failure; real text resize needs a browser. |
-| 1.4.5 | AA | manual |  | Needs a person to look at the page. |
-| 1.4.10 | AA | manual |  | Needs a browser at a narrow width. |
-| 1.4.11 | AA | manual |  | Needs the rendered colors. |
-| 1.4.12 | AA | manual |  | Needs a browser and the injected stylesheet. |
-| 1.4.13 | AA | manual |  | Needs a pointer or a key press. |
-| 2.1.1 | A | manual |  | Needs a key press and a person. |
-| 2.1.2 | A | manual |  | Needs the running page. |
-| 2.1.4 | A | manual |  | Needs a key press. |
-| 2.2.1 | A | checked | meta-refresh | A native rule decides the whole criterion from the HTML. |
-| 2.2.2 | A | checked | blink, marquee | A native rule decides the whole criterion from the HTML. |
-| 2.3.1 | A | manual |  | Needs a person to watch the page. |
-| 2.4.1 | A | checked | bypass, skip-link-target | A native rule decides the whole criterion from the HTML. |
-| 2.4.2 | A | checked | page-title | A native rule decides the whole criterion from the HTML. |
-| 2.4.3 | A | checked | tabindex | A native rule decides the whole criterion from the HTML. |
-| 2.4.4 | A | checked | link-name, empty-link | A native rule decides the whole criterion from the HTML. |
-| 2.4.5 | AA | manual |  | Needs the whole site and a person. |
-| 2.4.6 | AA | partly | page-has-heading-one, empty-heading | A page with no h1 and an empty heading are failures; whether the words describe the content needs a person. |
-| 2.4.7 | AA | manual |  | Needs a browser. |
-| 2.4.11 | AA | partly | focus-not-obscured | A fixed or sticky bar is flagged; whether it covers the focus needs a browser. |
-| 2.5.1 | A | manual |  | Needs a pointer and a person. |
-| 2.5.2 | A | manual |  | Needs a pointer. |
-| 2.5.3 | A | partly | label-content-name-mismatch | A name that does not hold the words the control shows is a failure; a name built from an image needs a person. |
-| 2.5.4 | A | manual |  | Needs a device that moves. |
-| 2.5.7 | AA | partly | dragging-movements | A draggable element is flagged; whether an alternative control exists needs a person. |
-| 2.5.8 | AA | partly | target-size | An inline size below 24 by 24 pixels is a failure; the rendered size needs a browser. |
-| 3.1.1 | A | checked | html-lang, html-lang-valid | A native rule decides the whole criterion from the HTML. |
-| 3.1.2 | AA | partly | html-lang-valid | A lang value that is not a BCP 47 tag is a failure; whether the right language is set needs a person. |
-| 3.2.1 | A | manual |  | Needs a browser. |
-| 3.2.2 | A | manual |  | Needs a browser. |
-| 3.2.3 | AA | manual |  | Needs a person to compare the pages. |
-| 3.2.4 | AA | manual |  | Needs a person to compare the pages. |
-| 3.2.6 | A | checked | consistent-help | A native rule decides the whole criterion from the HTML. |
-| 3.3.1 | A | manual |  | Needs a failed submit. |
-| 3.3.2 | A | partly | form-control-label | A field with no label is a failure; whether the label explains the input needs a person. |
-| 3.3.3 | AA | manual |  | Needs a failed submit. |
-| 3.3.4 | AA | manual |  | Needs a real submission. |
-| 3.3.7 | A | partly | redundant-entry | Two fields that ask for the same detail are flagged; the whole flow needs a person. |
-| 3.3.8 | AA | partly | accessible-authentication | autocomplete="off" and a blocked paste are failures; other sign-in methods need a person. |
-| 4.1.2 | A | checked | frame-title, button-name, link-name, form-control-label, duplicate-id, aria-valid-attr, aria-valid-attr-value, aria-required-attr, aria-allowed-role, aria-hidden-focusable | A native rule decides the whole criterion from the HTML. |
-| 4.1.3 | AA | manual |  | Needs the running page and a screen reader. |
-<!-- coverage:end -->
 
 ## Limits
 

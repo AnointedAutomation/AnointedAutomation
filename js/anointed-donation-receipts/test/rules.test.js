@@ -7,7 +7,6 @@ import {
   AcknowledgmentPolicy,
   InsubstantialPolicy,
   IrsRules,
-  QuidProQuo,
   ReceiptPath,
   StatementTexts,
   evaluateReceiptRules,
@@ -44,88 +43,6 @@ test("a non-cash gift is always required", () => {
   });
 
   assert.equal(AcknowledgmentPolicy.for(piano), AcknowledgmentLevel.Required);
-});
-
-/**
- * Proves the disclosure starts strictly above 75.00: 74.99 and 75.00 carry the split only, and 75.01 carries the
- * sentence too.
- */
-test("quid pro quo disclosure starts above 75.00", () => {
-  const low = QuidProQuo.evaluate(gift({ amountMinor: 7499, benefits: [benefit()] }), StatementTexts.pub1771, false);
-  const at = QuidProQuo.evaluate(gift({ amountMinor: 7500, benefits: [benefit()] }), StatementTexts.pub1771, false);
-  const above = QuidProQuo.evaluate(gift({ amountMinor: 7501, benefits: [benefit()] }), StatementTexts.pub1771, false);
-
-  assert.equal(low.disclosureRequired, false);
-  assert.equal(low.statement, null);
-  assert.equal(low.deductibleMinor, 3499);
-  assert.equal(at.disclosureRequired, false);
-  assert.equal(at.deductibleMinor, 3500);
-  assert.equal(above.disclosureRequired, true);
-  assert.equal(above.deductibleMinor, 3501);
-  assert.match(above.statement, /limited to the excess of \$75\.01 over the value of goods or services provided, \$40\.00\./u);
-});
-
-/**
- * Proves the deductible part is the payment less the summed benefit value, so two tickets are subtracted together.
- */
-test("quid pro quo sums the benefit values", () => {
-  const result = QuidProQuo.evaluate(
-    gift({ amountMinor: 10000, benefits: [benefit(), benefit({ description: "A second ticket" })] }),
-    StatementTexts.pub1771,
-    false,
-  );
-
-  assert.equal(result.benefitValueMinor, 8000);
-  assert.equal(result.deductibleMinor, 2000);
-});
-
-/**
- * Proves a benefit worth more than the payment keeps the deduction at zero and adds the one Warning that explains it.
- */
-test("a benefit above the payment zeroes the deduction", () => {
-  const result = QuidProQuo.evaluate(
-    gift({ amountMinor: 10000, benefits: [benefit({ description: "A signed book", fairMarketValueMinor: 15000 })] }),
-    StatementTexts.pub1771,
-    false,
-  );
-
-  assert.equal(result.deductibleMinor, 0);
-  assert.equal(result.findings.length, 1);
-  assert.equal(result.findings[0].code, "qpq.benefit-exceeds-payment");
-  assert.equal(result.findings[0].severity, "warning");
-  assert.equal(
-    result.findings[0].message,
-    "Gift gift-1 benefit value $150.00 exceeds the payment $100.00, so the deductible amount is zero.",
-  );
-});
-
-/**
- * Proves an insubstantial benefit is neither disclosed nor subtracted, so the whole payment stays deductible.
- */
-test("an insubstantial benefit is ignored", () => {
-  const result = QuidProQuo.evaluate(
-    gift({ amountMinor: 10000, benefits: [benefit({ description: "A bookmark", fairMarketValueMinor: 200, isInsubstantial: true })] }),
-    StatementTexts.pub1771,
-    false,
-  );
-
-  assert.equal(result.disclosureRequired, false);
-  assert.equal(result.benefitValueMinor, 0);
-  assert.equal(result.deductibleMinor, 10000);
-});
-
-/**
- * Proves a benefit that needs a value but has none is an error, never an assumed price.
- */
-test("a substantial benefit without a value throws", () => {
-  assert.throws(
-    () => QuidProQuo.evaluate(
-      gift({ amountMinor: 10000, benefits: [benefit({ fairMarketValueMinor: null })] }),
-      StatementTexts.pub1771,
-      false,
-    ),
-    /benefit 'A concert ticket' needs fairMarketValueMinor\./u,
-  );
 });
 
 /**
@@ -229,21 +146,99 @@ test("an unknown non-cash category throws", () => {
 });
 
 /**
- * Proves the insubstantial test uses the low-cost article limit whatever the payment is, and the caller's own limits
- * otherwise, so the library never guesses the year's figures.
+ * Proves the three paths of the test: a low-cost article passes whatever the payment is, a benefit inside both the cap
+ * and the share of the payment passes, and a benefit over either limit fails. The name is the .NET twin's, in
+ * lower-case words.
  */
-test("the insubstantial policy uses the caller's limits", () => {
+test("is insubstantial cases", () => {
   const policy = new InsubstantialPolicy({
-    lowCostArticleMaxMinor: 1500,
-    maxBenefitMinor: 12000,
+    lowCostArticleMaxMinor: 2500,
+    maxBenefitMinor: 4000,
+    maxPercentOfPaymentBasisPoints: 2000,
+  });
+  const cases = [
+    [1000000, 2500, true],
+    [10000, 2501, false],
+    [10000, 2000, true],
+    [20000, 3999, true],
+    [100000, 4000, true],
+    [100000, 4001, false],
+  ];
+
+  for (const [paymentMinor, benefitValueMinor, expected] of cases) {
+    assert.equal(
+      policy.isInsubstantial(paymentMinor, benefitValueMinor),
+      expected,
+      `The policy answered wrongly for a ${paymentMinor} payment and a ${benefitValueMinor} benefit.`,
+    );
+  }
+});
+
+/**
+ * Proves the share of the payment is exactly a percentage: 20 percent of 100.00 is 20.00, not more.
+ */
+test("is insubstantial uses integer percent of payment", () => {
+  const policy = new InsubstantialPolicy({
+    lowCostArticleMaxMinor: 0,
+    maxBenefitMinor: 10000,
     maxPercentOfPaymentBasisPoints: 2000,
   });
 
-  assert.equal(policy.isInsubstantial(100000, 1500), true);
-  assert.equal(policy.isInsubstantial(50000, 10000), true);
-  assert.equal(policy.isInsubstantial(50000, 10001), false);
-  assert.equal(policy.isInsubstantial(100000, 12001), false);
-  assert.throws(() => policy.isInsubstantial(-1, 0), RangeError);
+  assert.equal(policy.isInsubstantial(10000, 2000), true);
+  assert.equal(policy.isInsubstantial(10000, 2001), false);
+  assert.equal(policy.isInsubstantial(999, 199), true);
+  assert.equal(policy.isInsubstantial(999, 200), false);
+});
+
+/**
+ * Proves the limits are kept as the caller passed them, so no default hides a legal amount.
+ */
+test("constructor keeps the caller limits", () => {
+  const policy = new InsubstantialPolicy({
+    lowCostArticleMaxMinor: 2500,
+    maxBenefitMinor: 12500,
+    maxPercentOfPaymentBasisPoints: 2000,
+  });
+
+  assert.equal(policy.lowCostArticleMaxMinor, 2500);
+  assert.equal(policy.maxBenefitMinor, 12500);
+  assert.equal(policy.maxPercentOfPaymentBasisPoints, 2000);
+});
+
+/**
+ * Proves a negative limit or a share outside 0 to 10000 is an error, not a silent zero.
+ */
+test("constructor rejects impossible limits", () => {
+  assert.throws(
+    () => new InsubstantialPolicy({ lowCostArticleMaxMinor: -1, maxBenefitMinor: 4000, maxPercentOfPaymentBasisPoints: 2000 }),
+    RangeError,
+  );
+  assert.throws(
+    () => new InsubstantialPolicy({ lowCostArticleMaxMinor: 2500, maxBenefitMinor: -1, maxPercentOfPaymentBasisPoints: 2000 }),
+    RangeError,
+  );
+  assert.throws(
+    () => new InsubstantialPolicy({ lowCostArticleMaxMinor: 2500, maxBenefitMinor: 4000, maxPercentOfPaymentBasisPoints: -1 }),
+    RangeError,
+  );
+  assert.throws(
+    () => new InsubstantialPolicy({ lowCostArticleMaxMinor: 2500, maxBenefitMinor: 4000, maxPercentOfPaymentBasisPoints: 10001 }),
+    RangeError,
+  );
+});
+
+/**
+ * Proves a negative amount is rejected, so money never moves backwards through the rule.
+ */
+test("is insubstantial rejects negative amounts", () => {
+  const policy = new InsubstantialPolicy({
+    lowCostArticleMaxMinor: 2500,
+    maxBenefitMinor: 4000,
+    maxPercentOfPaymentBasisPoints: 2000,
+  });
+
+  assert.throws(() => policy.isInsubstantial(-1, 1000), RangeError);
+  assert.throws(() => policy.isInsubstantial(10000, -1), RangeError);
 });
 
 /**

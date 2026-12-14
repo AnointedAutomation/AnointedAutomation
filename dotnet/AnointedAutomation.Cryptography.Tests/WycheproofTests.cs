@@ -69,11 +69,11 @@ namespace AnointedAutomation.Cryptography.Tests
                     bool mixedOrder = HasFlag(test, "MixedOrderPublicKey");
                     string identifier = "tcId " + test.GetProperty("tcId").GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture) + ": " + test.GetProperty("comment").GetString();
                     bool verified = Ed25519.VerifyStrict(publicKey, message, signature);
-                    if (result == "valid")
+                    if (string.Equals(result, "valid", StringComparison.Ordinal))
                     {
                         Assert.True(verified, identifier);
                     }
-                    else if (result == "invalid")
+                    else if (string.Equals(result, "invalid", StringComparison.Ordinal))
                     {
                         Assert.False(verified, identifier);
                     }
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Cryptography.Tests
                     byte[] info = TestVectors.FromHex(test.GetProperty("info").GetString()!);
                     int size = test.GetProperty("size").GetInt32();
                     string result = test.GetProperty("result").GetString()!;
-                    if (result == "invalid")
+                    if (string.Equals(result, "invalid", StringComparison.Ordinal))
                     {
                         byte[] oversized = new byte[size];
                         Action derive = () => Hkdf.DeriveSha256(ikm, salt, info, oversized);
@@ -163,7 +163,7 @@ namespace AnointedAutomation.Cryptography.Tests
                     tag.CopyTo(expected, ciphertext.Length);
                     byte[] opened = new byte[message.Length];
                     bool valid = AesGcm256.TryOpen(key, iv, expected, aad, opened);
-                    if (test.GetProperty("result").GetString() == "valid")
+                    if (string.Equals(test.GetProperty("result").GetString(), "valid", StringComparison.Ordinal))
                     {
                         byte[] sealedValue = new byte[message.Length + 16];
                         AesGcm256.Seal(key, iv, message, aad, sealedValue);
@@ -229,7 +229,7 @@ namespace AnointedAutomation.Cryptography.Tests
         {
             foreach (JsonElement element in test.GetProperty("flags").EnumerateArray())
             {
-                if (element.GetString() == flag)
+                if (string.Equals(element.GetString(), flag, StringComparison.Ordinal))
                 {
                     return true;
                 }

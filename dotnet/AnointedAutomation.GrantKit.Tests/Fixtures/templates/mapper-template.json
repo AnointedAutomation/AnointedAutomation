@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "id": "mapper-template",
+  "name": "Mapper template",
+  "sections": [
+    {
+      "id": "results",
+      "title": "Results",
+      "fields": [
+        {
+          "id": "total-participants",
+          "label": "Total participants",
+          "type": "number",
+          "required": true,
+          "source": "program.participants",
+          "transform": "sum"
+        },
+        {
+          "id": "program-count",
+          "label": "Programs",
+          "type": "number",
+          "required": true,
+          "source": "program.programs",
+          "transform": "count"
+        },
+        {
+          "id": "youth-budget",
+          "label": "Youth budget",
+          "type": "number",
+          "required": true,
+          "source": "finance.youthBudget",
+          "transform": "currency"
+        },
+        {
+          "id": "mission",
+          "label": "Mission statement",
+          "type": "text",
+          "required": true,
+          "bankTag": "mission",
+          "limit": {
+            "max": 50,
+            "unit": "words"
+          }
+        }
+      ]
+    },
+    {
+      "id": "evaluation",
+      "title": "Evaluation",
+      "fields": [
+        {
+          "id": "evaluation",
+          "label": "Evaluation method",
+          "type": "text",
+          "required": true,
+          "source": "evaluation.method"
+        }
+      ]
+    }
+  ]
+}

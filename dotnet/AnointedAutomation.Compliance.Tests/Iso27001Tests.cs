@@ -311,6 +311,42 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a named argument <c>httpOnly: false</c> in code does not fail configuration management: it is a
+        /// call argument, not a configuration default, and a CSRF double-submit cookie must stay readable by script.
+        /// </summary>
+        [Fact]
+        public void ConfigurationManagement_IgnoresHttpOnlyFalseNamedArgumentInCode()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Services/Auth/SessionCookie.cs",
+                "public class SessionCookie\n{\n    public void Append(string name, string value)\n    {\n        AppendCookie(name, value, httpOnly: false);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT");
+
+            Assert.NotEqual(ControlStatus.Fail, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that <c>"httpOnly": false</c> in a JSON configuration file still fails configuration management, at
+        /// the line that sets it, because there it really is a shipped default a hardened baseline would not have.
+        /// </summary>
+        [Fact]
+        public void ConfigurationManagement_FailsOnHttpOnlyFalseInJsonConfig()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write("appsettings.json", "{\n  \"Cookie\": {\n    \"httpOnly\": false\n  }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("appsettings.json", finding.FilePath);
+            Assert.Equal(3, finding.line);
+        }
+
+        /// <summary>
         /// Proves that a log call which passes a secret fails data leakage prevention, at the call's line, because the
         /// value leaves the process in the log.
         /// </summary>
@@ -346,6 +382,179 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that secret words inside log message text are not arguments, so a message such as "(wrong current
+        /// password) for user ..." passes; the API reported six false leaks of this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSecretWordInsideLogMessageText()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/PasswordResetService.cs.txt",
+                "public class PasswordResetService\n{\n    public void Refuse(User user)\n    {\n        _logger.LogWarning(\"Reset refused (wrong current password) for user {UserId}\", user.UserId);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a helper declaration with a secret parameter is not a leak, so a method such as
+        /// <c>LogFingerprint(string? secret) =&gt; Hash(secret);</c> passes: it hashes the value before it can reach a log.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresMethodDeclarationWithSecretParameter()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Utilities/HashUtil.cs.txt",
+                "public class HashUtil\n{\n    private static string LogFingerprint(string? secret) => Hash(secret);\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that an interpolated secret variable still fails, at the call's line, because stripping the message text
+        /// keeps the interpolation hole: <c>$\"... {password}\"</c> is still an argument that reaches the log.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnInterpolatedPasswordVariable()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/SessionService.cs.txt",
+                "public class SessionService\n{\n    public void Record(string password)\n    {\n        _logger.LogWarning($\"Session could not be renewed with {password}\");\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/SessionService.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a constructor call with a secret argument passes, so <c>new PrintfulWebhookState(secret, ...)</c>
+        /// is not a leak: the name only starts with a log word, it is not a log call. The API reported this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresConstructorCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
+                "public class PrintfulWebhooks\n{\n    public void Track(string secret)\n    {\n        PrintfulWebhookState state = new PrintfulWebhookState(secret, \"issued\");\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a second constructor call with a secret argument passes, so
+        /// <c>new PrintifyWebhookSignature(secret)</c> is not a leak; the API reported this shape as the second of the
+        /// two Printful lines.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSecondConstructorCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintfulWebhooks.cs.txt",
+                "public class PrintfulWebhooks\n{\n    public object Create(string secret)\n    {\n        return new PrintifyWebhookSignature(secret);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a verify call with a secret argument passes, so
+        /// <c>PrintifyWebhookSignature.Verify(rawBody, auth.Signature, secret)</c> is not a leak: the called name is
+        /// <c>Verify</c> and only its receiver starts with a log word. The API reported this shape.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_IgnoresSignatureVerifyCallWithSecretArgument()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "AnointedAutomation.API/Webhooks/PrintifyWebhooks.cs.txt",
+                "public class PrintifyWebhooks\n{\n    public bool Verify(string rawBody, Auth auth, string secret)\n    {\n        return PrintifyWebhookSignature.Verify(rawBody, auth.Signature, secret);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a log call inside a condition still fails, so <c>if (password.Length &gt; 0) Console.WriteLine(password);</c>
+        /// is not skipped: the walk from the argument finds the log call, not the condition's parenthesis.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideCondition()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/ConditionalLogger.cs.txt",
+                "public class ConditionalLogger\n{\n    public void Report(string password)\n    {\n        if (password.Length > 0) Console.WriteLine(password);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/ConditionalLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a log call inside a lambda passed to another call still fails, so
+        /// <c>await Task.Run(() =&gt; _logger.LogWarning("k {0}", apiKey));</c> is not skipped because the outer call's name
+        /// comes first.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideLambda()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/LambdaLogger.cs.txt",
+                "public class LambdaLogger\n{\n    public async Task Record(string apiKey)\n    {\n        await Task.Run(() => _logger.LogWarning(\"k {0}\", apiKey));\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/LambdaLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a log call nested inside another call still fails, so <c>return Wrap(log.Error(secret));</c> is not
+        /// skipped because only the outer call's name is read.
+        /// </summary>
+        [Fact]
+        public void DataLeakage_FailsOnLogCallInsideAnotherCall()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Services/WrappedLogger.cs.txt",
+                "public class WrappedLogger\n{\n    public object Report(string secret)\n    {\n        return Wrap(log.Error(secret));\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Services/WrappedLogger.cs.txt", finding.FilePath);
+            Assert.Equal(5, finding.line);
         }
 
         /// <summary>
@@ -433,6 +642,82 @@ namespace AnointedAutomation.Compliance.Tests
 
             Assert.Equal(ControlStatus.Pass, control.status);
             Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that an audit key that only starts with the word "delete" is not reported as a query, because its
+        /// literal has no SQL shape and reaches no query sink, so a correct controller stops failing secure coding.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_AuditKeyConcatenation_DeleteColon_IsNotAQuery()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/MerchantDiscountsController.cs.txt",
+                "public class MerchantDiscountsController\n{\n    [HttpGet(\"/merchants/{id}/discounts\")]\n    public string AuditKey(string id)\n    {\n        return \"delete:\" + id;\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that an English message that happens to contain the word "update" is not reported as a query, so a
+        /// user facing error string stops failing secure coding.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_ProseMessageWithUpdateWord_IsNotAQuery()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/MerchantSubscriptionsController.cs.txt",
+                "public class MerchantSubscriptionsController\n{\n    [HttpGet(\"/merchants/{id}/subscriptions\")]\n    public string Error(string name)\n    {\n        return \"Could not update \" + name + \" because the subscription is active.\";\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a "delete from" statement built by concatenation still fails secure coding, so the tightened
+        /// pattern keeps reporting a real query.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_DeleteFromConcatenation_StillFails()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Discounts.cs.txt",
+                "public class Discounts\n{\n    [HttpGet(\"/discounts\")]\n    public string Delete(string id)\n    {\n        return database.ExecuteQuery(\"delete from discounts where id = \" + id);\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Discounts.cs.txt", finding.FilePath);
+            Assert.Equal(6, finding.line);
+        }
+
+        /// <summary>
+        /// Proves that a statement built in pieces and passed to FromSqlRaw still fails secure coding, because the
+        /// literal flows into a known query sink even when no single literal carries the whole SQL shape.
+        /// </summary>
+        [Fact]
+        public void SecureCoding_FromSqlRawWithConcatenation_StillFails()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Discounts.cs.txt",
+                "public class Discounts\n{\n    [HttpGet(\"/discounts\")]\n    public string All(string column)\n    {\n        return context.Discounts.FromSqlRaw(\"select \" + column + \" from discounts\").ToList().ToString();\n    }\n}\n");
+
+            ControlResult control = Find(root, "ISO27001-A.8.28-SECURE-CODING");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal("src/Discounts.cs.txt", finding.FilePath);
+            Assert.Equal(6, finding.line);
         }
 
         /// <summary>
@@ -653,8 +938,8 @@ namespace AnointedAutomation.Compliance.Tests
             using TempRoot root = new TempRoot();
             root.Write("docs/notes.md", "A reasonable soap and a standard calendar, with secondary notes.\n");
 
-            Assert.DoesNotContain(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => item.Kind == "document");
-            Assert.DoesNotContain(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => item.Kind == "document");
+            Assert.DoesNotContain(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
+            Assert.DoesNotContain(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
         }
 
         /// <summary>
@@ -668,11 +953,11 @@ namespace AnointedAutomation.Compliance.Tests
             root.Write("docs/soa.md", "The SoA was approved by the steering committee.\n");
             root.Write("docs/nda.md", "Signed NDA on file.\n");
 
-            EvidenceItem soa = Assert.Single(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => item.Kind == "document");
+            EvidenceItem soa = Assert.Single(Find(root, "ISO27001-STATEMENT-OF-APPLICABILITY").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
             Assert.Equal("docs/soa.md", soa.FilePath);
             Assert.Equal(1, soa.line);
 
-            EvidenceItem nda = Assert.Single(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => item.Kind == "document");
+            EvidenceItem nda = Assert.Single(Find(root, "ISO27001-A.6.6-CONFIDENTIALITY-AGREEMENTS").Evidence, item => string.Equals(item.Kind, "document", StringComparison.Ordinal));
             Assert.Equal("docs/nda.md", nda.FilePath);
             Assert.Equal(1, nda.line);
         }
@@ -688,7 +973,7 @@ namespace AnointedAutomation.Compliance.Tests
             ComplianceRun run = Iso27001Auditor.Audit(new CollectorContext(root.Path), "1.0.0");
             foreach (ControlResult control in run.Controls)
             {
-                if (control.ControlId == controlId)
+                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
                 {
                     return control;
                 }
@@ -707,7 +992,7 @@ namespace AnointedAutomation.Compliance.Tests
         {
             foreach (StatementOfApplicabilityEntry entry in draft.Entries)
             {
-                if (entry.ControlId == controlId)
+                if (string.Equals(entry.ControlId, controlId, StringComparison.Ordinal))
                 {
                     return entry;
                 }

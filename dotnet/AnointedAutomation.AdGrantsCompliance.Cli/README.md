@@ -46,7 +46,9 @@ The columns of each report are listed in the
 [package README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md).
 
 Every finding names its policy page and the date that page was checked. A rule whose wording the policy pages do not
-fully confirm is a warning, is marked unconfirmed and carries a note in the Markdown report.
+fully confirm is a warning, is marked unconfirmed and carries a note in the Markdown report. The rules, their citations, the rule coverage
+matrix and the open questions in the policy text are in the
+[package README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.AdGrantsCompliance/README.md#rules).
 
 ## A monthly check with a baseline
 

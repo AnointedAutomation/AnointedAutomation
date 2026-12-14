@@ -354,7 +354,8 @@ namespace AnointedAutomation.Repository.Mongo.Tests
             bool exists = await _helper.ExistsAsync(coll, Builders<TestDoc>.Filter.Eq(d => d.Name, "a"), token);
             List<TestDoc> aggregated = await _helper.AggregateAsync(coll, new EmptyPipelineDefinition<TestDoc>().Match(all), token);
 
-            Assert.Equal(2, single?.Value);
+            Assert.NotNull(single);
+            Assert.Equal(2, single.Value);
             Assert.Equal("a", Assert.Single(filtered).Name);
             Assert.Equal(2, projected.Count);
             Assert.Equal(2, count);
