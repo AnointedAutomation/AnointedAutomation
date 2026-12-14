@@ -84,6 +84,7 @@ declare -A PACKAGES=(
     ["AnointedAutomation.Concepts.Gemini/AnointedAutomation.Concepts.Gemini.csproj"]="anointedautomation.concepts.gemini"
     ["AnointedAutomation.Concepts.OpenAI/AnointedAutomation.Concepts.OpenAI.csproj"]="anointedautomation.concepts.openai"
     ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="anointedautomation.mathematics"
+    ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="anointedautomation.optimization"
     ["AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"]="anointedautomation.shopify"
     ["AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"]="anointedautomation.serialization"
     ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="anointedautomation.sso"

@@ -34,4 +34,11 @@
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
   </PropertyGroup>
+
+  <!-- ContinuousIntegrationBuild turns on DeterministicSourcePaths, which rewrites [CallerFilePath] to "/_/..." so a
+       shipped package never embeds a build machine path. Test assemblies are not shipped and several tests read
+       repository files by walking up from their own source file, so they keep the real source path. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true' And $(MSBuildProjectName.EndsWith('.Tests'))">
+    <DeterministicSourcePaths>false</DeterministicSourcePaths>
+  </PropertyGroup>
 </Project>

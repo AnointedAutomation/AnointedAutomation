@@ -1046,7 +1046,7 @@
     },
     {
       "id": "AnointedAutomation.Concepts.Anthropic",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "targetFramework": "net10.0",
       "description": "Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Concepts.Anthropic",
@@ -1437,7 +1437,7 @@
     },
     {
       "id": "AnointedAutomation.Repository.MySql",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "targetFramework": "net10.0",
       "description": "A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Repository.MySql",
@@ -1556,7 +1556,7 @@
     },
     {
       "id": "AnointedAutomation.SSO",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "targetFramework": "net10.0",
       "description": "Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO",
@@ -1606,7 +1606,7 @@
     },
     {
       "id": "AnointedAutomation.SSO.Owin",
-      "version": "3.0.1",
+      "version": "3.0.2",
       "targetFramework": "net472",
       "description": "Sign in with Anointed Automation for classic ASP.NET (.NET Framework 4.7.2+, MVC 5 and Web Forms on OWIN/Katana): OpenID Connect middleware preset (code + PKCE S256, verified email only), back-channel logout with Logout Token validation and replay protection, a session status client, and a sign-in button for Razor and Web Forms.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO.Owin",
@@ -2017,7 +2017,7 @@
     },
     {
       "id": "@anointedautomation/sso-angular",
-      "version": "0.1.7",
+      "version": "0.1.8",
       "runtime": "Angular 17+ (browser)",
       "published": true,
       "description": "Angular standalone sign-in button, AnointedSignInService and provideAnointedSignIn() that send the browser to the partner server's start route. No secrets client side.",

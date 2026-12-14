@@ -244,3 +244,21 @@ jobs:
 
       - name: Run cryptography CI gate tests
         run: python -m unittest discover -s .github/workflows -p 'test_cryptography_ci.py'
+
+  # every publishable .NET and npm package must be in every release list (publish workflows, publish script,
+  # README, llms.*, PROJECT_STRUCTURE_LIBRARIES.md, PUBLISHING.md); see "Release checklist" in dotnet/PUBLISHING.md.
+  package-lists:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check package lists
+        run: .github/scripts/check-package-lists.sh
+
+      - name: Test the package-list guard
+        run: .github/scripts/test-check-package-lists.sh
