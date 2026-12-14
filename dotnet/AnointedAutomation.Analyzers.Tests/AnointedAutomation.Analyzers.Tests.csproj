@@ -29,6 +29,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- PackageMetadataTests reads the package's csproj and README, so the build copies them next to the tests. -->
+    <None Include="..\AnointedAutomation.Analyzers\AnointedAutomation.Analyzers.csproj" Link="package-metadata\AnointedAutomation.Analyzers.csproj" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\AnointedAutomation.Analyzers\README.md" Link="package-metadata\README.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AnointedAutomation.Analyzers\AnointedAutomation.Analyzers.csproj" />
     <!-- The code-fix assembly compiles the analyzer project's shared DiagnosticIds.cs, so both assemblies define the
          type. The alias keeps the code-fix copy out of the default namespace, and a code-fix test that needs a type

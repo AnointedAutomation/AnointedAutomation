@@ -2,6 +2,7 @@
 
 Jesus is King ✝️
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-AnointedAutomation-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/AnointedAutomation)
 [![Build and Test](https://github.com/AnointedAutomation/AnointedAutomation/actions/workflows/build-and-test.yml/badge.svg)](https://github.com/AnointedAutomation/AnointedAutomation/actions/workflows/build-and-test.yml)
 [![JS anointed-sso](https://github.com/AnointedAutomation/AnointedAutomation/actions/workflows/js-anointed-sso.yml/badge.svg)](https://github.com/AnointedAutomation/AnointedAutomation/actions/workflows/js-anointed-sso.yml)
 [![JS anointed-sso-react](https://github.com/AnointedAutomation/AnointedAutomation/actions/workflows/js-anointed-sso-react.yml/badge.svg)](https://github.com/AnointedAutomation/AnointedAutomation/actions/workflows/js-anointed-sso-react.yml)
@@ -237,6 +238,7 @@ Contributors are welcome in the open-source channel on our Discord: [https://dis
 
 These libraries are free and open source. If they help you, please support the author, Alexander Fields, in any of these ways:
 
+- **Sponsor on GitHub:** [https://github.com/sponsors/AnointedAutomation](https://github.com/sponsors/AnointedAutomation)
 - **Shop:**
   - Christian apparel and gifts: [Anointed Online Store](https://store.anointed.company)
   - Pet products and breed decor: [AnimalDander](https://www.animaldander.com)
