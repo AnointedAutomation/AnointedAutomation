@@ -190,6 +190,23 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Lists the production source files of the checkout: code files outside test projects and test folders. A
+        /// baseline JSON, a document or a test that names a right is not an endpoint, so evidence that a feature exists is
+        /// read only from these files.
+        /// </summary>
+        /// <returns>The code files that are not test code.</returns>
+        public IEnumerable<ScannedFile> ProductionCodeFiles()
+        {
+            foreach (ScannedFile file in CodeFiles())
+            {
+                if (!TestSourcePath.IsTestSource(file.Path))
+                {
+                    yield return file;
+                }
+            }
+        }
+
+        /// <summary>
         /// Finds the first file that contains a token, ignoring case.
         /// </summary>
         /// <param name="token">The token to look for.</param>
