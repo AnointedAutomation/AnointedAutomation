@@ -121,10 +121,15 @@ jobs:
             # Check if there are any code changes in this project directory
             CODE_CHANGES=$(git diff --name-only master...HEAD -- "$PROJECT_DIR" | grep -v "\.csproj$" | wc -l)
 
-            echo "  Code changes detected: $CODE_CHANGES file(s)"
+            # The package's own csproj counts as a change too (a dependency bump or a metadata edit ships in the
+            # package), unless the only edited line is <Version> itself: that is the bump, and counting it would
+            # loop. grep -v exits 1 when nothing is left, hence the { ... || true; } wrappers.
+            CSPROJ_CHANGES=$(git diff -U0 master...HEAD -- "$PROJECT_PATH" | { grep -E '^[+-]' || true; } | { grep -vE '^(\+\+\+|---)' || true; } | { grep -vE '^[+-][[:space:]]*<Version>[^<]*</Version>[[:space:]]*$' || true; } | wc -l)
 
-            # Skip if no code changes (excluding .csproj file itself)
-            if [ "$CODE_CHANGES" -eq 0 ]; then
+            echo "  Code changes detected: $CODE_CHANGES file(s), csproj lines changed other than <Version>: $CSPROJ_CHANGES"
+
+            # Skip if nothing but the <Version> line of the csproj changed
+            if [ "$CODE_CHANGES" -eq 0 ] && [ "$CSPROJ_CHANGES" -eq 0 ]; then
               echo "  ✓ No code changes - skipping version check"
               continue
             fi
