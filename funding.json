@@ -1,0 +1,52 @@
+{
+    "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+    "version": "v1.1.1",
+    "entity": {
+        "type": "organisation",
+        "role": "owner",
+        "name": "Anointed Automation Corporation",
+        "email": "fields.alexander@anointedautomation.net",
+        "phone": "",
+        "description": "Anointed Automation Corporation is a small US software company (Georgia) that builds and maintains the AnointedAutomation open source libraries under the MIT license. We publish every package openly on NuGet, npm, PyPI, Packagist and Maven Central.",
+        "webpageUrl": {
+            "url": "https://github.com/AnointedAutomation"
+        }
+    },
+    "projects": [
+        {
+            "guid": "anointedautomation-libraries",
+            "name": "AnointedAutomation libraries",
+            "description": "A family of dependency-light open source libraries for .NET, JavaScript, Python, PHP, Swift and Android. Highlights: AnointedAutomation.Search (in-process full-text search with no dependencies, Apache Lucene and tantivy translated to C#), AnointedAutomation.Algorithms and Imaging (dependency-free algorithms, an ISO/IEC 18004 QR encoder and SVG/PNG rendering), Concepts and Mathematics (concept modeling and an epistemics engine), an OpenID Connect sign-in kit for JavaScript frameworks (React, Next.js, Vue, Nuxt, Angular, SvelteKit, React Native), Python, PHP, Swift, Android and .NET, plus shared logging, repository, middleware and serialization packages. The 30 NuGet packages have about 139,000 downloads.",
+            "webpageUrl": {
+                "url": "https://github.com/AnointedAutomation/AnointedAutomation"
+            },
+            "repositoryUrl": {
+                "url": "https://github.com/AnointedAutomation/AnointedAutomation"
+            },
+            "licenses": ["spdx:MIT"],
+            "tags": ["dotnet", "csharp", "search-engine", "full-text-search", "algorithms", "authentication", "openid-connect", "developer-tools", "libraries"]
+        }
+    ],
+    "funding": {
+        "channels": [
+            {
+                "guid": "bank",
+                "type": "bank",
+                "address": "",
+                "description": "Direct bank transfer to Anointed Automation Corporation. Email fields.alexander@anointedautomation.net for details."
+            }
+        ],
+        "plans": [
+            {
+                "guid": "maintenance-development",
+                "status": "active",
+                "name": "Maintenance and development",
+                "description": "Developer time to maintain the libraries and build the next milestones: persistent, incrementally updated indexes and public benchmarks for Search, security hardening and independent-provider support for the sign-in kit, and documentation and samples across every language.",
+                "amount": 25000,
+                "currency": "USD",
+                "frequency": "yearly",
+                "channels": ["bank"]
+            }
+        ]
+    }
+}
