@@ -100,6 +100,7 @@ namespace AnointedAutomation.Objects.Tests
         [InlineData("MCP", "https://mcp.anointedautomation.net")]
         [InlineData("StoreCredit", "https://store.anointed.company/products/store-credit-gift-card")]
         [InlineData("AddFunds", "https://www.anointedautomation.net/wallet/add-funds")]
+        [InlineData("Sponsor", "https://github.com/sponsors/AnointedAutomation")]
         public void BothResponseShapes_Links_IncludeTheWaysToSupportUs(string key, string url)
         {
             Assert.Equal(url, new ResponseData().Links[key]);
