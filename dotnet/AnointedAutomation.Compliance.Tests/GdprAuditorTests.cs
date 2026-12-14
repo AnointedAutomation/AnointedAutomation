@@ -326,6 +326,72 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A comment, a C# named argument, string text and a run-time assignment on an existing object are not declared
+        /// defaults, so the control passes, whatever privacy word they carry.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_CommentsNamedArgumentsAndRuntimeAssignments_AreNotDefaults()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "src/Flags.cs",
+                "flags[\"ANALYTICS_ROLLUP_ENABLED\"] = true;\n"
+                    + "bool useSharedCache = true; // marketing team asked for it\n"
+                    + "// Runs when ORDER_TRACKING_SLA_WATCH_ENABLED=true.\n"
+                    + "Ship(order, hasTracking: true);\n"
+                    + "Fail(\"needs AcceptConsent: true\");\n"
+                    + "doc.TrackingAddedEmailSent = true;\n"
+                    + "settings.MarketingEmails = true;\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Pass, privacy.status);
+            Assert.Empty(privacy.Findings);
+        }
+
+        /// <summary>
+        /// A privacy toggle declared on, as an auto-property, an object literal key or an upper-case constant, fails in
+        /// every common spelling, and so does a member of <c>this</c> that a constructor turns on.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_PropertyLiteralConstantAndThisDefaults_Fail()
+        {
+            string root = NewTempRoot();
+            Write(root, "src/Settings.cs", "public class Settings { public bool MarketingEmails { get; set; } = true; }\n");
+            Write(root, "web/prefs.ts", "const prefs = { shareData: true };\n");
+            Write(root, "app/settings.py", "NEWSLETTER_OPT_IN = True\n");
+            Write(root, "web/model.js", "class Model { constructor() { this.tracking = true; } }\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Fail, privacy.status);
+            Assert.Equal(4, privacy.Findings.Count);
+        }
+
+        /// <summary>
+        /// A toggle word only counts as a whole word of the setting name, never as a fragment of a longer word.
+        /// </summary>
+        /// <param name="name">The setting name.</param>
+        /// <param name="expected">Whether it is a privacy toggle.</param>
+        [Theory]
+        [InlineData("MarketingEmails", true)]
+        [InlineData("ANALYTICS_CONSENT", true)]
+        [InlineData("shareData", true)]
+        [InlineData("share-data", true)]
+        [InlineData("trackingEnabled", true)]
+        [InlineData("ANALYTICS_ROLLUP_ENABLED", false)]
+        [InlineData("SharedCache", false)]
+        [InlineData("shareLink", false)]
+        [InlineData("optionalStep", false)]
+        [InlineData("orderTrackingSla", true)]
+        [InlineData("backtrackingSearch", false)]
+        public void PrivacyByDefault_ToggleName_MatchesWholeWordsOnly(string name, bool expected)
+        {
+            Assert.Equal(expected, GdprPrivacyByDefaultCollector.IsPrivacyName(name));
+        }
+
+        /// <summary>
         /// A consent-based inventory entry fails the lawful-basis control until a consent record with a policy version
         /// and a timestamp exists. This proves the check links the declared basis to the evidence rather than accepting
         /// the word "consent" on its own.
