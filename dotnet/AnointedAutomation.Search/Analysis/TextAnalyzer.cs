@@ -23,11 +23,11 @@ namespace AnointedAutomation.Search.Analysis
         /// <param name="filters">The filters.</param>
         public TextAnalyzer(ITokenizer tokenizer, IReadOnlyList<ITokenFilter> filters)
         {
-            if (tokenizer is null)
+            if (tokenizer == null)
             {
                 throw new ArgumentNullException(nameof(tokenizer));
             }
-            if (filters is null)
+            if (filters == null)
             {
                 throw new ArgumentNullException(nameof(filters));
             }
@@ -35,7 +35,7 @@ namespace AnointedAutomation.Search.Analysis
             _filters = new ITokenFilter[filters.Count];
             for (int i = 0; i < filters.Count; i++)
             {
-                if (filters[i] is null)
+                if (filters[i] == null)
                 {
                     throw new ArgumentException("Filter " + i + " is null.", nameof(filters));
                 }

@@ -24,7 +24,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <param name="map">The map.</param>
         public SynonymGraphFilter(SynonymMap map)
         {
-            if (map is null)
+            if (map == null)
             {
                 throw new ArgumentNullException(nameof(map));
             }
@@ -34,7 +34,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens is null)
+            if (tokens == null)
             {
                 throw new ArgumentNullException(nameof(tokens));
             }

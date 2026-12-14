@@ -38,9 +38,9 @@ these rules fail the build in every repository that installs the package:
 | AA0005 | Log the exception at Warning or higher, or rethrow it | [AA0005](dotnet/AnointedAutomation.Analyzers/docs/AA0005.md) |
 | AA0006 | No empty catch (Error) | [AA0006](dotnet/AnointedAutomation.Analyzers/docs/AA0006.md) |
 
-Every rule is configurable through `.editorconfig`. AA0001, AA0003 and AA0005 are adopted as warnings while the
-existing hits are worked off; each one becomes an error in the pull request that takes its count to zero. AA0002 (string
-equality, #930), AA0004 and AA0006 are errors with zero hits. The counts and the plan are in
+Every rule is configurable through `.editorconfig`. AA0001 and AA0005 are adopted as warnings while the existing hits
+are worked off; each one becomes an error in the pull request that takes its count to zero. AA0002 (string equality,
+#930), AA0003 (is constant comparisons, #931), AA0004 and AA0006 are errors with zero hits. The counts and the plan are in
 `dotnet/AnointedAutomation.Analyzers/docs/ADOPTION.md`.
 
 ## Adding an algorithm

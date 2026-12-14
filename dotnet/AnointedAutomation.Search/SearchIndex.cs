@@ -32,7 +32,7 @@ namespace AnointedAutomation.Search
         /// <param name="schema">Field layout; copied, later changes to it are ignored.</param>
         public SearchIndex(SearchSchema<TDocument> schema)
         {
-            if (schema is null)
+            if (schema == null)
             {
                 throw new ArgumentNullException(nameof(schema));
             }
@@ -49,20 +49,20 @@ namespace AnointedAutomation.Search
         public IndexSnapshot<TDocument> Snapshot => Current();
 
         /// <summary>True once a snapshot has been published.</summary>
-        public bool IsReady => Volatile.Read(ref _current) is not null;
+        public bool IsReady => Volatile.Read(ref _current) != null;
 
         /// <summary>Indexes <paramref name="documents"/> into a new snapshot and publishes it atomically.
         /// Rebuilds are serialized; searches never block.</summary>
         public IndexSnapshot<TDocument> Rebuild(IReadOnlyList<TDocument> documents)
         {
-            if (documents is null)
+            if (documents == null)
             {
                 throw new ArgumentNullException(nameof(documents));
             }
             lock (_rebuildLock)
             {
                 IndexSnapshot<TDocument>? previous = Volatile.Read(ref _current);
-                long generation = previous is null ? 1 : previous.Generation + 1;
+                long generation = previous == null ? 1 : previous.Generation + 1;
                 IndexSnapshot<TDocument> snapshot = IndexSnapshot<TDocument>.Build(_schema, _textFields, _fastFields, documents, generation);
                 Interlocked.Exchange(ref _current, snapshot);
                 return snapshot;
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Search
         /// <summary>Runs a request against the current snapshot.</summary>
         public SearchResult<TDocument> Search(SearchRequest<TDocument> request)
         {
-            if (request is null)
+            if (request == null)
             {
                 throw new ArgumentNullException(nameof(request));
             }
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Search
             HashSet<int> excluded = new HashSet<int>();
             foreach (QueryClause clause in request.Clauses)
             {
-                if (clause is null)
+                if (clause == null)
                 {
                     throw new ArgumentException("A clause is null.", nameof(request));
                 }
@@ -152,7 +152,7 @@ namespace AnointedAutomation.Search
             int total = 0;
             foreach (KeyValuePair<int, decimal> pair in scores)
             {
-                if ((allowed is not null && !allowed[pair.Key]) || excluded.Contains(pair.Key))
+                if ((allowed != null && !allowed[pair.Key]) || excluded.Contains(pair.Key))
                 {
                     continue;
                 }
@@ -172,17 +172,17 @@ namespace AnointedAutomation.Search
         private Dictionary<int, decimal> ScoreClause(InvertedIndex index, QueryClause clause, bool[]? fields)
         {
             TermClause? term = clause as TermClause;
-            if (term is not null)
+            if (term != null)
             {
                 return AllWords(index, Words(term.Text), fields, (f, w) => TermScores(index, f, w, 1m));
             }
             FuzzyClause? fuzzy = clause as FuzzyClause;
-            if (fuzzy is not null)
+            if (fuzzy != null)
             {
                 return AllWords(index, Words(fuzzy.Term), fields, (f, w) => FuzzyScores(index, f, w, fuzzy));
             }
             PhraseClause? phrase = clause as PhraseClause;
-            if (phrase is not null)
+            if (phrase != null)
             {
                 return PhraseScores(index, Words(phrase.Text), phrase.Slop, fields);
             }
@@ -200,14 +200,14 @@ namespace AnointedAutomation.Search
                 Dictionary<int, decimal> best = new Dictionary<int, decimal>();
                 for (int f = 0; f < index.Fields.Count; f++)
                 {
-                    if (fields is not null && !fields[f]) { continue; }
+                    if (fields != null && !fields[f]) { continue; }
                     foreach (KeyValuePair<int, decimal> pair in score(f, word))
                     {
                         decimal s;
                         if (!best.TryGetValue(pair.Key, out s) || pair.Value > s) { best[pair.Key] = pair.Value; }
                     }
                 }
-                if (result is null)
+                if (result == null)
                 {
                     result = best;
                     continue;
@@ -280,7 +280,7 @@ namespace AnointedAutomation.Search
             }
             for (int f = 0; f < index.Fields.Count; f++)
             {
-                if (!index.Fields[f].Positions || (fields is not null && !fields[f])) { continue; }
+                if (!index.Fields[f].Positions || (fields != null && !fields[f])) { continue; }
                 Posting[] first = index.Postings(f, words[0]);
                 foreach (Posting p in first)
                 {
@@ -308,7 +308,7 @@ namespace AnointedAutomation.Search
         private IndexSnapshot<TDocument> Current()
         {
             IndexSnapshot<TDocument>? snapshot = Volatile.Read(ref _current);
-            if (snapshot is null)
+            if (snapshot == null)
             {
                 throw new InvalidOperationException("The index has no snapshot yet; call Rebuild first.");
             }
@@ -317,7 +317,7 @@ namespace AnointedAutomation.Search
 
         private bool[]? FieldMask(IReadOnlyList<string>? fields)
         {
-            if (fields is null)
+            if (fields == null)
             {
                 return null;
             }
@@ -338,7 +338,7 @@ namespace AnointedAutomation.Search
             List<Func<int, bool>> tests = new List<Func<int, bool>>();
             foreach (FastFieldFilter filter in request.Filters)
             {
-                if (filter is null)
+                if (filter == null)
                 {
                     throw new ArgumentException("A filter is null.", nameof(request));
                 }
@@ -363,7 +363,7 @@ namespace AnointedAutomation.Search
             List<KeyValuePair<FastFieldColumn, bool>> sort = new List<KeyValuePair<FastFieldColumn, bool>>();
             foreach (SortField f in request.Sort)
             {
-                if (f is null)
+                if (f == null)
                 {
                     throw new ArgumentException("A sort field is null.", nameof(request));
                 }

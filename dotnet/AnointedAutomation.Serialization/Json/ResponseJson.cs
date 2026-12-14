@@ -72,7 +72,7 @@ namespace AnointedAutomation.Serialization.Json
         public static bool IsNotJson(string? body)
         {
             using JsonDocument? parsed = TryParse(body);
-            return parsed is null;
+            return parsed == null;
         }
     }
 }

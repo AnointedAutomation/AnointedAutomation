@@ -49,7 +49,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <param name="type">The type.</param>
         public Token(string term, int position, int positionLength, int startOffset, int endOffset, TokenType type)
         {
-            if (term is null)
+            if (term == null)
             {
                 throw new ArgumentNullException(nameof(term));
             }

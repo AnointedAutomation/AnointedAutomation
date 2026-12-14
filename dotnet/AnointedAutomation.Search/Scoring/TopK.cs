@@ -28,7 +28,7 @@ namespace AnointedAutomation.Search.Scoring
             {
                 throw new ArgumentOutOfRangeException(nameof(k));
             }
-            if (better is null)
+            if (better == null)
             {
                 throw new ArgumentNullException(nameof(better));
             }

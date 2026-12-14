@@ -26,7 +26,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens is null)
+            if (tokens == null)
             {
                 throw new ArgumentNullException(nameof(tokens));
             }
@@ -51,7 +51,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <summary>The ASCII folded form of <paramref name="text"/> (Lucene foldToASCII).</summary>
         public static string Fold(string text)
         {
-            if (text is null)
+            if (text == null)
             {
                 throw new ArgumentNullException(nameof(text));
             }

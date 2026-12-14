@@ -89,7 +89,7 @@ namespace AnointedAutomation.Search.Index
         /// <param name="analyzer">Analyzer for indexed text and query text (stemming, if any, is a filter in it).</param>
         public SearchSchema(TextAnalyzer analyzer)
         {
-            if (analyzer is null)
+            if (analyzer == null)
             {
                 throw new ArgumentNullException(nameof(analyzer));
             }
@@ -115,7 +115,7 @@ namespace AnointedAutomation.Search.Index
         /// <returns>This schema, for chaining.</returns>
         public SearchSchema<TDocument> AddText(string name, Func<TDocument, string?> value, TextFieldOptions options)
         {
-            if (value is null)
+            if (value == null)
             {
                 throw new ArgumentNullException(nameof(value));
             }
@@ -132,11 +132,11 @@ namespace AnointedAutomation.Search.Index
         public SearchSchema<TDocument> AddTextList(string name, Func<TDocument, IEnumerable<string?>?> values, TextFieldOptions options)
         {
             CheckName(name);
-            if (values is null)
+            if (values == null)
             {
                 throw new ArgumentNullException(nameof(values));
             }
-            if (options is null)
+            if (options == null)
             {
                 throw new ArgumentNullException(nameof(options));
             }
@@ -154,7 +154,7 @@ namespace AnointedAutomation.Search.Index
         public SearchSchema<TDocument> AddInteger(string name, Func<TDocument, long?> value)
         {
             CheckName(name);
-            if (value is null)
+            if (value == null)
             {
                 throw new ArgumentNullException(nameof(value));
             }
@@ -171,7 +171,7 @@ namespace AnointedAutomation.Search.Index
         public SearchSchema<TDocument> AddDecimal(string name, Func<TDocument, decimal?> value)
         {
             CheckName(name);
-            if (value is null)
+            if (value == null)
             {
                 throw new ArgumentNullException(nameof(value));
             }
@@ -183,7 +183,7 @@ namespace AnointedAutomation.Search.Index
         public SearchSchema<TDocument> AddKeyword(string name, Func<TDocument, IEnumerable<string?>?> values)
         {
             CheckName(name);
-            if (values is null)
+            if (values == null)
             {
                 throw new ArgumentNullException(nameof(values));
             }
