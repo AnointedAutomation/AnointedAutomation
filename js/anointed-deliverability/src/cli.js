@@ -5,6 +5,7 @@ import { isIP } from "node:net";
 import { checkDkim } from "./dkim.js";
 import { checkDmarc } from "./dmarc.js";
 import { DeliverabilityReport, DeliverabilitySeverity } from "./finding.js";
+import { logError } from "./logging.js";
 import { createNodeDnsResolver } from "./node-dns-resolver.js";
 import { checkPtr } from "./ptr.js";
 import { scoreReadiness, SenderVolume } from "./readiness.js";
@@ -195,6 +196,7 @@ export async function run(argv, io) {
   try {
     options = parse(argv);
   } catch (error) {
+    logError("The command line arguments could not be read, so the run stops.", error);
     if (!(error instanceof UsageError)) {
       throw error;
     }
@@ -211,6 +213,7 @@ export async function run(argv, io) {
     try {
       text = version();
     } catch (error) {
+      logError("The package version could not be read, so the run stops with exit code 1.", error);
       fail(stderr, error.message);
       return FAILED;
     }
@@ -222,6 +225,7 @@ export async function run(argv, io) {
   try {
     report = await reportOf(options, io);
   } catch (error) {
+    logError("The check could not produce a report, so the run stops.", error);
     return handleFailure(error, stderr);
   }
 
@@ -351,6 +355,7 @@ function runSms(options) {
   try {
     JSON.parse(json);
   } catch (error) {
+    logError(`The campaign registration file ${options.target} is not valid JSON, so the run stops.`, error);
     throw new ReadError(`Cannot read ${options.target}: ${error.message}`);
   }
 
@@ -371,6 +376,7 @@ function readText(path) {
   try {
     return readFileSync(path, "utf8");
   } catch (error) {
+    logError(`The file ${path} could not be read, so the run stops.`, error);
     throw new ReadError(`Cannot read ${path}: ${error.message}`);
   }
 }

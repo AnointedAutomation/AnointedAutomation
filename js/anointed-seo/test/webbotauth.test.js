@@ -4,6 +4,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign as cryptoSign } from "node:crypto";
 import { createServer } from "node:net";
+import { resetLogger, setLogger } from "../src/log.js";
 import {
   WebBotAuthNonceGuard,
   WebBotAuthRequest,
@@ -257,6 +258,30 @@ test("the directory client treats a resolver failure as blocked", async () => {
   assert.equal(keys, null);
   assert.equal(calls, 0);
   assert.match(client.lastFailure, /could not be resolved/);
+});
+
+test("an unreachable key directory logs a warning", async () => {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    const failure = new Error("connect ECONNREFUSED");
+    const client = new HttpWebBotAuthKeyDirectoryClient({
+      fetchImpl: async () => {
+        throw failure;
+      },
+      resolveHost: async () => ["93.184.216.34"],
+    });
+
+    const keys = await client.get(AGENT);
+
+    assert.equal(keys, null);
+    assert.equal(lines.length, 1);
+    assert.equal(lines[0].level, "warning");
+    assert.match(lines[0].message, /agent\.example/);
+    assert.equal(lines[0].cause, failure);
+  } finally {
+    resetLogger();
+  }
 });
 
 test("the directory client refuses a redirect", async () => {

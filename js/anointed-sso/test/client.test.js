@@ -11,7 +11,9 @@ import {
   DEFAULT_SCOPE,
   JWKS_REFETCH_COOLDOWN_SECONDS,
   createAnointedClient,
+  resetLogger,
   safeReturnTo,
+  setLogger,
 } from "../src/index.js";
 import { CLIENT_ID, CLIENT_SECRET, REDIRECT_URI, startFakeIdp } from "./helpers/fakeIdp.js";
 
@@ -311,6 +313,25 @@ test("ID token claim failures surface as id_token_invalid", async () => {
     idp.state.idTokenTransform = transform;
     const { auth, callbackUrl } = await startAndAuthorize(client);
     await rejectsWith(client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value }), "id_token_invalid");
+  }
+});
+
+test("invalid id_token logs an error before rethrow", async () => {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    const client = makeClient();
+    idp.state.idTokenTransform = (c) => ({ ...c, nonce: "replayed" });
+    const { auth, callbackUrl } = await startAndAuthorize(client);
+
+    await rejectsWith(client.handleCallback({ url: callbackUrl, cookieValue: auth.cookie.value }), "id_token_invalid");
+
+    const logged = lines.filter((line) => line.id === "client.validateIdToken");
+    assert.equal(logged.length, 1);
+    assert.equal(logged[0].level, "error");
+    assert.ok(logged[0].cause instanceof Error);
+  } finally {
+    resetLogger();
   }
 });
 

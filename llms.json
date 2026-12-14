@@ -1719,7 +1719,7 @@
   "jsPackages": [
     {
       "id": "@anointedautomation/anointed-deliverability",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-deliverability",
@@ -1824,7 +1824,7 @@
     },
     {
       "id": "@anointedautomation/anointed-seo",
-      "version": "1.3.0",
+      "version": "1.4.0",
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-seo",
@@ -1924,7 +1924,7 @@
     },
     {
       "id": "@anointedautomation/sso",
-      "version": "0.2.7",
+      "version": "0.3.0",
       "runtime": "Node 18+, Deno (Base44), edge runtimes",
       "published": true,
       "install": "npm install @anointedautomation/sso",
@@ -2056,7 +2056,7 @@
     },
     {
       "id": "@anointedautomation/sso-react-native",
-      "version": "0.1.2",
+      "version": "0.2.0",
       "runtime": "React Native / Expo",
       "published": true,
       "description": "React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app.",

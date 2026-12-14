@@ -2,6 +2,7 @@
 
 import { Resolver } from "node:dns/promises";
 import { DnsResult, DnsStatus } from "./dns.js";
+import { logWarning } from "./logging.js";
 
 const MIN_TIMEOUT_MS = 100;
 const MAX_TIMEOUT_MS = 60000;
@@ -19,8 +20,8 @@ const MAX_TRIES = 4;
  * @param {number} options.tries How many times a query is tried, an integer from 1 to 4.
  * @param {object} [options.client] Test seam: an object with `resolveTxt`, `resolve4`, `resolve6`, `resolveMx`,
  *   `resolveCname` and `reverse`, used instead of a real `Resolver`.
- * @param {function} [options.logger] Called with one line per failed lookup, before the outcome is mapped or the
- *   failure is rethrown. Defaults to `process.emitWarning`, so a failure is never silent.
+ * @param {function} [options.logger] Called with `(message, cause)` once per failed lookup, before the outcome is mapped
+ *   or the failure is rethrown. Defaults to `process.emitWarning`, so a failure is never silent.
  * @returns {{queryTxt: Function, queryA: Function, queryAaaa: Function, queryMx: Function, queryPtr: Function,
  *   queryCname: Function}} The resolver.
  * @throws {TypeError} The options are missing, a value is out of range, or `servers` is neither `"system"` nor an array.
@@ -86,7 +87,7 @@ class NodeDnsResolver {
 
   /**
    * @param {object} client The `node:dns/promises` client, or the injected test client.
-   * @param {function} logger Called with one line per failed lookup.
+   * @param {function} logger Called with `(message, cause)` once per failed lookup.
    */
   constructor(client, logger) {
     this.#client = client;
@@ -186,7 +187,7 @@ class NodeDnsResolver {
       if (code !== null) {
         described = code;
       }
-      this.#logger(`DNS ${type} query for ${name} failed: ${described}.`);
+      this.#logger(`DNS ${type} query for ${name} failed: ${described}.`, error);
       if (code === null) {
         throw error;
       }
@@ -199,9 +200,10 @@ class NodeDnsResolver {
  * The default logger: one warning per failed lookup, so a caller that supplies no logger still sees the failure.
  *
  * @param {string} message The line to log.
+ * @param {unknown} cause The caught value.
  */
-function defaultLogger(message) {
-  process.emitWarning(message, { code: "DELIVERABILITY_DNS" });
+function defaultLogger(message, cause) {
+  logWarning(message, cause);
 }
 
 /**

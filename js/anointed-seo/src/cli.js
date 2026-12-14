@@ -3,6 +3,7 @@
 import { readFileSync, statSync } from "node:fs";
 import { auditPages, auditSite } from "./audit.js";
 import { createGuardedFetch, resolveWithDns, withUserAgent } from "./host-guard.js";
+import { logError, logWarning } from "./log.js";
 import { auditRepository } from "./repository.js";
 import { PACKAGE_VERSION } from "./version.js";
 
@@ -155,6 +156,7 @@ export async function runSeoCli(argv, io = {}) {
   try {
     options = parseCliArgs(argv);
   } catch (error) {
+    logError("cli.runSeoCli", "The command line arguments are not valid, so the tool stops with exit code 2.", error);
     stderr.write(`${error.message}\n\n${CLI_USAGE}`);
     return CLI_EXIT.Usage;
   }
@@ -177,7 +179,8 @@ export async function runSeoCli(argv, io = {}) {
   let isDirectory = false;
   try {
     isDirectory = statSync(options.target).isDirectory();
-  } catch {
+  } catch (error) {
+    logWarning("cli.runSeoCli", `The target ${options.target} is not a readable path, so it is treated as a URL.`, error);
     isDirectory = false;
   }
   if (isDirectory && pageMode) {
@@ -190,6 +193,7 @@ export async function runSeoCli(argv, io = {}) {
     try {
       result = auditRepository(options.target);
     } catch (error) {
+      logError("cli.runSeoCli", `The repository audit of ${options.target} failed, so the tool stops with exit code 2.`, error);
       stderr.write(`${error.message}\n`);
       return CLI_EXIT.Usage;
     }
@@ -218,6 +222,7 @@ export async function runSeoCli(argv, io = {}) {
       try {
         text = readFileSync(options.urlFile, "utf8");
       } catch (error) {
+        logError("cli.runSeoCli", `The URL file ${options.urlFile} could not be read, so the tool stops with exit code 2.`, error);
         stderr.write(`${error.message}\n`);
         return CLI_EXIT.Usage;
       }
@@ -258,6 +263,7 @@ export async function runSeoCli(argv, io = {}) {
         });
       }
     } catch (error) {
+      logError("cli.runSeoCli", `The audit of ${options.target} failed, so the tool stops.`, error);
       if (error instanceof TypeError) {
         stderr.write(`${error.message}\n`);
         return CLI_EXIT.Usage;
@@ -335,8 +341,9 @@ function parsePageUrl(value) {
   }
   try {
     new URL(value);
-  } catch {
-    throw new TypeError("--page-url needs an absolute http or https URL.");
+  } catch (error) {
+    logError("cli.parsePageUrl", `The --page-url value ${value} is not a URL, so the argument is rejected.`, error);
+    throw new TypeError("--page-url needs an absolute http or https URL.", { cause: error });
   }
   return value;
 }

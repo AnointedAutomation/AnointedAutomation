@@ -11,6 +11,7 @@ import { base64UrlToJson, jsonToBase64Url } from "./encoding.js";
 import { randomBase64Url, sha256Base64Url, timingSafeEqual } from "./crypto.js";
 import { assertAudience, validateIdTokenClaims, verifyJwsRs256 } from "./jwt.js";
 import { serializeCookie } from "./cookies.js";
+import { logError, logWarning } from "./log.js";
 import { createReturnToValidator, isLoopbackHost, safeRelativePath } from "./returnTo.js";
 
 /** The production issuer. Pass it explicitly as `issuer`; it is exported so apps do not retype it. */
@@ -103,8 +104,9 @@ function parseSecureUrl(value, label, code) {
   let url;
   try {
     url = new URL(String(value));
-  } catch {
-    throw new AnointedSsoError(code, `${label} is not an absolute URL`);
+  } catch (err) {
+    logError("client.parseSecureUrl", `${label} is not an absolute URL, so the configuration is rejected.`, err);
+    throw new AnointedSsoError(code, `${label} is not an absolute URL`, { cause: err });
   }
   if (url.protocol !== "https:" && !(url.protocol === "http:" && isLoopback(url))) {
     throw new AnointedSsoError(code, `${label} must use https (http is allowed only for localhost)`);
@@ -293,6 +295,7 @@ export function createAnointedClient(config) {
   try {
     serializeCookie(cookieName, "", cookieOptions);
   } catch (err) {
+    logError("client.createAnointedClient", `cookieName ${cookieName} is not a valid cookie name, so the client is not created.`, err);
     throw new AnointedSsoError("config", `cookieName ${cookieName} is not a valid cookie name`, { cause: err });
   }
 
@@ -314,6 +317,7 @@ export function createAnointedClient(config) {
     try {
       response = await fetchImpl(url, init);
     } catch (err) {
+      logError("client.requestJson", `The request to ${url} failed, so the call stops with ${failCode}.`, err);
       throw new AnointedSsoError(failCode, `${url} request failed: ${err instanceof Error ? err.message : String(err)}`, {
         cause: err,
       });
@@ -323,7 +327,8 @@ export function createAnointedClient(config) {
     if (text !== "") {
       try {
         body = JSON.parse(text);
-      } catch {
+      } catch (err) {
+        logWarning("client.requestJson", `The body of ${url} is not JSON, so it is read as empty; only the error name is logged because the parse message quotes the body.`, err.name);
         body = null;
       }
     }
@@ -435,6 +440,7 @@ export function createAnointedClient(config) {
       return await verifyJwsRs256(token, await getJwks());
     } catch (err) {
       if (err instanceof Error && err.unknownKid === true) return verifyJwsRs256(token, await getJwks({ force: true }));
+      logError("client.verifyWithJwks", "The token signature could not be verified against the JWKS, so the call stops.", err);
       throw err;
     }
   }
@@ -451,6 +457,7 @@ export function createAnointedClient(config) {
       validateIdTokenClaims(payload, { issuer, clientId, nonce, now: clock(), clockSkewSeconds });
       return payload;
     } catch (err) {
+      logError("client.validateIdToken", "The id_token was rejected, so the call stops.", err);
       if (err instanceof AnointedSsoError) throw err;
       throw new AnointedSsoError("id_token_invalid", `id_token rejected: ${err instanceof Error ? err.message : String(err)}`, {
         cause: err,
@@ -510,7 +517,8 @@ export function createAnointedClient(config) {
     let body;
     try {
       body = base64UrlToJson(value);
-    } catch {
+    } catch (err) {
+      logWarning("client.decodeFlowCookie", "The flow cookie is not base64url JSON, so it is treated as missing; only the error name is logged because the message can quote the cookie.", err.name);
       return null;
     }
     if (!isPlainObject(body)) return null;
@@ -535,6 +543,7 @@ export function createAnointedClient(config) {
       try {
         value = redirectUriResolver(opts.request);
       } catch (err) {
+        logError("client.resolveRedirect", "The redirectUri function threw, so the sign-in stops.", err);
         throw new AnointedSsoError("redirect_uri_rejected", "the redirectUri function threw", { cause: err });
       }
       return checkRedirectUri(value, allowedRedirectUris, "redirect_uri_rejected");
@@ -745,6 +754,7 @@ export function createAnointedClient(config) {
         body: JSON.stringify({ clientId, clientSecret, subject: sub }),
       });
     } catch (err) {
+      logError("client.getPartnerPassword", `The request to ${url} failed, so the call stops.`, err);
       throw new AnointedSsoError("http", `${url} request failed: ${err instanceof Error ? err.message : String(err)}`, {
         cause: err,
       });
@@ -758,6 +768,8 @@ export function createAnointedClient(config) {
     try {
       envelope = JSON.parse(text);
     } catch (err) {
+      // Neither the snippet nor the body is logged: a 2xx body from this endpoint carries the new user's password.
+      logError("client.getPartnerPassword", `The response from ${url} is not JSON (${text.length} chars), so the call stops; only the error name is logged because the parse message quotes the body.`, err.name);
       // No snippet here: a 2xx body from this endpoint carries the new user's password, even when truncated.
       const type = response.headers.get("content-type");
       throw new AnointedSsoError("http", `${url} returned invalid JSON (${text.length} chars, content-type ${type === null ? "none" : type})`, {
@@ -826,6 +838,7 @@ export function createAnointedClient(config) {
       if (sub === null && sid === null) throw new Error("neither sub nor sid is present");
       return { sub, sid, jti: payload.jti, exp: typeof payload.exp === "number" ? payload.exp : null, claims: payload };
     } catch (err) {
+      logError("client.verifyLogoutToken", "The logout token was rejected, so the call stops.", err);
       if (err instanceof AnointedSsoError) throw err;
       throw new AnointedSsoError(
         "logout_token_invalid",

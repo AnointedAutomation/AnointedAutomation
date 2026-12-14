@@ -104,7 +104,7 @@ final class ClientTest extends TestCase
     public function testFlowExpires(): void
     {
         [$query, $cookie] = $this->startFlow();
-        $late = new \AnointedAutomation\Sso\Client($this->provider->config(), $this->provider->http, null, fn (): int => Provider::NOW + 601);
+        $late = new \AnointedAutomation\Sso\Client($this->provider->config(), $this->provider->logger, $this->provider->http, null, fn (): int => Provider::NOW + 601);
         $this->assertFails('flow_expired', fn () => $late->handleCallback($query, $cookie));
     }
 
@@ -190,8 +190,8 @@ final class ClientTest extends TestCase
     {
         $cache = new ArrayMetadataCache();
         $clock = fn (): int => Provider::NOW;
-        $first = new Client($this->provider->config(), $this->provider->http, $cache, $clock);
-        $second = new Client($this->provider->config(), $this->provider->http, $cache, $clock);
+        $first = new Client($this->provider->config(), $this->provider->logger, $this->provider->http, $cache, $clock);
+        $second = new Client($this->provider->config(), $this->provider->logger, $this->provider->http, $cache, $clock);
         $first->getJwks();
         $jwksUrl = SsoConfig::ISSUER . 'connect/jwks';
         $before = $this->provider->http->count('GET', $jwksUrl);

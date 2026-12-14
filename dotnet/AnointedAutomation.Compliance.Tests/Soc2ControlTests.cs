@@ -95,6 +95,108 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// Proves that a camel-case helper such as logWarning that receives the caught value is a log line.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesJsCamelLogHelperWithCaughtVariable()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/app.js",
+                "function run() {\n  try {\n    work();\n  } catch (error) {\n    logWarning(\"a.b\", \"x\", error);\n  }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a bare logger callable that receives the caught value is a log line.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesBareLoggerCallableWithCaughtVariable()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/app.js",
+                "function run() {\n  try {\n    work();\n  } catch (err) {\n    logger(\"warn\", \"x\", { e: err });\n  }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a PHP member call through the arrow operator is a log call.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesPhpArrowLoggerCall()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Handler.php",
+                "<?php\nfunction run() {\n    try {\n        work();\n    } catch (Throwable $e) {\n        $this->logger->error('x', ['exception' => $e]);\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that a PHP static call through the scope operator is a log call.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_PassesPhpStaticLogCall()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/Controller.php",
+                "<?php\nfunction run() {\n    try {\n        work();\n    } catch (Throwable $e) {\n        Log::warning('x', ['exception' => $e]);\n    }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Pass, control.status);
+            Assert.Empty(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that Math.log is no log helper, so a catch that only calls it stays a finding.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_FailsMathLogWithCaughtVariable()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/app.js",
+                "function run() {\n  try {\n    work();\n  } catch (e) {\n    return Math.log(e);\n  }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Assert.Single(control.Findings);
+        }
+
+        /// <summary>
+        /// Proves that login is no log helper, so a catch that only calls it stays a finding.
+        /// </summary>
+        [Fact]
+        public void ErrorLogging_FailsLoginCallWithCaughtVariable()
+        {
+            using TempRoot root = new TempRoot();
+            root.Write(
+                "src/app.js",
+                "function run() {\n  try {\n    work();\n  } catch (e) {\n    login(e);\n  }\n}\n");
+
+            ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
+
+            Assert.Equal(ControlStatus.Partial, control.status);
+            Assert.Single(control.Findings);
+        }
+
+        /// <summary>
         /// Proves that a catch calling a helper whose name only starts with the letters of Log, such as
         /// <c>RedirectToLogin(ex)</c>, is not read as a log line: the exception reaches a sign-in redirect, not the log, so
         /// the failure is still unrecorded and the control is Partial rather than a pass.

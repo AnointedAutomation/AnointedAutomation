@@ -4,6 +4,7 @@
 
 import { base64UrlToBytes, base64UrlToJson, utf8Encode } from "./encoding.js";
 import { getWebCrypto, timingSafeEqual } from "./crypto.js";
+import { logError } from "./log.js";
 
 /**
  * @summary    Whether a value is a non-null, non-array object.
@@ -29,8 +30,9 @@ export function decodeJwt(token) {
   try {
     header = base64UrlToJson(parts[0]);
     payload = base64UrlToJson(parts[1]);
-  } catch {
-    throw new Error("token segments are not base64url JSON");
+  } catch (err) {
+    logError("jwt.decodeJwt", "The token segments are not base64url JSON, so the token is rejected; only the error name is logged because the message can quote the token.", err.name);
+    throw new Error("token segments are not base64url JSON", { cause: err });
   }
   if (!isPlainObject(header) || !isPlainObject(payload)) throw new Error("token header or payload is not an object");
   return { header, payload, signingInput: `${parts[0]}.${parts[1]}`, signature: parts[2] };
@@ -81,8 +83,9 @@ export async function verifyJwsRs256(token, jwks) {
   let signature;
   try {
     signature = base64UrlToBytes(decoded.signature);
-  } catch {
-    throw new Error("signature is not base64url");
+  } catch (err) {
+    logError("jwt.verifyJwsRs256", "The token signature is not base64url, so the token is rejected; only the error name is logged because the message can quote the token.", err.name);
+    throw new Error("signature is not base64url", { cause: err });
   }
   const cryptoImpl = await getWebCrypto();
   const key = await cryptoImpl.subtle.importKey(
