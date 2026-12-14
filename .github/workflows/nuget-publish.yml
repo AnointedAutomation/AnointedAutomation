@@ -217,6 +217,7 @@ jobs:
             fi
           done < "$RUNNER_TEMP/selected-nupkgs.txt"
 
+          FAILED=""
           for package in $ORDERED; do
             if [ -f "$package" ]; then
               # Push only packages the check step selected (name and version not already on NuGet.org).
@@ -226,12 +227,17 @@ jobs:
                 continue
               fi
               echo "Publishing $package..."
+              # One failed push must not strand the packages after it: keep pushing, then fail the job at the end.
               dotnet nuget push "$package" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate || {
-                echo "Failed to publish $package"
-                exit 1
+                echo "::error::Failed to publish $package"
+                FAILED="$FAILED $package"
               }
             fi
           done
+          if [ -n "$FAILED" ]; then
+            echo "::error::These packages failed to publish:$FAILED"
+            exit 1
+          fi
 
       - name: Upload packages as artifacts
         if: steps.check-pack.outputs.has_packages == 'true'

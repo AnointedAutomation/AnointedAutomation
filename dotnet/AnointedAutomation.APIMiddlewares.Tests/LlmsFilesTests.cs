@@ -54,8 +54,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
 
         /// <summary>
         /// Proves every version llms.json lists for a .NET package is the version that package's project file declares,
-        /// so a version bump cannot leave the AI-facing files on the old number (Concepts went 4.1.0 to 5.0.0 with the
-        /// index still saying 4.1.0). Packages the index does not list are not required to be there.
+        /// so a version bump cannot leave the AI-facing files on the old number (a package was bumped with the
+        /// index still saying the old number). Packages the index does not list are not required to be there.
         /// </summary>
         [Fact]
         public void LlmsJson_VersionsMatchEveryProjectFile()
