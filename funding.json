@@ -37,6 +37,26 @@
                 "developer-tools",
                 "libraries"
             ]
+        },
+        {
+            "guid": "stride-contributions",
+            "name": "Contributions to the Stride game engine",
+            "description": "We are contributors, not maintainers, of the MIT-licensed Stride C# game engine (stride3d/stride). We reviewed all 644 open upstream issues and have over 100 reviewed branches staged in our fork (about 90 fixes plus tests and docs) (crashes, serializer and asset pipeline bugs, Vulkan and shadow rendering fixes, editor fixes and new tests). Funding pays for the time to test each fix in real projects and submit it upstream as a pull request.",
+            "webpageUrl": {
+                "url": "https://github.com/AnointedAutomation/stride"
+            },
+            "repositoryUrl": {
+                "url": "https://github.com/AnointedAutomation/stride"
+            },
+            "licenses": [
+                "spdx:MIT"
+            ],
+            "tags": [
+                "game-engine",
+                "csharp",
+                "dotnet",
+                "graphics"
+            ]
         }
     ],
     "funding": {
