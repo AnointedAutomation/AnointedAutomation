@@ -1,0 +1,86 @@
+{
+    "$schema": "https://fundingjson.org/schema/v1.1.1.json",
+    "version": "v1.1.1",
+    "entity": {
+        "type": "organisation",
+        "role": "owner",
+        "name": "Anointed Automation Corporation",
+        "email": "fields.alexander@anointedautomation.net",
+        "phone": "",
+        "description": "Anointed Automation Corporation is a small US software company (Georgia) that builds and maintains the AnointedAutomation open source libraries under the MIT license. We publish our packages openly on NuGet, npm, PyPI, Packagist and Maven Central.",
+        "webpageUrl": {
+            "url": "https://github.com/AnointedAutomation"
+        }
+    },
+    "projects": [
+        {
+            "guid": "anointedautomation-libraries",
+            "name": "AnointedAutomation libraries",
+            "description": "A family of dependency-light MIT libraries for .NET, JavaScript, Python, PHP, Swift and Android. Search: in-process full-text search with no dependencies (Apache Lucene and tantivy translated to C#). Identity and security: an OpenID Connect sign-in kit (React, Next.js, Vue, Nuxt, Angular, SvelteKit, React Native, Python, PHP, Swift, Android, .NET SSO and OWIN), API security middleware, AiUseGuard (PII redaction for AI prompts) and Cryptography (unreleased, under security review). Audit and compliance tools for small organizations, nonprofits and churches: Compliance (SOC 2, ISO 27001, HIPAA and GDPR readiness), A11yAudit (accessibility), SEO, Deliverability (email authentication), AdGrantsCompliance (Google Ad Grants rules), DonationReceipts and GrantKit, most with CLIs. Computing: Algorithms, Mathematics, Optimization, Imaging (QR codes to SVG and PNG), Concepts (concept modeling and an epistemics engine, with Anthropic, OpenAI and Gemini adapters) and Voice (TLS voice relay with Opus forwarding). Plus Roslyn analyzers and shared logging, repository, serialization and model packages. The 30 published NuGet packages have about 139,000 downloads.",
+            "webpageUrl": {
+                "url": "https://github.com/AnointedAutomation/AnointedAutomation"
+            },
+            "repositoryUrl": {
+                "url": "https://github.com/AnointedAutomation/AnointedAutomation"
+            },
+            "licenses": [
+                "spdx:MIT"
+            ],
+            "tags": [
+                "dotnet",
+                "csharp",
+                "search-engine",
+                "full-text-search",
+                "algorithms",
+                "authentication",
+                "openid-connect",
+                "developer-tools",
+                "libraries"
+            ]
+        },
+        {
+            "guid": "stride-contributions",
+            "name": "Contributions to the Stride game engine",
+            "description": "We are contributors, not maintainers, of the MIT-licensed Stride C# game engine (stride3d/stride). We reviewed all 644 open upstream issues and have over 100 reviewed branches staged in our fork (about 90 fixes plus tests and docs) (crashes, serializer and asset pipeline bugs, Vulkan and shadow rendering fixes, editor fixes and new tests). Funding pays for the time to test each fix in real projects and submit it upstream as a pull request.",
+            "webpageUrl": {
+                "url": "https://github.com/AnointedAutomation/stride"
+            },
+            "repositoryUrl": {
+                "url": "https://github.com/AnointedAutomation/stride"
+            },
+            "licenses": [
+                "spdx:MIT"
+            ],
+            "tags": [
+                "game-engine",
+                "csharp",
+                "dotnet",
+                "graphics"
+            ]
+        }
+    ],
+    "funding": {
+        "channels": [
+            {
+                "guid": "bank",
+                "type": "bank",
+                "address": "",
+                "description": "Direct bank transfer to Anointed Automation Corporation. Email fields.alexander@anointedautomation.net for details."
+            }
+        ],
+        "plans": [
+            {
+                "guid": "maintenance-development",
+                "status": "active",
+                "name": "Maintenance and development",
+                "description": "Developer time to maintain the libraries and build the next milestones: persistent, incrementally updated indexes and public benchmarks for Search, security hardening and independent-provider support for the sign-in kit, and documentation and samples across every language.",
+                "amount": 25000,
+                "currency": "USD",
+                "frequency": "yearly",
+                "channels": [
+                    "bank"
+                ]
+            }
+        ]
+    }
+}
