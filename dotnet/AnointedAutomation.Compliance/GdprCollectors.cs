@@ -595,7 +595,7 @@ namespace AnointedAutomation.Compliance
         /// <param name="result">The result to fill.</param>
         protected override void CollectCore(ControlResult result)
         {
-            foreach (ScannedFile file in Scan.Files)
+            foreach (ScannedFile file in Scan.ProductionCodeFiles())
             {
                 string normalisedText = Normalise(file.Text);
                 foreach (string token in tokens)
@@ -671,7 +671,7 @@ namespace AnointedAutomation.Compliance
         /// <returns>True when a route proved the right.</returns>
         private bool TryRouteEvidence(ControlResult result)
         {
-            foreach (ScannedFile file in Scan.CodeFiles())
+            foreach (ScannedFile file in Scan.ProductionCodeFiles())
             {
                 if (string.Equals(rightName, "rectification", StringComparison.Ordinal) && !ScopeProvesUser(file))
                 {
@@ -731,7 +731,7 @@ namespace AnointedAutomation.Compliance
                 return false;
             }
 
-            foreach (ScannedFile file in Scan.CodeFiles())
+            foreach (ScannedFile file in Scan.ProductionCodeFiles())
             {
                 Match match = ExportHandlerClassPattern.Match(file.Text);
                 if (!match.Success)

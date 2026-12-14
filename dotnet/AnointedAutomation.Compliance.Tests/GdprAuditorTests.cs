@@ -639,6 +639,25 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A compliance baseline, a document or a test that names the right is not an endpoint, so none of them passes
+        /// the control.
+        /// </summary>
+        [Fact]
+        public void DsrRights_BaselineJsonDocsAndTests_AreNotEvidence()
+        {
+            string root = NewTempRoot();
+            Write(root, "compliance/baseline-gdpr.json", "{\"failingControls\": [\"GDPR-DSR-RECTIFICATION\", \"GDPR-DSR-PORTABILITY\"]}\n");
+            Write(root, "docs/privacy.md", "We support rectification and data portability.\n");
+            Write(root, "App.Tests/ExportTests.cs", "[HttpGet(\"export-data\")] [HttpPut(\"profile\")]\n");
+            Write(root, "src/Models.cs", "public class Customer { public string Email { get; set; } }\n");
+
+            ComplianceRun run = GdprAuditor.Audit(new CollectorContext(root), "1.0.0");
+
+            Assert.Equal(ControlStatus.Fail, FindControl(run, "GDPR-DSR-RECTIFICATION").status);
+            Assert.Equal(ControlStatus.Fail, FindControl(run, "GDPR-DSR-PORTABILITY").status);
+        }
+
+        /// <summary>
         /// A checkout-wide failure points at production source, never at a test project, even when the test project sorts
         /// first and holds the first personal data field. On the API every data-subject finding pointed at a search test,
         /// which sent the reader to the wrong file.
