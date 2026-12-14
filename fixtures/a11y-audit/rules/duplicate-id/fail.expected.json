@@ -1,0 +1,35 @@
+{
+  "url": "https://example.org/rules/duplicate-id/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 283,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "duplicate-id",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/duplicate-id/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > input#note:nth-of-type(1)",
+      "snippet": "&lt;input id=&quot;note&quot; type=&quot;text&quot; name=&quot;first&quot;&gt;",
+      "message": "The id \"note\" is used 2 times on this page and another element points at it, so the reference reaches the first one only.",
+      "line": 11,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "duplicate-id",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/duplicate-id/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > input#note:nth-of-type(2)",
+      "snippet": "&lt;input id=&quot;note&quot; type=&quot;text&quot; name=&quot;last&quot;&gt;",
+      "message": "The id \"note\" is used 2 times on this page and another element points at it, so the reference reaches the first one only.",
+      "line": 12,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

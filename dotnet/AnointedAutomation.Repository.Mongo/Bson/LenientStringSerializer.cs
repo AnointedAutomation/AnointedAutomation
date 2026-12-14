@@ -48,7 +48,7 @@ namespace AnointedAutomation.Repository.Mongo.Bson
         /// <inheritdoc />
         public override void Serialize(BsonSerializationContext context, BsonSerializationArgs args, string? value)
         {
-            if (value is null)
+            if (value == null)
             {
                 context.Writer.WriteNull();
             }

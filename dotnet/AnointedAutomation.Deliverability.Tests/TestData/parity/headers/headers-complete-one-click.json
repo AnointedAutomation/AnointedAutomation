@@ -1,0 +1,6 @@
+{
+  "check": "headers",
+  "kind": "marketing",
+  "headers": "From: news@example.com\nList-Unsubscribe: <https://example.com/unsubscribe?u=1>\nList-Unsubscribe-Post: List-Unsubscribe=One-Click\nDKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=s1; h=list-unsubscribe:list-unsubscribe-post:from; bh=abc; b=def\nSubject: Weekly news\n",
+  "expected": {"passed":true,"errorCount":0,"warningCount":0,"infoCount":1,"findings":[{"code":"unsub.signature-not-verified","severity":"info","message":"A DKIM-Signature header lists both List-Unsubscribe headers in its h= tag; the signature itself is not verified here.","evidence":"h= lists list-unsubscribe and list-unsubscribe-post","docUrl":"https://www.rfc-editor.org/rfc/rfc8058#section-4"}]}
+}

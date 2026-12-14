@@ -1,0 +1,113 @@
+{
+  "url": "https://example.com/",
+  "passed": true,
+  "score": 63,
+  "errors": 0,
+  "warnings": 4,
+  "info": 5,
+  "findings": [
+    {
+      "code": "meta.description.short",
+      "severity": "warning",
+      "message": "Description is only 66 characters.",
+      "page": "https://example.com/"
+    },
+    {
+      "code": "meta.og.incomplete",
+      "severity": "warning",
+      "message": "Missing Open Graph tags: og:title, og:description, og:image.",
+      "page": "https://example.com/"
+    },
+    {
+      "code": "meta.twitter.missing",
+      "severity": "info",
+      "message": "The document has no twitter:card, so shared links fall back to Open Graph.",
+      "page": "https://example.com/"
+    },
+    {
+      "code": "jsonld.missing",
+      "severity": "info",
+      "message": "The page carries no JSON-LD structured data.",
+      "page": "https://example.com/"
+    },
+    {
+      "code": "audit.robots.missing",
+      "severity": "warning",
+      "message": "robots.txt is missing, so crawlers get no policy.",
+      "page": "/robots.txt"
+    },
+    {
+      "code": "audit.sitemap.missing",
+      "severity": "warning",
+      "message": "No XML sitemap at the conventional path.",
+      "page": "/sitemap.xml"
+    },
+    {
+      "code": "audit.llms.missing",
+      "severity": "info",
+      "message": "No llms.txt, so agents get no curated index.",
+      "page": "/llms.txt"
+    },
+    {
+      "code": "audit.llms-json.missing",
+      "severity": "info",
+      "message": "No llms.json beside llms.txt.",
+      "page": "/llms.json"
+    },
+    {
+      "code": "feed.missing",
+      "severity": "info",
+      "message": "No agent product feed at the conventional paths."
+    }
+  ],
+  "resources": [
+    {
+      "path": "https://example.com/",
+      "status": 200,
+      "contentType": "text/html",
+      "found": true
+    },
+    {
+      "path": "/robots.txt",
+      "status": 404,
+      "contentType": "text/plain",
+      "found": false
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": 404,
+      "contentType": "text/plain",
+      "found": false
+    },
+    {
+      "path": "/llms.txt",
+      "status": 404,
+      "contentType": "text/plain",
+      "found": false
+    },
+    {
+      "path": "/llms.json",
+      "status": 404,
+      "contentType": "text/plain",
+      "found": false
+    },
+    {
+      "path": "/openai.json",
+      "status": 404,
+      "contentType": "text/plain",
+      "found": false
+    },
+    {
+      "path": "/feed.json",
+      "status": 404,
+      "contentType": "text/plain",
+      "found": false
+    },
+    {
+      "path": "/products.jsonl",
+      "status": 404,
+      "contentType": "text/plain",
+      "found": false
+    }
+  ]
+}

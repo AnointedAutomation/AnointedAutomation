@@ -16,6 +16,8 @@ namespace GapService
     public class Settings
     {
         private const string Password = "S3cr3tPassw0rd!";
+
+        private const string ConnectionString = "Server=records;Database=phi;User ID=sa;Password=records!;";
     }
 
     public class PatientApi
@@ -25,6 +27,62 @@ namespace GapService
         {
             HttpClient client = new HttpClient();
             return client.GetStringAsync("http://records.partner-service.io/patients").Result;
+        }
+    }
+
+    public class PatientImporter
+    {
+        public void Import()
+        {
+            try
+            {
+                Load();
+            }
+            catch (Exception)
+            {
+            }
+        }
+    }
+
+    public class AdminApi
+    {
+        [HttpGet("/admin/users")]
+        public string All()
+        {
+            return "all users";
+        }
+    }
+
+    public class PasswordCheck
+    {
+        public bool Check(string password, string storedPassword)
+        {
+            return password == storedPassword;
+        }
+    }
+
+    public class SearchApi
+    {
+        [HttpGet("/search")]
+        public string Search(string term)
+        {
+            return database.ExecuteQuery("select * from patients where name = '" + term + "'");
+        }
+    }
+
+    public class Diagnostics
+    {
+        public void Record(string secret)
+        {
+            trace.Write(secret);
+        }
+    }
+
+    public class PatientRecordLogger
+    {
+        public void Record(PatientRecord record)
+        {
+            logger.LogInformation("patient {Ssn}", record.Ssn);
         }
     }
 }

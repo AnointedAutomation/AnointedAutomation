@@ -14,7 +14,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void AVirtue_HasNoGravity()
         {
             // A virtue introduces no destruction; it has no gravity of disorder.
-            Assert.Equal(Gravity.None, new Compassion().Gravity);
+            Assert.Equal(Gravity.None, VirtueCatalog.Concept(VirtueId.Compassion).Gravity);
         }
 
         [Fact]

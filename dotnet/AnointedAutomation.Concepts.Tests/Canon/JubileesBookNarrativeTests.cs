@@ -20,7 +20,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "On the first day He created the heavens ... and on the sixth day ... He finished all His work." (Jubilees 2:1-16)
             // The ordered six-day creation establishes the order of all reality.
             OracleHarness.DivineAct(OracleHarness.Witness("God creates the heavens and the earth in six ordered days",
-                new CreationOrder(), new Goodness(), new Fidelity(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -29,8 +29,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "He gave us the Sabbath day ... to keep Sabbath thereon from all work." (Jubilees 2:17-33)
             // God blesses and hallows the seventh day as an everlasting covenant sign.
             OracleHarness.DivineAct(OracleHarness.Witness("God blesses and sanctifies the seventh day as the Sabbath",
-                new CreationOrder(), new CovenantFaithfulness(), new Worship(),
-                new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -70,8 +70,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Noah found grace and did according to all God commanded, building the ark. (Jubilees 5:19; 6:1)
             // His blameless obedience preserves life through the flood.
             OracleHarness.Righteous(OracleHarness.Witness("Noah obeys God and builds the ark to preserve life",
-                new ObedienceToGod(), new Righteousness(), new Fidelity(),
-                new CourageousFaith(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -80,8 +80,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God sets His bow in the cloud and covenants never again to destroy the earth by flood. (Jubilees 6:1-16)
             // The everlasting covenant and the feast of weeks are ordained.
             OracleHarness.DivineAct(OracleHarness.Witness("God makes His covenant with Noah and sets the bow in the cloud",
-                new CovenantFaithfulness(), new PromiseFulfilled(), new Goodness(),
-                new Fidelity(), new CreationOrder()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -90,8 +90,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Noah is charged to eat no blood, to do judgment and righteousness, and to cover blamelessness. (Jubilees 7:20-33)
             // God ordains the law against bloodshed to keep the earth from defilement.
             OracleHarness.DivineAct(OracleHarness.Witness("God commands Noah to shun blood and walk in righteousness",
-                new Righteousness(), new ObedienceToGod(), new CovenantFaithfulness(),
-                new CreationOrder(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -100,8 +100,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Abram rejects the idols of his fathers, burns the house of idols, and worships the Creator. (Jubilees 11:16-17; 12:1-14)
             // He turns from idolatry to courageous, true worship of the one God.
             OracleHarness.Righteous(OracleHarness.Witness("Abram forsakes idolatry and worships the Creator alone",
-                new Worship(), new CourageousFaith(), new ObedienceToGod(),
-                new Fidelity(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -110,8 +110,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God appears to Abram, makes covenant, and promises seed, blessing, and the land. (Jubilees 14:1-20; 15:1-10)
             // The covenant of circumcision is given as an everlasting ordinance.
             OracleHarness.DivineAct(OracleHarness.Witness("God covenants with Abraham and promises the land and seed",
-                new CovenantFaithfulness(), new PromiseFulfilled(), new Fidelity(),
-                new Goodness(), new Trustworthiness()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -132,8 +132,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Tempted by Mastema, Abraham obeys to offer Isaac, and is found faithful. (Jubilees 17:15-18:19)
             // His obedience and faith under trial prove his covenant faithfulness.
             OracleHarness.Righteous(OracleHarness.Witness("Abraham obeys God in the binding of Isaac and is found faithful",
-                new ObedienceToGod(), new CourageousFaith(), new Fidelity(),
-                new CovenantFaithfulness(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -142,8 +142,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // On the night of the Passover God smites Egypt and brings Israel out by His mighty hand. (Jubilees 49:1-23)
             // The Lord delivers His covenant people and ordains the Passover forever.
             OracleHarness.DivineAct(OracleHarness.Witness("God delivers Israel from Egypt and ordains the Passover",
-                new Deliverance(), new CovenantFaithfulness(), new PromiseFulfilled(),
-                new JustRecompense(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -152,8 +152,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Lord commands the keeping of the Sabbath as an everlasting law from the heavenly tablets. (Jubilees 50:1-13)
             // The Sabbath rest is sealed as the holy sign of the covenant.
             OracleHarness.DivineAct(OracleHarness.Witness("God gives the everlasting Sabbath law to Israel through Moses on Sinai",
-                new CovenantFaithfulness(), new CreationOrder(), new Worship(),
-                new Fidelity(), new TeachingTruth()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
     }
 }

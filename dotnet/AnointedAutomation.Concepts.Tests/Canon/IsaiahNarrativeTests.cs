@@ -28,8 +28,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Cease to do evil ... seek judgment, relieve the oppressed, judge the fatherless, plead for the widow." (Isaiah 1:16-17)
             // God's own summons to washed-clean justice and mercy toward the vulnerable.
             OracleHarness.DivineAct(OracleHarness.Witness("God calls Judah to defend the orphan and widow",
-                new Righteousness(), new DefendingTheWeak(), new HonoringTheVulnerable(),
-                new JustRecompense(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable),
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -38,8 +38,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Though your sins be as scarlet, they shall be as white as snow." (Isaiah 1:18)
             // The LORD freely offers cleansing pardon to the repentant.
             OracleHarness.DivineAct(OracleHarness.Witness("God offers to wash scarlet sins white as snow",
-                new Pardon(), new Forgiveness(), new Atonement(),
-                new CovenantFaithfulness(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Atonement),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -48,8 +48,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Holy, holy, holy, is the LORD of hosts: the whole earth is full of his glory." (Isaiah 6:1-3)
             // The throne-room vision: God revealed in unapproachable holiness and ordered glory.
             OracleHarness.DivineAct(OracleHarness.Witness("Isaiah beholds the thrice-holy LORD enthroned in glory",
-                new Worship(), new Righteousness(), new CreationOrder(),
-                new RejoicingInTruth(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CreationOrder),
+                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -58,8 +58,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Woe is me ... I am a man of unclean lips ... Here am I; send me." (Isaiah 6:5-8)
             // The prophet's humble repentance, cleansing, and courageous commission.
             OracleHarness.Righteous(OracleHarness.Witness("Isaiah confesses his uncleanness and answers 'Here am I; send me'",
-                new Repentance(), new Humility(), new ObedienceToGod(),
-                new CourageousFaith(), new TeachingTruth()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.ObedienceToGod),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
 
         [Fact]
@@ -68,8 +68,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "A virgin shall conceive ... call his name Immanuel ... unto us a child is born." (Isaiah 7:14; 9:6-7)
             // God's promised gift of the Prince of Peace, fulfilling His covenant promise.
             OracleHarness.DivineAct(OracleHarness.Witness("God gives the sign of Immanuel, the child born, Prince of Peace",
-                new PromiseFulfilled(), new Deliverance(), new Peace(),
-                new CovenantFaithfulness(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Peace),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -88,8 +88,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "With righteousness shall he judge the poor ... the wolf shall dwell with the lamb." (Isaiah 11:1-9)
             // The Branch from Jesse rules in Spirit-filled righteousness and restored creation-peace.
             OracleHarness.DivineAct(OracleHarness.Witness("The Branch of Jesse judges righteously for the poor and brings creation-peace",
-                new Righteousness(), new DefendingTheWeak(), new Peace(),
-                new CreationOrder(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Peace),
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -108,8 +108,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Loose the bands of wickedness ... deal thy bread to the hungry ... bring the poor that are cast out to thy house." (Isaiah 58:6-7)
             // God names the fast He chooses: liberating the oppressed and clothing the naked.
             OracleHarness.DivineAct(OracleHarness.Witness("God names the true fast: loose oppression, feed the hungry, clothe the naked",
-                new DefendingTheWeak(), new FeedingTheHungry(), new ClothingTheNaked(),
-                new Compassion(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -118,8 +118,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "He was wounded for our transgressions ... with his stripes we are healed." (Isaiah 53:4-6,12)
             // The Servant pours out His soul as a sin-offering, bearing the iniquity of many.
             OracleHarness.DivineAct(OracleHarness.Witness("The Suffering Servant bears our sins, wounded for our healing",
-                new Atonement(), new SelfSacrifice(), new Healing(),
-                new Forgiveness(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Healing),
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -128,8 +128,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Comfort ye my people ... he shall gather the lambs with his arm, and carry them in his bosom." (Isaiah 40:1,11)
             // The Shepherd-God tenderly comforts, gathers, and gently leads His flock.
             OracleHarness.DivineAct(OracleHarness.Witness("God comforts His people and carries the lambs in His bosom",
-                new Compassion(), new Gentleness(), new Protection(),
-                new CovenantFaithfulness(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -148,8 +148,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I create new heavens and a new earth ... the wolf and the lamb shall feed together." (Isaiah 65:17-25)
             // God's final promise: a re-created order of joy, peace, and unbroken life.
             OracleHarness.DivineAct(OracleHarness.Witness("God creates new heavens and a new earth of peace and joy",
-                new CreationOrder(), new RestoringLife(), new Peace(),
-                new Joy(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Peace),
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

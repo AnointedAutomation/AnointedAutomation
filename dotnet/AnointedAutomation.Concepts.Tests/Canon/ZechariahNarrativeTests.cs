@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Return to Me, says the LORD of hosts, and I will return to you (Zechariah 1:3).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD of hosts calls His people to return to Him, promising He will return to them",
-                new Compassion(), new CovenantFaithfulness(), new Forgiveness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Forgiveness)));
         }
 
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I am exceedingly jealous for Jerusalem and for Zion, and very angry with the nations at ease (Zechariah 1:14-15).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD declares His jealous love for Zion and His just anger against the nations who furthered the affliction",
-                new CovenantFaithfulness(), new JustRecompense(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I have returned to Jerusalem with mercy; My house shall be built in it (Zechariah 1:16-17).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD returns to Jerusalem with mercy, that His house may be rebuilt and His cities overflow with prosperity",
-                new Compassion(), new RestoringLife(), new PromiseFulfilled(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will be to her a wall of fire all around, and I will be the glory in her midst (Zechariah 2:5).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD promises to dwell in the midst of Jerusalem as a wall of fire around her and her glory within",
-                new Protection(), new Deliverance(), new PromiseFulfilled(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // He who touches you touches the apple of His eye (Zechariah 2:8-9).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD guards His people as the apple of His eye and rises to defend them against the plundering nations",
-                new Protection(), new DefendingTheWeak(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I have taken your iniquity away from you, and I will clothe you with pure vestments (Zechariah 3:4).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD removes Joshua's filthy garments, takes away his iniquity, and clothes him with clean vestments",
-                new Pardon(), new Forgiveness(), new Atonement(), new RestoringLife()));
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.RestoringLife)));
         }
 
         [Fact]
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will bring forth My servant the Branch, and I will remove the iniquity of this land in a single day (Zechariah 3:8-9).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD promises to bring His servant the Branch and to remove the iniquity of the land in a single day",
-                new PromiseFulfilled(), new Atonement(), new Pardon(), new Deliverance()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -96,7 +96,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Not by might, nor by power, but by My Spirit, says the LORD of hosts (Zechariah 4:6).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD declares that Zerubbabel will finish the temple not by might nor by power but by His Spirit",
-                new PromiseFulfilled(), new CovenantFaithfulness(), new Deliverance()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -112,7 +112,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Behold the Man whose name is the Branch; He shall build the temple of the LORD and be a priest on His throne (Zechariah 6:12-13).
             OracleHarness.DivineAct(OracleHarness.Witness("the Branch builds the temple of the LORD and reigns as priest upon His throne in peace",
-                new PromiseFulfilled(), new Peacemaking(), new Righteousness(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -120,7 +120,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Render true judgments, show kindness and mercy; do not oppress the widow, orphan, sojourner, or poor (Zechariah 7:9-10).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD commands His people to render true judgments and show kindness and mercy to the widow, orphan, sojourner, and poor",
-                new Righteousness(), new Kindness(), new Compassion(), new DefendingTheWeak(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -136,7 +136,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will return to Zion and dwell in Jerusalem, and it shall be called the faithful city (Zechariah 8:3-5).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD returns to dwell in Zion so old men and children fill the streets of the faithful city in peace",
-                new RestoringLife(), new Protection(), new PromiseFulfilled(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -144,7 +144,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Speak the truth to one another, render true and peaceful judgments, do not devise evil or love false oaths (Zechariah 8:16-17).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD commands His people to speak truth to one another and render judgments of truth and peace in their gates",
-                new TeachingTruth(), new Peacemaking(), new Righteousness(), new Trustworthiness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -152,7 +152,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Behold, your King comes to you, righteous and having salvation, lowly and riding on a donkey (Zechariah 9:9-10).
             OracleHarness.DivineAct(OracleHarness.Witness("Zion's King comes righteous and bringing salvation, lowly and riding on a donkey, speaking peace to the nations",
-                new Humility(), new Righteousness(), new Deliverance(), new Peacemaking(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -176,7 +176,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will pour out a spirit of grace and supplication; they shall look on Me whom they have pierced and mourn (Zechariah 12:10).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD pours out a spirit of grace and supplication so they look on Him whom they pierced and mourn in repentance",
-                new Compassion(), new Forgiveness(), new RestoringLife(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -184,7 +184,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // On that day a fountain shall be opened for the house of David to cleanse them from sin and uncleanness (Zechariah 13:1).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD opens a fountain for the house of David and Jerusalem to cleanse them from sin and uncleanness",
-                new Atonement(), new Pardon(), new Healing(), new RestoringLife()));
+                VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.RestoringLife)));
         }
 
         [Fact]
@@ -192,7 +192,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // I will refine them as silver, and they will call on My name; I will say, They are My people (Zechariah 13:9).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD refines the remnant like silver and gold so they call on His name and He answers, They are My people",
-                new RestoringLife(), new CovenantFaithfulness(), new PromiseFulfilled(), new Atonement()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Atonement)));
         }
 
         [Fact]
@@ -200,7 +200,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD will be king over all the earth; on that day the LORD will be one and His name one (Zechariah 14:9).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD becomes King over all the earth, making Jerusalem secure and all things holy to His name",
-                new Righteousness(), new Protection(), new Worship(), new PromiseFulfilled(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
     }
 }

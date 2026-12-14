@@ -84,7 +84,10 @@ Article 33 deadline the breach check enforces.
   Auth0, Mailchimp, HubSpot, Salesforce, Datadog, Mixpanel, Braze, Iterable, Postmark, Mailgun) needs a transfer
   document named for transfers, or one that states an adequacy decision, the standard contractual clauses, binding
   corporate rules or the data privacy framework, and that names every processor.
-- **Breach hook.** A source file that mentions a breach, reports it and enforces the 72-hour deadline.
+- **Breach hook.** A source file that mentions a breach, reports it and enforces the 72-hour deadline. A library
+  checkout (it publishes packages and ships no deployment configuration: no Dockerfile, compose file, Kubernetes
+  workload manifest, serverless file or Platform-as-a-Service build file) reports the control as not applicable instead,
+  because the Article 33 duty belongs to the organisation that operates the service.
 - **Privacy by default.** A marketing, tracking, analytics, advertising, profiling, newsletter, sharing, optional or
   consent setting that defaults to `true` fails.
 - **Privacy notice.** A file whose path names a privacy notice or privacy policy, or an http(s) URL whose path names

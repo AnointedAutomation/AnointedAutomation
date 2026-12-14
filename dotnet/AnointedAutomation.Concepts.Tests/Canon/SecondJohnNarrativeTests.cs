@@ -15,35 +15,35 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ElderLovesTheChosenLadyAndHerChildrenInTruth_IsRighteous()
         {
             // "The elder, to the elect lady and her children, whom I love in the truth." (2 John 1)
-            OracleHarness.Righteous(OracleHarness.Witness("the elder loves the chosen lady and her children in the truth", new RejoicingInTruth(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("the elder loves the chosen lady and her children in the truth", VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void GraceMercyAndPeaceFromGodTheFatherAndChrist_IsADivineAct()
         {
             // "Grace, mercy, and peace ... from God the Father and from Jesus Christ ... in truth and love." (2 John 3)
-            OracleHarness.DivineAct(OracleHarness.Grounded("God the Father and Christ give grace, mercy, and peace in truth and love", Grounding.InGod(), new Pardon(), new Compassion(), new Peace()));
+            OracleHarness.DivineAct(OracleHarness.Grounded("God the Father and Christ give grace, mercy, and peace in truth and love", Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Peace)));
         }
 
         [Fact]
         public void ElderRejoicesToFindHerChildrenWalkingInTruth_IsRighteous()
         {
             // "I rejoiced greatly to find some of your children walking in the truth." (2 John 4)
-            OracleHarness.Righteous(OracleHarness.Witness("the elder rejoices to find her children walking in the truth", new Joy(), new RejoicingInTruth(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("the elder rejoices to find her children walking in the truth", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void CommandmentThatWeLoveOneAnother_IsRighteous()
         {
             // "I ask that we love one another ... this is the commandment, that you walk in love." (2 John 5-6)
-            OracleHarness.Righteous(OracleHarness.Witness("the elect lady is asked to love one another as from the beginning", new Kindness(), new CovenantFaithfulness(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("the elect lady is asked to love one another as from the beginning", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void WalkingInLoveAccordingToHisCommandments_IsRighteous()
         {
             // "And this is love, that we walk according to his commandments." (2 John 6)
-            OracleHarness.Righteous(OracleHarness.Witness("the believers walk in love according to God's commandments", new ObedienceToGod(), new CovenantFaithfulness(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("the believers walk in love according to God's commandments", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void AbidingInTheTeachingOfChristHasBothFatherAndSon_IsRighteous()
         {
             // "Whoever abides in the teaching has both the Father and the Son." (2 John 9)
-            OracleHarness.Righteous(OracleHarness.Witness("the faithful abide in the teaching of Christ and hold to sound doctrine", new Fidelity(), new CovenantFaithfulness(), new Endurance()));
+            OracleHarness.Righteous(OracleHarness.Witness("the faithful abide in the teaching of Christ and hold to sound doctrine", VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -78,14 +78,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void RefusingToHostTheDeceiverGuardsTheHousehold_IsRighteous()
         {
             // "Do not receive him into your house or give him any greeting." (2 John 10) - guarding the flock from the deceiver
-            OracleHarness.Righteous(OracleHarness.Witness("the elect lady protects her household by refusing to harbor the deceiver", new Protection(), new DefendingTheWeak(), new CourageousFaith()));
+            OracleHarness.Righteous(OracleHarness.Witness("the elect lady protects her household by refusing to harbor the deceiver", VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
         public void ElderDesiresToComeAndSpeakFaceToFaceForFullJoy_IsRighteous()
         {
             // "I hope to come to you and talk face to face, so that our joy may be complete." (2 John 12)
-            OracleHarness.Righteous(OracleHarness.Witness("the elder longs to visit face to face that their joy may be full", new Joy(), new Kindness(), new Peacemaking()));
+            OracleHarness.Righteous(OracleHarness.Witness("the elder longs to visit face to face that their joy may be full", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
     }
 }

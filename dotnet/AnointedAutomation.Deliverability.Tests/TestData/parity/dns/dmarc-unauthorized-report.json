@@ -1,0 +1,14 @@
+{
+  "check": "dmarc",
+  "domain": "dmarc-unauthorized.example.com",
+  "organizationalDomain": "dmarc-unauthorized.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "_dmarc.dmarc-unauthorized.example.com": {
+      "TXT": [
+        "v=DMARC1; p=reject; rua=mailto:reports@external.example"
+      ]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":1,"infoCount":0,"findings":[{"code":"dmarc.report-uri-unauthorized","severity":"warning","message":"The rua URI mailto:reports@external.example at dmarc-unauthorized.example.com sends reports to external.example, which publishes no v=DMARC1 TXT record at dmarc-unauthorized.example.com._report._dmarc.external.example to authorize them.","evidence":"mailto:reports@external.example","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-7.1"}]}
+}

@@ -7,6 +7,10 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+# Read-only by default: neither job writes to the repository, so the token needs nothing a repo-level
+# default might grant. publish-release overrides this with the id-token it needs for Trusted Publishing.
+permissions:
+  contents: read
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
@@ -18,14 +22,23 @@ jobs:
     timeout-minutes: 20
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             8.0.x
             10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('dotnet/**/*.csproj', 'dotnet/**/*.fsproj', 'dotnet/**/packages.lock.json') }}
+          restore-keys: ${{ runner.os }}-nuget-
 
       - name: Run .NET Framework tests
         shell: bash
@@ -45,19 +58,20 @@ jobs:
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           fetch-depth: 0  # Full history for version tags
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: |
             8.0.x
             10.0.x
 
       - name: Cache NuGet packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('dotnet/**/*.csproj', 'dotnet/**/*.fsproj', 'dotnet/**/packages.lock.json') }}
@@ -83,7 +97,19 @@ jobs:
           # Define packages to check
           declare -A PACKAGES=(
             ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="anointedautomation.algorithms"
+            ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="anointedautomation.algorithms.cli"
             ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="anointedautomation.search"
+            ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="anointedautomation.seo"
+            ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="anointedautomation.seo.aspnetcore"
+            ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="anointedautomation.seo.cli"
+            ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="anointedautomation.grantkit"
+            ["AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"]="anointedautomation.adgrantscompliance"
+            ["AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"]="anointedautomation.adgrantscompliance.cli"
+            ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="anointedautomation.a11yaudit"
+            ["AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"]="anointedautomation.a11yaudit.cli"
+            ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="anointedautomation.donationreceipts"
+            ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="anointedautomation.deliverability"
+            ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="anointedautomation.deliverability.cli"
             ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="anointedautomation.imaging"
             ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="anointedautomation.enums"
             ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="anointedautomation.logging"
@@ -96,6 +122,7 @@ jobs:
             ["AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"]="anointedautomation.objects"
             ["AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"]="anointedautomation.objects.api"
             ["AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj"]="anointedautomation.concepts"
+            ["AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"]="anointedautomation.aiuseguard"
             ["AnointedAutomation.Concepts.Anthropic/AnointedAutomation.Concepts.Anthropic.csproj"]="anointedautomation.concepts.anthropic"
             ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="anointedautomation.mathematics"
             ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="anointedautomation.optimization"
@@ -104,6 +131,7 @@ jobs:
             ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="anointedautomation.sso"
             ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="anointedautomation.sso.owin"
             ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="anointedautomation.sso.ui"
+            ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="anointedautomation.analyzers"
             ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="anointedautomation.templates"
           )
 
@@ -165,7 +193,7 @@ jobs:
           # logs, SSO before SSO.UI before Templates), then the rest.
           shopt -s nocaseglob
           ORDERED=""
-          for pattern in "AnointedAutomation.Logging.[0-9]*.nupkg" "AnointedAutomation.Memory.[0-9]*.nupkg" "AnointedAutomation.Voice.[0-9]*.nupkg" "AnointedAutomation.Serialization.[0-9]*.nupkg" "AnointedAutomation.Shopify.[0-9]*.nupkg" "AnointedAutomation.Objects.[0-9]*.nupkg" "AnointedAutomation.Repository.Mongo.[0-9]*.nupkg" "AnointedAutomation.Objects.API.[0-9]*.nupkg" "AnointedAutomation.Compliance.[0-9]*.nupkg" "AnointedAutomation.SSO.[0-9]*.nupkg" "AnointedAutomation.SSO.UI.[0-9]*.nupkg" "AnointedAutomation.Templates.[0-9]*.nupkg"; do
+          for pattern in "AnointedAutomation.Logging.[0-9]*.nupkg" "AnointedAutomation.Memory.[0-9]*.nupkg" "AnointedAutomation.Voice.[0-9]*.nupkg" "AnointedAutomation.Serialization.[0-9]*.nupkg" "AnointedAutomation.Optimization.[0-9]*.nupkg" "AnointedAutomation.Shopify.[0-9]*.nupkg" "AnointedAutomation.Objects.[0-9]*.nupkg" "AnointedAutomation.Repository.Mongo.[0-9]*.nupkg" "AnointedAutomation.Objects.API.[0-9]*.nupkg" "AnointedAutomation.Compliance.[0-9]*.nupkg" "AnointedAutomation.SSO.[0-9]*.nupkg" "AnointedAutomation.SSO.UI.[0-9]*.nupkg" "AnointedAutomation.Templates.[0-9]*.nupkg" "AnointedAutomation.SEO.[0-9]*.nupkg" "AnointedAutomation.SEO.AspNetCore.[0-9]*.nupkg" "AnointedAutomation.SEO.Cli.[0-9]*.nupkg" "AnointedAutomation.GrantKit.[0-9]*.nupkg" "AnointedAutomation.AdGrantsCompliance.[0-9]*.nupkg" "AnointedAutomation.AdGrantsCompliance.Cli.[0-9]*.nupkg" "AnointedAutomation.A11yAudit.[0-9]*.nupkg" "AnointedAutomation.A11yAudit.Cli.[0-9]*.nupkg" "AnointedAutomation.DonationReceipts.[0-9]*.nupkg" "AnointedAutomation.Deliverability.[0-9]*.nupkg" "AnointedAutomation.Deliverability.Cli.[0-9]*.nupkg" "AnointedAutomation.AiUseGuard.[0-9]*.nupkg"; do
             for package in ./nupkgs/$pattern; do
               if [ -f "$package" ]; then ORDERED="$ORDERED $package"; fi
             done
@@ -205,7 +233,7 @@ jobs:
 
       - name: Upload packages as artifacts
         if: steps.check-pack.outputs.has_packages == 'true'
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-packages
           path: dotnet/nupkgs/*.nupkg

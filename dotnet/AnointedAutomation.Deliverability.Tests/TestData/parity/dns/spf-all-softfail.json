@@ -1,0 +1,13 @@
+{
+  "check": "spf",
+  "domain": "spf-all-softfail.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-all-softfail.example.com": {
+      "TXT": [
+        "v=spf1 ~all"
+      ]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":0,"infoCount":1,"findings":[{"code":"spf.all-softfail","severity":"info","message":"The SPF record at spf-all-softfail.example.com ends with ~all, so unlisted senders are a soft failure that receivers may still deliver.","evidence":"v=spf1 ~all","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-5.1"}]}
+}

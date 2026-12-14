@@ -36,6 +36,15 @@ namespace AnointedAutomation.Voice
         /// <summary>Audio bytes per second a client may send (16 kB/s is 128 kbps, well above voice).</summary>
         public double MaxBytesPerSecond { get; set; } = 16000;
 
+        /// <summary>Media (video and screen share) payload bytes per second a client may send (256 kB/s is about 2 Mbit/s).</summary>
+        public double MediaBytesPerSecond { get; set; } = 262144;
+
+        /// <summary>Media payload bytes a client may send in one burst before the media rate limit drops frames.</summary>
+        public int MediaBurstBytes { get; set; } = 524288;
+
+        /// <summary>Outbound media frames held per listener, in a queue separate from audio, before the oldest are dropped.</summary>
+        public int MaxQueuedMediaFrames { get; set; } = 256;
+
         /// <summary>Over-rate frames tolerated before the connection is closed as <see cref="VoiceCloseReason.RateLimited"/>.</summary>
         public int MaxRateViolations { get; set; } = 250;
 
@@ -60,6 +69,7 @@ namespace AnointedAutomation.Voice
                 throw new ArgumentOutOfRangeException(nameof(PreAuthTimeout), "Timeouts must be positive.");
             }
             if (ListenerQueueCapacity < 1 || MaxAllowedPerListener < 1 || MaxFramesPerSecond <= 0 || MaxBytesPerSecond <= 0
+                || MediaBytesPerSecond <= 0 || MediaBurstBytes < 1 || MaxQueuedMediaFrames < 1
                 || MaxRateViolations < 1 || MaxConnections < 1 || MaxConnectionsPerAddress < 1 || MaxRooms < 1)
             {
                 throw new ArgumentOutOfRangeException(nameof(ListenerQueueCapacity), "Limits must be positive.");
@@ -84,6 +94,10 @@ namespace AnointedAutomation.Voice
         private long _invalidations;
         private long _roomsActive;
         private long _playersActive;
+        private long _mediaFramesIn;
+        private long _mediaFramesOut;
+        private long _mediaFramesDropped;
+        private long _mediaFramesRateLimited;
 
         internal void ConnectionOpened() { Interlocked.Increment(ref _connectionsAccepted); Interlocked.Increment(ref _connectionsActive); }
         internal void ConnectionClosed() { Interlocked.Decrement(ref _connectionsActive); }
@@ -100,6 +114,10 @@ namespace AnointedAutomation.Voice
         internal void PlayerJoined() { Interlocked.Increment(ref _playersActive); }
         internal void PlayerLeft() { Interlocked.Decrement(ref _playersActive); }
         internal void PlayersLeft(int count) { Interlocked.Add(ref _playersActive, -count); }
+        internal void CountMediaFrameIn() { Interlocked.Increment(ref _mediaFramesIn); }
+        internal void CountMediaForwarded(int listeners) { Interlocked.Add(ref _mediaFramesOut, listeners); }
+        internal void CountMediaQueueDrop(int dropped) { if (dropped > 0) { Interlocked.Add(ref _mediaFramesDropped, dropped); } }
+        internal void CountMediaRateDrop() { Interlocked.Increment(ref _mediaFramesRateLimited); }
 
         /// <summary>Connections accepted since start.</summary>
         public long ConnectionsAccepted { get { return Interlocked.Read(ref _connectionsAccepted); } }
@@ -129,5 +147,13 @@ namespace AnointedAutomation.Voice
         public long RoomsActive { get { return Interlocked.Read(ref _roomsActive); } }
         /// <summary>Connected members across all rooms now.</summary>
         public long PlayersActive { get { return Interlocked.Read(ref _playersActive); } }
+        /// <summary>Media frames received (encrypted, before any forwarding).</summary>
+        public long MediaFramesIn { get { return Interlocked.Read(ref _mediaFramesIn); } }
+        /// <summary>Media frames enqueued to listeners.</summary>
+        public long MediaFramesOut { get { return Interlocked.Read(ref _mediaFramesOut); } }
+        /// <summary>Oldest media frames dropped from full listener media queues.</summary>
+        public long MediaFramesDropped { get { return Interlocked.Read(ref _mediaFramesDropped); } }
+        /// <summary>Media frames dropped by the media rate limit; the connection stays open.</summary>
+        public long MediaFramesRateLimited { get { return Interlocked.Read(ref _mediaFramesRateLimited); } }
     }
 }

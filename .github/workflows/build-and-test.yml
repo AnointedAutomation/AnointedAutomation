@@ -22,19 +22,20 @@ jobs:
     defaults:
       run:
         working-directory: dotnet
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.actor == 'dependabot[bot]'
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.x'
 
       - name: Cache NuGet packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('dotnet/**/*.csproj', 'dotnet/**/*.fsproj', 'dotnet/**/packages.lock.json') }}
@@ -52,19 +53,20 @@ jobs:
       run:
         working-directory: dotnet
     needs: build
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.actor == 'dependabot[bot]'
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.x'
 
       - name: Cache NuGet packages
-        uses: actions/cache@v6
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.nuget/packages
           key: ${{ runner.os }}-nuget-${{ hashFiles('dotnet/**/*.csproj', 'dotnet/**/*.fsproj', 'dotnet/**/packages.lock.json') }}
@@ -84,6 +86,14 @@ jobs:
       - name: Run Compliance Tests
         run: dotnet test AnointedAutomation.Compliance.Tests/AnointedAutomation.Compliance.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Cryptography Tests
+        run: dotnet test AnointedAutomation.Cryptography.Tests/AnointedAutomation.Cryptography.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      # ZeroingTests is compiled under #if DEBUG (it reads the SecretTrace the debug build records), so the Release run
+      # above never reaches it. This second run is the key zeroing evidence for the release gate in docs/CHAT_SECURITY.md.
+      - name: Run Cryptography Zeroing Tests
+        run: dotnet test AnointedAutomation.Cryptography.Tests/AnointedAutomation.Cryptography.Tests.csproj --configuration Debug --filter "FullyQualifiedName~ZeroingTests"
+
       - name: Run Voice Tests
         run: dotnet test AnointedAutomation.Voice.Tests/AnointedAutomation.Voice.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
@@ -99,11 +109,17 @@ jobs:
       - name: Run Algorithms Tests
         run: dotnet test AnointedAutomation.Algorithms.Tests/AnointedAutomation.Algorithms.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Algorithms Cli Tests
+        run: dotnet test AnointedAutomation.Algorithms.Cli.Tests/AnointedAutomation.Algorithms.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run Imaging Tests
         run: dotnet test AnointedAutomation.Imaging.Tests/AnointedAutomation.Imaging.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
       - name: Run Concepts Tests
         run: dotnet test AnointedAutomation.Concepts.Tests/AnointedAutomation.Concepts.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run AiUseGuard Tests
+        run: dotnet test AnointedAutomation.AiUseGuard.Tests/AnointedAutomation.AiUseGuard.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
       - name: Run Concepts.Anthropic Tests
         run: dotnet test AnointedAutomation.Concepts.Anthropic.Tests/AnointedAutomation.Concepts.Anthropic.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
@@ -120,6 +136,36 @@ jobs:
       - name: Run Serialization Tests
         run: dotnet test AnointedAutomation.Serialization.Tests/AnointedAutomation.Serialization.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run SEO Tests
+        run: dotnet test AnointedAutomation.SEO.Tests/AnointedAutomation.SEO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run SEO.AspNetCore Tests
+        run: dotnet test AnointedAutomation.SEO.AspNetCore.Tests/AnointedAutomation.SEO.AspNetCore.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run SEO.Cli Tests
+        run: dotnet test AnointedAutomation.SEO.Cli.Tests/AnointedAutomation.SEO.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run AdGrantsCompliance Tests
+        run: dotnet test AnointedAutomation.AdGrantsCompliance.Tests/AnointedAutomation.AdGrantsCompliance.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run AdGrantsCompliance CLI Tests
+        run: dotnet test AnointedAutomation.AdGrantsCompliance.Cli.Tests/AnointedAutomation.AdGrantsCompliance.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run A11yAudit Tests
+        run: dotnet test AnointedAutomation.A11yAudit.Tests/AnointedAutomation.A11yAudit.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run A11yAudit CLI Tests
+        run: dotnet test AnointedAutomation.A11yAudit.Cli.Tests/AnointedAutomation.A11yAudit.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run DonationReceipts Tests
+        run: dotnet test AnointedAutomation.DonationReceipts.Tests/AnointedAutomation.DonationReceipts.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run Deliverability Tests
+        run: dotnet test AnointedAutomation.Deliverability.Tests/AnointedAutomation.Deliverability.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
+      - name: Run Deliverability CLI Tests
+        run: dotnet test AnointedAutomation.Deliverability.Cli.Tests/AnointedAutomation.Deliverability.Cli.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Run SSO Tests
         run: dotnet test AnointedAutomation.SSO.Tests/AnointedAutomation.SSO.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
@@ -129,9 +175,12 @@ jobs:
       - name: Run Templates Tests
         run: dotnet test templates/AnointedAutomation.Templates.Tests/AnointedAutomation.Templates.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
 
+      - name: Run Analyzers Tests
+        run: dotnet test AnointedAutomation.Analyzers.Tests/AnointedAutomation.Analyzers.Tests.csproj --no-build --configuration Release --collect:"XPlat Code Coverage"
+
       - name: Publish Test Results
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-results
           path: 'dotnet/**/TestResults/*'
@@ -144,16 +193,54 @@ jobs:
       run:
         working-directory: dotnet
     needs: build
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.actor == 'dependabot[bot]'
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.x'
 
       - name: Run SSO.Owin Tests (net48)
         run: dotnet test AnointedAutomation.SSO.Owin.Tests/AnointedAutomation.SSO.Owin.Tests.csproj --configuration Release
+
+  # guards the workflow files themselves: least-privilege token scopes (issue #790), the checkout credential on
+  # workflows that never push (issue #791), the third-party action pins (issue #792) and the first-party actions/*
+  # pins (issue #793). This is the workflow that runs
+  # on pull requests, so the checks cannot be skipped by a PR that only edits .github/workflows.
+  workflow-permissions:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+
+      - name: Install PyYAML
+        run: python -m pip install pyyaml
+
+      - name: Run workflow permission tests
+        run: python -m unittest discover -s .github/workflows -p 'test_workflow_permissions.py'
+
+      - name: Run checkout credential tests
+        run: python -m unittest discover -s .github/workflows -p 'test_checkout_persist_credentials.py'
+
+      - name: Run action pin tests
+        run: python -m unittest discover -s .github/workflows -p 'test_action_pins.py'
+
+      - name: Run actions org pin tests
+        run: python -m unittest discover -s .github/workflows -p 'test_actions_org_pins.py'
+
+      - name: Run cryptography CI gate tests
+        run: python -m unittest discover -s .github/workflows -p 'test_cryptography_ci.py'

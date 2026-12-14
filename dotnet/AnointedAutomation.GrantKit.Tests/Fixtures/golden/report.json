@@ -1,0 +1,103 @@
+{
+  "templateId": "foundation-annual",
+  "templateName": "Foundation annual report",
+  "sections": [
+    {
+      "id": "organization",
+      "title": "Organization",
+      "fields": [
+        {
+          "id": "org-name",
+          "label": "Organization name",
+          "text": "Grace Table",
+          "count": 11,
+          "limit": {
+            "max": 80,
+            "unit": "characters"
+          },
+          "answerId": null,
+          "answerVersion": null
+        },
+        {
+          "id": "mission",
+          "label": "Mission statement",
+          "text": "We feed hungry neighbors every Saturday, we tutor children after school, we host a weekly community meal, and we walk with families through job searches and housing forms, because every person deserves dignity and steady hope.",
+          "count": 36,
+          "limit": {
+            "max": 25,
+            "unit": "words"
+          },
+          "answerId": "mission-statement",
+          "answerVersion": 2
+        },
+        {
+          "id": "evaluation",
+          "label": "Outcomes and evaluation",
+          "text": null,
+          "count": 0,
+          "limit": {
+            "max": 40,
+            "unit": "words"
+          },
+          "answerId": null,
+          "answerVersion": null
+        }
+      ]
+    },
+    {
+      "id": "results",
+      "title": "Results",
+      "fields": [
+        {
+          "id": "people-served",
+          "label": "People served",
+          "text": "We served 120 families and 310 children in 2026.",
+          "count": 48,
+          "limit": {
+            "max": 120,
+            "unit": "characters"
+          },
+          "answerId": null,
+          "answerVersion": null
+        },
+        {
+          "id": "budget",
+          "label": "Program budget",
+          "text": null,
+          "count": 0,
+          "limit": null,
+          "answerId": null,
+          "answerVersion": null
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "filled": 3,
+    "missing": 2,
+    "overLimit": 1,
+    "answersUsed": [
+      {
+        "fieldId": "mission",
+        "answerId": "mission-statement",
+        "version": 2
+      }
+    ],
+    "findings": [
+      {
+        "code": "missing-required",
+        "severity": "Error",
+        "message": "Field 'evaluation' is required and has no text.",
+        "fieldId": "evaluation",
+        "path": null
+      },
+      {
+        "code": "over-limit",
+        "severity": "Warning",
+        "message": "Field 'mission' is 36 words, over the limit of 25 words.",
+        "fieldId": "mission",
+        "path": null
+      }
+    ]
+  }
+}

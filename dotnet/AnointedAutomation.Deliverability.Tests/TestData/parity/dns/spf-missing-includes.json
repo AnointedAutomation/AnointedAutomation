@@ -1,0 +1,13 @@
+{
+  "check": "spf",
+  "domain": "spf-void.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-void.example.com": {
+      "TXT": [
+        "v=spf1 include:nil1.example.com include:nil2.example.com include:nil3.example.com -all"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":4,"warningCount":0,"infoCount":0,"findings":[{"code":"spf.include-missing","severity":"error","message":"The include target nil1.example.com publishes no TXT record, which is a permanent error for the domain.","evidence":"include:nil1.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-5.2"},{"code":"spf.include-missing","severity":"error","message":"The include target nil2.example.com publishes no TXT record, which is a permanent error for the domain.","evidence":"include:nil2.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-5.2"},{"code":"spf.include-missing","severity":"error","message":"The include target nil3.example.com publishes no TXT record, which is a permanent error for the domain.","evidence":"include:nil3.example.com","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-5.2"},{"code":"spf.too-many-void-lookups","severity":"error","message":"The SPF tree for spf-void.example.com has 3 void lookups, over the RFC 7208 limit of 2.","evidence":"3 void lookups","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4"}]}
+}

@@ -74,7 +74,7 @@ typed.Note = null;
 
 | Type | Description |
 |---|---|
-| `User` | Account record: `UserId`, `Email` (mirrors the primary `Emails` entry), `Emails`, `Username`, `Password`, `Role`, `Profile`, `Token`, `tokenExpiration`, `emailConfirmed`, `IPAddresses`, `Friends`, `PendingFriendRequests`, `FriendId`, `BlockedUsers`, `isBanned`, `banned`, `BannedReason`, `createdDate`, `lastActiveDate`, `timeOnline`, `SSO`, `Meta`, and account deletion fields (`deletionDate`, `DeletionConfirmationCode`, `deletionConfirmationExpiration`). Constructors: parameterless; a full constructor taking every settable property (including `pendingFriendRequests`, after `friends`) in declaration (BSON) order and assigning each exactly as passed (no defaults); the previous 25-parameter full constructor, kept for compatibility, which initialises `PendingFriendRequests` to an empty list; and the legacy 14-parameter constructor, which defaults `banned` to 1900-01-01, `createdDate`/`lastActiveDate` to `DateTime.UtcNow`, a null `IPAddresses` to empty and a null `Profile` to new. A null password is accepted by both (SSO-only accounts). |
+| `User` | Account record: `UserId`, `Email` (mirrors the primary `Emails` entry), `Emails`, `Username`, `Password`, `Role`, `Profile`, `Token`, `tokenExpiration`, `emailConfirmed`, `IPAddresses`, `Friends`, `PendingFriendRequests`, `FriendId`, `BlockedUsers`, `isBanned`, `banned`, `BannedReason`, `createdDate`, `lastActiveDate`, `timeOnline`, `SSO`, `Meta`, and account deletion fields (`deletionDate`, `DeletionConfirmationCode`, `deletionConfirmationExpiration`). Constructors: parameterless; a full constructor taking every settable property (including `pendingFriendRequests`, after `friends`) in declaration (BSON) order and assigning each exactly as passed (no defaults); the previous 25-parameter full constructor, kept for compatibility, which initialises `PendingFriendRequests` to an empty list; and the legacy 14-parameter constructor, which defaults `banned` to 1900-01-01, `createdDate`/`lastActiveDate` to `DateTime.UtcNow` and throws `ArgumentNullException` for a null `IPAddresses` or `Profile` (5.2.0). A null password is accepted by both (SSO-only accounts). |
 | `UserEmail` | One address on a user: `Address` (lower-cased, trimmed), `Verified`, `VerifiedAt`, `IsPrimary`, `Source`, `AddedAt`. |
 | `UserEmailSource` | Enum: `Unknown` (0), `Manual`, `Signup`, `Google`, `Microsoft`, `Apple`, `Facebook`, `Shopify`, `Merge`, `Admin`, `Discord`, `GitHub`, `LinkedIn`, `Twitch`, `Yahoo`, `Amazon`, `ShopifyCustomerAccount`. |
 | `Profile` | Extends `Billing.Contact` (`FirstName`, `MiddleName`, `LastName`, `dob`, `number`) with a Newtonsoft `JObject AccountSettings`. |
@@ -157,6 +157,14 @@ typed.Note = null;
 | `RedditTokenResponse` | `POST https://www.reddit.com/api/v1/access_token` answer (`access_token`, `token_type`, `expires_in`, `scope`, `refresh_token` for permanent grants, or `error`). Transport only, never stored. |
 
 No slot ever holds an access or refresh token. The `*TokenResponse` types are wire-only (nullable-annotated, no BSON mapping): read the answer, use the token once, discard it.
+
+## Breaking change in 5.2.0
+
+The parameterized constructors of `Bill`, `Contact`, `User` (the legacy 14-parameter overload), `GoogleObjects` and
+`PaginatedResponse<T>` no longer substitute a blank object for a missing argument: they throw `ArgumentNullException`
+(`ArgumentException` for an empty `Contact` first or last name) naming the offending parameter. Pass the real value. The
+parameterless constructors are unchanged, so serialization still works, and the `banned`/`createdDate`/`lastActiveDate`
+date defaults are unchanged. See `CHANGELOG.md`.
 
 ## Naming convention
 

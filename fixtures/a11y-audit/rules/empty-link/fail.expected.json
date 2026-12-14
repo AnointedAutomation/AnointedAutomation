@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/empty-link/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 155,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "empty-link",
+      "status": "failed",
+      "impact": "minor",
+      "pageUrl": "https://example.org/rules/empty-link/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > a:nth-of-type(1)",
+      "snippet": "&lt;a&gt;",
+      "message": "This anchor has no link text and no address, so a keyboard user can land on nothing. Delete it or give it a destination and text.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

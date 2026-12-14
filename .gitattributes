@@ -23,3 +23,6 @@
 /php/anointed-sso/tests export-ignore
 /php/anointed-sso/phpunit.xml.dist export-ignore
 /php/anointed-sso/.gitignore export-ignore
+
+# The DonationReceipts fixtures are compared byte for byte by both stacks, so git must never change their line ends.
+dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/** -text

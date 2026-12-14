@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheShema_LoveTheLord_IsRighteous()
         {
             // "Love the LORD your God with all your heart." (Deuteronomy 6:5)
-            OracleHarness.Righteous(OracleHarness.Witness("the Shema", new Worship(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("the Shema", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -23,14 +23,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "He ... loves the foreigner ... and you are to love those who are foreigners." (Deut 10:18-19)
             OracleHarness.Righteous(OracleHarness.Witness("loving the foreigner",
-                new Hospitality(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Hospitality), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
         public void ObedienceBringsBlessing_IsRighteous()
         {
             // "If you fully obey the LORD your God ... you will be blessed." (Deuteronomy 28:1-2)
-            OracleHarness.Righteous(OracleHarness.Witness("Israel keeps the covenant", new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("Israel keeps the covenant", VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]

@@ -1,0 +1,10 @@
+Donation receipt R-000001
+Organization: Example Charity
+EIN: 12-3456789
+Issued on: 2027-01-15
+Donor: Example Donor
+Gift: g0001
+Gift date: 2026-12-01
+Amount: $250.01
+Acknowledgment: required
+Goods or services: No goods or services were provided in exchange for this contribution.

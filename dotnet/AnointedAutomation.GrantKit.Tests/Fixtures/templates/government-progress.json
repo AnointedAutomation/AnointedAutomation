@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "example-state-agency-quarterly",
+  "name": "Example State Agency quarterly progress report",
+  "sections": [
+    {
+      "id": "progress",
+      "title": "Progress this quarter",
+      "fields": [
+        {
+          "id": "quarter",
+          "label": "Reporting quarter",
+          "type": "text",
+          "required": true,
+          "source": "report.quarter"
+        },
+        {
+          "id": "summary",
+          "label": "Summary of activities",
+          "type": "text",
+          "required": true,
+          "bankTag": "activities",
+          "limit": { "max": 250, "unit": "words" }
+        },
+        {
+          "id": "quarter-end",
+          "label": "Quarter end date",
+          "type": "date",
+          "required": true,
+          "source": "report.quarterEnd",
+          "transform": "date-format"
+        },
+        {
+          "id": "budget-table",
+          "label": "Budget by line item",
+          "type": "table",
+          "required": false,
+          "source": "budget.lines"
+        },
+        {
+          "id": "match",
+          "label": "Match percentage",
+          "type": "number",
+          "required": false,
+          "source": "budget.matchPercent",
+          "transform": "percent",
+          "limit": { "max": 20, "unit": "characters" }
+        }
+      ]
+    }
+  ]
+}

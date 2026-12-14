@@ -1,0 +1,14 @@
+{
+  "check": "dmarc",
+  "domain": "dmarc-none.example.com",
+  "organizationalDomain": "dmarc-none.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "_dmarc.dmarc-none.example.com": {
+      "TXT": [
+        "v=DMARC1; p=none"
+      ]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":1,"infoCount":1,"findings":[{"code":"dmarc.no-rua","severity":"warning","message":"The DMARC record at dmarc-none.example.com names no rua, so receivers send no aggregate reports and the domain owner cannot see who sends as it.","evidence":"v=DMARC1; p=none","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"},{"code":"dmarc.policy-none","severity":"info","message":"The DMARC record at dmarc-none.example.com asks receivers to take no action on a failed message (p=none), which meets the Gmail and Yahoo minimum for bulk senders; quarantine or reject protects the domain.","evidence":"p=none","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"}]}
+}

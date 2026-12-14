@@ -1,0 +1,26 @@
+{
+  "check": "sms",
+  "registration": {
+    "brandLegalName": "Grace Community Church",
+    "useCase": "Charity",
+    "description": "Weekly service reminders and giving updates for the members of Grace Community Church who asked for texts.",
+    "sampleMessages": [
+      "Grace Community Church: Sunday service starts at 9:00 AM. Reply STOP to opt out.",
+      "Grace Community Church reminder: the food pantry opens at 10 AM today. Reply STOP to opt out."
+    ],
+    "optInMethod": "WebForm",
+    "optInEvidence": "Members tick the SMS box on https://grace.example.org/sms.",
+    "optOutKeywords": ["STOP"],
+    "helpKeywords": ["HELP"],
+    "helpResponse": "Grace Community Church help: call the office at 555-0100.",
+    "messageFrequency": "2 to 4 messages per month.",
+    "privacyPolicyUrl": "https://grace.example.org/privacy",
+    "privacyPolicyText": "Mobile information will not be shared with third parties for marketing or promotional purposes.",
+    "termsUrl": "https://grace.example.org/terms",
+    "messagesContainLinks": false,
+    "messagesContainPhoneNumbers": false,
+    "ageGatedContent": false,
+    "prohibitedContent": false
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":0,"infoCount":0,"findings":[{"code":"campaign.charity-needs-ein","severity":"error","message":"The registration declares the Charity use case and supplies no EIN, which a registry asks for to confirm the nonprofit.","evidence":"use case: Charity, EIN: (none)","docUrl":"https://www.campaignregistry.com/"}]}
+}

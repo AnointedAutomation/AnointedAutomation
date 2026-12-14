@@ -1,0 +1,39 @@
+# Example Community Foundation annual report. Both example templates are invented, not a real funder's form.
+schemaVersion: 1
+id: example-community-foundation-annual
+name: Example Community Foundation annual report
+sections:
+  - id: organization
+    title: Organization
+    fields:
+      - id: org-name
+        label: Organization name
+        type: text
+        required: true
+        source: organization.name
+        limit:
+          max: 80
+          unit: characters
+      - id: mission
+        label: Mission statement
+        type: text
+        required: true
+        bankTag: mission
+        limit:
+          max: 60
+          unit: words
+  - id: results
+    title: Results
+    fields:
+      - id: people-served
+        label: People served
+        type: number
+        required: true
+        source: results.peopleServed
+        transform: sum
+      - id: counties
+        label: Counties served
+        type: list
+        required: false
+        source: organization.counties
+        transform: join

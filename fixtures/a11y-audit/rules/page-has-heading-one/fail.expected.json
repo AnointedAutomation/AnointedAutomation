@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/page-has-heading-one/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 209,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "page-has-heading-one",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/page-has-heading-one/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1)",
+      "snippet": "&lt;body&gt;",
+      "message": "This page has no visible h1, so a screen reader user does not hear what the page is about first. Add one h1 that names the page.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

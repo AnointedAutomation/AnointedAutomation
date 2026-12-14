@@ -29,8 +29,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Christ, raised, teaching truth and keeping His covenant promise to His own.
             OracleHarness.DivineAct(OracleHarness.Grounded("the risen Lord reveals Himself to the apostles and teaches them after His resurrection",
                 Grounding.InGod(),
-                new RestoringLife(), new TeachingTruth(), new PromiseFulfilled(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -41,8 +41,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Christ teaching truth and guarding His people: a warning given in faithfulness, not fear.
             OracleHarness.DivineAct(OracleHarness.Grounded("Christ foretells the signs of the end to warn and prepare His faithful",
                 Grounding.InGod(),
-                new TeachingTruth(), new Protection(), new CovenantFaithfulness(),
-                new Fidelity(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -54,8 +54,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The disciple's steadfastness: courageous faith, patient endurance, and covenant loyalty.
             OracleHarness.Righteous(OracleHarness.Grounded("the faithful endure persecution and keep the Lord's covenant",
                 Grounding.InGod(),
-                new CourageousFaith(), new Endurance(), new Patience(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Patience),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -78,8 +78,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Right response to the risen Lord: worship, obedience, humility, and covenant faith.
             OracleHarness.Righteous(OracleHarness.Grounded("the apostles worship the risen Lord and receive His covenant",
                 Grounding.InGod(),
-                new Worship(), new ObedienceToGod(), new Humility(),
-                new CovenantFaithfulness(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -89,8 +89,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // as a faithful shepherd. (1 Covenant I: the ordination and office of the bishop)
             // Faithful obedience that protects and teaches the people of God.
             OracleHarness.Righteous(OracleHarness.Witness("the Church ordains the bishop to shepherd, guard, and teach the flock",
-                new ObedienceToGod(), new Protection(), new TeachingTruth(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.TeachingTruth),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -100,8 +100,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // given to hospitality. (1 Covenant I: the qualities required of the bishop)
             // The ordering of a holy life: self-mastery, gentleness, welcome, mercy, and purity.
             OracleHarness.Righteous(OracleHarness.Witness("the bishop must be blameless, self-controlled, gentle, hospitable, and merciful",
-                new SelfControl(), new Gentleness(), new Hospitality(),
-                new Compassion(), new Humility(), new Purity()));
+                VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.Hospitality),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -111,8 +111,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and those in prison. (1 Covenant I: the order of widows and deacons; the care of the needy)
             // Mercy embodied: feeding the hungry, tending the sick, and visiting the imprisoned.
             OracleHarness.Righteous(OracleHarness.Witness("the widows pray and the deacons serve the poor, the sick, and the imprisoned",
-                new FeedingTheHungry(), new CaringForTheSick(), new VisitingThePrisoner(),
-                new HonoringTheVulnerable(), new SelfSacrifice(), new Kindness()));
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -122,8 +122,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // from the Church's gifts. (1 Covenant I: the offerings and the care of the destitute)
             // Generosity in action: clothing the naked, giving drink, and honoring the lowly.
             OracleHarness.Righteous(OracleHarness.Witness("the Church clothes the naked and gives drink to the thirsty from its offerings",
-                new ClothingTheNaked(), new GivingDrink(), new Generosity(),
-                new HonoringTheVulnerable(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.GivingDrink), VirtueCatalog.Concept(VirtueId.Generosity),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -133,8 +133,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // sealed unto the Lord. (1 Covenant I: the order of baptism)
             // A turning from evil to God: repentance, cleansing, and faithful worship.
             OracleHarness.Righteous(OracleHarness.Witness("the convert renounces evil and is baptized and sealed unto the Lord",
-                new Repentance(), new Purity(), new Worship(),
-                new ObedienceToGod(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -146,8 +146,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The Church's right worship: thanksgiving, reverence, joy, and obedient remembrance.
             OracleHarness.Righteous(OracleHarness.Grounded("the Church offers the Eucharist with thanksgiving and worship",
                 Grounding.InGod(),
-                new Worship(), new ObedienceToGod(), new Joy(),
-                new Peace(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Joy),
+                VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]

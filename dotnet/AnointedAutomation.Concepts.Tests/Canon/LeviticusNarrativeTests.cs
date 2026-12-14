@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The sacrifice is offered "to make atonement for him." (Leviticus 1:3-4)
             OracleHarness.Righteous(OracleHarness.Witness("the burnt offering for atonement",
-                new Atonement(), new Worship(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The priest "shall make atonement for them, and they will be forgiven." (Leviticus 4:20)
             OracleHarness.Righteous(OracleHarness.Witness("the sin offering brings forgiveness",
-                new Atonement(), new Repentance(), new Pardon()));
+                VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Pardon)));
         }
 
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Aaron and his sons did all the things the LORD commanded through Moses." (Leviticus 8:36)
             OracleHarness.Righteous(OracleHarness.Witness("Aaron and his sons obey the ordination",
-                new ObedienceToGod(), new Worship(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Fire came out from the presence of the LORD and consumed the burnt offering." (Leviticus 9:23-24)
             OracleHarness.DivineAct(OracleHarness.Witness("the glory of the LORD accepts the offering",
-                new CovenantFaithfulness(), new Righteousness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The goat "carry on itself all their sins ... atonement is made for you." (Leviticus 16:21-30)
             OracleHarness.Righteous(OracleHarness.Witness("the Day of Atonement, the scapegoat bears Israel's sin",
-                new Atonement(), new Pardon(), new Deliverance(), new SelfSacrifice()));
+                VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
@@ -75,7 +75,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Leave them for the poor and the foreigner." (Leviticus 19:9-10)
             OracleHarness.Righteous(OracleHarness.Witness("leaving the gleanings for the poor and the foreigner",
-                new Generosity(), new FeedingTheHungry(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Love your neighbor as yourself. I am the LORD." (Leviticus 19:18)
             OracleHarness.Righteous(OracleHarness.Witness("love your neighbor as yourself",
-                new Kindness(), new Compassion(), new Forgiveness()));
+                VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Forgiveness)));
         }
 
         [Fact]
@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Stand up in the presence of the aged, show respect for the elderly." (Leviticus 19:32)
             OracleHarness.Righteous(OracleHarness.Witness("standing in honor of the aged",
-                new HonoringTheVulnerable(), new Kindness()));
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -123,7 +123,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Proclaim liberty throughout the land ... each of you is to return to your property." (Leviticus 25:10)
             OracleHarness.Righteous(OracleHarness.Witness("the Jubilee proclaims liberty and restores the poor",
-                new Deliverance(), new JustRecompense(), new Generosity(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
     }
 }

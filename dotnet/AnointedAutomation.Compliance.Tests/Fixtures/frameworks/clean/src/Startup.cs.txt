@@ -1,4 +1,6 @@
 using System;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 
 namespace CleanService
 {
@@ -8,6 +10,8 @@ namespace CleanService
         {
             services.AddAuthentication("Bearer").AddJwtBearer();
             services.AddAuthorization();
+            services.AddMfa(options => options.RequireTotp = true);
+            services.AddSession(options => options.IdleTimeout = TimeSpan.FromMinutes(15));
             services.AddDbContext<AppDbContext>(options => options.UseEncryptionAtRest());
         }
 
@@ -16,6 +20,7 @@ namespace CleanService
             app.UseAuthentication();
             app.UseAuthorization();
             app.UseHttpsRedirection();
+            app.UseHealthChecks("/health");
         }
     }
 
@@ -27,7 +32,39 @@ namespace CleanService
         [HttpGet("/records")]
         public IActionResult Get()
         {
-            auditLog.LogInformation("records read");
+            try
+            {
+                auditLog.LogInformation("records read");
+                return Ok();
+            }
+            catch (Exception ex)
+            {
+                auditLog.LogError(ex, "records read failed");
+                return StatusCode(500);
+            }
+        }
+
+        [HttpGet("/health")]
+        public IActionResult Health()
+        {
+            return Ok("healthy");
+        }
+
+        [Authorize(Roles = "admin")]
+        [HttpGet("/admin/audit")]
+        public IActionResult AuditTrail()
+        {
+            return Ok();
+        }
+
+        [HttpGet("/records/search")]
+        public IActionResult Search(string query)
+        {
+            if (!RequestValidator.IsValidQuery(query))
+            {
+                return BadRequest();
+            }
+
             return Ok();
         }
     }

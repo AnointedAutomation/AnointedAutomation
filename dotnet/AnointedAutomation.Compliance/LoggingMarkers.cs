@@ -6,6 +6,7 @@ using System.IO;
 using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace AnointedAutomation.Compliance
 {
@@ -55,6 +56,29 @@ namespace AnointedAutomation.Compliance
         /// The marker data, read once on first use.
         /// </summary>
         private static readonly Lazy<LoggingMarkerSet> LoadedMarkers = new Lazy<LoggingMarkerSet>(Load);
+
+        /// <summary>
+        /// The log call matcher, built once on first use.
+        /// </summary>
+        private static readonly Lazy<Regex> LoadedLogCallPattern = new Lazy<Regex>(BuildLogCallPattern);
+
+        /// <summary>
+        /// Matches a log call such as <c>logger.LogError(</c> or <c>console.error(</c>, built from the marker data. Every
+        /// auditor that asks "does this code write a log line" uses this one matcher.
+        /// </summary>
+        public static Regex LogCallPattern => LoadedLogCallPattern.Value;
+
+        /// <summary>
+        /// Matches a call to a project log helper, whose name starts with or carries <c>Log</c> as a word segment:
+        /// <c>LogTickFailure(</c>, <c>OutcomeLog.LogFailure(</c>. A wrapper that writes the exception through the logging
+        /// library is a log call even when its own name says nothing the prefix list knows, so a catch that hands it the
+        /// exception is recorded. The <c>Log</c> segment may not run into a lower-case letter, so a name that only starts
+        /// with those letters, such as Login, Logout or Blog, is no log helper and a catch that redirects to sign-in does
+        /// not pass on it.
+        /// </summary>
+        public static readonly Regex LogHelperCallPattern = new Regex(
+            @"(?<![A-Za-z0-9_])(?:[A-Za-z0-9_]*[a-z0-9_])?Log(?![a-z])[A-Za-z0-9_]*\s*\(",
+            RegexOptions.CultureInvariant);
 
         /// <summary>
         /// The qualifiers a log call goes through.
@@ -109,6 +133,102 @@ namespace AnointedAutomation.Compliance
             }
 
             return markers;
+        }
+
+        /// <summary>
+        /// Tells whether the name that a line calls is a log call, so a name that only starts with a log word, such as
+        /// <c>PrintableWebhookState</c> or <c>PrinterSignature.Verify</c>, is not taken for one. The name is the one
+        /// before the parenthesis, never a prefix of it.
+        /// </summary>
+        /// <param name="name">The name of the call, without its receiver.</param>
+        /// <returns>True when the call writes a log line.</returns>
+        public static bool IsLogCallName(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return false;
+            }
+
+            string lowered = name.Trim().ToLowerInvariant();
+            foreach (string prefix in LogPrefixes)
+            {
+                if (string.Equals(lowered, prefix.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            foreach (string method in LogMethods)
+            {
+                if (string.Equals(lowered, method.Trim(), StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            // A qualified log method carries the log prefix in its own name, as LogError and LogInformation do.
+            foreach (string prefix in LogPrefixes)
+            {
+                string trimmed = prefix.Trim();
+                if (trimmed.Length == 0 || !lowered.StartsWith(trimmed, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string rest = lowered.Substring(trimmed.Length);
+                foreach (string method in LogMethods)
+                {
+                    string trimmedMethod = method.Trim();
+                    if (trimmedMethod.Length > 0 && rest.StartsWith(trimmedMethod, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Builds the logging call matcher from the data markers, so no logging-library name is written in this file.
+        /// </summary>
+        /// <returns>The matcher.</returns>
+        /// <exception cref="InvalidOperationException">The marker data holds no usable marker.</exception>
+        private static Regex BuildLogCallPattern()
+        {
+            List<string> prefixes = Escaped(LogPrefixes);
+            List<string> methods = Escaped(LogMethods);
+            if (prefixes.Count == 0 || methods.Count == 0)
+            {
+                throw new InvalidOperationException("The logging marker data must name at least one log prefix and one log method.");
+            }
+
+            // The prefix must start a name (after a non-alphanumeric character) or a camel-case hump (an upper-case
+            // letter, as in auditLog), so a word that merely ends in a prefix, such as catalog or dialog, is not a log call.
+            // A method may carry the "log" prefix, as LogInformation and LogError do, so that prefix is optional and the
+            // matcher never needs a second hard-coded spelling of every logging method.
+            string pattern = "(?:(?<![A-Za-z0-9])|(?-i:(?=[A-Z])))(?:" + string.Join("|", prefixes) + ")\\s*\\.\\s*(?:log)?(?:"
+                + string.Join("|", methods) + ")\\s*\\(|\\bprint\\s*\\(";
+            return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        }
+
+        /// <summary>
+        /// Escapes the markers so a marker that contains regular expression syntax matches literally.
+        /// </summary>
+        /// <param name="markers">The markers to escape.</param>
+        /// <returns>The escaped markers, with blank entries dropped.</returns>
+        private static List<string> Escaped(IReadOnlyList<string> markers)
+        {
+            List<string> escaped = new List<string>();
+            foreach (string marker in markers)
+            {
+                if (!string.IsNullOrWhiteSpace(marker))
+                {
+                    escaped.Add(Regex.Escape(marker.Trim()));
+                }
+            }
+
+            return escaped;
         }
     }
 }

@@ -1,0 +1,50 @@
+{
+  "name": "@anointedautomation/anointed-donation-receipts",
+  "version": "1.0.0",
+  "description": "Donation receipt rules for Node 20+, with no runtime dependencies: the $250 written-acknowledgment rule, the IRS Publication 1771 statements, the $75 quid pro quo disclosure and deductible split, non-cash receipts, household grouping, year-end statements and HTML and text templates, with the same findings and output as the .NET package.",
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "default": "./src/index.js"
+    }
+  },
+  "files": [
+    "src",
+    "index.d.ts",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": [
+    "anointed-automation",
+    "donations",
+    "receipts",
+    "charity",
+    "nonprofit",
+    "irs",
+    "pub-1771",
+    "year-end-statement",
+    "quid-pro-quo",
+    "html",
+    "templates"
+  ],
+  "author": "Anointed Automation Corporation.",
+  "license": "MIT",
+  "homepage": "https://github.com/AnointedAutomation/AnointedAutomation/tree/develop/js/anointed-donation-receipts#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AnointedAutomation/AnointedAutomation.git",
+    "directory": "js/anointed-donation-receipts"
+  },
+  "bugs": {
+    "url": "https://github.com/AnointedAutomation/AnointedAutomation/issues"
+  }
+}

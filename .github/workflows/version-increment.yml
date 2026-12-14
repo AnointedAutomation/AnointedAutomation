@@ -37,7 +37,7 @@ jobs:
           fi
 
       - name: Checkout develop
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: develop
           fetch-depth: 0
@@ -49,7 +49,7 @@ jobs:
           git config --global user.name "github-actions[bot]"
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v6
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: '10.x'
 
@@ -64,7 +64,19 @@ jobs:
           # Define all project files and their directories to check
           declare -A PROJECTS=(
             ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="AnointedAutomation.Algorithms"
+            ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="AnointedAutomation.Algorithms.Cli"
             ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="AnointedAutomation.Search"
+            ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="AnointedAutomation.SEO"
+            ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="AnointedAutomation.SEO.AspNetCore"
+            ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="AnointedAutomation.SEO.Cli"
+            ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="AnointedAutomation.GrantKit"
+            ["AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"]="AnointedAutomation.AdGrantsCompliance"
+            ["AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"]="AnointedAutomation.AdGrantsCompliance.Cli"
+            ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="AnointedAutomation.A11yAudit"
+            ["AnointedAutomation.A11yAudit.Cli/AnointedAutomation.A11yAudit.Cli.csproj"]="AnointedAutomation.A11yAudit.Cli"
+            ["AnointedAutomation.DonationReceipts/AnointedAutomation.DonationReceipts.csproj"]="AnointedAutomation.DonationReceipts"
+            ["AnointedAutomation.Deliverability/AnointedAutomation.Deliverability.csproj"]="AnointedAutomation.Deliverability"
+            ["AnointedAutomation.Deliverability.Cli/AnointedAutomation.Deliverability.Cli.csproj"]="AnointedAutomation.Deliverability.Cli"
             ["AnointedAutomation.Imaging/AnointedAutomation.Imaging.csproj"]="AnointedAutomation.Imaging"
             ["AnointedAutomation.Enums/AnointedAutomation.Enums.csproj"]="AnointedAutomation.Enums"
             ["AnointedAutomation.Logging/AnointedAutomation.Logging.csproj"]="AnointedAutomation.Logging"
@@ -77,6 +89,7 @@ jobs:
             ["AnointedAutomation.Objects/AnointedAutomation.Objects.csproj"]="AnointedAutomation.Objects"
             ["AnointedAutomation.Objects.API/AnointedAutomation.Objects.API.csproj"]="AnointedAutomation.Objects.API"
             ["AnointedAutomation.Concepts/AnointedAutomation.Concepts.csproj"]="AnointedAutomation.Concepts"
+            ["AnointedAutomation.AiUseGuard/AnointedAutomation.AiUseGuard.csproj"]="AnointedAutomation.AiUseGuard"
             ["AnointedAutomation.Concepts.Anthropic/AnointedAutomation.Concepts.Anthropic.csproj"]="AnointedAutomation.Concepts.Anthropic"
             ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="AnointedAutomation.Mathematics"
             ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="AnointedAutomation.Optimization"
@@ -85,6 +98,7 @@ jobs:
             ["AnointedAutomation.SSO/AnointedAutomation.SSO.csproj"]="AnointedAutomation.SSO"
             ["AnointedAutomation.SSO.Owin/AnointedAutomation.SSO.Owin.csproj"]="AnointedAutomation.SSO.Owin"
             ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="AnointedAutomation.SSO.UI"
+            ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="AnointedAutomation.Analyzers"
             ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="templates/AnointedAutomation.Templates"
           )
 

@@ -411,6 +411,50 @@ All billing models include complete XML documentation
 - **External:** Anthropic, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http
 - **Logging:** only through AnointedAutomation.Logging (`LogMessage`), never Microsoft.Extensions.Logging (2.0.0)
 
+### 9b. AnointedAutomation.Concepts.OpenAI v1.0.0
+
+**Purpose & Functionality:**
+- Optional adapter: `OpenAILanguageModel` implements the core `ILanguageModel` port with OpenAI through the official
+  OpenAI .NET SDK (NuGet `OpenAI` 2.15.0), a sibling of AnointedAutomation.Concepts.Anthropic
+- One Chat Completions call per question with structured outputs (schema from `PromptComposer.ReplySchema`, minus the
+  numeric/length bounds structured outputs reject; the core parser still enforces them)
+- Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller schema (converted
+  once and cached per schema), used by `FreeTextReasoner`
+- `OpenAILanguageModelOptions`: ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts (1-10),
+  RetryBaseDelayMilliseconds, all required, no defaults; the key is never logged
+- Errors: 429/408/5xx/network/timeout retried with bounded exponential backoff, then
+  `OpenAITransientException`; 401/403 and invalid config raise `OpenAIConfigurationException`
+- DI: `services.AddOpenAILanguageModel(IConfigurationSection)` (named HttpClient `HttpClientName`, resolved as `ILanguageModel`); Retry-After honored on every retried response
+- Usage: HybridReasoner = CanonReasoner + LanguageReasoner(OpenAILanguageModel) + InterpretationLedger; only the
+  owner promotes (IPromotionPolicy). Caching stays in the ledger.
+
+**Dependencies:**
+- **Internal:** AnointedAutomation.Concepts (the core never references this package; ArchitectureTests check it)
+- **External:** OpenAI, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http
+- **Logging:** only through AnointedAutomation.Logging (`LogMessage`)
+
+### 9c. AnointedAutomation.Concepts.Gemini v1.0.0
+
+**Purpose & Functionality:**
+- Optional adapter: `GeminiLanguageModel` implements the core `ILanguageModel` port with Gemini through the official
+  Google Gen AI .NET SDK (NuGet `Google.GenAI` 2.4.0), a sibling of AnointedAutomation.Concepts.Anthropic
+- One GenerateContent call per question with structured outputs (schema from `PromptComposer.ReplySchema`, minus the
+  numeric/length bounds structured outputs reject; the core parser still enforces them)
+- Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller schema (converted
+  once and cached per schema), used by `FreeTextReasoner`
+- `GeminiLanguageModelOptions`: ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts (1-10),
+  RetryBaseDelayMilliseconds, all required, no defaults; the key is never logged
+- Errors: 429/408/5xx/network/timeout retried with bounded exponential backoff, then
+  `GeminiTransientException`; 401/403 and invalid config raise `GeminiConfigurationException`
+- DI: `services.AddGeminiLanguageModel(IConfigurationSection)` (named HttpClient `HttpClientName`, resolved as `ILanguageModel`); Retry-After honored on every retried response
+- Usage: HybridReasoner = CanonReasoner + LanguageReasoner(GeminiLanguageModel) + InterpretationLedger; only the
+  owner promotes (IPromotionPolicy). Caching stays in the ledger.
+
+**Dependencies:**
+- **Internal:** AnointedAutomation.Concepts (the core never references this package; ArchitectureTests check it)
+- **External:** Google.GenAI, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http
+- **Logging:** only through AnointedAutomation.Logging (`LogMessage`)
+
 ### 10. AnointedAutomation.Mathematics v1.0.0
 
 **Purpose & Functionality:**
@@ -438,11 +482,11 @@ All billing models include complete XML documentation
 - `JsonFlattener` - flattens nested JSON to an underscore-keyed dictionary (dependency-free System.Text.Json)
 - `Roman` - integer to/from Roman numerals with overline groups for large numbers
 - `FileManagement` / `FileComparator` - idempotent file/directory helpers and byte-for-byte compare
-- `JsonElementExtensions` - null-safe strict/coercing accessors over `System.Text.Json.JsonElement`
-- `BsonMap` - null-safe strict/coercing accessors over MongoDB `BsonDocument` / `BsonValue`
+- `BsonMap` - null-safe strict/coercing accessors over MongoDB `BsonDocument` / `BsonValue`; the one implementation of the 18 shared accessors, also used by Repository.Mongo 6.0.0
+- The `JsonElement` accessors are not here: use `AnointedAutomation.Serialization.Json.JsonElementExtensions`
 
 **Dependencies:**
-- **Internal:** none
+- **Internal:** AnointedAutomation.Logging, AnointedAutomation.Serialization (JsonElement accessors)
 - **External:** MongoDB.Bson (used only by the `BsonMap` accessors); otherwise net10.0 framework only
 
 ### 12. AnointedAutomation.Serialization v1.0.0
@@ -451,7 +495,7 @@ All billing models include complete XML documentation
 - `SystemTextJson/`: JsonCasingConvention, UtcDateTimeJsonConverter (moved from Objects.API), JsonPresets (read-only option sets), AnointedJson.ConfigureApi.
 - `Newtonsoft/`: TolerantEnumConverter, StringOrBoolConverter, DateFormatConverter, NullOnErrorConverter.
 - `Json/`: JsonElementExtensions (lenient never-throwing readers), ResponseJson.
-- Consumers: Shopify, Objects, Objects.API, Repository.Mongo. Repository.Mongo 1.3.0 adds namespace `AnointedAutomation.Repository.Mongo.Bson` (BsonValueExtensions, HybridCasing, BsonToleranceRegistrar, LenientStringSerializer); Shopify adds ShopifyGid and ShopifyMoney.
+- Consumers: Shopify, Objects, Objects.API, Repository.Mongo. Repository.Mongo 1.3.0 adds namespace `AnointedAutomation.Repository.Mongo.Bson` (BsonValueExtensions, HybridCasing, BsonToleranceRegistrar, LenientStringSerializer); Repository.Mongo 6.0.0 moves the 18 shared accessors out of `BsonValueExtensions` into `Optimization.BsonMap` and keeps only Mongo-specific readers; Shopify adds ShopifyGid and ShopifyMoney.
 
 ### 13. AnointedAutomation.SSO.UI v1.0.0 (`dotnet/AnointedAutomation.SSO.UI/`)
 Razor class library on top of AnointedAutomation.SSO. `AnointedSignInTagHelper` / `AnointedSignOutTagHelper`
@@ -487,6 +531,141 @@ on Windows (`test-owin-windows` CI job).
 - Rooms are opaque ids from the host API (a party, guild, proximity or room slug id all fit). Mutes, age gate and
   kicks are decided by the host API and pushed over the control channel; nothing is trusted from the client.
 - `AnointedAutomation.Voice.LoadClient` (not packed): spike gate runner, prints a JSON report.
+
+### 17. AnointedAutomation.Deliverability v1.0.0 (`dotnet/AnointedAutomation.Deliverability/`)
+Email and SMS deliverability preflight with no runtime dependencies (skeleton, epic #835).
+`DeliverabilityFinding(code, severity, message, evidence, docUrl)` rejects a blank code, message, evidence or docUrl
+and `DeliverabilitySeverity.None`; `DeliverabilityReport` sorts findings by severity descending then code and evidence,
+exposes `Passed` and the three severity counts, and `ToJson()` writes `{"passed","errorCount","warningCount",
+"infoCount","findings":[{"code","severity","message","evidence","docUrl"}]}` with a lower-case severity. The
+`IDnsResolver` contract lives in `AnointedAutomation.Deliverability.Dns`:
+`QueryTxtAsync`, `QueryAAsync`, `QueryAaaaAsync`, `QueryMxAsync`, `QueryPtrAsync`, `QueryCnameAsync`, each returning a
+`DnsResult` with a `DnsStatus` (`Ok`, `NxDomain`, `NoData`, `Timeout`, `ServerFail`), so ordinary DNS
+outcomes are statuses, never exceptions. `UdpTcpDnsResolver` is the default resolver: a dependency-free RFC 1035 UDP
+then TCP client (`System.Net.Sockets`) with an EDNS0 record, a TCP retry on the truncation bit, a 4096 byte UDP and
+65535 byte TCP cap, backwards-only compression pointers, a per-run cache by type and name and a `SemaphoreSlim`
+concurrency limit; `DnsResolverOptions(Nameservers, QueryTimeout, Retries, MaxConcurrency)` is explicit,
+`Recommended(nameservers)` is 5 s / 1 / 8 and `FromSystem()` reads the operating system's DNS addresses.
+`DmarcChecker.CheckAsync(domain, organizationalDomain, resolver, ct)` reads `_dmarc.<domain>`, falls back to
+`_dmarc.<organizationalDomain>` for a subdomain (RFC 7489 section 6.6.3), validates the `v`, `p`, `sp`, `pct`, `adkim`,
+`aspf`, `rua` and `ruf` tags (section 6.3) and the external report destination authorization (section 7.1), and returns
+a `DmarcResult` with the effective `DmarcPolicy` (`None` undetermined, `Missing`, `NoneMonitor`, `Quarantine`, `Reject`)
+and the typed findings; the organizational domain is a required argument, so no Public Suffix List is bundled. Tests
+(`AnointedAutomation.Deliverability.Tests`, xunit) use `FakeDnsResolver` (`Set`, `QueryCount`, `NxDomain` for an unset
+name) and captured response fixtures under `Dns/Fixtures`; the only test that touches the network is skipped by
+default. No `PackageReference`; the checks land in #838-#847.
+
+### 18. AnointedAutomation.Deliverability.Cli v1.0.0 (`dotnet/AnointedAutomation.Deliverability.Cli/`)
+The `anointed-deliverability` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-deliverability`). `Program.Main`
+builds `UdpTcpDnsResolver` from `DnsResolverOptions.FromSystem()` or from `--nameserver` / `--timeout` and passes a
+resolver factory to `DeliverabilityCli.RunAsync(args, input, output, error, resolverFactory, ct)`: `check <domain>` runs
+SPF, DKIM, DMARC, reverse DNS and the readiness score (`DmarcChecker` gets the checked domain as its organizational
+domain, so no Public Suffix List is bundled), `headers <file|->` runs the RFC 8058 validator and `sms
+<registration.json>` runs the 10DLC preflight. `--json` prints the report, `--fail-under` sets the score floor, the score
+is 100 less 20 per error and 5 per warning and never below zero, and the exit codes are 0 passed, 1 failed and 2 usage
+error. Every handled error is logged at Warning through `AnointedAutomation.Logging` and the same line goes to standard
+error, and `--version` reads `AssemblyInformationalVersion` and throws when it is absent, so no version is invented. The
+npm bin (`npx anointed-deliverability`, `js/anointed-deliverability/cli.js`) runs the same three commands, flags,
+readable text, JSON and exit codes, checked against the `cli` goldens (#981); `src/cli.js` holds `run(argv, io)` so a
+test injects a fake resolver.
+Tests: `AnointedAutomation.Deliverability.Cli.Tests`.
+
+### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
+Per-gift written acknowledgments for charitable gifts with no runtime dependencies (epic #825; the skeleton and shared
+model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, households and the internal
+`ModelValidator`; the `Models/`, `Households/` and `Validation/` folders all declare this root namespace),
+`.Abstractions`, `.Receipts`, `.Rules`, `.Formatting`, and `.Serialization` (the internal `ReceiptJson` only).
+
+- Model (root namespace): `Organization` (EIN must match `NN-NNNNNNN`), `PostalAddress`, `Donor`, `Gift` with
+  `GiftKind` and `NonCashCategory`, `GiftBenefit`, `Receipt`, `YearEndStatement` (placeholder) and `ReceiptFinding` /
+  `ReceiptSeverity`. Money is `long AmountMinor` (integer minor units), dates are `DateOnly`, and every constructor
+  calls the internal `ModelValidator`, so an invalid model cannot exist.
+- Households (root namespace, folder `Households/`): `Household`, `HouseholdMember`, `HouseholdJoinReason`,
+  `HouseholdOptions`, `HouseholdResult` and `HouseholdResolver`, which groups donors by household id, shared email or
+  address and family name.
+- Abstractions (`.Abstractions`): `IClock` / `FixedClock`, `IReceiptNumbering`, `IReceiptTemplate`, `IReceiptRenderer`
+  / `RenderOptions`.
+- Receipts (`.Receipts`): `ReceiptBuilder`, `ReceiptOptions`, `ReceiptPath` and `InMemoryReceiptNumbering`.
+- Rules (`.Rules`): `IrsRules`, `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `QuidProQuo` (the $75 disclosure and
+  the deductible split), `QuidProQuoResult`, `InsubstantialPolicy` (caller-supplied yearly limits), `StatementTexts`
+  and the internal `ReceiptRules`, which the receipt and statement builders share.
+- Statements (`.Statements`): `StatementBuilder` (one `YearEndStatement` per household), `StatementOptions`,
+  `StatementLine` and `MemberTotals`.
+- Formatting (`.Formatting`): `MoneyFormat`.
+- No `PackageReference`; `PackageReadmeFile` README.md. Tests (`AnointedAutomation.DonationReceipts.Tests`, xunit):
+  `ModelValidationTests`, `FixedClockTests`,   `ReceiptBuilderTests`, `StatementBuilderTests` (with the reviewed `Golden/statement-5-gifts.json`), `NonCashReceiptTests`, `QuidProQuoTests`,
+  `InsubstantialPolicyTests`, `HouseholdResolverTests`, `MoneyFormatTests`, `InMemoryReceiptNumberingTests`,
+  `SourceGuardTests`.
+
+### 20. AnointedAutomation.A11yAudit v1.2.0 (`dotnet/AnointedAutomation.A11yAudit/`)
+WCAG 2.2 AA site audit with no third-party runtime dependency (epic #848). Forty-six native page rules and one site
+rule, one rule and finding model, one dependency-free HTML parser, a guarded same-host crawler, an axe-core JSON import, the plain-language reports
+and the CI gate, so a site gets one deterministic report whichever stack runs it.
+
+- `A11yRule`: stable kebab-case id (`img-alt`), WCAG 2.2 success criteria (`1.1.1`), `A11yLevel` (A or AA),
+  `A11yImpact`, plain-language help and the W3C Understanding URL. `A11yFinding`: rule id, `A11yStatus` (Failed,
+  NeedsReview), impact, page URL, selector path, HTML-escaped snippet of at most 200 characters, message, 1-based line
+  and column, and `A11ySource` (Native, Axe, Both). A normal audit outcome is a typed result, never an exception.
+- `A11yPageResult`: URL, final URL, status, content type, bytes read, truncation flag, failure reason and the findings,
+  sorted on construction into document order then rule id ordinal. `A11ySiteResult`: page results, audited, capped,
+  robots-skipped and failed counts, failures per impact, needs-review count and site findings.
+- `PageContext`, `IA11yRule`, `ISiteRule`, `RuleRegistry` (the one list of page and site rules, `Find(id)`,
+  `AllRules()`) and `A11yEngine` (`EvaluatePage`, `EvaluateSite`, same finding order).
+- `HtmlDocument.Parse`: internal, tolerant, dependency-free parser (`HtmlElement`: parent, children, attributes, line,
+  column, selector path). Synthesizes a missing `html`, `head` or `body`, drops `template`, keeps `script` and `style`
+  without their content, skips comments and doctypes.
+- `Crawl`: `GuardedFetcher` (loopback and private host guard on every hop, one same-host redirect, 2 MB cap, 10 s
+  timeout, typed failure), `CrawlOptions` (page cap 1 to 500, robots.txt, sitemap, extra page list), `SiteCrawler`
+  (same-host, breadth first, one read per page) and `A11ySiteAuditor.RunAsync` (crawl, rules, axe merge, one result).
+- `Axe`: `AxeResultsImporter.Parse` and `AxeResultsImporter.Merge` read axe-core JSON text and merge it into a site result (no bundling; axe-core stays MPL-2.0 and this package
+  stays MIT) and `Merge` turns one problem from both stacks into one finding with source `Both`.
+- `Report`: `A11yReportWriter` (text, Markdown, HTML, plain words and the note about the limits), `A11yJsonReport`,
+  `A11ySarifExport` (SARIF 2.1.0), `A11yBaseline` and `A11yGate` (`fail-under`, accepted problems, pass or fail;
+  `A11yGateResult.pagesRead` and `readNothing`, and a run that read no page fails the gate).
+- **Dependencies:** **Internal:** AnointedAutomation.Logging. **External:** none. The CLI is the gate command.
+
+### 21. AnointedAutomation.A11yAudit.Cli v1.0.0 (`dotnet/AnointedAutomation.A11yAudit.Cli/`)
+The `anointed-a11y-audit` dotnet tool (`PackAsTool`, `ToolCommandName` `anointed-a11y-audit`). It parses the arguments,
+crawls the site with the guarded fetcher, runs the native rules plus any `--axe-results` import, writes the report
+(`--format text|markdown|html|json|sarif`, `--output`, `--out-dir` for one file per format from one crawl) and exits on the gate: 0 pass, 1 gate failure, 2 invalid
+argument or unreadable input. A run that read no page fails the gate, and the summary names the pages read. `--baseline` and `--write-baseline` accept known problems; `--list-rules` prints every
+rule with its WCAG criterion. Tests: `AnointedAutomation.A11yAudit.Cli.Tests`.
+
+### 22. AnointedAutomation.Cryptography v0.1.0 (`dotnet/AnointedAutomation.Cryptography/`)
+The cryptography behind the chat relay and device linking, with an open security review (#743). Not packable yet:
+`IsPackable=false`, version 0.1.0, `net10.0`, no dependency outside the base class library.
+
+- Primitives: `X25519`, `Ed25519`, `Hkdf` (RFC 5869), `Pbkdf2` (RFC 8018) and `AesGcm256` (NIST SP 800-38D), with the
+  sizes as constants (`AesGcm256.KeyLength` 32, `NonceLength` 12, `TagLength` 16).
+- Identity: `IdentityKeys` with `SignedPrekey`, `OneTimePrekey`, `OneTimePrekeyPublic`, `KeyBundle` and `KeyBundles`,
+  `DeviceProof`, and `IdentityVerification` for safety numbers and contact codes.
+- Device linking: `DeviceLink`, `LinkRequest` and `LinkRequestPublic`, with a six digit approval code shown on both
+  devices.
+- Messages: `MessageEnvelope` for a set of devices, `MessageFranking` and `FrankedContent` for relay reports,
+  `ChannelCrypto` with `ChannelKeyring`, `ChannelHeader`, `ChannelOpenResult`, `ChannelError` and `ReplayLedger` for
+  group channels, and `VoiceKeys` for one voice channel in one epoch.
+- Storage and encoding: `BackupContainer` with `BackupOpenError` (STREAM segments), `BlobCrypto`, `RecoveryBackup`
+  (PBKDF2-HMAC-SHA-512), `WireEncoding` and `CryptographyInfo`.
+- **Dependencies:** **Internal:** none. **External:** none.
+- Tests: `AnointedAutomation.Cryptography.Tests` (Wycheproof and RFC vectors, fuzz, wire encoding).
+- README.md: usage and reference.
+
+### 23. AnointedAutomation.Compliance.Cli v1.0.0 (`dotnet/AnointedAutomation.Compliance.Cli/`)
+The `anointed-compliance` command: it runs the SOC 2, ISO 27001, HIPAA and GDPR readiness auditors over a local checkout,
+writes JSON and SARIF, and exits on a failure rule. Not packable yet (`IsPackable=false`, version 1.0.0). Readiness
+only, never a certification.
+
+- `ComplianceCommand` parses `run --framework <soc2|iso27001|hipaa|gdpr> --path <directory>` plus `--json`, `--sarif`,
+  `--soa` (ISO/IEC 27001 only), `--baseline`, `--update-baseline` and `--fail-on <new|any|none>`. The framework and an
+  existing directory are required, and each option is accepted once.
+- `ComplianceCli` writes the reports, prints the summary and returns 0 (rule met, `none`, or `--help`), 1 (rule not met)
+  or 2 (usage error, unreadable baseline, failed audit or write). `ComplianceBaseline` loads, writes and diffs the
+  baseline.
+- `--fail-on new` compares against `.github/compliance-baselines/<framework>.json`; a missing baseline is exit code 2,
+  never an empty backlog.
+- **Dependencies:** **Internal:** AnointedAutomation.Compliance, AnointedAutomation.Logging. **External:** none.
+- Tests: `AnointedAutomation.Compliance.Tests` (`ComplianceCliTests`).
+- README.md: usage and reference.
 
 ## JavaScript Packages (`js/`)
 
@@ -530,6 +709,43 @@ Next.js App Router helpers on top of `@anointedautomation/sso` (dependency; reus
 - `index.d.ts`: TypeScript definitions.
 - Tests: `test/routeHandlers.test.js` against `../anointed-sso/test/helpers/fakeIdp.js`; `scripts/link-sibling.mjs`
   links `../anointed-sso` for `npm test` while the registry copy is absent.
+
+### @anointedautomation/anointed-donation-receipts v1.0.0 (`js/anointed-donation-receipts/`)
+The npm port of `AnointedAutomation.DonationReceipts` for Node 20+ with no runtime dependencies, with the same rules,
+field names, finding codes and output bytes: the shared model, the receipt rules, quid pro quo, non-cash descriptions,
+the household resolver, year-end statements, HTML and text templates and the fixed JSON writer.
+
+- `src/models.js`: `Organization`, `PostalAddress`, `Donor`, `GiftBenefit`, `Gift`, the frozen `GiftKind`,
+  `NonCashCategory` and `ReceiptSeverity` enums, `ReceiptFinding` and `FixedClock`. One object argument, camelCase
+  fields, a `TypeError` with the same message as the .NET package.
+- `src/rules.js`: `IrsRules` (25000 and 7500 minor units), `AcknowledgmentPolicy`, `AcknowledgmentLevel`, `ReceiptPath`,
+  `StatementTexts` (`pub1771`), `QuidProQuo`/`QuidProQuoResult`, `InsubstantialPolicy` and the internal receipt rules.
+- `src/receipts.js`: `ReceiptBuilder.build`, `ReceiptOptions`, `Receipt` (`toJson()`), `InMemoryReceiptNumbering`.
+- `src/households.js`: `HouseholdOptions`, `HouseholdResolver.resolve`, `Household`, `HouseholdMember`,
+  `HouseholdJoinReason`, `HouseholdResult`.
+- `src/statements.js`: `StatementBuilder.build`, `StatementOptions`, `YearEndStatement`, `StatementLine`.
+- `src/templates.js`: `ReceiptTemplate` and `StatementTemplate` (`renderHtml`, `renderText`) and `escapeHtml`.
+  `src/json.js`: `toJsonText`, the two-space camelCase writer that escapes like `System.Text.Json`. `src/money.js`:
+  `MoneyFormat.usd`. `src/dates.js`: calendar-date helpers with no clock.
+- `index.d.ts`: TypeScript definitions for every export; `test/types/usage.ts` is the type-checked usage file.
+- Tests: `test/*.test.js` (node:test). `test/parity.test.js` compares every produced receipt JSON/HTML/text and
+  statement list/HTML/text with `dotnet/AnointedAutomation.DonationReceipts.Tests/Fixtures/` byte for byte.
+
+### @anointedautomation/anointed-a11y-audit v1.2.0 (`js/anointed-a11y-audit/`)
+WCAG 2.2 AA audit kit for Node 20+ with no runtime dependencies, the JS mirror of AnointedAutomation.A11yAudit.
+
+- `src/model.js`: `A11yRule`, `A11yFinding` (escaped 200-character snippet), `A11yLevel`, `A11yImpact`, `A11yStatus`
+  and `A11ySource` (numeric values equal the .NET enums).
+- `src/rules.js` + `src/registry.js`: the forty-six native page rules, the site rule and `ruleRegistry` (`find`, `allRules`).
+  `src/engine.js`: `evaluatePage`, `evaluateSite`, `auditPages` (offline) and the shared finding order.
+- `src/crawl.js`: `createGuardedFetch` (host guard, one same-host redirect, byte cap, timeout), `crawlSite` (page cap,
+  robots.txt, sitemap, same-host, one read per page) and `auditSite`. `src/axe.js`: `parseAxeResults`, `mergeAxeResults`.
+- `src/report.js` + `src/gate.js`: `toText`, `toMarkdown`, `toHtml`, `toJson`, `parseBaseline`, `baselineFromSite` and
+  `evaluateGate`. `src/html.js`: `parseHtml` / `HtmlDocument` / `HtmlElement`.
+- `cli.js`: the `anointed-a11y-audit` command with the same exit codes as the .NET tool. `index.d.ts`: TypeScript
+  definitions for every export.
+- Tests: `test/*.test.js` (node:test), with the shared fixtures and expected sequence in `test/fixtures/` that the .NET
+  `ParityTests` also asserts. CI: `.github/workflows/js-anointed-a11y-audit.yml`. Not on npm yet.
 
 ### Framework kits (`js/anointed-sso-vue`, `-nuxt`, `-angular`, `-sveltekit`, `-react-native`), all v0.1.0
 - **sso-vue**: `AnointedSignInButton`, `useAnointedSignIn`, `buildStartUrl`. Peer `vue >= 3.3`.
@@ -619,6 +835,12 @@ AnointedAutomation.Concepts
 └── (no internal dependencies)
 
 AnointedAutomation.Concepts.Anthropic
+└── AnointedAutomation.Concepts (ILanguageModel port; optional adapter)
+
+AnointedAutomation.Concepts.Gemini
+└── AnointedAutomation.Concepts (ILanguageModel port; optional adapter)
+
+AnointedAutomation.Concepts.OpenAI
 └── AnointedAutomation.Concepts (ILanguageModel port; optional adapter)
 
 AnointedAutomation.Mathematics

@@ -1,0 +1,54 @@
+# An example common application in the style some regional funders publish. It is invented and is not a Candid
+# standard: Candid publishes no national common application form.
+schemaVersion: 1
+id: common-application-example
+name: "Common application (example, not a Candid standard)"
+sections:
+  - id: organization
+    title: Organization
+    fields:
+      - id: org-name
+        label: Organization name
+        type: text
+        required: true
+        source: profile.organization_name
+      - id: ein
+        label: Employer identification number
+        type: text
+        required: true
+        source: profile.ein
+      - id: mission
+        label: Mission statement
+        type: text
+        required: true
+        source: profile.mission
+      - id: first-program
+        label: First program name
+        type: text
+        required: true
+        source: "profile.programs[0].name"
+      - id: revenue
+        label: Total revenue
+        type: number
+        required: false
+        source: profile.total_revenue
+        transform: currency
+  - id: narrative
+    title: Narrative
+    fields:
+      - id: need
+        label: Statement of need
+        type: text
+        required: true
+        bankTag: need
+        limit:
+          max: 250
+          unit: words
+      - id: outcomes
+        label: Outcomes
+        type: text
+        required: true
+        bankTag: outcomes
+        limit:
+          max: 250
+          unit: words

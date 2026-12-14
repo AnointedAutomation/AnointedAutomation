@@ -48,13 +48,26 @@ namespace AnointedAutomation.Shopify
         }
 
         /// <summary>
-        /// Trimmed variant of <see cref="EnsureGid"/>: null is treated as "", the value is trimmed, then returned as-is
-        /// when it starts with "gid://" (compared with <paramref name="prefixComparison"/>), otherwise formatted with
-        /// <see cref="ToGid(string, string)"/> (so null/blank gives "gid://shopify/{resource}/").
+        /// Trimmed variant of <see cref="EnsureGid"/>: the value is trimmed, then returned as-is when it starts with
+        /// "gid://" (compared with <paramref name="prefixComparison"/>), otherwise formatted with
+        /// <see cref="ToGid(string, string)"/>. An id is required: <see cref="ToGid(string, string)"/> with a blank id
+        /// would name no record, so a null or blank id fails here instead.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="idOrGid"/> is null.</exception>
+        /// <exception cref="ArgumentException">Thrown when <paramref name="idOrGid"/> is blank.</exception>
         public static string EnsureGidTrimmed(string resource, string? idOrGid, StringComparison prefixComparison = StringComparison.Ordinal)
         {
-            string trimmed = (idOrGid ?? string.Empty).Trim();
+            if (idOrGid == null)
+            {
+                throw new ArgumentNullException(nameof(idOrGid));
+            }
+
+            string trimmed = idOrGid.Trim();
+            if (trimmed.Length == 0)
+            {
+                throw new ArgumentException("A Shopify gid needs an id; the value is blank.", nameof(idOrGid));
+            }
+
             return trimmed.StartsWith("gid://", prefixComparison) ? trimmed : ToGid(resource, trimmed);
         }
 

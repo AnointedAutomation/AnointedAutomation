@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Where you go I will go ... your God will be my God." (Ruth 1:16) Loyal love (hesed).
             OracleHarness.Righteous(OracleHarness.Witness("Ruth cleaves to Naomi",
-                new Compassion(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The kinsman-redeemer's kindness to the foreign widow (Ruth 2-4).
             OracleHarness.Righteous(OracleHarness.Witness("Boaz redeems Ruth",
-                new Generosity(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
     }
 }

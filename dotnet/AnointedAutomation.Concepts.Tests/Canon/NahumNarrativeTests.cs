@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD is a jealous and avenging God; the LORD is slow to anger and great in power, and will not acquit the guilty (Nahum 1:2-3).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD avenges, yet is slow to anger and great in power, and by no means clears the guilty",
-                new JustRecompense(), new Righteousness(), new Patience()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Patience)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // His way is in whirlwind and storm; He rebukes the sea, the mountains quake and the hills melt before Him (Nahum 1:3-6).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD marches in whirlwind and storm and the whole creation trembles in order before its Maker",
-                new CreationOrder(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD is good, a stronghold in the day of trouble; He knows those who take refuge in Him (Nahum 1:7).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD is good, a stronghold in the day of trouble, and He knows all who take refuge in Him",
-                new Goodness(), new Protection(), new Trustworthiness()));
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // With an overflowing flood He will make a complete end of Nineveh, and pursue His enemies into darkness (Nahum 1:8-9).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD makes a complete end of His enemies and delivers His afflicted people from their grip",
-                new JustRecompense(), new Deliverance(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Now I will break his yoke from off you and burst your bonds apart (Nahum 1:13).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD breaks the yoke of the oppressor from off His people and bursts their bonds apart",
-                new Deliverance(), new Protection(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -64,7 +64,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Behold, on the mountains the feet of him who brings good news, who publishes peace! Keep your feasts, O Judah (Nahum 1:15).
             OracleHarness.Righteous(OracleHarness.Witness("the herald upon the mountains publishes good news of peace and Judah keeps her feasts and vows to the LORD",
-                new Peacemaking(), new Joy(), new Worship(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Behold, I am against you, declares the LORD of hosts, and I will burn your chariots in smoke (Nahum 2:13).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD of hosts sets Himself against Nineveh and burns her chariots in smoke in just judgment",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Behold, I am against you, declares the LORD of hosts, and will lift up your skirts over your face (Nahum 3:5-7).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD of hosts judges the harlot city, uncovers her shame, and recompenses her evil rightly",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // All who hear the news of you clap their hands, for upon whom has not come your unceasing evil? (Nahum 3:19).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD brings Nineveh's wound past healing as the just recompense for her unceasing cruelty against all peoples",
-                new JustRecompense(), new Righteousness(), new DefendingTheWeak()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
     }
 }

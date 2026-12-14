@@ -1,0 +1,14 @@
+{
+  "check": "dmarc",
+  "domain": "dmarc-weaker.example.com",
+  "organizationalDomain": "dmarc-weaker.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "_dmarc.dmarc-weaker.example.com": {
+      "TXT": [
+        "v=DMARC1; p=reject; sp=none; pct=50; rua=mailto:dmarc@dmarc-weaker.example.com"
+      ]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":1,"infoCount":1,"findings":[{"code":"dmarc.pct-partial","severity":"warning","message":"The DMARC record at dmarc-weaker.example.com applies its policy to 50 percent of messages, so the other 50 percent is monitored only.","evidence":"pct=50","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"},{"code":"dmarc.subdomain-weaker","severity":"info","message":"The DMARC record at dmarc-weaker.example.com asks for reject on the domain but only none on its subdomains, so a subdomain is easier to spoof than the domain itself.","evidence":"p=reject sp=none","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.3"}]}
+}

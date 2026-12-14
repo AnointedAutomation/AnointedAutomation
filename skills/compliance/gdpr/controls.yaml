@@ -91,7 +91,7 @@ controls:
   - id: GDPR-DSR-RECTIFICATION
     title: A rectification endpoint or handler exists
     requirement: Article 16 right to rectification
-    check: Find a route, endpoint or handler whose name carries one of the rectification tokens (gdpr/rectify, rectification, correctmydata, updatepersonaldata).
+    check: Find a route, endpoint or handler whose name carries one of the rectification tokens (gdpr/rectify, rectification, correctmydata, updatepersonaldata), compared after hyphens, underscores and slashes are dropped, or an HTTP PUT or PATCH route on profile or me in a class whose name or class route names the user or the account.
     remediation: Add an endpoint or handler that lets a data subject correct inaccurate personal data.
     human-evidence: false
 
@@ -105,7 +105,7 @@ controls:
   - id: GDPR-DSR-PORTABILITY
     title: A portability endpoint or handler exists
     requirement: Article 20 right to data portability
-    check: Find a route, endpoint or handler whose name carries one of the portability tokens (gdpr/export, portability, dataportability, exportmydata, machinereadable).
+    check: Find a route, endpoint or handler whose name carries one of the portability tokens (gdpr/export, portability, dataportability, exportmydata, exportdata, machinereadable), compared after hyphens, underscores and slashes are dropped, an export route that also names data, personal or user, or a class declaration whose name is GdprExport or DataExport, with no PascalCase suffix or a PascalCase one such as Service.
     remediation: Add an endpoint or handler that exports a data subject's data in a structured, machine-readable format.
     human-evidence: false
 
@@ -130,9 +130,11 @@ controls:
     title: Log calls never write raw personal data to logs
     requirement: Article 5(1)(f) integrity and confidentiality and Article 32 security of processing
     check: >-
-      Match logging calls (logger, log, console, print and their level methods) that also carry a personal data word,
-      and report each line unless the same line pseudonymises, redacts, masks, hashes, anonymises, tokenises or HMACs
-      the value.
+      Match logging calls (logger, log, console, print and their level methods) and report each line whose logged
+      values name personal data: an interpolation hole such as {Email} or {remoteIp}, a format argument or a
+      concatenated identifier such as customer.Email. The prose of the message is not a logged value, so a sentence
+      that only mentions email or address is not reported. A line that pseudonymises, redacts, masks, hashes,
+      anonymises, tokenises or HMACs the value is not reported.
     remediation: Log a pseudonymous identifier instead of a name, email address or other personal data.
     human-evidence: false
 
@@ -153,7 +155,10 @@ controls:
     check: >-
       Find a source file that mentions a breach and both reports it (notify, notification, report, supervisory, inform)
       and enforces the deadline (72, hour, deadline, supervisory). Breach code with no reporting path, or no breach
-      code at all, fails.
+      code at all, fails. A checkout that publishes packages and ships no deployment configuration (no Dockerfile,
+      compose file, Kubernetes workload manifest, serverless file or Platform-as-a-Service build file such as
+      railway.json or nixpacks.toml) is a library, so the control is not applicable: the Article 33 duty belongs to the
+      organisation that operates the service.
     remediation: Add breach notification code or configuration that reports a personal data breach within 72 hours.
     human-evidence: false
 

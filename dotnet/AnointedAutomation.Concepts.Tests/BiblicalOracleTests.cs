@@ -27,7 +27,7 @@ namespace AnointedAutomation.Concepts.Tests
             // (Genesis 3:15; Luke 24:44). Every facet of God is satisfied at once.
             Reality reality = Reality.Revealed();
             Act theCross = new Act("Christ crucified",
-                new SelfSacrifice(), new Atonement(), new Pardon(), new CovenantFaithfulness());
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
 
             Resolution r = reality.Witness(theCross);
 
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "For God so loved the world that he gave his one and only Son." (John 3:16)
             Reality reality = Reality.Revealed();
-            Act gift = new Act("the Father gives the Son", new SelfSacrifice(), new Compassion());
+            Act gift = new Act("the Father gives the Son", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Compassion));
 
             Resolution r = reality.Witness(gift);
 
@@ -55,7 +55,7 @@ namespace AnointedAutomation.Concepts.Tests
             // Colossians 1:17). His faithfulness never fails (Lamentations 3:22-23).
             Reality reality = Reality.Revealed();
             Act sustaining = new Act("the courses of the heavens kept",
-                new CreationOrder(), new CovenantFaithfulness());
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
 
             Resolution r = reality.Witness(sustaining);
 
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // "Go and do likewise." (Luke 10:37) The mercy shown is the coherent act.
             Reality reality = Reality.Revealed();
-            Act mercy = new Act("the Samaritan binds the wounds", new Compassion(), new Protection());
+            Act mercy = new Act("the Samaritan binds the wounds", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection));
 
             Resolution r = reality.Witness(mercy);
 
@@ -137,7 +137,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // Worship offered to an idol cannot give life (1 Meqabyan 1; Exodus 32). The same outward
             // act of devotion, grounded in an idol, cannot hold.
-            Act worship = new Act("a sacrifice offered", new CovenantFaithfulness());
+            Act worship = new Act("a sacrifice offered", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
 
             Reality toGod = Reality.Revealed();
             Resolution faithful = toGod.Witness(worship, Grounding.InGod());
@@ -159,7 +159,7 @@ namespace AnointedAutomation.Concepts.Tests
             // love: the engine must judge it by principle, not by a catalogue of stories.
             Reality reality = Reality.Revealed();
             Act rescue = new Act("a stranger talks someone out of suicide",
-                new Compassion(), new Protection());
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection));
 
             Resolution r = reality.Witness(rescue);
 

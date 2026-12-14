@@ -23,6 +23,13 @@ namespace AnointedAutomation.APIMiddleware.BotDefense
 
         /// <summary>Gets or sets the host name suffixes the crawler's reverse DNS must end with (for example ".googlebot.com").</summary>
         public List<string> HostSuffixes { get; set; } = new List<string>();
+
+        /// <summary>
+        /// Gets or sets the Signature-Agent origins that may claim this crawler when Web Bot Auth is the verifier
+        /// (for example <c>https://agent.bot.goog</c>). Empty by default: an origin that verifies but is not listed
+        /// here does not pass as this crawler. A web bot signature proves the agent origin, not the User-Agent.
+        /// </summary>
+        public List<string> SignatureAgentOrigins { get; set; } = new List<string>();
     }
 
     /// <summary>Confirms that an IP really belongs to a crawler.</summary>

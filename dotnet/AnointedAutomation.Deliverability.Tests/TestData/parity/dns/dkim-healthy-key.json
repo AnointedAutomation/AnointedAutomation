@@ -1,0 +1,15 @@
+{
+  "check": "dkim",
+  "domain": "dkim-healthy.example.com",
+  "selectors": ["s1", "ed"],
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "s1._domainkey.dkim-healthy.example.com": {
+      "TXT": ["v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAnPEHe6sC0r7zG5PFTDFJ6rilxJ81MwYSJug+OhBOKGLFYJcQqzE7G7xBeLayw/IdPU4dR4IklwzTC0KBbaGcJRlKr6dVYHcsifwXMaxqNhLUFd+SIyMfpMVVcjCYIAzZ99hNI5g3plw3/n/Z06KD1fLqIwoQWnFbPJYnohvqECV4QWuszgNrY5taWbhUC0NTRE9VT5l84jOWLi7LWiCQ0BaarFG2K1ObNPSzHQYblRld8K0yoTxvna5cG5efhi6eD9FnjrY7+BLdOeS/1PtpUp7oKsQJKQ3oPJWO/FbxZ6OQAxPC0UEH0MO3pq3sSnQqs/+lDpy3CuC8/aS71HjliQIDAQAB"]
+    },
+    "ed._domainkey.dkim-healthy.example.com": {
+      "TXT": ["v=DKIM1; k=ed25519; p=kkzu0gdbfqE01LFyew2jpDQHaJ8m6tKiTAkRDZ84McE="]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":0,"infoCount":0,"findings":[]}
+}

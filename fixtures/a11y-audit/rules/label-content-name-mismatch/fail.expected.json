@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/label-content-name-mismatch/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 203,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "label-content-name-mismatch",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/label-content-name-mismatch/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > button:nth-of-type(1)",
+      "snippet": "&lt;button aria-label=&quot;Find it&quot;&gt;",
+      "message": "The name \"Find it\" does not hold the words \"Search\" that the control shows, so a person who speaks the label cannot start it. Start the name with those words.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

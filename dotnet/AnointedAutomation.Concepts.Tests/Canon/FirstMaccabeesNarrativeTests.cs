@@ -52,7 +52,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // to die rather than be defiled ... and they did die." (1 Macc 1:62-63)
             // Faithful endurance unto death rather than break the covenant.
             OracleHarness.Righteous(OracleHarness.Witness("Faithful Israelites choose to die rather than defile themselves",
-                new CourageousFaith(), new Endurance(), new Fidelity(), new ObedienceToGod(), new Purity()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -62,7 +62,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // the king's words by turning aside from our religion." (1 Macc 2:19-22)
             // Steadfast covenant faithfulness and courageous refusal of idolatry.
             OracleHarness.Righteous(OracleHarness.Witness("Mattathias refuses to forsake the covenant and sacrifice to idols",
-                new CovenantFaithfulness(), new CourageousFaith(), new ObedienceToGod(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -73,7 +73,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Holy zeal defending God's covenant and casting down idolatry.
             OracleHarness.Righteous(OracleHarness.Grounded("Mattathias tears down the idol altar and rallies the zealous for the covenant",
                 Grounding.InGod(),
-                new CovenantFaithfulness(), new CourageousFaith(), new ObedienceToGod(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -83,7 +83,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Let us fight ... that we may not all die." (1 Macc 2:39-41)
             // Wise, life-protecting defense of God's people without forsaking Him.
             OracleHarness.Righteous(OracleHarness.Witness("The faithful resolve to defend their lives even on the Sabbath",
-                new Protection(), new DefendingTheWeak(), new CourageousFaith(), new Endurance()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -94,7 +94,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Courageous, trusting defense of God's people against the oppressor.
             OracleHarness.Righteous(OracleHarness.Grounded("Judas Maccabeus prays and delivers Israel from her oppressors",
                 Grounding.InGod(),
-                new CourageousFaith(), new Trust(), new DefendingTheWeak(), new Deliverance(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
@@ -105,8 +105,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Scripture's verdict is the salvation Heaven works for the weak who trust Him.
             OracleHarness.DivineAct(OracleHarness.Grounded("God gives Judas the victory over the mighty army at Emmaus",
                 Grounding.InGod(),
-                new Deliverance(), new Protection(), new DefendingTheWeak(), new JustRecompense(),
-                new Fidelity(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.JustRecompense),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -117,7 +117,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Joyful, worshipful restoration of God's house and covenant worship.
             OracleHarness.Righteous(OracleHarness.Grounded("Judas cleanses the temple and rededicates it with worship and joy",
                 Grounding.InGod(),
-                new Worship(), new Joy(), new CovenantFaithfulness(), new RejoicingInTruth(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -137,8 +137,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // strengthening the lowly, and the people sat under their own vines in peace. (1 Macc 14:8-15)
             // Just, generous, peace-giving stewardship that cares for the vulnerable.
             OracleHarness.Righteous(OracleHarness.Witness("Simon governs Israel in peace, justice, and care for the lowly",
-                new Peace(), new Goodness(), new Generosity(), new HonoringTheVulnerable(),
-                new DefendingTheWeak(), new Peacemaking()));
+                VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable),
+                VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
     }
 }

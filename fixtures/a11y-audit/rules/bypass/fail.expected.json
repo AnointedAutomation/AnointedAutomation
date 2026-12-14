@@ -1,0 +1,47 @@
+{
+  "url": "https://example.org/rules/bypass/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 262,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "bypass",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/bypass/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1)",
+      "snippet": "&lt;body&gt;",
+      "message": "This page has no main landmark and no working skip link, so a keyboard user must tab through every menu item to reach the content.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "landmark-one-main",
+      "status": "failed",
+      "impact": "moderate",
+      "pageUrl": "https://example.org/rules/bypass/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1)",
+      "snippet": "&lt;body&gt;",
+      "message": "This page has no main landmark. A screen reader user cannot jump past the menu to the content.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "region",
+      "status": "needsReview",
+      "impact": "minor",
+      "pageUrl": "https://example.org/rules/bypass/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > div:nth-of-type(1) > h1:nth-of-type(1)",
+      "snippet": "&lt;h1&gt;",
+      "message": "This text sits outside every landmark. Check that it belongs to a landmark such as main or footer, and move it if it does not.",
+      "line": 14,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

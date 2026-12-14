@@ -16,14 +16,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The LORD moves Cyrus and restores His people to rebuild (Ezra 1).
             OracleHarness.DivineAct(OracleHarness.Witness("the return from exile",
-                new CovenantFaithfulness(), new Deliverance()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
         public void TheCovenantRenewalAndConfession_IsRighteous()
         {
             // The people confess and rededicate themselves to the LORD (Nehemiah 9).
-            OracleHarness.Righteous(OracleHarness.Witness("the covenant renewed", new Repentance(), new Worship()));
+            OracleHarness.Righteous(OracleHarness.Witness("the covenant renewed", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -31,7 +31,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // He rebukes the nobles for exacting usury and restores what was taken (Nehemiah 5).
             OracleHarness.Righteous(OracleHarness.Witness("Nehemiah relieves the poor",
-                new JustRecompense(), new Generosity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Generosity)));
         }
 
         [Fact]
@@ -40,7 +40,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // The apocalyptic Ezra wrestles with, and rests in, God's justice joined to His mercy
             // (2 Ezra / 4 Ezra).
             OracleHarness.DivineAct(OracleHarness.Witness("God's righteous, merciful judgment",
-                new Righteousness(), new Pardon()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Pardon)));
         }
     }
 }

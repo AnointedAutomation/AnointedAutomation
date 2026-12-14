@@ -1,0 +1,9 @@
+namespace GapService
+{
+    public class PatientRecord
+    {
+        public string Ssn { get; set; }
+
+        public string Diagnosis { get; set; }
+    }
+}

@@ -32,9 +32,24 @@ namespace AnointedAutomation.Shopify.Tests
         {
             Assert.Equal("gid://shopify/Order/5", ShopifyGid.EnsureGidTrimmed("Order", " 5 "));
             Assert.Equal("gid://shopify/Order/5", ShopifyGid.EnsureGidTrimmed("Order", " gid://shopify/Order/5 "));
-            Assert.Equal("gid://shopify/Publication/", ShopifyGid.EnsureGidTrimmed("Publication", null));
             Assert.Equal("gid://shopify/Order/GID://shopify/Order/5", ShopifyGid.EnsureGidTrimmed("Order", "GID://shopify/Order/5"));
             Assert.Equal("GID://shopify/Order/5", ShopifyGid.EnsureGidTrimmed("Order", "GID://shopify/Order/5", StringComparison.OrdinalIgnoreCase));
+        }
+
+        /// <summary>
+        /// Proves that EnsureGidTrimmed refuses a missing id instead of inventing "gid://shopify/{resource}/": a null id
+        /// throws ArgumentNullException and a blank id throws ArgumentException, each message naming idOrGid.
+        /// </summary>
+        [Fact]
+        public void EnsureGidTrimmed_Missing_Throws()
+        {
+            ArgumentNullException missing = Assert.Throws<ArgumentNullException>(
+                () => ShopifyGid.EnsureGidTrimmed("Publication", null));
+            Assert.Contains("idOrGid", missing.Message, StringComparison.Ordinal);
+
+            ArgumentException blank = Assert.Throws<ArgumentException>(
+                () => ShopifyGid.EnsureGidTrimmed("Publication", "   "));
+            Assert.Contains("idOrGid", blank.Message, StringComparison.Ordinal);
         }
 
         [Theory]
@@ -66,7 +81,12 @@ namespace AnointedAutomation.Shopify.Tests
             bool ok = ShopifyGid.TryParse(gid, out string? r, out long n);
             Assert.Equal(resource != null, ok);
             Assert.Equal(resource, r);
-            Assert.Equal(id ?? 0, n);
+            long expectedId = 0L;
+            if (id != null)
+            {
+                expectedId = id.Value;
+            }
+            Assert.Equal(expectedId, n);
         }
 
         [Theory]
@@ -137,7 +157,12 @@ namespace AnointedAutomation.Shopify.Tests
             Assert.Equal(slashRequired, ShopifyGid.ParseSlashTailInt64OrZero(input));
             bool ok = ShopifyGid.TryParseTailInt64(input, out long id);
             Assert.Equal(lenient.HasValue, ok);
-            Assert.Equal(lenient ?? 0, id);
+            long expectedId = 0L;
+            if (lenient != null)
+            {
+                expectedId = lenient.Value;
+            }
+            Assert.Equal(expectedId, id);
         }
 
         [Fact]

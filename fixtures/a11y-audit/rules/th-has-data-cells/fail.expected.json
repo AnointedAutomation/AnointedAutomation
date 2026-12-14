@@ -1,0 +1,47 @@
+{
+  "url": "https://example.org/rules/th-has-data-cells/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 257,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "table-caption",
+      "status": "needsReview",
+      "impact": "minor",
+      "pageUrl": "https://example.org/rules/th-has-data-cells/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > table:nth-of-type(1)",
+      "snippet": "&lt;table&gt;",
+      "message": "This table has header cells and no caption. Check that it is a data table, and add a caption or an aria-label that names what it holds.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    },
+    {
+      "ruleId": "th-has-data-cells",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/th-has-data-cells/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > table:nth-of-type(1) > tr:nth-of-type(1) > th:nth-of-type(1)",
+      "snippet": "&lt;th scope=&quot;col&quot;&gt;",
+      "message": "This header cell has no data cell in its row or its column, so a screen reader reads a header that heads nothing.",
+      "line": 11,
+      "column": 5,
+      "source": "native"
+    },
+    {
+      "ruleId": "th-has-data-cells",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/th-has-data-cells/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > table:nth-of-type(1) > tr:nth-of-type(2) > th:nth-of-type(1)",
+      "snippet": "&lt;th scope=&quot;col&quot;&gt;",
+      "message": "This header cell has no data cell in its row or its column, so a screen reader reads a header that heads nothing.",
+      "line": 12,
+      "column": 5,
+      "source": "native"
+    }
+  ]
+}

@@ -22,8 +22,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // disclosing truth to all who will hear. (cf. Proverbs 1:20-23)
             // The teaching of God's own wisdom is a divine act, composed only of virtue.
             OracleHarness.DivineAct(OracleHarness.Witness("The wisdom of God calls aloud in the streets to teach truth to the simple",
-                new TeachingTruth(), new RejoicingInTruth(), new Goodness(),
-                new Fidelity(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Goodness),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -32,8 +32,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Whoever heeds correction gains understanding." The reproof of Tegsats is welcomed,
             // not resented, by the one who would be wise. (cf. Proverbs 15:32)
             OracleHarness.Righteous(OracleHarness.Witness("The wise son hears reproof and turns from his folly in humility",
-                new Repentance(), new Humility(), new HungerForRighteousness(),
-                new ObedienceToGod(), new SelfControl()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.HungerForRighteousness),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
 
         [Fact]
@@ -53,8 +53,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The fear of the LORD is the beginning of wisdom." The reproof grounds all instruction
             // in reverent worship and obedience to God. (cf. Proverbs 1:7, 9:10)
             OracleHarness.Righteous(OracleHarness.Witness("The wise fear the LORD as the beginning of knowledge and keep His commandments",
-                new Worship(), new ObedienceToGod(), new Humility(),
-                new Fidelity(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -72,8 +72,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The admonition commends the one who is generous and gives to the needy. (cf. Proverbs 19:17, 22:9)
             OracleHarness.Righteous(OracleHarness.Witness("The wise man shares his bread with the poor and is generous to the needy",
-                new Generosity(), new FeedingTheHungry(), new Compassion(),
-                new HonoringTheVulnerable(), new Kindness()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.Compassion),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -102,8 +102,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "A false balance is an abomination ... but a just weight is His delight." The reproof commends
             // honest dealing and just recompense in the marketplace. (cf. Proverbs 11:1, 16:11)
             OracleHarness.Righteous(OracleHarness.Witness("The upright merchant uses honest scales and just weights and renders what is due",
-                new Trustworthiness(), new Righteousness(), new JustRecompense(),
-                new RejoicingInTruth(), new SelfControl()));
+                VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense),
+                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
 
         [Fact]
@@ -122,8 +122,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Open thy mouth for the dumb ... plead the cause of the poor and needy." The reproof
             // commands the wise to defend those who cannot defend themselves. (cf. Proverbs 31:8-9)
             OracleHarness.Righteous(OracleHarness.Witness("The wise open their mouth for the voiceless and plead the cause of the poor and needy",
-                new DefendingTheWeak(), new HonoringTheVulnerable(), new Righteousness(),
-                new Compassion(), new JustRecompense()));
+                VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Righteousness),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.JustRecompense)));
         }
 
         [Fact]
@@ -142,8 +142,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "A soft answer turneth away wrath." The reproof commends the peacemaker who is slow to anger. (cf. Proverbs 15:1, 16:32)
             OracleHarness.Righteous(OracleHarness.Witness("The wise give a soft answer that turns away wrath and are slow to anger",
-                new Peacemaking(), new Gentleness(), new SelfControl(),
-                new Patience(), new Peace()));
+                VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.SelfControl),
+                VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Peace)));
         }
 
         [Fact]
@@ -152,8 +152,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "He layeth up sound wisdom for the righteous ... he keepeth the paths of judgment, and
             // preserveth the way of his saints." (cf. Proverbs 2:7-8)
             OracleHarness.DivineAct(OracleHarness.Witness("The God of wisdom is a shield to the upright and guards the path of His faithful ones",
-                new Protection(), new Fidelity(), new Goodness(),
-                new CovenantFaithfulness(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
     }
 }

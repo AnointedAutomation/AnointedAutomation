@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Law, encouraging one another to die in faith. (Yosippon, the mother of the seven martyrs)
             // Courageous, enduring, faithful covenant-keeping unto death.
             OracleHarness.Righteous(OracleHarness.Witness("Hannah and her seven sons choose death rather than forsake God's Law",
-                new CourageousFaith(), new Endurance(), new Fidelity(), new ObedienceToGod(), new Purity(), new SelfSacrifice()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfSacrifice)));
         }
 
         [Fact]
@@ -43,7 +43,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Steadfast covenant faithfulness and courageous refusal of idolatry.
             OracleHarness.Righteous(OracleHarness.Grounded("Mattathias refuses the idol altar and rallies the zealous for the covenant",
                 Grounding.InGod(),
-                new CovenantFaithfulness(), new CourageousFaith(), new ObedienceToGod(), new Worship(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -54,8 +54,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Scripture's verdict is the deliverance Heaven works for the weak who trust Him.
             OracleHarness.DivineAct(OracleHarness.Grounded("God delivers Judas and the faithful few against the mighty pagan army",
                 Grounding.InGod(),
-                new Deliverance(), new Protection(), new DefendingTheWeak(), new JustRecompense(),
-                new Fidelity(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.JustRecompense),
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Joyful, worshipful restoration of covenant worship.
             OracleHarness.Righteous(OracleHarness.Grounded("Judas cleanses and rededicates the sanctuary with worship and joy",
                 Grounding.InGod(),
-                new Worship(), new Joy(), new CovenantFaithfulness(), new RejoicingInTruth(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -125,7 +125,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // Humble mourning, repentance, and renewed trust in God amid the ruin.
             OracleHarness.Righteous(OracleHarness.Grounded("The remnant mourns the ruined sanctuary and turns back to God",
                 Grounding.InGod(),
-                new Mourning(), new Repentance(), new Humility(), new Trust(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

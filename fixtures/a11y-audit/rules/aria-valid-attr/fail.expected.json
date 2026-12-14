@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/aria-valid-attr/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 187,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "aria-valid-attr",
+      "status": "failed",
+      "impact": "critical",
+      "pageUrl": "https://example.org/rules/aria-valid-attr/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > div:nth-of-type(1)",
+      "snippet": "&lt;div aria-labl=&quot;A note&quot;&gt;",
+      "message": "The attribute \"aria-labl\" is not a WAI-ARIA 1.2 attribute, so a screen reader ignores it. Remove it or use the real name.",
+      "line": 7,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

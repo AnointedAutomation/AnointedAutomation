@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Before Jeremiah was formed in the womb the LORD knew, consecrated, and appointed him a prophet (Jeremiah 1:4-10).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD consecrates Jeremiah and appoints him a prophet to the nations",
-                new CreationOrder(), new Protection(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Return, faithless Israel, declares the LORD; I will not look on you in anger, for I am merciful (Jeremiah 3:12-14).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD pleads with faithless Israel to return and be forgiven",
-                new Compassion(), new Forgiveness(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Behold, the days come when I will make a new covenant, write My law on their hearts, and forgive their iniquity (Jeremiah 31:31-34).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD promises a new covenant and forgives their iniquity",
-                new PromiseFulfilled(), new CovenantFaithfulness(), new Forgiveness(), new Healing()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Healing)));
         }
 
         [Fact]
@@ -74,7 +74,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // When seventy years are completed I will visit you and bring you back to this place, plans for welfare and a future (Jeremiah 29:10-14).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD promises to gather His people home after seventy years",
-                new PromiseFulfilled(), new Deliverance(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Though beaten, put in stocks, and threatened with death, Jeremiah keeps speaking the LORD's word (Jeremiah 20:1-9; 26:12-15).
             OracleHarness.Righteous(OracleHarness.Witness("Jeremiah keeps proclaiming the LORD's word under persecution",
-                new CourageousFaith(), new TeachingTruth(), new Endurance(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // While the city is besieged, Jeremiah buys the field at Anathoth as a sign that houses and fields shall again be bought (Jeremiah 32:6-15).
             OracleHarness.Righteous(OracleHarness.Witness("Jeremiah redeems the field at Anathoth as a sign of restoration",
-                new CourageousFaith(), new Trust(), new ObedienceToGod()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
@@ -114,7 +114,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Ebed-melech the Cushite pleads for Jeremiah and lifts him from the cistern with rags and ropes (Jeremiah 38:7-13).
             OracleHarness.Righteous(OracleHarness.Witness("Ebed-melech mercifully rescues Jeremiah from the cistern",
-                new Compassion(), new Deliverance(), new DefendingTheWeak(), new Kindness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
     }
 }

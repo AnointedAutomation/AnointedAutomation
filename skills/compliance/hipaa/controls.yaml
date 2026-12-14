@@ -131,3 +131,59 @@ controls:
     check: Compare package manifests with the embedded local advisory data and require a dependency scanner configuration.
     remediation: Add a dependency scanner to CI and upgrade every package the local advisory data flags.
     human-evidence: false
+
+  - id: HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS
+    title: Every user is identified by a unique user ID
+    requirement: 45 CFR 164.312(a)(2)(i) unique user identification
+    check: Fail on a connection string or configuration that authenticates as sa, root, admin or administrator; pass on an individual user identity; not applicable without accounts.
+    remediation: Remove shared and default accounts and give every person their own account.
+    human-evidence: false
+
+  - id: HIPAA-164.312(d)-PERSON-AUTHENTICATION
+    title: The person or entity seeking access is authenticated
+    requirement: 45 CFR 164.312(d) person or entity authentication
+    check: Fail when authentication is configured with no credential verification (a password hash, a key check or a second factor); not applicable without authentication.
+    remediation: Verify a credential, a key or a second factor for every person or service that reaches electronic PHI.
+    human-evidence: false
+
+  - id: HIPAA-164.312(c)(1)-INTEGRITY
+    title: Electronic PHI is protected against improper alteration or destruction
+    requirement: 45 CFR 164.312(c)(1) integrity
+    check: Pass on a hash, HMAC, checksum or signature; fail when a data store is configured without one; not applicable without a data store.
+    remediation: Hash, sign or checksum stored PHI and verify it before use, so a changed record is detected.
+    human-evidence: false
+
+  - id: HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF
+    title: Sessions end automatically after inactivity
+    requirement: 45 CFR 164.312(a)(2)(iii) automatic logoff
+    check: Pass on an idle timeout, session lifetime or token lifetime; fail when authentication or session state exists with none; not applicable without a session.
+    remediation: Set an idle timeout and an absolute session or token lifetime, and end the session when either is reached.
+    human-evidence: false
+
+  - id: HIPAA-164.312(b)-PHI-IN-LOGS
+    title: Logs do not carry electronic PHI
+    requirement: 45 CFR 164.312(b) audit controls and 164.502(b) minimum necessary
+    check: Fail at every log, print or trace call that passes a PHI value as a placeholder or a member, and pass when no log call does.
+    remediation: Log the record identifier, the actor and the time, never a PHI field.
+    human-evidence: false
+
+  - id: HIPAA-PHI-SCHEMAS
+    title: PHI fields in schemas and models are identified and protected
+    requirement: 45 CFR 164.312(a)(1) access control and 164.514(b) de-identification
+    check: Fail on every PHI field declared without a protection marker in its file; pass when the declared fields carry one; not applicable when no PHI field is declared.
+    remediation: Mark every PHI field in a schema or model as sensitive and protect it with encryption, masking or log exclusion.
+    human-evidence: false
+
+  - id: HIPAA-164.502(b)-MINIMUM-NECESSARY
+    title: Queries read only the PHI a task needs
+    requirement: 45 CFR 164.502(b) and 164.514(d) minimum necessary
+    check: Fail on a select-star query against a PHI table; pass when the PHI queries name their columns; not applicable without a PHI query.
+    remediation: Select the columns the task needs instead of every column of a PHI table.
+    human-evidence: false
+
+  - id: HIPAA-164.308(a)(7)(ii)(D)-RESTORE-TEST
+    title: Backups are restored and tested
+    requirement: 45 CFR 164.308(a)(7)(ii)(D) testing and revision procedures
+    check: Report the restore test and the disaster recovery plan as human evidence, and record any document in the checkout that mentions them.
+    remediation: Attach the restore test record and the disaster recovery plan.
+    human-evidence: true

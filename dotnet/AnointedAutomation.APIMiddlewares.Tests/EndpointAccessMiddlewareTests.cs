@@ -372,9 +372,10 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             {
                 await middleware.Invoke(context);
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException expected)
             {
-                // Expected
+                // The middleware must let the failure through; the assertion proves which exception arrived.
+                Assert.Equal("Test exception", expected.Message);
             }
 
             // Assert - Path should still be tracked before the exception

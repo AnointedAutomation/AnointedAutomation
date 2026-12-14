@@ -70,9 +70,12 @@ namespace AnointedAutomation.Objects
         /// <param name="currentPage">The current page number</param>
         /// <param name="pageSize">The number of items per page</param>
         /// <param name="totalItems">The total number of items</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="data"/> is null. No empty list is substituted.</exception>
         public PaginatedResponse(List<T> data, int currentPage, int pageSize, long totalItems)
         {
-            Data = data ?? new List<T>();
+            ArgumentNullException.ThrowIfNull(data);
+
+            Data = data;
             this.currentPage = currentPage;
             this.pageSize = pageSize;
             this.totalItems = totalItems;

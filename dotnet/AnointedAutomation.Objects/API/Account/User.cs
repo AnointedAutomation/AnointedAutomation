@@ -4,6 +4,7 @@
 // Edited by Alexander Fields https://www.alexanderfields.me 2026-10-01
 //Stewarded by Alexander Fields
 
+using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 
@@ -25,11 +26,14 @@ namespace AnointedAutomation.Objects.Account
         /// Initializes a new instance of the <see cref="User"/> class with a subset of properties.
         /// Kept for source and binary compatibility; prefer the full constructor, which applies no defaults.
         /// This overload applies these defaults: a <c>default</c> <paramref name="banned"/> becomes 1900-01-01,
-        /// a <c>default</c> <paramref name="createdDate"/> or <paramref name="lastActiveDate"/> becomes
-        /// <see cref="System.DateTime.UtcNow"/>, a null <paramref name="ipAddresses"/> becomes an empty list, and a
-        /// null <paramref name="profile"/> becomes a new <see cref="Account.Profile"/>. A null
-        /// <paramref name="password"/> is assigned as passed (SSO-only accounts have none).
+        /// and a <c>default</c> <paramref name="createdDate"/> or <paramref name="lastActiveDate"/> becomes
+        /// <see cref="System.DateTime.UtcNow"/>. A null <paramref name="ipAddresses"/> or <paramref name="profile"/> is
+        /// rejected. A null <paramref name="password"/> is assigned as passed (SSO-only accounts have none).
         /// </summary>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="ipAddresses"/> or <paramref name="profile"/> is null. No blank object is
+        /// substituted.
+        /// </exception>
         /// <param name="banned">Date when the ban is lifted.</param>
         /// <param name="createdDate">Date when the user account was created.</param>
         /// <param name="email">User's email address used for login.</param>
@@ -49,10 +53,10 @@ namespace AnointedAutomation.Objects.Account
             System.DateTime createdDate,
             string? email,
             bool emailConfirmed,
-            List<IPInfo>? ipAddresses,
+            List<IPInfo> ipAddresses,
             System.DateTime lastActiveDate,
             string? password,
-            Profile? profile,
+            Profile profile,
             string? role,
             System.TimeSpan timeOnline,
             string? userId,
@@ -61,14 +65,17 @@ namespace AnointedAutomation.Objects.Account
             System.DateTime tokenExpiration
         )
         {
+            ArgumentNullException.ThrowIfNull(ipAddresses);
+            ArgumentNullException.ThrowIfNull(profile);
+
             this.banned = banned != default ? banned : new System.DateTime(1900, 1, 1);
             this.createdDate = createdDate != default ? createdDate : System.DateTime.UtcNow;
             this.Email = email;
             this.emailConfirmed = emailConfirmed;
-            this.IPAddresses = ipAddresses ?? new List<IPInfo>();
+            this.IPAddresses = ipAddresses;
             this.lastActiveDate = lastActiveDate != default ? lastActiveDate : System.DateTime.UtcNow;
             this.Password = password;
-            this.Profile = profile ?? new Profile();
+            this.Profile = profile;
             this.Role = role;
             this.timeOnline = timeOnline;
             this.UserId = userId;

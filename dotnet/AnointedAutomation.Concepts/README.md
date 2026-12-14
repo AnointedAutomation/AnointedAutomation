@@ -139,6 +139,78 @@ effects.Register(SinId.Stealing, new MyDebuff());
 effects.Apply(SinId.Stealing, character);
 ```
 
+## Virtue catalog (4.1.0; the catalog is the only definition since 5.0.0)
+
+Namespace: `AnointedAutomation.Concepts` (source folder `Reality/Morals/Virtues/`)
+
+A typed catalog of 59 virtues, the mirror of the sin catalog. The nine fruits of the Spirit come first, in the order of Galatians 5:22-23, with their Greek and Hebrew terms; the rest follow by `VirtueCategory`. Each entry carries a stable `VirtueId` (persist it; there is no 0 and no `Unknown`: a virtue is never unknown, so use `VirtueId?` for "no virtue"), a short label, at least one validated `ScriptureReference`, and an optional note. Typed references stay within the 66-book `BibleBook` canon (NASB base); Orthodox and deuterocanonical parallels (Wisdom, Sirach, Tobit, Judith, Maccabees, Baruch and the Song of the Three) are recorded in the note, so the wider canon is not left out.
+
+`VirtueCatalog.Concept(id)` returns a `CataloguedVirtue` (a `MoralConcept` over its entry, one shared instance per id), so a virtue can go straight into an `Act`. Since 5.0.0 the catalog is the only definition: the hand-written virtue classes were removed, and each entry now carries the facets of God's character the virtue upholds (`UpholdsFacets`) and how much it restores (`Restoration`). Love is the documented exception: it is the love triad (`Love`), not a `MoralConcept`, so `VirtueCatalog.Concept(VirtueId.Love)` throws `InvalidOperationException` and points to `Love.Agape()`.
+
+Every sin maps to the virtues that oppose it: `SinEntry.OpposingVirtues` returns a closer set when the catalog names one for the id, otherwise the defaults for the sin's `SinCategory`.
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Concepts;
+
+VirtueEntry kindness = VirtueCatalog.Get(VirtueId.Kindness);
+IReadOnlyList<VirtueEntry> opposing = SinCatalog.Get(SinId.Stealing).OpposingVirtues;
+Resolution r = Reality.Revealed().Witness(new Act("fed the hungry", VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
+```
+
+## Conscience charter (5.0.0)
+
+Namespace: `AnointedAutomation.Concepts.Conscience` (source folder `Conscience/`)
+
+The charter an agent answers to, as data, shaped like the virtue catalog. It holds the two tenets of Matthew 22:37-40 (love God, love your neighbor, God first), all thirteen verses of 1 Corinthians 13 (KJV, public domain), John 3:16, and one `CharterFacet` per trait: a stable `CharterFacetId`, the tenet it serves, the verse that states it, a plain question an agent can answer about a proposed action, the existing `Love` member that already models the trait (`Love.patient` for `SuffersLong`, `Love.rejoicesWithTruth` for `RejoicesInTheTruth`, and so on, so there is no second love model), and the `VirtueId`s and `SinId`s it maps to.
+
+A neighbor is any agent an action can affect. `IAgent` has an id and a description and no kind, so a human, a machine, an AI agent or any other mind is named the same way with `Neighbor(agent, effect, isDirect)`, after Luke 10:25-37. Every check names the neighbors it touches, including the indirect and the non-human ones.
+
+`Creed.ToJson()` carries the charter as `conscienceCharter` and `Creed.ToPrompt()` adds a `## Conscience charter` section, so an AI gets the questions with their verses.
+
+```csharp
+using System;
+using AnointedAutomation.Concepts.Conscience;
+
+CharterFacet facet = ConscienceCharter.Get(CharterFacetId.RejoicesInTheTruth);
+Console.WriteLine(facet.Question); // Is it honest, with nothing false or hidden?
+
+CharterVerse verse = ConscienceCharter.FirstCorinthians13[12];
+Neighbor neighbor = new Neighbor(
+    new DescribedAgent("agent:reviewer-bot", "another AI agent"),
+    "receives our message",
+    true);
+```
+
+### Deterministic gate (5.0.0)
+
+The rules-first layer of the conscience. `ConscienceGate.Check(ConscienceAction)` is one pure method: it reads the traits an action declares from the closed `ActionTrait` list against a fixed rule table and returns a `ConscienceResult` with the verdict, the layer that decided it (`ConscienceSource`), the sins and charter facets hit, and their verses. It calls no AI, keeps no state and logs nothing.
+
+The verdict is `Allow`, `Block` or `NeedsJudgment` (`ConscienceVerdict`). A clear sin blocks outright: deceit, taking without consent, harm, a false witness, exploiting someone vulnerable, extortion and fraud. `Allow` needs a non-empty trait list in which every trait is benign (own data, a local computation, a verified truth). Everything else, including `ActionTrait.Unknown` and an empty list, is `NeedsJudgment`, so the gate never allows by default.
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Concepts.Conscience;
+
+ConscienceAction action = new ConscienceAction(
+    "action:price",
+    new DescribedAgent("agent:assistant", "this AI agent"),
+    "Show a price higher than the one charged.",
+    "Close the sale.",
+    new List<ActionTrait> { ActionTrait.Deceives }.AsReadOnly(),
+    new List<Neighbor>
+    {
+        new Neighbor(new DescribedAgent("agent:customer", "a customer"), "is shown the price", true),
+    }.AsReadOnly());
+
+ConscienceResult result = ConscienceGate.Check(action);
+
+Console.WriteLine(result.verdict);            // Block
+Console.WriteLine(result.Reason);             // Blocked: Deceives
+Console.WriteLine(result.Sins[0]);            // WorkingDeceit
+Console.WriteLine(result.Scripture[0]);       // its verse
+```
+
 ## Trinity, love triad, and the AI creed (1.1.0)
 
 Namespace: `AnointedAutomation.Concepts` (source folder `Trinity/` plus `Bond.cs`, `Commitment.cs`, `Creed.cs`). All additive; nothing existing was removed or changed in behavior.
@@ -168,7 +240,7 @@ using AnointedAutomation.Concepts;
 Trinity god = Trinity.Revealed();
 bool orthodox = god.IsOneEssence() && god.ArePersonsDistinct(); // true
 
-Resolution noSpirit = Reality.Revealed().Witness(new Act("a mercy", new Compassion()), Grounding.InGod(), Presence.Absent());
+Resolution noSpirit = Reality.Revealed().Witness(new Act("a mercy", VirtueCatalog.Concept(VirtueId.Compassion)), Grounding.InGod(), Presence.Absent());
 // noSpirit.Coherence == 0.0
 
 Love love = Love.Agape("husband", "wife");

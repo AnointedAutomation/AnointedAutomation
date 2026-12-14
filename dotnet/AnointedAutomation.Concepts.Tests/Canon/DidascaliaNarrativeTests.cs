@@ -20,7 +20,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 6-7: the bishop is to receive the one who repents, heal and restore him, not crush him.
             OracleHarness.Righteous(OracleHarness.Witness("the bishop receives the penitent and restores him",
-                new Forgiveness(), new Compassion(), new Repentance()));
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Repentance)));
         }
 
         [Fact]
@@ -28,7 +28,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 11: the bishop is to judge righteously, hearing both sides, without respect of persons.
             OracleHarness.Righteous(OracleHarness.Witness("the bishop judges justly, without partiality",
-                new Righteousness(), new JustRecompense()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense)));
         }
 
         [Fact]
@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 14-15: the church is to nourish the orphan and the widow as a sacred charge.
             OracleHarness.Righteous(OracleHarness.Witness("the church nourishes orphans and widows",
-                new HonoringTheVulnerable(), new Compassion(), new Generosity()));
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Generosity)));
         }
 
         [Fact]
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 17-18: out of the offerings the poor are fed and clothed and the stranger received.
             OracleHarness.Righteous(OracleHarness.Witness("feeding the poor and clothing the naked from the offerings",
-                new FeedingTheHungry(), new ClothingTheNaked(), new Hospitality()));
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.Hospitality)));
         }
 
         [Fact]
@@ -52,7 +52,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 18-19: the faithful are to visit the sick and minister to those in prison and chains.
             OracleHarness.Righteous(OracleHarness.Witness("visiting the sick and the imprisoned confessors",
-                new CaringForTheSick(), new VisitingThePrisoner(), new Kindness()));
+                VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.VisitingThePrisoner), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -60,7 +60,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 9: honor the bishop as the steward of God, keeping the order of the church.
             OracleHarness.Righteous(OracleHarness.Witness("honoring the bishop and keeping church order",
-                new Worship(), new ObedienceToGod(), new CreationOrder()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -68,7 +68,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Did. ch. 6: be not unforgiving toward the brother who turns; pardon him as God pardons.
             OracleHarness.Righteous(OracleHarness.Witness("pardoning the brother who turns from his trespass",
-                new Pardon(), new Forgiveness(), new Peacemaking()));
+                VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]

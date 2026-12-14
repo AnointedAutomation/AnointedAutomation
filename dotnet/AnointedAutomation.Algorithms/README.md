@@ -2,7 +2,7 @@
 
 Jesus is King ✝️
 
-Reusable algorithms with no dependencies for the AnointedAutomation suite. Today it ships a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, for developers who need QR codes without pulling in a native or third party imaging library.
+Reusable algorithms with no dependencies for the AnointedAutomation suite. Today it ships a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, for developers who need QR codes without pulling in a native or third party imaging library. It also carries a self-describing catalog of algorithms: circle arithmetic, and scalar math ported from the Stride game engine.
 
 [![NuGet](https://img.shields.io/nuget/v/AnointedAutomation.Algorithms.svg)](https://www.nuget.org/packages/AnointedAutomation.Algorithms) [![Downloads](https://img.shields.io/nuget/dt/AnointedAutomation.Algorithms.svg)](https://www.nuget.org/packages/AnointedAutomation.Algorithms)
 
@@ -35,15 +35,93 @@ for (int y = 0; y < matrix.Size; y++)
 
 To turn the matrix into an SVG or PNG, add [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging).
 
+## Algorithm catalog
+
+Anything that wraps around is a circle: clocks, compass headings, weekdays, months, ring buffers and rotating schedules. Learn it once, then recognize it everywhere.
+
+Every algorithm stays a plain `public static` method, so any .NET code calls it directly. The catalog is an optional discovery layer on top, never required:
+
+```bash
+dotnet add package AnointedAutomation.Algorithms
+```
+
+```csharp
+using AnointedAutomation.Algorithms.Circular;
+
+long hour = CircularArithmetic.WrapAdd(11, 3, 12);      // 3 hours after 11 on a 12 hour clock: 2
+long back = CircularArithmetic.WrapAdd(1, -3, 12);      // 3 hours before 1: 10
+long gap = CircularArithmetic.WrapDistance(11, 1, 12);  // shortest way round: 2
+```
+
+The scalar algorithms come from the Stride game engine, in five pattern-named areas:
+
+- Interpolation: `lerp`, `inverse-lerp`, `smooth-step`, `smoother-step`, `exp-decay`.
+- Ranges: `clamp`, `snap`, `is-in-range`.
+- Binary rounding: `next-power-of-two`, `previous-power-of-two`, `align-up`, `align-down`, `is-aligned`.
+- Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
+- Color: `srgb-to-linear`, `linear-to-srgb`.
+
+```csharp
+using AnointedAutomation.Algorithms.Interpolation;
+using AnointedAutomation.Algorithms.Ranges;
+
+double half = InterpolationMath.Lerp(0, 10, 0.25); // a quarter of the way: 2.5
+double price = RangeMath.Snap(1.23, 0.05);         // rounded to five cents: 1.25
+```
+
+Every algorithm in the library carries an `[Algorithm]` attribute that says, in plain words, the pattern it solves, its inputs, its output and one worked example. `AlgorithmCatalog.All` reads those attributes from the public static methods, so a person or a tool finds an algorithm by what it is for:
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Algorithms;
+
+IReadOnlyList<AlgorithmInfo> all = AlgorithmCatalog.All;
+AlgorithmInfo? info;
+if (AlgorithmCatalog.TryFind("wrap-add", out info))
+{
+    Console.WriteLine(info.Example); // wrap-add 11 3 12 => 2
+}
+```
+
+The [anointed-algo](https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli) dotnet tool is the same catalog on a command line.
+
+## Run it from one file
+
+.NET 10 runs a single C# file, so you can try an algorithm without a project. Create `calc.cs`:
+
+```csharp
+#:package AnointedAutomation.Algorithms@*
+using AnointedAutomation.Algorithms;
+using AnointedAutomation.Algorithms.Circular;
+
+Console.WriteLine(CircularArithmetic.WrapAdd(11, 3, 12)); // 2
+
+foreach (AlgorithmInfo a in AlgorithmCatalog.All)
+{
+    Console.WriteLine($"{a.Name}\t{a.Pattern}");
+}
+```
+
+Run `dotnet run calc.cs`. The first run builds; cached runs take about 0.3 s.
+
 ## API overview
 
-Namespace: `AnointedAutomation.Algorithms.QrCode`
+Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color` and `AnointedAutomation.Algorithms`.
 
 | Type | Kind | Purpose |
 |---|---|---|
 | `QrEncoder` | static class | `QrMatrix Encode(string text, QrErrorCorrectionLevel ecc = QrErrorCorrectionLevel.M)` encodes UTF-8 text into a QR symbol. |
 | `QrMatrix` | sealed class | The encoded symbol. `int Size` is the module count per side; `bool IsDark(int x, int y)` reads one module. |
 | `QrErrorCorrectionLevel` | enum | `L` (~7% recovery), `M` (~15%), `Q` (~25%), `H` (~30%). |
+| `CircularArithmetic` | static class | `long WrapAdd(long value, long step, long size)` and `long WrapDistance(long from, long to, long size)` do modular arithmetic on any circle. |
+| `InterpolationMath` | static class | `Lerp`, `InverseLerp`, `SmoothStep`, `SmootherStep` and `ExpDecay` blend, ease and decay single numbers. |
+| `RangeMath` | static class | `Clamp(value, min, max)`, `Snap(value, step)` and `IsInRange(value, min, max)` keep a number inside limits or on a grid. |
+| `BinaryMath` | static class | `NextPowerOfTwo`, `PreviousPowerOfTwo`, `AlignUp`, `AlignDown` and `IsAligned` round whole numbers to powers of two and to alignments. |
+| `AngleConversion` | static class | The eleven conversions between degrees, radians, gradians and revolutions. |
+| `SrgbColor` | static class | `SRgbToLinear(value)` and `LinearToSRgb(value)` convert one color channel between the screen and linear light. |
+| `AlgorithmCatalog` | static class | `All` lists every algorithm, and `TryFind(name, out info)` finds one by its kebab-case name. |
+| `AlgorithmInfo` | sealed class | One catalog entry: name, pattern, inputs, output, example, `Method` and `Parameters`. |
+| `AlgorithmAttribute` | attribute | Describes one public static method: name, pattern, inputs, output and example. |
 
 What `Encode` does for you:
 
@@ -74,6 +152,22 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 
 ## Release notes
 
+### 1.1.3: scalar math from Stride
+
+- `InterpolationMath` ports Stride's `Lerp(double)`, `InverseLerp(double)`, `SmoothStep`, `SmootherStep` and `ExpDecay(double)` as `lerp`, `inverse-lerp`, `smooth-step`, `smoother-step` and `exp-decay`.
+- `RangeMath` ports `Clamp(double)`, `Snap(double)` and `IsInRange(int)`.
+- `BinaryMath` ports `NextPowerOfTwo`, `PreviousPowerOfTwo`, `AlignUp`, `AlignDown` and `IsAligned`.
+- `AngleConversion` ports the eleven degree, radian, gradian and revolution conversions.
+- `SrgbColor` ports `SRgbToLinear` and `LinearToSRgb`.
+- An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws instead of returning NaN or a wrapped number.
+- No Stride package is referenced: the ported files name their source, and `THIRD-PARTY-NOTICES.md` carries the MIT notices.
+
+### 1.1.2: circle arithmetic and the catalog
+
+- `CircularArithmetic.WrapAdd(value, step, size)` and `CircularArithmetic.WrapDistance(from, to, size)` do modular arithmetic on any circle and refuse a size of zero or less.
+- `AlgorithmAttribute`, `AlgorithmInfo` and `AlgorithmCatalog` describe every algorithm in plain words and find one by its kebab-case name.
+- The package description and tags now name the catalog and the circle arithmetic.
+
 ### 1.1.0: nullable reference types
 
 The package is now compiled with nullable reference types enabled, so consumers with nullable enabled see accurate annotations. No public signature changed:
@@ -81,6 +175,10 @@ The package is now compiled with nullable reference types enabled, so consumers 
 - `QrEncoder.Encode(string text, QrErrorCorrectionLevel ecc)`: `text` is non-nullable. A null `text` still throws `ArgumentNullException`, now through `ArgumentNullException.ThrowIfNull`.
 - `QrMatrix` members are unchanged and never return null.
 - Internal lookup tables no longer hold null placeholders for the unused version 0.
+
+## Credits
+
+The scalar math in `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion` and `SrgbColor` is ported from the Stride game engine through the Anointed fork (https://github.com/AnointedAutomation/stride), MIT License, Copyright (c) .NET Foundation and Contributors, Stride contributors, Silicon Studio Corp. See `THIRD-PARTY-NOTICES.md`.
 
 ## License
 

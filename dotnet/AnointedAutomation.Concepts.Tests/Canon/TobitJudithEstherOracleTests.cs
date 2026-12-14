@@ -15,14 +15,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TobitsAlmsgivingAndBurialOfTheDead_IsRighteous()
         {
             // Tobit risks himself to feed the hungry and bury the dead (Tobit 1:16-17; 4:7-11).
-            OracleHarness.Righteous(OracleHarness.Witness("Tobit's almsgiving", new Generosity(), new Compassion()));
+            OracleHarness.Righteous(OracleHarness.Witness("Tobit's almsgiving", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
         public void GodsProvidentialHealing_IsADivineAct()
         {
             // God sends Raphael to heal Tobit and deliver Sarah (Tobit 3:16-17; 11).
-            OracleHarness.DivineAct(OracleHarness.Witness("God heals Tobit", new Healing(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God heals Tobit", VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -30,7 +30,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // God saves His people from the besieging oppressor through Judith's faith (Judith 8-13).
             OracleHarness.DivineAct(OracleHarness.Witness("the deliverance through Judith",
-                new Deliverance(), new DefendingTheWeak()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
@@ -38,7 +38,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "If I perish, I perish." (Esther 4:16) Courage to save her people.
             OracleHarness.Righteous(OracleHarness.Witness("Esther pleads for her people",
-                new CourageousFaith(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]

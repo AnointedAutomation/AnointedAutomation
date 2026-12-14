@@ -25,7 +25,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Though you soar like the eagle and set your nest among the stars, from there I will bring you down, declares the LORD (Obadiah 1:4).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD declares He will bring proud Edom down from its lofty nest in just judgment",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The day of the LORD is near upon all the nations; as you have done, it shall be done to you; your deeds shall return on your own head (Obadiah 1:15).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD brings the day of judgment near upon all the nations and returns each one's deeds justly upon its own head",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -88,7 +88,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // But on Mount Zion there shall be those who escape, and it shall be holy, and the house of Jacob shall possess its possessions (Obadiah 1:17).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD grants deliverance and holiness on Mount Zion and restores to the house of Jacob its inheritance",
-                new Deliverance(), new Protection(), new RestoringLife(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -96,7 +96,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The house of Jacob shall be a fire... and the house of Esau stubble; they shall burn and consume them, for the LORD has spoken (Obadiah 1:18).
             OracleHarness.DivineAct(OracleHarness.Witness("by the word of the LORD the house of Jacob becomes a flame that justly consumes proud Esau like stubble, leaving no survivor",
-                new JustRecompense(), new Righteousness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -104,7 +104,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Saviors shall go up on Mount Zion to rule Mount Esau, and the kingdom shall be the LORD's (Obadiah 1:21).
             OracleHarness.DivineAct(OracleHarness.Witness("the LORD raises up deliverers on Mount Zion and establishes His own everlasting kingdom over all",
-                new Deliverance(), new Righteousness(), new CovenantFaithfulness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
     }
 }

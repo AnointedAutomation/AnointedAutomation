@@ -2,10 +2,12 @@
 
 // Edited by Takeria Thompson
 // Copyright 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).
-// Ported from the API repo's NUnit suite to xUnit.
+// Ported from the API repo's NUnit suite to xUnit. Since #798 these tests also pin the Repository.Mongo
+// behaviour that won the merge (range-checked narrowing, no "BsonNull" text, exact integral rendering).
 
 using System;
 using AnointedAutomation.Optimization;
+using AnointedAutomation.Optimization.Logging;
 using MongoDB.Bson;
 using Xunit;
 
@@ -24,6 +26,10 @@ namespace AnointedAutomation.Optimization.Tests
             { "nothing", BsonNull.Value },
         };
 
+        /// <summary>
+        /// Proves Has is true only for an element that exists and is neither BsonNull nor missing, so a caller can
+        /// distinguish an absent field from a stored null.
+        /// </summary>
         [Fact]
         public void Has_TrueForPresent_FalseForMissingOrNull()
         {
@@ -33,6 +39,10 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.False(doc.Has("absent"));
         }
 
+        /// <summary>
+        /// Proves GetStringOr returns the string only for a real BSON string and otherwise the fallback, so a numeric
+        /// or null field never renders as text.
+        /// </summary>
         [Fact]
         public void GetStringOr_ReadsOrFallsBack()
         {
@@ -43,6 +53,9 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal("def", doc.GetStringOr("count", "def"));
         }
 
+        /// <summary>
+        /// Proves GetStringOrNull keeps an empty string but returns null for a wrong type, BsonNull or a missing key.
+        /// </summary>
         [Fact]
         public void GetStringOrNull_StrictString_ElseNull()
         {
@@ -53,6 +66,10 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Null(doc.GetStringOrNull("count"));
         }
 
+        /// <summary>
+        /// Proves the strict numeric readers convert a numeric field and otherwise return the supplied fallback, so a
+        /// partially populated document never throws.
+        /// </summary>
         [Fact]
         public void NumericGetters_ReadOrFallBack()
         {
@@ -64,6 +81,9 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal(1.0, doc.GetDoubleOr("absent", 1.0));
         }
 
+        /// <summary>
+        /// Proves GetBoolOr accepts only a BSON boolean and returns the fallback for a missing or string value.
+        /// </summary>
         [Fact]
         public void GetBoolOr_ReadsOrFallsBack()
         {
@@ -73,6 +93,9 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.False(doc.GetBoolOr("name", false));
         }
 
+        /// <summary>
+        /// Proves the date readers return a BSON date as UTC and fall back (or null) for a missing or non-date value.
+        /// </summary>
         [Fact]
         public void DateGetters_ReadOrFallBack()
         {
@@ -84,6 +107,9 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal(DateTime.MinValue, doc.GetDateTimeOr("name", DateTime.MinValue));
         }
 
+        /// <summary>
+        /// Proves GetTrimmedStringOrNull trims a string and treats a blank result as absent while rejecting non-strings.
+        /// </summary>
         [Fact]
         public void GetTrimmedStringOrNull_TrimsAndCollapsesBlank()
         {
@@ -101,6 +127,10 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Null(doc.GetTrimmedStringOrNull("absent"));
         }
 
+        /// <summary>
+        /// Proves the primary key wins even when it is unusable and the fallback key is consulted only when the
+        /// primary is entirely absent, matching the hybrid-casing cache reads.
+        /// </summary>
         [Fact]
         public void GetTrimmedStringOrNull_PascalCamel_FirstPresentKeyWins()
         {
@@ -114,6 +144,10 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal("pascal", primaryGood.GetTrimmedStringOrNull("Sku", "sku"));
         }
 
+        /// <summary>
+        /// Proves GetNumberAsStringOrNull renders a numeric value in integral form and returns null for a string or a
+        /// missing key.
+        /// </summary>
         [Fact]
         public void GetNumberAsStringOrNull_RendersIntegralForm()
         {
@@ -124,6 +158,61 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Null(doc.GetNumberAsStringOrNull("absent"));
         }
 
+        /// <summary>
+        /// Proves GetNumberAsStringOrNull keeps an Int64 above 2^53 exact (no double round-trip), which the old
+        /// Optimization copy lost.
+        /// </summary>
+        [Fact]
+        public void GetNumberAsStringOrNull_KeepsPrecisionAbove2Pow53()
+        {
+            BsonDocument doc = new BsonDocument { { "id", 9007199254740993L } };
+            Assert.Equal("9007199254740993", doc.GetNumberAsStringOrNull("id"));
+        }
+
+        /// <summary>
+        /// Proves GetIntOr truncates a double and a Decimal128 and range-checks the narrowing, returning the fallback
+        /// instead of a wrapped value when the number is out of int range, NaN or infinite.
+        /// </summary>
+        [Fact]
+        public void GetIntOr_RangeChecksAndTruncates()
+        {
+            BsonDocument doc = new BsonDocument
+            {
+                { "dbl", 12.9 },
+                { "dec", new Decimal128(42.7m) },
+                { "big", 5000000000L },
+                { "huge", 1e30 },
+                { "nan", double.NaN },
+            };
+            Assert.Equal(12, doc.GetIntOr("dbl"));
+            Assert.Equal(42, doc.GetIntOr("dec"));
+            Assert.Equal(-1, doc.GetIntOr("big", -1));
+            Assert.Equal(-1, doc.GetIntOr("huge", -1));
+            Assert.Equal(-1, doc.GetIntOr("nan", -1));
+        }
+
+        /// <summary>
+        /// Proves GetLongOr logs a Warning and uses the fallback for a Decimal128 outside the decimal range, the
+        /// behaviour the Repository.Mongo suite pinned.
+        /// </summary>
+        [Fact]
+        public void GetLongOr_Decimal128OutsideTheDecimalRange_LogsAWarningAndUsesTheFallback()
+        {
+            BsonDocument doc = new BsonDocument { { "huge", Decimal128.Parse("1E+100") } };
+
+            using (LogStoreCapture logs = LogStoreCapture.Start())
+            {
+                Assert.Equal(5L, doc.GetLongOr("huge", 5L));
+
+                LogMessage log = Assert.Single(logs.OfLevel(MessageType.Warning));
+                Assert.Equal(typeof(OverflowException).FullName, log.ExceptionType);
+            }
+        }
+
+        /// <summary>
+        /// Proves GetDoubleCoercedOr reads a numeric or numeric-string value under the primary or fallback key and
+        /// falls back when the value is missing, null or unparseable.
+        /// </summary>
         [Fact]
         public void GetDoubleCoercedOr_PascalCamel_NumericOrString()
         {
@@ -133,6 +222,10 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal(0.0, new BsonDocument().GetDoubleCoercedOr("Price", "price"));
         }
 
+        /// <summary>
+        /// Proves GetDoubleCoercedOrNull returns a nullable double for a number or numeric string and null for a bad
+        /// string, BsonNull or a missing key.
+        /// </summary>
         [Fact]
         public void GetDoubleCoercedOrNull_NumericStringOrNull()
         {
@@ -143,6 +236,10 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Null(new BsonDocument().GetDoubleCoercedOrNull("a"));
         }
 
+        /// <summary>
+        /// Proves GetBoolCoercedOrNull accepts a boolean or the strings "true"/"false" and returns null for any other
+        /// value or a missing key.
+        /// </summary>
         [Fact]
         public void GetBoolCoercedOrNull_BoolOrStringOrNull()
         {
@@ -153,6 +250,10 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Null(new BsonDocument().GetBoolCoercedOrNull("b"));
         }
 
+        /// <summary>
+        /// Proves the BsonValue accessors coerce like their document counterparts, truncating doubles, parsing numeric
+        /// strings and rejecting non-boolean or non-date values.
+        /// </summary>
         [Fact]
         public void BsonValueOverloads_CoerceLikeTheirDocumentCounterparts()
         {
@@ -174,6 +275,18 @@ namespace AnointedAutomation.Optimization.Tests
             Assert.Equal(when, ((BsonValue?)new BsonDateTime(when)).AsNullableUtcDateTime());
             Assert.Null(((BsonValue?)new BsonString("nope")).AsNullableUtcDateTime());
             Assert.Null(((BsonValue?)null).AsNullableUtcDateTime());
+        }
+
+        /// <summary>
+        /// Proves AsStringOrNull returns null for BsonNull instead of the literal text "BsonNull", and AsInt64Or
+        /// range-checks a Double instead of wrapping it.
+        /// </summary>
+        [Fact]
+        public void ValueOverloads_DoNotRenderBsonNullOrWrapOverflow()
+        {
+            Assert.Null(BsonNull.Value.AsStringOrNull());
+            Assert.Equal(-1L, new BsonDouble(1e30).AsInt64Or(-1));
+            Assert.Equal(-1L, BsonNull.Value.AsInt64Or(-1));
         }
     }
 }

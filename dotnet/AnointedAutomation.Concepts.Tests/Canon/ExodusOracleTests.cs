@@ -15,7 +15,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodDeliversIsrael_IsFaithfulDeliverance()
         {
             // "I have come down to rescue them." (Exodus 3:8)
-            OracleHarness.DivineAct(OracleHarness.Witness("the exodus", new Deliverance(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the exodus", VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodGivesTheRighteousLaw_IsADivineAct()
         {
             // The Law is God's righteous order for His people (Exodus 20).
-            OracleHarness.DivineAct(OracleHarness.Witness("the Law given at Sinai", new Righteousness(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("the Law given at Sinai", VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -43,8 +43,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void WorshipGroundedInTheIdol_DriftsTowardNonBeing()
         {
             // The same act of worship cannot hold when offered to a dead idol (1 Meqabyan 1).
-            Resolution onGod = OracleHarness.Grounded("worship", Grounding.InGod(), new Worship());
-            Resolution onIdol = OracleHarness.Grounded("worship", Grounding.InIdol("the golden calf"), new Worship());
+            Resolution onGod = OracleHarness.Grounded("worship", Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Worship));
+            Resolution onIdol = OracleHarness.Grounded("worship", Grounding.InIdol("the golden calf"), VirtueCatalog.Concept(VirtueId.Worship));
 
             Assert.Equal(0.0, onGod.Disorder);
             Assert.True(onIdol.Disorder > 0.0);

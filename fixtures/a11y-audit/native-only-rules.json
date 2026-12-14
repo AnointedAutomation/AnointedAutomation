@@ -1,0 +1,4 @@
+{
+  "reason": "No rule ships in the .NET kit alone any more: the npm port (#857) carries every native rule, so the JavaScript tests read every rule folder and coverage row.",
+  "rules": []
+}

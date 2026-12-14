@@ -10,20 +10,25 @@ using AnointedAutomation.Concepts;
 namespace AnointedAutomation.Concepts.Tests.Canon
 {
     /// <summary>
-    /// The completeness guard: reflects over EVERY moral concept in the engine and proves none is a
-    /// dead stub. Each must be instantiable, name itself, cite Scripture, and actually be wired to
-    /// God's character (uphold or violate at least one facet). Vices must violate; virtues and
-    /// mysteries must uphold. This is the automated answer to "is anything missing or half-built": if
-    /// a concept exists but bears on nothing, this test fails.
+    /// The completeness guard: covers EVERY moral concept in the engine, both the concrete classes and
+    /// the catalogued virtues, and proves none is a dead stub. Each must be instantiable, name itself,
+    /// cite Scripture, and actually be wired to God's character (uphold or violate at least one facet).
+    /// Vices must violate; virtues and mysteries must uphold. This is the automated answer to "is
+    /// anything missing or half-built": if a concept exists but bears on nothing, this test fails.
     /// </summary>
     public class ConceptCoverageTests
     {
         private static IEnumerable<MoralConcept> AllConcepts()
         {
             Type baseType = typeof(MoralConcept);
-            return baseType.Assembly.GetTypes()
+            List<MoralConcept> concepts = baseType.Assembly.GetTypes()
                 .Where(t => !t.IsAbstract && baseType.IsAssignableFrom(t) && t.GetConstructor(Type.EmptyTypes) != null)
-                .Select(t => ConceptInstances.Create<MoralConcept>(t));
+                .Select(t => ConceptInstances.Create<MoralConcept>(t))
+                .ToList();
+            concepts.AddRange(VirtueCatalog.All
+                .Where(entry => entry.Id != VirtueId.Love)
+                .Select(entry => (MoralConcept)VirtueCatalog.Concept(entry.Id)));
+            return concepts;
         }
 
         private static DivineAttribute[] Facets()

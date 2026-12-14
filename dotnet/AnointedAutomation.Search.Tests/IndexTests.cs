@@ -39,7 +39,7 @@ namespace AnointedAutomation.Search.Tests
             schema.AddText("title", b => b.Title, Field(2m));
             schema.AddText("body", b => b.Body, Field(1m));
             schema.AddDecimal("price", b => b.Price);
-            schema.AddKeyword("shelf", b => b.Shelf is null ? null : new[] { b.Shelf });
+            schema.AddKeyword("shelf", b => b.Shelf == null ? null : new[] { b.Shelf });
             SearchIndex<Book> index = new SearchIndex<Book>(schema);
             index.Rebuild(books);
             return index;

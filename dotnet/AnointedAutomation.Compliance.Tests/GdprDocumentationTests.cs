@@ -26,7 +26,8 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(GdprControlCatalog.All.Count, documented.Count);
             foreach (GdprControlDefinition definition in GdprControlCatalog.All)
             {
-                List<YamlControl> matches = documented.FindAll(item => item.Id == definition.Id);
+                List<YamlControl> matches = documented.FindAll(
+                    item => string.Equals(item.Id, definition.Id, StringComparison.Ordinal));
 
                 Assert.True(matches.Count == 1, "controls.yaml must list " + definition.Id + " exactly once.");
                 Assert.Equal(definition.Title, matches[0].Title);

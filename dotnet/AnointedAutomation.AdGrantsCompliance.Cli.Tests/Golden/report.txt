@@ -1,0 +1,3 @@
+ERROR structure.ad-groups-per-campaign Community Outreach: Campaign 'Community Outreach' has 1 enabled ad group(s); the policy requires at least 2. Add a second ad group with its own tightly themed keywords and ads, or merge this campaign into another.
+WARNING structure.ads-per-ad-group Community Outreach / Mentoring: Ad group 'Community Outreach / Mentoring' has 1 enabled ad(s). Older program guidance asked for at least 2; the compliance guide text verified 2026-12-09 does not list it, so treat this as a risk, not a confirmed violation. Add a second ad, or a responsive search ad.
+Result: FAIL (1 error(s), 1 warning(s), 0 info finding(s)).

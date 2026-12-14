@@ -20,63 +20,63 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void TheCommandToLoveAndWorshipGod_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("the commandment to love and worship God", new Worship(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("the commandment to love and worship God", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         // The second commandment, like it: love your neighbor as yourself (Tizaz).
         [Fact]
         public void TheCommandToLoveTheNeighbor_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("love your neighbor as yourself", new Compassion(), new Kindness()));
+            OracleHarness.Righteous(OracleHarness.Witness("love your neighbor as yourself", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         // The ordinance to keep faith with God's covenant and obey His statutes (Tizaz).
         [Fact]
         public void KeepingTheCovenantOrdinance_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("keeping the covenant ordinance", new CovenantFaithfulness(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("keeping the covenant ordinance", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         // The command to receive and restore the penitent in mercy (Tizaz on repentance).
         [Fact]
         public void ReceivingThePenitentInMercy_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("receiving the penitent in mercy", new Forgiveness(), new Repentance()));
+            OracleHarness.Righteous(OracleHarness.Witness("receiving the penitent in mercy", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Repentance)));
         }
 
         // The command of charity: give alms and feed the hungry (Tizaz on almsgiving).
         [Fact]
         public void CharityAndAlmsgivingToTheNeedy_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("alms to the needy and bread to the hungry", new Generosity(), new FeedingTheHungry()));
+            OracleHarness.Righteous(OracleHarness.Witness("alms to the needy and bread to the hungry", VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
         }
 
         // The command to care for the orphan, the widow, and the stranger (Tizaz).
         [Fact]
         public void CaringForOrphanWidowAndStranger_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("care for orphan, widow, and stranger", new HonoringTheVulnerable(), new Hospitality()));
+            OracleHarness.Righteous(OracleHarness.Witness("care for orphan, widow, and stranger", VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Hospitality)));
         }
 
         // The command to clothe the naked and visit the sick and the prisoner (Tizaz on mercy).
         [Fact]
         public void TendingTheSickClothingTheNaked_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("clothe the naked and tend the sick", new ClothingTheNaked(), new CaringForTheSick()));
+            OracleHarness.Righteous(OracleHarness.Witness("clothe the naked and tend the sick", VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.CaringForTheSick)));
         }
 
         // The command to walk in holiness and purity of heart before God (Tizaz on sanctification).
         [Fact]
         public void WalkingInHolinessAndPurity_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("walk in holiness and purity of heart", new Purity(), new SelfControl()));
+            OracleHarness.Righteous(OracleHarness.Witness("walk in holiness and purity of heart", VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
 
         // The ordinance to render every man his due in justice and truth (Tizaz).
         [Fact]
         public void RenderingJusticeAndTruth_IsRighteous()
         {
-            OracleHarness.Righteous(OracleHarness.Witness("render justice and speak the truth", new JustRecompense(), new TeachingTruth()));
+            OracleHarness.Righteous(OracleHarness.Witness("render justice and speak the truth", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
 
         // Tizaz forbids idolatry: turning from the Lord to serve other gods breaks the first ordinance.

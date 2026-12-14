@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/frame-title/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 206,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "frame-title",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/frame-title/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > iframe:nth-of-type(1)",
+      "snippet": "&lt;iframe src=&quot;https://example.org/map&quot;&gt;",
+      "message": "This frame has no title, so a screen reader cannot say what it is. Add a title attribute.",
+      "line": 10,
+      "column": 1,
+      "source": "native"
+    }
+  ]
+}

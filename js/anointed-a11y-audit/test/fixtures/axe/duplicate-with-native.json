@@ -1,0 +1,21 @@
+{
+  "url": "https://example.com/",
+  "violations": [
+    {
+      "id": "image-alt",
+      "impact": "critical",
+      "tags": ["cat.text-alternatives", "wcag2a", "wcag111"],
+      "help": "Images need a short text alternative.",
+      "helpUrl": "https://example.com/axe/image-alt",
+      "nodes": [
+        {
+          "html": "<img src=\"x.png\">",
+          "target": ["main > img"],
+          "failureSummary": "Fix any of the following:\n  Element has no alt attribute"
+        }
+      ]
+    }
+  ],
+  "incomplete": [],
+  "passes": []
+}

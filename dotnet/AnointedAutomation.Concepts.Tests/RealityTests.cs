@@ -14,7 +14,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void Witness_ReturnsTheHarmonizedResolution()
         {
             Reality reality = new Reality(new DivineCharacter(new Justice(), new Mercy()));
-            Act theCross = new Act("the cross", new Atonement(), new Pardon());
+            Act theCross = new Act("the cross", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon));
 
             Resolution resolution = reality.Witness(theCross);
 
@@ -27,7 +27,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // State and truth are one system: witnessing both judges the act and records it.
             Reality reality = new Reality(new DivineCharacter(new Justice(), new Mercy()));
-            Act deed = new Act("a kindness", new JustRecompense());
+            Act deed = new Act("a kindness", VirtueCatalog.Concept(VirtueId.JustRecompense));
 
             reality.Witness(deed);
 
@@ -52,7 +52,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void WitnessBorneOnAnIdol_RecordsGreaterDisorderThanOnGod()
         {
             // The same outwardly-right deed cannot hold on a dead foundation (1 Meqabyan).
-            Act deed = new Act("alms to be seen", new JustRecompense());
+            Act deed = new Act("alms to be seen", VirtueCatalog.Concept(VirtueId.JustRecompense));
 
             Reality onGod = Reality.Revealed();
             onGod.Witness(deed, Grounding.InGod());
@@ -69,7 +69,7 @@ namespace AnointedAutomation.Concepts.Tests
         {
             // The factory reveals reality already grounded in God's character; no facet is missing.
             Reality reality = Reality.Revealed();
-            Act theCross = new Act("the cross", new Atonement(), new Pardon());
+            Act theCross = new Act("the cross", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon));
 
             Resolution resolution = reality.Witness(theCross);
 

@@ -1,0 +1,12 @@
+{
+  "check": "dmarc",
+  "domain": "dmarc-timeout.example.com",
+  "organizationalDomain": "dmarc-timeout.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "_dmarc.dmarc-timeout.example.com": {
+      "TXT": "timeout"
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":1,"infoCount":0,"findings":[{"code":"dmarc.dns-error","severity":"warning","message":"The DNS TXT query for _dmarc.dmarc-timeout.example.com returned Timeout, so the DMARC policy is undetermined.","evidence":"TXT _dmarc.dmarc-timeout.example.com returned Timeout","docUrl":"https://www.rfc-editor.org/rfc/rfc7489#section-6.6.3"}]}
+}

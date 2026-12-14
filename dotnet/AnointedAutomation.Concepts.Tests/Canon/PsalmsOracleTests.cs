@@ -15,14 +15,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodIsRefugeAndSteadfastLove_IsADivineAct()
         {
             // "The LORD is my refuge ... his love endures forever." (Psalm 18; 136)
-            OracleHarness.DivineAct(OracleHarness.Witness("God my refuge", new Compassion(), new CovenantFaithfulness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God my refuge", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
         public void TheContriteHeart_IsRighteous()
         {
             // "Create in me a pure heart ... a broken and contrite heart you will not despise." (Psalm 51)
-            OracleHarness.Righteous(OracleHarness.Witness("a contrite heart", new Repentance(), new Humility()));
+            OracleHarness.Righteous(OracleHarness.Witness("a contrite heart", VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -31,7 +31,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Righteousness and peace kiss each other." (Psalm 85:10) Justice and mercy meet, as at
             // the cross.
             OracleHarness.DivineAct(OracleHarness.Witness("righteousness and peace meet",
-                new Righteousness(), new Pardon()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Pardon)));
         }
 
         [Fact]

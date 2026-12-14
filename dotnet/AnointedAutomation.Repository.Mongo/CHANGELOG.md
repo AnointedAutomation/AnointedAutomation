@@ -1,5 +1,13 @@
 # Changelog: AnointedAutomation.Repository.Mongo
 
+## 6.0.0 (breaking)
+
+One implementation of the shared BSON accessors (#798). `AnointedAutomation.Optimization.BsonMap` and `Bson.BsonValueExtensions` carried the same 18 null-safe readers; the copies are gone and `BsonMap` is the only one. The package now references `AnointedAutomation.Optimization` and the behaviour is the one the Repository.Mongo tests already pinned (range-checked narrowing, exact Int64 rendering above 2^53, `BsonNull` never rendered as text, invariant string parsing).
+
+- Removed from `BsonValueExtensions` (now `using AnointedAutomation.Optimization;`): `Has`, `GetStringOr`, `GetStringOrNull`, `GetIntOr`, `GetLongOr`, `GetDoubleOr`, `GetBoolOr`, `GetDateTimeOr`, `GetNullableDateTime`, `GetTrimmedStringOrNull` (both overloads), `GetNumberAsStringOrNull`, `GetDoubleCoercedOr`, `GetDoubleCoercedOrNull`, `GetBoolCoercedOrNull`, `AsStringOrNull`, `AsInt64Or`, `AsBooleanOr`, `AsNullableUtcDateTime`.
+- Kept, still in `AnointedAutomation.Repository.Mongo.Bson.BsonValueExtensions`: `GetValueOrNull`, `GetPath`, `PickFirstNonNull`, `GetFirstPresent`, `GetNonEmptyStringOrNull`, `GetStringFromPathsOrEmpty`, `GetIntegralInt64Or`, `GetIntegralInt32Or`, `GetInt64TruncOr`, `GetInt64FromPathsOr`, `GetFiniteDoubleCoercedOrNull`, `AsStringStrictOrNull`, `AsInt64TruncOr`, `AsIntegralOrNumericStringInt64Or`, `AsNullableInt32Trunc`, `AsInt64OrGidTailOrNull`, `AsIntegralOrGidTailInt64OrNull`, `AsQuantityInt32OrNull`.
+- No forwarding wrappers or `[Obsolete]` shims: add the Optimization import and call the same method names.
+
 ## 5.2.0
 
 Generic operations a database gateway needs, additive. Same shape as 5.1.0: every new `IMongoHelper` member has a default interface body, `MongoHelper` implements it through its durability policy and topology check, and `DelegatingMongoHelper` forwards it, so existing implementers and callers compile unchanged. An implementer that routes writes elsewhere (a queue, a journal) overrides `TryInsertAsync` and keeps the `MongoDurabilityPolicy` with the queued write.

@@ -25,9 +25,13 @@
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
     <PackageReference Include="Microsoft.Owin.Security.OpenIdConnect" Version="4.2.3" />
     <PackageReference Include="Microsoft.Owin.Security.Cookies" Version="4.2.3" />
-    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.23.0" />
+    <PackageReference Include="Microsoft.IdentityModel.Protocols.OpenIdConnect" Version="8.25.0" />
     <PackageReference Include="Microsoft.AspNet.Mvc" Version="5.3.0" />
-    <PackageReference Include="Microsoft.Bcl.TimeProvider" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Bcl.TimeProvider" Version="11.0.1" />
+    <!-- Microsoft.IdentityModel.Tokens floors Microsoft.Bcl.Cryptography at 10.0.2, and CVE-2026-128145
+         (GHSA-jhxf-6qff-p2jg) rates 10.0.0 to 10.0.15 high. This direct reference raises that floor to the patched
+         10.0.16 for the whole graph. -->
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
     <PackageReference Include="System.Text.Json" Version="8.0.6" />
   </ItemGroup>
 

@@ -26,7 +26,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God Himself teaching and ordering His Church through the apostolic deposit.
             OracleHarness.DivineAct(OracleHarness.Grounded("God delivers the apostolic church order to His Church through the Apostles",
                 Grounding.InGod(),
-                new TeachingTruth(), new CreationOrder(), new CovenantFaithfulness(), new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // the observance of the commandments of the Lord. (Gitsew, on study of Scripture)
             // Obedient, truth-loving devotion to God's word.
             OracleHarness.Righteous(OracleHarness.Witness("the faithful study the Scriptures and keep the commandments of the Lord",
-                new ObedienceToGod(), new TeachingTruth(), new RejoicingInTruth(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -46,7 +46,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // toward one another in the Lord. (Gitsew, on the duties of husband and wife)
             // Covenant faithfulness, purity, and kindness within marriage.
             OracleHarness.Righteous(OracleHarness.Witness("husband and wife keep faith and honor toward one another",
-                new CovenantFaithfulness(), new Fidelity(), new Purity(), new Kindness(), new SelfControl()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
 
         [Fact]
@@ -56,7 +56,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // guard the truth, and care for the people committed to him. (Gitsew, on the ministers)
             // Faithful shepherding: teaching truth, guarding, and serving the vulnerable.
             OracleHarness.Righteous(OracleHarness.Witness("the bishop shepherds, teaches, and guards the flock committed to him",
-                new TeachingTruth(), new Protection(), new CaringForTheSick(), new Fidelity(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -66,7 +66,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // the congregation. (Gitsew, on the office of deacon)
             // Lowly, generous service to the hungry and the sick.
             OracleHarness.Righteous(OracleHarness.Witness("the deacons serve the poor, feed the hungry, and tend the sick",
-                new FeedingTheHungry(), new CaringForTheSick(), new Generosity(), new Humility(), new Kindness()));
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.CaringForTheSick), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -76,7 +76,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // them. (Gitsew, on the duties of widows)
             // Honoring and providing for the vulnerable, the very mark of pure religion.
             OracleHarness.Righteous(OracleHarness.Witness("the church honors and provides for the widows",
-                new HonoringTheVulnerable(), new Compassion(), new Generosity(), new DefendingTheWeak(), new Kindness()));
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Kindness)));
         }
 
         [Fact]
@@ -86,7 +86,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // be kept in its right order. (Gitsew, on baptism)
             // Obedient guarding of the sacrament according to God's appointed order.
             OracleHarness.Righteous(OracleHarness.Witness("baptism is administered rightly by the ordained minister in its appointed order",
-                new ObedienceToGod(), new CreationOrder(), new Protection(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -96,7 +96,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // (Gitsew, on vows of virginity)
             // Pure, self-controlled consecration to God.
             OracleHarness.Righteous(OracleHarness.Witness("the consecrated keep their vow of virginity in purity unto the Lord",
-                new Purity(), new SelfControl(), new Worship(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Purity), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -106,7 +106,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // departed. (Gitsew, on the martyrs and the departed)
             // Reverent remembrance and honor of those who endured for the faith.
             OracleHarness.Righteous(OracleHarness.Witness("the faithful honor the martyrs and the faithful departed",
-                new Worship(), new HonoringTheVulnerable(), new Endurance(), new CourageousFaith(), new Mourning()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Mourning)));
         }
 
         [Fact]

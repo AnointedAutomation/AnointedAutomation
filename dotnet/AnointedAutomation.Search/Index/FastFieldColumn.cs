@@ -156,7 +156,7 @@ namespace AnointedAutomation.Search.Index
                         {
                             foreach (string? v in values)
                             {
-                                if (v is null)
+                                if (v == null)
                                 {
                                     continue;
                                 }

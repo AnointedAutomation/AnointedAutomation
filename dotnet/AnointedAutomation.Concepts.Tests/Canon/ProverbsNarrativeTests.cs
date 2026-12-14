@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The LORD by wisdom founded the earth; by understanding he established the heavens." (Proverbs 3:19-20)
             // God's own ordering of creation by wisdom.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD founds the earth by wisdom",
-                new CreationOrder(), new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -26,7 +26,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "When he established the heavens, I was there ... then I was beside him, like a master workman." (Proverbs 8:27-30)
             // Wisdom rejoicing in the truth of God's good creative order.
             OracleHarness.DivineAct(OracleHarness.Witness("Wisdom is beside God ordering creation",
-                new CreationOrder(), new RejoicingInTruth(), new Joy(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -35,7 +35,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Trust in the LORD with all your heart, and do not lean on your own understanding." (Proverbs 3:5-7)
             // The fear of the LORD that turns from evil and trusts him wholly.
             OracleHarness.Righteous(OracleHarness.Witness("Trust in the LORD and not your own understanding",
-                new Trust(), new Humility(), new ObedienceToGod(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Whoever is generous to the poor lends to the LORD." (Proverbs 19:17; 22:9; 14:31)
             // Honoring the Maker by feeding and caring for the needy.
             OracleHarness.Righteous(OracleHarness.Witness("The wise are generous and give bread to the poor",
-                new Generosity(), new FeedingTheHungry(), new HonoringTheVulnerable(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -53,7 +53,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Rescue those who are being taken away to death." (Proverbs 24:11-12)
             // Defending and delivering the helpless from destruction.
             OracleHarness.Righteous(OracleHarness.Witness("Deliver those being dragged to death",
-                new Deliverance(), new DefendingTheWeak(), new Protection(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -62,7 +62,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Open your mouth, judge righteously, defend the rights of the poor and needy." (Proverbs 31:8-9)
             // The royal charge to plead for the destitute.
             OracleHarness.Righteous(OracleHarness.Witness("Speak up and judge righteously for the needy",
-                new Righteousness(), new DefendingTheWeak(), new JustRecompense(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -71,8 +71,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "She opens her hand to the poor ... her household are clothed in scarlet." (Proverbs 31:20-21,30)
             // Diligent, God-fearing labor that feeds, clothes, and serves.
             OracleHarness.Righteous(OracleHarness.Witness("The excellent wife provides for her household and the poor",
-                new Generosity(), new FeedingTheHungry(), new ClothingTheNaked(),
-                new Endurance(), new Trustworthiness(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked),
+                VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Trustworthiness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -81,7 +81,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "A soft answer turns away wrath, but a harsh word stirs up anger." (Proverbs 15:1; 16:32)
             // The patient, self-controlled tongue that makes peace.
             OracleHarness.Righteous(OracleHarness.Witness("A soft answer turns away wrath",
-                new Gentleness(), new SelfControl(), new Patience(), new Peacemaking()));
+                VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.SelfControl), VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
@@ -90,7 +90,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "If your enemy is hungry, give him bread to eat; and if he is thirsty, give him water." (Proverbs 25:21-22)
             // Mercy that overcomes evil with good toward an enemy.
             OracleHarness.Righteous(OracleHarness.Witness("Give your hungry enemy bread and your thirsty enemy water",
-                new FeedingTheHungry(), new GivingDrink(), new Kindness(), new Forgiveness()));
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.GivingDrink), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Forgiveness)));
         }
 
         [Fact]

@@ -39,8 +39,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Ye have sown much, and bring in little ... Consider your ways." (Haggai 1:5-6,9-11)
             // God justly withholds rain and increase, that His people might weigh their neglect and return to Him.
             OracleHarness.DivineAct(OracleHarness.Witness("God withholds the harvest and the dew and calls the people to consider their ways",
-                new JustRecompense(), new Righteousness(), new TeachingTruth(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.TeachingTruth),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -49,8 +49,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Then Zerubbabel ... and Joshua ... with all the remnant ... obeyed the voice of the LORD ... and the people did fear before the LORD." (Haggai 1:12)
             // The governor, the high priest, and the people heed the prophet and turn back to the work in holy fear.
             OracleHarness.Righteous(OracleHarness.Witness("Zerubbabel, Joshua, and all the remnant obey the voice of the LORD and fear before Him",
-                new ObedienceToGod(), new Repentance(), new Humility(),
-                new Worship(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -59,8 +59,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I am with you, saith the LORD." (Haggai 1:13)
             // Through His messenger God speaks His abiding presence over the people who have turned back to obey.
             OracleHarness.DivineAct(OracleHarness.Witness("God declares through Haggai, I am with you, to His people who have returned to the work",
-                new Fidelity(), new CovenantFaithfulness(), new Protection(),
-                new Goodness(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -69,8 +69,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "And the LORD stirred up the spirit of Zerubbabel ... and ... Joshua ... and ... all the remnant; and they came and did work in the house of the LORD." (Haggai 1:14)
             // God Himself awakens their hearts so that they take up the labor on His house.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD stirs up the spirit of Zerubbabel, Joshua, and the remnant so they come and work on the house of God",
-                new CovenantFaithfulness(), new Fidelity(), new Goodness(),
-                new PromiseFulfilled(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness),
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -79,8 +79,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Be strong ... and work: for I am with you ... my spirit remaineth among you: fear ye not." (Haggai 2:4-5)
             // To the discouraged builders God pledges His presence and abiding Spirit, charging them to take courage.
             OracleHarness.DivineAct(OracleHarness.Witness("God commands the builders to be strong and work, for He is with them and His Spirit remains among them",
-                new Fidelity(), new CovenantFaithfulness(), new Protection(),
-                new Goodness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -89,8 +89,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The glory of this latter house shall be greater than of the former ... and in this place will I give peace." (Haggai 2:9)
             // God promises a surpassing glory for His house and the gift of His own peace within it.
             OracleHarness.DivineAct(OracleHarness.Witness("God promises that the latter glory of this house shall surpass the former and that He will give peace in this place",
-                new PromiseFulfilled(), new Peace(), new CovenantFaithfulness(),
-                new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -115,8 +115,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Consider now from this day ... from the day that the foundation of the LORD's temple was laid ... from this day will I bless you." (Haggai 2:18-19)
             // Where He had withheld, God now turns to bless His people from the day they resume His work.
             OracleHarness.DivineAct(OracleHarness.Witness("God promises that from the day the temple foundation is laid He will bless His people",
-                new Generosity(), new Goodness(), new PromiseFulfilled(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -125,8 +125,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will shake the heavens and the earth; And I will overthrow the throne of kingdoms ... every one by the sword of his brother." (Haggai 2:21-22)
             // God announces His sovereign judgment, toppling the powers of the nations in His appointed day.
             OracleHarness.DivineAct(OracleHarness.Witness("God declares He will shake the heavens and the earth and overthrow the thrones and kingdoms of the nations",
-                new JustRecompense(), new Righteousness(), new Deliverance(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -135,8 +135,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will take thee, O Zerubbabel ... my servant ... and will make thee as a signet: for I have chosen thee." (Haggai 2:23)
             // God sets His chosen servant as a signet ring, a sign of His covenant favor and the promise to come.
             OracleHarness.DivineAct(OracleHarness.Witness("God chooses Zerubbabel His servant and makes him as a signet ring",
-                new CovenantFaithfulness(), new PromiseFulfilled(), new Fidelity(),
-                new Goodness(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Protection)));
         }
     }
 }

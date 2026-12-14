@@ -1,5 +1,21 @@
 # Changelog: AnointedAutomation.Objects
 
+## 5.2.0 (breaking)
+
+The parameterized constructors of `Bill`, `Contact`, `User` (the legacy 14-parameter overload), `GoogleObjects` and
+`PaginatedResponse<T>` no longer substitute a blank object for a missing argument, so a bill or contact built without its
+required parts fails where it is built instead of surfacing later as blank fields. Reference and collection arguments are
+guarded with `ArgumentNullException.ThrowIfNull`; `Contact.firstName` and `Contact.lastName` with
+`ArgumentException.ThrowIfNullOrEmpty`.
+
+- Guarded arguments: `Bill` (`addressBilling`, `orders`, `paymentTypes`, `purchases`, `refunds`, `subscriptions`),
+  `Contact` (`firstName`, `lastName`), `User` legacy constructor (`ipAddresses`, `profile`), `GoogleObjects`
+  (`googleTokenInfo`, `userProfile`) and `PaginatedResponse<T>` (`data`).
+- `User`'s legacy constructor parameters `ipAddresses` and `profile` are now non-nullable, so a caller passing `null`
+  gets a compiler warning (an error under `TreatWarningsAsErrors`).
+- Unchanged: the parameterless constructors (serializers still use them, and BSON/JSON round trips pass), the
+  `banned`/`createdDate`/`lastActiveDate` date defaults, and the full `User` constructors.
+
 ## 5.1.0 (additive)
 
 `ResponseData.Links` and `ResponseData<T>.Links` gain three keys: `MCP` (https://mcp.anointedautomation.net), `StoreCredit`

@@ -29,9 +29,9 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Each human response to God's faithfulness reads as fully upholding the facet, because it
             // reflects His own steadfastness; none of them IS the attribute.
-            Assert.Equal(1.0, OracleHarness.Witness("keeping covenant", new CovenantFaithfulness()).Reading("Faithfulness"));
-            Assert.Equal(1.0, OracleHarness.Witness("obeying God", new ObedienceToGod()).Reading("Faithfulness"));
-            Assert.Equal(1.0, OracleHarness.Witness("trusting God", new Trust()).Reading("Faithfulness"));
+            Assert.Equal(1.0, OracleHarness.Witness("keeping covenant", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)).Reading("Faithfulness"));
+            Assert.Equal(1.0, OracleHarness.Witness("obeying God", VirtueCatalog.Concept(VirtueId.ObedienceToGod)).Reading("Faithfulness"));
+            Assert.Equal(1.0, OracleHarness.Witness("trusting God", VirtueCatalog.Concept(VirtueId.Trust)).Reading("Faithfulness"));
         }
 
         [Fact]
@@ -39,7 +39,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "In him all things hold together" (Colossians 1:17) is downstream of His faithfulness,
             // so CreationOrder upholds the same one facet rather than a facet of its own.
-            Assert.Equal(1.0, OracleHarness.Witness("the courses of creation kept", new CreationOrder()).Reading("Faithfulness"));
+            Assert.Equal(1.0, OracleHarness.Witness("the courses of creation kept", VirtueCatalog.Concept(VirtueId.CreationOrder)).Reading("Faithfulness"));
         }
 
         [Fact]

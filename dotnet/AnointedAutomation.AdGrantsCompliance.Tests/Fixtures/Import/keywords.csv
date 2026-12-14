@@ -1,0 +1,5 @@
+Campaign,Ad group,Keyword,Match type,Keyword status,Quality Score,Impr.,Clicks
+Meals for Families,Weeknight Meals,food pantry near me,Phrase,Enabled,8,"1,240",93
+Meals for Families,Weeknight Meals,free meals for families,Exact,Enabled,6,890,41
+Meals for Families,Weekend Pantry,weekend food pantry,Broad,Enabled,3,--,--
+Volunteer Drive,Volunteer Signup,volunteer opportunities,Phrase,Paused,5,110,2

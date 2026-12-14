@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Mordecai learns of Bigthan and Teresh's plot and discloses it through Esther, saving the king (Esther 2:21-23).
             OracleHarness.Righteous(OracleHarness.Witness("Mordecai exposes the plot and protects the king's life",
-                new Protection(), new Trustworthiness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Trustworthiness)));
         }
 
         [Fact]
@@ -25,7 +25,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Mordecai will not bow or do reverence to Haman, keeping faith though it costs him (Esther 3:2-4).
             OracleHarness.Righteous(OracleHarness.Witness("Mordecai refuses to bow to Haman",
-                new CourageousFaith(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -61,7 +61,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Mordecai and all the Jews fast, weep, and mourn, turning to God in their distress (Esther 4:1-3).
             OracleHarness.Righteous(OracleHarness.Witness("the Jews fast and mourn before God",
-                new Mourning(), new Repentance(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -69,7 +69,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "If I perish, I perish" — Esther risks her life to intercede for her people (Esther 4:15-16).
             OracleHarness.Righteous(OracleHarness.Witness("Esther risks her life to plead for her people",
-                new CourageousFaith(), new SelfSacrifice(), new DefendingTheWeak()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // In the Greek Addition, Esther prays to the Lord and her plea is answered as His deliverance (Esther [Greek] C/D).
             OracleHarness.DivineAct(OracleHarness.Grounded("Esther prays to the LORD and is delivered",
-                Grounding.InGod(), new Worship(), new Deliverance(), new CovenantFaithfulness()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -85,7 +85,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // The unrewarded good deed is remembered, and Mordecai is paraded in royal honor (Esther 6:1-11).
             OracleHarness.Righteous(OracleHarness.Witness("Mordecai is justly honored for his faithfulness",
-                new JustRecompense(), new HonoringTheVulnerable()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable)));
         }
 
         [Fact]
@@ -93,7 +93,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Haman is hanged on the very gallows he raised for Mordecai — evil recoils on its author (Esther 7:9-10).
             OracleHarness.Righteous(OracleHarness.Witness("Haman is hanged on the gallows he built",
-                new JustRecompense(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -101,7 +101,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // By a counter-decree the Jews are saved, given rest from their enemies, and preserved (Esther 8:11-17; 9:1-5).
             OracleHarness.DivineAct(OracleHarness.Grounded("God delivers the Jews and grants them rest",
-                Grounding.InGod(), new Deliverance(), new Protection(), new CovenantFaithfulness()));
+                Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -109,7 +109,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Days of feasting, joy, and sending portions and gifts to the poor are appointed forever (Esther 9:20-22).
             OracleHarness.Righteous(OracleHarness.Witness("Purim kept with joy and gifts to the poor",
-                new Joy(), new Generosity(), new FeedingTheHungry()));
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.FeedingTheHungry)));
         }
     }
 }

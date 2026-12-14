@@ -17,8 +17,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The LORD will roar from Zion ... For three transgressions of Damascus, and for four." (Amos 1:2-3)
             // God, the righteous Judge of all peoples, declares just recompense on the surrounding nations.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD roars from Zion and judges the transgressions of the nations",
-                new Righteousness(), new JustRecompense(), new TeachingTruth(),
-                new RejoicingInTruth(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.TeachingTruth),
+                VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -74,8 +74,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I brought you up from the land of Egypt, and led you forty years through the wilderness." (Amos 2:10)
             // God recalls His saving deliverance and faithful provision, the ground of His covenant claim.
             OracleHarness.DivineAct(OracleHarness.Witness("God reminds Israel He delivered them from Egypt and led them through the wilderness",
-                new Deliverance(), new CovenantFaithfulness(), new Protection(),
-                new PromiseFulfilled(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -84,8 +84,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Surely the Lord GOD will do nothing, but he revealeth his secret unto his servants the prophets." (Amos 3:7)
             // God graciously discloses His purposes through the prophets, teaching truth before judgment falls.
             OracleHarness.DivineAct(OracleHarness.Witness("The Lord reveals His secret counsel to His servants the prophets",
-                new TeachingTruth(), new RejoicingInTruth(), new Fidelity(),
-                new CovenantFaithfulness(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -105,8 +105,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Seek ye me, and ye shall live ... Seek good, and not evil, that ye may live." (Amos 5:4,14)
             // The prophet pleads with Israel to turn from death to life by seeking the LORD and good.
             OracleHarness.Righteous(OracleHarness.Witness("Amos calls Israel to seek the LORD and seek good that they may live",
-                new Repentance(), new TeachingTruth(), new HungerForRighteousness(),
-                new Worship(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.HungerForRighteousness),
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -115,8 +115,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "let judgment run down as waters, and righteousness as a mighty stream." (Amos 5:24)
             // God rejects empty festivals and demands a flood of justice and unending righteousness instead.
             OracleHarness.DivineAct(OracleHarness.Witness("God commands that justice roll down like waters and righteousness like a mighty stream",
-                new Righteousness(), new JustRecompense(), new DefendingTheWeak(),
-                new TeachingTruth(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.DefendingTheWeak),
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -136,8 +136,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "O Lord GOD, forgive, I beseech thee: by whom shall Jacob arise? for he is small." (Amos 7:2,5)
             // Seeing the locust and fire, the prophet pleads for mercy, and the LORD relents from the judgment.
             OracleHarness.Righteous(OracleHarness.Witness("Amos intercedes for small Jacob and pleads with God to forgive",
-                new Compassion(), new HonoringTheVulnerable(), new Humility(),
-                new Trust(), new DefendingTheWeak()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.DefendingTheWeak)));
         }
 
         [Fact]
@@ -168,8 +168,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "In that day will I raise up the tabernacle of David that is fallen ... I will bring again the captivity." (Amos 9:11-15)
             // After judgment, God pledges to rebuild David's fallen house and plant His people never to be uprooted.
             OracleHarness.DivineAct(OracleHarness.Witness("God promises to raise up the fallen tabernacle of David and restore the fortunes of His people",
-                new RestoringLife(), new PromiseFulfilled(), new CovenantFaithfulness(),
-                new Healing(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
     }
 }

@@ -4,6 +4,7 @@
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 //Stewarded by Alexander Fields
 
+using System;
 using System.Runtime.Serialization;
 
 namespace AnointedAutomation.Objects.Billing
@@ -29,11 +30,18 @@ namespace AnointedAutomation.Objects.Billing
         /// <param name="lastName">The person's last name (required).</param>
         /// <param name="middleName">The person's middle name (optional).</param>
         /// <param name="number">The person's phone number.</param>
+        /// <exception cref="ArgumentException">
+        /// Thrown when <paramref name="firstName"/> or <paramref name="lastName"/> is null or empty. No blank name is
+        /// substituted.
+        /// </exception>
         public Contact(System.DateTime dob, string firstName, string lastName, string middleName, ulong number)
         {
+            ArgumentException.ThrowIfNullOrEmpty(firstName);
+            ArgumentException.ThrowIfNullOrEmpty(lastName);
+
             this.dob = dob != default ? dob : new System.DateTime(1900, 1, 1);
-            this.FirstName = firstName ?? "";
-            this.LastName = lastName ?? "";
+            this.FirstName = firstName;
+            this.LastName = lastName;
             this.MiddleName = middleName;
             this.number = number;
         }

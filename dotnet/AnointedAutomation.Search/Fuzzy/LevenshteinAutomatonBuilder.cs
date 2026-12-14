@@ -44,7 +44,7 @@ namespace AnointedAutomation.Search.Fuzzy
         /// <summary>DFA matching strings within MaxDistance of <paramref name="query"/>.</summary>
         public LevenshteinDfa BuildDfa(string query)
         {
-            if (query is null)
+            if (query == null)
             {
                 throw new ArgumentNullException(nameof(query));
             }
@@ -54,7 +54,7 @@ namespace AnointedAutomation.Search.Fuzzy
         /// <summary>DFA matching strings that START with something within MaxDistance of <paramref name="query"/>.</summary>
         public LevenshteinDfa BuildPrefixDfa(string query)
         {
-            if (query is null)
+            if (query == null)
             {
                 throw new ArgumentNullException(nameof(query));
             }

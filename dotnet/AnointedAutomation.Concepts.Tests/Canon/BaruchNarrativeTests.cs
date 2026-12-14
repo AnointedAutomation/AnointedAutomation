@@ -19,7 +19,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // (Baruch 1:1-5)
             // A humbled, mourning people turning to the Lord in repentance.
             OracleHarness.Righteous(OracleHarness.Witness("the exiles hear Baruch's book and weep, fast, and pray before the Lord",
-                new Mourning(), new Humility(), new Repentance(), new Worship(), new Trust()));
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -29,7 +29,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // the life of Nebuchadnezzar and for themselves. (Baruch 1:6-14)
             // Generous, worshipful provision and intercession for the welfare of others.
             OracleHarness.Righteous(OracleHarness.Witness("the exiles send money to Jerusalem for sacrifices and pray for the people",
-                new Generosity(), new Worship(), new ObedienceToGod(), new Peacemaking()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
@@ -51,7 +51,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // A penitent appeal resting wholly on God's covenant faithfulness and mercy.
             OracleHarness.Righteous(OracleHarness.Grounded("Israel prays for mercy, appealing to God's covenant",
                 Grounding.InGod(),
-                new Repentance(), new Humility(), new Trust(), new CovenantFaithfulness(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -72,7 +72,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God Himself reveals wisdom, the book of the commandments, to His people.
             OracleHarness.DivineAct(OracleHarness.Grounded("God finds out all wisdom and gives her to Jacob His servant",
                 Grounding.InGod(),
-                new TeachingTruth(), new CreationOrder(), new CovenantFaithfulness(), new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -82,7 +82,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // that thou mayest be illuminated." (Baruch 4:2-4)
             // A call to obedient return to God's commandments, the way of life.
             OracleHarness.Righteous(OracleHarness.Witness("Baruch exhorts Israel to take hold of wisdom and walk in God's light",
-                new TeachingTruth(), new ObedienceToGod(), new Repentance(), new RejoicingInTruth()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.RejoicingInTruth)));
         }
 
         [Fact]
@@ -92,7 +92,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // and cry unto God." (Baruch 4:9-29)
             // Maternal mourning joined to a steadfast call to repentance and trust.
             OracleHarness.Righteous(OracleHarness.Witness("Zion mourns her exiled children and calls them to cry unto God",
-                new Mourning(), new Compassion(), new Repentance(), new Trust(), new TeachingTruth()));
+                VirtueCatalog.Concept(VirtueId.Mourning), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.TeachingTruth)));
         }
 
         [Fact]
@@ -104,8 +104,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // God's saving promise: He gathers His scattered people in mercy and righteousness.
             OracleHarness.DivineAct(OracleHarness.Grounded("God promises to gather the exiles home in glory, mercy, and joy",
                 Grounding.InGod(),
-                new Deliverance(), new PromiseFulfilled(), new CovenantFaithfulness(),
-                new Compassion(), new Righteousness(), new Joy()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -115,7 +115,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // think or say that they are gods?" (Baruch 6:4-23)
             // True teaching that exposes idols as powerless, guarding the people from false worship.
             OracleHarness.Righteous(OracleHarness.Witness("the exiles are warned that the idols of Babylon are no gods",
-                new TeachingTruth(), new RejoicingInTruth(), new Protection(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]

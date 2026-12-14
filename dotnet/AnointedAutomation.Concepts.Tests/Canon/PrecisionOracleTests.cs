@@ -20,7 +20,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TheCross_IsExactlyOneCoherence_ZeroDisorder_AllFacetsFull()
         {
             Resolution r = OracleHarness.Witness("the cross",
-                new SelfSacrifice(), new Atonement(), new Pardon(), new CovenantFaithfulness());
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
 
             OracleHarness.FullyDivine(r);
             OracleHarness.Facet(r, "Love", 1.0);
@@ -34,7 +34,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Justice, mercy, and humility together touch every facet of God's character at once.
             Resolution r = OracleHarness.Witness("act justly, love mercy, walk humbly",
-                new JustRecompense(), new Compassion(), new Humility());
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Humility));
 
             OracleHarness.Exact(r, 1.0, 0.0);
         }
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         [Fact]
         public void TheGoodSamaritan_ReadsLoveAndMercyExactlyFull()
         {
-            Resolution r = OracleHarness.Witness("the Good Samaritan", new Compassion(), new Protection());
+            Resolution r = OracleHarness.Witness("the Good Samaritan", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection));
 
             OracleHarness.Exact(r, 0.75, 0.0);
             OracleHarness.Facet(r, "Love", 1.0);
@@ -96,8 +96,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void IdolGrounding_HalvesCoherence_AndFloorsDisorderAtHalf()
         {
             // The same right act of worship, borne on a dead idol, drifts toward non-being (1 Meqabyan).
-            Resolution onGod = OracleHarness.Grounded("worship", Grounding.InGod(), new Worship());
-            Resolution onIdol = OracleHarness.Grounded("worship", Grounding.InIdol("a dead idol"), new Worship());
+            Resolution onGod = OracleHarness.Grounded("worship", Grounding.InGod(), VirtueCatalog.Concept(VirtueId.Worship));
+            Resolution onIdol = OracleHarness.Grounded("worship", Grounding.InIdol("a dead idol"), VirtueCatalog.Concept(VirtueId.Worship));
 
             Assert.Equal(0.0, onGod.Disorder);
             Assert.Equal(onGod.Coherence * 0.5, onIdol.Coherence);

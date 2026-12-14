@@ -35,7 +35,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Tokenize(string text)
         {
-            if (text is null)
+            if (text == null)
             {
                 throw new ArgumentNullException(nameof(text));
             }

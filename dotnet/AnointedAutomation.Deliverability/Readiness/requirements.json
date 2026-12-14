@@ -1,0 +1,18 @@
+[
+  { "id": "spf", "provider": "gmail", "check": "spf-valid", "hard": true, "bulkOnly": false, "marketingOnly": false, "weight": 20, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "dkim", "provider": "gmail", "check": "dkim-valid", "hard": true, "bulkOnly": false, "marketingOnly": false, "weight": 20, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "dmarc", "provider": "gmail", "check": "dmarc-published", "hard": true, "bulkOnly": true, "marketingOnly": false, "weight": 20, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "one-click-unsubscribe", "provider": "gmail", "check": "unsubscribe-one-click", "hard": true, "bulkOnly": true, "marketingOnly": true, "weight": 15, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "ptr", "provider": "gmail", "check": "ptr-forward-confirmed", "hard": true, "bulkOnly": false, "marketingOnly": false, "weight": 10, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "spam-rate", "provider": "gmail", "check": "spam-rate-below-0.30", "hard": true, "bulkOnly": true, "marketingOnly": false, "weight": 10, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "tls", "provider": "gmail", "check": "tls", "hard": false, "bulkOnly": false, "marketingOnly": false, "weight": 0, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "message-format", "provider": "gmail", "check": "rfc5322-format", "hard": false, "bulkOnly": false, "marketingOnly": false, "weight": 0, "source": "https://support.google.com/a/answer/81126" },
+  { "id": "spf", "provider": "yahoo", "check": "spf-valid", "hard": true, "bulkOnly": false, "marketingOnly": false, "weight": 20, "source": "https://senders.yahooinc.com/best-practices" },
+  { "id": "dkim", "provider": "yahoo", "check": "dkim-valid", "hard": true, "bulkOnly": false, "marketingOnly": false, "weight": 20, "source": "https://senders.yahooinc.com/best-practices" },
+  { "id": "dmarc", "provider": "yahoo", "check": "dmarc-published", "hard": true, "bulkOnly": true, "marketingOnly": false, "weight": 20, "source": "https://senders.yahooinc.com/best-practices" },
+  { "id": "one-click-unsubscribe", "provider": "yahoo", "check": "unsubscribe-one-click", "hard": true, "bulkOnly": true, "marketingOnly": true, "weight": 15, "source": "https://senders.yahooinc.com/best-practices" },
+  { "id": "ptr", "provider": "yahoo", "check": "ptr-forward-confirmed", "hard": true, "bulkOnly": false, "marketingOnly": false, "weight": 10, "source": "https://senders.yahooinc.com/best-practices" },
+  { "id": "spam-rate", "provider": "yahoo", "check": "spam-rate-below-0.30", "hard": true, "bulkOnly": true, "marketingOnly": false, "weight": 10, "source": "https://senders.yahooinc.com/best-practices" },
+  { "id": "tls", "provider": "yahoo", "check": "tls", "hard": false, "bulkOnly": false, "marketingOnly": false, "weight": 0, "source": "https://senders.yahooinc.com/best-practices" },
+  { "id": "message-format", "provider": "yahoo", "check": "rfc5322-format", "hard": false, "bulkOnly": false, "marketingOnly": false, "weight": 0, "source": "https://senders.yahooinc.com/best-practices" }
+]

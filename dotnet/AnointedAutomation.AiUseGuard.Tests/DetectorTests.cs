@@ -1,0 +1,190 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using AnointedAutomation.AiUseGuard;
+using AnointedAutomation.AiUseGuard.Detectors;
+using Xunit;
+
+namespace AnointedAutomation.AiUseGuard.Tests
+{
+    public class DetectorTests
+    {
+        /// <summary>Proves the email detector finds an address and reports its exact span.</summary>
+        [Fact]
+        public void EmailDetector_FindsAddressAndSpan()
+        {
+            EmailDetector detector = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
+            string text = "Write to mary@example.org today.";
+
+            IReadOnlyList<Detection> matches = detector.Detect(text);
+
+            Assert.Single(matches);
+            Assert.Equal(DetectorIds.Email, matches[0].DetectorId);
+            Assert.Equal(RedactionCategory.Email, matches[0].category);
+            Assert.Equal("mary@example.org", matches[0].Value);
+            Assert.Equal(text.IndexOf("mary@example.org", StringComparison.Ordinal), matches[0].start);
+            Assert.Equal(16, matches[0].length);
+        }
+
+        /// <summary>Proves each detector rejects a null prompt instead of guessing.</summary>
+        [Fact]
+        public void Detect_NullText_ThrowsArgumentNullException()
+        {
+            EmailDetector email = new EmailDetector(new EmailDetectorOptions(detectObfuscated: false));
+            PhoneDetector phone = new PhoneDetector();
+            SsnDetector ssn = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
+
+            Assert.Throws<ArgumentNullException>(() => email.Detect(null!));
+            Assert.Throws<ArgumentNullException>(() => phone.Detect(null!));
+            Assert.Throws<ArgumentNullException>(() => ssn.Detect(null!));
+        }
+
+        /// <summary>Proves the phone detector finds the common written forms and not a shorter number.</summary>
+        [Fact]
+        public void PhoneDetector_FindsCommonForms()
+        {
+            PhoneDetector detector = new PhoneDetector();
+
+            Assert.Single(detector.Detect("Call (555) 234-5678."));
+            Assert.Single(detector.Detect("Call 555-234-5678."));
+            Assert.Single(detector.Detect("Call +1 555 234 5678."));
+            Assert.Empty(detector.Detect("Call 555-1234."));
+        }
+
+        /// <summary>Proves the Social Security detector accepts an issued number and rejects each unissued group.</summary>
+        [Fact]
+        public void SocialSecurityDetector_AppliesTheIssuedRules()
+        {
+            SsnDetector detector = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
+
+            Assert.Single(detector.Detect("SSN 123-45-6789."));
+            Assert.Empty(detector.Detect("SSN 000-45-6789."));
+            Assert.Empty(detector.Detect("SSN 666-45-6789."));
+            Assert.Empty(detector.Detect("SSN 912-45-6789."));
+            Assert.Empty(detector.Detect("SSN 123-00-6789."));
+            Assert.Empty(detector.Detect("SSN 123-45-0000."));
+        }
+
+        /// <summary>Proves the name detector finds a gazetteer name in any case and a name after a title.
+        /// </summary>
+        [Fact]
+        public void NameDetector_FindsGazetteerAndTitledNames()
+        {
+            NameDetector detector = new NameDetector(
+                new string[] { "Mary Johnson" },
+                detectCueNames: true,
+                detectCapitalisedSequences: false);
+            string text = "Pastor Anna Hale met mary johnson.";
+
+            IReadOnlyList<Detection> matches = detector.Detect(text);
+
+            Assert.Equal(2, matches.Count);
+            Assert.Contains(matches, match => string.Equals(match.Value, "Anna Hale", StringComparison.Ordinal));
+            Assert.Contains(matches, match => string.Equals(match.Value, "mary johnson", StringComparison.Ordinal));
+            Assert.All(matches, match => Assert.Equal(RedactionCategory.PersonName, match.category));
+        }
+
+        /// <summary>Proves a name without a title or a gazetteer entry is not masked, so ordinary capitalized words survive.
+        /// </summary>
+        [Fact]
+        public void NameDetector_LeavesBareNamesAlone()
+        {
+            NameDetector detector = new NameDetector(
+                Array.Empty<string>(),
+                detectCueNames: true,
+                detectCapitalisedSequences: false);
+
+            Assert.Empty(detector.Detect("Grace Church meets on Sunday."));
+        }
+
+        /// <summary>Proves the name detector rejects a blank gazetteer entry and a null gazetteer.</summary>
+        [Fact]
+        public void NameDetector_RejectsBlankGazetteerEntry()
+        {
+            Assert.Throws<ArgumentException>(() => new NameDetector(
+                new string[] { "Mary Johnson", " " },
+                detectCueNames: true,
+                detectCapitalisedSequences: false));
+            Assert.Throws<ArgumentNullException>(() => new NameDetector(
+                null!,
+                detectCueNames: true,
+                detectCapitalisedSequences: false));
+        }
+
+        /// <summary>Proves the address detector finds a house number and street suffix.</summary>
+        [Fact]
+        public void AddressDetector_FindsStreetAddress()
+        {
+            AddressDetector detector = new AddressDetector();
+            string text = "She lives at 12 Chapel Lane, Brookfield.";
+
+            IReadOnlyList<Detection> matches = detector.Detect(text);
+
+            Assert.Single(matches);
+            Assert.Equal("12 Chapel Lane", matches[0].Value);
+            Assert.Equal(RedactionCategory.StreetAddress, matches[0].category);
+        }
+
+        /// <summary>Proves the default set covers every built-in category once and runs the name and address detectors.
+        /// </summary>
+        [Fact]
+        public void BuiltInDetectors_CoverEveryCategoryOnce()
+        {
+            IReadOnlyList<IDetector> detectors = BuiltInDetectors.All();
+
+            Assert.Equal(6, detectors.Count);
+            HashSet<string> ids = new HashSet<string>(StringComparer.Ordinal);
+            Assert.All(detectors, detector => Assert.True(ids.Add(detector.Id)));
+            Assert.Contains(detectors, detector => string.Equals(detector.Id, DetectorIds.Name, StringComparison.Ordinal));
+            Assert.Contains(detectors, detector => string.Equals(detector.Id, DetectorIds.Address, StringComparison.Ordinal));
+            Assert.DoesNotContain(detectors, detector => string.Equals(detector.Id, "name", StringComparison.Ordinal));
+            Assert.DoesNotContain(detectors, detector => string.Equals(detector.Id, "address", StringComparison.Ordinal));
+            Assert.Contains(detectors, detector => detector.category == RedactionCategory.Email);
+            Assert.Contains(detectors, detector => detector.category == RedactionCategory.Phone);
+            Assert.Contains(detectors, detector => detector.category == RedactionCategory.SocialSecurityNumber);
+            Assert.Contains(detectors, detector => detector.category == RedactionCategory.PersonName);
+            Assert.Contains(detectors, detector => detector.category == RedactionCategory.StreetAddress);
+            Assert.Contains(detectors, detector => detector.category == RedactionCategory.PastoralNote);
+        }
+
+        /// <summary>
+        /// Proves the default detectors leave nine bare digits alone, so an order number or a ZIP+4 code is not masked
+        /// as a Social Security number without the caller turning that form on.
+        /// </summary>
+        [Fact]
+        public void BuiltInDetectors_LeaveBareNineDigitsAlone()
+        {
+            PromptRedactor redactor = new PromptRedactor(TestGuards.Default());
+
+            Assert.Empty(redactor.Redact("Order 123456789 shipped to ZIP 62704-1234.").Detections);
+            Assert.Single(new PromptRedactor(TestGuards.Default()).Redact("SSN 123-45-6789 on file.").Detections);
+        }
+
+        /// <summary>Proves a match rejects a category of None, a negative start, a non-positive length and a wrong value length.</summary>
+        [Fact]
+        public void Detection_ValidatesItsSpan()
+        {
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.None, 0, 5, "a@b.c"));
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.Email, -1, 5, "a@b.c"));
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.Email, 0, 0, "a@b.c"));
+            Assert.Throws<ArgumentException>(() => new Detection("email", RedactionCategory.Email, 0, 5, "a@b.cc"));
+            Assert.Throws<ArgumentException>(() => new Detection(" ", RedactionCategory.Email, 0, 5, "a@b.c"));
+        }
+
+        /// <summary>Proves the Social Security detector finds the spaced form and a bare number that follows an SSN cue.</summary>
+        [Fact]
+        public void SocialSecurityDetector_FindsSpacedAndCuedBareForms()
+        {
+            SsnDetector separated = new SsnDetector(new SsnDetectorOptions(allowUndashed: false, useContextKeywords: true));
+            SsnDetector undashed = new SsnDetector(new SsnDetectorOptions(allowUndashed: true, useContextKeywords: true));
+
+            Assert.Single(separated.Detect("SSN 123 45 6789."));
+            Assert.Single(undashed.Detect("SSN: 123456789."));
+            Assert.Single(undashed.Detect("Social Security number 123456789."));
+            Assert.Empty(undashed.Detect("SSN 000 45 6789."));
+            Assert.Empty(undashed.Detect("SSN 666456789."));
+        }
+
+    }
+}

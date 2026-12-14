@@ -67,7 +67,7 @@ namespace AnointedAutomation.Search.Query
         /// <summary>Documents having any of <paramref name="keywords"/> in a keyword field.</summary>
         public static FastFieldFilter AnyKeyword(string field, IReadOnlyList<string> keywords)
         {
-            if (keywords is null || keywords.Count == 0)
+            if (keywords == null || keywords.Count == 0)
             {
                 throw new ArgumentException("At least one keyword is required.", nameof(keywords));
             }
@@ -77,7 +77,7 @@ namespace AnointedAutomation.Search.Query
         /// <summary>Documents having none of <paramref name="keywords"/> in a keyword field.</summary>
         public static FastFieldFilter NoKeyword(string field, IReadOnlyList<string> keywords)
         {
-            if (keywords is null || keywords.Count == 0)
+            if (keywords == null || keywords.Count == 0)
             {
                 throw new ArgumentException("At least one keyword is required.", nameof(keywords));
             }

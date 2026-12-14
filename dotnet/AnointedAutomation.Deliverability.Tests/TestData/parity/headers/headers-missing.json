@@ -1,0 +1,6 @@
+{
+  "check": "headers",
+  "kind": "marketing",
+  "headers": "From: news@example.com\nSubject: Weekly news\n",
+  "expected": {"passed":false,"errorCount":3,"warningCount":0,"infoCount":0,"findings":[{"code":"unsub.missing","severity":"error","message":"The marketing message has no List-Unsubscribe header, so a reader has no way to opt out.","evidence":"no List-Unsubscribe header","docUrl":"https://www.rfc-editor.org/rfc/rfc2369#section-3.2"},{"code":"unsub.no-dkim-signature","severity":"error","message":"The marketing message has no DKIM-Signature header, so neither unsubscribe header is signed.","evidence":"no DKIM-Signature header","docUrl":"https://www.rfc-editor.org/rfc/rfc8058#section-4"},{"code":"unsub.no-post-header","severity":"error","message":"The marketing message has no List-Unsubscribe-Post header, so a mail client cannot unsubscribe in one click.","evidence":"no List-Unsubscribe-Post header","docUrl":"https://www.rfc-editor.org/rfc/rfc8058#section-3.1"}]}
+}

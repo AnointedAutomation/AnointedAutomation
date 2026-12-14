@@ -1,0 +1,26 @@
+Sender profile: bulk=true, marketing
+Score: 100/100
+
+INFO readiness.not-assessed: The Gmail requirement message-format was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://support.google.com/a/answer/81126
+
+INFO readiness.not-assessed: The Gmail requirement one-click-unsubscribe was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://support.google.com/a/answer/81126
+
+INFO readiness.not-assessed: The Gmail requirement tls was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://support.google.com/a/answer/81126
+
+INFO readiness.not-assessed: The Yahoo requirement message-format was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://senders.yahooinc.com/best-practices
+
+INFO readiness.not-assessed: The Yahoo requirement one-click-unsubscribe was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://senders.yahooinc.com/best-practices
+
+INFO readiness.not-assessed: The Yahoo requirement tls was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://senders.yahooinc.com/best-practices

@@ -283,7 +283,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var logs = IPBlacklistMiddleware.GetLogs();
             Assert.NotEmpty(logs);
             var lastLog = logs[logs.Count - 1];
-            Assert.Contains("unauthorized", lastLog.Message?.ToLower());
+            Assert.NotNull(lastLog.Message);
+            Assert.Contains("unauthorized", lastLog.Message.ToLower());
         }
 
         /// <summary>
@@ -326,7 +327,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             var logs = IPBlacklistMiddleware.GetLogs();
             Assert.NotEmpty(logs);
             var lastLog = logs[logs.Count - 1];
-            Assert.Contains("forbidden", lastLog.Message?.ToLower());
+            Assert.NotNull(lastLog.Message);
+            Assert.Contains("forbidden", lastLog.Message.ToLower());
         }
 
         /// <summary>

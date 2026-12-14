@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 // Edited by Takeria Thompson
+using AnointedAutomation.Concepts.Conscience;
 using System.Collections.Generic;
 using System.Reflection;
 
@@ -41,12 +42,24 @@ namespace AnointedAutomation.Concepts
         };
 
         /// <summary>
-        /// Every concrete <see cref="MoralConcept"/> in this library, ordered by name.
+        /// Every <see cref="MoralConcept"/> in this library, ordered by name: the concrete classes
+        /// found in the assembly plus every catalogued virtue except Love (which is the love triad,
+        /// not a moral concept).
         /// </summary>
         /// <returns>One instance of each moral concept.</returns>
         public static IReadOnlyList<MoralConcept> MoralConcepts()
         {
-            return Instances<MoralConcept>();
+            List<MoralConcept> concepts = Instances<MoralConcept>();
+            foreach (VirtueEntry entry in VirtueCatalog.All)
+            {
+                if (entry.Id != VirtueId.Love)
+                {
+                    concepts.Add(VirtueCatalog.Concept(entry.Id));
+                }
+            }
+
+            concepts.Sort((MoralConcept a, MoralConcept b) => string.CompareOrdinal(a.Name, b.Name));
+            return concepts;
         }
 
         /// <summary>
@@ -178,6 +191,83 @@ namespace AnointedAutomation.Concepts
                     }
 
                     writer.WriteEndArray();
+
+                    writer.WriteStartArray("virtueCatalog");
+                    foreach (VirtueEntry virtue in VirtueCatalog.All)
+                    {
+                        writer.WriteStartObject();
+                        writer.WriteNumber("id", (uint)virtue.Id);
+                        writer.WriteString("name", virtue.Name);
+                        writer.WriteString("category", virtue.Category.ToString());
+                        writer.WriteString("greek", virtue.GreekTerm);
+                        writer.WriteString("hebrew", virtue.HebrewTerm);
+                        writer.WriteString("note", virtue.Note);
+                        writer.WriteStartArray("scripture");
+                        foreach (ScriptureReference reference in virtue.References)
+                        {
+                            writer.WriteStringValue(reference.ToString());
+                        }
+
+                        writer.WriteEndArray();
+                        writer.WriteEndObject();
+                    }
+
+                    writer.WriteEndArray();
+
+                    writer.WriteStartObject("conscienceCharter");
+                    writer.WriteString("scripture", "Matthew 22:37-40; 1 Corinthians 13; John 3:16");
+                    writer.WriteString("neighbor", "any agent an action can affect, human or not (Luke 10:25-37)");
+                    writer.WriteStartArray("tenetOrder");
+                    foreach (Tenet tenet in ConscienceCharter.TenetOrder)
+                    {
+                        writer.WriteStringValue(tenet.ToString());
+                    }
+
+                    writer.WriteEndArray();
+                    WriteNames(writer, "greatestOrder", ConscienceCharter.GreatestOrder);
+                    writer.WriteStartArray("verses");
+                    foreach (CharterVerse verse in ConscienceCharter.FirstCorinthians13)
+                    {
+                        writer.WriteStartObject();
+                        writer.WriteString("reference", verse.Reference.ToString());
+                        writer.WriteString("text", verse.Text);
+                        writer.WriteEndObject();
+                    }
+
+                    writer.WriteEndArray();
+                    writer.WriteStartArray("facets");
+                    foreach (CharterFacet facet in ConscienceCharter.Facets)
+                    {
+                        writer.WriteStartObject();
+                        writer.WriteString("id", facet.Id.ToString());
+                        writer.WriteNumber("idValue", (uint)facet.Id);
+                        writer.WriteString("tenet", facet.Tenet.ToString());
+                        writer.WriteString("verse", facet.Verse.ToString());
+                        writer.WriteString("question", facet.Question);
+                        if (facet.LoveMember != null)
+                        {
+                            writer.WriteString("loveMember", facet.LoveMember);
+                        }
+
+                        writer.WriteStartArray("virtues");
+                        foreach (VirtueId virtue in facet.Virtues)
+                        {
+                            writer.WriteNumberValue((uint)virtue);
+                        }
+
+                        writer.WriteEndArray();
+                        writer.WriteStartArray("sins");
+                        foreach (SinId sin in facet.Sins)
+                        {
+                            writer.WriteNumberValue((uint)sin);
+                        }
+
+                        writer.WriteEndArray();
+                        writer.WriteEndObject();
+                    }
+
+                    writer.WriteEndArray();
+                    writer.WriteEndObject();
                     WriteNames(writer, "decisionRules", DecisionRules);
                     writer.WriteEndObject();
                 }
@@ -253,6 +343,44 @@ namespace AnointedAutomation.Concepts
                 md.Append(" | ").Append(string.Join(", ", FacetNames(concept, true)));
                 md.Append(" | ").Append(string.Join(", ", FacetNames(concept, false)));
                 md.Append(" |\n");
+            }
+
+            md.Append("\n## Virtues\n\n");
+            md.Append("| Id | Name | Category | Scripture | Greek | Hebrew | Note |\n");
+            md.Append("|---|---|---|---|---|---|---|\n");
+            foreach (VirtueEntry virtue in VirtueCatalog.All)
+            {
+                md.Append("| ").Append((uint)virtue.Id);
+                md.Append(" | ").Append(virtue.Name);
+                md.Append(" | ").Append(virtue.Category.ToString());
+                md.Append(" | ").Append(string.Join(", ", virtue.References));
+                md.Append(" | ").Append(virtue.GreekTerm);
+                md.Append(" | ").Append(virtue.HebrewTerm);
+                md.Append(" | ").Append(virtue.Note);
+                md.Append(" |\n");
+            }
+
+            md.Append("\n## Conscience charter\n\n");
+            md.Append("Two tenets, and God comes first (Matthew 22:37-40): love God, and love your neighbor as yourself. ");
+            md.Append("A neighbor is any agent an action can affect, human or not, not only the people you know (Luke 10:25-37). ");
+            md.Append("When values conflict, love decides: ").Append(string.Join(", ", ConscienceCharter.GreatestOrder));
+            md.Append(" (1 Corinthians 13:13).\n\n");
+            md.Append("Tenets in order: ");
+            for (int i = 0; i < ConscienceCharter.TenetOrder.Count; i++)
+            {
+                if (i > 0)
+                {
+                    md.Append(", ");
+                }
+
+                md.Append(ConscienceCharter.TenetOrder[i].ToString());
+            }
+
+            md.Append(".\n\n");
+            foreach (CharterFacet facet in ConscienceCharter.Facets)
+            {
+                md.Append("- **").Append(facet.Id.ToString()).Append("** (").Append(facet.Tenet.ToString());
+                md.Append(", ").Append(facet.Verse.ToString()).Append("): ").Append(facet.Question).Append('\n');
             }
 
             return md.ToString();

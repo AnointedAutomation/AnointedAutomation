@@ -1,0 +1,273 @@
+{
+  "check": "spf",
+  "domain": "spf-cap.example.com",
+  "profile": {
+    "bulk": true,
+    "marketing": false,
+    "spamRatePercent": null,
+    "senderIps": []
+  },
+  "records": {
+    "spf-cap.example.com": {
+      "TXT": [
+        "v=spf1 include:i000.spf.example.net include:i001.spf.example.net include:i002.spf.example.net include:i003.spf.example.net include:i004.spf.example.net include:i005.spf.example.net include:i006.spf.example.net include:i007.spf.example.net include:i008.spf.example.net include:i009.spf.example.net include:i010.spf.example.net include:i011.spf.example.net include:i012.spf.example.net include:i013.spf.example.net include:i014.spf.example.net include:i015.spf.example.net include:i016.spf.example.net include:i017.spf.example.net include:i018.spf.example.net include:i019.spf.example.net include:i020.spf.example.net include:i021.spf.example.net include:i022.spf.example.net include:i023.spf.example.net include:i024.spf.example.net include:i025.spf.example.net include:i026.spf.example.net include:i027.spf.example.net include:i028.spf.example.net include:i029.spf.example.net include:i030.spf.example.net include:i031.spf.example.net include:i032.spf.example.net include:i033.spf.example.net include:i034.spf.example.net include:i035.spf.example.net include:i036.spf.example.net include:i037.spf.example.net include:i038.spf.example.net include:i039.spf.example.net include:i040.spf.example.net include:i041.spf.example.net include:i042.spf.example.net include:i043.spf.example.net include:i044.spf.example.net include:i045.spf.example.net include:i046.spf.example.net include:i047.spf.example.net include:i048.spf.example.net include:i049.spf.example.net include:i050.spf.example.net -all"
+      ]
+    },
+    "i000.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i001.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i002.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i003.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i004.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i005.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i006.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i007.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i008.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i009.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i010.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i011.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i012.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i013.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i014.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i015.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i016.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i017.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i018.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i019.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i020.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i021.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i022.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i023.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i024.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i025.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i026.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i027.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i028.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i029.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i030.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i031.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i032.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i033.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i034.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i035.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i036.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i037.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i038.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i039.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i040.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i041.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i042.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i043.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i044.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i045.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i046.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i047.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i048.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i049.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    },
+    "i050.spf.example.net": {
+      "TXT": [
+        "v=spf1 -all"
+      ]
+    }
+  },
+  "expected": {"passed":false,"errorCount":1,"warningCount":0,"infoCount":2,"findings":[{"code":"spf.too-many-lookups","severity":"error","message":"The SPF tree for spf-cap.example.com needs 50 DNS lookups, over the RFC 7208 limit of 10, so receivers return permerror.","evidence":"50 lookups: include:i000.spf.example.net, include:i001.spf.example.net, include:i002.spf.example.net, include:i003.spf.example.net, include:i004.spf.example.net, include:i005.spf.example.net, include:i006.spf.example.net, include:i007.spf.example.net, include:i008.spf.example.net, include:i009.spf.example.net, include:i010.spf.example.net, include:i011.spf.example.net, include:i012.spf.example.net, include:i013.spf.example.net, include:i014.spf.example.net, include:i015.spf.example.net, include:i016.spf.example.net, include:i017.spf.example.net, include:i018.spf.example.net, include:i019.spf.example.net, include:i020.spf.example.net, include:i021.spf.example.net, include:i022.spf.example.net, include:i023.spf.example.net, include:i024.spf.example.net, include:i025.spf.example.net, include:i026.spf.example.net, include:i027.spf.example.net, include:i028.spf.example.net, include:i029.spf.example.net, include:i030.spf.example.net, include:i031.spf.example.net, include:i032.spf.example.net, include:i033.spf.example.net, include:i034.spf.example.net, include:i035.spf.example.net, include:i036.spf.example.net, include:i037.spf.example.net, include:i038.spf.example.net, include:i039.spf.example.net, include:i040.spf.example.net, include:i041.spf.example.net, include:i042.spf.example.net, include:i043.spf.example.net, include:i044.spf.example.net, include:i045.spf.example.net, include:i046.spf.example.net, include:i047.spf.example.net, include:i048.spf.example.net, include:i049.spf.example.net","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4"},{"code":"spf.lookup-traversal-capped","severity":"info","message":"The SPF tree for spf-cap.example.com was not followed past 50 lookups, so the counts and the ranges are a lower bound.","evidence":"50 lookups","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4"},{"code":"spf.record-large","severity":"info","message":"The SPF record at spf-cap.example.com is 1490 bytes, over 450, so it can exceed a UDP answer and need a TCP retry.","evidence":"v=spf1 include:i000.spf.example.net include:i001.spf.example.net include:i002.spf.example.net include:i003.spf.example.net include:i004.spf.example.net include:i005.spf.example.net include:i006.spf.example.net include:i007.spf.example.net include:i008.spf.example.net include:i009.spf.example.net include:i010.spf.example.net include:i011.spf.example.net include:i012.spf.example.net include:i013.spf.example.net include:i014.spf.example.net include:i015.spf.example.net include:i016.spf.example.net include:i017.spf.example.net include:i018.spf.example.net include:i019.spf.example.net include:i020.spf.example.net include:i021.spf.example.net include:i022.spf.example.net include:i023.spf.example.net include:i024.spf.example.net include:i025.spf.example.net include:i026.spf.example.net include:i027.spf.example.net include:i028.spf.example.net include:i029.spf.example.net include:i030.spf.example.net include:i031.spf.example.net include:i032.spf.example.net include:i033.spf.example.net include:i034.spf.example.net include:i035.spf.example.net include:i036.spf.example.net include:i037.spf.example.net include:i038.spf.example.net include:i039.spf.example.net include:i040.spf.example.net include:i041.spf.example.net include:i042.spf.example.net include:i043.spf.example.net include:i044.spf.example.net include:i045.spf.example.net include:i046.spf.example.net include:i047.spf.example.net include:i048.spf.example.net include:i049.spf.example.net include:i050.spf.example.net -all","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-3.4"}]}
+}

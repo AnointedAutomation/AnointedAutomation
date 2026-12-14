@@ -47,7 +47,14 @@ namespace AnointedAutomation.Serialization.Newtonsoft
             }
             catch (Exception ex) when (ex is JsonException || ex is FormatException || ex is InvalidCastException || ex is OverflowException || ex is ArgumentException)
             {
-                Type target = Nullable.GetUnderlyingType(objectType) ?? objectType;
+                // A T? member logs the underlying type's name, which is the type that failed to read. A non-nullable
+                // type is its own underlying type; only Nullable<T> unwraps.
+                Type? nullableTarget = Nullable.GetUnderlyingType(objectType);
+                Type target = objectType;
+                if (nullableTarget != null)
+                {
+                    target = nullableTarget;
+                }
                 LogMessage.Warning($"NullOnErrorConverter: {target.Name} at path '{path}' was unreadable and set to null", ex);
                 return null;
             }
@@ -61,7 +68,13 @@ namespace AnointedAutomation.Serialization.Newtonsoft
 
         private static bool IsInvalidDate(JsonReader reader, Type objectType)
         {
-            Type underlying = Nullable.GetUnderlyingType(objectType) ?? objectType;
+            // A non-nullable type is its own underlying type; only Nullable<T> unwraps.
+            Type? nullableUnderlying = Nullable.GetUnderlyingType(objectType);
+            Type underlying = objectType;
+            if (nullableUnderlying != null)
+            {
+                underlying = nullableUnderlying;
+            }
             if (underlying != typeof(DateTime) && underlying != typeof(DateTimeOffset))
             {
                 return false;

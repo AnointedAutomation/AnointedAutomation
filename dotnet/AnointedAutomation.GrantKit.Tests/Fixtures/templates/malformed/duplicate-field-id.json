@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "duplicate-field-id",
+  "name": "Duplicate field id",
+  "sections": [
+    {
+      "id": "summary",
+      "title": "Summary",
+      "fields": [
+        { "id": "org-name", "label": "Organization name", "type": "text", "required": true, "source": "organization.name" }
+      ]
+    },
+    {
+      "id": "detail",
+      "title": "Detail",
+      "fields": [
+        { "id": "org-name", "label": "Organization name again", "type": "text", "required": true, "source": "organization.name" }
+      ]
+    }
+  ]
+}

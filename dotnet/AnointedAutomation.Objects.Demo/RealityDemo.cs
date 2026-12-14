@@ -27,14 +27,14 @@ namespace AnointedAutomation.Objects.Demo
 
             // The acts of God: the standard. Never incoherent, never disorder.
             Witness(reality, "The cross (Christ crucified)", new Act("the cross",
-                new SelfSacrifice(), new Atonement(), new Pardon(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
 
             Witness(reality, "God so loved the world (John 3:16)",
-                new Act("the Father gives the Son", new SelfSacrifice(), new Compassion()));
+                new Act("the Father gives the Son", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Compassion)));
 
             // Righteous human deeds.
             Witness(reality, "The Good Samaritan (Luke 10:37)",
-                new Act("binding a stranger's wounds", new Compassion(), new Protection()));
+                new Act("binding a stranger's wounds", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection)));
 
             // Sin: incoherent, and it disorders the world.
             Witness(reality, "Cain murders Abel (Genesis 4)", new Act("the first murder", new Murder()));
@@ -44,11 +44,11 @@ namespace AnointedAutomation.Objects.Demo
 
             // A deed never named in Scripture, judged by principle, not by lookup.
             Witness(reality, "Novel: talking a stranger off the ledge",
-                new Act("a rescue online", new Compassion(), new Protection()));
+                new Act("a rescue online", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Protection)));
 
             Console.WriteLine();
             Console.WriteLine("--- Grounding: the same act of worship, on God vs on an idol (1 Meqabyan) ---");
-            Act worship = new Act("a sacrifice offered", new CovenantFaithfulness());
+            Act worship = new Act("a sacrifice offered", VirtueCatalog.Concept(VirtueId.CovenantFaithfulness));
             Reality onGod = Reality.Revealed();
             Reality onIdol = Reality.Revealed();
             Resolution faithful = onGod.Witness(worship, Grounding.InGod());

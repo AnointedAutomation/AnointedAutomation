@@ -17,7 +17,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "That man was blameless and upright, one who feared God and turned away from evil." (Job 1:1)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "Job lives blameless, upright, fearing God",
-                new Righteousness(), new ObedienceToGod(), new Purity()));
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Purity)));
         }
 
         [Fact]
@@ -26,7 +26,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Job ... offered burnt offerings according to the number of them all ... Thus Job did continually." (Job 1:5)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "Job rises early to sacrifice and intercede for his children",
-                new Worship(), new Atonement()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Atonement)));
         }
 
         [Fact]
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The Lord gave, and the Lord has taken away; blessed be the name of the Lord." (Job 1:20-21)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "stripped of all, Job falls down and worships and trusts God",
-                new Worship(), new Trust(), new Endurance()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -53,7 +53,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "In all this Job did not sin or charge God with wrong." (Job 1:22; 2:10)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "Job receives evil from God's hand without sinning",
-                new Patience(), new Fidelity(), new SelfControl()));
+                VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.SelfControl)));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I delivered the poor ... the blind ... the lame ... I was a father to the needy." (Job 29:12-16)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "Job recalls delivering the poor, the orphan, the blind, and the needy",
-                new Deliverance(), new DefendingTheWeak(), new HonoringTheVulnerable(), new Compassion()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.DefendingTheWeak), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
 
         [Fact]
@@ -89,7 +89,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I have not eaten my morsel alone ... if I have seen anyone perish for lack of clothing." (Job 31:16-20)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "Job swears he fed the hungry and clothed the naked",
-                new FeedingTheHungry(), new ClothingTheNaked(), new Generosity()));
+                VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.ClothingTheNaked), VirtueCatalog.Concept(VirtueId.Generosity)));
         }
 
         [Fact]
@@ -98,7 +98,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Where were you when I laid the foundation of the earth?" (Job 38:4)
             OracleHarness.DivineAct(OracleHarness.Witness(
                 "God answers from the whirlwind, declaring the order of creation",
-                new CreationOrder(), new TeachingTruth(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -107,7 +107,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I despise myself, and repent in dust and ashes." (Job 42:6)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "Job repents before God in dust and ashes",
-                new Repentance(), new Humility(), new PovertyOfSpirit()));
+                VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.PovertyOfSpirit)));
         }
 
         [Fact]
@@ -116,7 +116,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "My servant Job shall pray for you ... and the Lord accepted Job's prayer." (Job 42:8-9)
             OracleHarness.Righteous(OracleHarness.Witness(
                 "Job prays for the friends who wronged him",
-                new Forgiveness(), new Atonement(), new Peacemaking()));
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
@@ -125,7 +125,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "And the Lord restored the fortunes of Job ... gave Job twice as much as he had before." (Job 42:10)
             OracleHarness.DivineAct(OracleHarness.Witness(
                 "God restores Job and gives him double for his trouble",
-                new RestoringLife(), new JustRecompense(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
     }
 }

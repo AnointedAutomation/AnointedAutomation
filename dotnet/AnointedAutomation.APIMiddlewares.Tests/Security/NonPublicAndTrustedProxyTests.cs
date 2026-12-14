@@ -190,7 +190,8 @@ namespace AnointedAutomation.APIMiddlewares.Tests.Security
 
             IPAddress? resolved = ClientIpResolver.ResolveFromHeader(Make(PublicPeer, null, claimed, path), Header);
 
-            Assert.Equal(PublicPeer, resolved?.ToString());
+            Assert.NotNull(resolved);
+            Assert.Equal(PublicPeer, resolved.ToString());
             LogMessage warning = Assert.Single(LogsFor(path));
             Assert.Equal(MessageType.Warning, warning.messageType);
             Assert.Contains(Header, warning.Message);

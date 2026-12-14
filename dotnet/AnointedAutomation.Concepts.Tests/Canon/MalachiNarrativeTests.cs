@@ -17,8 +17,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I have loved you, saith the LORD ... Yet I loved Jacob." (Malachi 1:2)
             // God answers the people's doubt by affirming His electing, covenant love for them.
             OracleHarness.DivineAct(OracleHarness.Witness("God declares to Israel, I have loved you, and affirms His covenant love for Jacob",
-                new CovenantFaithfulness(), new Fidelity(), new Goodness(),
-                new Compassion(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.Goodness),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -54,8 +54,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "My name shall be great among the Gentiles ... a pure offering: for my name shall be great among the heathen." (Malachi 1:11)
             // God promises that in every place a pure offering will be brought and His name honored among the nations.
             OracleHarness.DivineAct(OracleHarness.Witness("God declares His name shall be great among the nations and a pure offering brought to Him in every place",
-                new Worship(), new Righteousness(), new PromiseFulfilled(),
-                new CovenantFaithfulness(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -64,8 +64,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "My covenant was with him of life and peace ... The law of truth was in his mouth ... he walked with me in peace and equity, and did turn many away from iniquity." (Malachi 2:5-6)
             // Faithful Levi feared the LORD, taught true instruction, and turned many from sin: the priesthood as it ought to be.
             OracleHarness.Righteous(OracleHarness.Witness("Levi walks with God in peace and equity, the law of truth in his mouth, turning many away from iniquity",
-                new CovenantFaithfulness(), new TeachingTruth(), new Peace(),
-                new Righteousness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Peace),
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -118,8 +118,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will send my messenger ... the Lord ... shall suddenly come to his temple ... he shall purify the sons of Levi, and purge them ... that they may offer ... an offering in righteousness." (Malachi 3:1-3)
             // God promises His messenger and His own coming as a refiner's fire to cleanse and restore true worship.
             OracleHarness.DivineAct(OracleHarness.Witness("God sends His messenger and comes as a refiner's fire to purify the sons of Levi for an offering in righteousness",
-                new PromiseFulfilled(), new Righteousness(), new Purity(),
-                new CovenantFaithfulness(), new Deliverance()));
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Purity),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
@@ -128,8 +128,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will come near to you to judgment ... against the sorcerers, and against the adulterers ... and those that oppress the hireling in his wages, the widow, and the fatherless." (Malachi 3:5)
             // The LORD draws near as a swift witness to judge the wicked and defend the defenseless they have wronged.
             OracleHarness.DivineAct(OracleHarness.Witness("God comes near in judgment against sorcerers and adulterers and those who oppress the widow, the fatherless, and the hireling",
-                new JustRecompense(), new Righteousness(), new DefendingTheWeak(),
-                new HonoringTheVulnerable(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.DefendingTheWeak),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -149,8 +149,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Bring ye all the tithes ... prove me now herewith ... if I will not open you the windows of heaven, and pour you out a blessing." (Malachi 3:10)
             // To those who return what is His, God pledges to pour out blessing beyond measure and rebuke the devourer.
             OracleHarness.DivineAct(OracleHarness.Witness("God promises to open the windows of heaven and pour out blessing on those who bring the full tithe into His house",
-                new Generosity(), new Goodness(), new PromiseFulfilled(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -159,8 +159,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Then they that feared the LORD spake often one to another ... and a book of remembrance was written ... for them that feared the LORD, and that thought upon his name." (Malachi 3:16)
             // A faithful remnant fears God, encourages one another, and reveres His name, and He records them as His own.
             OracleHarness.Righteous(OracleHarness.Witness("Those who fear the LORD speak often to one another and revere His name, and a book of remembrance is written for them",
-                new Worship(), new Fidelity(), new CovenantFaithfulness(),
-                new Trust(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -169,8 +169,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "They shall be mine, saith the LORD ... in that day when I make up my jewels; and I will spare them, as a man spareth his own son." (Malachi 3:17)
             // God claims the God-fearers as His treasured possession and spares them as a father spares his obedient son.
             OracleHarness.DivineAct(OracleHarness.Witness("God claims those who fear Him as His treasured possession and spares them as a man spares his own son",
-                new Compassion(), new CovenantFaithfulness(), new Protection(),
-                new Goodness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Protection),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -179,8 +179,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Unto you that fear my name shall the Sun of righteousness arise with healing in his wings." (Malachi 4:2)
             // For those who fear His name God promises the Sun of righteousness, rising with healing and joyful deliverance.
             OracleHarness.DivineAct(OracleHarness.Witness("The Sun of righteousness rises with healing in His wings for those who fear the name of the LORD",
-                new Healing(), new Righteousness(), new Deliverance(),
-                new Joy(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Deliverance),
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -189,8 +189,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will send you Elijah the prophet ... And he shall turn the heart of the fathers to the children, and the heart of the children to their fathers." (Malachi 4:5-6)
             // God promises to send Elijah before the great day, reconciling generations and calling His people to repentance.
             OracleHarness.DivineAct(OracleHarness.Witness("God promises to send Elijah the prophet to turn the hearts of the fathers to the children and the children to the fathers",
-                new Peacemaking(), new Repentance(), new PromiseFulfilled(),
-                new CovenantFaithfulness(), new Deliverance()));
+                VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.PromiseFulfilled),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
     }
 }

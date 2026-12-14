@@ -1,0 +1,13 @@
+{
+  "check": "spf",
+  "domain": "spf-ptr.example.com",
+  "profile": { "bulk": true, "marketing": false, "spamRatePercent": null, "senderIps": [] },
+  "records": {
+    "spf-ptr.example.com": {
+      "TXT": [
+        "v=spf1 ptr:%{d} exists:%{i}.check.example.net redirect=_spf.example.net -all"
+      ]
+    }
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":1,"infoCount":2,"findings":[{"code":"spf.ptr-used","severity":"warning","message":"The SPF record at spf-ptr.example.com uses ptr, which RFC 7208 discourages because the lookup is slow and easy to fool.","evidence":"ptr:%{d}","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-5.5"},{"code":"spf.macros-not-evaluated","severity":"info","message":"The SPF record at spf-ptr.example.com uses a macro, which is checked for syntax only, so the terms that use it are not followed.","evidence":"v=spf1 ptr:%{d} exists:%{i}.check.example.net redirect=_spf.example.net -all","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-7"},{"code":"spf.redirect-ignored","severity":"info","message":"The SPF record at spf-ptr.example.com has both all and redirect, so redirect is ignored (RFC 7208 section 6.1).","evidence":"redirect=_spf.example.net","docUrl":"https://www.rfc-editor.org/rfc/rfc7208#section-6.1"}]}
+}

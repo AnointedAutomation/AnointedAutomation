@@ -42,11 +42,11 @@ namespace AnointedAutomation.Search.Fuzzy
         /// <param name="prefixLength">Leading characters that must match exactly (Lucene FuzzyQuery prefixLength).</param>
         public static List<FuzzyMatch> Enumerate(TermDictionary dictionary, string query, int maxEdits, bool transpositions, int prefixLength)
         {
-            if (dictionary is null)
+            if (dictionary == null)
             {
                 throw new ArgumentNullException(nameof(dictionary));
             }
-            if (query is null)
+            if (query == null)
             {
                 throw new ArgumentNullException(nameof(query));
             }

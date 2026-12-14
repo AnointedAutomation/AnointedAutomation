@@ -122,7 +122,9 @@ namespace AnointedAutomation.Compliance.Tests
                     failingControls = new[]
                     {
                         "SOC2-CC6-ACCESS-CONTROL", "SOC2-CC6-SECRETS", "SOC2-CC6-ENCRYPTION-AT-REST",
-                        "SOC2-CC6-ENCRYPTION-IN-TRANSIT", "SOC2-CC7-AUDIT-LOGGING", "SOC2-C1-DATA-INVENTORY",
+                        "SOC2-CC6-ENCRYPTION-IN-TRANSIT", "SOC2-CC6-LEAST-PRIVILEGE", "SOC2-CC7-AUDIT-LOGGING",
+                        "SOC2-CC7-ERROR-LOGGING", "SOC2-CC7-ALERTING", "SOC2-CC8-CI", "SOC2-CC8-CODE-REVIEW",
+                        "SOC2-A1-HEALTH-CHECKS", "SOC2-C1-DATA-INVENTORY", "SOC2-C1-KEY-ROTATION",
                         "SOC2-P4-RETENTION", "SOC2-CC7-DEPENDENCY-VULNERABILITIES"
                     }
                 }));
@@ -278,6 +280,49 @@ namespace AnointedAutomation.Compliance.Tests
             Assert.Equal(2, exitCode);
             Assert.Single(warnings);
             Assert.Contains("does not exist", error.ToString(), StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// The Statement of Applicability option parses for an ISO/IEC 27001 run and is refused for another framework,
+        /// because a Statement of Applicability is an ISO/IEC 27001 document and the CLI must not write one for SOC 2.
+        /// </summary>
+        [Fact]
+        public void TryParse_AcceptsSoaForIsoAndRejectsItForAnotherFramework()
+        {
+            Assert.True(ComplianceCommand.TryParse(
+                new[] { "run", "--framework", "iso27001", "--path", ".", "--soa", "soa.md" },
+                out ComplianceCommand? command,
+                out string? error), error);
+            Assert.Equal("soa.md", Assert.IsType<ComplianceCommand>(command).SoaPath);
+
+            Assert.False(ComplianceCommand.TryParse(
+                new[] { "run", "--framework", "soc2", "--path", ".", "--soa", "soa.md" },
+                out _,
+                out string? usageError));
+            Assert.Contains("--framework iso27001", usageError);
+        }
+
+        /// <summary>
+        /// An ISO/IEC 27001 run writes the Statement of Applicability draft to the requested file, with the draft warning
+        /// and every control, so the person who owns the ISMS receives the statement they must review.
+        /// </summary>
+        [Fact]
+        public void Run_Iso27001WithSoa_WritesTheStatementOfApplicabilityDraft()
+        {
+            using TempDirectory temp = new TempDirectory();
+            string soa = Path.Combine(temp.Path, "soa.md");
+
+            int exitCode = ComplianceCli.Run(
+                new[] { "run", "--framework", "iso27001", "--path", Fixture("clean"), "--soa", soa, "--fail-on", "any" },
+                new StringWriter(),
+                new StringWriter());
+
+            Assert.Equal(0, exitCode);
+            Assert.True(File.Exists(soa));
+            string text = File.ReadAllText(soa);
+            Assert.Contains("# Statement of Applicability (draft)", text);
+            Assert.Contains("ISO27001-A.8.32-CHANGE-MANAGEMENT", text);
+            Assert.Contains("not a certification", text);
         }
 
         /// <summary>

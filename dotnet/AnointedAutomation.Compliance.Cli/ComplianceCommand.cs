@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using AnointedAutomation.Compliance;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Compliance.Cli
 {
@@ -53,6 +54,11 @@ namespace AnointedAutomation.Compliance.Cli
         public string? SarifPath { get; private set; }
 
         /// <summary>
+        /// Where to write the Statement of Applicability draft, or null. Only an ISO/IEC 27001 run has one.
+        /// </summary>
+        public string? SoaPath { get; private set; }
+
+        /// <summary>
         /// The baseline to compare against, or null.
         /// </summary>
         public string? BaselinePath { get; private set; }
@@ -66,6 +72,17 @@ namespace AnointedAutomation.Compliance.Cli
         /// When to exit non-zero.
         /// </summary>
         public FailOn FailOn { get; private set; } = FailOn.New;
+
+        /// <summary>
+        /// The globs given with <c>--exclude</c>, in order, applied on top of
+        /// <see cref="ScanOptions.DefaultExcludePatterns"/>.
+        /// </summary>
+        public List<string> ExcludePatterns { get; } = new List<string>();
+
+        /// <summary>
+        /// The file limit given with <c>--max-files</c>, or <see cref="ScanOptions.DefaultMaxScannedFiles"/>.
+        /// </summary>
+        public int MaxFiles { get; private set; } = ScanOptions.DefaultMaxScannedFiles;
 
         /// <summary>
         /// Parses the arguments after the program name.
@@ -108,6 +125,24 @@ namespace AnointedAutomation.Compliance.Cli
                 }
 
                 string value = args[++i];
+                if (string.Equals(argument, "--exclude", StringComparison.Ordinal))
+                {
+                    try
+                    {
+                        // Compiled here only to reject a bad glob as a usage error before any file is read.
+                        _ = new ScanOptions(new[] { value }, ScanOptions.DefaultMaxScannedFiles, ScanOptions.DefaultTextCacheBytes);
+                    }
+                    catch (ArgumentException ex)
+                    {
+                        LogMessage.Warning("ComplianceCommand.TryParse: the --exclude glob '" + value + "' was rejected as a usage error.", ex);
+                        error = "The --exclude glob is not valid: " + ex.Message;
+                        return false;
+                    }
+
+                    parsed.ExcludePatterns.Add(value);
+                    continue;
+                }
+
                 if (!seen.Add(argument))
                 {
                     error = "The option '" + argument + "' was given twice.";
@@ -134,8 +169,20 @@ namespace AnointedAutomation.Compliance.Cli
                     case "--sarif":
                         parsed.SarifPath = value;
                         break;
+                    case "--soa":
+                        parsed.SoaPath = value;
+                        break;
                     case "--baseline":
                         parsed.BaselinePath = value;
+                        break;
+                    case "--max-files":
+                        if (!int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int maxFiles) || maxFiles < 1)
+                        {
+                            error = "The value '" + value + "' for --max-files is not a whole number of at least 1.";
+                            return false;
+                        }
+
+                        parsed.MaxFiles = maxFiles;
                         break;
                     case "--fail-on":
                         if (!TryParseFailOn(value, out FailOn failOn))
@@ -167,6 +214,12 @@ namespace AnointedAutomation.Compliance.Cli
             if (parsed.UpdateBaseline && parsed.BaselinePath == null)
             {
                 error = "--update-baseline needs --baseline, so the file to write is known.";
+                return false;
+            }
+
+            if (parsed.SoaPath != null && parsed.Framework != ComplianceFramework.Iso27001)
+            {
+                error = "--soa needs --framework iso27001, because a Statement of Applicability is an ISO/IEC 27001 document.";
                 return false;
             }
 

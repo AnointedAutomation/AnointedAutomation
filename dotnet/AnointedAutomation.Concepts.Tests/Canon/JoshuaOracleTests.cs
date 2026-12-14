@@ -16,7 +16,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // "Not one of all the LORD's good promises ... failed." (Joshua 21:45)
             OracleHarness.DivineAct(OracleHarness.Witness("the promise of the land kept",
-                new CovenantFaithfulness(), new PromiseFulfilled()));
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.PromiseFulfilled)));
         }
 
         [Fact]
@@ -24,7 +24,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         {
             // Rahab shelters the messengers, trusting Israel's God (Joshua 2; Hebrews 11:31).
             OracleHarness.Righteous(OracleHarness.Witness("Rahab hides the spies",
-                new CourageousFaith(), new Protection()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]

@@ -3,10 +3,26 @@
 The repository ships these packages to [NuGet.org](https://www.nuget.org/profiles/roku674):
 
 - [AnointedAutomation.Algorithms](https://www.nuget.org/packages/AnointedAutomation.Algorithms/)
+- [AnointedAutomation.Algorithms.Cli](https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli/) (`anointed-algo` dotnet tool; publish after Algorithms)
+- [AnointedAutomation.Analyzers](https://www.nuget.org/packages/AnointedAutomation.Analyzers/) (Roslyn analyzers; a development dependency that ships in `analyzers/dotnet/cs`, so it has no `lib/` folder and no dependencies)
+- [AnointedAutomation.SEO](https://www.nuget.org/packages/AnointedAutomation.SEO/)
+- [AnointedAutomation.SEO.AspNetCore](https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore/) (ASP.NET Core middleware; publish after SEO)
+- [AnointedAutomation.SEO.Cli](https://www.nuget.org/packages/AnointedAutomation.SEO.Cli/) (`anointed-seo` dotnet tool; publish after SEO)
+- [AnointedAutomation.GrantKit](https://www.nuget.org/packages/AnointedAutomation.GrantKit/)
+- [AnointedAutomation.AdGrantsCompliance](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance/)
+- [AnointedAutomation.AdGrantsCompliance.Cli](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli/) (`adgrants-lint` dotnet tool; publish after AdGrantsCompliance)
+- [AnointedAutomation.A11yAudit](https://www.nuget.org/packages/AnointedAutomation.A11yAudit/)
+- [AnointedAutomation.A11yAudit.Cli](https://www.nuget.org/packages/AnointedAutomation.A11yAudit.Cli/) (`anointed-a11y-audit` dotnet tool; publish after A11yAudit)
+- [AnointedAutomation.DonationReceipts](https://www.nuget.org/packages/AnointedAutomation.DonationReceipts/)
+- [AnointedAutomation.Deliverability](https://www.nuget.org/packages/AnointedAutomation.Deliverability/)
+- [AnointedAutomation.Deliverability.Cli](https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli/) (`anointed-deliverability` dotnet tool; publish after Deliverability)
 - [AnointedAutomation.Search](https://www.nuget.org/packages/AnointedAutomation.Search/)
 - [AnointedAutomation.APIMiddlewares](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares/)
 - [AnointedAutomation.Concepts](https://www.nuget.org/packages/AnointedAutomation.Concepts/)
 - [AnointedAutomation.Concepts.Anthropic](https://www.nuget.org/packages/AnointedAutomation.Concepts.Anthropic/) (optional Claude adapter; publish after Concepts)
+- [AnointedAutomation.Concepts.Gemini](https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini/) (optional Gemini adapter; publish after Concepts)
+- [AnointedAutomation.Concepts.OpenAI](https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI/) (optional OpenAI adapter; publish after Concepts)
+- [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums/)
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging/)
@@ -37,8 +53,8 @@ published from it.
    tests the solution in Release, then packs and pushes each package whose `<Version>` differs from the latest
    version on NuGet.org. Unchanged packages are skipped.
 
-Publish order: Serialization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, then the
-rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
+Publish order: Serialization, Optimization, Shopify, Objects, Repository.Mongo, Objects.API, SSO, SSO.UI, Templates, SEO,
+SEO.AspNetCore, SEO.Cli, GrantKit, AdGrantsCompliance, AdGrantsCompliance.Cli, A11yAudit, A11yAudit.Cli, Deliverability, Deliverability.Cli, AiUseGuard, then the rest. The templates reference `AnointedAutomation.SSO` and `AnointedAutomation.SSO.UI` with `Version="*"` in
 `templates/AnointedAutomation.Templates/content/*/*.csproj`; our own packages are never pinned, and the
 version-increment workflow does not touch those references.
 

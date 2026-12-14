@@ -1,0 +1,23 @@
+{
+  "url": "https://example.org/rules/autocomplete-valid/fail",
+  "finalUrl": null,
+  "statusCode": null,
+  "contentType": null,
+  "bytesRead": 263,
+  "truncated": false,
+  "failure": null,
+  "findings": [
+    {
+      "ruleId": "autocomplete-valid",
+      "status": "failed",
+      "impact": "serious",
+      "pageUrl": "https://example.org/rules/autocomplete-valid/fail",
+      "path": "html:nth-of-type(1) > body:nth-of-type(1) > main:nth-of-type(1) > form:nth-of-type(1) > input#street:nth-of-type(1)",
+      "snippet": "&lt;input id=&quot;street&quot; name=&quot;street&quot; type=&quot;text&quot; autocomplete=&quot;foo&quot;&gt;",
+      "message": "The autocomplete value \"foo\" is not an HTML autofill name, so a browser cannot fill the field for the person. Use a name such as email, name or postal-code.",
+      "line": 7,
+      "column": 41,
+      "source": "native"
+    }
+  ]
+}

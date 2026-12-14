@@ -1,5 +1,11 @@
 # Changelog: AnointedAutomation.Shopify
 
+## Unreleased
+
+- `ShopifyGid.EnsureGidTrimmed` throws instead of inventing an empty gid (#933): `ArgumentNullException` for a null id and
+  `ArgumentException` for a blank one. Before, either returned `gid://shopify/{resource}/`, which names no record. Pass a
+  real id, or check for null before the call.
+
 ## 3.1.0 (additive)
 
 No behaviour change for existing callers (API AnointedAutomation-API#1156 prerequisite, #683).

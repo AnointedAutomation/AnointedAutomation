@@ -40,7 +40,7 @@ namespace AnointedAutomation.Search.Analysis
             {
                 throw new ArgumentOutOfRangeException(nameof(maxShingleSize), "Maximum shingle size must be >= minimum.");
             }
-            if (separator is null)
+            if (separator == null)
             {
                 throw new ArgumentNullException(nameof(separator));
             }
@@ -53,7 +53,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens is null)
+            if (tokens == null)
             {
                 throw new ArgumentNullException(nameof(tokens));
             }

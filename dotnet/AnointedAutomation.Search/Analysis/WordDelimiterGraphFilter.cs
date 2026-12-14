@@ -47,7 +47,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <param name="options">The options.</param>
         public WordDelimiterGraphFilter(WordDelimiterOptions options)
         {
-            if (options is null)
+            if (options == null)
             {
                 throw new ArgumentNullException(nameof(options));
             }
@@ -103,7 +103,7 @@ namespace AnointedAutomation.Search.Analysis
         /// <inheritdoc/>
         public List<Token> Apply(List<Token> tokens)
         {
-            if (tokens is null)
+            if (tokens == null)
             {
                 throw new ArgumentNullException(nameof(tokens));
             }
@@ -219,7 +219,7 @@ namespace AnointedAutomation.Search.Analysis
                     st.ConcatAll.Clear();
                 }
             }
-            if (original is not null)
+            if (original != null)
             {
                 if (st.WordPos == 0)
                 {
@@ -228,11 +228,11 @@ namespace AnointedAutomation.Search.Analysis
                 original.EndPos = st.WordPos;
             }
 
-            int first = original is not null ? 1 : 0;
+            int first = original != null ? 1 : 0;
             List<Part> sorted = st.Parts.GetRange(first, st.Parts.Count - first);
             sorted.Sort(ComparePart);
             int span = Math.Max(1, st.WordPos);
-            if (original is not null)
+            if (original != null)
             {
                 Emit(token, original, basePos, output);
             }
@@ -245,11 +245,11 @@ namespace AnointedAutomation.Search.Analysis
 
         private static void Emit(Token token, Part part, int basePos, List<Token> output)
         {
-            string term = part.Term is not null ? part.Term : token.Term.Substring(part.StartPart, part.EndPart - part.StartPart);
+            string term = part.Term != null ? part.Term : token.Term.Substring(part.StartPart, part.EndPart - part.StartPart);
             bool adjust = token.EndOffset - token.StartOffset == token.Term.Length;
             int start = adjust ? token.StartOffset + part.StartPart : token.StartOffset;
             int end = adjust ? token.StartOffset + part.EndPart : token.EndOffset;
-            TokenType type = part.Term is not null ? TokenType.Catenation : token.Type;
+            TokenType type = part.Term != null ? TokenType.Catenation : token.Type;
             output.Add(new Token(term, basePos + part.StartPos, Math.Max(1, part.EndPos - part.StartPos), start, end, type));
         }
 

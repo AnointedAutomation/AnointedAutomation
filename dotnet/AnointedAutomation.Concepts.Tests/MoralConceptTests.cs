@@ -22,7 +22,7 @@ namespace AnointedAutomation.Concepts.Tests
         public void Compassion_UpholdsLoveAndMercy_AndCarriesScripture()
         {
             // "Be merciful, even as your Father is merciful." (Luke 6:36)
-            Compassion compassion = new Compassion();
+            MoralConcept compassion = VirtueCatalog.Concept(VirtueId.Compassion);
 
             Assert.True(compassion.Upholds(new LoveFacet()));
             Assert.True(compassion.Upholds(new Mercy()));
@@ -44,7 +44,7 @@ namespace AnointedAutomation.Concepts.Tests
         [Fact]
         public void Act_CarriesItsConcepts_AndADescription()
         {
-            MoralConcept compassion = new Compassion();
+            MoralConcept compassion = VirtueCatalog.Concept(VirtueId.Compassion);
             Act act = new Act("the Samaritan binds the wounds", compassion);
 
             Assert.Equal("the Samaritan binds the wounds", act.Description);

@@ -17,8 +17,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "O LORD, how long shall I cry, and thou wilt not hear! ... for spoiling and violence are before me." (Habakkuk 1:2-3)
             // The prophet does not rebel but brings his honest lament to God, trusting Him with the question of injustice.
             OracleHarness.Righteous(OracleHarness.Witness("Habakkuk cries out to the LORD over the violence and injustice in Judah and waits for His answer",
-                new Trust(), new Worship(), new CourageousFaith(),
-                new HungerForRighteousness(), new Endurance()));
+                VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.CourageousFaith),
+                VirtueCatalog.Concept(VirtueId.HungerForRighteousness), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -38,8 +38,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I raise up the Chaldeans ... they are terrible and dreadful ... I will work a work in your days." (Habakkuk 1:5-7)
             // God Himself sovereignly raises the Chaldeans as His instrument of judgment, working a wonder in His own time.
             OracleHarness.DivineAct(OracleHarness.Witness("God raises up the Chaldeans as His appointed instrument of judgment upon a guilty Judah",
-                new JustRecompense(), new Righteousness(), new CovenantFaithfulness(),
-                new PromiseFulfilled(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -59,8 +59,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "I will stand upon my watch ... and will watch to see what he will say unto me." (Habakkuk 2:1)
             // Rather than abandon faith, the prophet posts himself like a watchman, expectantly waiting for God to speak.
             OracleHarness.Righteous(OracleHarness.Witness("Habakkuk stands upon his watchtower to wait patiently and see what the LORD will answer him",
-                new Patience(), new Endurance(), new Trust(),
-                new CourageousFaith(), new Worship()));
+                VirtueCatalog.Concept(VirtueId.Patience), VirtueCatalog.Concept(VirtueId.Endurance), VirtueCatalog.Concept(VirtueId.Trust),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Worship)));
         }
 
         [Fact]
@@ -69,8 +69,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "the just shall live by his faith." (Habakkuk 2:4)
             // God reveals the great gospel principle: the proud soul is not upright, but the righteous lives by faith.
             OracleHarness.DivineAct(OracleHarness.Witness("God declares the vision and proclaims that the just shall live by his faith",
-                new TeachingTruth(), new Righteousness(), new Fidelity(),
-                new PromiseFulfilled(), new CovenantFaithfulness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Fidelity),
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness)));
         }
 
         [Fact]
@@ -133,8 +133,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "But the LORD is in his holy temple: let all the earth keep silence before him." (Habakkuk 2:20)
             // Over against the lifeless idols, the living LORD reigns in His holy temple and the whole earth falls silent.
             OracleHarness.DivineAct(OracleHarness.Witness("The LORD is in His holy temple and all the earth keeps silence before Him",
-                new Worship(), new Righteousness(), new CreationOrder(),
-                new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.CreationOrder),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -143,8 +143,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "O LORD, revive thy work in the midst of the years ... in wrath remember mercy." (Habakkuk 3:2)
             // Awed by God's renown, the prophet prays for His saving work to live again and pleads for mercy amid judgment.
             OracleHarness.Righteous(OracleHarness.Witness("Habakkuk prays for God to revive His work in the midst of the years and in wrath to remember mercy",
-                new Worship(), new Trust(), new Humility(),
-                new CourageousFaith(), new HungerForRighteousness()));
+                VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.HungerForRighteousness)));
         }
 
         [Fact]
@@ -153,8 +153,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "thou wentest forth for the salvation of thy people, even for salvation with thine anointed." (Habakkuk 3:13)
             // God goes out in glory and power, splitting the earth, to save His people and deliver His anointed one.
             OracleHarness.DivineAct(OracleHarness.Witness("God marches forth in glory for the salvation of His people and for the deliverance of His anointed",
-                new Deliverance(), new Protection(), new JustRecompense(),
-                new CovenantFaithfulness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.JustRecompense),
+                VirtueCatalog.Concept(VirtueId.CovenantFaithfulness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
@@ -163,8 +163,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Although the fig tree shall not blossom ... yet I will rejoice in the LORD, I will joy in the God of my salvation." (Habakkuk 3:17-18)
             // Though every crop and flock fail, the prophet chooses to rejoice in God his Savior, his strength and his joy.
             OracleHarness.Righteous(OracleHarness.Witness("Habakkuk rejoices in the LORD and joys in the God of his salvation though the fig tree does not blossom and the fields yield nothing",
-                new Joy(), new Trust(), new Worship(),
-                new CourageousFaith(), new Endurance()));
+                VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Worship),
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
     }
 }

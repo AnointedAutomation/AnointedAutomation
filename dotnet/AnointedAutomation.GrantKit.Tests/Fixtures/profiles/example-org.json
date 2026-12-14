@@ -1,0 +1,35 @@
+{
+  "ein": "12-3456789",
+  "organization_name": "Cedar River Learning Center",
+  "address_line_1": "120 River Road",
+  "city": "Marshall",
+  "state": "MN",
+  "zip": "56258",
+  "website_url": "https://example.org/cedar-river",
+  "year_founded": 1998,
+  "mission": "We help rural families learn together after school and in the summer.",
+  "ntee_code": "B90",
+  "subsection_code": "3",
+  "Programs": [
+    {
+      "name": "After-school reading circle",
+      "description": "Trained volunteers read with children twice a week.",
+      "target_population": "Children in grades 1 to 5",
+      "areas_served": ["Marshall", "Ghent"]
+    },
+    {
+      "name": "Summer family meals",
+      "description": "A hot meal and a book for every family that comes.",
+      "target_population": "Families with children under 12",
+      "areas_served": ["Marshall"]
+    }
+  ],
+  "total_revenue": 812345.67,
+  "expenses_total": 790120.5,
+  "board_chair_name": "Dana Whitfield",
+  "board_of_directors": ["Dana Whitfield", "Omar Reyes", "June Park"],
+  "demographics": {
+    "board_women_percent": 52.5,
+    "clients_rural_percent": 81.25
+  }
+}

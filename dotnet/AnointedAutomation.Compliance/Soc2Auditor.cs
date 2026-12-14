@@ -60,10 +60,14 @@ namespace AnointedAutomation.Compliance
             return new List<IComplianceCollector>
             {
                 new SharedAccessControlCollector(scan, Definition("SOC2-CC6-ACCESS-CONTROL")),
+                new Soc2MfaCollector(scan, Definition("SOC2-CC6-MFA")),
+                new Soc2LeastPrivilegeCollector(scan, Definition("SOC2-CC6-LEAST-PRIVILEGE")),
                 new SharedCredentialCollector(scan, Definition("SOC2-CC6-SECRETS")),
                 new SharedEncryptionAtRestCollector(scan, Definition("SOC2-CC6-ENCRYPTION-AT-REST")),
                 new SharedEncryptionInTransitCollector(scan, Definition("SOC2-CC6-ENCRYPTION-IN-TRANSIT")),
                 new SharedAuditLoggingCollector(scan, Definition("SOC2-CC7-AUDIT-LOGGING")),
+                new Soc2ExceptionLoggingCollector(scan, Definition("SOC2-CC7-ERROR-LOGGING")),
+                new Soc2AlertingCollector(scan, Definition("SOC2-CC7-ALERTING")),
                 new HumanEvidenceCollector(
                     scan,
                     Definition("SOC2-CC7-INCIDENT-RESPONSE"),
@@ -74,10 +78,9 @@ namespace AnointedAutomation.Compliance
                         "Attach the incident log for the period, or the record that no incident occurred.",
                         "Attach the most recent post-incident review and the actions it produced."
                     }),
-                new SharedBackupCollector(scan, Definition("SOC2-A1-BACKUPS")),
-                new SharedDataInventoryCollector(scan, Definition("SOC2-C1-DATA-INVENTORY")),
-                new SharedRetentionDeletionCollector(scan, Definition("SOC2-P4-RETENTION")),
-                new SharedDependencyVulnerabilityCollector(scan, Definition("SOC2-CC7-DEPENDENCY-VULNERABILITIES")),
+                new Soc2ContinuousIntegrationCollector(scan, Definition("SOC2-CC8-CI")),
+                new Soc2CodeReviewCollector(scan, Definition("SOC2-CC8-CODE-REVIEW")),
+                new Soc2ProtectedBranchCollector(scan, Definition("SOC2-CC8-PROTECTED-BRANCHES")),
                 new HumanEvidenceCollector(
                     scan,
                     Definition("SOC2-CC8-CHANGE-MANAGEMENT"),
@@ -88,6 +91,23 @@ namespace AnointedAutomation.Compliance
                         "Attach the evidence that automated tests run before release and that a second person reviews the change.",
                         "Attach the release record for the period, naming who approved each release."
                     }),
+                new Soc2VendorInventoryCollector(scan, Definition("SOC2-CC9-VENDOR-INVENTORY")),
+                new SharedDependencyVulnerabilityCollector(scan, Definition("SOC2-CC7-DEPENDENCY-VULNERABILITIES")),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("SOC2-CC9-VENDOR-CONTRACTS"),
+                    new[] { "vendor", "supplier", "contract", "data processing agreement", "security assessment" },
+                    new[]
+                    {
+                        "Attach a current contract or data processing agreement for every vendor that handles data.",
+                        "Attach the security or privacy assessment for each vendor and its review date.",
+                        "Attach the record that each vendor was reviewed on its schedule and who approved it."
+                    }),
+                new SharedBackupCollector(scan, Definition("SOC2-A1-BACKUPS")),
+                new Soc2HealthCheckCollector(scan, Definition("SOC2-A1-HEALTH-CHECKS")),
+                new SharedDataInventoryCollector(scan, Definition("SOC2-C1-DATA-INVENTORY")),
+                new Soc2KeyRotationCollector(scan, Definition("SOC2-C1-KEY-ROTATION")),
+                new SharedRetentionDeletionCollector(scan, Definition("SOC2-P4-RETENTION")),
                 new HumanEvidenceCollector(
                     scan,
                     Definition("SOC2-CC3-RISK-ASSESSMENT"),
@@ -107,6 +127,26 @@ namespace AnointedAutomation.Compliance
                         "Attach the approved information security policy and the approval record.",
                         "Attach the record that staff acknowledged the policy.",
                         "Attach the schedule and the record of the last policy review."
+                    }),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("SOC2-CC1-HR-ONBOARDING"),
+                    new[] { "onboarding", "offboarding", "background check", "access revocation", "access removal" },
+                    new[]
+                    {
+                        "Attach the onboarding checklist for each hire, naming the access granted and who approved it.",
+                        "Attach the offboarding checklist for each leaver, naming the access removed and when.",
+                        "Attach the background check record and the review that applies to each role."
+                    }),
+                new HumanEvidenceCollector(
+                    scan,
+                    Definition("SOC2-CC1-BOARD-OVERSIGHT"),
+                    new[] { "board", "board minutes", "oversight", "governance", "management review" },
+                    new[]
+                    {
+                        "Attach the board or owner meeting minutes that record security oversight.",
+                        "Attach the charter or governance document that gives the board its oversight role.",
+                        "Attach the management review record for the period."
                     }),
                 new HumanEvidenceCollector(
                     scan,

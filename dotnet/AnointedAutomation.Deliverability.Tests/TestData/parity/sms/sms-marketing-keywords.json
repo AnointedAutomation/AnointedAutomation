@@ -1,0 +1,27 @@
+{
+  "check": "sms",
+  "registration": {
+    "brandLegalName": "Grace Notes",
+    "ein": "11-2233445",
+    "useCase": "AccountNotification",
+    "description": "Billing and account notices for Grace Notes customers who asked for text messages.",
+    "sampleMessages": [
+      "Grace Notes: your invoice is ready. Reply STOP to opt out.",
+      "Grace Notes: big summer sale on your plan this week. Reply STOP to opt out."
+    ],
+    "optInMethod": "WebForm",
+    "optInEvidence": "Customers tick the SMS box on https://gracenotes.example.org/sms.",
+    "optOutKeywords": ["STOP"],
+    "helpKeywords": ["HELP"],
+    "helpResponse": "Grace Notes help: reply STOP to opt out.",
+    "messageFrequency": "1 message per month.",
+    "privacyPolicyUrl": "https://gracenotes.example.org/privacy",
+    "privacyPolicyText": "Mobile information will not be shared with third parties for marketing or promotional purposes.",
+    "termsUrl": "https://gracenotes.example.org/terms",
+    "messagesContainLinks": true,
+    "messagesContainPhoneNumbers": false,
+    "ageGatedContent": false,
+    "prohibitedContent": false
+  },
+  "expected": {"passed":true,"errorCount":0,"warningCount":2,"infoCount":0,"findings":[{"code":"campaign.links-not-in-samples","severity":"warning","message":"The registration says its messages contain links, and no sample message has a URL.","evidence":"sample[0]: Grace Notes: your invoice is ready. Reply STOP to opt out. | sample[1]: Grace Notes: big summer sale on your plan this week. Reply STOP to opt out.","docUrl":"https://www.campaignregistry.com/"},{"code":"campaign.sample-use-case-mismatch","severity":"warning","message":"Sample message 1 contains the marketing phrase \u0022sale\u0022 and the registration declares the AccountNotification use case.","evidence":"sample[1]: Grace Notes: big summer sale on your plan this week. Reply STOP to opt out.","docUrl":"https://www.campaignregistry.com/"}]}
+}

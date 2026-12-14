@@ -15,28 +15,28 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ChristIsTheImageAndAllThingsCreatedInHim_IsADivineAct()
         {
             // "He is the image of the invisible God ... by him all things were created." (Colossians 1:15-17)
-            OracleHarness.DivineAct(OracleHarness.Witness("in Christ all things are created and hold together", new CreationOrder()));
+            OracleHarness.DivineAct(OracleHarness.Witness("in Christ all things are created and hold together", VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
         public void ChristReconcilesAllThingsByTheBloodOfHisCross_IsADivineAct()
         {
             // "making peace through his blood, shed on the cross." (Colossians 1:19-22)
-            OracleHarness.DivineAct(OracleHarness.Witness("Christ reconciles all things by the blood of the cross", new Atonement(), new Peacemaking(), new Deliverance()));
+            OracleHarness.DivineAct(OracleHarness.Witness("Christ reconciles all things by the blood of the cross", VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Peacemaking), VirtueCatalog.Concept(VirtueId.Deliverance)));
         }
 
         [Fact]
         public void ChristCancelsTheRecordOfDebtNailingItToTheCross_IsADivineAct()
         {
             // "He forgave us all our sins, having canceled the charge of our legal indebtedness ... nailing it to the cross." (Colossians 2:13-15)
-            OracleHarness.DivineAct(OracleHarness.Witness("Christ forgives all sins and cancels the record of debt", new Forgiveness(), new Pardon()));
+            OracleHarness.DivineAct(OracleHarness.Witness("Christ forgives all sins and cancels the record of debt", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon)));
         }
 
         [Fact]
         public void PaulRejoicesInHisSufferingsForTheChurch_IsRighteous()
         {
             // "Now I rejoice in what I am suffering for you, and I fill up ... Christ's afflictions, for the sake of his body." (Colossians 1:24)
-            OracleHarness.Righteous(OracleHarness.Witness("Paul rejoices in his sufferings for the church", new SelfSacrifice(), new Joy()));
+            OracleHarness.Righteous(OracleHarness.Witness("Paul rejoices in his sufferings for the church", VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Joy)));
         }
 
         [Fact]
@@ -71,35 +71,35 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void PuttingOnCompassionKindnessHumilityAndGentleness_IsRighteous()
         {
             // "Clothe yourselves with compassion, kindness, humility, gentleness and patience." (Colossians 3:12)
-            OracleHarness.Righteous(OracleHarness.Witness("the chosen clothe themselves in compassion, kindness, humility, gentleness, and patience", new Compassion(), new Kindness(), new Humility(), new Gentleness(), new Patience()));
+            OracleHarness.Righteous(OracleHarness.Witness("the chosen clothe themselves in compassion, kindness, humility, gentleness, and patience", VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Gentleness), VirtueCatalog.Concept(VirtueId.Patience)));
         }
 
         [Fact]
         public void BearingWithAndForgivingOneAnotherAsTheLordForgave_IsRighteous()
         {
             // "Bear with each other and forgive one another ... Forgive as the Lord forgave you." (Colossians 3:13)
-            OracleHarness.Righteous(OracleHarness.Witness("the church bears with and forgives one another as the Lord forgave", new Forgiveness(), new Patience()));
+            OracleHarness.Righteous(OracleHarness.Witness("the church bears with and forgives one another as the Lord forgave", VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Patience)));
         }
 
         [Fact]
         public void LettingThePeaceOfChristRuleWithThankfulness_IsRighteous()
         {
             // "Let the peace of Christ rule in your hearts ... And be thankful." (Colossians 3:15)
-            OracleHarness.Righteous(OracleHarness.Witness("the peace of Christ rules the heart in unity and thankfulness", new Peace(), new Peacemaking()));
+            OracleHarness.Righteous(OracleHarness.Witness("the peace of Christ rules the heart in unity and thankfulness", VirtueCatalog.Concept(VirtueId.Peace), VirtueCatalog.Concept(VirtueId.Peacemaking)));
         }
 
         [Fact]
         public void DoingAllInTheNameOfTheLordWithThanksgiving_IsRighteous()
         {
             // "Whatever you do, whether in word or deed, do it all in the name of the Lord Jesus, giving thanks." (Colossians 3:17)
-            OracleHarness.Righteous(OracleHarness.Witness("believers do all in the name of the Lord, giving thanks to God", new Worship(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("believers do all in the name of the Lord, giving thanks to God", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void DevotingToPrayerWatchfulAndThankful_IsRighteous()
         {
             // "Devote yourselves to prayer, being watchful and thankful." (Colossians 4:2)
-            OracleHarness.Righteous(OracleHarness.Witness("the church devotes itself to prayer, watchful and thankful", new Worship(), new Endurance()));
+            OracleHarness.Righteous(OracleHarness.Witness("the church devotes itself to prayer, watchful and thankful", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
     }
 }

@@ -3,6 +3,7 @@
 // Edited by Takeria Thompson
 // Edited by Alexander Fields https://www.alexanderfields.me 2025-07-02 11:48:25
 
+using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 
@@ -30,15 +31,27 @@ namespace AnointedAutomation.Objects.Billing
         /// <param name="purchases">List of purchases made.</param>
         /// <param name="refunds">List of refunded purchases.</param>
         /// <param name="subscriptions">List of active subscriptions.</param>
+        /// <exception cref="ArgumentNullException">
+        /// Thrown when <paramref name="addressBilling"/>, <paramref name="orders"/>, <paramref name="paymentTypes"/>,
+        /// <paramref name="purchases"/>, <paramref name="refunds"/> or <paramref name="subscriptions"/> is null. No
+        /// blank object is substituted.
+        /// </exception>
         public Bill(string userId, Address addressBilling, List<string> orders, PaymentCredentials paymentTypes, List<Purchase> purchases, List<Purchase> refunds, List<Subscription> subscriptions)
         {
+            ArgumentNullException.ThrowIfNull(addressBilling);
+            ArgumentNullException.ThrowIfNull(orders);
+            ArgumentNullException.ThrowIfNull(paymentTypes);
+            ArgumentNullException.ThrowIfNull(purchases);
+            ArgumentNullException.ThrowIfNull(refunds);
+            ArgumentNullException.ThrowIfNull(subscriptions);
+
             this._id = userId;
-            this.AdressBilling = addressBilling ?? new Address();
-            this.Orders = orders ?? new List<string>();
-            this.PaymentTypesOnFile = paymentTypes ?? new PaymentCredentials();
-            this.Purchases = purchases ?? new List<Purchase>();
-            this.Refunds = refunds ?? new List<Purchase>();
-            this.Subscriptions = subscriptions ?? new List<Subscription>();
+            this.AdressBilling = addressBilling;
+            this.Orders = orders;
+            this.PaymentTypesOnFile = paymentTypes;
+            this.Purchases = purchases;
+            this.Refunds = refunds;
+            this.Subscriptions = subscriptions;
         }
 
         /// <summary>

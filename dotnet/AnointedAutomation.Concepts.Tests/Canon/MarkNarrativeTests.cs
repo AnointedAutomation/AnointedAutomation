@@ -17,8 +17,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "John did baptize in the wilderness, and preach the baptism of repentance for the remission of sins." (Mark 1:4-8)
             // The forerunner calls Israel to turn, humbling himself before the One mightier who comes after him.
             OracleHarness.Righteous(OracleHarness.Witness("John the Baptist preaches the baptism of repentance and prepares the way of the Lord",
-                new TeachingTruth(), new Repentance(), new Humility(),
-                new ObedienceToGod(), new CourageousFaith()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.Repentance), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.CourageousFaith)));
         }
 
         [Fact]
@@ -27,8 +27,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Jesus, moved with compassion, put forth his hand, and touched him ... and immediately the leprosy departed." (Mark 1:40-42)
             // Christ touches the untouchable and restores the outcast to wholeness.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus is moved with compassion and heals the leper, making him clean",
-                new Compassion(), new Healing(), new Kindness(),
-                new HonoringTheVulnerable(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Kindness),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -37,8 +37,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Son, thy sins be forgiven thee ... Arise, and take up thy bed, and walk." (Mark 2:5-12)
             // Christ exercises the divine authority to pardon sin and then heals the paralyzed man to prove it.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus forgives the paralytic's sins and heals him so he rises and walks",
-                new Forgiveness(), new Pardon(), new Healing(),
-                new Compassion(), new Righteousness()));
+                VirtueCatalog.Concept(VirtueId.Forgiveness), VirtueCatalog.Concept(VirtueId.Pardon), VirtueCatalog.Concept(VirtueId.Healing),
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
 
         [Fact]
@@ -47,8 +47,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Is it lawful ... to do good on the sabbath days, or to do evil? to save life, or to kill?" (Mark 3:1-5)
             // Christ restores the withered hand, teaching that mercy, not legalism, fulfills the Sabbath.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus heals the man with the withered hand on the Sabbath to do good and save life",
-                new Healing(), new Compassion(), new TeachingTruth(),
-                new Goodness(), new RestoringLife()));
+                VirtueCatalog.Concept(VirtueId.Healing), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.TeachingTruth),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.RestoringLife)));
         }
 
         [Fact]
@@ -57,8 +57,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Peace, be still. And the wind ceased, and there was a great calm." (Mark 4:39)
             // Christ rebukes the wind and sea, and the chaos of the deep obeys its Creator.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus rebukes the storm and commands Peace, be still, and the wind and sea obey Him",
-                new Protection(), new Deliverance(), new Peace(),
-                new CreationOrder(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Protection), VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Peace),
+                VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -67,8 +67,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Talitha cumi ... And straightway the damsel arose, and walked." (Mark 5:41-42)
             // Christ takes the dead girl by the hand and gives her back her life.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus takes the dead girl by the hand and raises Jairus's daughter to life",
-                new RestoringLife(), new Compassion(), new Healing(),
-                new HonoringTheVulnerable(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.RestoringLife), VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.Healing),
+                VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -93,8 +93,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Jesus ... was moved with compassion toward them ... they did all eat, and were filled." (Mark 6:34-44)
             // Seeing the crowd as sheep without a shepherd, Christ teaches them and multiplies the loaves to feed them.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus has compassion on the crowd, teaches them, and feeds the five thousand",
-                new Compassion(), new FeedingTheHungry(), new TeachingTruth(),
-                new Generosity(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.Compassion), VirtueCatalog.Concept(VirtueId.FeedingTheHungry), VirtueCatalog.Concept(VirtueId.TeachingTruth),
+                VirtueCatalog.Concept(VirtueId.Generosity), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -103,8 +103,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "That which cometh out of the man, that defileth the man ... evil thoughts, adulteries, fornications, murders." (Mark 7:20-23)
             // Christ reveals that true uncleanness is moral, flowing from the corrupt heart, not from unwashed hands.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus teaches that what comes out of the heart, not unwashed hands, is what defiles a person",
-                new TeachingTruth(), new RejoicingInTruth(), new Purity(),
-                new Righteousness(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.TeachingTruth), VirtueCatalog.Concept(VirtueId.RejoicingInTruth), VirtueCatalog.Concept(VirtueId.Purity),
+                VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -124,8 +124,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "The Son of man came not to be ministered unto, but to minister, and to give his life a ransom for many." (Mark 10:43-45)
             // Christ defines greatness as service and offers His own life as the ransom for the many.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus teaches that He came to serve and to give His life a ransom for many",
-                new SelfSacrifice(), new Atonement(), new Humility(),
-                new Deliverance(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.Deliverance), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -145,8 +145,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Take, eat: this is my body ... This is my blood of the new testament, which is shed for many." (Mark 14:22-24)
             // Christ institutes the covenant meal, giving His body and blood for the remission of sins.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus gives His body and His blood of the new covenant for many at the Last Supper",
-                new SelfSacrifice(), new Atonement(), new CovenantFaithfulness(),
-                new PromiseFulfilled(), new Goodness()));
+                VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Atonement), VirtueCatalog.Concept(VirtueId.CovenantFaithfulness),
+                VirtueCatalog.Concept(VirtueId.PromiseFulfilled), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -155,8 +155,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Not what I will, but what thou wilt." (Mark 14:36)
             // In the garden Christ entrusts Himself wholly to the Father, embracing the cup of suffering in obedience.
             OracleHarness.DivineAct(OracleHarness.Witness("Jesus prays in Gethsemane, Not my will but thine be done, and submits to the Father",
-                new ObedienceToGod(), new SelfSacrifice(), new Humility(),
-                new Trust(), new Endurance()));
+                VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.SelfSacrifice), VirtueCatalog.Concept(VirtueId.Humility),
+                VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.Endurance)));
         }
 
         [Fact]
@@ -176,8 +176,8 @@ namespace AnointedAutomation.Concepts.Tests.Canon
             // "Joseph of Arimathaea ... went in boldly unto Pilate, and craved the body of Jesus ... and laid him in a sepulchre." (Mark 15:43-46)
             // Honorably and at risk to himself, Joseph asks for the Lord's body and lays it reverently in the tomb.
             OracleHarness.Righteous(OracleHarness.Witness("Joseph of Arimathea goes boldly to Pilate, takes the body of Jesus, and lays it in a tomb",
-                new CourageousFaith(), new HonoringTheVulnerable(), new Kindness(),
-                new Goodness(), new Fidelity()));
+                VirtueCatalog.Concept(VirtueId.CourageousFaith), VirtueCatalog.Concept(VirtueId.HonoringTheVulnerable), VirtueCatalog.Concept(VirtueId.Kindness),
+                VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
     }
 }

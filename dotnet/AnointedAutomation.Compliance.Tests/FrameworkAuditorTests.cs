@@ -14,10 +14,11 @@ namespace AnointedAutomation.Compliance.Tests
     public class FrameworkAuditorTests
     {
         /// <summary>
-        /// The gap fixture has a hardcoded credential, an unguarded endpoint, an unencrypted data store, a plaintext
-        /// endpoint, no audit trail, no inventory, no retention deletion and a vulnerable dependency. Each framework's
-        /// corresponding control must come back as Fail with at least one finding, so a service with those gaps cannot
-        /// look ready in any framework.
+        /// The gap fixture has a hardcoded credential, an unguarded endpoint with no role check, an unencrypted data
+        /// store, a plaintext endpoint, a catch that swallows its exception, no audit trail, no alert route, no CI, no
+        /// code review, no health endpoint, no key rotation, no inventory, no retention deletion and a vulnerable
+        /// dependency. Each framework's corresponding control must come back as Fail with at least one finding, so a
+        /// service with those gaps cannot look ready in any framework.
         /// </summary>
         /// <param name="framework">The framework to audit.</param>
         /// <param name="controlId">The control that must fail.</param>
@@ -26,18 +27,34 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("soc2", "SOC2-CC6-SECRETS")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-AT-REST")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-IN-TRANSIT")]
+        [InlineData("soc2", "SOC2-CC6-LEAST-PRIVILEGE")]
         [InlineData("soc2", "SOC2-CC7-AUDIT-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ERROR-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ALERTING")]
+        [InlineData("soc2", "SOC2-CC8-CI")]
+        [InlineData("soc2", "SOC2-CC8-CODE-REVIEW")]
+        [InlineData("soc2", "SOC2-A1-HEALTH-CHECKS")]
         [InlineData("soc2", "SOC2-C1-DATA-INVENTORY")]
+        [InlineData("soc2", "SOC2-C1-KEY-ROTATION")]
         [InlineData("soc2", "SOC2-P4-RETENTION")]
         [InlineData("soc2", "SOC2-CC7-DEPENDENCY-VULNERABILITIES")]
         [InlineData("iso27001", "ISO27001-A.5.15-ACCESS-CONTROL")]
         [InlineData("iso27001", "ISO27001-A.5.17-AUTHENTICATION")]
+        [InlineData("iso27001", "ISO27001-A.8.2-PRIVILEGED-ACCESS")]
+        [InlineData("iso27001", "ISO27001-A.8.5-SECURE-AUTHENTICATION")]
+        [InlineData("iso27001", "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT")]
+        [InlineData("iso27001", "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION")]
         [InlineData("iso27001", "ISO27001-A.8.24-ENCRYPTION-AT-REST")]
         [InlineData("iso27001", "ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT")]
         [InlineData("iso27001", "ISO27001-A.8.15-LOGGING")]
         [InlineData("iso27001", "ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES")]
         [InlineData("iso27001", "ISO27001-A.8.10-INFORMATION-DELETION")]
         [InlineData("iso27001", "ISO27001-A.5.34-PRIVACY")]
+        [InlineData("iso27001", "ISO27001-A.8.25-SECURE-DEVELOPMENT")]
+        [InlineData("iso27001", "ISO27001-A.8.26-SECURITY-REQUIREMENTS")]
+        [InlineData("iso27001", "ISO27001-A.8.28-SECURE-CODING")]
+        [InlineData("iso27001", "ISO27001-A.8.29-SECURITY-TESTING")]
+        [InlineData("iso27001", "ISO27001-A.8.32-CHANGE-MANAGEMENT")]
         [InlineData("hipaa", "HIPAA-164.312(a)(1)-ACCESS-CONTROL")]
         [InlineData("hipaa", "HIPAA-164.312(a)(2)(iv)-ENCRYPTION-AT-REST")]
         [InlineData("hipaa", "HIPAA-164.312(e)(1)-ENCRYPTION-IN-TRANSIT")]
@@ -45,6 +62,13 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("hipaa", "HIPAA-PHI-DATA-INVENTORY")]
         [InlineData("hipaa", "HIPAA-164.530(j)-RETENTION")]
         [InlineData("hipaa", "HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS")]
+        [InlineData("hipaa", "HIPAA-164.312(d)-PERSON-AUTHENTICATION")]
+        [InlineData("hipaa", "HIPAA-164.312(c)(1)-INTEGRITY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF")]
+        [InlineData("hipaa", "HIPAA-164.312(b)-PHI-IN-LOGS")]
+        [InlineData("hipaa", "HIPAA-PHI-SCHEMAS")]
+        [InlineData("hipaa", "HIPAA-164.502(b)-MINIMUM-NECESSARY")]
         public void Audit_Gaps_FlagsEachAutomatedGap(string framework, string controlId)
         {
             ComplianceRun run = Audit(framework, "gaps");
@@ -136,19 +160,39 @@ namespace AnointedAutomation.Compliance.Tests
         /// <param name="controlId">The automated control that must pass.</param>
         [Theory]
         [InlineData("soc2", "SOC2-CC6-ACCESS-CONTROL")]
+        [InlineData("soc2", "SOC2-CC6-MFA")]
+        [InlineData("soc2", "SOC2-CC6-LEAST-PRIVILEGE")]
         [InlineData("soc2", "SOC2-CC6-SECRETS")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-AT-REST")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-IN-TRANSIT")]
         [InlineData("soc2", "SOC2-CC7-AUDIT-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ERROR-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ALERTING")]
+        [InlineData("soc2", "SOC2-CC8-CI")]
+        [InlineData("soc2", "SOC2-CC8-CODE-REVIEW")]
         [InlineData("soc2", "SOC2-A1-BACKUPS")]
+        [InlineData("soc2", "SOC2-A1-HEALTH-CHECKS")]
         [InlineData("soc2", "SOC2-C1-DATA-INVENTORY")]
+        [InlineData("soc2", "SOC2-C1-KEY-ROTATION")]
+        [InlineData("soc2", "SOC2-CC9-VENDOR-INVENTORY")]
         [InlineData("soc2", "SOC2-P4-RETENTION")]
         [InlineData("soc2", "SOC2-CC7-DEPENDENCY-VULNERABILITIES")]
+        [InlineData("iso27001", "ISO27001-A.5.9-ASSET-INVENTORY")]
+        [InlineData("iso27001", "ISO27001-A.5.12-CLASSIFICATION")]
         [InlineData("iso27001", "ISO27001-A.5.15-ACCESS-CONTROL")]
         [InlineData("iso27001", "ISO27001-A.5.17-AUTHENTICATION")]
+        [InlineData("iso27001", "ISO27001-A.8.2-PRIVILEGED-ACCESS")]
+        [InlineData("iso27001", "ISO27001-A.8.5-SECURE-AUTHENTICATION")]
+        [InlineData("iso27001", "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT")]
+        [InlineData("iso27001", "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION")]
         [InlineData("iso27001", "ISO27001-A.8.24-ENCRYPTION-AT-REST")]
         [InlineData("iso27001", "ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT")]
         [InlineData("iso27001", "ISO27001-A.8.15-LOGGING")]
+        [InlineData("iso27001", "ISO27001-A.8.25-SECURE-DEVELOPMENT")]
+        [InlineData("iso27001", "ISO27001-A.8.26-SECURITY-REQUIREMENTS")]
+        [InlineData("iso27001", "ISO27001-A.8.28-SECURE-CODING")]
+        [InlineData("iso27001", "ISO27001-A.8.29-SECURITY-TESTING")]
+        [InlineData("iso27001", "ISO27001-A.8.32-CHANGE-MANAGEMENT")]
         [InlineData("iso27001", "ISO27001-A.8.13-BACKUP")]
         [InlineData("iso27001", "ISO27001-A.8.8-DEPENDENCY-VULNERABILITIES")]
         [InlineData("iso27001", "ISO27001-A.8.10-INFORMATION-DELETION")]
@@ -161,6 +205,13 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("hipaa", "HIPAA-PHI-DATA-INVENTORY")]
         [InlineData("hipaa", "HIPAA-164.530(j)-RETENTION")]
         [InlineData("hipaa", "HIPAA-164.308(a)(5)(ii)(B)-MALWARE-PROTECTION")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS")]
+        [InlineData("hipaa", "HIPAA-164.312(d)-PERSON-AUTHENTICATION")]
+        [InlineData("hipaa", "HIPAA-164.312(c)(1)-INTEGRITY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF")]
+        [InlineData("hipaa", "HIPAA-164.312(b)-PHI-IN-LOGS")]
+        [InlineData("hipaa", "HIPAA-PHI-SCHEMAS")]
+        [InlineData("hipaa", "HIPAA-164.502(b)-MINIMUM-NECESSARY")]
         public void Audit_Clean_PassesAutomatedControls(string framework, string controlId)
         {
             Assert.Equal(ControlStatus.Pass, FindControl(Audit(framework, "clean"), controlId).status);
@@ -206,11 +257,31 @@ namespace AnointedAutomation.Compliance.Tests
         [Theory]
         [InlineData("soc2", "SOC2-CC6-SECRETS")]
         [InlineData("soc2", "SOC2-CC6-ENCRYPTION-IN-TRANSIT")]
+        [InlineData("soc2", "SOC2-CC6-LEAST-PRIVILEGE")]
         [InlineData("soc2", "SOC2-CC7-AUDIT-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ERROR-LOGGING")]
+        [InlineData("soc2", "SOC2-CC7-ALERTING")]
+        [InlineData("soc2", "SOC2-CC8-CI")]
+        [InlineData("soc2", "SOC2-CC8-CODE-REVIEW")]
+        [InlineData("soc2", "SOC2-A1-HEALTH-CHECKS")]
+        [InlineData("soc2", "SOC2-C1-KEY-ROTATION")]
         [InlineData("iso27001", "ISO27001-A.5.15-ACCESS-CONTROL")]
+        [InlineData("iso27001", "ISO27001-A.8.2-PRIVILEGED-ACCESS")]
+        [InlineData("iso27001", "ISO27001-A.8.5-SECURE-AUTHENTICATION")]
+        [InlineData("iso27001", "ISO27001-A.8.9-CONFIGURATION-MANAGEMENT")]
+        [InlineData("iso27001", "ISO27001-A.8.12-DATA-LEAKAGE-PREVENTION")]
         [InlineData("iso27001", "ISO27001-A.8.24-ENCRYPTION-IN-TRANSIT")]
+        [InlineData("iso27001", "ISO27001-A.8.26-SECURITY-REQUIREMENTS")]
+        [InlineData("iso27001", "ISO27001-A.8.28-SECURE-CODING")]
         [InlineData("hipaa", "HIPAA-164.312(a)(1)-ACCESS-CONTROL")]
         [InlineData("hipaa", "HIPAA-PHI-DATA-INVENTORY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(i)-UNIQUE-USER-IDS")]
+        [InlineData("hipaa", "HIPAA-164.312(d)-PERSON-AUTHENTICATION")]
+        [InlineData("hipaa", "HIPAA-164.312(c)(1)-INTEGRITY")]
+        [InlineData("hipaa", "HIPAA-164.312(a)(2)(iii)-AUTOMATIC-LOGOFF")]
+        [InlineData("hipaa", "HIPAA-164.312(b)-PHI-IN-LOGS")]
+        [InlineData("hipaa", "HIPAA-PHI-SCHEMAS")]
+        [InlineData("hipaa", "HIPAA-164.502(b)-MINIMUM-NECESSARY")]
         public void Audit_Gaps_FindingsCarryLocationAndRemediation(string framework, string controlId)
         {
             ControlResult control = FindControl(Audit(framework, "gaps"), controlId);
@@ -266,7 +337,7 @@ namespace AnointedAutomation.Compliance.Tests
         {
             foreach (ControlResult control in run.Controls)
             {
-                if (control.ControlId == controlId)
+                if (string.Equals(control.ControlId, controlId, StringComparison.Ordinal))
                 {
                     return control;
                 }

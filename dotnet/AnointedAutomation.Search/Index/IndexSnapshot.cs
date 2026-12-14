@@ -54,7 +54,9 @@ namespace AnointedAutomation.Search.Index
             TDocument[] docs = new TDocument[documents.Count];
             for (int i = 0; i < documents.Count; i++)
             {
-                if (documents[i] is null)
+                // TDocument has no class constraint, so == is not available here and ReferenceEquals keeps the same
+                // check the 'is null' pattern makes (a boxed value type is never null).
+                if (ReferenceEquals(documents[i], null))
                 {
                     throw new ArgumentException("Document " + i + " is null.", nameof(documents));
                 }

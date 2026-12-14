@@ -16,14 +16,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodMadeEverythingBeautifulInItsTime_IsADivineAct()
         {
             // "He has made everything beautiful in its time... a time for every matter under heaven." (Ecclesiastes 3:1-11)
-            OracleHarness.DivineAct(OracleHarness.Witness("God appoints a season for everything", new CreationOrder(), new Goodness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God appoints a season for everything", VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
         public void GodSettingEternityInTheHumanHeart_IsADivineAct()
         {
             // "He has put eternity into man's heart." (Ecclesiastes 3:11)
-            OracleHarness.DivineAct(OracleHarness.Witness("God places eternity in the heart", new CreationOrder(), new Goodness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God places eternity in the heart", VirtueCatalog.Concept(VirtueId.CreationOrder), VirtueCatalog.Concept(VirtueId.Goodness)));
         }
 
         [Fact]
@@ -44,14 +44,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void TwoAreBetterThanOneBearingOneAnotherUp_IsRighteous()
         {
             // "Two are better than one... if they fall, one will lift up his fellow." (Ecclesiastes 4:9-12)
-            OracleHarness.Righteous(OracleHarness.Witness("companions lift up the one who falls", new Kindness(), new Protection()));
+            OracleHarness.Righteous(OracleHarness.Witness("companions lift up the one who falls", VirtueCatalog.Concept(VirtueId.Kindness), VirtueCatalog.Concept(VirtueId.Protection)));
         }
 
         [Fact]
         public void DrawingNearToListenInTheHouseOfGod_IsRighteous()
         {
             // "Guard your steps when you go to the house of God... let your words be few, for God is in heaven." (Ecclesiastes 5:1-2)
-            OracleHarness.Righteous(OracleHarness.Witness("guarding one's steps and words before God", new Worship(), new Humility()));
+            OracleHarness.Righteous(OracleHarness.Witness("guarding one's steps and words before God", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.Humility)));
         }
 
         [Fact]
@@ -65,7 +65,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void ReceivingFoodToilAndJoyAsTheGiftOfGod_IsRighteous()
         {
             // "Behold, what I have seen to be good and fitting is to eat and drink and find enjoyment in his toil... this is the gift of God." (Ecclesiastes 5:18-19)
-            OracleHarness.Righteous(OracleHarness.Witness("eating, drinking, and rejoicing in one's toil as God's gift", new Joy(), new Goodness(), new Trust()));
+            OracleHarness.Righteous(OracleHarness.Witness("eating, drinking, and rejoicing in one's toil as God's gift", VirtueCatalog.Concept(VirtueId.Joy), VirtueCatalog.Concept(VirtueId.Goodness), VirtueCatalog.Concept(VirtueId.Trust)));
         }
 
         [Fact]
@@ -79,21 +79,21 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void RememberingYourCreatorInTheDaysOfYouth_IsRighteous()
         {
             // "Remember also your Creator in the days of your youth." (Ecclesiastes 12:1)
-            OracleHarness.Righteous(OracleHarness.Witness("remembering the Creator in youth", new Worship(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("remembering the Creator in youth", VirtueCatalog.Concept(VirtueId.Worship), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void TheWholeDutyOfManToFearGodAndKeepHisCommandments_IsRighteous()
         {
             // "Fear God and keep his commandments, for this is the whole duty of man." (Ecclesiastes 12:13)
-            OracleHarness.Righteous(OracleHarness.Witness("fear God and keep his commandments", new ObedienceToGod(), new Humility(), new Fidelity()));
+            OracleHarness.Righteous(OracleHarness.Witness("fear God and keep his commandments", VirtueCatalog.Concept(VirtueId.ObedienceToGod), VirtueCatalog.Concept(VirtueId.Humility), VirtueCatalog.Concept(VirtueId.Fidelity)));
         }
 
         [Fact]
         public void GodBringingEveryDeedIntoJudgment_IsADivineAct()
         {
             // "God will bring every deed into judgment, with every secret thing, whether good or evil." (Ecclesiastes 12:14)
-            OracleHarness.DivineAct(OracleHarness.Witness("God brings every deed and secret into judgment", new JustRecompense(), new Righteousness()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God brings every deed and secret into judgment", VirtueCatalog.Concept(VirtueId.JustRecompense), VirtueCatalog.Concept(VirtueId.Righteousness)));
         }
     }
 }

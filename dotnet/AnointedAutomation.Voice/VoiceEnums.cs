@@ -17,6 +17,8 @@ namespace AnointedAutomation.Voice
         Audio = 0x02,
         /// <summary>Client to server keepalive; answered with <see cref="Pong"/> echoing the payload.</summary>
         Ping = 0x03,
+        /// <summary>Client to server: one encrypted audio, video or screen-share media fragment (see <see cref="AnointedAutomation.Voice.Media.MediaCipher"/>).</summary>
+        Media = 0x05,
         /// <summary>Host API to server, first frame of a control connection: the control secret.</summary>
         ControlHello = 0x10,
         /// <summary>Host API to server: one encoded <see cref="VoiceControlCommand"/>.</summary>
@@ -29,6 +31,8 @@ namespace AnointedAutomation.Voice
         Pong = 0x83,
         /// <summary>Server to client: the connection is closing; payload is one <see cref="VoiceCloseReason"/> byte.</summary>
         Closing = 0x84,
+        /// <summary>Server to client: [sender id length: 1 byte][sender id ASCII][the client's Media payload unchanged].</summary>
+        MediaOut = 0x85,
         /// <summary>Server to host API: one <see cref="VoiceControlStatus"/> byte per control command, in order.</summary>
         ControlAck = 0x91
     }

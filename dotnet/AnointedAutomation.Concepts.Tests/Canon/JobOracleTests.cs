@@ -15,14 +15,14 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void JobsIntegrityUnderSuffering_IsRighteous()
         {
             // "Though he slay me, yet will I trust in him." (Job 13:15; 1:21-22)
-            OracleHarness.Righteous(OracleHarness.Witness("Job holds his integrity", new Trust(), new ObedienceToGod()));
+            OracleHarness.Righteous(OracleHarness.Witness("Job holds his integrity", VirtueCatalog.Concept(VirtueId.Trust), VirtueCatalog.Concept(VirtueId.ObedienceToGod)));
         }
 
         [Fact]
         public void GodsSovereigntyOverCreationsOrder_IsADivineAct()
         {
             // "Where were you when I laid the earth's foundation?" (Job 38)
-            OracleHarness.DivineAct(OracleHarness.Witness("God answers from the whirlwind", new CreationOrder()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God answers from the whirlwind", VirtueCatalog.Concept(VirtueId.CreationOrder)));
         }
 
         [Fact]
@@ -36,7 +36,7 @@ namespace AnointedAutomation.Concepts.Tests.Canon
         public void GodVindicatesAndRestoresJob_IsADivineAct()
         {
             // God vindicates Job and restores him (Job 42).
-            OracleHarness.DivineAct(OracleHarness.Witness("God vindicates Job", new Righteousness(), new Compassion()));
+            OracleHarness.DivineAct(OracleHarness.Witness("God vindicates Job", VirtueCatalog.Concept(VirtueId.Righteousness), VirtueCatalog.Concept(VirtueId.Compassion)));
         }
     }
 }

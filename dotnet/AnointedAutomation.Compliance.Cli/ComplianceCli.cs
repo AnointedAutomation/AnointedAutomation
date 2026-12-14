@@ -140,6 +140,11 @@ namespace AnointedAutomation.Compliance.Cli
                     WriteReport(command.SarifPath, SarifExport.ToSarif(run));
                 }
 
+                if (command.SoaPath != null)
+                {
+                    WriteReport(command.SoaPath, StatementOfApplicabilityDraft.FromRun(run).ToMarkdown());
+                }
+
                 if (command.UpdateBaseline && command.BaselinePath != null)
                 {
                     baseline = ComplianceBaseline.Write(command.BaselinePath, run);
@@ -199,7 +204,8 @@ namespace AnointedAutomation.Compliance.Cli
         {
             LogMessage.Error(
                 "ComplianceCli.Run: a report or baseline file of the " + command.Framework + " audit could not be written (json '"
-                    + command.JsonPath + "', sarif '" + command.SarifPath + "', baseline '" + command.BaselinePath + "').",
+                    + command.JsonPath + "', sarif '" + command.SarifPath + "', soa '" + command.SoaPath + "', baseline '"
+                    + command.BaselinePath + "').",
                 ex);
             error.WriteLine("A report or baseline file could not be written: " + ex.Message);
             return UsageExitCode;
@@ -213,7 +219,8 @@ namespace AnointedAutomation.Compliance.Cli
         /// <exception cref="InvalidOperationException">The framework is not supported.</exception>
         private static ComplianceRun Audit(ComplianceCommand command)
         {
-            CollectorContext context = new CollectorContext(command.Path);
+            ScanOptions options = new ScanOptions(command.ExcludePatterns, command.MaxFiles, ScanOptions.DefaultTextCacheBytes);
+            CollectorContext context = new CollectorContext(command.Path, options);
             switch (command.Framework)
             {
                 case ComplianceFramework.Soc2:
@@ -256,6 +263,14 @@ namespace AnointedAutomation.Compliance.Cli
         {
             output.WriteLine("Anointed compliance readiness audit: " + run.framework + " (" + run.Id + ")");
             output.WriteLine("Root: " + run.RootPath);
+            if (run.Scope != null)
+            {
+                output.WriteLine(
+                    "Scope: " + run.Scope.ExcludedPaths.Count + " excluded path(s), " + run.Scope.OversizedFiles.Count
+                        + " oversized file(s) not read, " + run.Scope.UnreadableFiles.Count
+                        + " unreadable file(s), file limit " + run.Scope.maxScannedFiles
+                        + ". The JSON and SARIF reports list every one.");
+            }
             output.WriteLine(
                 "Controls: " + run.Controls.Count
                     + " total, " + run.CountWithStatus(ControlStatus.Pass) + " pass, "
@@ -290,8 +305,13 @@ namespace AnointedAutomation.Compliance.Cli
         private static string Usage()
         {
             return "anointed-compliance run --framework <soc2|iso27001|hipaa|gdpr> --path <directory> "
-                + "[--json <file>] [--sarif <file>] [--baseline <file>] [--update-baseline] "
-                + "[--fail-on <new|any|none>]"
+                + "[--json <file>] [--sarif <file>] [--soa <file>] [--baseline <file>] [--update-baseline] "
+                + "[--fail-on <new|any|none>] [--exclude <glob>]... [--max-files <n>]"
+                + Environment.NewLine
+                + "--exclude may repeat and adds to the default excludes (generated and vendored folders such as node_modules, bin, obj, vendor). "
+                + "--max-files defaults to " + ScanOptions.DefaultMaxScannedFiles + ". Excluded paths are listed in the JSON and SARIF reports."
+                + Environment.NewLine
+                + "--soa writes the ISO/IEC 27001 Statement of Applicability draft and needs --framework iso27001."
                 + Environment.NewLine
                 + "Readiness only, not a certification. Every check is static and local; no data leaves the machine.";
         }

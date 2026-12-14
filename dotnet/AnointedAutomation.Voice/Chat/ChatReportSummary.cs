@@ -1,0 +1,53 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+
+namespace AnointedAutomation.Voice.Chat
+{
+    /// <summary>
+    /// One row of the owner's report queue: enough to triage a report without loading the released message.
+    /// </summary>
+    public sealed class ChatReportSummary
+    {
+        private readonly byte[] _messageId;
+
+        internal ChatReportSummary(string id, string reporterUserId, string senderUserId, string senderDeviceId, byte[] messageId, long serverTimeMs, ChatReportState state, DateTimeOffset createdUtc)
+        {
+            Id = id;
+            ReporterUserId = reporterUserId;
+            SenderUserId = senderUserId;
+            SenderDeviceId = senderDeviceId;
+            _messageId = (byte[])messageId.Clone();
+            ServerTimeMs = serverTimeMs;
+            State = state;
+            CreatedUtc = createdUtc;
+        }
+
+        /// <summary>The report id.</summary>
+        public string Id { get; }
+
+        /// <summary>The authenticated reporting user id.</summary>
+        public string ReporterUserId { get; }
+
+        /// <summary>The sender user id.</summary>
+        public string SenderUserId { get; }
+
+        /// <summary>The sender device id.</summary>
+        public string SenderDeviceId { get; }
+
+        /// <summary>The 16 byte message id.</summary>
+        public ReadOnlyMemory<byte> MessageId
+        {
+            get { return _messageId; }
+        }
+
+        /// <summary>The relay receive time of the reported message.</summary>
+        public long ServerTimeMs { get; }
+
+        /// <summary>The report state.</summary>
+        public ChatReportState State { get; }
+
+        /// <summary>When the store accepted the report.</summary>
+        public DateTimeOffset CreatedUtc { get; }
+    }
+}
