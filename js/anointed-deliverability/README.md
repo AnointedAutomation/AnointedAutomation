@@ -21,6 +21,7 @@ MIT licensed. Requires Node.js 20 or newer. Installs with `npm install @anointed
 | DMARC | `checkDmarc`: policy, alignment, aggregate and forensic reporting, external report authorization, subdomain policy | RFC 7489 |
 | Unsubscribe headers | `checkUnsubscribeHeaders`: `List-Unsubscribe`, the `List-Unsubscribe-Post` one-click token, DKIM coverage of both headers | RFC 2369, RFC 8058 |
 | Readiness score | `scoreReadiness`: one 0 to 100 score and a ready flag per provider, with the failed and unassessed requirements | Google sender guidelines, Yahoo Sender Hub |
+| Reverse DNS | `checkPtr`: a PTR name for every sending address, forward-confirmed by an A or AAAA record that is the address again | Google sender guidelines |
 | 10DLC campaign | `checkTenDlc`: use case, description, samples, opt-in, opt-out, help, privacy policy, terms, prohibited content | The Campaign Registry, CTIA |
 | DNS | `createNodeDnsResolver`, the six-method resolver contract: every network read, with timeouts and size limits | RFC 1035 |
 
@@ -59,9 +60,11 @@ Send that page to the person who owns DNS, not the RFC.
 
 ## Status
 
-The npm package ships every check in the coverage table above. The command-line report is the dotnet tool
-`AnointedAutomation.Deliverability.Cli`, which runs the same command today; the npm bin runs it once #981 lands, so a CI
-job uses the dotnet tool (see [the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)).
+The npm package ships every check in the coverage table above, and `npx anointed-deliverability` runs the same three
+commands as the dotnet tool `AnointedAutomation.Deliverability.Cli`: the same flags, the same readable text and JSON,
+and the same exit codes, checked against the `cli` goldens in
+`dotnet/AnointedAutomation.Deliverability.Tests/TestData/parity/cli/`. A CI job can use either tool (see
+[the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)).
 
 ### Parity fixtures
 
@@ -258,16 +261,46 @@ console.log(dmarc.effectivePolicy);   // reject, quarantine, noneMonitor, missin
 ## Command
 
 ```bash
-npx anointed-deliverability --help
+npx anointed-deliverability check example.org --selector s1 --marketing
+npx anointed-deliverability check example.org --selector s1 --sender-ip 192.0.2.10 --marketing --bulk --spam-rate 0.05 --json
+npx anointed-deliverability headers message.txt
+cat message.txt | npx anointed-deliverability headers -
+npx anointed-deliverability sms registration.json
 ```
 
-This release carries the command shape only: `--help` prints the usage and exits 0, and every other invocation prints
-the usage to standard error and exits 2. The checks are available from the library; the JSON report and `--fail-under`
-need the npm bin, which lands with #981, and the dotnet tool (`anointed-deliverability`) already runs them.
+`check` needs a domain, exactly one of `--marketing` and `--transactional`, and at least one `--selector` or
+`--discover-selectors`. A compliant domain prints its score and the findings it still has to report:
 
-The dotnet tool runs the same check today: `anointed-deliverability check example.org --selector s1 --marketing
---fail-under 80`. Its full reference is in
-[the CLI README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md),
+```console
+$ npx anointed-deliverability check example.org --selector s1 --sender-ip 192.0.2.10 --marketing --bulk --spam-rate 0.05
+Sender profile: bulk=true, marketing
+Score: 100/100
+
+INFO readiness.not-assessed: The Gmail requirement message-format was not assessed, so it is not counted as a pass.
+ Fix: Supply the input the requirement needs, so it is checked instead of skipped.
+ See: https://support.google.com/a/answer/81126
+```
+
+| Option | Meaning |
+|---|---|
+| `--selector <s>` | DKIM selector to read at `<s>._domainkey.<domain>` (repeatable). |
+| `--discover-selectors` | Also try a fixed list of common DKIM selectors. |
+| `--sender-ip <ip>` | Check the forward and reverse DNS of a sending IP (repeatable). |
+| `--marketing`, `--transactional` | The sender profile. Exactly one for `check`; `headers` defaults to the marketing rules. |
+| `--bulk` | The sender sends bulk mail. Absent means not bulk; the first output line states it. |
+| `--spam-rate <n>` | Complaint rate in percent, 0 to 100. A bulk sender that gives none is told the requirement was not assessed. |
+| `--nameserver <ip>` | DNS server to query (repeatable). Default the system servers. |
+| `--timeout <ms>` | Timeout for each DNS query in milliseconds. Default the recommended 5000. |
+| `--json` | Print the machine readable report. |
+| `--fail-under <n>` | Exit 1 when the score is below `n` (0 to 100). |
+| `-h`, `--help` | Show the help. |
+| `--version` | Show the version in `package.json`, never invented. |
+
+Exit code `0` means the check passed, `1` an error finding or a score below `--fail-under`, and `2` a usage error (an
+unknown flag, a missing value, a bad number or a missing file): the message and the usage go to standard error. The
+score is 100, less 20 per error and 5 per warning, never below zero. The full reference, including the JSON shape, is
+in
+[the dotnet CLI README](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability.Cli/README.md),
 and [the CI example](https://github.com/AnointedAutomation/AnointedAutomation/blob/master/examples/deliverability/ci.yml)
 shows the step that fails a build below a score.
 
@@ -287,6 +320,13 @@ ready flag for Gmail and Yahoo. The score is the weighted share of the requireme
 zero; any failed hard requirement caps it at 69, and a requirement whose input was not supplied is not assessed
 rather than passed. The weights live in `data/readiness-weights.json`, the .NET `requirements.json` copied byte for
 byte, so a weight changes without a code change. `scoreReadinessWithTable(input, profile, json)` reads another table.
+
+## Reverse DNS
+
+`checkPtr(sendingIps, resolver)` reads the PTR name of every sending address and checks that an A or AAAA record of a
+PTR name is the address again (forward-confirmed reverse DNS). A missing name is `ptr.missing`, a name that does not
+point back is `ptr.not-forward-confirmed`, and both are errors because Gmail and Yahoo ask for reverse DNS that the
+forward lookup confirms. `check` runs it for every `--sender-ip`, and the readiness `ptr` requirement reads its answer.
 
 ## 10DLC preflight
 

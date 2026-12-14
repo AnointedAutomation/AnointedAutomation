@@ -142,7 +142,7 @@ namespace AnointedAutomation.Shopify.Tests.Webhooks
             JsonElement sub = create.RootElement.GetProperty("variables").GetProperty("webhookSubscription");
             Assert.Equal(Prefix + "products", sub.GetProperty("uri").GetString());
             Assert.Equal("JSON", sub.GetProperty("format").GetString());
-            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && e.ExceptionType == typeof(ShopifyGraphQlException).FullName);
+            Assert.Contains(h.Logger.Entries, e => e.messageType == MessageType.Error && string.Equals(e.ExceptionType, typeof(ShopifyGraphQlException).FullName, StringComparison.Ordinal));
         }
 
         [Theory]
