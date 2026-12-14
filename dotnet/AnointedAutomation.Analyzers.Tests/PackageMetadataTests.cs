@@ -31,7 +31,9 @@ namespace AnointedAutomation.Analyzers.Tests
                 .Where(t => !t.IsAbstract && typeof(DiagnosticAnalyzer).IsAssignableFrom(t));
             foreach (Type analyzerType in analyzerTypes)
             {
-                DiagnosticAnalyzer analyzer = (DiagnosticAnalyzer)Activator.CreateInstance(analyzerType)!;
+                object? instance = Activator.CreateInstance(analyzerType);
+                Assert.NotNull(instance);
+                DiagnosticAnalyzer analyzer = (DiagnosticAnalyzer)instance;
                 foreach (DiagnosticDescriptor descriptor in analyzer.SupportedDiagnostics)
                 {
                     if (!string.Equals(descriptor.Id, DiagnosticIds.InvalidOption, StringComparison.Ordinal) && !ids.Contains(descriptor.Id))
@@ -76,7 +78,7 @@ namespace AnointedAutomation.Analyzers.Tests
         public void CsprojDescription_RuleRangeMatchesTheDefinedRules()
         {
             List<string> ids = DefinedRuleIds();
-            string csproj = ReadPackageFile("AnointedAutomation.Analyzers.csproj");
+            string csproj = ReadPackageFile("AnointedAutomation.Analyzers.csproj.txt");
 
             Match description = Regex.Match(csproj, "<Description>([^<]*)</Description>", RegexOptions.CultureInvariant);
             Assert.True(description.Success, "The csproj has no <Description>.");

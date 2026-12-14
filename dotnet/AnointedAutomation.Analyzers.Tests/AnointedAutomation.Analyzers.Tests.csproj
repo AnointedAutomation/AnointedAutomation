@@ -29,8 +29,8 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- PackageMetadataTests reads the package's csproj and README, so the build copies them next to the tests. -->
-    <None Include="..\AnointedAutomation.Analyzers\AnointedAutomation.Analyzers.csproj" Link="package-metadata\AnointedAutomation.Analyzers.csproj" CopyToOutputDirectory="PreserveNewest" />
+    <!-- PackageMetadataTests reads the package's csproj and README, so the build copies them next to the tests. The csproj is copied as .csproj.txt so no .csproj file lands in bin/, where repo-wide csproj scans would find it. -->
+    <None Include="..\AnointedAutomation.Analyzers\AnointedAutomation.Analyzers.csproj" Link="package-metadata\AnointedAutomation.Analyzers.csproj.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\AnointedAutomation.Analyzers\README.md" Link="package-metadata\README.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
