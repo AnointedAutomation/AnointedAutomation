@@ -846,6 +846,13 @@ anointed_automation.sample_option = first;second
 
 ## JavaScript packages
 
+### @anointedautomation/anointed-seo 1.3.0
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo
+- Runtime: Node 20+. No runtime dependencies.
+
+Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`.
+
 ### @anointedautomation/anointed-a11y-audit 1.2.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-a11y-audit

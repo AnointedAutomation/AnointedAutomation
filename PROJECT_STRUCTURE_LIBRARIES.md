@@ -667,6 +667,102 @@ only, never a certification.
 - Tests: `AnointedAutomation.Compliance.Tests` (`ComplianceCliTests`).
 - README.md: usage and reference.
 
+### 24. AnointedAutomation.AdGrantsCompliance v1.0.0 (`dotnet/AnointedAutomation.AdGrantsCompliance/`)
+Offline Google Ad Grants policy compliance linter for .NET with no runtime dependencies: it reads the CSV exports a person downloads from Google Ads into an account snapshot and checks the 5 percent account CTR, the Quality Score and single-word keyword rules, geo-targeting, at least 2 ad groups per campaign and 2 ads per ad group, sitelink assets and conversion tracking, each finding citing its policy page and the date that page was checked.
+
+- Tests: `AnointedAutomation.AdGrantsCompliance.Tests`.
+- README.md: usage and reference.
+
+### 25. AnointedAutomation.AdGrantsCompliance.Cli v1.0.0 (`dotnet/AnointedAutomation.AdGrantsCompliance.Cli/`)
+The adgrants-lint dotnet tool: checks a folder of Google Ads CSV exports against Google Ad Grants policy and prints a text, Markdown, JSON or SARIF report with CI exit codes.
+
+- Tests: `AnointedAutomation.AdGrantsCompliance.Cli.Tests`.
+- README.md: usage and reference.
+
+### 26. AnointedAutomation.AiUseGuard v1.0.0 (`dotnet/AnointedAutomation.AiUseGuard/`)
+Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organization AI-use policy template: pluggable detectors for emails, phones, US Social Security numbers, names and street addresses, configurable sensitive categories, masking strategies, a hashed audit log and an optional decorator over the ILanguageModel port.
+
+- Tests: `AnointedAutomation.AiUseGuard.Tests`.
+- README.md: usage and reference.
+
+### 27. AnointedAutomation.Algorithms v1.1.3 (`dotnet/AnointedAutomation.Algorithms/`)
+Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
+
+- Tests: `AnointedAutomation.Algorithms.Tests`.
+- README.md: usage and reference.
+
+### 28. AnointedAutomation.Algorithms.Cli v1.0.0 (`dotnet/AnointedAutomation.Algorithms.Cli/`)
+anointed-algo: a command-line calculator that runs any AnointedAutomation.Algorithms algorithm and prints JSON.
+
+- Tests: `AnointedAutomation.Algorithms.Cli.Tests`.
+- README.md: usage and reference.
+
+### 29. AnointedAutomation.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Analyzers/`)
+Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0006), a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.
+
+- Tests: `AnointedAutomation.Analyzers.Tests`.
+- README.md: usage and reference.
+
+### 30. AnointedAutomation.Compliance v1.0.1 (`dotnet/AnointedAutomation.Compliance/`)
+Typed results for open-source compliance readiness audits (SOC 2, ISO 27001, HIPAA, GDPR) and app-store readiness audits (Apple App Store, Google Play): runs, control results, findings and evidence, serialized to JSON, plus paste-ready Apple privacy label and Play Data safety drafts. Readiness only, not a certification.
+
+- Tests: `AnointedAutomation.Compliance.Tests`.
+- README.md: usage and reference.
+
+### 31. AnointedAutomation.GrantKit v1.0.0 (`dotnet/AnointedAutomation.GrantKit/`)
+Offline grant writing kit: a versioned answer bank with topic tags, word and character limit trimming, JSON and YAML funder report templates, a program-data mapper with findings, a Candid-aligned organization profile and Markdown, text and JSON renderers. No network calls.
+
+- Tests: `AnointedAutomation.GrantKit.Tests`.
+- README.md: usage and reference.
+
+### 32. AnointedAutomation.Imaging v2.0.0 (`dotnet/AnointedAutomation.Imaging/`)
+Renders QR codes from AnointedAutomation.Algorithms to SVG and PNG using only the .NET base class library, with no third party image dependency.
+
+- Tests: `AnointedAutomation.Imaging.Tests`.
+- README.md: usage and reference.
+
+### 33. AnointedAutomation.Repository.MySql v3.0.2 (`dotnet/AnointedAutomation.Repository.MySql/`)
+A generic repository and helper for MySQL over Entity Framework Core and the Pomelo provider.
+
+- Tests: `AnointedAutomation.Repository.MySql.Tests`.
+- README.md: usage and reference.
+
+### 34. AnointedAutomation.SEO v1.3.0 (`dotnet/AnointedAutomation.SEO/`)
+Agent and search readiness for .NET with no runtime dependencies: XML sitemaps (images, video, news, hreflang, index splitting), robots.txt policy with AI crawler presets and Content Signals, llms.txt / llms-full.txt / llms.json generation, an IndexNow client, schema.org JSON-LD builders, a meta and head tag checker, redirect and canonical URL rules, Markdown content negotiation, agent product feeds (OpenAI ACP and Google Merchant/UCP), HTTP Message Signatures verification for automated agents, and a scored audit that ties them together.
+
+- Tests: `AnointedAutomation.SEO.Tests`.
+- README.md: usage and reference.
+
+### 35. AnointedAutomation.SEO.AspNetCore v1.0.0 (`dotnet/AnointedAutomation.SEO.AspNetCore/`)
+ASP.NET Core middleware for the Anointed SEO kit: permanent redirects from a RedirectTable with canonical URL enforcement, and Markdown content negotiation (Accept: text/markdown and .md URLs) with Vary: Accept.
+
+- Tests: `AnointedAutomation.SEO.AspNetCore.Tests`.
+- README.md: usage and reference.
+
+### 36. AnointedAutomation.SEO.Cli v1.2.0 (`dotnet/AnointedAutomation.SEO.Cli/`)
+A dotnet tool that audits a URL for agent and search readiness: sitemap, robots and AI policy, llms files, JSON-LD validity, meta checks, Markdown negotiation and feed presence, as a scored readable or JSON report.
+
+- Tests: `AnointedAutomation.SEO.Cli.Tests`.
+- README.md: usage and reference.
+
+### 37. AnointedAutomation.SSO v3.0.2 (`dotnet/AnointedAutomation.SSO/`)
+Sign in with Anointed Automation for ASP.NET Core: an OpenID Connect handler preset (authorization code + PKCE S256, verified email only), a back-channel logout endpoint with Logout Token validation and replay protection, and a fail-open session status client.
+
+- Tests: `AnointedAutomation.SSO.Tests`.
+- README.md: usage and reference.
+
+### 38. AnointedAutomation.Search v2.0.2 (`dotnet/AnointedAutomation.Search/`)
+In-process full-text search for .NET with no dependencies: Apache Lucene and tantivy translated to C# (analysis, KStem, synonyms, inverted index, BM25, boolean, phrase and fuzzy queries with a Levenshtein automaton, fast field filters and sorts).
+
+- Tests: `AnointedAutomation.Search.Tests`.
+- README.md: usage and reference.
+
+### 39. AnointedAutomation.Shopify v3.1.1 (`dotnet/AnointedAutomation.Shopify/`)
+Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
+
+- Tests: `AnointedAutomation.Shopify.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

@@ -23,6 +23,9 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Concepts.Gemini](https://www.nuget.org/packages/AnointedAutomation.Concepts.Gemini/) (optional Gemini adapter; publish after Concepts)
 - [AnointedAutomation.Concepts.OpenAI](https://www.nuget.org/packages/AnointedAutomation.Concepts.OpenAI/) (optional OpenAI adapter; publish after Concepts)
 - [AnointedAutomation.AiUseGuard](https://www.nuget.org/packages/AnointedAutomation.AiUseGuard/) (prompt-side PII and sensitive-content redaction with an AI-use policy template; publish after Concepts)
+- [AnointedAutomation.Serialization](https://www.nuget.org/packages/AnointedAutomation.Serialization/)
+- [AnointedAutomation.Optimization](https://www.nuget.org/packages/AnointedAutomation.Optimization/) (publish after Serialization)
+- [AnointedAutomation.Shopify](https://www.nuget.org/packages/AnointedAutomation.Shopify/) (publish after Serialization)
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums/)
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging/)
@@ -61,6 +64,44 @@ version-increment workflow does not touch those references.
 Publishing uses [NuGet Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing) (OIDC
 through `NuGet/login`), so no long lived API key is stored in the repository secrets.
 
+## Release checklist
+
+Run this for every release, before the `develop` to `master` pull request is opened and again after it merges. The
+package list comes from the files that changed since the last release, so a package cannot be forgotten.
+
+1. Find what changed. Take the last release commit on `master` (the previous `develop` to `master` merge) and list the
+   changed files:
+
+   ```bash
+   git fetch origin --prune
+   git diff --name-only <last-release> HEAD -- dotnet js python php swift android
+   ```
+
+   Every package folder in that output is part of the release.
+2. Bump the version of each changed package above the version live on its registry, not above what the file says now.
+   Policy: patch goes 0 to 9, then rolls into the minor (`1.0.9` to `1.1.0`); NEVER bump a major without the owner.
+   - NuGet: `<Version>` in the csproj. Live version: `curl -s https://api.nuget.org/v3-flatcontainer/<id lowercase>/index.json`.
+   - npm: `version` in `package.json`. Live version: `npm view <name> version`.
+   - PyPI: `version` in the package metadata. Live version: `https://pypi.org/pypi/<name>/json`.
+   - Maven Central: the version in the Gradle build. Live version: the package page on `search.maven.org`.
+3. Check the package is in every list. `.github/scripts/check-package-lists.sh` does this for every packable .NET project
+   and every public npm package, and the `package-lists` job in `build-and-test.yml` runs it on every pull request, so a
+   gap fails the pull request. Run it by hand before you push. The lists:
+   - .NET: `.github/workflows/nuget-publish.yml`, `.github/workflows/version-increment.yml` and `dotnet/publish-packages.sh`
+     (the same `["Folder/Folder.csproj"]="lowercase id"` entry in each), plus the package list in this file.
+   - npm: `.github/workflows/npm-publish.yml` finds `js/*/package.json` by itself, so a new folder needs no entry there.
+   - PyPI and Maven: the matching workflow (`pypi-publish.yml`, `maven-publish.yml`); read it for how it finds packages.
+   - Docs, for every package: the root `README.md` package table, `llms.txt`, `llms.md`, `llms.json` and
+     `PROJECT_STRUCTURE_LIBRARIES.md`. Use the package's own README for the one-line description and name only public
+     APIs that exist in the code.
+4. Add a `CHANGELOG.md` entry for the new version in each changed package folder that keeps one.
+5. A new npm package is published by hand once (`npm publish --access public` from its folder), then its Trusted
+   Publisher is set up on npmjs.com with `npm-publish.yml` as the workflow, so the workflow can publish later versions.
+6. After the merge to `master`, open the workflow runs for that merge (**Publish NuGet Packages**, **Publish npm
+   Packages**, and PyPI or Maven when they changed). Confirm each publish job passed, then confirm each new version is
+   live with the registry commands from step 2. A green run that skipped a package because its version was already
+   live is not a release of that package.
+
 ## Bumping a version by hand
 
 For a minor or major release, edit `<Version>` in the package's `.csproj` before opening the pull request. The
@@ -83,7 +124,9 @@ automation leaves a version alone once it differs from `master`.
 2. Add the project to the package lists in `.github/workflows/version-increment.yml`,
    `.github/workflows/nuget-publish.yml` and `dotnet/publish-packages.sh`. Paths in those lists are relative to
    `dotnet/` (the workflows run there).
-3. Add a row to the package table in the root `README.md` and to the list above.
+3. Add a row to the package table in the root `README.md` and to the list above, then finish the
+   [Release checklist](#release-checklist): `llms.txt`, `llms.md`, `llms.json` and `PROJECT_STRUCTURE_LIBRARIES.md` too.
+   `.github/scripts/check-package-lists.sh` fails the pull request until every list names the package.
 
 The README is rendered on the NuGet.org package page, where relative links do not resolve. Use absolute
 `https://` links in package READMEs.
