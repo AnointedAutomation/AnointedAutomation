@@ -91,8 +91,8 @@ package list comes from the files that changed since the last release, so a pack
      (the same `["Folder/Folder.csproj"]="lowercase id"` entry in each), plus the package list in this file.
    - npm: `.github/workflows/npm-publish.yml` finds `js/*/package.json` by itself, so a new folder needs no entry there.
    - PyPI and Maven: the matching workflow (`pypi-publish.yml`, `maven-publish.yml`); read it for how it finds packages.
-   - Docs, for every package: the root `README.md` package table, `llms.txt`, `llms.md`, `llms.json` and
-     `PROJECT_STRUCTURE_LIBRARIES.md`. Use the package's own README for the one-line description and name only public
+   - Docs, for every package: the root `README.md` package table, `llms.txt`, `llms.md` and `llms.json`; for every .NET
+     package also `PROJECT_STRUCTURE_LIBRARIES.md`. Use the package's own README for the one-line description and name only public
      APIs that exist in the code.
 4. Add a `CHANGELOG.md` entry for the new version in each changed package folder that keeps one.
 5. A new npm package is published by hand once (`npm publish --access public` from its folder), then its Trusted

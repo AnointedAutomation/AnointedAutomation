@@ -698,7 +698,7 @@ anointed-algo: a command-line calculator that runs any AnointedAutomation.Algori
 - README.md: usage and reference.
 
 ### 29. AnointedAutomation.Analyzers v1.0.0 (`dotnet/AnointedAutomation.Analyzers/`)
-Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0006), a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.
+Roslyn analyzers for the Anointed Automation conventions: shared diagnostic ids (AA0001 to AA0007), a typed .editorconfig option reader with AA9000 for a malformed value, and a generated-code guard. Installs as a development dependency and adds no reference to your application.
 
 - Tests: `AnointedAutomation.Analyzers.Tests`.
 - README.md: usage and reference.

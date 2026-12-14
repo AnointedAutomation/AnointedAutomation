@@ -259,3 +259,6 @@ jobs:
 
       - name: Check package lists
         run: .github/scripts/check-package-lists.sh
+
+      - name: Test the package-list guard
+        run: .github/scripts/test-check-package-lists.sh

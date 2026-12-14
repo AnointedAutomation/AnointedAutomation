@@ -64,14 +64,14 @@ while IFS= read -r csproj; do
   if grep -q '<IsPackable>[[:space:]]*false' "$csproj"; then
     continue
   fi
-  id="$(sed -n 's/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p' "$csproj" | head -n 1)"
+  id="$(sed -n '/<PackageId>/{s/.*<PackageId>\([^<]*\)<\/PackageId>.*/\1/p;q}' "$csproj")"
   if [ -z "$id" ]; then
     id="$(basename "$csproj" .csproj)"
   fi
   rel="${csproj#dotnet/}"
   checked=$((checked + 1))
   for list in "${dotnet_path_lists[@]}"; do
-    if ! grep -qF "[\"$rel\"]" "$list"; then
+    if ! grep -qP "^\\s*\\Q[\"$rel\"]\\E=" "$list"; then
       gaps+=("$id is missing from $list (expected an entry for $rel)")
     fi
   done
@@ -88,7 +88,7 @@ for manifest in js/*/package.json; do
   if grep -q '"private":[[:space:]]*true' "$manifest"; then
     continue
   fi
-  name="$(sed -n 's/^  "name":[[:space:]]*"\([^"]*\)".*/\1/p' "$manifest" | head -n 1)"
+  name="$(sed -n '/^  "name":/{s/^  "name":[[:space:]]*"\([^"]*\)".*/\1/p;q}' "$manifest")"
   if [ -z "$name" ]; then
     echo "::error::check-package-lists.sh: $manifest has no top-level name"
     exit 1
