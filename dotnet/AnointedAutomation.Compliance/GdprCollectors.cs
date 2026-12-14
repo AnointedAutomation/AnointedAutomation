@@ -1654,6 +1654,23 @@ namespace AnointedAutomation.Compliance
         };
 
         /// <summary>
+        /// The words that mark a setting name as an opt-out flag, matched as a whole segment of the name. For such a
+        /// flag, true switches the processing off, so it is the privacy-protective state.
+        /// </summary>
+        private static readonly HashSet<string> OptOutSegments = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "optout", "optedout", "unsubscribed", "suppressed", "disabled"
+        };
+
+        /// <summary>
+        /// The opt-out markers that are written as two adjacent segments of a setting name.
+        /// </summary>
+        private static readonly HashSet<string> OptOutSegmentPairs = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "optout", "optedout"
+        };
+
+        /// <summary>
         /// Creates the collector.
         /// </summary>
         /// <param name="scan">The checkout scan.</param>
@@ -1782,7 +1799,8 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a setting name carries a privacy toggle as a whole segment.
+        /// Tells whether a setting name carries a privacy toggle as a whole segment. A name that also carries an opt-out
+        /// marker (<c>marketingOptOut</c>) is an opt-out flag: true turns the processing off, so it is not reported.
         /// </summary>
         /// <param name="name">The setting name, or null when no name could be read.</param>
         /// <returns>True when the name is a privacy setting.</returns>
@@ -1794,20 +1812,32 @@ namespace AnointedAutomation.Compliance
             }
 
             List<string> segments = SegmentsOf(name);
+            bool hasPrivacySegment = false;
+            bool hasOptOutMarker = false;
             for (int i = 0; i < segments.Count; i++)
             {
                 if (PrivacySegments.Contains(segments[i]))
                 {
-                    return true;
+                    hasPrivacySegment = true;
                 }
 
                 if (i + 1 < segments.Count && PrivacySegmentPairs.Contains(segments[i] + segments[i + 1]))
                 {
-                    return true;
+                    hasPrivacySegment = true;
+                }
+
+                if (OptOutSegments.Contains(segments[i]))
+                {
+                    hasOptOutMarker = true;
+                }
+
+                if (i + 1 < segments.Count && OptOutSegmentPairs.Contains(segments[i] + segments[i + 1]))
+                {
+                    hasOptOutMarker = true;
                 }
             }
 
-            return false;
+            return hasPrivacySegment && !hasOptOutMarker;
         }
 
         /// <summary>
