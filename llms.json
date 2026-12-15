@@ -627,7 +627,7 @@
     },
     {
       "id": "AnointedAutomation.A11yAudit",
-      "version": "1.2.0",
+      "version": "1.2.1",
       "targetFramework": "net10.0",
       "description": "WCAG 2.2 AA site audit for .NET with no third-party runtime dependency: forty-six native page rules and one site rule with their WCAG criteria and impact, a WCAG 2.2 coverage table (WcagCoverage, 55 A and AA criteria with a reason each), the rule and finding model (A11yRule, A11yFinding, A11yPageResult, A11ySiteResult), a guarded fetcher and same-host crawler, an axe-core JSON import, plain-language text, Markdown and HTML reports, JSON and SARIF export, a baseline and a CI gate.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.A11yAudit",

@@ -9,7 +9,7 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 
 /** Errors raised by the kit. Every code is final; none is retried for you. */
-class AnointedSignInException(val code: String, message: String) : Exception(message) {
+class AnointedSignInException(val code: String, message: String, cause: Throwable? = null) : Exception(message, cause) {
     companion object {
         /** A configuration value is unusable (the message says which). */
         const val CONFIG = "config"

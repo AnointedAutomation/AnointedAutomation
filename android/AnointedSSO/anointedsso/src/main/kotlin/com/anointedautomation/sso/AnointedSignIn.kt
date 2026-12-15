@@ -6,7 +6,10 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.browser.customtabs.CustomTabsIntent
+
+private const val TAG = "AnointedSignIn"
 
 /** Remembers the request between opening the Custom Tab and receiving the callback. */
 interface AnointedPendingStore {
@@ -113,5 +116,16 @@ class AnointedSignIn(
 
         /** Removes the sink, so the kit refuses to run until [setLogger] is called again. */
         fun resetLogger() = AnointedLog.reset()
+    }
+}
+
+/** Launches the sign-in page; clears the pending request and rethrows with a cause when no browser can open it. */
+internal fun presentSignIn(store: AnointedPendingStore, launch: () -> Unit) {
+    try {
+        launch()
+    } catch (e: android.content.ActivityNotFoundException) {
+        Log.w(TAG, "signIn: no browser can open the sign-in page", e)
+        store.clear()
+        throw AnointedSignInException(AnointedSignInException.PRESENTATION, "no browser can open the sign-in page", e)
     }
 }
