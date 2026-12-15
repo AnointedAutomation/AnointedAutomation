@@ -652,9 +652,9 @@ namespace AnointedAutomation.A11yAudit.Rules
             foreach (HtmlElement input in Elements(document, "input"))
             {
                 string? type = input.GetAttribute("type");
-                bool password = type != null && string.Equals(type.Trim(), "password", StringComparison.OrdinalIgnoreCase);
+                bool isPasswordInput = type != null && string.Equals(type.Trim(), "password", StringComparison.OrdinalIgnoreCase);
                 bool oneTimeCode = IsOneTimeCodeField(input);
-                if (!password && !oneTimeCode)
+                if (!isPasswordInput && !oneTimeCode)
                 {
                     continue;
                 }
@@ -671,7 +671,7 @@ namespace AnointedAutomation.A11yAudit.Rules
                     continue;
                 }
 
-                if (!password)
+                if (!isPasswordInput)
                 {
                     continue;
                 }
