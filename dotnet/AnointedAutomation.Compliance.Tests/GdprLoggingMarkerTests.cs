@@ -222,6 +222,90 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// A PII word inside the message text is prose, not a logged value, so it never fails the control.
+        /// </summary>
+        /// <param name="line">The log line.</param>
+        [Theory]
+        [InlineData("_logger.LogWarning(\"Credential expiry watch: the alert email was NOT sent\");")]
+        [InlineData("_logger.LogInformation($\"applying the address choice for order {orderId.Value}\");")]
+        [InlineData("logger.LogInformation(\"Phone verification finished for {OrderId}\", order.Id);")]
+        [InlineData("_logger.LogInformation(\"Sent tracking email {Sent}\", result.EmailSent);")]
+        [InlineData("_logger.LogInformation(\"Shipped order {Id} via {Carrier}\", order.Id, shipment.Carrier);")]
+        [InlineData("LogMessage.Warning($\"created {IndexName} on {users.CollectionNamespace.FullName}.\");")]
+        [InlineData("LogMessage.Error($\"failed in {ex.GetType().FullName}\");")]
+        [InlineData("LogMessage.Error($\"spill file '{oldest.FullName}' is unreadable\");")]
+        public void LogPii_ProseWordEmail_InLiteral_LineIsNotPii(string line)
+        {
+            Assert.False(GdprLogPiiCollector.LogsPersonalData(line));
+        }
+
+        /// <summary>
+        /// An email in an interpolation hole, a structured message argument or a concatenation is logged personal data.
+        /// </summary>
+        /// <param name="line">The log line.</param>
+        [Theory]
+        [InlineData("_logger.LogInformation($\"Sign-in for {email}\");")]
+        [InlineData("_logger.LogInformation($\"Sign-in for {user.Email}\");")]
+        [InlineData("_logger.LogInformation(\"Sign-in for {Email}\", customer.Email);")]
+        [InlineData("logger.LogInformation(\"Sign-in for \" + customerEmail);")]
+        [InlineData("console.log(`sign-in for ${user.email}`);")]
+        [InlineData("LogMessage.Info($\"welcome {customer.FullName}\");")]
+        [InlineData("LogMessage.Info($\"welcome {fullName}\");")]
+        [InlineData("_logger.LogInformation($\"Sign-in for {user.Email.ToLower()}\");")]
+        [InlineData("_logger.LogInformation(\"Sign-in for {Email}\", customer.Email.Trim());")]
+        public void LogPii_EmailInterpolationHole_LineFails(string line)
+        {
+            Assert.True(GdprLogPiiCollector.LogsPersonalData(line));
+        }
+
+        /// <summary>
+        /// An IP address in a hole is personal data under GDPR and still fails, in its common spellings.
+        /// </summary>
+        /// <param name="line">The log line.</param>
+        [Theory]
+        [InlineData("_logger.LogWarning($\"Blocked request from {ip}\");")]
+        [InlineData("_logger.LogWarning(\"Blocked request from {RemoteIp}\", context.Connection.RemoteIpAddress);")]
+        [InlineData("_logger.LogWarning($\"Blocked request from {request.ClientIp}\");")]
+        public void LogPii_IpInterpolationHole_LineFails(string line)
+        {
+            Assert.True(GdprLogPiiCollector.LogsPersonalData(line));
+        }
+
+        /// <summary>
+        /// A value hashed or rendered by a <c>*ForLog</c> helper before it is logged is the compliant pattern.
+        /// </summary>
+        /// <param name="line">The log line.</param>
+        [Theory]
+        [InlineData("_logger.LogInformation($\"Sign-in for {HashEmail(email)}\");")]
+        [InlineData("_logger.LogInformation(\"Sign-in for {Email}\", EmailForLog(customer.Email));")]
+        [InlineData("_logger.LogInformation($\"Sign-in for {LogSafe.EmailForLog(email)}\");")]
+        public void LogPii_HashedEmailHole_LinePasses(string line)
+        {
+            Assert.False(GdprLogPiiCollector.LogsPersonalData(line));
+        }
+
+        /// <summary>
+        /// The control reports only the line that logs a value, not the line that mentions a PII word in prose.
+        /// </summary>
+        [Fact]
+        public void LogPii_Audit_ReportsOnlyTheLineThatLogsAValue()
+        {
+            string root = NewTempRoot();
+            string path = Path.Combine(root, "src", "Watch.cs");
+            Directory.CreateDirectory(Path.Combine(root, "src"));
+            File.WriteAllText(
+                path,
+                "_logger.LogWarning(\"the alert email was NOT sent\");\n"
+                + "_logger.LogWarning($\"alert sent to {email}\");\n");
+
+            ControlResult control = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-LOG-PII");
+
+            Assert.Equal(ControlStatus.Fail, control.status);
+            Finding finding = Assert.Single(control.Findings);
+            Assert.Equal(2, finding.line);
+        }
+
+        /// <summary>
         /// Finds one control in a run by id.
         /// </summary>
         /// <param name="run">The run to search.</param>

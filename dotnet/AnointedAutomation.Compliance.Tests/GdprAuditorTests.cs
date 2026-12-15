@@ -306,6 +306,41 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
+        /// An opt-out flag assigned true means the person opted out, which is the privacy-protective state, so the
+        /// control passes for opt-out literals in Python, C# and JSON-style source.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_MarketingOptOutAssignedTrue_IsNotReported()
+        {
+            string root = NewTempRoot();
+            Write(root, "tools/migrations/backfill.py", "update = {\"$set\": {\"marketingOptOut\": True}}\n");
+            Write(root, "src/Suppress.cs", "public static class Suppress { public static readonly Dictionary<string, bool> Defaults = new() { [\"MARKETING_OPTED_OUT\"] = true, [\"TRACKING_DISABLED\"] = true, [\"newsletterUnsubscribed\"] = true }; }\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Pass, privacy.status);
+            Assert.Empty(privacy.Findings);
+        }
+
+        /// <summary>
+        /// An opt-in flag assigned true turns processing on, so it still fails.
+        /// </summary>
+        [Fact]
+        public void PrivacyByDefault_MarketingOptInAssignedTrue_StillFails()
+        {
+            string root = NewTempRoot();
+            Write(
+                root,
+                "src/FeatureFlags.cs",
+                "public static class Options { public static readonly Dictionary<string, bool> Defaults = new() { [\"marketingOptIn\"] = true }; }\n");
+
+            ControlResult privacy = FindControl(GdprAuditor.Audit(new CollectorContext(root), "1.0.0"), "GDPR-PRIVACY-BY-DEFAULT");
+
+            Assert.Equal(ControlStatus.Fail, privacy.status);
+            Assert.Single(privacy.Findings);
+        }
+
+        /// <summary>
         /// A privacy flag set to false on the same line as an operational flag set to true passes, so the control ties
         /// the privacy word to the value it is assigned: only the setting written before <c>= true</c> counts, in
         /// either order on the line.
@@ -386,6 +421,13 @@ namespace AnointedAutomation.Compliance.Tests
         [InlineData("optionalStep", false)]
         [InlineData("orderTrackingSla", true)]
         [InlineData("backtrackingSearch", false)]
+        [InlineData("marketingOptOut", false)]
+        [InlineData("MARKETING_OPTED_OUT", false)]
+        [InlineData("marketingOPTOUT", false)]
+        [InlineData("newsletterUnsubscribed", false)]
+        [InlineData("trackingSuppressed", false)]
+        [InlineData("profilingDisabled", false)]
+        [InlineData("marketingOptIn", true)]
         public void PrivacyByDefault_ToggleName_MatchesWholeWordsOnly(string name, bool expected)
         {
             Assert.Equal(expected, GdprPrivacyByDefaultCollector.IsPrivacyName(name));

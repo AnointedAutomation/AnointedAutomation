@@ -218,6 +218,13 @@ namespace AnointedAutomation.Compliance
             RegexOptions.CultureInvariant);
 
         /// <summary>
+        /// Matches the start of a member access that is not <c>ToString()</c>: <c>.Message</c>, <c>?.StackTrace</c>.
+        /// </summary>
+        private static readonly Regex OtherMemberAccessPattern = new Regex(
+            @"^\s*\??\.(?!\s*ToString\s*\(\s*\))",
+            RegexOptions.CultureInvariant);
+
+        /// <summary>
         /// Creates the collector.
         /// </summary>
         /// <param name="scan">The checkout scan.</param>
@@ -367,21 +374,22 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
-        /// Tells whether a piece of code names a variable as a whole word, so <c>ex</c> is found in <c>LogFailure(why, ex)</c>
-        /// and not in <c>Expected</c>.
+        /// Tells whether a piece of code hands a variable on as a whole word, so <c>ex</c> is found in
+        /// <c>LogFailure(why, ex)</c> and <c>LogFailure(why, ex.ToString())</c> and not in <c>Expected</c>, <c>ex.Message</c>
+        /// or <c>other.ex</c>: the message alone drops the type and the stack, so it does not record the exception.
         /// </summary>
         /// <param name="text">The code to read.</param>
         /// <param name="name">The variable name.</param>
-        /// <returns>True when the name appears as a whole word.</returns>
+        /// <returns>True when the variable, or its <c>ToString()</c>, appears as a whole word.</returns>
         private static bool NamesVariable(string text, string name)
         {
             int index = text.IndexOf(name, StringComparison.Ordinal);
             while (index >= 0)
             {
-                bool before = index == 0 || !IsNameCharacter(text[index - 1]);
+                bool before = index == 0 || (!IsNameCharacter(text[index - 1]) && text[index - 1] != '.');
                 int after = index + name.Length;
                 bool afterOk = after >= text.Length || !IsNameCharacter(text[after]);
-                if (before && afterOk)
+                if (before && afterOk && !IsOtherMemberAccess(text, after))
                 {
                     return true;
                 }
@@ -393,13 +401,25 @@ namespace AnointedAutomation.Compliance
         }
 
         /// <summary>
+        /// Tells whether the text after a variable reads one of its members other than <c>ToString()</c>, such as
+        /// <c>.Message</c> or <c>?.StackTrace</c>.
+        /// </summary>
+        /// <param name="text">The code to read.</param>
+        /// <param name="after">The index just past the variable.</param>
+        /// <returns>True when a member other than <c>ToString()</c> is read.</returns>
+        private static bool IsOtherMemberAccess(string text, int after)
+        {
+            return OtherMemberAccessPattern.IsMatch(text.Substring(after));
+        }
+
+        /// <summary>
         /// Reads the name a catch clause gives the caught exception: <c>ex</c> in <c>(Exception ex)</c>, <c>e</c> in
         /// <c>(e: Exception)</c> and <c>err</c> in <c>.catch(err =&gt; ...)</c>. A clause that names only a type has no name,
         /// because nothing holds the exception to pass on.
         /// </summary>
         /// <param name="clause">The catch clause without its parentheses, or null.</param>
         /// <returns>The variable name, or null when the clause declares none.</returns>
-        private static string? CaughtVariable(string? clause)
+        internal static string? CaughtVariable(string? clause)
         {
             if (clause == null)
             {
