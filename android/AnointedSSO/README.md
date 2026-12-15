@@ -155,6 +155,10 @@ emulator.
 
 ## Changelog
 
+### 0.2.2
+
+- `signIn` logs a warning when no browser can open the sign-in page and keeps the original exception as the cause.
+
 ### 0.2.0
 
 - Minimum supported Compose raised: `AnointedSignInButton` is built against Compose BOM 2026.09.00 (was 2024.12.01). Apps using the button need that BOM or newer.
