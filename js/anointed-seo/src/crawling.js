@@ -4,6 +4,7 @@
 
 import { DEFAULT_USER_AGENT, ipBytes, isBlockedAddress, isBlockedHostName, resolutionFailure } from "./host-guard.js";
 import { readLocs, sitemapRoot, xmlFailure } from "./link-integrity.js";
+import { logError, logWarning } from "./log.js";
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 
@@ -43,6 +44,7 @@ async function blockedTarget(url, settings) {
   try {
     parsed = new URL(url);
   } catch (error) {
+    logWarning("crawling.blockedTarget", `The address ${url} could not be parsed, so it is refused.`, error);
     return { url, reason: `The address could not be parsed: ${error.message}` };
   }
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
@@ -62,6 +64,7 @@ async function blockedTarget(url, settings) {
   try {
     addresses = await settings.resolveHost(host);
   } catch (error) {
+    logWarning("crawling.blockedTarget", `The host ${host} for ${url} could not be resolved, so the target is refused.`, error);
     return { url, reason: resolutionFailure(host, error), resolutionFailed: true };
   }
   if (!Array.isArray(addresses) || addresses.length === 0) {
@@ -118,7 +121,8 @@ async function readCapped(response, maxBytes) {
   } finally {
     try {
       await reader.cancel();
-    } catch {
+    } catch (error) {
+      logWarning("crawling.readCapped", "The response stream could not be cancelled after reading, so it is left to be released.", error);
       // The stream was already released.
     }
   }
@@ -230,6 +234,7 @@ export function createGuardedFetcher(options) {
       try {
         response = await fetchImpl(current, initFor(accept));
       } catch (error) {
+        logWarning("crawling.get", `The request to ${current} failed, so an empty answer is returned.`, error);
         return emptyAnswer(null, `The request to ${current} failed: ${error.message}`);
       }
       if (REDIRECT_STATUSES.has(response.status)) {
@@ -238,11 +243,13 @@ export function createGuardedFetcher(options) {
           try {
             current = new URL(location, current).href;
           } catch (error) {
+            logWarning("crawling.get", `The redirect from ${current} to ${location} is not a valid address, so an empty answer is returned.`, error);
             return emptyAnswer(null, `The redirect from ${current} to ${location} is not a valid address: ${error.message}`);
           }
           try {
             await response.body?.cancel();
-          } catch {
+          } catch (error) {
+            logWarning("crawling.get", `The redirect body from ${current} could not be cancelled, so it is left to be released.`, error);
             // The redirect body was already released.
           }
           continue;
@@ -261,6 +268,7 @@ export function createGuardedFetcher(options) {
           error: null,
         };
       } catch (error) {
+        logWarning("crawling.get", `The answer from ${current} could not be read, so an empty answer is returned.`, error);
         return emptyAnswer(null, `The answer from ${current} could not be read: ${error.message}`);
       }
     }
@@ -291,6 +299,7 @@ export function createGuardedFetcher(options) {
     try {
       response = await fetchImpl(url, initFor(accept));
     } catch (error) {
+      logWarning("crawling.sendOnce", `The request to ${url} failed, so a failed answer is returned.`, error);
       return failedOnce(`The request to ${url} failed: ${error.message}`);
     }
     const statusCode = response.status;
@@ -301,12 +310,14 @@ export function createGuardedFetcher(options) {
         try {
           location = new URL(header, url).href;
         } catch (error) {
+          logWarning("crawling.sendOnce", `The redirect from ${url} to ${header} is not a valid address, so a failed answer is returned.`, error);
           return failedOnce(`The redirect from ${url} to ${header} is not a valid address: ${error.message}`);
         }
       }
       try {
         await response.body?.cancel();
-      } catch {
+      } catch (error) {
+        logWarning("crawling.sendOnce", `The redirect body from ${url} could not be cancelled, so it is left to be released.`, error);
         // The redirect body was already released.
       }
     }
@@ -315,6 +326,7 @@ export function createGuardedFetcher(options) {
       try {
         body = (await readCapped(response, maxBytes)).text;
       } catch (error) {
+        logWarning("crawling.sendOnce", `The answer from ${url} could not be read, so a failed answer is returned.`, error);
         return failedOnce(`The answer from ${url} could not be read: ${error.message}`);
       }
     }
@@ -464,7 +476,8 @@ export function planCrawl(siteUrl, candidates, maxPages) {
   try {
     site = new URL(siteUrl);
   } catch (error) {
-    throw new TypeError(`planCrawl() needs an absolute http or https siteUrl: ${error.message}`);
+    logError("crawling.planCrawl", `The siteUrl ${siteUrl} is not an absolute URL, so the plan stops.`, error);
+    throw new TypeError(`planCrawl() needs an absolute http or https siteUrl: ${error.message}`, { cause: error });
   }
   if (site.protocol !== "http:" && site.protocol !== "https:") {
     throw new TypeError("planCrawl() needs an absolute http or https siteUrl.");
@@ -474,12 +487,7 @@ export function planCrawl(siteUrl, candidates, maxPages) {
   const seen = new Set();
   const seenForeign = new Set();
   for (const candidate of candidates) {
-    let target;
-    try {
-      target = new URL(candidate);
-    } catch {
-      target = null;
-    }
+    const target = URL.canParse(candidate) ? new URL(candidate) : null;
     const sameOrigin =
       target !== null && target.protocol === site.protocol && target.host === site.host;
     if (sameOrigin) {

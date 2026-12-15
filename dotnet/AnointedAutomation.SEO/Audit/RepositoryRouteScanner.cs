@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.RegularExpressions;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {
@@ -429,11 +430,13 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (IOException ex)
             {
+                LogMessage.Warning("The route scanner could not read " + relative + ".", ex);
                 report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                 return endpoints;
             }
             catch (UnauthorizedAccessException ex)
             {
+                LogMessage.Warning("The route scanner could not read " + relative + ": access denied.", ex);
                 report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                 return endpoints;
             }
@@ -527,10 +530,12 @@ namespace AnointedAutomation.SEO.Audit
                     }
                     catch (IOException ex)
                     {
+                        LogMessage.Warning("The route scanner could not read " + relative + ".", ex);
                         report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                     }
                     catch (UnauthorizedAccessException ex)
                     {
+                        LogMessage.Warning("The route scanner could not read " + relative + ": access denied.", ex);
                         report.Add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, "The route scanner could not read " + relative + ": " + ex.Message, null));
                     }
                 }

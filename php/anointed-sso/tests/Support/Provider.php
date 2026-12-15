@@ -18,6 +18,7 @@ final class Provider
     public const KID = 'key-1';
 
     public FakeHttp $http;
+    public RecordingLogger $logger;
     public string $privateKey;
     /** @var array<string, string> */
     public array $jwk;
@@ -31,6 +32,7 @@ final class Provider
         $b64 = static fn (string $s): string => rtrim(strtr(base64_encode($s), '+/', '-_'), '=');
         $this->jwk = ['kty' => 'RSA', 'use' => 'sig', 'alg' => 'RS256', 'kid' => $kid, 'n' => $b64($d['rsa']['n']), 'e' => $b64($d['rsa']['e'])];
         $this->http = new FakeHttp();
+        $this->logger = new RecordingLogger();
         $this->http->route('GET', SsoConfig::ISSUER . '.well-known/openid-configuration', [
             'issuer' => SsoConfig::ISSUER,
             'authorization_endpoint' => SsoConfig::ISSUER . 'connect/authorize',
@@ -51,7 +53,7 @@ final class Provider
 
     public function client(?SsoConfig $config = null): Client
     {
-        return new Client($config ?? $this->config(), $this->http, null, fn (): int => self::NOW);
+        return new Client($config ?? $this->config(), $this->logger, $this->http, null, fn (): int => self::NOW);
     }
 
     /**

@@ -99,5 +99,55 @@ namespace AnointedAutomation.Logging.Tests
             Assert.True(secondCalled);
             Assert.Throws<ArgumentOutOfRangeException>(() => new LogDispatcher(0));
         }
+
+        [Fact]
+        public void ThrowingSubscriber_IsLoggedAtWarningWithTheFullException()
+        {
+            LogDispatcher dispatcher = new LogDispatcher(5);
+            dispatcher.Subscribe((s, e) => throw new InvalidOperationException("subscriber failure"));
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            dispatcher.Raise(Row("payload that must not be copied into the failure log", "S"));
+
+            Assert.True(capture.Contains(MessageType.Warning, "LogAdded subscriber"));
+            LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
+            Assert.Equal("System.InvalidOperationException", failure.ExceptionType);
+            Assert.Contains("subscriber failure", failure.Message);
+            Assert.DoesNotContain("payload that must not be copied", failure.Message);
+        }
+
+        [Fact]
+        public void LoggingFaults_FailureWhileAnotherIsBeingLogged_GoesToConsoleErrorOnly()
+        {
+            string outer = "outer-probe-" + Guid.NewGuid().ToString("N");
+            string nested = "nested-probe-" + Guid.NewGuid().ToString("N");
+            LogMessage.LogAddedEventHandler handler = (s, e) =>
+            {
+                if (e.Log.Message != null && e.Log.Message.Contains(outer, StringComparison.Ordinal))
+                {
+                    LoggingFaults.LogFailure(nested, new InvalidOperationException("nested failure"));
+                }
+            };
+            System.IO.TextWriter original = Console.Error;
+            System.IO.StringWriter captured = new System.IO.StringWriter();
+            Console.SetError(captured);
+            LogMessage.LogAdded += handler;
+            try
+            {
+                using LogStoreCapture capture = LogStoreCapture.Start();
+
+                LoggingFaults.LogFailure(outer, new InvalidOperationException("outer failure"));
+
+                Assert.True(capture.Contains(MessageType.Warning, outer));
+                Assert.False(capture.Contains(MessageType.Warning, nested));
+                Assert.Contains(nested, captured.ToString());
+                Assert.Contains("nested failure", captured.ToString());
+            }
+            finally
+            {
+                LogMessage.LogAdded -= handler;
+                Console.SetError(original);
+            }
+        }
     }
 }

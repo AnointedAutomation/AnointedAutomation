@@ -124,43 +124,43 @@ namespace AnointedAutomation.Concepts.Anthropic
                 }
                 catch (AnthropicUnauthorizedException ex)
                 {
-                    throw AuthFailure(ex, 401);
+                    throw LogAuthFailure(ex, 401);
                 }
                 catch (AnthropicForbiddenException ex)
                 {
-                    throw AuthFailure(ex, 403);
+                    throw LogAuthFailure(ex, 403);
                 }
                 catch (AnthropicRateLimitException ex)
                 {
-                    await Backoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "429 rate limit", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (AnthropicRequestTimeoutException ex)
                 {
-                    await Backoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "408 request timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (AnthropicOverloadedException ex)
                 {
-                    await Backoff(ex, "overloaded", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "overloaded", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (Anthropic5xxException ex)
                 {
-                    await Backoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "5xx server error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (AnthropicIOException ex)
                 {
-                    await Backoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
                 {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (TimeoutException ex)
                 {
-                    await Backoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "timeout", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (HttpRequestException ex)
                 {
-                    await Backoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
+                    await LogAndBackoff(ex, "network error", attempt, retryAfter.Delay, ct).ConfigureAwait(false);
                 }
                 catch (AnthropicApiException ex)
                 {
@@ -189,7 +189,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             return text.ToString();
         }
 
-        private AnthropicConfigurationException AuthFailure(Exception ex, int status)
+        private AnthropicConfigurationException LogAuthFailure(Exception ex, int status)
         {
             AnthropicConfigurationException failed = new AnthropicConfigurationException(
                 "The Anthropic API rejected the configured API key or its permissions (HTTP " + status + ") for model " + model + ".", ex);
@@ -197,7 +197,7 @@ namespace AnointedAutomation.Concepts.Anthropic
             return failed;
         }
 
-        private async Task Backoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
+        private async Task LogAndBackoff(Exception ex, string kind, int attempt, TimeSpan? retryAfter, CancellationToken ct)
         {
             // A caller's cancellation is shutdown, not a failure: rethrow it quietly instead of retrying.
             ct.ThrowIfCancellationRequested();

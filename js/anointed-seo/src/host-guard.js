@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+import { logError, logWarning } from "./log.js";
 import { PACKAGE_VERSION } from "./version.js";
 
 const BLOCKED_HOST_NAMES = new Set(["localhost", "localhost.localdomain", "ip6-localhost", "ip6-loopback", "metadata"]);
@@ -221,7 +222,10 @@ export function createPinnedFetch({ https, http, Readable }, resolveHost) {
           }
           callback(null, addresses[0], addressFamily(addresses[0]));
         })
-        .catch((error) => callback(error));
+        .catch((error) => {
+          logError("host-guard.createPinnedFetch", `The host lookup for ${hostname} failed, so the connection is refused.`, error);
+          callback(error);
+        });
     };
     const signal = init.signal ? init.signal : AbortSignal.timeout(30000);
     const incoming = await new Promise((resolve, reject) => {
@@ -265,7 +269,8 @@ export async function createGuardedFetch(resolveHost, allowPrivateHosts) {
       import("node:stream"),
     ]);
     modules = { https, http, Readable: stream.Readable };
-  } catch {
+  } catch (error) {
+    logWarning("host-guard.createGuardedFetch", "The node:http, node:https or node:stream module could not be loaded, so the platform fetch is used.", error);
     return globalThis.fetch;
   }
   return createPinnedFetch(modules, resolveHost);

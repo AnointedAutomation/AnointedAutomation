@@ -94,7 +94,7 @@ export function scoreReadinessWithTable(input, profile, requirementsJson) {
   try {
     parsed = JSON.parse(requirementsJson);
   } catch (error) {
-    logWarning(`The readiness requirement table is not valid JSON: ${error.message}`);
+    logWarning("The readiness requirement table is not valid JSON.", error);
     throw new TypeError(`The requirement table is not valid JSON: ${error.message}`, { cause: error });
   }
 

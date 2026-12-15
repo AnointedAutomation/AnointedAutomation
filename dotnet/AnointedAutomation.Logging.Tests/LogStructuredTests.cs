@@ -40,6 +40,19 @@ namespace AnointedAutomation.Logging.Tests
         }
 
         [Fact]
+        public void Property_WhoseToStringThrows_IsLoggedAtWarningWithTheException()
+        {
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            LogMessage.Warning("still logged", ("bad", new ThrowingToString()));
+
+            Assert.True(capture.Contains(MessageType.Warning, "ToString of a"));
+            LogMessage failure = capture.OfLevel(MessageType.Warning)[0];
+            Assert.Equal("System.InvalidOperationException", failure.ExceptionType);
+            Assert.Contains("bad ToString", failure.Message);
+        }
+
+        [Fact]
         public void DebugAndTrace_FactoriesSetLevelAndFileCategory()
         {
             using LogStoreCapture capture = LogStoreCapture.Start();

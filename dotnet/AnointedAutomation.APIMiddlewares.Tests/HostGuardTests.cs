@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Net.Sockets;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.Shared;
 using Xunit;
 
@@ -130,6 +131,34 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             using HttpClient client = new HttpClient(HostGuard.CreateHandler(false, null, null));
 
             await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync("http://127.0.0.1:9/"));
+        }
+
+        [Fact]
+        public async Task ConnectFailure_IsLoggedAtWarning_AndTheEntryIsHandedToTheCallback()
+        {
+            TcpListener probe = new TcpListener(IPAddress.Loopback, 0);
+            probe.Start();
+            int closedPort = ((IPEndPoint)probe.LocalEndpoint).Port;
+            probe.Stop();
+            List<LogMessage> handed = new List<LogMessage>();
+            using HttpClient client = new HttpClient(HostGuard.CreateHandler(true, null, handed.Add));
+
+            await Assert.ThrowsAsync<HttpRequestException>(() => client.GetAsync("http://127.0.0.1:" + closedPort + "/"));
+
+            Assert.Single(handed);
+            Assert.Equal(MessageType.Warning, handed[0].messageType);
+            Assert.Contains("Could not connect to host 127.0.0.1", handed[0].Message);
+            Assert.Equal("System.Net.Sockets.SocketException", handed[0].ExceptionType);
+        }
+
+        [Fact]
+        public async Task UnresolvableHost_IsLoggedAtWarningBeforeItIsRefused()
+        {
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            await Assert.ThrowsAsync<HttpRequestException>(() => HostGuard.ResolveAsync("no-such-host.invalid", false, (host, token) => throw new SocketException(11001), CancellationToken.None));
+
+            Assert.True(capture.Contains(MessageType.Warning, "The host no-such-host.invalid could not be resolved"));
         }
     }
 }

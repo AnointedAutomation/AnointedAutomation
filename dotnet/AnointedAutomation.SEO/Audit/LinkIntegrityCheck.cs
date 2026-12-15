@@ -10,6 +10,7 @@ using System.Threading.Tasks;
 using System.Xml;
 using System.Xml.Linq;
 using AnointedAutomation.SEO.Meta;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {
@@ -576,6 +577,7 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 catch (XmlException exception)
                 {
+                    LogMessage.Warning("A sitemap read for the link integrity check is not well-formed XML.", exception);
                     Failure = exception.Message;
                     return false;
                 }

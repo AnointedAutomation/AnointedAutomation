@@ -3,6 +3,7 @@
 // An opener is `(startUrl, callbackUrl, options) => Promise<{type: "success", url} | {type: "cancel"} | {type: "dismiss"}>`,
 // which is exactly what expo-web-browser's openAuthSessionAsync and react-native-inappbrowser-reborn's openAuth return.
 
+import { assertLoggerSet, logError } from "./log.js";
 import { AnointedSignInError, ERROR_CODES } from "./request.js";
 
 /**
@@ -11,12 +12,14 @@ import { AnointedSignInError, ERROR_CODES } from "./request.js";
  * @returns {(startUrl: string, callbackUrl: string, options?: {ephemeral?: boolean}) => Promise<{type: string, url?: string}>}
  */
 export function createExpoOpener(webBrowser) {
+  assertLoggerSet();
   return async (startUrl, callbackUrl, options = {}) => {
     let module = webBrowser;
     if (module === undefined) {
       try {
         module = await import("expo-web-browser");
-      } catch {
+      } catch (error) {
+        logError("openers.createExpoOpener", "expo-web-browser could not be loaded, so the sign-in cannot open.", error);
         throw new AnointedSignInError(ERROR_CODES.CONFIG, "@anointedautomation/sso-react-native: install expo-web-browser or pass your own opener");
       }
     }
@@ -32,6 +35,7 @@ export function createExpoOpener(webBrowser) {
  * @returns {(startUrl: string, callbackUrl: string) => Promise<{type: string, url?: string}>}
  */
 export function createLinkingOpener(linking) {
+  assertLoggerSet();
   if (typeof linking !== "object" || linking === null || typeof linking.openURL !== "function" || typeof linking.addEventListener !== "function") {
     throw new AnointedSignInError(ERROR_CODES.CONFIG, "@anointedautomation/sso-react-native: createLinkingOpener needs react-native's Linking");
   }
@@ -44,6 +48,7 @@ export function createLinkingOpener(linking) {
         }
       });
       Promise.resolve(linking.openURL(startUrl)).catch((error) => {
+        logError("openers.createLinkingOpener", "The system browser could not open the start route, so the sign-in stops.", error);
         subscription.remove();
         reject(error);
       });

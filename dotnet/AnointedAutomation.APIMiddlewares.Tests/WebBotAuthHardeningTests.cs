@@ -203,6 +203,24 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Contains("FormatException", log.ExceptionType, StringComparison.Ordinal);
         }
 
+        [Fact]
+        public void SignatureThatIsNotBase64IsRejectedAsAFormatErrorNamingTheLabel()
+        {
+            FormatException failure = Assert.Throws<FormatException>(() => WebBotAuthSignatureParser.ParseSignatures("sig1=:not base64!:"));
+
+            Assert.Contains("'sig1'", failure.Message, StringComparison.Ordinal);
+            Assert.Contains("not valid base64", failure.Message, StringComparison.Ordinal);
+        }
+
+        [Fact]
+        public void SignatureThatIsBase64IsDecodedByLabel()
+        {
+            IReadOnlyDictionary<string, byte[]> signatures = WebBotAuthSignatureParser.ParseSignatures("sig1=:AQID:, sig2=:BAU=:");
+
+            Assert.Equal(new byte[] { 1, 2, 3 }, signatures["SIG1"]);
+            Assert.Equal(new byte[] { 4, 5 }, signatures["sig2"]);
+        }
+
         private static IOptions<BotDefenseOptions> CrawlerOptions(string allowedOrigin)
         {
             return Options.Create(new BotDefenseOptions

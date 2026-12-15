@@ -66,15 +66,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
             }
             catch (JsonException ex)
             {
-                throw Rejected("malformed JSON: " + ex.Message, reply, ex, promptId, model);
+                throw LogRejection("malformed JSON: " + ex.Message, reply, ex, promptId, model);
             }
             catch (FormatException ex)
             {
-                throw Rejected("invalid value: " + ex.Message, reply, ex, promptId, model);
+                throw LogRejection("invalid value: " + ex.Message, reply, ex, promptId, model);
             }
             catch (ArgumentException ex)
             {
-                throw Rejected("value out of range: " + ex.Message, reply, ex, promptId, model);
+                throw LogRejection("value out of range: " + ex.Message, reply, ex, promptId, model);
             }
         }
 
@@ -105,7 +105,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language
         /// <summary>
         /// Builds, logs and returns a rejection that wraps a lower-level parse error.
         /// </summary>
-        private static InterpretationRejected Rejected(string reason, string reply, Exception inner, string promptId, string model)
+        private static InterpretationRejected LogRejection(string reason, string reply, Exception inner, string promptId, string model)
         {
             InterpretationRejected rejected = new InterpretationRejected(reason, reply, inner);
             LogMessage.Error($"Language reply rejected for prompt {promptId} from model {model}: {reason}. Reply: {reply}", rejected);

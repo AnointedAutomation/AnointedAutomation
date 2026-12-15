@@ -174,14 +174,14 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
                 {
                     throw new FormatException("Signature '" + label + "' is not a byte sequence.");
                 }
-                try
+                string encoded = value.Substring(1, value.Length - 2);
+                byte[] buffer = new byte[encoded.Length / 4 * 3 + 3];
+                int written;
+                if (!Convert.TryFromBase64String(encoded, buffer, out written))
                 {
-                    signatures[label] = Convert.FromBase64String(value.Substring(1, value.Length - 2));
+                    throw new FormatException("Signature '" + label + "' is not valid base64.");
                 }
-                catch (FormatException ex)
-                {
-                    throw new FormatException("Signature '" + label + "' is not valid base64.", ex);
-                }
+                signatures[label] = buffer.AsSpan(0, written).ToArray();
             }
             if (signatures.Count == 0)
             {

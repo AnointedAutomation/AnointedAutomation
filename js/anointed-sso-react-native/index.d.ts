@@ -79,3 +79,10 @@ export declare function httpsCallback(host: string, path: string): HttpsCallback
 export declare function schemeCallback(scheme: string, via: string): SchemeCallback;
 export declare function createSignInRequest(options: { start: string; callback: AnointedCallback; state?: string; randomBytes?: (length: number) => Uint8Array }): SignInRequest;
 export declare function randomState(randomBytes?: (length: number) => Uint8Array): string;
+
+/** The sink of the kit's log lines. Required: send them to your own backend; the kit never prints to the device console. */
+export type AnointedSignInLogger = (level: "warning" | "error", id: string, message: string, cause?: unknown) => void;
+/** Sets the sink. Call it before createAnointedSignIn, useAnointedSignIn or an opener factory, which throw a config error without one. */
+export declare function setLogger(logger: AnointedSignInLogger): void;
+/** Removes the sink. */
+export declare function resetLogger(): void;

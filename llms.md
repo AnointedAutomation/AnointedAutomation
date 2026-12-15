@@ -90,7 +90,7 @@ await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 
 ### AnointedAutomation.SEO 1.3.0
 
-Agent and search readiness for .NET with no runtime dependencies. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
+Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
 
 - Depends on: NuGet none; AnointedAutomation none
 - Namespaces: `AnointedAutomation.SEO` (results), `.Sitemaps`, `.IndexNow`, `.JsonLd`, `.Meta`, `.Redirects`, `.Llms`, `.Robots`, `.Markdown`, `.Feeds`, `.Audit`, `.Crawling`
@@ -154,7 +154,7 @@ Console.WriteLine(policy.ToText());
 
 ### AnointedAutomation.Deliverability 1.0.0
 
-Email deliverability preflight for .NET with no runtime dependencies: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
+Email deliverability preflight for .NET with one runtime dependency, AnointedAutomation.Logging: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
 
 
 - Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Deliverability/README.md
@@ -846,12 +846,12 @@ anointed_automation.sample_option = first;second
 
 ## JavaScript packages
 
-### @anointedautomation/anointed-seo 1.3.0
+### @anointedautomation/anointed-seo 1.4.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo
 - Runtime: Node 20+. No runtime dependencies.
 
-Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`.
+Agent and search readiness for Node 20+ with no runtime dependencies: sitemaps, robots.txt with AI presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirects, Markdown content negotiation, agent product feeds (OpenAI's flat ChatGPT upload and Google Merchant/UCP), Web Bot Auth verification, a scored URL audit and an offline repository code audit. Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Key exports: SeoReport, checkMeta, SitemapBuilder, IndexNowClient, JsonLdProduct, RobotsPolicyBuilder, CrawlerBots, handleMarkdown, toAcpJsonLines, toMerchantXml, FeedTarget, verifyWebBotAuth, auditSite, auditRepository. Not on npm yet (checked 2026-12-09): clone the repository and run the audit CLI with `node cli.js` from `js/anointed-seo`. Every caught failure writes one log line at Warning or higher; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.
 
 ### @anointedautomation/anointed-a11y-audit 1.2.0
 
@@ -884,7 +884,7 @@ are split into `src/report-text.js`, `src/report-md.js` and `src/report-html.js`
 names are `src/crawl.js`, `src/axe-import.js`, `src/report-text.js`, `src/report-md.js`, `src/report-html.js`,
 `src/baseline.js`, `src/score.js`, `src/sarif.js` and `src/cli.js`.
 
-### @anointedautomation/sso 0.2.7
+### @anointedautomation/sso 0.3.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso
 - Runtime: Node 18+, Deno (Base44 backend functions), edge runtimes. Zero dependencies. Server only.
@@ -917,7 +917,7 @@ app.get("/auth/anointed/callback", anointed.callback);
 ```
 
 `createWebHandlers` gives the same `start` / `callback` / `backchannelLogout` as `Request -> Response` handlers
-for Next.js App Router, Base44 and Workers. Failures are `AnointedSsoError` with a stable `code`.
+for Next.js App Router, Base44 and Workers. Failures are `AnointedSsoError` with a stable `code`. Every caught failure writes one log line at Warning or higher, and a rejected token is logged once; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.
 
 ### @anointedautomation/sso-react 0.1.3
 
@@ -983,14 +983,14 @@ Angular standalone sign-in button, AnointedSignInService and provideAnointedSign
 
 SvelteKit start, callback, logout and back-channel logout handlers (handle hook or +server.js) built on @anointedautomation/sso, plus a sign-in button (./client). Key exports: `createAnointedHandle`, `createAnointedHandlers`, `redirectTo`, `AnointedSignInButton`.
 
-### @anointedautomation/sso-react-native 0.1.2
+### @anointedautomation/sso-react-native 0.2.0
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react-native
 - Runtime: React Native / Expo. On npm: `npm install @anointedautomation/sso-react-native`.
 
-React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `createAnointedSignIn`, `createExpoOpener`, `createLinkingOpener`.
+React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Key exports: `AnointedSignInButton`, `useAnointedSignIn`, `createAnointedSignIn`, `createExpoOpener`, `createLinkingOpener`. Required: call `setLogger(sink)` with a sink that sends to your backend before `createAnointedSignIn`, `createExpoOpener` or `createLinkingOpener`, which refuse to run without one (the kit never prints to a device console); `resetLogger()` removes the sink.
 
-### @anointedautomation/anointed-deliverability 1.0.0
+### @anointedautomation/anointed-deliverability 1.0.1
 
 - Readme: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md
 - Fix guide: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md
@@ -998,7 +998,7 @@ React Native and Expo sign-in button and useAnointedSignIn hook: open the partne
 - Runtime: Node 20+. Zero dependencies.
 - Not on npm yet (checked 2026-12-11): clone the repository and import `src/index.js` from `js/anointed-deliverability`.
 
-Email deliverability preflight with no runtime dependencies: DeliverabilityFinding and DeliverabilitySeverity, DeliverabilityReport with passed, the three severity counts and the same JSON shape as the .NET package, plus DnsResult and DnsStatus for the six-method DnsResolver contract (queryTxt, queryA, queryAaaa, queryMx, queryPtr, queryCname) every network read goes through, where an ordinary DNS outcome is a status and never an exception. createNodeDnsResolver takes servers, timeoutMs, tries, an optional client and an optional logger, and logs every failed lookup before it maps the outcome, through the logger or process.emitWarning by default. Part 1 of the npm port (#845 split into #921 and #923): checkSpf (SpfResult) per RFC 7208, checkDkim (DkimResult, DkimSelectorResult, DkimCommonSelectors) per RFC 6376 and checkDmarc (DmarcResult, DmarcPolicy, DmarcRecordSource) per RFC 7489, with the same codes, severities, messages and JSON as the .NET package. Part 2 (#923) adds checkUnsubscribeHeaders (MessageKind, parseHeaderBlock) for the RFC 2369 and RFC 8058 headers, scoreReadiness and scoreReadinessWithTable (SenderVolume, RequirementStatus, readDefaultRequirementsJson) over the readiness weight table, and checkTenDlc, loadTenDlcRules and readDefaultTenDlcRulesJson (CampaignUseCase, OptInMethod) over the 10DLC rule table; both tables are the .NET files copied byte for byte into data/. The reverse DNS check (checkPtr) and the npm bin (run) ship in #981: the same three commands, flags, readable text, JSON and exit codes as the .NET tool, checked against the shared cli goldens. Key exports: `DeliverabilityFinding`, `DeliverabilityReport`, `DeliverabilitySeverity`, `DkimCommonSelectors`, `DkimResult`, `DkimSelectorResult`, `DmarcPolicy`, `DmarcRecordSource`, `DmarcResult`, `DnsResult`, `DnsStatus`, `SpfResult`, `CampaignUseCase`, `MessageKind`, `OptInMethod`, `RequirementStatus`, `SenderVolume`, `checkDkim`, `checkDmarc`, `checkPtr`, `checkSpf`, `checkTenDlc`, `checkUnsubscribeHeaders`, `createNodeDnsResolver`, `loadCampaignRegistration`, `loadTenDlcRules`, `parseHeaderBlock`, `readDefaultRequirementsJson`, `readDefaultTenDlcRulesJson`, `run`, `scoreReadiness`, `scoreReadinessWithTable`.
+Email deliverability preflight with no runtime dependencies: DeliverabilityFinding and DeliverabilitySeverity, DeliverabilityReport with passed, the three severity counts and the same JSON shape as the .NET package, plus DnsResult and DnsStatus for the six-method DnsResolver contract (queryTxt, queryA, queryAaaa, queryMx, queryPtr, queryCname) every network read goes through, where an ordinary DNS outcome is a status and never an exception. createNodeDnsResolver takes servers, timeoutMs, tries, an optional client and an optional logger, and logs every failed lookup before it maps the outcome, through the logger or process.emitWarning by default. Part 1 of the npm port (#845 split into #921 and #923): checkSpf (SpfResult) per RFC 7208, checkDkim (DkimResult, DkimSelectorResult, DkimCommonSelectors) per RFC 6376 and checkDmarc (DmarcResult, DmarcPolicy, DmarcRecordSource) per RFC 7489, with the same codes, severities, messages and JSON as the .NET package. Part 2 (#923) adds checkUnsubscribeHeaders (MessageKind, parseHeaderBlock) for the RFC 2369 and RFC 8058 headers, scoreReadiness and scoreReadinessWithTable (SenderVolume, RequirementStatus, readDefaultRequirementsJson) over the readiness weight table, and checkTenDlc, loadTenDlcRules and readDefaultTenDlcRulesJson (CampaignUseCase, OptInMethod) over the 10DLC rule table; both tables are the .NET files copied byte for byte into data/. The reverse DNS check (checkPtr) and the npm bin (run) ship in #981: the same three commands, flags, readable text, JSON and exit codes as the .NET tool, checked against the shared cli goldens. Key exports: `DeliverabilityFinding`, `DeliverabilityReport`, `DeliverabilitySeverity`, `DkimCommonSelectors`, `DkimResult`, `DkimSelectorResult`, `DmarcPolicy`, `DmarcRecordSource`, `DmarcResult`, `DnsResult`, `DnsStatus`, `SpfResult`, `CampaignUseCase`, `MessageKind`, `OptInMethod`, `RequirementStatus`, `SenderVolume`, `checkDkim`, `checkDmarc`, `checkPtr`, `checkSpf`, `checkTenDlc`, `checkUnsubscribeHeaders`, `createNodeDnsResolver`, `loadCampaignRegistration`, `loadTenDlcRules`, `parseHeaderBlock`, `readDefaultRequirementsJson`, `readDefaultTenDlcRulesJson`, `run`, `scoreReadiness`, `scoreReadinessWithTable`. The default DNS logger writes a process warning under the code `DELIVERABILITY_DNS`; other kit failures use `DELIVERABILITY`.
 
 ```js
 import { DeliverabilityFinding, DeliverabilitySeverity } from "@anointedautomation/anointed-deliverability";
@@ -1055,7 +1055,7 @@ Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Sta
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/php/anointed-sso
 - Runtime: PHP 8.1+, Laravel optional. Install: `composer require anointedautomation/sso` (on Packagist, 0.1.4; versions come from repo git tags shared with the Swift package; manifest is the root composer.json).
 
-Sign in with Anointed Automation for PHP and Laravel: code + PKCE S256, ID token verification, logout and back-channel logout. Key classes: `Client`, `SsoConfig`, `BackchannelLogoutHandler`, `AnointedSsoServiceProvider` (Laravel).
+Sign in with Anointed Automation for PHP and Laravel: code + PKCE S256, ID token verification, logout and back-channel logout. Key classes: `Client`, `SsoConfig`, `BackchannelLogoutHandler`, `AnointedSsoServiceProvider` (Laravel). `Client` takes a PSR-3 `LoggerInterface` as its second constructor argument (`new Client($config, $logger, ...)`) and `SessionStatusClient` as its third (`new SessionStatusClient($apiKey, $appName, $logger, ...)`); the Laravel service provider passes the container's logger.
 
 ## Swift package
 
@@ -1081,8 +1081,10 @@ let items = try await signIn.signIn() // query items your server added, e.g. ite
 - Install: Maven Central, `implementation("com.anointedautomation:anointedsso:0.2.1")` (or include the `anointedsso` module from source). minSdk 24. Depends on `androidx.browser`; the Compose button is optional.
 - The app never holds the client secret: `AnointedSignIn.signIn(activity)` opens the partner's own server start route (`@anointedautomation/sso`) in a Custom Tab; the server finishes OIDC and redirects to the app's callback, carrying the `aa_state` that `handleCallback(intent)` checks (constant time).
 - Callbacks: `AnointedCallback.Https(host, path)` (App Link) or `AnointedCallback.Scheme(name, via)` (an https server route that forwards the query to `name://anointed-sign-in`).
+- Logging: Required: call `AnointedSignIn.setLogger(AnointedLogger)` with a sink that sends to your backend before creating an `AnointedSignIn`; the kit never writes to logcat and hands the sink only a fixed description and the exception type. `AnointedSignIn.resetLogger()` removes the sink.
 
 ```kotlin
+AnointedSignIn.setLogger { id, message, exceptionType -> /* send to your backend log */ }
 val signIn = AnointedSignIn(Uri.parse("https://api.yourapp.com/auth/anointed/start"),
                             AnointedCallback.Https("app.yourapp.com", "/anointed/done"))
 signIn.signIn(activity)

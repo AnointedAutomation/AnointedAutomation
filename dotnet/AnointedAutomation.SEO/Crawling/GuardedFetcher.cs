@@ -11,6 +11,7 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.Crawling
 {
@@ -267,6 +268,7 @@ namespace AnointedAutomation.SEO.Crawling
             }
             catch (HttpRequestException exception)
             {
+                LogMessage.Warning("The guarded fetch refused the host " + host + ".", exception);
                 return Describe(exception);
             }
         }
@@ -370,14 +372,17 @@ namespace AnointedAutomation.SEO.Crawling
             }
             catch (HttpRequestException exception)
             {
+                LogMessage.Warning("The guarded fetch of " + LoggableUrl(url) + " failed.", exception);
                 return FetchAnswer.Failed(url, Describe(exception));
             }
             catch (TaskCanceledException exception) when (!cancellationToken.IsCancellationRequested)
             {
+                LogMessage.Warning("The guarded fetch of " + LoggableUrl(url) + " timed out.", exception);
                 return FetchAnswer.Failed(url, "The request timed out: " + Describe(exception));
             }
             catch (IOException exception)
             {
+                LogMessage.Warning("The guarded fetch of " + LoggableUrl(url) + " failed while reading the response.", exception);
                 return FetchAnswer.Failed(url, Describe(exception));
             }
         }
@@ -432,6 +437,18 @@ namespace AnointedAutomation.SEO.Crawling
                     return new CappedBody(Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length), truncated, buffer.Length);
                 }
             }
+        }
+
+        /// <summary>The URL without its query string and fragment, so a token in the query never reaches a log line.</summary>
+        private static string LoggableUrl(string url)
+        {
+            Uri? parsed;
+            if (Uri.TryCreate(url, UriKind.Absolute, out parsed))
+            {
+                return parsed.GetLeftPart(UriPartial.Path);
+            }
+
+            return "an unparseable URL";
         }
 
         /// <summary>The exception message, plus the inner one when there is one, for a finding or a resource row.</summary>

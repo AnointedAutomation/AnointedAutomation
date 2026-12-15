@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Xml;
 using System.Xml.Linq;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.Crawling
 {
@@ -93,6 +94,7 @@ namespace AnointedAutomation.SEO.Crawling
             }
             catch (XmlException exception)
             {
+                LogMessage.Warning("A sitemap could not be read: it is not well-formed XML.", exception);
                 throw new FormatException(
                     "The sitemap is not well-formed XML at line " + exception.LineNumber + ", position " + exception.LinePosition + ": " + exception.Message,
                     exception);

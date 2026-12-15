@@ -65,6 +65,20 @@ final class LogoutTokenTest extends TestCase
         }
     }
 
+    public function testInvalidLogoutTokenLogsErrorWithException(): void
+    {
+        try {
+            $this->provider->client()->verifyLogoutToken($this->provider->logoutToken(['nonce' => 'n']));
+            $this->fail('accepted');
+        } catch (AnointedSsoException $e) {
+            $this->assertSame('logout_token_invalid', $e->errorCode);
+        }
+
+        $errors = $this->provider->logger->at('error');
+        $this->assertCount(1, $errors);
+        $this->assertInstanceOf(\Throwable::class, $errors[0]['context']['exception']);
+    }
+
     public function testForeignSignatureRejected(): void
     {
         $this->expectException(AnointedSsoException::class);

@@ -11,6 +11,7 @@ using System.Xml;
 using System.Xml.Linq;
 using AnointedAutomation.SEO.Meta;
 using AnointedAutomation.SEO.Sitemaps;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {
@@ -381,10 +382,12 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 catch (UnauthorizedAccessException ex)
                 {
+                    LogMessage.Warning("The repository audit could not read the directory " + directory + ": access denied.", ex);
                     report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
                 }
                 catch (IOException ex)
                 {
+                    LogMessage.Warning("The repository audit could not read the directory " + directory + ".", ex);
                     report.Add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, "The audit could not read " + directory + ": " + ex.Message, null));
                 }
             }
@@ -428,6 +431,7 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (XmlException exception)
             {
+                LogMessage.Warning("The sitemap " + reportPath + " is not valid XML.", exception);
                 report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML: " + exception.Message, reportPath));
                 return false;
             }
@@ -602,11 +606,13 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (IOException exception)
             {
+                LogMessage.Warning("The repository audit could not read the file " + reportPath + ".", exception);
                 report.Add(UnreadableFinding(reportPath, exception));
                 return false;
             }
             catch (UnauthorizedAccessException exception)
             {
+                LogMessage.Warning("The repository audit could not read the file " + reportPath + ": access denied.", exception);
                 report.Add(UnreadableFinding(reportPath, exception));
                 return false;
             }

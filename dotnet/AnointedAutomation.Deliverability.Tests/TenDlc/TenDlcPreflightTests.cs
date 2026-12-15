@@ -6,6 +6,7 @@ using System.IO;
 using System.Text;
 using System.Text.Json;
 using AnointedAutomation.Deliverability.TenDlc;
+using AnointedAutomation.Optimization.Logging;
 using Xunit;
 
 namespace AnointedAutomation.Deliverability.Tests.TenDlc
@@ -416,6 +417,18 @@ namespace AnointedAutomation.Deliverability.Tests.TenDlc
         public void UnknownParameterKey_Throws()
         {
             Assert.Throws<InvalidDataException>(() => PreflightFrom(UnknownKeyTable));
+        }
+
+        /// <summary>Proves a table that is not JSON is logged at Warning with the exception before it is rejected.</summary>
+        [Fact]
+        public void TableThatIsNotJson_IsLoggedAtWarning_AndThrows()
+        {
+            using LogStoreCapture capture = LogStoreCapture.Start();
+
+            Assert.Throws<InvalidDataException>(() => PreflightFrom("{ this is not json"));
+
+            Assert.True(capture.Contains(MessageType.Warning, "The 10DLC rules table is not valid JSON"));
+            Assert.Contains("Json", capture.OfLevel(MessageType.Warning)[0].ExceptionType, StringComparison.Ordinal);
         }
 
         /// <summary>Proves two runs over the same draft give the same findings, in the same order.</summary>

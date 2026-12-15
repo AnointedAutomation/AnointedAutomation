@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using System.Xml;
 using System.Xml.Linq;
 using AnointedAutomation.SEO.Robots;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.Audit
 {
@@ -166,6 +167,7 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (XmlException exception)
             {
+                LogMessage.Warning("The sitemap " + path + " is not valid XML.", exception);
                 report.Add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not valid XML: " + exception.Message, path));
             }
         }
@@ -198,6 +200,7 @@ namespace AnointedAutomation.SEO.Audit
             }
             catch (JsonException exception)
             {
+                LogMessage.Warning("The llms.json at " + path + " is not valid JSON.", exception);
                 report.Add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON: " + exception.Message, path));
             }
         }
@@ -227,6 +230,7 @@ namespace AnointedAutomation.SEO.Audit
                 }
                 catch (JsonException exception)
                 {
+                    LogMessage.Warning("A JSON-LD block on " + page + " is not valid JSON.", exception);
                     report.Add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON: " + exception.Message, page));
                 }
             }

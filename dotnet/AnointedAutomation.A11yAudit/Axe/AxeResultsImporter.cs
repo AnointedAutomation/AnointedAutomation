@@ -6,6 +6,7 @@ using System.Net;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.A11yAudit.Axe
 {
@@ -72,6 +73,8 @@ namespace AnointedAutomation.A11yAudit.Axe
                 {
                     position = exception.BytePositionInLine.Value + 1;
                 }
+
+                LogMessage.Warning("The axe results in " + sourceName + " are not valid JSON (line " + line + ", byte " + position + ").", exception);
 
                 throw new AxeImportException(
                     sourceName + ": the axe results are not valid JSON at line " + line + ", byte " + position + ": "

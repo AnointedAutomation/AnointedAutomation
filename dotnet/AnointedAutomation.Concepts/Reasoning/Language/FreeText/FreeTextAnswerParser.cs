@@ -41,15 +41,15 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             }
             catch (JsonException ex)
             {
-                throw Rejected("malformed JSON: " + ex.Message, reply, ex, promptId, model);
+                throw LogRejection("malformed JSON: " + ex.Message, reply, ex, promptId, model);
             }
             catch (FormatException ex)
             {
-                throw Rejected("invalid value: " + ex.Message, reply, ex, promptId, model);
+                throw LogRejection("invalid value: " + ex.Message, reply, ex, promptId, model);
             }
             catch (ArgumentException ex)
             {
-                throw Rejected("value out of range: " + ex.Message, reply, ex, promptId, model);
+                throw LogRejection("value out of range: " + ex.Message, reply, ex, promptId, model);
             }
         }
 
@@ -128,7 +128,7 @@ namespace AnointedAutomation.Concepts.Reasoning.Language.FreeText
             throw new InterpretationRejected("language must be hebrew, aramaic or greek, got '" + text + "'.", reply, null);
         }
 
-        private static InterpretationRejected Rejected(string reason, string reply, Exception inner, string promptId, string model)
+        private static InterpretationRejected LogRejection(string reason, string reply, Exception inner, string promptId, string model)
         {
             InterpretationRejected rejected = new InterpretationRejected(reason, reply, inner);
             LogRejected(rejected, promptId, model);
