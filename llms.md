@@ -283,7 +283,7 @@ dotnet tool install --global AnointedAutomation.SEO.Cli
 anointed-seo https://example.com --json --fail-under 80
 ```
 
-### AnointedAutomation.A11yAudit 1.2.0
+### AnointedAutomation.A11yAudit 1.2.1
 
 WCAG 2.2 AA site audit for .NET with no third-party runtime dependency. It crawls a site with guarded fetching, runs forty-six native page rules on each page's HTML and one site rule, imports axe-core JSON for the rendered-only checks, gates CI on the result and writes a plain-language report.
 
