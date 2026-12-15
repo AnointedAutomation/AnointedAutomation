@@ -169,7 +169,7 @@ final class ClientTest extends TestCase
     public function testForcedJwksRefetchHasACooldown(): void
     {
         $now = Provider::NOW;
-        $c = new Client($this->provider->config(), $this->provider->http, null, function () use (&$now): int {
+        $c = new Client($this->provider->config(), $this->provider->logger, $this->provider->http, null, function () use (&$now): int {
             return $now;
         });
         $c->getJwks();

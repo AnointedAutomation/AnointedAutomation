@@ -2,7 +2,7 @@
 // Runs one sign-in: open the start route in a system auth session, read the deep-link callback, check the state.
 
 import { AnointedSignInError, ERROR_CODES, createSignInRequest } from "./request.js";
-import { assertLoggerSet, logError } from "./log.js";
+import { assertLoggerSet, logError, markReported } from "./log.js";
 import { createExpoOpener } from "./openers.js";
 
 /**
@@ -37,8 +37,9 @@ export function createAnointedSignIn(options) {
       result = await opener(request.startUrl, request.callbackUrl, { ephemeral: options.ephemeral === true });
     } catch (error) {
       logError("signIn.signIn", "The opener failed to show the sign-in, so the call stops.", error);
-      if (error instanceof AnointedSignInError) throw error;
-      throw new AnointedSignInError(ERROR_CODES.PRESENTATION, error instanceof Error ? error.message : String(error));
+      // The hook logs the sign-in failures it sees, but not this one: it is logged here, so it is marked as reported.
+      if (error instanceof AnointedSignInError) throw markReported(error);
+      throw markReported(new AnointedSignInError(ERROR_CODES.PRESENTATION, error instanceof Error ? error.message : String(error)));
     }
     if (typeof result !== "object" || result === null) throw new AnointedSignInError(ERROR_CODES.PRESENTATION, "the opener returned nothing");
     if (result.type === "cancel" || result.type === "dismiss") throw new AnointedSignInError(ERROR_CODES.CANCELLED, "the person closed the sign-in");

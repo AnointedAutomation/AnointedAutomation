@@ -56,8 +56,6 @@ class AnointedPreferencesStore(context: Context) : AnointedPendingStore {
     override fun clear() { prefs.edit().clear().apply() }
 }
 
-internal const val LOG_TAG = "AnointedSignIn"
-
 /**
  * "Sign in with Anointed Automation" for Android. The app never holds the client secret: [signIn] opens
  * your server's start route in a Custom Tab, and [handleCallback] checks the state that came back.
@@ -67,6 +65,10 @@ class AnointedSignIn(
     private val callback: AnointedCallback,
     private val store: AnointedPendingStore = AnointedMemoryStore(),
 ) {
+    init {
+        AnointedLog.assertSet()
+    }
+
     /** Opens the start route in a Custom Tab with a fresh aa_state. Throws [AnointedSignInException]. */
     fun signIn(activity: Activity) {
         val request = AnointedSignInRequest(startUrl.toString(), callback)
@@ -74,7 +76,7 @@ class AnointedSignIn(
         try {
             CustomTabsIntent.Builder().build().launchUrl(activity, Uri.parse(request.startUrl))
         } catch (e: android.content.ActivityNotFoundException) {
-            android.util.Log.w(LOG_TAG, "No browser can open the sign-in start route", e)
+            AnointedLog.logWarning("AnointedSignIn.signIn", "No browser can open the sign-in start route", e)
             store.clear()
             throw AnointedSignInException(AnointedSignInException.PRESENTATION, "no browser can open the sign-in page")
         }
@@ -100,5 +102,16 @@ class AnointedSignIn(
             is AnointedCallback.Https -> data.scheme == "https" && data.host.equals(callback.host, ignoreCase = true)
             is AnointedCallback.Scheme -> data.scheme.equals(callback.scheme, ignoreCase = true)
         }
+    }
+
+    companion object {
+        /**
+         * Sets the sink that receives every failure the kit handles. Required: [AnointedSignIn] and
+         * [AnointedSignInRequest] refuse to be created until the app has called it. Send the lines to your backend log.
+         */
+        fun setLogger(logger: AnointedLogger) = AnointedLog.set(logger)
+
+        /** Removes the sink, so the kit refuses to run until [setLogger] is called again. */
+        fun resetLogger() = AnointedLog.reset()
     }
 }

@@ -316,7 +316,7 @@ test("ID token claim failures surface as id_token_invalid", async () => {
   }
 });
 
-test("invalid id_token logs an error before rethrow", async () => {
+test("invalid id_token logs one warning before rethrow", async () => {
   const lines = [];
   setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
   try {
@@ -328,8 +328,31 @@ test("invalid id_token logs an error before rethrow", async () => {
 
     const logged = lines.filter((line) => line.id === "client.validateIdToken");
     assert.equal(logged.length, 1);
-    assert.equal(logged[0].level, "error");
+    assert.equal(logged[0].level, "warning");
     assert.ok(logged[0].cause instanceof Error);
+    assert.equal(lines.length, 1);
+  } finally {
+    resetLogger();
+  }
+});
+
+test("a malformed logout token is logged once, at the step that found it", async () => {
+  const lines = [];
+  setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
+  try {
+    const client = makeClient();
+
+    await rejectsWith(client.verifyLogoutToken("e30.e30.AAAA"), "logout_token_invalid");
+    await rejectsWith(client.verifyLogoutToken("not-base64!.e30.AAAA"), "logout_token_invalid");
+
+    const decoded = lines.filter((line) => line.id === "jwt.decodeJwt");
+    assert.equal(decoded.length, 1);
+    assert.equal(decoded[0].level, "warning");
+    assert.ok(decoded[0].cause instanceof Error);
+    assert.equal(decoded[0].cause.name, "TypeError");
+    assert.doesNotMatch(decoded[0].cause.message, /not-base64/);
+    assert.equal(lines.filter((line) => line.id === "client.verifyLogoutToken").length, 1);
+    assert.equal(lines.filter((line) => line.id === "client.verifyWithJwks").length, 0);
   } finally {
     resetLogger();
   }

@@ -27,11 +27,6 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // JVM unit tests run without the Android framework; android.util.Log calls in catch blocks return 0 there
-    // instead of throwing "not mocked".
-    testOptions {
-        unitTests.isReturnDefaultValues = true
-    }
 }
 
 kotlin {

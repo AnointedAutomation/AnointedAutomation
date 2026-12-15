@@ -9,9 +9,24 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
+import org.junit.After
+import org.junit.Before
 import org.junit.Test
 
 class AnointedSignInRequestTest {
+    private class Line(val id: String, val message: String, val exceptionType: String)
+
+    private val lines = mutableListOf<Line>()
+
+    @Before fun setSink() {
+        lines.clear()
+        AnointedSignIn.setLogger { id, message, exceptionType -> lines.add(Line(id, message, exceptionType)) }
+    }
+
+    @After fun removeSink() {
+        AnointedSignIn.resetLogger()
+    }
+
     private val start = "https://api.example.com/auth/anointed/start"
     private val via = "https://api.example.com/auth/anointed/app-done"
 
@@ -137,5 +152,37 @@ class AnointedSignInRequestTest {
         assertNotEquals(a, b)
         assertEquals(43, a.length)
         assertFalse(a.contains("+") || a.contains("/") || a.contains("="))
+    }
+
+    @Test fun refusesToRunWithoutALogger() {
+        AnointedSignIn.resetLogger()
+        assertEquals(
+            AnointedSignInException.CONFIG,
+            code { AnointedSignInRequest(start, AnointedCallback.Scheme("myapp", via), "abc") },
+        )
+    }
+
+    @Test fun malformedCallbackIsReportedWithItsTypeAndNoUrl() {
+        val r = AnointedSignInRequest(start, AnointedCallback.Scheme("myapp", via), "abc")
+        code { r.parseCallback("myapp://anointed-sign-in?aa_state=abc&code=secretcode%zz") }
+        assertEquals(1, lines.size)
+        val line = lines[0]
+        assertEquals("AnointedSignInRequest.parseCallback", line.id)
+        assertEquals("java.net.URISyntaxException", line.exceptionType)
+        for (text in listOf(line.id, line.message, line.exceptionType)) {
+            assertFalse(text.contains("secretcode"))
+            assertFalse(text.contains("aa_state"))
+        }
+    }
+
+    @Test fun unparsableConfigurationUrlIsReportedAndRefused() {
+        assertEquals(
+            AnointedSignInException.CONFIG,
+            code { AnointedSignInRequest("https://bad host/start", AnointedCallback.Scheme("myapp", via), "abc") },
+        )
+        assertEquals(1, lines.size)
+        assertEquals("AnointedSignInRequest.parseUri", lines[0].id)
+        assertEquals("java.net.URISyntaxException", lines[0].exceptionType)
+        assertFalse(lines[0].message.contains("bad host"))
     }
 }

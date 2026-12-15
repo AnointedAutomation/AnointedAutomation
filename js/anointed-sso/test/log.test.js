@@ -2,7 +2,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { logError, logWarning, resetLogger, setLogger } from "../src/log.js";
+import { logError, logWarning, markReported, resetLogger, setLogger, wasReported, withoutMessage } from "../src/log.js";
 
 /** Proves the sink receives the level, id, message and cause of a warning and of an error. */
 test("setLogger_routesWarningAndError", () => {
@@ -30,4 +30,23 @@ test("resetLogger_restoresConsoleSink", (t) => {
   resetLogger();
   logWarning("a.b", "warned", new Error("boom"));
   assert.equal(warn.mock.callCount(), 1);
+});
+
+/** Proves withoutMessage keeps the type of the error and drops the message that can quote a secret. */
+test("withoutMessage_keepsTheTypeAndDropsTheMessage", () => {
+  const safe = withoutMessage(new SyntaxError("Unexpected token s in JSON: secret-token"));
+  assert.ok(safe instanceof Error);
+  assert.equal(safe.name, "SyntaxError");
+  assert.doesNotMatch(safe.message, /secret-token/);
+  assert.equal(withoutMessage("text").name, "NonError");
+});
+
+/** Proves only objects can be marked, and an unmarked error reads as not yet logged. */
+test("markReported_marksObjectsOnly", () => {
+  const error = new Error("x");
+  assert.equal(wasReported(error), false);
+  assert.equal(markReported(error), error);
+  assert.equal(wasReported(error), true);
+  assert.equal(markReported("text"), "text");
+  assert.equal(wasReported("text"), false);
 });

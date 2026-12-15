@@ -252,19 +252,16 @@ namespace AnointedAutomation.Compliance.Tests
         }
 
         /// <summary>
-        /// Proves that an Android catch which writes the exception through the platform log at warning or error level,
-        /// <c>Log.w(tag, message, e)</c> or <c>Log.e(tag, message, e)</c>, is recorded and passes the control.
+        /// Proves that a Kotlin catch which hands the exception to the app-supplied log sink,
+        /// <c>AnointedLog.logWarning(id, message, e)</c>, is recorded and passes the control.
         /// </summary>
-        /// <param name="level">The Android log level method.</param>
-        [Theory]
-        [InlineData("w")]
-        [InlineData("e")]
-        public void ErrorLogging_PassesKotlinCatchThatWritesTheExceptionToTheAndroidLog(string level)
+        [Fact]
+        public void ErrorLogging_PassesKotlinCatchThatCallsTheAppLogSink()
         {
             using TempRoot root = new TempRoot();
             root.Write(
                 "src/SignIn.kt",
-                "class SignIn {\n    fun open() {\n        try {\n            launch()\n        } catch (e: ActivityNotFoundException) {\n            android.util.Log." + level + "(TAG, \"no browser\", e)\n            throw SignInException(\"no browser\")\n        }\n    }\n}\n");
+                "class SignIn {\n    fun open() {\n        try {\n            launch()\n        } catch (e: ActivityNotFoundException) {\n            AnointedLog.logWarning(\"SignIn.open\", \"no browser\", e)\n            throw SignInException(\"no browser\")\n        }\n    }\n}\n");
 
             ControlResult control = Find(Soc2Auditor.Audit(new CollectorContext(root.Path), "1.0.0"), "SOC2-CC7-ERROR-LOGGING");
 

@@ -39,6 +39,7 @@ const USER_CAUSED_CODES = new Set([
   "email_not_verified",
   "redirect_uri_rejected",
   "logout_token_invalid",
+  "id_token_invalid",
 ]);
 
 /** Error codes that mean the provider (or the network to it) failed: answered 502, not 400. */

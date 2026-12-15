@@ -11,7 +11,7 @@ import { base64UrlToJson, jsonToBase64Url } from "./encoding.js";
 import { randomBase64Url, sha256Base64Url, timingSafeEqual } from "./crypto.js";
 import { assertAudience, validateIdTokenClaims, verifyJwsRs256 } from "./jwt.js";
 import { serializeCookie } from "./cookies.js";
-import { logError, logWarning } from "./log.js";
+import { logError, logWarning, wasReported, withoutMessage } from "./log.js";
 import { createReturnToValidator, isLoopbackHost, safeRelativePath } from "./returnTo.js";
 
 /** The production issuer. Pass it explicitly as `issuer`; it is exported so apps do not retype it. */
@@ -328,7 +328,7 @@ export function createAnointedClient(config) {
       try {
         body = JSON.parse(text);
       } catch (err) {
-        logWarning("client.requestJson", `The body of ${url} is not JSON, so it is read as empty; only the error name is logged because the parse message quotes the body.`, err.name);
+        logWarning("client.requestJson", `The body of ${url} is not JSON, so it is read as empty; only the error type is logged because the parse message quotes the body.`, withoutMessage(err));
         body = null;
       }
     }
@@ -439,8 +439,11 @@ export function createAnointedClient(config) {
     try {
       return await verifyJwsRs256(token, await getJwks());
     } catch (err) {
-      if (err instanceof Error && err.unknownKid === true) return verifyJwsRs256(token, await getJwks({ force: true }));
-      logError("client.verifyWithJwks", "The token signature could not be verified against the JWKS, so the call stops.", err);
+      if (err instanceof Error && err.unknownKid === true) {
+        logWarning("client.verifyWithJwks", "The token names a key id the cached JWKS does not hold, so the JWKS is fetched again.", err);
+        return verifyJwsRs256(token, await getJwks({ force: true }));
+      }
+      // Not logged here: validateIdToken and verifyLogoutToken decide the outcome of a rejected token and log it once.
       throw err;
     }
   }
@@ -457,7 +460,8 @@ export function createAnointedClient(config) {
       validateIdTokenClaims(payload, { issuer, clientId, nonce, now: clock(), clockSkewSeconds });
       return payload;
     } catch (err) {
-      logError("client.validateIdToken", "The id_token was rejected, so the call stops.", err);
+      // A rejected token is attacker-supplied input: Warning, and once, unless the step that failed already logged it.
+      if (!wasReported(err)) logWarning("client.validateIdToken", "The id_token was rejected, so the call stops.", err);
       if (err instanceof AnointedSsoError) throw err;
       throw new AnointedSsoError("id_token_invalid", `id_token rejected: ${err instanceof Error ? err.message : String(err)}`, {
         cause: err,
@@ -518,7 +522,7 @@ export function createAnointedClient(config) {
     try {
       body = base64UrlToJson(value);
     } catch (err) {
-      logWarning("client.decodeFlowCookie", "The flow cookie is not base64url JSON, so it is treated as missing; only the error name is logged because the message can quote the cookie.", err.name);
+      logWarning("client.decodeFlowCookie", "The flow cookie is not base64url JSON, so it is treated as missing; only the error type is logged because the message can quote the cookie.", withoutMessage(err));
       return null;
     }
     if (!isPlainObject(body)) return null;
@@ -769,7 +773,7 @@ export function createAnointedClient(config) {
       envelope = JSON.parse(text);
     } catch (err) {
       // Neither the snippet nor the body is logged: a 2xx body from this endpoint carries the new user's password.
-      logError("client.getPartnerPassword", `The response from ${url} is not JSON (${text.length} chars), so the call stops; only the error name is logged because the parse message quotes the body.`, err.name);
+      logError("client.getPartnerPassword", `The response from ${url} is not JSON (${text.length} chars), so the call stops; only the error type is logged because the parse message quotes the body.`, withoutMessage(err));
       // No snippet here: a 2xx body from this endpoint carries the new user's password, even when truncated.
       const type = response.headers.get("content-type");
       throw new AnointedSsoError("http", `${url} returned invalid JSON (${text.length} chars, content-type ${type === null ? "none" : type})`, {
@@ -838,7 +842,7 @@ export function createAnointedClient(config) {
       if (sub === null && sid === null) throw new Error("neither sub nor sid is present");
       return { sub, sid, jti: payload.jti, exp: typeof payload.exp === "number" ? payload.exp : null, claims: payload };
     } catch (err) {
-      logError("client.verifyLogoutToken", "The logout token was rejected, so the call stops.", err);
+      if (!wasReported(err)) logWarning("client.verifyLogoutToken", "The logout token was rejected, so the call stops.", err);
       if (err instanceof AnointedSsoError) throw err;
       throw new AnointedSsoError(
         "logout_token_invalid",

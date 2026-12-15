@@ -10,7 +10,7 @@
  */
 
 import { createGuardedFetch, isBlockedAddress, isBlockedHostName } from "./host-guard.js";
-import { logError, logWarning } from "./log.js";
+import { logWarning } from "./log.js";
 
 const encoder = new TextEncoder();
 
@@ -378,13 +378,11 @@ export function parseSignatureAgent(header) {
   if (value.length >= 2 && value[0] === '"' && value.at(-1) === '"') {
     value = unquote(value);
   }
-  let url;
-  try {
-    url = new URL(value);
-  } catch (error) {
-    logError("webbotauth.parseSignatureAgent", "The Signature-Agent header is not an absolute URI, so the call stops.", error);
-    throw new Error("Signature-Agent is not an absolute http(s) URI.", { cause: error });
+  // No catch here: WebBotAuthVerifier.verify decides the outcome and logs the rejection once.
+  if (!URL.canParse(value)) {
+    throw new Error("Signature-Agent is not an absolute http(s) URI.");
   }
+  const url = new URL(value);
   if (url.protocol !== "https:" && url.protocol !== "http:") {
     throw new Error("Signature-Agent is not an absolute http(s) URI.");
   }
@@ -393,13 +391,11 @@ export function parseSignatureAgent(header) {
 
 /** Builds the RFC 9421 signature base for one signature input. */
 export function buildSignatureBase(request, input) {
-  let target;
-  try {
-    target = new URL(request.targetUri);
-  } catch (error) {
-    logError("webbotauth.buildSignatureBase", "The request target URI is not absolute, so the signature base is not built.", error);
-    throw new Error("The target URI is not absolute.", { cause: error });
+  // No catch here: WebBotAuthVerifier.verifyOne decides the outcome and logs the rejection once.
+  if (!URL.canParse(request.targetUri)) {
+    throw new Error("The target URI is not absolute.");
   }
+  const target = new URL(request.targetUri);
   const lines = [];
   for (const component of input.components) {
     const name = componentName(component);
@@ -559,18 +555,20 @@ export class WebCryptoWebBotAuthSignatureVerifier {
     if (!jwk.x && !jwk.n) {
       return WebBotAuthSignatureCheck.Invalid;
     }
+    // The key id comes from the published key (key.kid); the jwk built above carries no kid.
+    const kidText = typeof key.kid === "string" ? ` ${key.kid}` : "";
     let cryptoKey;
     try {
       cryptoKey = await subtle.importKey("jwk", jwk, importAlgorithm, false, ["verify"]);
     } catch (error) {
-      logWarning("webbotauth.WebCryptoWebBotAuthSignatureVerifier.verify", `The key ${jwk.kid ?? "(no kid)"} could not be imported, so the signature is invalid.`, error);
+      logWarning("webbotauth.WebCryptoWebBotAuthSignatureVerifier.verify", `The key${kidText} could not be imported, so the signature is invalid.`, error);
       return WebBotAuthSignatureCheck.Invalid;
     }
     try {
       const valid = await subtle.verify(verifyAlgorithm, cryptoKey, signature, signatureBase);
       return valid ? WebBotAuthSignatureCheck.Valid : WebBotAuthSignatureCheck.Invalid;
     } catch (error) {
-      logWarning("webbotauth.WebCryptoWebBotAuthSignatureVerifier.verify", `The signature check for the key ${jwk.kid ?? "(no kid)"} failed to run, so the signature is invalid.`, error);
+      logWarning("webbotauth.WebCryptoWebBotAuthSignatureVerifier.verify", `The signature check for the key${kidText} failed to run, so the signature is invalid.`, error);
       return WebBotAuthSignatureCheck.Invalid;
     }
   }
@@ -802,13 +800,11 @@ export class HttpWebBotAuthKeyDirectoryClient {
   }
 
   #validateAgent(agent) {
-    let parsed;
-    try {
-      parsed = new URL(agent);
-    } catch (error) {
-      logError("webbotauth.HttpWebBotAuthKeyDirectoryClient.validateAgent", "The Signature-Agent origin is not an absolute URL, so the call stops.", error);
-      throw new Error("The Signature-Agent origin is not an absolute URL.", { cause: error });
+    // No catch here: get() decides the outcome and logs the rejection once.
+    if (!URL.canParse(agent)) {
+      throw new Error("The Signature-Agent origin is not an absolute URL.");
     }
+    const parsed = new URL(agent);
     if (parsed.protocol !== "https:" && (parsed.protocol !== "http:" || this.options.requireHttps)) {
       throw new Error("The Signature-Agent origin must be an https origin.");
     }

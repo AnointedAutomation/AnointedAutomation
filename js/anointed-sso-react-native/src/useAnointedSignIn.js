@@ -2,7 +2,7 @@
 // The hook: wraps createAnointedSignIn with status, result and error state for a component.
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { logWarning } from "./log.js";
+import { logWarning, wasReported } from "./log.js";
 import { createAnointedSignIn } from "./signIn.js";
 
 /**
@@ -25,7 +25,8 @@ export function useAnointedSignIn(options) {
       setState({ status: "success", result, error: null });
       return result;
     } catch (error) {
-      logWarning("useAnointedSignIn.signIn", "The sign-in did not finish, so the hook reports the error state.", error);
+      // The hook decides what the component shows, so it logs a failure once, unless signIn already logged it.
+      if (!wasReported(error)) logWarning("useAnointedSignIn.signIn", "The sign-in did not finish, so the hook reports the error state.", error);
       setState({ status: "error", result: null, error });
       return null;
     } finally {

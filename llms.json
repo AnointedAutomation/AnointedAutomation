@@ -1723,7 +1723,7 @@
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-deliverability",
-      "description": "Email deliverability preflight with no runtime dependencies: DeliverabilityFinding and DeliverabilitySeverity, DeliverabilityReport with passed, the three severity counts and the same JSON shape as the .NET package, plus DnsResult and DnsStatus for the six-method DnsResolver contract (queryTxt, queryA, queryAaaa, queryMx, queryPtr, queryCname) every network read goes through, where an ordinary DNS outcome is a status and never an exception. createNodeDnsResolver takes servers, timeoutMs, tries, an optional client and an optional logger, and logs every failed lookup before it maps the outcome, through the logger or process.emitWarning by default. Part 1 of the npm port (#845 split into #921 and #923): checkSpf (SpfResult) per RFC 7208, checkDkim (DkimResult, DkimSelectorResult, DkimCommonSelectors) per RFC 6376 and checkDmarc (DmarcResult, DmarcPolicy, DmarcRecordSource) per RFC 7489, with the same codes, severities, messages and JSON as the .NET package. Part 2 (#923) adds checkUnsubscribeHeaders (MessageKind, parseHeaderBlock) for the RFC 2369 and RFC 8058 headers, scoreReadiness and scoreReadinessWithTable (SenderVolume, RequirementStatus, readDefaultRequirementsJson) over the readiness weight table, and checkTenDlc, loadTenDlcRules and readDefaultTenDlcRulesJson (CampaignUseCase, OptInMethod) over the 10DLC rule table; both tables are the .NET files copied byte for byte into data/. The reverse DNS check (checkPtr) and the npm bin (run) ship in #981: the same three commands, flags, readable text, JSON and exit codes as the .NET tool, checked against the shared cli goldens.",
+      "description": "Email deliverability preflight with no runtime dependencies: DeliverabilityFinding and DeliverabilitySeverity, DeliverabilityReport with passed, the three severity counts and the same JSON shape as the .NET package, plus DnsResult and DnsStatus for the six-method DnsResolver contract (queryTxt, queryA, queryAaaa, queryMx, queryPtr, queryCname) every network read goes through, where an ordinary DNS outcome is a status and never an exception. createNodeDnsResolver takes servers, timeoutMs, tries, an optional client and an optional logger, and logs every failed lookup before it maps the outcome, through the logger or process.emitWarning by default. Part 1 of the npm port (#845 split into #921 and #923): checkSpf (SpfResult) per RFC 7208, checkDkim (DkimResult, DkimSelectorResult, DkimCommonSelectors) per RFC 6376 and checkDmarc (DmarcResult, DmarcPolicy, DmarcRecordSource) per RFC 7489, with the same codes, severities, messages and JSON as the .NET package. Part 2 (#923) adds checkUnsubscribeHeaders (MessageKind, parseHeaderBlock) for the RFC 2369 and RFC 8058 headers, scoreReadiness and scoreReadinessWithTable (SenderVolume, RequirementStatus, readDefaultRequirementsJson) over the readiness weight table, and checkTenDlc, loadTenDlcRules and readDefaultTenDlcRulesJson (CampaignUseCase, OptInMethod) over the 10DLC rule table; both tables are the .NET files copied byte for byte into data/. The reverse DNS check (checkPtr) and the npm bin (run) ship in #981: the same three commands, flags, readable text, JSON and exit codes as the .NET tool, checked against the shared cli goldens. The default DNS logger writes a process warning under the code `DELIVERABILITY_DNS`; other kit failures use `DELIVERABILITY`.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-deliverability",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-deliverability/README.md",
       "fixGuide": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/docs/deliverability/fix-guide.md",
@@ -1828,7 +1828,7 @@
       "runtime": "Node 20+",
       "published": false,
       "install": "git clone https://github.com/AnointedAutomation/AnointedAutomation.git && cd AnointedAutomation/js/anointed-seo",
-      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI's flat ChatGPT upload and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit (since 1.1.0 including sitemap URL, canonical, redirect and canonical loop link integrity with maxUrls, concurrency and checkLinks), a multi-page audit (since 1.2.0 auditPages with pages.source sitemap or list, maxPages 25, concurrency 4, per-page findings and a summary) a public guarded fetcher, sitemap URL reader and crawl planner (since 1.3.0 createGuardedFetcher, readSitemapUrls, planCrawl) and an offline repository code audit, plus the anointed-seo audit CLI (node cli.js in a clone; not on npm yet). Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test).",
+      "description": "Agent and search readiness with no runtime dependencies: XML sitemaps, robots.txt with AI crawler presets and Content Signals, llms.txt generation, IndexNow, schema.org JSON-LD, meta checking, redirect and canonical rules, Markdown content negotiation, OpenAI's flat ChatGPT upload and Google Merchant/UCP product feeds, Web Bot Auth verification, a scored URL audit (since 1.1.0 including sitemap URL, canonical, redirect and canonical loop link integrity with maxUrls, concurrency and checkLinks), a multi-page audit (since 1.2.0 auditPages with pages.source sitemap or list, maxPages 25, concurrency 4, per-page findings and a summary) a public guarded fetcher, sitemap URL reader and crawl planner (since 1.3.0 createGuardedFetcher, readSitemapUrls, planCrawl) and an offline repository code audit, plus the anointed-seo audit CLI (node cli.js in a clone; not on npm yet). Default robots policy: RobotsPolicyBuilder.searchEnginesOnly() allows only search engines and disallows every AI crawler (the same crawler list as the .NET catalog, kept equal by a parity test). Every caught failure writes one log line at Warning or higher; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-seo",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-seo/README.md",
       "dependencies": [],
@@ -1850,7 +1850,9 @@
         "auditPages",
         "PageAuditEntry",
         "SitePageAuditResult",
-        "auditRepository"
+        "auditRepository",
+        "setLogger",
+        "resetLogger"
       ]
     },
     {
@@ -1928,7 +1930,7 @@
       "runtime": "Node 18+, Deno (Base44), edge runtimes",
       "published": true,
       "install": "npm install @anointedautomation/sso",
-      "description": "Sign in with Anointed Automation: a dependency-free, server-only OpenID Connect client (authorization code + PKCE S256, state, nonce, RS256 ID token validation via JWKS) with Express and Web (Next.js App Router, Base44, Workers) adapters.",
+      "description": "Sign in with Anointed Automation: a dependency-free, server-only OpenID Connect client (authorization code + PKCE S256, state, nonce, RS256 ID token validation via JWKS) with Express and Web (Next.js App Router, Base44, Workers) adapters. Every caught failure writes one log line at Warning or higher, and a rejected token is logged once; `setLogger(sink)` routes the lines (sink is `(level, id, message, cause)`, default the console) and `resetLogger()` restores the console.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-sso/README.md",
       "dependencies": [],
@@ -1939,7 +1941,9 @@
         "AnointedSsoError",
         "ANOINTED_ISSUER",
         "DEFAULT_SCOPE",
-        "safeReturnTo"
+        "safeReturnTo",
+        "setLogger",
+        "resetLogger"
       ],
       "notes": "Issuer https://api.anointedautomation.net/. Default scope openid email; profile forces users without a handle to pick a username. Key users on sub. client_id is aa_<partner key id>; the secret stays server side.",
       "registry": "npm"
@@ -2059,7 +2063,7 @@
       "version": "0.2.0",
       "runtime": "React Native / Expo",
       "published": true,
-      "description": "React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app.",
+      "description": "React Native and Expo sign-in button and useAnointedSignIn hook: open the partner server's start route in a system auth session and read the deep-link callback. No secrets in the app. Required: call `setLogger(sink)` with a sink that sends to your backend before `createAnointedSignIn`, `createExpoOpener` or `createLinkingOpener`, which refuse to run without one (the kit never prints to a device console); `resetLogger()` removes the sink.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/js/anointed-sso-react-native",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/js/anointed-sso-react-native/README.md",
       "dependencies": [],
@@ -2068,7 +2072,9 @@
         "useAnointedSignIn",
         "createAnointedSignIn",
         "createExpoOpener",
-        "createLinkingOpener"
+        "createLinkingOpener",
+        "setLogger",
+        "resetLogger"
       ],
       "registry": "npm",
       "install": "npm install @anointedautomation/sso-react-native"
@@ -2121,7 +2127,7 @@
       "id": "anointedautomation/sso",
       "runtime": "PHP 8.1+, Laravel optional",
       "published": true,
-      "description": "Sign in with Anointed Automation for PHP and Laravel: code + PKCE S256, ID token verification, logout and back-channel logout.",
+      "description": "Sign in with Anointed Automation for PHP and Laravel: code + PKCE S256, ID token verification, logout and back-channel logout. `Client` takes a PSR-3 `LoggerInterface` as its second constructor argument (`new Client($config, $logger, ...)`) and `SessionStatusClient` as its third (`new SessionStatusClient($apiKey, $appName, $logger, ...)`); the Laravel service provider passes the container's logger.",
       "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/php/anointed-sso",
       "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/php/anointed-sso/README.md",
       "keyClasses": [

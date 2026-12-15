@@ -66,6 +66,13 @@ the activity being recreated; pass `AnointedPreferencesStore(context)` as a thir
 process being killed):
 
 ```kotlin
+// Required, once at start-up and before the first AnointedSignIn: the kit never writes to logcat, so every failure it
+// handles goes to this sink, which should send it to your own backend log. Without it AnointedSignIn and
+// AnointedSignInRequest throw AnointedSignInException(CONFIG).
+AnointedSignIn.setLogger { id, message, exceptionType ->
+    yourBackendLog.warning("anointed-sso $id: $message ($exceptionType)")
+}
+
 val signIn = AnointedSignIn(
     startUrl = Uri.parse("https://api.yourapp.com/auth/anointed/start"),
     callback = AnointedCallback.Https(host = "app.yourapp.com", path = "/anointed/done"),
@@ -143,6 +150,14 @@ secret) takes it once with `client.takeNewUserPassword(user.sub)` from
 [`@anointedautomation/sso`](../../js/anointed-sso#new-accounts-get-a-password) right after the callback, and
 stores its own hash. Never create the account with a null password. Nothing changes in the app.
 
+## Logging
+
+The kit runs on the person's device, so it never prints to logcat or any other device log. It reports each failure it
+handles (no browser for the Custom Tab, an unparsable callback or configuration URL) to the `AnointedLogger` you give to
+`AnointedSignIn.setLogger`. A line is the call id, a fixed description and the exception class name. It never holds the
+exception message, a stack trace or the callback URL, because those carry the sign-in `state` and `code`. The exception
+itself still reaches your code as an `AnointedSignInException`. `AnointedSignIn.resetLogger()` removes the sink (tests).
+
 ## Tests
 
 ```
@@ -151,9 +166,13 @@ gradle :anointedsso:testDebugUnitTest
 ```
 
 The request and callback logic (`AnointedSignInRequest`) is plain JVM Kotlin, so its JUnit tests need no
-emulator.
+emulator. Call `AnointedSignIn.setLogger` in a `@Before` method, as the kit's own tests do.
 
 ## Changelog
+
+### Unreleased
+
+- Required logging sink: `AnointedSignIn.setLogger(AnointedLogger)` (and `resetLogger()`). The kit reports handled failures to it and writes nothing to logcat.
 
 ### 0.2.0
 

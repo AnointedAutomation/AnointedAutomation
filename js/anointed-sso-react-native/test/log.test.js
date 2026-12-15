@@ -2,7 +2,7 @@
 // The logger is required: the kit runs on the device, so it has no console sink and refuses to run without one.
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { resetLogger, setLogger } from "../src/log.js";
+import { markReported, resetLogger, setLogger, wasReported } from "../src/log.js";
 import { createAnointedSignIn } from "../src/signIn.js";
 import { createLinkingOpener } from "../src/openers.js";
 import { httpsCallback } from "../src/request.js";
@@ -25,7 +25,10 @@ test("createLinkingOpener_withoutLogger_throwsConfig", () => {
   assert.throws(() => createLinkingOpener(linking), (error) => error.code === "config");
 });
 
-/** Proves an opener that throws is logged once at error level and then raised as a presentation error. */
+/**
+ * Proves an opener that throws is logged once at error level and then raised as a presentation error, marked as reported
+ * so the hook above it does not log the same failure a second time.
+ */
 test("signIn_presentationFailure_logsErrorThenThrows", async () => {
   const lines = [];
   setLogger((level, id, message, cause) => lines.push({ level, id, message, cause }));
@@ -38,9 +41,19 @@ test("signIn_presentationFailure_logsErrorThenThrows", async () => {
     },
   });
 
-  await assert.rejects(signIn(), (error) => error.code === "presentation");
+  await assert.rejects(signIn(), (error) => error.code === "presentation" && wasReported(error));
 
   assert.equal(lines.length, 1);
   assert.equal(lines[0].level, "error");
   assert.equal(lines[0].cause, failure);
+});
+
+/** Proves only objects can be marked, and an unmarked error reads as not yet logged. */
+test("markReported_marksObjectsOnly", () => {
+  const error = new Error("x");
+  assert.equal(wasReported(error), false);
+  assert.equal(markReported(error), error);
+  assert.equal(wasReported(error), true);
+  assert.equal(markReported("text"), "text");
+  assert.equal(wasReported("text"), false);
 });

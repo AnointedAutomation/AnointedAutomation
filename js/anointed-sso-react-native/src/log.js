@@ -71,3 +71,25 @@ export function logError(id, message, cause) {
   assertLoggerSet();
   activeLogger("error", id, message, cause);
 }
+
+/** The errors a kit call has already logged, so a caller above that catches them does not log the same failure again. */
+const reported = new WeakSet();
+
+/**
+ * Records that a failure has been logged, so the catch that decides the outcome does not log it a second time.
+ * @param {unknown} error The error about to be thrown after its log line.
+ * @returns {unknown} The same error, so `throw markReported(error)` reads as one step.
+ */
+export function markReported(error) {
+  if (typeof error === "object" && error !== null) reported.add(error);
+  return error;
+}
+
+/**
+ * Tells whether a failure has already been logged by the call that raised it.
+ * @param {unknown} error The caught value.
+ * @returns {boolean} True when markReported saw it.
+ */
+export function wasReported(error) {
+  return typeof error === "object" && error !== null && reported.has(error);
+}

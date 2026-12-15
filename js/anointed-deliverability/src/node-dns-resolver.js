@@ -2,7 +2,6 @@
 
 import { Resolver } from "node:dns/promises";
 import { DnsResult, DnsStatus } from "./dns.js";
-import { logWarning } from "./logging.js";
 
 const MIN_TIMEOUT_MS = 100;
 const MAX_TIMEOUT_MS = 60000;
@@ -197,13 +196,15 @@ class NodeDnsResolver {
 }
 
 /**
- * The default logger: one warning per failed lookup, so a caller that supplies no logger still sees the failure.
+ * The default logger: one warning per failed lookup under the stable code `DELIVERABILITY_DNS`, so a caller that
+ * supplies no logger still sees the failure and a consumer that filters on the code keeps filtering.
  *
  * @param {string} message The line to log.
  * @param {unknown} cause The caught value.
  */
 function defaultLogger(message, cause) {
-  logWarning(message, cause);
+  const detail = cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+  process.emitWarning(`${message} (${detail})`, { code: "DELIVERABILITY_DNS" });
 }
 
 /**

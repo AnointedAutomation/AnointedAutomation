@@ -4,7 +4,7 @@
 
 import { base64UrlToBytes, base64UrlToJson, utf8Encode } from "./encoding.js";
 import { getWebCrypto, timingSafeEqual } from "./crypto.js";
-import { logError } from "./log.js";
+import { logWarning, markReported, withoutMessage } from "./log.js";
 
 /**
  * @summary    Whether a value is a non-null, non-array object.
@@ -31,8 +31,10 @@ export function decodeJwt(token) {
     header = base64UrlToJson(parts[0]);
     payload = base64UrlToJson(parts[1]);
   } catch (err) {
-    logError("jwt.decodeJwt", "The token segments are not base64url JSON, so the token is rejected; only the error name is logged because the message can quote the token.", err.name);
-    throw new Error("token segments are not base64url JSON", { cause: err });
+    // The token is attacker-supplied input, so this is a Warning. It is the one line for this rejection: the callers
+    // above rethrow the marked error without logging it again.
+    logWarning("jwt.decodeJwt", "The token segments are not base64url JSON, so the token is rejected; only the error type is logged because the message can quote the token.", withoutMessage(err));
+    throw markReported(new Error("token segments are not base64url JSON", { cause: err }));
   }
   if (!isPlainObject(header) || !isPlainObject(payload)) throw new Error("token header or payload is not an object");
   return { header, payload, signingInput: `${parts[0]}.${parts[1]}`, signature: parts[2] };
@@ -84,8 +86,8 @@ export async function verifyJwsRs256(token, jwks) {
   try {
     signature = base64UrlToBytes(decoded.signature);
   } catch (err) {
-    logError("jwt.verifyJwsRs256", "The token signature is not base64url, so the token is rejected; only the error name is logged because the message can quote the token.", err.name);
-    throw new Error("signature is not base64url", { cause: err });
+    logWarning("jwt.verifyJwsRs256", "The token signature is not base64url, so the token is rejected; only the error type is logged because the message can quote the token.", withoutMessage(err));
+    throw markReported(new Error("signature is not base64url", { cause: err }));
   }
   const cryptoImpl = await getWebCrypto();
   const key = await cryptoImpl.subtle.importKey(
