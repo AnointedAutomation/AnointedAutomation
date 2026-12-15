@@ -88,7 +88,7 @@ await auditor.RecordAsync(result, prompt, "call-1", CancellationToken.None);
 // result.MaskedText: "Mail [REDACTED:email]."
 ```
 
-### AnointedAutomation.SEO 1.3.0
+### AnointedAutomation.SEO 1.3.1
 
 Agent and search readiness for .NET with one runtime dependency, AnointedAutomation.Logging. Every checker reports through the same machine readable `SeoFinding` / `SeoReport`, so one report carries sitemap, robots, llms, structured data and meta findings and is scored once.
 
@@ -152,7 +152,7 @@ RobotsPolicy policy = new RobotsPolicyBuilder()
 Console.WriteLine(policy.ToText());
 ```
 
-### AnointedAutomation.Deliverability 1.0.0
+### AnointedAutomation.Deliverability 1.0.1
 
 Email deliverability preflight for .NET with one runtime dependency, AnointedAutomation.Logging: a typed finding and report, and the `IDnsResolver` contract every network read goes through, for SPF, DKIM and DMARC checks, `List-Unsubscribe` and RFC 8058 one-click header validation, Gmail and Yahoo bulk-sender scoring, and a 10DLC campaign preflight. The SPF check per RFC 7208 (#838), the DKIM selector check per RFC 6376 (#839), the DMARC check per RFC 7489 (#840), the unsubscribe header check per RFC 2369 and RFC 8058 (#841) and the 10DLC campaign preflight (#843) ship now; the other checks ship in the epic's child issues (#837 to #847).
 
@@ -183,7 +183,7 @@ DeliverabilityFinding finding = new DeliverabilityFinding(
 Console.WriteLine(finding); // [Error] spf.record.missing: The domain has no SPF record. (no TXT record at example.com) https://www.rfc-editor.org/rfc/rfc7208#section-3.4
 ```
 
-### AnointedAutomation.Deliverability.Cli 1.0.0
+### AnointedAutomation.Deliverability.Cli 1.0.1
 
 The `anointed-deliverability` dotnet tool for the email deliverability preflight.
 
@@ -268,7 +268,7 @@ app.UseSeoRedirects(options => options.EnforceCanonical = true);
 app.UseMarkdownNegotiation();
 ```
 
-### AnointedAutomation.SEO.Cli 1.2.0
+### AnointedAutomation.SEO.Cli 1.2.1
 
 The `anointed-seo` dotnet tool: audits a local repository offline (route map plus robots, sitemap, llms files, feeds and static HTML) or a URL for agent and search readiness, and prints a scored readable or JSON report.
 
@@ -337,7 +337,7 @@ Full-text search in-process, without Lucene.NET or Elasticsearch. In-process ful
 dotnet add package AnointedAutomation.Search
 ```
 
-### AnointedAutomation.APIMiddlewares 4.2.0
+### AnointedAutomation.APIMiddlewares 4.2.1
 
 Drop-in request guards for small ASP.NET Core APIs: API key check, IP bans, 404/401/403 tracking, idle GC. ASP.NET Core middleware and filters for API key authentication, IP blacklisting, invalid endpoint tracking and idle time memory cleanup.
 
@@ -359,7 +359,7 @@ app.UseMiddleware<InvalidEndpointTrackerMiddleware>(trackerOptions); // InvalidE
 app.UseMiddleware<ApiKeyAuthMiddleware>("X-Api-Key", expectedKey, "/api");
 ```
 
-### AnointedAutomation.Concepts 4.1.0
+### AnointedAutomation.Concepts 4.1.1
 
 Theological concepts modeled as code, including a claim consistency engine. Models Biblical concepts as .NET types: love as a behavior tree, a moral reality that reads acts against God's character, and an epistemics engine that checks claims for consistency.
 
@@ -432,7 +432,7 @@ string svg = QrRenderer.ToSvg(matrix);
 byte[] png = QrRenderer.ToPng(matrix, moduleSize: 10);
 ```
 
-### AnointedAutomation.Logging 3.0.3
+### AnointedAutomation.Logging 3.0.4
 
 A tiny log record plus a static event you can route to any sink. A lightweight log message model with severity levels (Debug and Trace included), automatic caller detection, structured properties, async scopes, categories, a per-flow LogStoreCapture test helper, a shared LogStoreThrottle, an ILogger adapter and a static LogAdded event for routing logs.
 
@@ -454,7 +454,7 @@ LogMessage.MessageSourceSetter = "MyService";
 LogMessage msg = LogMessage.Error("Payment webhook failed");
 ```
 
-### AnointedAutomation.Concepts.Anthropic 3.0.2
+### AnointedAutomation.Concepts.Anthropic 3.0.3
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Claude through the official Anthropic .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed AnthropicTransientException and AnthropicConfigurationException (401/403, missing config), and services.AddAnthropicLanguageModel(section). The core never references it. 1.1.0 also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -476,7 +476,7 @@ using AnointedAutomation.Concepts.Anthropic;
 builder.Services.AddAnthropicLanguageModel(builder.Configuration.GetSection("Anthropic"));
 ```
 
-### AnointedAutomation.Concepts.Gemini 1.0.0
+### AnointedAutomation.Concepts.Gemini 1.0.1
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with Gemini through the official Google Gen AI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed GeminiTransientException and GeminiConfigurationException (401/403, missing config), and services.AddGeminiLanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -496,7 +496,7 @@ using AnointedAutomation.Concepts.Gemini;
 builder.Services.AddGeminiLanguageModel(builder.Configuration.GetSection("Gemini"));
 ```
 
-### AnointedAutomation.Concepts.OpenAI 1.0.0
+### AnointedAutomation.Concepts.OpenAI 1.0.1
 
 Optional adapter that implements the AnointedAutomation.Concepts ILanguageModel port with OpenAI through the official OpenAI .NET SDK: one structured-output call per question, required options (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds; no defaults), bounded backoff on 429/408/5xx/network/timeout, typed OpenAITransientException and OpenAIConfigurationException (401/403, missing config), and services.AddOpenAILanguageModel(section). The core never references it. Also implements `IStructuredLanguageModel`: `Complete(prompt, replySchema, ct)` sends a caller reply schema (converted once and cached per schema), used by `FreeTextReasoner`.
 
@@ -589,7 +589,7 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
-### AnointedAutomation.Voice 0.2.4
+### AnointedAutomation.Voice 0.2.5
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client, and an end-to-end encrypted chat relay that moves opaque envelopes between devices (device auth, key bundles, fan-out, offline queues, franking and abuse reports) without ever decrypting.
 
@@ -748,7 +748,7 @@ builder.Services.AddControllers()
 string snake = JsonSerializer.Serialize(payload, JsonPresets.SnakeCase);
 ```
 
-### AnointedAutomation.Shopify 3.1.1
+### AnointedAutomation.Shopify 3.1.2
 
 Shopify REST models without pulling in a whole client library. Plain Newtonsoft.Json POCO models for the Shopify Admin REST API (customers, orders, products, fulfillments, inventory, refunds, transactions, webhooks and more), derived from ShopifySharp's REST entities. Plus a transport-neutral Admin GraphQL client (HttpClient based) with error parsing, cost-bucket throttling, safe retries (unkeyed mutations are never resent after an unknown outcome), cursor paging and @idempotent keys. Also bulk operations (staged JSONL upload, polling with backoff, streamed results), webhook HMAC verification with an idempotent subscription registrar, typed builders for common non-money catalog operations, and System.Text.Json response models.
 
@@ -1050,19 +1050,19 @@ Server-side OpenID Connect kit (code + PKCE) for Python with Django, FastAPI/Sta
 
 ## PHP package
 
-### anointedautomation/sso 0.1.4
+### anointedautomation/sso 0.1.5
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/php/anointed-sso
-- Runtime: PHP 8.1+, Laravel optional. Install: `composer require anointedautomation/sso` (on Packagist, 0.1.4; versions come from repo git tags shared with the Swift package; manifest is the root composer.json).
+- Runtime: PHP 8.1+, Laravel optional. Install: `composer require anointedautomation/sso` (on Packagist, 0.1.5; versions come from repo git tags shared with the Swift package; manifest is the root composer.json).
 
 Sign in with Anointed Automation for PHP and Laravel: code + PKCE S256, ID token verification, logout and back-channel logout. Key classes: `Client`, `SsoConfig`, `BackchannelLogoutHandler`, `AnointedSsoServiceProvider` (Laravel). `Client` takes a PSR-3 `LoggerInterface` as its second constructor argument (`new Client($config, $logger, ...)`) and `SessionStatusClient` as its third (`new SessionStatusClient($apiKey, $appName, $logger, ...)`); the Laravel service provider passes the container's logger.
 
 ## Swift package
 
-### AnointedSSO 0.1.4
+### AnointedSSO 0.1.5
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/swift/AnointedSSO
-- Install: Swift Package Manager (git tag 0.1.4), `https://github.com/AnointedAutomation/AnointedAutomation`, product `AnointedSSO`. iOS 15+, macOS 12+. Zero dependencies.
+- Install: Swift Package Manager (git tag 0.1.5), `https://github.com/AnointedAutomation/AnointedAutomation`, product `AnointedSSO`. iOS 15+, macOS 12+. Zero dependencies.
 - The app never holds the client secret: `AnointedSignIn` opens the partner's own server start route (`@anointedautomation/sso`) in `ASWebAuthenticationSession`; the server finishes OIDC and redirects to the app's callback, carrying the `aa_state` the package checks.
 - Callbacks: `.https(host:path:)` (universal link, iOS 17.4+) or `.scheme(name, via:)` (an https server route that forwards the query to `name://anointed-sign-in`).
 
@@ -1075,10 +1075,10 @@ let items = try await signIn.signIn() // query items your server added, e.g. ite
 
 ## Android library
 
-### AnointedSSO (Android) 0.2.1
+### AnointedSSO (Android) 0.2.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/android/AnointedSSO
-- Install: Maven Central, `implementation("com.anointedautomation:anointedsso:0.2.1")` (or include the `anointedsso` module from source). minSdk 24. Depends on `androidx.browser`; the Compose button is optional.
+- Install: Maven Central, `implementation("com.anointedautomation:anointedsso:0.2.2")` (or include the `anointedsso` module from source). minSdk 24. Depends on `androidx.browser`; the Compose button is optional.
 - The app never holds the client secret: `AnointedSignIn.signIn(activity)` opens the partner's own server start route (`@anointedautomation/sso`) in a Custom Tab; the server finishes OIDC and redirects to the app's callback, carrying the `aa_state` that `handleCallback(intent)` checks (constant time).
 - Callbacks: `AnointedCallback.Https(host, path)` (App Link) or `AnointedCallback.Scheme(name, via)` (an https server route that forwards the query to `name://anointed-sign-in`).
 - Logging: Required: call `AnointedSignIn.setLogger(AnointedLogger)` with a sink that sends to your backend before creating an `AnointedSignIn`; the kit never writes to logcat and hands the sink only a fixed description and the exception type. `AnointedSignIn.resetLogger()` removes the sink.
