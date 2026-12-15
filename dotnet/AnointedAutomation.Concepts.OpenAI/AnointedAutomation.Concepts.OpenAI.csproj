@@ -12,7 +12,7 @@
 		<Copyright>Copyright © 2026 Anointed Automation Corporation. Open source, provided "as is" without warranty (see LICENSE).</Copyright>
 		<Description>Optional adapter for AnointedAutomation.Concepts: implements the ILanguageModel port with OpenAI through the official OpenAI .NET SDK, with structured JSON replies, typed errors and bounded retries.</Description>
 		<RepositoryUrl>https://github.com/AnointedAutomation/AnointedAutomation</RepositoryUrl>
-		<Version>1.0.0</Version>
+		<Version>1.0.1</Version>
 		<PackageTags>concepts;reasoning;openai;gpt;llm;theology;christian</PackageTags>
 		<PackageReleaseNotes>https://github.com/AnointedAutomation/AnointedAutomation/commits/master/dotnet/AnointedAutomation.Concepts.OpenAI</PackageReleaseNotes>
 		<Authors>Anointed Automation Corporation, Alexander Fields</Authors>
