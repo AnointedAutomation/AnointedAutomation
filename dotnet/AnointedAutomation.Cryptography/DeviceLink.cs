@@ -64,17 +64,22 @@ namespace AnointedAutomation.Cryptography
             byte[] privateKey = SecretBuffer.Allocate(KeyLength);
             byte[] publicKey = new byte[KeyLength];
             byte[] linkNonce = new byte[LinkNonceLength];
+            bool created = false;
             try
             {
                 RandomNumberGenerator.Fill(privateKey);
                 RandomNumberGenerator.Fill(linkNonce);
                 X25519.PublicKeyFromPrivate(privateKey, publicKey);
-                return new LinkRequest(newDeviceId, privateKey, publicKey, linkNonce, nowUnixSeconds + RequestLifetimeSeconds);
+                LinkRequest request = new LinkRequest(newDeviceId, privateKey, publicKey, linkNonce, nowUnixSeconds + RequestLifetimeSeconds);
+                created = true;
+                return request;
             }
-            catch
+            finally
             {
-                CryptographicOperations.ZeroMemory(privateKey);
-                throw;
+                if (created == false)
+                {
+                    CryptographicOperations.ZeroMemory(privateKey);
+                }
             }
         }
 
@@ -164,15 +169,13 @@ namespace AnointedAutomation.Cryptography
                 return false;
             }
 
-            byte[] payload;
-            try
-            {
-                payload = Base64Url.DecodeFromChars(payloadText);
-            }
-            catch (FormatException)
+            byte[] decoded = new byte[Base64Url.GetMaxDecodedLength(payloadText.Length)];
+            if (Base64Url.TryDecodeFromChars(payloadText, decoded, out int decodedLength) == false)
             {
                 return false;
             }
+
+            byte[] payload = decoded.AsSpan(0, decodedLength).ToArray();
 
             if (string.Equals(Base64Url.EncodeToString(payload), payloadText.ToString(), StringComparison.Ordinal) == false)
             {
@@ -315,18 +318,22 @@ namespace AnointedAutomation.Cryptography
                 request.LinkNonce.CopyTo(aad, 0);
                 deviceBytes.CopyTo(aad, LinkNonceLength);
                 byte[] sealedGrant = GC.AllocateUninitializedArray<byte>(KeyLength + NonceLength + grant.Length + AesGcm256.TagLength, pinned: true);
+                bool sealedOk = false;
                 try
                 {
                     ephemeralPublic.CopyTo(sealedGrant.AsSpan(0, KeyLength));
                     nonceBytes.CopyTo(sealedGrant.AsSpan(KeyLength, NonceLength));
                     AesGcm256.Seal(key, nonceBytes, grant, aad, sealedGrant.AsSpan(KeyLength + NonceLength, grant.Length + AesGcm256.TagLength));
                     approvalCode = ApprovalCode(sharedSecret, request.LinkNonceSpan);
+                    sealedOk = true;
                     return sealedGrant;
                 }
-                catch
+                finally
                 {
-                    CryptographicOperations.ZeroMemory(sealedGrant);
-                    throw;
+                    if (sealedOk == false)
+                    {
+                        CryptographicOperations.ZeroMemory(sealedGrant);
+                    }
                 }
             }
             finally

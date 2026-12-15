@@ -4,6 +4,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using System.Text;
+using System.Text.Unicode;
 
 namespace AnointedAutomation.Cryptography
 {
@@ -206,14 +207,13 @@ namespace AnointedAutomation.Cryptography
                 return false;
             }
 
-            try
-            {
-                value = new UTF8Encoding(false, true).GetString(bytes.Slice(offset, (int)length));
-            }
-            catch (ArgumentException)
+            ReadOnlySpan<byte> text = bytes.Slice(offset, (int)length);
+            if (Utf8.IsValid(text) == false)
             {
                 return false;
             }
+
+            value = Encoding.UTF8.GetString(text);
 
             offset += (int)length;
             return true;

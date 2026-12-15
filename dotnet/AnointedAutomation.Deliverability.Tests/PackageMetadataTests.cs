@@ -8,13 +8,14 @@ namespace AnointedAutomation.Deliverability.Tests
 {
     /// <summary>
     /// Covers #836: the package metadata the epic fixes. The library is a NuGet package with no runtime package
-    /// reference, and the CLI is the <c>anointed-deliverability</c> dotnet tool at 1.0.0.
+    /// reference (its one dependency is the AnointedAutomation.Logging project), and the CLI is the
+    /// <c>anointed-deliverability</c> dotnet tool at 1.0.0.
     /// </summary>
     public class PackageMetadataTests
     {
         /// <summary>
         /// Proves the library csproj is the AnointedAutomation.Deliverability package at 1.0.0, packs its README, is
-        /// MIT licensed and has no PackageReference, so the skeleton keeps its "no runtime dependencies" promise.
+        /// MIT licensed and has no PackageReference, so its only dependency is the AnointedAutomation.Logging project reference.
         /// </summary>
         [Fact]
         public void Library_Csproj_HasNoPackageReference()

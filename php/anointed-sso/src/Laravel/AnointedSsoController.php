@@ -39,7 +39,7 @@ final class AnointedSsoController extends Controller
         try {
             $result = $client->handleCallback($request->query(), is_string($flow) ? $flow : null);
         } catch (AnointedSsoException $e) {
-            Log::warning('Sign in with Anointed Automation failed', ['code' => $e->errorCode]);
+            Log::warning('Sign in with Anointed Automation failed', ['code' => $e->errorCode, 'exception' => $e]);
             return response('Sign in with Anointed Automation failed. Please try again.', 400)->header('Cache-Control', 'no-store');
         }
         $request->session()->regenerate();

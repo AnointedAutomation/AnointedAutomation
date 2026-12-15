@@ -9,6 +9,7 @@ using System.Net.Http;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 using AnointedAutomation.SEO.Audit;
 
 namespace AnointedAutomation.SEO.Cli
@@ -139,6 +140,7 @@ namespace AnointedAutomation.SEO.Cli
             }
             catch (ArgumentException exception)
             {
+                LogMessage.Warning("The SEO command line was rejected.", exception);
                 error.WriteLine(exception.Message);
                 error.WriteLine();
                 error.Write(Usage);
@@ -191,16 +193,19 @@ namespace AnointedAutomation.SEO.Cli
                 }
                 catch (ArgumentException exception)
                 {
+                    LogMessage.Warning("The repository audit arguments were rejected.", exception);
                     error.WriteLine(exception.Message);
                     return UsageError;
                 }
                 catch (IOException exception)
                 {
+                    LogMessage.Warning("The repository audit could not read the repository.", exception);
                     error.WriteLine(exception.Message);
                     return UsageError;
                 }
                 catch (UnauthorizedAccessException exception)
                 {
+                    LogMessage.Warning("The repository audit was denied access to the repository.", exception);
                     error.WriteLine(exception.Message);
                     return UsageError;
                 }
@@ -284,13 +289,15 @@ namespace AnointedAutomation.SEO.Cli
                 }
                 catch (ArgumentException exception)
                 {
+                    LogMessage.Warning("The site audit arguments were rejected.", exception);
                     error.WriteLine(exception.Message);
                     error.WriteLine();
                     error.Write(Usage);
                     return UsageError;
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException exception)
                 {
+                    LogMessage.Warning("The site audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.", exception);
                     error.WriteLine("The audit did not finish within " + options.Timeout.TotalSeconds.ToString(CultureInfo.InvariantCulture) + " seconds.");
                     return Failed;
                 }
@@ -473,10 +480,12 @@ namespace AnointedAutomation.SEO.Cli
             }
             catch (IOException exception)
             {
+                LogMessage.Warning("The URL file " + path + " could not be read.", exception);
                 throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
             }
             catch (UnauthorizedAccessException exception)
             {
+                LogMessage.Warning("The URL file " + path + " could not be read: access denied.", exception);
                 throw new ArgumentException("The URL file could not be read: " + exception.Message, nameof(path), exception);
             }
         }

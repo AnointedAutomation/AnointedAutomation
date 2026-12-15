@@ -74,10 +74,13 @@ namespace AnointedAutomation.Compliance
         /// library is a log call even when its own name says nothing the prefix list knows, so a catch that hands it the
         /// exception is recorded. The <c>Log</c> segment may not run into a lower-case letter, so a name that only starts
         /// with those letters, such as Login, Logout or Blog, is no log helper and a catch that redirects to sign-in does
-        /// not pass on it.
+        /// not pass on it. Two more shapes are log helpers: a camel-case helper whose name starts with a lower-case
+        /// <c>log</c> followed by an upper-case letter (<c>logWarning(</c>, <c>logAndFail(</c>, <c>x.logFailure(</c>, never
+        /// <c>login(</c> or <c>catalog(</c>), and a bare log callable named <c>log</c> or <c>logger</c> that is not a member
+        /// of another object (<c>logger("error", ...)</c>, <c>this.#logger(</c>, never <c>Math.log(</c>).
         /// </summary>
         public static readonly Regex LogHelperCallPattern = new Regex(
-            @"(?<![A-Za-z0-9_])(?:(?:[A-Za-z0-9_]*[a-z0-9_])?Log(?![a-z])|log(?=[A-Z_]))[A-Za-z0-9_]*\s*\(",
+            @"(?<![A-Za-z0-9_])(?:(?:[A-Za-z0-9_]*[a-z0-9_])?Log(?![a-z])|log(?=[A-Z_]))[A-Za-z0-9_]*\s*\(|(?<![A-Za-z0-9_$.])log(?:ger)?\s*\(",
             RegexOptions.CultureInvariant);
 
         /// <summary>
@@ -207,7 +210,7 @@ namespace AnointedAutomation.Compliance
             // letter, as in auditLog), so a word that merely ends in a prefix, such as catalog or dialog, is not a log call.
             // A method may carry the "log" prefix, as LogInformation and LogError do, so that prefix is optional and the
             // matcher never needs a second hard-coded spelling of every logging method.
-            string pattern = "(?:(?<![A-Za-z0-9])|(?-i:(?=[A-Z])))(?:" + string.Join("|", prefixes) + ")\\s*\\.\\s*(?:log)?(?:"
+            string pattern = "(?:(?<![A-Za-z0-9])|(?-i:(?=[A-Z])))(?:" + string.Join("|", prefixes) + ")\\s*(?:\\.|->|::)\\s*(?:log)?(?:"
                 + string.Join("|", methods) + ")\\s*\\(|\\bprint\\s*\\(";
             return new Regex(pattern, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         }

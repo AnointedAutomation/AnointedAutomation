@@ -286,3 +286,10 @@ export declare function createExpressHandlers<Req extends NodeRequestLike = Node
   client: AnointedClient,
   options?: ExpressHandlerOptions<Req, Res>,
 ): ExpressHandlers<Req, Res>;
+
+/** The sink of the kit's own log lines (token, cookie and URL failures the kit handles or rethrows). Default: the console. */
+export type AnointedSsoCoreLogger = (level: "warning" | "error", id: string, message: string, cause?: unknown) => void;
+/** Routes the log lines of the kit to another sink. */
+export declare function setLogger(logger: AnointedSsoCoreLogger): void;
+/** Puts the default console logger back. */
+export declare function resetLogger(): void;

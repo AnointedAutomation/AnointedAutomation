@@ -8,7 +8,7 @@ Open source cryptography building blocks for .NET: X25519 and Ed25519, PBKDF2 an
 
 - Not published to NuGet yet. The project sets `IsPackable=false` and its version is `0.1.0`.
 - Target framework: `net10.0`
-- Dependencies: none outside the base class library.
+- Dependencies: AnointedAutomation.Logging, and nothing else outside the base class library. A value that does not authenticate or a container that cannot be opened is logged at Warning with the exception and no key, nonce or plaintext; it is the same one fact the caller already learns from the `false` or error result.
 - The security review is open: [AnointedAutomation#743](https://github.com/AnointedAutomation/AnointedAutomation/issues/743).
 
 ## Installation

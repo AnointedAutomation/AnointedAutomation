@@ -68,11 +68,21 @@ class AnointedSignIn(
     private val callback: AnointedCallback,
     private val store: AnointedPendingStore = AnointedMemoryStore(),
 ) {
+    init {
+        AnointedLog.assertSet()
+    }
+
     /** Opens the start route in a Custom Tab with a fresh aa_state. Throws [AnointedSignInException]. */
     fun signIn(activity: Activity) {
         val request = AnointedSignInRequest(startUrl.toString(), callback)
         store.save(request)
-        presentSignIn(store) { CustomTabsIntent.Builder().build().launchUrl(activity, Uri.parse(request.startUrl)) }
+        try {
+            CustomTabsIntent.Builder().build().launchUrl(activity, Uri.parse(request.startUrl))
+        } catch (e: android.content.ActivityNotFoundException) {
+            AnointedLog.logWarning("AnointedSignIn.signIn", "No browser can open the sign-in start route", e)
+            store.clear()
+            throw AnointedSignInException(AnointedSignInException.PRESENTATION, "no browser can open the sign-in page")
+        }
     }
 
     /**
@@ -95,6 +105,17 @@ class AnointedSignIn(
             is AnointedCallback.Https -> data.scheme == "https" && data.host.equals(callback.host, ignoreCase = true)
             is AnointedCallback.Scheme -> data.scheme.equals(callback.scheme, ignoreCase = true)
         }
+    }
+
+    companion object {
+        /**
+         * Sets the sink that receives every failure the kit handles. Required: [AnointedSignIn] and
+         * [AnointedSignInRequest] refuse to be created until the app has called it. Send the lines to your backend log.
+         */
+        fun setLogger(logger: AnointedLogger) = AnointedLog.set(logger)
+
+        /** Removes the sink, so the kit refuses to run until [setLogger] is called again. */
+        fun resetLogger() = AnointedLog.reset()
     }
 }
 

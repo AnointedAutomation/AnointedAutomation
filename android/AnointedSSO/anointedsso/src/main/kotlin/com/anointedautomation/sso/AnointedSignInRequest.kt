@@ -61,6 +61,7 @@ class AnointedSignInRequest(
     val returnTo: String
 
     init {
+        AnointedLog.assertSet()
         val startUri = parseUri(start, "start URL must be an absolute https URL")
         if (startUri.scheme != "https" || startUri.host.isNullOrEmpty()) {
             throw config("start URL must be an absolute https URL")
@@ -111,6 +112,7 @@ class AnointedSignInRequest(
         val uri = try {
             URI(url)
         } catch (e: java.net.URISyntaxException) {
+            AnointedLog.logWarning("AnointedSignInRequest.parseCallback", "The sign-in callback is not a valid URL", e)
             throw AnointedSignInException(AnointedSignInException.INVALID_CALLBACK, "callback is not a valid URL: " + e.reason)
         }
         if (!matchesCallback(uri)) {
@@ -186,6 +188,7 @@ class AnointedSignInRequest(
             try {
                 URI(value)
             } catch (e: java.net.URISyntaxException) {
+                AnointedLog.logWarning("AnointedSignInRequest.parseUri", "A sign-in configuration URL is not valid", e)
                 throw config(message)
             }
 

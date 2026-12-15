@@ -3,6 +3,7 @@
 import { closeSync, openSync, readdirSync, readFileSync, readSync, statSync } from "node:fs";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve } from "node:path";
 import { checkJsonLd, checkLlms, checkLlmsJson, checkRobots } from "./agent-files.js";
+import { logError, logWarning } from "./log.js";
 import { checkMeta } from "./meta.js";
 import { SeoFinding, SeoReport, SeoSeverity } from "./severity.js";
 
@@ -44,8 +45,9 @@ export function auditRepository(root, options = {}) {
   let stats;
   try {
     stats = statSync(fullRoot);
-  } catch {
-    throw new TypeError(`The repository directory does not exist: ${fullRoot}`);
+  } catch (error) {
+    logError("repository.auditRepository", `The repository directory ${fullRoot} could not be read, so the audit stops.`, error);
+    throw new TypeError(`The repository directory does not exist: ${fullRoot}`, { cause: error });
   }
   if (!stats.isDirectory()) {
     throw new TypeError(`The repository path is not a directory: ${fullRoot}`);
@@ -194,6 +196,7 @@ function walk(root, settings, report) {
     try {
       entries = settings.reader.readdirSync(directory, { withFileTypes: true });
     } catch (error) {
+      logWarning("repository.walk", `The directory ${directory} could not be read, so it is skipped and reported.`, error);
       report.add(new SeoFinding("repository.scan.unreadable", SeoSeverity.Warning, `The audit could not read ${directory}: ${error.message}`, null));
       continue;
     }
@@ -449,6 +452,7 @@ function readRouterConfig(file, relativePath, report, reader) {
     }
     text = reader.readFileSync(file, "utf8");
   } catch (error) {
+    logWarning("repository.readRouterConfig", `The router file ${relativePath} could not be read, so it is skipped and reported.`, error);
     report.add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, `The route scanner could not read ${relativePath}: ${error.message}`, null));
     return [];
   }
@@ -504,6 +508,7 @@ function findSiteRoots(files, root, report, reader) {
           }
         }
       } catch (error) {
+        logWarning("repository.findViteRoots", `The package file ${relativePath} could not be read, so it is skipped and reported.`, error);
         report.add(new SeoFinding("repository.routes.unreadable", SeoSeverity.Warning, `The route scanner could not read ${relativePath}: ${error.message}`, null));
       }
     }
@@ -591,7 +596,8 @@ function findResource(root, name, resources) {
         resources.push(found);
         return found;
       }
-    } catch {
+    } catch (error) {
+      logWarning("repository.findResource", `The resource ${relativePath} could not be read, so the next static root is tried.`, error);
       // Try the next static root.
     }
   }
@@ -609,7 +615,8 @@ function readSitemap(path, root, locations, report, reportPath, visited) {
   let text;
   try {
     text = readCapped(fullPath);
-  } catch {
+  } catch (error) {
+    logWarning("repository.readSitemap", `The sitemap file ${fullPath} could not be read, so it is reported as invalid.`, error);
     report.add(new SeoFinding("sitemap.invalid", SeoSeverity.Error, "The sitemap is not readable.", reportPath));
     return false;
   }
@@ -638,12 +645,8 @@ function readSitemap(path, root, locations, report, reportPath, visited) {
   }
 
   for (const location of extractLocations(text, "url")) {
-    let pathValue = location;
-    try {
-      pathValue = new URL(location).pathname;
-    } catch {
-      // A relative loc is used as a path.
-    }
+    // A relative loc is used as a path.
+    const pathValue = URL.canParse(location) ? new URL(location).pathname : location;
     locations.add(normalizePath(pathValue));
   }
   return true;
@@ -659,12 +662,8 @@ function extractLocations(text, block) {
 }
 
 function resolveSitemapFile(root, location) {
-  let pathValue = location;
-  try {
-    pathValue = new URL(location).pathname;
-  } catch {
-    // A relative loc is used as a path.
-  }
+  // A relative loc is used as a path.
+  const pathValue = URL.canParse(location) ? new URL(location).pathname : location;
   const relativePath = pathValue.replace(/^\/+/, "");
   for (const staticRoot of STATIC_ROOTS) {
     const candidate = resolve(root, staticRoot, relativePath);
@@ -676,7 +675,8 @@ function resolveSitemapFile(root, location) {
       if (statSync(candidate).isFile()) {
         return candidate;
       }
-    } catch {
+    } catch (error) {
+      logWarning("repository.resolveSitemapFile", `The sitemap file ${candidate} could not be read, so the next static root is tried.`, error);
       // Try the next static root.
     }
   }
@@ -720,7 +720,8 @@ function readCapped(path, maxChars = 4000000) {
     descriptor = openSync(path, "r");
     const read = readSync(descriptor, buffer, 0, length, 0);
     return buffer.toString("utf8", 0, read).slice(0, maxChars);
-  } catch {
+  } catch (error) {
+    logWarning("repository.readCapped", `The file ${path} could not be read, so it is treated as empty.`, error);
     return "";
   } finally {
     if (descriptor !== undefined) {

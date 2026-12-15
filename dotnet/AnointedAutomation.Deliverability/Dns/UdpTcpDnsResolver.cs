@@ -10,6 +10,7 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.Deliverability.Dns
 {
@@ -288,6 +289,7 @@ namespace AnointedAutomation.Deliverability.Dns
                         }
                         catch (DnsParseException error)
                         {
+                            LogMessage.Warning("The DNS answer from " + server + " for " + name + " could not be parsed; the server is reported as failed.", error);
                             return ParseFailure(server, name, error);
                         }
 
@@ -337,12 +339,27 @@ namespace AnointedAutomation.Deliverability.Dns
             }
             catch (SocketException error)
             {
+                LogMessage.Warning("The DNS query to " + server + " over " + TransportName(tcp) + " failed with a socket error.", error);
                 return new DnsSendOutcome(null, error);
             }
             catch (IOException error)
             {
+                LogMessage.Warning("The DNS query to " + server + " over " + TransportName(tcp) + " failed with an I/O error.", error);
                 return new DnsSendOutcome(null, error);
             }
+        }
+
+        /// <summary>Names the transport for a log line.</summary>
+        /// <param name="tcp">True for TCP, false for UDP.</param>
+        /// <returns>TCP or UDP.</returns>
+        private static string TransportName(bool tcp)
+        {
+            if (tcp)
+            {
+                return "TCP";
+            }
+
+            return "UDP";
         }
 
         /// <summary>Records why a response could not be read and reports the server as failed.</summary>

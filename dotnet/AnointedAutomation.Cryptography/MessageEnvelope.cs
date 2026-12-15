@@ -523,6 +523,7 @@ namespace AnointedAutomation.Cryptography
 
                     int totalLength = headerLength + 4 + contentCiphertext.Length + SignatureLength;
                     byte[] envelope = GC.AllocateUninitializedArray<byte>(totalLength, pinned: true);
+                    bool built = false;
                     try
                     {
                         int offset = 0;
@@ -572,17 +573,21 @@ namespace AnointedAutomation.Cryptography
                             sender.Identity.Sign(signatureMessageSpan, signature);
                             signature.CopyTo(envelope, offset);
                             offset += SignatureLength;
-                            return new EncryptedEnvelope(envelope, wrapped, skipped);
+                            EncryptedEnvelope result = new EncryptedEnvelope(envelope, wrapped, skipped);
+                            built = true;
+                            return result;
                         }
                         finally
                         {
                             CryptographicOperations.ZeroMemory(signatureMessage);
                         }
                     }
-                    catch
+                    finally
                     {
-                        CryptographicOperations.ZeroMemory(envelope);
-                        throw;
+                        if (built == false)
+                        {
+                            CryptographicOperations.ZeroMemory(envelope);
+                        }
                     }
                 }
                 finally

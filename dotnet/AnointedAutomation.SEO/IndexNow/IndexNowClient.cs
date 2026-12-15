@@ -8,6 +8,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using AnointedAutomation.Optimization.Logging;
 
 namespace AnointedAutomation.SEO.IndexNow
 {
@@ -227,6 +228,7 @@ namespace AnointedAutomation.SEO.IndexNow
             }
             catch (ArgumentException exception)
             {
+                LogMessage.Warning("An IndexNow batch of " + urls.Count.ToString(CultureInfo.InvariantCulture) + " URL(s) was rejected before it was sent.", exception);
                 return new IndexNowBatchResult(IndexNowStatus.BadRequest, 0, urls.Count, exception.Message);
             }
 
@@ -251,6 +253,7 @@ namespace AnointedAutomation.SEO.IndexNow
                         }
                         catch (Exception exception)
                         {
+                            LogMessage.Warning("The IndexNow response body could not be read (HTTP " + code.ToString(CultureInfo.InvariantCulture) + ").", exception);
                             Exception? inner = exception.InnerException;
                             readFailure = "The response body could not be read: " + exception.Message
                                 + (inner == null ? string.Empty : " (" + inner.Message + ")");
@@ -278,6 +281,7 @@ namespace AnointedAutomation.SEO.IndexNow
                 }
                 catch (Exception exception)
                 {
+                    LogMessage.Warning("An IndexNow batch of " + urls.Count.ToString(CultureInfo.InvariantCulture) + " URL(s) could not be sent.", exception);
                     return new IndexNowBatchResult(IndexNowStatus.NetworkError, 0, urls.Count, exception.Message);
                 }
             }

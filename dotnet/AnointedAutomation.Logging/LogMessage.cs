@@ -271,7 +271,7 @@ namespace AnointedAutomation.Optimization.Logging
         /// <summary>
         /// Event triggered when a new log message is added. Handlers run synchronously on the logging thread, so they
         /// must be fast and must not block (queue the work). Each subscriber is invoked in isolation: an exception in
-        /// one subscriber is written to <see cref="Console.Error"/> and does not reach the logging caller or other subscribers.
+        /// one subscriber is logged at Warning with the full exception (on <see cref="Console.Error"/> only when it happens while another such failure is being logged) and does not reach the logging caller or other subscribers.
         /// After <see cref="BufferUntilFirstSubscriber"/>, messages raised before the FIRST subscriber ever attaches are
         /// buffered (up to <see cref="PreSubscriptionBufferCapacity"/>) and delivered to that subscriber when it attaches.
         /// </summary>

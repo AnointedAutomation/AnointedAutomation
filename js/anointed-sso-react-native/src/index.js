@@ -6,6 +6,7 @@ export { AnointedSignInButton, DEFAULT_LABEL, LOGO_URL } from "./AnointedSignInB
 export { useAnointedSignIn } from "./useAnointedSignIn.js";
 export { createAnointedSignIn } from "./signIn.js";
 export { createExpoOpener, createLinkingOpener } from "./openers.js";
+export { setLogger, resetLogger } from "./log.js";
 export {
   AnointedSignInError,
   ERROR_CODES,

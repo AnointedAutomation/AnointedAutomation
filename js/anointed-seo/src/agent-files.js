@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 import { isJsonLdBlock } from "./jsonld-check.js";
+import { logWarning } from "./log.js";
 import { CrawlerBots } from "./robots.js";
 import { SeoFinding, SeoSeverity } from "./severity.js";
 
@@ -115,7 +116,8 @@ export function checkLlmsJson(text, path, report) {
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) {
       report.add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not a JSON object.", path));
     }
-  } catch {
+  } catch (error) {
+    logWarning("agent-files.checkLlmsJson", `llms.json at ${path} is not valid JSON, so the audit reports it as invalid.`, error);
     report.add(new SeoFinding("llms.json.invalid", SeoSeverity.Warning, "llms.json is not valid JSON.", path));
   }
 }
@@ -132,7 +134,8 @@ export function checkJsonLd(html, page, report) {
       if (!isJsonLdBlock(JSON.parse(block[1].trim()))) {
         report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Warning, "A JSON-LD block has no @context or @type.", page));
       }
-    } catch {
+    } catch (error) {
+      logWarning("agent-files.checkJsonLd", `A JSON-LD block on ${page} is not valid JSON, so the audit reports it as invalid.`, error);
       report.add(new SeoFinding("jsonld.block.invalid", SeoSeverity.Error, "A JSON-LD block is not valid JSON.", page));
     }
   }

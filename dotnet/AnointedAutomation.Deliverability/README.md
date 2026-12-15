@@ -2,7 +2,7 @@
 Jesus is King ✝️
 
 
-Email deliverability preflight for .NET, with no runtime dependencies. It checks a sending domain's SPF, DKIM and
+Email deliverability preflight for .NET, with one runtime dependency, AnointedAutomation.Logging (every failure it handles is logged through it). It checks a sending domain's SPF, DKIM and
 DMARC records, the `List-Unsubscribe` and RFC 8058 one-click headers, Gmail and Yahoo bulk-sender readiness, and a
 10DLC SMS campaign before anything is sent.
 

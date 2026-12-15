@@ -204,12 +204,12 @@ test("a failure without a code is logged before it is rethrown", async () => {
   assert.ok(logged[0].includes("no error code"));
 });
 
-// Proves the default logger reports through process.emitWarning, so a caller that supplies no logger still sees a
-// failure.
+// Proves the default logger reports through process.emitWarning under the stable code DELIVERABILITY_DNS, so a caller
+// that supplies no logger still sees a failure and a consumer filtering on that code keeps working.
 test("the default logger reports through process.emitWarning", async () => {
   const warnings = [];
   const original = process.emitWarning;
-  process.emitWarning = (message) => warnings.push(message);
+  process.emitWarning = (message, options) => warnings.push({ message, code: options.code });
   try {
     const client = stubClient({}, { resolveTxt: "ENOTFOUND" });
     const resolver = createNodeDnsResolver({ servers: "system", timeoutMs: 5000, tries: 1, client });
@@ -220,8 +220,9 @@ test("the default logger reports through process.emitWarning", async () => {
   }
 
   assert.equal(warnings.length, 1);
-  assert.ok(warnings[0].includes("example.com"));
-  assert.ok(warnings[0].includes("ENOTFOUND"));
+  assert.ok(warnings[0].message.includes("example.com"));
+  assert.ok(warnings[0].message.includes("ENOTFOUND"));
+  assert.equal(warnings[0].code, "DELIVERABILITY_DNS");
 });
 
 // Proves a logger that is not a function is refused, so a misspelled option never falls back on the default.
