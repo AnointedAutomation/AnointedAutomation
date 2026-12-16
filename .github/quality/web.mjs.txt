@@ -1,0 +1,44 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+import { readFileSync } from 'node:fs';
+import { ESLint } from 'eslint';
+import sonar from 'eslint-plugin-sonarjs';
+import parser from '@typescript-eslint/parser';
+import { parse } from 'parse5';
+
+const eslint = new ESLint({
+  overrideConfigFile: true,
+  allowInlineConfig: false,
+  overrideConfig: {
+    files: ['**/*.{js,jsx,mjs,cjs,ts,tsx}'],
+    languageOptions: { parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    plugins: { sonar },
+    rules: { complexity: ['warn', 10], 'sonar/cognitive-complexity': ['warn', 15], 'max-params': ['warn', 4] }
+  }
+});
+
+function* scripts(node) {
+  if (node.tagName === 'script' && node.childNodes.length) {
+    // HTML defines an omitted or empty type as a classic script.
+    const type = node.attrs.find(a => a.name === 'type');
+    if (type === undefined || type.value === '' ||
+        /^(module|(?:text|application)\/(?:java|ecma)script)$/i.test(type.value)) {
+      yield [node.childNodes[0].value, node.sourceCodeLocation.startTag.endLine - 1];
+    }
+  }
+  if (!Object.hasOwn(node, "childNodes")) return;
+  for (const child of node.childNodes) yield* scripts(child);
+}
+
+for (const file of JSON.parse(readFileSync(new URL('./web.json', import.meta.url), 'utf8'))) {
+  const text = readFileSync(file, 'utf8');
+  const html = /\.html?$/i.test(file);
+  const filePath = html ? 'inline.js' : file;
+  for (const [source, offset] of html ? scripts(parse(text, { sourceCodeLocationInfo: true })) : [[text, 0]]) {
+    const [result] = await eslint.lintText(source, { filePath, warnIgnored: true });
+    for (const m of result.messages) {
+      if (!Number.isInteger(m.line)) throw new Error(file + ': ' + m.message);
+      const rule = m.ruleId === null ? 'Scan' : m.ruleId;
+      console.log([file, offset + m.line, rule, m.message.replace(/\s+/g, ' ')].join('\t'));
+    }
+  }
+}
