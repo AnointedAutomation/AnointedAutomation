@@ -29,6 +29,25 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
+        /// Proves that CRLF, LF and CR line endings in one text produce the same numbered lines without extra breaks.
+        /// </summary>
+        [Fact]
+        public void Parse_CrLfLfCr_SameLines()
+        {
+            TextDocument doc = TextDocument.Parse("Line 1\r\nLine 2\nLine 3\rLine 4");
+
+            Assert.Equal(4, doc.Lines.Count);
+            Assert.Equal("Line 1", doc.Lines[0].Text);
+            Assert.Equal("Line 2", doc.Lines[1].Text);
+            Assert.Equal("Line 3", doc.Lines[2].Text);
+            Assert.Equal("Line 4", doc.Lines[3].Text);
+            Assert.Equal(1, doc.Lines[0].LineNumber);
+            Assert.Equal(2, doc.Lines[1].LineNumber);
+            Assert.Equal(3, doc.Lines[2].LineNumber);
+            Assert.Equal(4, doc.Lines[3].LineNumber);
+        }
+
+        /// <summary>
         /// Proves that CRLF line endings are handled and not duplicated.
         /// </summary>
         [Fact]
@@ -72,10 +91,10 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
-        /// Proves that blank lines are included in Lines but create no section.
+        /// Proves that blank lines are included in Lines and split the content into sections.
         /// </summary>
         [Fact]
-        public void Parse_BlankLines_AreLinesNotSections()
+        public void Parse_BlankLines_SplitSections()
         {
             TextDocument doc = TextDocument.Parse("Line 1\n\nLine 3");
 
@@ -147,7 +166,7 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         /// Proves that an empty string produces no lines and no sections.
         /// </summary>
         [Fact]
-        public void Parse_EmptyString_NoLines()
+        public void Parse_Empty_NoLinesNoSections()
         {
             TextDocument doc = TextDocument.Parse("");
 

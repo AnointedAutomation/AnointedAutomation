@@ -154,6 +154,35 @@ namespace AnointedAutomation.DocumentProcessing.Tests
         }
 
         /// <summary>
+        /// Proves that several labeled fields are extracted with their values and original line numbers in one document.
+        /// </summary>
+        [Fact]
+        public void Extract_LabeledFields_ReturnsValuesWithLineNumbers()
+        {
+            TextDocument doc = Parse("Name: John Doe\nAge: 30\n\nEmail: john@example.com");
+            List<FieldDefinition> fields = new List<FieldDefinition>
+            {
+                new FieldDefinition("name", "Name", true, new TextConverter()),
+                new FieldDefinition("age", "Age", true, new DecimalConverter()),
+                new FieldDefinition("email", "Email", true, new TextConverter())
+            };
+
+            ExtractionResult result = FieldExtractor.Extract(doc, fields);
+
+            Assert.Equal(3, result.Fields.Count);
+            Assert.Equal("name", result.Fields[0].FieldName);
+            Assert.Equal("John Doe", result.Fields[0].Value);
+            Assert.Equal(1, result.Fields[0].LineNumber);
+            Assert.Equal("age", result.Fields[1].FieldName);
+            Assert.Equal(30m, result.Fields[1].Value);
+            Assert.Equal(2, result.Fields[1].LineNumber);
+            Assert.Equal("email", result.Fields[2].FieldName);
+            Assert.Equal("john@example.com", result.Fields[2].Value);
+            Assert.Equal(4, result.Fields[2].LineNumber);
+            Assert.Empty(result.Problems);
+        }
+
+        /// <summary>
         /// Proves that multiple fields are extracted in definition order.
         /// </summary>
         [Fact]
@@ -308,6 +337,28 @@ namespace AnointedAutomation.DocumentProcessing.Tests
             };
 
             Assert.Throws<ArgumentNullException>(() => FieldExtractor.Extract(doc, fields));
+        }
+
+        /// <summary>
+        /// Proves that duplicate field names or duplicate labels in definitions throw ArgumentException.
+        /// </summary>
+        [Fact]
+        public void Extract_DuplicateDefinitions_Throws()
+        {
+            TextDocument doc = Parse("Name: John");
+            List<FieldDefinition> duplicateNames = new List<FieldDefinition>
+            {
+                new FieldDefinition("name", "Name", true, new TextConverter()),
+                new FieldDefinition("name", "Other", true, new TextConverter())
+            };
+            List<FieldDefinition> duplicateLabels = new List<FieldDefinition>
+            {
+                new FieldDefinition("name1", "Name", true, new TextConverter()),
+                new FieldDefinition("name2", "Name", true, new TextConverter())
+            };
+
+            Assert.Throws<ArgumentException>(() => FieldExtractor.Extract(doc, duplicateNames));
+            Assert.Throws<ArgumentException>(() => FieldExtractor.Extract(doc, duplicateLabels));
         }
 
         /// <summary>
