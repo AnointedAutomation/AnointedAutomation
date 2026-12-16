@@ -29,6 +29,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.Enums](https://www.nuget.org/packages/AnointedAutomation.Enums/)
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging/)
 - [AnointedAutomation.Logging](https://www.nuget.org/packages/AnointedAutomation.Logging/)
+- [AnointedAutomation.GraphTheory](https://www.nuget.org/packages/AnointedAutomation.GraphTheory/) (publish after Algorithms)
 - [AnointedAutomation.Mathematics](https://www.nuget.org/packages/AnointedAutomation.Mathematics/)
 - [AnointedAutomation.Memory](https://www.nuget.org/packages/AnointedAutomation.Memory/)
 - [AnointedAutomation.Compliance](https://www.nuget.org/packages/AnointedAutomation.Compliance/)
