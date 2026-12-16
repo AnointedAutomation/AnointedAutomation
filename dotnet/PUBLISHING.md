@@ -16,6 +16,7 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.DonationReceipts](https://www.nuget.org/packages/AnointedAutomation.DonationReceipts/)
 - [AnointedAutomation.Deliverability](https://www.nuget.org/packages/AnointedAutomation.Deliverability/)
 - [AnointedAutomation.Deliverability.Cli](https://www.nuget.org/packages/AnointedAutomation.Deliverability.Cli/) (`anointed-deliverability` dotnet tool; publish after Deliverability)
+- [AnointedAutomation.Reporting](https://www.nuget.org/packages/AnointedAutomation.Reporting/)
 - [AnointedAutomation.Search](https://www.nuget.org/packages/AnointedAutomation.Search/)
 - [AnointedAutomation.APIMiddlewares](https://www.nuget.org/packages/AnointedAutomation.APIMiddlewares/)
 - [AnointedAutomation.Concepts](https://www.nuget.org/packages/AnointedAutomation.Concepts/)
