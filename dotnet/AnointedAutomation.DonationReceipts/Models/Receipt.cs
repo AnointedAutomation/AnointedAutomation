@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using AnointedAutomation.DonationReceipts.Receipts;
 using AnointedAutomation.DonationReceipts.Rules;
 using AnointedAutomation.DonationReceipts.Serialization;
@@ -22,6 +23,8 @@ namespace AnointedAutomation.DonationReceipts
             DateOnly issuedOn,
             string organizationName,
             string organizationEin,
+            string? signerName,
+            string? signerTitle,
             string donorId,
             string donorName,
             string giftId,
@@ -38,6 +41,8 @@ namespace AnointedAutomation.DonationReceipts
             IssuedOn = issuedOn;
             OrganizationName = organizationName;
             OrganizationEin = organizationEin;
+            SignerName = signerName;
+            SignerTitle = signerTitle;
             DonorId = donorId;
             DonorName = donorName;
             GiftId = giftId;
@@ -62,6 +67,14 @@ namespace AnointedAutomation.DonationReceipts
 
         /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
         public string OrganizationEin { get; }
+
+        /// <summary>The name of the person who signs the acknowledgment, when the organization has one.</summary>
+        [JsonIgnore]
+        public string? SignerName { get; }
+
+        /// <summary>The title of the person who signs the acknowledgment, when the organization has one.</summary>
+        [JsonIgnore]
+        public string? SignerTitle { get; }
 
         /// <summary>The caller's stable donor id.</summary>
         public string DonorId { get; }

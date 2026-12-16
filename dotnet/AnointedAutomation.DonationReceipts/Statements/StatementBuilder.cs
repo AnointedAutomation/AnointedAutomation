@@ -258,6 +258,8 @@ namespace AnointedAutomation.DonationReceipts.Statements
                 issuedOn,
                 organization.LegalName,
                 organization.Ein,
+                organization.SignerName,
+                organization.SignerTitle,
                 members,
                 lines,
                 householdCashTotalMinor,
