@@ -545,6 +545,39 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
+
+### AnointedAutomation.DataQuality 1.0.0
+
+Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.DataQuality`
+- Key types: `TrimNormalizer`, `CaseNormalizer`, `CaseMode`, `WhitespaceCollapseNormalizer`, `NormalizationPlan`, `IFieldCheck`, `RequiredCheck`, `DecimalRangeCheck`, `RegexCheck`, `DataQualityEngine`, `QualityFinding`, `DuplicateGroup`, `DuplicateReport`
+- Notes: `NormalizationPlan` holds per-field normalizers in plan order and never mutates its input. `DataQualityEngine` is static: `Normalize`, `Check` and `FindDuplicates` work over a list of field-keyed text records. `QualityFinding` carries `Row`, `Field`, `RuleId` and `Code`; `DuplicateReport` carries `Groups`, `BlankKeyRows`, `TotalRows` and `DistinctKeyCount`. `RegexCheck` builds one regex with `RegexOptions.CultureInvariant` and a 100 ms timeout; a timeout is logged at Warning and reported as code `check-timeout`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DataQuality (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DataQuality/README.md)
+
+```bash
+dotnet add package AnointedAutomation.DataQuality
+```
+
+```csharp
+using AnointedAutomation.DataQuality;
+
+NormalizationPlan plan = new NormalizationPlan(
+    new Dictionary<string, IReadOnlyList<INormalizer>>
+    {
+        ["name"] = new INormalizer[] { new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower) },
+    });
+IReadOnlyList<IReadOnlyDictionary<string, string?>> rows = new List<IReadOnlyDictionary<string, string?>>
+{
+    new Dictionary<string, string?> { ["name"] = " Alice " },
+};
+IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngine.Normalize(rows, plan);
+IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
+    new IFieldCheck[] { new RequiredCheck("name") });
+DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized, new string[] { "name" });
+```
+
 ### AnointedAutomation.Mathematics 2.0.2
 
 Ready-made foundational claims to seed an EpistemicLedger. A curated catalog of laws, theories, and conjectures from logic, mathematics, physics, and chemistry, modeled as foundational claims for the AnointedAutomation.Concepts epistemics engine.

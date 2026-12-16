@@ -775,6 +775,12 @@ Map source fields to target schemas with explicit transforms: declare field mapp
 - Tests: `AnointedAutomation.DataMapper.Tests`.
 - README.md: usage and reference.
 
+### 42. AnointedAutomation.DataQuality v1.0.0 (`dotnet/AnointedAutomation.DataQuality/`)
+Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
+
+- Tests: `AnointedAutomation.DataQuality.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
