@@ -157,6 +157,11 @@ namespace AnointedAutomation.Algorithms.Cli
             for (int i = 0; i < info.Parameters.Count; i++)
             {
                 ParameterInfo parameter = info.Parameters[i];
+                if (parameter.IsOut)
+                {
+                    continue;
+                }
+
                 string? parameterName = parameter.Name;
                 if (parameterName == null)
                 {
@@ -202,19 +207,35 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             IReadOnlyList<ParameterInfo> parameters = info.Parameters;
-            if (args.Length - 1 != parameters.Count)
+            int inputCount = 0;
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                if (!parameters[i].IsOut)
+                {
+                    inputCount++;
+                }
+            }
+
+            if (args.Length - 1 != inputCount)
             {
                 stderr.WriteLine(
-                    name + " expects " + parameters.Count.ToString(CultureInfo.InvariantCulture) + " args: " + info.Inputs);
+                    name + " expects " + inputCount.ToString(CultureInfo.InvariantCulture) + " args: " + info.Inputs);
                 return ExitUsage;
             }
 
             object[] values = new object[parameters.Count];
+            object[] inputsValues = new object[inputCount];
             try
             {
+                int argument = 0;
                 for (int i = 0; i < parameters.Count; i++)
                 {
                     ParameterInfo parameter = parameters[i];
+                    if (parameter.IsOut)
+                    {
+                        continue;
+                    }
+
                     string? parameterName = parameter.Name;
                     if (parameterName == null)
                     {
@@ -222,7 +243,10 @@ namespace AnointedAutomation.Algorithms.Cli
                             "The algorithm '" + name + "' has a parameter without a name, so its argument cannot be reported.");
                     }
 
-                    values[i] = ArgumentConverter.Convert(args[i + 1], parameter.ParameterType, parameterName);
+                    object value = ArgumentConverter.Convert(args[argument + 1], parameter.ParameterType, parameterName);
+                    values[i] = value;
+                    inputsValues[argument] = value;
+                    argument++;
                 }
             }
             catch (FormatException exception)
@@ -247,9 +271,9 @@ namespace AnointedAutomation.Algorithms.Cli
             }
 
             JsonArray inputs = new JsonArray();
-            for (int i = 0; i < values.Length; i++)
+            for (int i = 0; i < inputsValues.Length; i++)
             {
-                inputs.Add(ToNode(values[i]));
+                inputs.Add(ToNode(inputsValues[i]));
             }
 
             JsonObject payload = new JsonObject
@@ -258,6 +282,32 @@ namespace AnointedAutomation.Algorithms.Cli
                 ["inputs"] = inputs,
                 ["result"] = ToNode(result),
             };
+
+            bool hasOutputs = false;
+            JsonObject outputs = new JsonObject();
+            for (int i = 0; i < parameters.Count; i++)
+            {
+                if (!parameters[i].IsOut)
+                {
+                    continue;
+                }
+
+                string? parameterName = parameters[i].Name;
+                if (parameterName == null)
+                {
+                    throw new InvalidOperationException(
+                        "The algorithm '" + name + "' has an out parameter without a name, so its result cannot be reported.");
+                }
+
+                outputs[parameterName] = ToNode(values[i]);
+                hasOutputs = true;
+            }
+
+            if (hasOutputs)
+            {
+                payload["outputs"] = outputs;
+            }
+
             stdout.WriteLine(payload.ToJsonString(JsonOptions));
             return ExitSuccess;
         }

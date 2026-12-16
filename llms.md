@@ -17,13 +17,13 @@ Open-source .NET / NuGet libraries by Anointed Automation Corporation, stewarded
 
 ## Packages
 
-### AnointedAutomation.Algorithms 1.1.3
+### AnointedAutomation.Algorithms 1.1.4
 
 Encode QR codes in pure C# with no native or third party dependency. Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
 - Depends on: NuGet none; AnointedAutomation none
-- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`
-- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`
+- Namespaces: `AnointedAutomation.Algorithms.QrCode`, `AnointedAutomation.Algorithms`, `AnointedAutomation.Algorithms.Circular`, `AnointedAutomation.Algorithms.Interpolation`, `AnointedAutomation.Algorithms.Ranges`, `AnointedAutomation.Algorithms.Binary`, `AnointedAutomation.Algorithms.Angles`, `AnointedAutomation.Algorithms.Color`, `AnointedAutomation.Algorithms.Graphs`
+- Key types: `QrEncoder`, `QrMatrix`, `QrErrorCorrectionLevel`, `CircularArithmetic`, `InterpolationMath`, `RangeMath`, `BinaryMath`, `AngleConversion`, `SrgbColor`, `AlgorithmCatalog`, `AlgorithmInfo`, `AlgorithmAttribute`, `TopologicalSort`
 - Notes: QrEncoder.Encode(text, ecc) returns a QrMatrix (Size, IsDark(x, y)). Pair with Imaging to render. CircularArithmetic.WrapAdd(value, step, size) and WrapDistance(from, to, size) wrap any circle (clocks, headings, weekdays). InterpolationMath.Lerp(from, to, amount), InverseLerp(min, max, value), SmoothStep(amount), SmootherStep(amount) and ExpDecay(from, to, rate, step) take and return double. RangeMath.Clamp(value, min, max), Snap(value, step) and IsInRange(value, min, max) keep a number inside limits or on a grid. BinaryMath.NextPowerOfTwo(value), PreviousPowerOfTwo(value), AlignUp(value, alignment), AlignDown(value, alignment) and IsAligned(value, alignment) round ints to powers of two and alignments. AngleConversion carries the eleven degree, radian, gradian and revolution conversions. SrgbColor.SRgbToLinear(value) and LinearToSRgb(value) convert one color channel. An input with no answer (NaN, an empty range, a step of zero or less, a non-power-of-two alignment) throws ArgumentException or ArgumentOutOfRangeException. The scalar math is ported from Stride through the Anointed fork, MIT. AlgorithmCatalog.All lists every public static method carrying [Algorithm], so tools such as anointed-algo can find and run an algorithm by its kebab-case name.
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Algorithms (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Algorithms/README.md)
 
@@ -53,6 +53,33 @@ Run any algorithm of the AnointedAutomation.Algorithms catalog from a shell and 
 ```bash
 dotnet tool install -g AnointedAutomation.Algorithms.Cli
 anointed-algo wrap-add 11 3 12
+```
+
+
+### AnointedAutomation.GraphTheory 1.0.0
+
+Generic directed graph algorithms for .NET: insertion-ordered vertices and edges, breadth-first and depth-first traversal, stable topological sort that returns a cycle when ordering fails, and Dijkstra shortest paths for nonnegative edge weights.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Algorithms
+- Namespaces: `AnointedAutomation.GraphTheory`
+- Key types: `DirectedGraph`, `Edge`, `GraphTraversal`, `TopologicalSort`, `TopologicalSortResult`, `ShortestPaths`, `ShortestPathResult`
+- Notes: `DirectedGraph` takes an `IEqualityComparer<TVertex>`; vertices and outgoing edges stay in insertion order and model an undirected graph by adding both edge directions. `GraphTraversal.BreadthFirst(graph, start)` and `DepthFirst(graph, start)` visit each reachable vertex once. `TopologicalSort.Sort(graph)` calls `AnointedAutomation.Algorithms.Graphs.TopologicalSort.TryStableOrder` and returns `IsAcyclic` with `Order` or `Cycle`. `ShortestPaths.Dijkstra(graph, source, target)` uses nonnegative weights, returns null when unreachable, and throws `ArgumentException` on any negative edge weight. Invalid input throws `ArgumentNullException`, `ArgumentException` or `ArgumentOutOfRangeException`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.GraphTheory (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.GraphTheory/README.md)
+
+```bash
+dotnet add package AnointedAutomation.GraphTheory
+```
+
+```csharp
+using System;
+using AnointedAutomation.GraphTheory;
+
+DirectedGraph<string> graph = new DirectedGraph<string>(StringComparer.Ordinal);
+graph.AddVertex("A");
+graph.AddVertex("B");
+graph.AddEdge("A", "B", 1.0);
+IReadOnlyList<string> order = GraphTraversal.BreadthFirst(graph, "A");
+TopologicalSortResult<string> sorted = TopologicalSort.Sort(graph);
 ```
 
 

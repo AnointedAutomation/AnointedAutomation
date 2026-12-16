@@ -15,7 +15,7 @@ namespace AnointedAutomation.Algorithms.Cli
         /// Converts one raw argument to the given type.
         /// </summary>
         /// <param name="raw">The text the user typed.</param>
-        /// <param name="type">The parameter type: long, int, double, decimal, bool or string.</param>
+        /// <param name="type">The parameter type: long, int, double, decimal, bool, string or int[].</param>
         /// <param name="parameterName">The parameter name, used in the error message.</param>
         /// <returns>The typed value.</returns>
         /// <exception cref="ArgumentNullException">An argument is null.</exception>
@@ -84,14 +84,55 @@ namespace AnointedAutomation.Algorithms.Cli
                     return flag;
                 }
             }
+            else if (type == typeof(int[]))
+            {
+                int[]? numbers = ParseIntArray(raw);
+                if (numbers != null)
+                {
+                    return numbers;
+                }
+            }
             else
             {
                 throw new InvalidOperationException(
-                    "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool or string.");
+                    "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
             }
 
             throw new FormatException(
                 "argument '" + parameterName + "' must be " + TypeName(type) + ": got '" + raw + "'");
+        }
+
+        /// <summary>
+        /// Reads an int array written as <c>[a,b]</c>, where the commas separate whole numbers and no spaces are allowed.
+        /// </summary>
+        /// <param name="raw">The text the user typed, for example <c>[0,0]</c> or <c>[]</c>.</param>
+        /// <returns>The numbers, or null when the text is not a bracketed list of whole numbers.</returns>
+        private static int[]? ParseIntArray(string raw)
+        {
+            if (raw.Length < 2 || raw[0] != '[' || raw[raw.Length - 1] != ']')
+            {
+                return null;
+            }
+
+            if (raw.Length == 2)
+            {
+                return Array.Empty<int>();
+            }
+
+            string[] parts = raw.Substring(1, raw.Length - 2).Split(',');
+            int[] numbers = new int[parts.Length];
+            for (int i = 0; i < parts.Length; i++)
+            {
+                int number;
+                if (!int.TryParse(parts[i], NumberStyles.Integer, CultureInfo.InvariantCulture, out number))
+                {
+                    return null;
+                }
+
+                numbers[i] = number;
+            }
+
+            return numbers;
         }
 
         /// <summary>
@@ -138,8 +179,18 @@ namespace AnointedAutomation.Algorithms.Cli
                 return "string";
             }
 
+            if (type == typeof(int[]))
+            {
+                return "int[]";
+            }
+
+            if (type.IsByRef && type.GetElementType() == typeof(int[]))
+            {
+                return "int[]";
+            }
+
             throw new InvalidOperationException(
-                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool or string.");
+                "The type " + type.Name + " cannot cross a command line. Use long, int, double, decimal, bool, string or int[].");
         }
     }
 }
