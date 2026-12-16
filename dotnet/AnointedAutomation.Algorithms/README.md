@@ -60,6 +60,7 @@ The scalar algorithms come from the Stride game engine, in five pattern-named ar
 - Binary rounding: `next-power-of-two`, `previous-power-of-two`, `align-up`, `align-down`, `is-aligned`.
 - Angles: `degrees-to-radians` and the degree, radian, gradian and revolution conversions.
 - Color: `srgb-to-linear`, `linear-to-srgb`.
+- Hashing: `stable-bucket` puts a salt and key in the same bucket every run for percentage rollouts, A/B splits and sharding.
 
 ```csharp
 using AnointedAutomation.Algorithms.Interpolation;
@@ -152,6 +153,10 @@ Versions 1 to 10 are supported (up to 57 x 57 modules). The maximum payload, in 
 - [AnointedAutomation.Imaging](https://www.nuget.org/packages/AnointedAutomation.Imaging): renders a `QrMatrix` to SVG or PNG.
 
 ## Release notes
+
+### 1.1.5: stable bucket
+
+- `AnointedAutomation.Algorithms.Hashing.StableBucket.Bucket(salt, key, buckets)` hashes the UTF-8 bytes of `salt + "\n" + key` with SHA-256, reads the first 8 bytes big-endian as a `ulong` and returns that value modulo `buckets`, so the same key always lands in the same bucket across runs and platforms.
 
 ### 1.1.4: topological sort
 
