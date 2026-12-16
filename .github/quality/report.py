@@ -1,10 +1,10 @@
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 """Advisory quality checks. The source snapshot contains tracked files only."""
 import json
 import os
 from collections import Counter
 from pathlib import Path
 import subprocess
-import sys
 
 import lizard
 
@@ -33,7 +33,7 @@ def diagnostics(lines):
         metric = {'CA1502': 'Cyclomatic', 'complexity': 'Cyclomatic',
                   'S3776': 'Cognitive', 'sonar/cognitive-complexity': 'Cognitive',
                   'Parameters': 'Parameters', 'max-params': 'Parameters', 'Scan': 'Scan'}[rule]
-        warn(path, line, metric, f'{rule} — {message}')
+        warn(path, line, metric, f'{rule} - {message}')
 
 
 def files(extensions):
@@ -58,7 +58,7 @@ for source in lizard.analyze_files(other, exts=lizard.get_extensions(['cognitive
                                      ('Cognitive', fn.cognitive_complexity, 15),
                                      ('Parameters', fn.parameter_count, 4)]:
             if value > limit:
-                warn(source.filename, fn.start_line, metric, f'{fn.name} — {value} (limit {limit})')
+                warn(source.filename, fn.start_line, metric, f'{fn.name} - {value} (limit {limit})')
 
 subprocess.run([tools / 'node_modules/.bin/jscpd', '.', '--min-lines', '5', '--min-tokens', '50',
                 '--reporters', 'json', '--silent', '--output', tools / 'pairs'], check=True)
@@ -77,7 +77,7 @@ summary.extend(['', 'Full list in the quality-report artifact. GitHub limits inl
                 'Includes tests. C# uses source analysis without project builds or generators.',
                 'ESLint and SonarJS cover web code. Lizard covers other supported languages.'])
 if counts['Scan']:
-    summary.append(f"**Incomplete scan** — {counts['Scan']} parser warnings. See the report.")
-with open(os.environ.get('GITHUB_STEP_SUMMARY', os.devnull), 'a') as stream:
+    summary.append(f"**Incomplete scan** - {counts['Scan']} parser warnings. See the report.")
+with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as stream:
     print('\n'.join(summary), file=stream)
 print('\n'.join(summary))
