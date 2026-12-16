@@ -279,7 +279,7 @@ namespace AnointedAutomation.Deliverability.Cli.Tests
             Result result = await RunAsync(new[] { "--version" }, new FakeDnsResolver());
 
             Assert.Equal(0, result.ExitCode);
-            Assert.StartsWith("1.0.0", result.Output.Trim() + "-", StringComparison.Ordinal);
+            Assert.StartsWith("1.0.1", result.Output.Trim() + "-", StringComparison.Ordinal);
         }
 
         private static FakeDnsResolver CompliantResolver()

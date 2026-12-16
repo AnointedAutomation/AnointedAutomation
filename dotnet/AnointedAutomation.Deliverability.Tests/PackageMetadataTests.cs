@@ -25,7 +25,7 @@ namespace AnointedAutomation.Deliverability.Tests
                 "AnointedAutomation.Deliverability.csproj");
 
             Assert.Contains("<PackageId>AnointedAutomation.Deliverability</PackageId>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<Version>1.0.0</Version>", csproj, StringComparison.Ordinal);
+            Assert.Contains("<Version>1.0.1</Version>", csproj, StringComparison.Ordinal);
             Assert.Contains("<PackageReadmeFile>README.md</PackageReadmeFile>", csproj, StringComparison.Ordinal);
             Assert.Contains("<PackageLicenseExpression>MIT</PackageLicenseExpression>", csproj, StringComparison.Ordinal);
             Assert.DoesNotContain("<PackageReference", csproj, StringComparison.Ordinal);
@@ -45,7 +45,7 @@ namespace AnointedAutomation.Deliverability.Tests
             Assert.Contains("<PackAsTool>true</PackAsTool>", csproj, StringComparison.Ordinal);
             Assert.Contains("<ToolCommandName>anointed-deliverability</ToolCommandName>", csproj, StringComparison.Ordinal);
             Assert.Contains("<PackageId>AnointedAutomation.Deliverability.Cli</PackageId>", csproj, StringComparison.Ordinal);
-            Assert.Contains("<Version>1.0.0</Version>", csproj, StringComparison.Ordinal);
+            Assert.Contains("<Version>1.0.1</Version>", csproj, StringComparison.Ordinal);
             Assert.Contains(
                 "<InternalsVisibleTo Include=\"AnointedAutomation.Deliverability.Cli.Tests\" />",
                 csproj,
