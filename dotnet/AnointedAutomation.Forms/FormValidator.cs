@@ -116,7 +116,11 @@ namespace AnointedAutomation.Forms
                 return;
             }
 
-            decimal value = node.GetValue<decimal>();
+            if (!TryReadDecimal(node, out decimal value))
+            {
+                errors.Add(new FieldError(field.Id, FormErrorCodes.Type));
+                return;
+            }
 
             if (field.Min.HasValue && value < field.Min.Value)
             {
@@ -183,6 +187,26 @@ namespace AnointedAutomation.Forms
             }
         }
 
+        private static bool TryReadDecimal(JsonNode node, out decimal value)
+        {
+            JsonValue jsonValue = node.AsValue();
+            if (jsonValue.TryGetValue(out value))
+            {
+                return true;
+            }
+
+            if (jsonValue.TryGetValue(out JsonElement element))
+            {
+                return element.TryGetDecimal(out value);
+            }
+
+            return decimal.TryParse(
+                jsonValue.ToJsonString(),
+                NumberStyles.Float,
+                CultureInfo.InvariantCulture,
+                out value);
+        }
+
         private static int TextElementLength(string text)
         {
             int length = 0;
@@ -201,7 +225,13 @@ namespace AnointedAutomation.Forms
 
             foreach (string segment in id.Split('.'))
             {
-                if (current is not JsonObject obj || !obj.TryGetPropertyValue(segment, out current))
+                if (current == null || current.GetValueKind() != JsonValueKind.Object)
+                {
+                    return null;
+                }
+
+                JsonObject obj = current.AsObject();
+                if (!obj.TryGetPropertyValue(segment, out current))
                 {
                     return null;
                 }
@@ -236,8 +266,9 @@ namespace AnointedAutomation.Forms
                 string path = prefix.Length == 0 ? property.Key : prefix + "." + property.Key;
                 JsonNode? node = property.Value;
 
-                if (node is JsonObject child)
+                if (node != null && node.GetValueKind() == JsonValueKind.Object)
                 {
+                    JsonObject child = node.AsObject();
                     foreach (string sub in LeafPaths(child, path))
                     {
                         yield return sub;

@@ -1321,6 +1321,31 @@ TransitionResult<string, string> result = door.Fire("Closed", "Open");
 // result.Outcome is Accepted; result.ResultingState is "Open"
 ```
 
+### AnointedAutomation.Forms 1.0.0
+
+Pure, in-memory form schemas and validation: define text, number, boolean, date and choice fields with constraints, then validate a JSON submission and return every failure as a field id and a machine-readable error code.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Forms`
+- Key types: `FormSchema`, `FormField`, `FormValidator`, `FormValidationResult`, `FieldError`, `FormErrorCodes`, `FieldKind`, `FormSchemaException`
+- Notes: `FormSchema.Create(formId, fields)` rejects duplicate ids, parent-and-child ids, invalid bounds, empty or duplicate choices and blank ids with `FormSchemaException` carrying every problem. `FormValidator.Validate(schema, submission)` resolves dot-path field ids through nested JSON objects, treats absent and JSON `null` as not supplied (while `false` and `0` are supplied values), returns `required`, `type`, `too-short`, `too-long`, `below-min`, `above-max`, `invalid-choice`, `invalid-date` and `unknown-field` codes, and reports a number outside decimal range as `type` instead of throwing.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Forms (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Forms/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Forms
+```
+
+```csharp
+using System.Text.Json.Nodes;
+using AnointedAutomation.Forms;
+
+FormField name = FormField.Text("contact.name", required: true, minLength: 2, maxLength: 100);
+FormField age = FormField.Number("contact.age", required: false, min: 0, max: 150);
+FormSchema schema = FormSchema.Create("contact", new[] { name, age });
+JsonObject submission = new() { ["contact"] = new JsonObject { ["name"] = "A", ["age"] = 200 } };
+FormValidationResult result = FormValidator.Validate(schema, submission);
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.0
