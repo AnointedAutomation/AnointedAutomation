@@ -751,7 +751,7 @@
     },
     {
       "id": "AnointedAutomation.Algorithms.Cli",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "targetFramework": "net10.0",
       "description": "anointed-algo: a command-line calculator that runs any AnointedAutomation.Algorithms algorithm and prints JSON.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms.Cli",
