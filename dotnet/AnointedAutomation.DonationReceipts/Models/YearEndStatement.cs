@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using AnointedAutomation.DonationReceipts.Serialization;
 using AnointedAutomation.DonationReceipts.Statements;
 
@@ -25,6 +26,8 @@ namespace AnointedAutomation.DonationReceipts
         /// <param name="issuedOn">The date the statement was issued, from the caller's clock.</param>
         /// <param name="organizationName">The legal name of the charity.</param>
         /// <param name="organizationEin">The charity's employer identification number.</param>
+        /// <param name="signerName">The name of the person who signs the statement, when there is one.</param>
+        /// <param name="signerTitle">The title of the person who signs the statement, when there is one.</param>
         /// <param name="members">The members and their totals, sorted by donor id. The list is copied.</param>
         /// <param name="lines">The gift lines, in date then gift id order. The list is copied.</param>
         /// <param name="cashTotalMinor">The cash given by the whole household in integer minor units.</param>
@@ -40,6 +43,8 @@ namespace AnointedAutomation.DonationReceipts
             DateOnly issuedOn,
             string organizationName,
             string organizationEin,
+            string? signerName,
+            string? signerTitle,
             IReadOnlyList<MemberTotals> members,
             IReadOnlyList<StatementLine> lines,
             long cashTotalMinor,
@@ -82,6 +87,8 @@ namespace AnointedAutomation.DonationReceipts
             IssuedOn = issuedOn;
             OrganizationName = organizationName;
             OrganizationEin = organizationEin;
+            SignerName = signerName;
+            SignerTitle = signerTitle;
             _members = new List<MemberTotals>(members).AsReadOnly();
             _lines = new List<StatementLine>(lines).AsReadOnly();
             CashTotalMinor = cashTotalMinor;
@@ -105,6 +112,14 @@ namespace AnointedAutomation.DonationReceipts
 
         /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
         public string OrganizationEin { get; }
+
+        /// <summary>The name of the person who signs the statement, when the organization has one.</summary>
+        [JsonIgnore]
+        public string? SignerName { get; }
+
+        /// <summary>The title of the person who signs the statement, when the organization has one.</summary>
+        [JsonIgnore]
+        public string? SignerTitle { get; }
 
         /// <summary>The members and their totals, sorted by donor id.</summary>
         public IReadOnlyList<MemberTotals> Members { get { return _members; } }

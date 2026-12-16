@@ -114,6 +114,8 @@ namespace AnointedAutomation.DonationReceipts.Receipts
                 issuedOn,
                 organization.LegalName,
                 organization.Ein,
+                organization.SignerName,
+                organization.SignerTitle,
                 donor.Id,
                 donor.DisplayName,
                 gift.Id,

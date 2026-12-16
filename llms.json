@@ -156,7 +156,7 @@
     },
     {
       "id": "AnointedAutomation.DonationReceipts",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "targetFramework": "net10.0",
       "description": "Per-gift donation receipt rules and household de-duplication for .NET with no runtime dependencies: the 250 dollar written-acknowledgment rule, the IRS Publication 1771 no-goods-or-services, intangible-religious-benefits and goods-and-services statements, non-cash receipts that describe property without valuing it, a deterministic household resolver, typed receipt findings, integer minor-unit money, calendar dates and pluggable clock, numbering, template and renderer interfaces.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.DonationReceipts",
@@ -172,7 +172,9 @@
         "AnointedAutomation.DonationReceipts.Formatting",
         "AnointedAutomation.DonationReceipts.Receipts",
         "AnointedAutomation.DonationReceipts.Rules",
-        "AnointedAutomation.DonationReceipts.Statements"
+        "AnointedAutomation.DonationReceipts.Statements",
+        "AnointedAutomation.DonationReceipts.Templates",
+        "AnointedAutomation.DonationReceipts.Rendering"
       ],
       "keyTypes": [
         "ReceiptBuilder",
@@ -213,7 +215,11 @@
         "StatementBuilder",
         "StatementOptions",
         "StatementLine",
-        "MemberTotals"
+        "MemberTotals",
+        "TemplateSections",
+        "HtmlReceiptTemplate",
+        "PassThroughHtmlRenderer",
+        "ReceiptDocument"
       ],
       "keyMembers": [
         "IrsRules.AcknowledgmentThresholdMinor",
@@ -235,13 +241,21 @@
         "Household.Primary",
         "HouseholdResult.Findings",
         "Receipt.QuidProQuoResult",
+        "Receipt.SignerName",
+        "Receipt.SignerTitle",
+        "YearEndStatement.SignerName",
+        "YearEndStatement.SignerTitle",
         "QuidProQuoResult.DeductibleMinor",
         "InsubstantialPolicy.IsInsubstantial",
         "YearEndStatement.ToJson",
         "YearEndStatement.DeductibleTotalMinor",
-        "StatementLine.DeductibleMinor"
+        "StatementLine.DeductibleMinor",
+        "TemplateSections.Default",
+        "HtmlReceiptTemplate.RenderHtml",
+        "PassThroughHtmlRenderer.Render",
+        "ReceiptDocument.Render"
       ],
-      "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory, so its receipt carries a {category}: {description} NonCashDescription with no amount and no dollar sign. ReceiptBuilder.Build returns one receipt per gift: Recommended under 250.00, Required at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws ArgumentException. IrsRules holds the only 25000 and 7500 thresholds; StatementTexts.Pub1771 holds the exact IRS wording, and the no-benefits statement is 'No goods or services were provided in exchange for this contribution.' Only a religious organization whose every benefit is intangible and religious gets the intangible-religious-benefits statement; any substantial benefit makes the statement name the benefits and their summed good-faith value; a cash-type gift with one routes to ReceiptPath.QuidProQuo while a non-cash gift keeps ReceiptPath.NonCash, and the cash-type gift that carries one has a QuidProQuoResult: DeductibleMinor is the payment less the summed good-faith value, never below zero, the Publication 1771 disclosure sentence is added to Receipt.Statement only above 7500, and a benefit value above the payment keeps the deduction at 0 and adds the qpq.benefit-exceeds-payment Warning. QuidProQuo.Evaluate returns that result and InsubstantialPolicy is the caller's own test with the year's limits, because the IRS adjusts them. HouseholdResolver.Resolve groups by explicit HouseholdId, then shared email (only when MergeBySharedEmail; a plus tag is ignored only when StripPlusTag), then normalized postal address plus family name (only when GroupByAddress), never by name alone; it is deterministic, honors doNotMerge pairs and reports household.shared-email (Warning) and household.do-not-merge-honored (Info). InMemoryReceiptNumbering is thread safe. Receipt findings are receipt.missing-statement (Error) and receipt.timing (Warning, only when ReceiptOptions.DonorFilingDeadline is set); receipt.org-ein-invalid and receipt.amount-mismatch are never emitted because an invalid EIN is an argument error and one gift has one amount. The output path reads no machine clock, random value or generated id, so the same inputs and clock produce byte-identical JSON. StatementBuilder.Build returns one YearEndStatement per household, ordered by household id, with lines in gift date then gift id order, CashTotalMinor, DeductibleTotalMinor after any quid pro quo reduction, NonCashCount with no dollar total, ExcludedGiftCount for gifts outside the year and ToJson(); its findings are statement.gift-missing-statement (Error), statement.no-gifts (Info) and statement.over-250-without-acknowledgment (Warning, only when StatementOptions.DonorFilingDeadline is set). The same model and error messages exist in @anointedautomation/anointed-donation-receipts."
+      "notes": "Constructors validate and throw ArgumentException naming the field, so an invalid model cannot exist. Money is integer minor units (long, USD cents when the currency is USD); dates are DateOnly with no time zone; unknown values are null, never 0. Cash, Check, Card and Ach are the cash-type kinds and need AmountMinor; a non-cash gift must not have one and needs a description and a NonCashCategory, so its receipt carries a {category}: {description} NonCashDescription with no amount and no dollar sign. ReceiptBuilder.Build returns one receipt per gift: Recommended under 250.00, Required at 250.00 or more and for every non-cash gift; a non-USD gift, a gift acknowledged to another donor, or a needed benefit value that is missing throws ArgumentException. IrsRules holds the only 25000 and 7500 thresholds; StatementTexts.Pub1771 holds the exact IRS wording, and the no-benefits statement is 'No goods or services were provided in exchange for this contribution.' Only a religious organization whose every benefit is intangible and religious gets the intangible-religious-benefits statement; any substantial benefit makes the statement name the benefits and their summed good-faith value; a cash-type gift with one routes to ReceiptPath.QuidProQuo while a non-cash gift keeps ReceiptPath.NonCash, and the cash-type gift that carries one has a QuidProQuoResult: DeductibleMinor is the payment less the summed good-faith value, never below zero, the Publication 1771 disclosure sentence is added to Receipt.Statement only above 7500, and a benefit value above the payment keeps the deduction at 0 and adds the qpq.benefit-exceeds-payment Warning. QuidProQuo.Evaluate returns that result and InsubstantialPolicy is the caller's own test with the year's limits, because the IRS adjusts them. HouseholdResolver.Resolve groups by explicit HouseholdId, then shared email (only when MergeBySharedEmail; a plus tag is ignored only when StripPlusTag), then normalized postal address plus family name (only when GroupByAddress), never by name alone; it is deterministic, honors doNotMerge pairs and reports household.shared-email (Warning) and household.do-not-merge-honored (Info). InMemoryReceiptNumbering is thread safe. Receipt findings are receipt.missing-statement (Error) and receipt.timing (Warning, only when ReceiptOptions.DonorFilingDeadline is set); receipt.org-ein-invalid and receipt.amount-mismatch are never emitted because an invalid EIN is an argument error and one gift has one amount. The output path reads no machine clock, random value or generated id, so the same inputs and clock produce byte-identical JSON. StatementBuilder.Build returns one YearEndStatement per household, ordered by household id, with lines in gift date then gift id order, CashTotalMinor, DeductibleTotalMinor after any quid pro quo reduction, NonCashCount with no dollar total, ExcludedGiftCount for gifts outside the year and ToJson(); its findings are statement.gift-missing-statement (Error), statement.no-gifts (Info) and statement.over-250-without-acknowledgment (Warning, only when StatementOptions.DonorFilingDeadline is set). The same model and error messages exist in @anointedautomation/anointed-donation-receipts. TemplateSections holds the header and footer HTML fragments and their tokens (organizationName, organizationEin, signerName, signerTitle, issuedOn; a value is HTML-encoded and an unknown token is an argument error). HtmlReceiptTemplate implements IReceiptTemplate for a Receipt and also renders a YearEndStatement as a whole HTML document or plain text, and PassThroughHtmlRenderer returns the HTML as UTF-8 bytes with no byte order mark. ReceiptDocument.Render hands the template HTML to the caller's IReceiptRenderer."
     },
     {
       "id": "AnointedAutomation.AiUseGuard",
