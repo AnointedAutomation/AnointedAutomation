@@ -240,7 +240,7 @@ namespace AnointedAutomation.DonationReceipts.Example
                     StatementLine line = statement.Lines[i];
                     string amount = line.AmountMinor.HasValue
                         ? MoneyFormat.Usd(line.AmountMinor.Value)
-                        : line.NonCashDescription + " (not valued)";
+                        : WebUtility.HtmlEncode(line.NonCashDescription) + " (not valued)";
                     html.Append("<p>").Append(WebUtility.HtmlEncode(line.GiftId)).Append(' ')
                         .Append(amount).Append(" ").Append(WebUtility.HtmlEncode(line.Statement)).AppendLine("</p>");
                 }

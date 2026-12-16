@@ -113,10 +113,10 @@ namespace AnointedAutomation.DonationReceipts
         public string OrganizationEin { get; }
 
         /// <summary>The name of the person who signs the statement, when the organization has one.</summary>
-        internal string? SignerName { get; }
+        public string? SignerName { get; }
 
         /// <summary>The title of the person who signs the statement, when the organization has one.</summary>
-        internal string? SignerTitle { get; }
+        public string? SignerTitle { get; }
 
         /// <summary>The members and their totals, sorted by donor id.</summary>
         public IReadOnlyList<MemberTotals> Members { get { return _members; } }

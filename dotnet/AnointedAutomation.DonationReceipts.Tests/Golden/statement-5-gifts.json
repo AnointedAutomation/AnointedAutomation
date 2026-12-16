@@ -4,6 +4,8 @@
   "issuedOn": "2027-01-15",
   "organizationName": "Example Charity",
   "organizationEin": "12-3456789",
+  "signerName": null,
+  "signerTitle": null,
   "members": [
     {
       "donorId": "donor-1",
