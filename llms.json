@@ -1368,6 +1368,35 @@
       "notes": "VoiceMetrics (counters only, no ids or audio) reports BytesOut (bytes written to client and control sockets, framing included), RoomsActive (rooms held now) and PlayersActive (connected members across all rooms now) next to the existing counters. Rooms are opaque host-supplied ids; user id only from the signed 5 minute token; allowed sets, mutes, kicks and invalidations come from the host API over the control channel. Each product runs its own host using the package; spike client in dotnet/AnointedAutomation.Voice.LoadClient. Breaking in 0.2.0: compiled with nullable reference types enabled; VoiceReceivedFrame.SenderId is string? (set for AudioOut only); VoiceRegistry.FindRoom, GetOrCreateRoom and Admit return VoiceRoom?; VoiceTokenValidator.Validate and VoiceControlCodec.TryDecode return nullable out values; VoiceServer.LocalPort and StopAsync throw InvalidOperationException before Start; the certificateValidation callbacks are nullable (null uses the system trust store). See the package CHANGELOG.md. Chat relay: token room id is the device id; publishes verify the signed prekey with Ed25519; fetches claim one one-time prekey; sends are size, recipient and rate checked before anything is queued; queued deliveries stay until Acknowledgement; reports are accepted only when MessageFranking.VerifyReport matches. The relay sees sender and recipient metadata but never envelope contents."
     },
     {
+      "id": "AnointedAutomation.Notifications",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Notifications",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Notifications",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Notifications/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Notifications"
+      ],
+      "keyTypes": [
+        "NotificationMessage",
+        "NotificationValidator",
+        "NotificationFinding",
+        "INotificationFormatter",
+        "PlaceholderFormatter",
+        "FormatResult",
+        "RecipientPreferences",
+        "RouteResolver",
+        "RouteResolution",
+        "RouteOutcome"
+      ],
+      "notes": "NotificationMessage holds an id, recipient id, template id, string-to-string values and metadata. NotificationValidator.Validate returns one required finding per blank required field and never throws for bad data. PlaceholderFormatter replaces {{name}} with values[name] exactly and fails, listing every missing name with null text, when a value is absent. RouteResolver.Resolve picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields RouteOutcome.NoEligibleChannel with a null channel."
+    },
+    {
       "id": "AnointedAutomation.Objects",
       "version": "5.3.0",
       "targetFramework": "net10.0",
