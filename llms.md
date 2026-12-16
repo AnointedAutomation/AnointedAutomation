@@ -798,6 +798,35 @@ using VoiceControlClient control = await VoiceControlClient.ConnectAsync(host, p
 await control.SendAsync(VoiceControlCommand.SetAllowed("party:42", "user-1", new[] { "user-2" }), ct);
 ```
 
+### AnointedAutomation.Notifications 1.0.0
+
+Channel-independent notification messages for .NET: build a message once, validate it, format it per channel with a caller-supplied formatter, and resolve one delivery channel per recipient from preferences, exclusions and an ordered fallback list. Pure, synchronous, in-memory and dependency-free: no I/O, no clock reads, no third party NuGet.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Notifications`
+- Key types: `NotificationMessage`, `NotificationValidator`, `NotificationFinding`, `INotificationFormatter`, `PlaceholderFormatter`, `FormatResult`, `RecipientPreferences`, `RouteResolver`, `RouteResolution`, `RouteOutcome`
+- Notes: `NotificationMessage` holds an id, recipient id, template id, string-to-string values and metadata. `NotificationValidator.Validate` returns one `required` finding per blank required field and never throws for bad data. `PlaceholderFormatter` replaces `{{name}}` with `values[name]` exactly and fails, listing every missing name with null text, when a value is absent. `RouteResolver.Resolve` picks one channel: preferred channels in recipient order then the fallback order, skipping excluded and unavailable channels and deduplicating while keeping the first; none eligible yields `RouteOutcome.NoEligibleChannel` with a null channel.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Notifications (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Notifications/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Notifications
+```
+
+```csharp
+using AnointedAutomation.Notifications;
+
+NotificationMessage message = new NotificationMessage("msg-1", "recipient-1", "welcome",
+    new Dictionary<string, string> { { "name", "Ada" } }, new Dictionary<string, string>());
+
+INotificationFormatter email = new PlaceholderFormatter("email", "Hi {{name}}, welcome!");
+FormatResult emailResult = email.Format(message);
+// emailResult.Text is "Hi Ada, welcome!"
+
+RecipientPreferences preferences = new RecipientPreferences("recipient-1", new List<string> { "sms" }, new HashSet<string> { "push" });
+RouteResolution route = RouteResolver.Resolve(preferences, new List<string> { "email", "sms", "push" });
+// route.Channel is "sms" and route.Outcome is RouteOutcome.Preferred
+```
+
 ### AnointedAutomation.Objects 5.3.0
 
 Shared account, billing and response models so APIs and clients agree on shape. Plain POCO models for user accounts, billing and payments, single sign-on identities (Google, Microsoft, Apple, Facebook, Shopify), and standard API response envelopes.
