@@ -788,7 +788,7 @@ builder.Services.AddAnointedSessionStatus(o => { ... });
 app.MapAnointedBackchannelLogout("/auth/anointed/backchannel-logout", async (logout, httpContext) => { ... });
 ```
 
-### AnointedAutomation.SSO.UI 2.0.1
+### AnointedAutomation.SSO.UI 2.0.2
 
 - Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.SSO.UI
 - Target: net10.0. Depends on AnointedAutomation.SSO.

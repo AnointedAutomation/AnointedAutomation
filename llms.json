@@ -1579,7 +1579,7 @@
     },
     {
       "id": "AnointedAutomation.SSO.UI",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "targetFramework": "net10.0",
       "description": "Front end for Sign in with Anointed Automation in ASP.NET Core: brand-styled sign-in and sign-out buttons as a Tag Helper (Razor Pages, MVC) and Blazor components, plus MapAnointedAutomationAuth() BFF routes (start, sign-out, user info). Cookie only, no tokens in the browser; sign-out also runs RP-initiated logout when the provider publishes end_session_endpoint.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.SSO.UI",
