@@ -545,6 +545,31 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
+
+### AnointedAutomation.DataQuality 1.0.0
+
+Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.DataQuality`
+- Key types: `TrimNormalizer`, `CaseNormalizer`, `CaseMode`, `WhitespaceCollapseNormalizer`, `NormalizationPlan`, `IFieldCheck`, `RequiredCheck`, `DecimalRangeCheck`, `RegexCheck`, `DataQualityEngine`, `QualityFinding`, `QualitySeverity`, `DuplicateGroup`, `DuplicateReport`
+- Notes: `NormalizationPlan` runs normalizers in plan order and never mutates its input. `DataQualityEngine.Normalize`, `Check` and `FindDuplicates` work over field-keyed text records. A `RegexCheck` match timeout is logged at Warning and reported as a `check-timeout` finding of severity `CheckTimeout`.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DataQuality (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DataQuality/README.md)
+
+```bash
+dotnet add package AnointedAutomation.DataQuality
+```
+
+```csharp
+using AnointedAutomation.DataQuality;
+
+NormalizationPlan plan = new NormalizationPlan(new TrimNormalizer(), new CaseNormalizer(CaseMode.Lower));
+DataQualityEngine engine = new DataQualityEngine(plan, new RequiredCheck("name"));
+IReadOnlyDictionary<string, string?> record = new Dictionary<string, string?> { ["name"] = " Alice " };
+IReadOnlyDictionary<string, string?> normalized = engine.Normalize(record);
+// normalized["name"] is "alice"
+```
+
 ### AnointedAutomation.Mathematics 2.0.2
 
 Ready-made foundational claims to seed an EpistemicLedger. A curated catalog of laws, theories, and conjectures from logic, mathematics, physics, and chemistry, modeled as foundational claims for the AnointedAutomation.Concepts epistemics engine.

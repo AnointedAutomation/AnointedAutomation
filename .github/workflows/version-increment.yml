@@ -65,6 +65,7 @@ jobs:
           declare -A PROJECTS=(
             ["AnointedAutomation.Algorithms/AnointedAutomation.Algorithms.csproj"]="AnointedAutomation.Algorithms"
             ["AnointedAutomation.Algorithms.Cli/AnointedAutomation.Algorithms.Cli.csproj"]="AnointedAutomation.Algorithms.Cli"
+            ["AnointedAutomation.GraphTheory/AnointedAutomation.GraphTheory.csproj"]="AnointedAutomation.GraphTheory"
             ["AnointedAutomation.Search/AnointedAutomation.Search.csproj"]="AnointedAutomation.Search"
             ["AnointedAutomation.SEO/AnointedAutomation.SEO.csproj"]="AnointedAutomation.SEO"
             ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="AnointedAutomation.SEO.AspNetCore"
@@ -103,6 +104,7 @@ jobs:
             ["AnointedAutomation.SSO.UI/AnointedAutomation.SSO.UI.csproj"]="AnointedAutomation.SSO.UI"
             ["AnointedAutomation.Analyzers/AnointedAutomation.Analyzers.csproj"]="AnointedAutomation.Analyzers"
             ["templates/AnointedAutomation.Templates/AnointedAutomation.Templates.csproj"]="templates/AnointedAutomation.Templates"
+            ["AnointedAutomation.DataQuality/AnointedAutomation.DataQuality.csproj"]="AnointedAutomation.DataQuality"
           )
 
           VERSIONS_UPDATED=0

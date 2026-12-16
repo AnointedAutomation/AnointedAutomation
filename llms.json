@@ -1173,6 +1173,41 @@
       "notes": "All options required (ApiKey, Model, MaxTokens, TimeoutSeconds, MaxAttempts, RetryBaseDelayMilliseconds); no defaults or fallback model. One structured-output Chat Completions call per question; bounded backoff on 429/408/5xx/network/timeout then OpenAITransientException; 401/403 and missing config raise OpenAIConfigurationException. Register with services.AddOpenAILanguageModel(section). Core never references this package; only the owner may promote AI interpretations (IPromotionPolicy). Implements IStructuredLanguageModel: Complete(prompt, replySchema, ct) sends a caller reply schema (converted once and cached per schema)."
     },
     {
+      "id": "AnointedAutomation.DataQuality",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.DataQuality",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DataQuality",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DataQuality/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": [
+          "AnointedAutomation.Logging"
+        ]
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.DataQuality"
+      ],
+      "keyTypes": [
+        "TrimNormalizer",
+        "CaseNormalizer",
+        "CaseMode",
+        "WhitespaceCollapseNormalizer",
+        "NormalizationPlan",
+        "IFieldCheck",
+        "RequiredCheck",
+        "DecimalRangeCheck",
+        "RegexCheck",
+        "DataQualityEngine",
+        "QualityFinding",
+        "QualitySeverity",
+        "DuplicateGroup",
+        "DuplicateReport"
+      ],
+      "notes": "NormalizationPlan runs normalizers in plan order and never mutates its input. DataQualityEngine.Normalize, Check and FindDuplicates work over field-keyed text records. A RegexCheck match timeout is logged at Warning through AnointedAutomation.Logging and reported as a check-timeout finding of severity CheckTimeout."
+    },
+    {
       "id": "AnointedAutomation.Mathematics",
       "version": "2.0.2",
       "targetFramework": "net10.0",
