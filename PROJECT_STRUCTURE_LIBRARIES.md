@@ -685,7 +685,7 @@ Prompt-side PII and sensitive-content redaction for .NET, plus a Markdown organi
 - Tests: `AnointedAutomation.AiUseGuard.Tests`.
 - README.md: usage and reference.
 
-### 27. AnointedAutomation.Algorithms v1.1.4 (`dotnet/AnointedAutomation.Algorithms/`)
+### 27. AnointedAutomation.Algorithms v1.1.5 (`dotnet/AnointedAutomation.Algorithms/`)
 Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.
 
 - Tests: `AnointedAutomation.Algorithms.Tests`.
