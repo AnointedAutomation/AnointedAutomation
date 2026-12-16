@@ -455,6 +455,31 @@ All billing models include complete XML documentation
 - **External:** Google.GenAI, Microsoft.Extensions.Configuration.Binder, Microsoft.Extensions.Http
 - **Logging:** only through AnointedAutomation.Logging (`LogMessage`)
 
+### 9d. AnointedAutomation.DocumentProcessing v1.0.0 (`dotnet/AnointedAutomation.DocumentProcessing/`)
+
+**Purpose & Functionality:**
+- Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.
+
+**Key Components:**
+- `TextDocument` - Parsed document with `Lines` (numbered from 1) and `Sections` (split by blank lines)
+- `DocumentLine` - One line with its 1-based line number and text
+- `DocumentSection` - A run of non-blank lines between blank lines, with its 0-based index
+- `FieldExtractor` - Extracts labeled fields using caller-provided converters
+- `FieldDefinition` - The definition of one field to extract: name, label, required flag, converter
+- `IFieldConverter` - Interface for converting raw text to a typed value
+- `TextConverter`, `DecimalConverter`, `DateConverter` - Built-in converters
+- `ConversionResult` - Outcome of a field conversion: success with value or failure with message
+- `ExtractionResult` - Contains extracted `Fields` and `Problems` in definition order
+- `ExtractedField` - One extracted field with converted value, raw text, and line number
+- `ExtractionProblem` - One problem: field name, code (missing-required, duplicate-label, invalid-value), line numbers
+
+**Dependencies:**
+- **Internal:** None
+- **External:** .NET 10.0 (net10.0) framework only
+
+**Tests:** `AnointedAutomation.DocumentProcessing.Tests` (xunit): tests covering parsing, field extraction, and README examples.
+**README:** Usage and reference.
+
 ### 10. AnointedAutomation.Mathematics v1.0.0
 
 **Purpose & Functionality:**
