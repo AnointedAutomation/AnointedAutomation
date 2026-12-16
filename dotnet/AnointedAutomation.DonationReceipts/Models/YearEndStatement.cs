@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Text.Json.Serialization;
 using AnointedAutomation.DonationReceipts.Serialization;
 using AnointedAutomation.DonationReceipts.Statements;
 
@@ -113,9 +114,11 @@ namespace AnointedAutomation.DonationReceipts
         public string OrganizationEin { get; }
 
         /// <summary>The name of the person who signs the statement, when the organization has one.</summary>
+        [JsonIgnore]
         public string? SignerName { get; }
 
         /// <summary>The title of the person who signs the statement, when the organization has one.</summary>
+        [JsonIgnore]
         public string? SignerTitle { get; }
 
         /// <summary>The members and their totals, sorted by donor id.</summary>
