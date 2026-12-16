@@ -159,17 +159,17 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (CryptographicException ex)
             {
-                LogKeyFailure("ECDSA", key, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
                 return WebBotAuthSignatureCheck.Invalid;
             }
             catch (FormatException ex)
             {
-                LogKeyFailure("ECDSA", key, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
                 return WebBotAuthSignatureCheck.Invalid;
             }
             catch (ArgumentException ex)
             {
-                LogKeyFailure("ECDSA", key, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("ECDSA", key), ex));
                 return WebBotAuthSignatureCheck.Invalid;
             }
         }
@@ -189,25 +189,25 @@ namespace AnointedAutomation.APIMiddleware.BotDefense.WebBotAuth
             }
             catch (CryptographicException ex)
             {
-                LogKeyFailure("RSA", key, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("RSA", key), ex));
                 return WebBotAuthSignatureCheck.Invalid;
             }
             catch (FormatException ex)
             {
-                LogKeyFailure("RSA", key, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("RSA", key), ex));
                 return WebBotAuthSignatureCheck.Invalid;
             }
             catch (ArgumentException ex)
             {
-                LogKeyFailure("RSA", key, ex);
+                IPBlacklistMiddleware.AddLog(LogMessage.Warning(FailureMessage("RSA", key), ex));
                 return WebBotAuthSignatureCheck.Invalid;
             }
         }
 
-        private static void LogKeyFailure(string algorithm, WebBotAuthKey key, Exception ex)
+        private static string FailureMessage(string algorithm, WebBotAuthKey key)
         {
             string keyId = key.Kid == null ? "unknown" : key.Kid;
-            IPBlacklistMiddleware.AddLog(LogMessage.Warning("Web Bot Auth " + algorithm + " verification failed for key '" + keyId + "'.", ex));
+            return "Web Bot Auth " + algorithm + " verification failed for key '" + keyId + "'.";
         }
     }
 

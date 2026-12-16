@@ -203,6 +203,24 @@ namespace AnointedAutomation.APIMiddlewares.Tests
             Assert.Contains("FormatException", log.ExceptionType, StringComparison.Ordinal);
         }
 
+        /// <summary>
+        /// Proves that a key whose coordinates do not decode fails closed and logs a warning naming the key id with the exception.
+        /// </summary>
+        [Fact]
+        public void MalformedKeyCoordinatesFailClosedAndLogWarningWithTheKeyId()
+        {
+            string keyId = "bad-key-" + Guid.NewGuid().ToString("N");
+            WebBotAuthKey badKey = new WebBotAuthKey("EC", "P-256", "not base64!", "not base64!", null, null, keyId, "ecdsa-p256-sha256");
+            BclWebBotAuthSignatureVerifier verifier = new BclWebBotAuthSignatureVerifier();
+
+            WebBotAuthSignatureCheck check = verifier.Verify("ES256", badKey, new byte[] { 1 }, new byte[] { 2 });
+
+            Assert.Equal(WebBotAuthSignatureCheck.Invalid, check);
+            LogMessage log = IPBlacklistMiddleware.GetLogs().Single(l => l.Message != null && l.Message.Contains(keyId, StringComparison.Ordinal));
+            Assert.Equal(MessageType.Warning, log.messageType);
+            Assert.Contains("FormatException", log.ExceptionType, StringComparison.Ordinal);
+        }
+
         [Fact]
         public void SignatureThatIsNotBase64IsRejectedAsAFormatErrorNamingTheLabel()
         {
