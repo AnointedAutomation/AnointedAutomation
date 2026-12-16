@@ -91,6 +91,14 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
+        /// Gets the converter to apply to the source value, or null if no converter was declared.
+        /// </summary>
+        public IValueConverter? Converter
+        {
+            get { return _converter; }
+        }
+
+        /// <summary>
         /// Returns a new <see cref="FieldMapping"/> with the required flag set to true.
         /// </summary>
         /// <returns>A new <see cref="FieldMapping"/> instance with <see cref="IsRequired"/> set to true.</returns>

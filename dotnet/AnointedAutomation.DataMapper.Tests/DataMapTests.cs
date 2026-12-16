@@ -43,6 +43,21 @@ namespace AnointedAutomation.DataMapper.Tests
         }
 
         /// <summary>
+        /// Create_InvalidPathSyntax_Throws: proves invalid array bracket syntax throws.
+        /// </summary>
+        [Fact]
+        public void Create_InvalidPathSyntax_Throws()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("items[]bad", "lines")
+            };
+
+            DataMapDefinitionException exception = Assert.Throws<DataMapDefinitionException>(() => DataMap.Create(mappings));
+            Assert.Contains("invalid path syntax", exception.Problems[0]);
+        }
+
+        /// <summary>
         /// Create_MismatchedArraySegments_Throws: proves mismatched [] counts throw.
         /// </summary>
         [Fact]

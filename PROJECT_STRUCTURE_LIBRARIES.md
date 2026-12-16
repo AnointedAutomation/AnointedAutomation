@@ -769,6 +769,12 @@ Generic directed graph algorithms for .NET: insertion-ordered vertices and edges
 - Tests: `AnointedAutomation.GraphTheory.Tests`.
 - README.md: usage and reference.
 
+### 41. AnointedAutomation.DataMapper v1.0.0 (`dotnet/AnointedAutomation.DataMapper/`)
+Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.
+
+- Tests: `AnointedAutomation.DataMapper.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
