@@ -1,7 +1,9 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Buffers.Binary;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace AnointedAutomation.Algorithms.Hashing
 {
@@ -58,8 +60,8 @@ namespace AnointedAutomation.Algorithms.Hashing
 			}
 
 			string input = salt + "\n" + key;
-			byte[] hash = SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(input));
-			ulong value = System.Buffers.Binary.BinaryPrimitives.ReadUInt64BigEndian(hash);
+			byte[] hash = SHA256.HashData(Encoding.UTF8.GetBytes(input));
+			ulong value = BinaryPrimitives.ReadUInt64BigEndian(hash);
 			return (int)(value % (ulong)buckets);
 		}
 	}

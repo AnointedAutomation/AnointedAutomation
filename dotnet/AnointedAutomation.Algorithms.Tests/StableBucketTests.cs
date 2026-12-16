@@ -37,5 +37,23 @@ namespace AnointedAutomation.Algorithms.Tests
             Assert.Throws<ArgumentException>(() => StableBucket.Bucket(" ", "user-1", 10000));
             Assert.Throws<ArgumentException>(() => StableBucket.Bucket("flag-a", " ", 10000));
         }
+
+        /// <summary>
+        /// Proves that the valid boundaries buckets = 1 (always returns 0) and buckets = 1 000 000 are accepted and
+        /// return a value in range.
+        /// </summary>
+        [Fact]
+        public void Bucket_ValidBoundaries_Accepted()
+        {
+            // buckets = 1 always returns 0
+            Assert.Equal(0, StableBucket.Bucket("flag-a", "user-1", 1));
+            Assert.Equal(0, StableBucket.Bucket("flag-b", "user-2", 1));
+
+            // buckets = 1 000 000 returns a value in [0, 1000000)
+            int bucket = StableBucket.Bucket("flag-a", "user-1", 1000000);
+            Assert.InRange(bucket, 0, 999999);
+            bucket = StableBucket.Bucket("flag-b", "user-2", 1000000);
+            Assert.InRange(bucket, 0, 999999);
+        }
     }
 }

@@ -9,7 +9,6 @@ The repository ships these packages to [NuGet.org](https://www.nuget.org/profile
 - [AnointedAutomation.SEO.AspNetCore](https://www.nuget.org/packages/AnointedAutomation.SEO.AspNetCore/) (ASP.NET Core middleware; publish after SEO)
 - [AnointedAutomation.SEO.Cli](https://www.nuget.org/packages/AnointedAutomation.SEO.Cli/) (`anointed-seo` dotnet tool; publish after SEO)
 - [AnointedAutomation.GrantKit](https://www.nuget.org/packages/AnointedAutomation.GrantKit/)
-- [AnointedAutomation.GraphTheory](https://www.nuget.org/packages/AnointedAutomation.GraphTheory/)
 - [AnointedAutomation.AdGrantsCompliance](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance/)
 - [AnointedAutomation.AdGrantsCompliance.Cli](https://www.nuget.org/packages/AnointedAutomation.AdGrantsCompliance.Cli/) (`adgrants-lint` dotnet tool; publish after AdGrantsCompliance)
 - [AnointedAutomation.A11yAudit](https://www.nuget.org/packages/AnointedAutomation.A11yAudit/)
