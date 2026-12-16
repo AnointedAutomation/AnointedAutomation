@@ -620,7 +620,7 @@ GarbageCollection gc = new GarbageCollection();
 gc.PerformGarbageCollection(null);
 ```
 
-### AnointedAutomation.Compliance 1.0.2
+### AnointedAutomation.Compliance 1.0.3
 
 Typed results for an open-source compliance readiness audit: a run, its control results, findings and evidence, serialized to JSON, plus app-store readiness audits (Apple App Store, Google Play) with paste-ready privacy drafts. Readiness only, not a certification.
 
