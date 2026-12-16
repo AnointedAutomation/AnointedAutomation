@@ -84,20 +84,19 @@ namespace AnointedAutomation.DonationReceipts.Tests
         /// <summary>The year-end statement the statement snapshot covers.</summary>
         internal static YearEndStatement HouseholdStatement()
         {
-            CounterNumbering numbering = new CounterNumbering();
-            ReceiptOptions options = new ReceiptOptions(StatementTexts.Pub1771, new FixedClock(ClockDate), numbering, null);
-            List<Receipt> receipts = new List<Receipt>
+            List<Gift> gifts = new List<Gift>
             {
-                ReceiptBuilder.Build(Organization(), Donor(), Gift("gift-1", new DateOnly(2026, 1, 15), GiftKind.Cash, 12500L, null, new List<GiftBenefit>()), options),
-                ReceiptBuilder.Build(
-                    Organization(),
-                    Donor(),
-                    Gift("gift-2", new DateOnly(2026, 6, 10), GiftKind.Cash, 10000L, null, new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) }),
-                    options),
-                ReceiptBuilder.Build(Organization(), Donor(), Gift("gift-3", new DateOnly(2026, 9, 5), GiftKind.NonCash, null, "A used upright piano", new List<GiftBenefit>()), options)
+                Gift("gift-1", new DateOnly(2026, 1, 15), GiftKind.Cash, 12500L, null, new List<GiftBenefit>()),
+                Gift("gift-2", new DateOnly(2026, 6, 10), GiftKind.Cash, 10000L, null, new List<GiftBenefit> { new GiftBenefit("A concert ticket", 4000L, false, false) }),
+                Gift("gift-3", new DateOnly(2026, 9, 5), GiftKind.NonCash, null, "A used upright piano", new List<GiftBenefit>())
             };
+            StatementOptions options = new StatementOptions(
+                StatementTexts.Pub1771,
+                new FixedClock(ClockDate),
+                new HouseholdOptions(false, false, false, new List<(string, string)>()),
+                null);
 
-            return YearEndStatementBuilder.Build(Organization(), Donor(), receipts, 2026);
+            return StatementBuilder.Build(Organization(), new List<Donor> { Donor() }, gifts, 2026, options)[0];
         }
 
         private static HtmlReceiptTemplate Template()
@@ -168,6 +167,42 @@ namespace AnointedAutomation.DonationReceipts.Tests
             Assert.Contains("&amp; Co", html);
             Assert.DoesNotContain("<script>", html);
             Assert.Contains("<script>alert(1)</script> & Co", text);
+        }
+
+        /// <summary>Proves the signer tokens print the organization signer values, HTML-encoded.</summary>
+        [Fact]
+        public void Header_SignerTokens_UseOrganizationSigner()
+        {
+            Organization organization = new Organization("Example Charity", "00-0000000", Address(), false, "Pat & <Signer>", "Treasurer & Co");
+            Receipt receipt = ReceiptBuilder.Build(
+                organization,
+                Donor(),
+                Gift("gift-cash", new DateOnly(2026, 12, 1), GiftKind.Cash, 25000L, null, new List<GiftBenefit>()),
+                new ReceiptOptions(StatementTexts.Pub1771, new FixedClock(ClockDate), new CounterNumbering(), null));
+            HtmlReceiptTemplate template = new HtmlReceiptTemplate(new TemplateSections("<p>{signerName}</p>\n", "<p>{signerTitle}</p>\n"), "en");
+
+            string html = template.RenderHtml(receipt);
+
+            Assert.Contains("<p>Pat &amp; &lt;Signer&gt;</p>", html);
+            Assert.Contains("<p>Treasurer &amp; Co</p>", html);
+            Assert.DoesNotContain("<Signer>", html);
+        }
+
+        /// <summary>Proves a null organization signer renders as an empty token value, not a missing token.</summary>
+        [Fact]
+        public void Header_NullSignerTokens_RenderEmpty()
+        {
+            Organization organization = new Organization("Example Charity", "00-0000000", Address(), false, null, null);
+            Receipt receipt = ReceiptBuilder.Build(
+                organization,
+                Donor(),
+                Gift("gift-cash", new DateOnly(2026, 12, 1), GiftKind.Cash, 25000L, null, new List<GiftBenefit>()),
+                new ReceiptOptions(StatementTexts.Pub1771, new FixedClock(ClockDate), new CounterNumbering(), null));
+            HtmlReceiptTemplate template = new HtmlReceiptTemplate(new TemplateSections("<p>{signerName}|{signerTitle}</p>\n", "<p>{issuedOn}</p>\n"), "en");
+
+            string html = template.RenderHtml(receipt);
+
+            Assert.Contains("<p>|</p>", html);
         }
 
         /// <summary>Proves a token value that carries markup is encoded before it reaches the header.</summary>

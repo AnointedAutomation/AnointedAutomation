@@ -171,10 +171,10 @@ foreach (Household household in result.Households)
 `household.shared-email` (Warning) reports a join by email, and `household.do-not-merge-honored` (Info) reports a pair
 that stayed apart. A `DoNotMerge` pair is never joined, even when an email matches.
 
-## Templates
+## Templates and PDF
 
-`Receipt` and `YearEndStatement` carry data, never markup. `IReceiptTemplate` turns one receipt into HTML for the
-document and plain text for the email body:
+`Receipt` and `YearEndStatement` carry data, never markup. `IReceiptTemplate` turns one receipt or one year-end
+statement into HTML for the document and plain text for the email body:
 
 ```csharp
 using AnointedAutomation.DonationReceipts.Abstractions;
@@ -190,16 +190,29 @@ public sealed class MyReceiptTemplate : IReceiptTemplate
     {
         return receipt.ReceiptNumber + " " + receipt.DonorName + " " + receipt.Statement;
     }
+
+    public string RenderHtml(YearEndStatement statement)
+    {
+        return "<h1>" + statement.OrganizationName + "</h1><p>Year-end giving statement for " + statement.Year + "</p>";
+    }
+
+    public string RenderText(YearEndStatement statement)
+    {
+        return statement.HouseholdId + " " + statement.Year + " " + statement.OrganizationName;
+    }
 }
 ```
 
+### Stock template
+
 The stock `HtmlReceiptTemplate` turns one `Receipt` or one `YearEndStatement` into a complete HTML document and the
 plain text of an email body. Its header and footer come from `TemplateSections(header, footer)`, and both sections
-support the tokens `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}`. A token
-value that carries markup is HTML-encoded before it reaches the page, so a donor name or organization name cannot inject
-HTML; an unknown token throws instead of rendering blank. `TemplateSections` rejects a null header or footer. The pass-
-through `PassThroughHtmlRenderer` returns the rendered HTML as UTF-8 bytes with no byte order mark, ready for a PDF
-engine wired through `IReceiptRenderer`.
+support the tokens `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}`. The
+signer values come from the `Organization` that built the receipt or statement, and a null signer renders as an empty
+string only in the token. A token value that carries markup is HTML-encoded before it reaches the page, so a donor name
+or organization name cannot inject HTML; an unknown token throws instead of rendering blank. `TemplateSections` rejects
+a null header or footer. The pass-through `PassThroughHtmlRenderer` returns the rendered HTML as UTF-8 bytes with no
+byte order mark, ready for a PDF engine wired through `IReceiptRenderer`.
 
 The example's `ExampleReceiptTemplate` is a complete small template; copy it as a starting point. A template decides
 wording and layout only, so it must print `Receipt.Statement` as it is: that sentence is what the IRS rules decided.

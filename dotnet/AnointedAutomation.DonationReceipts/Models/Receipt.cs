@@ -22,6 +22,8 @@ namespace AnointedAutomation.DonationReceipts
             DateOnly issuedOn,
             string organizationName,
             string organizationEin,
+            string? signerName,
+            string? signerTitle,
             string donorId,
             string donorName,
             string giftId,
@@ -38,6 +40,8 @@ namespace AnointedAutomation.DonationReceipts
             IssuedOn = issuedOn;
             OrganizationName = organizationName;
             OrganizationEin = organizationEin;
+            SignerName = signerName;
+            SignerTitle = signerTitle;
             DonorId = donorId;
             DonorName = donorName;
             GiftId = giftId;
@@ -62,6 +66,12 @@ namespace AnointedAutomation.DonationReceipts
 
         /// <summary>The charity's employer identification number, in <c>NN-NNNNNNN</c> form.</summary>
         public string OrganizationEin { get; }
+
+        /// <summary>The name of the person who signs the acknowledgment, when the organization has one.</summary>
+        internal string? SignerName { get; }
+
+        /// <summary>The title of the person who signs the acknowledgment, when the organization has one.</summary>
+        internal string? SignerTitle { get; }
 
         /// <summary>The caller's stable donor id.</summary>
         public string DonorId { get; }

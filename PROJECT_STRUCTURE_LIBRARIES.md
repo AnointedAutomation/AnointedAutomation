@@ -595,7 +595,7 @@ readable text, JSON and exit codes, checked against the `cli` goldens (#981); `s
 test injects a fake resolver.
 Tests: `AnointedAutomation.Deliverability.Cli.Tests`.
 
-### 19. AnointedAutomation.DonationReceipts v1.0.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
+### 19. AnointedAutomation.DonationReceipts v1.1.0 (`dotnet/AnointedAutomation.DonationReceipts/`)
 Per-gift written acknowledgments for charitable gifts with no runtime dependencies (epic #825; the skeleton and shared
 model land in #826). Namespaces: `AnointedAutomation.DonationReceipts` (models, households and the internal
 `ModelValidator`; the `Models/`, `Households/` and `Validation/` folders all declare this root namespace),

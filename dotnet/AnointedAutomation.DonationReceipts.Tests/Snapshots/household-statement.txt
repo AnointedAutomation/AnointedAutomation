@@ -10,7 +10,7 @@ Gifts
 2026-01-15 gift-1 $125.00
 Goods or services: No goods or services were provided in exchange for this contribution.
 2026-06-10 gift-2 $100.00
-Goods or services: In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00. The amount of the contribution deductible for federal income tax purposes is limited to the excess of $100.00 over the value of goods or services provided, $40.00.
+Goods or services: In exchange for this contribution, the organization provided A concert ticket with a good-faith estimated value of $40.00.
 2026-09-05 gift-3 Property: A used upright piano (not valued)
 Goods or services: No goods or services were provided in exchange for this contribution.
 

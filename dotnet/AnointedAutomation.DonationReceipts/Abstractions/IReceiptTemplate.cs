@@ -1,5 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
+
 namespace AnointedAutomation.DonationReceipts.Abstractions
 {
     /// <summary>
@@ -21,11 +23,19 @@ namespace AnointedAutomation.DonationReceipts.Abstractions
         /// <summary>Renders one year-end statement as HTML.</summary>
         /// <param name="statement">The statement to render.</param>
         /// <returns>The HTML document, ending with a line feed.</returns>
-        string RenderHtml(YearEndStatement statement);
+        /// <exception cref="NotSupportedException">The template does not render statements.</exception>
+        string RenderHtml(YearEndStatement statement)
+        {
+            throw new NotSupportedException("This template does not render year-end statements.");
+        }
 
         /// <summary>Renders one year-end statement as plain text, for the email body.</summary>
         /// <param name="statement">The statement to render.</param>
         /// <returns>The plain text statement.</returns>
-        string RenderText(YearEndStatement statement);
+        /// <exception cref="NotSupportedException">The template does not render statements.</exception>
+        string RenderText(YearEndStatement statement)
+        {
+            throw new NotSupportedException("This template does not render year-end statements.");
+        }
     }
 }

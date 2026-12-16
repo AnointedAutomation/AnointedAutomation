@@ -89,7 +89,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append("</head>\n");
             html.Append("<body>\n");
             html.Append("<header>\n");
-            html.Append(Resolve(_sections.Header, receipt.OrganizationName, receipt.OrganizationEin, issuedOn));
+            html.Append(Resolve(_sections.Header, receipt.OrganizationName, receipt.OrganizationEin, receipt.SignerName, receipt.SignerTitle, issuedOn));
             html.Append("</header>\n");
             html.Append("<section>\n");
             html.Append("<p>Written acknowledgment of a charitable contribution</p>\n");
@@ -124,7 +124,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             }
 
             html.Append("<footer>\n");
-            html.Append(Resolve(_sections.Footer, receipt.OrganizationName, receipt.OrganizationEin, issuedOn));
+            html.Append(Resolve(_sections.Footer, receipt.OrganizationName, receipt.OrganizationEin, receipt.SignerName, receipt.SignerTitle, issuedOn));
             html.Append("</footer>\n");
             html.Append("</body>\n");
             html.Append("</html>\n");
@@ -199,7 +199,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append("</head>\n");
             html.Append("<body>\n");
             html.Append("<header>\n");
-            html.Append(Resolve(_sections.Header, statement.OrganizationName, statement.OrganizationEin, issuedOn));
+            html.Append(Resolve(_sections.Header, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
             html.Append("</header>\n");
             html.Append("<section>\n");
             html.Append("<p>Year-end giving statement for ").Append(Encode(YearText(statement.Year))).Append("</p>\n");
@@ -239,7 +239,7 @@ namespace AnointedAutomation.DonationReceipts.Templates
             html.Append("</table>\n");
             html.Append("</section>\n");
             html.Append("<footer>\n");
-            html.Append(Resolve(_sections.Footer, statement.OrganizationName, statement.OrganizationEin, issuedOn));
+            html.Append(Resolve(_sections.Footer, statement.OrganizationName, statement.OrganizationEin, statement.SignerName, statement.SignerTitle, issuedOn));
             html.Append("</footer>\n");
             html.Append("</body>\n");
             html.Append("</html>\n");
@@ -290,13 +290,13 @@ namespace AnointedAutomation.DonationReceipts.Templates
         }
 
         /// <summary>Replaces the section tokens with HTML-encoded values.</summary>
-        private static string Resolve(string fragment, string organizationName, string organizationEin, string issuedOn)
+        private static string Resolve(string fragment, string organizationName, string organizationEin, string? signerName, string? signerTitle, string issuedOn)
         {
             Dictionary<string, string> values = new Dictionary<string, string>(StringComparer.Ordinal);
             values.Add("organizationName", Encode(organizationName));
             values.Add("organizationEin", Encode(organizationEin));
-            values.Add("signerName", string.Empty);
-            values.Add("signerTitle", string.Empty);
+            values.Add("signerName", Encode(signerName));
+            values.Add("signerTitle", Encode(signerTitle));
             values.Add("issuedOn", Encode(issuedOn));
             return TokenReplacer.Replace(fragment, values);
         }
