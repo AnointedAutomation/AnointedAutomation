@@ -123,6 +123,24 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>
+        /// Proves the sitelink report keeps each asset's text, final URL, status and campaign, so the minimum rule can
+        /// count unique enabled assets and tell account level from campaign level.
+        /// </summary>
+        [Fact]
+        public void FromReports_SitelinkAssets_KeepTextUrlStatusAndCampaign()
+        {
+            AccountSnapshot snapshot = SnapshotBuilder.FromReports(AllReports());
+
+            Assert.Equal(3, snapshot.Sitelinks.Count);
+            Assert.Equal("Get Help Today", snapshot.Sitelinks[0].Text);
+            Assert.Equal("https://example.org/help", snapshot.Sitelinks[0].FinalUrl);
+            Assert.Equal(EntityStatus.Enabled, snapshot.Sitelinks[0].status);
+            Assert.Null(snapshot.Sitelinks[0].campaignName);
+            Assert.Equal("Meals for Families", snapshot.Sitelinks[1].campaignName);
+            Assert.Equal(EntityStatus.Paused, snapshot.Sitelinks[2].status);
+        }
+
+        /// <summary>
         /// Proves a keyword report with two title rows above the header and a totals row below the data loads only the
         /// data rows.
         /// </summary>
@@ -305,6 +323,23 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Equal("Meals for Families", snapshot.Campaigns[0].Name);
             Assert.Single(snapshot.loadedReports);
             Assert.Equal(ReportType.Campaign, snapshot.loadedReports[0]);
+        }
+
+        /// <summary>Proves a sitelink final URL that is not an absolute web address is refused with the report and row.</summary>
+        [Fact]
+        public void FromReports_InvalidSitelinkUrl_Throws()
+        {
+            ReportSet reports = new ReportSet();
+            reports.Add(ReportType.Campaign, "Campaign,Campaign status,Campaign type\nMeals for Families,Enabled,Search\n");
+            reports.Add(
+                ReportType.SitelinkAsset,
+                "Sitelink text,Final URL,Status,Campaign\nDonate,not a web address,Enabled,Meals for Families\n");
+
+            AdGrantsCsvException error = Assert.Throws<AdGrantsCsvException>(() => SnapshotBuilder.FromReports(reports));
+
+            Assert.Equal(ReportType.SitelinkAsset, error.Report);
+            Assert.Equal("Final URL", error.Column);
+            Assert.Equal(2, error.Row);
         }
     }
 }

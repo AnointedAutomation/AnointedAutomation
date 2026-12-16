@@ -482,6 +482,76 @@ namespace AnointedAutomation.AdGrantsCompliance
         public IReadOnlyList<AdGroupData> AdGroups { get; }
     }
 
+    /// <summary>
+    /// One sitelink asset, at account level or in one campaign. Two assets are the same when their text and their final
+    /// URL match after the text is trimmed and lowercased and the URL is trimmed.
+    /// </summary>
+    public sealed class SitelinkAsset
+    {
+        /// <summary>Creates a sitelink asset.</summary>
+        /// <param name="Text">The asset text, for example <c>Donate today</c>. Not null or blank.</param>
+        /// <param name="FinalUrl">The landing page as an absolute web address. Not null or blank.</param>
+        /// <param name="status">The served state. <see cref="EntityStatus.Unknown"/> is rejected.</param>
+        /// <param name="campaignName">The campaign the asset belongs to, or null for an account level asset.</param>
+        /// <exception cref="ArgumentException">A string is null or blank, the URL is not an absolute web address, or the status is Unknown.</exception>
+        public SitelinkAsset(string Text, string FinalUrl, EntityStatus status, string? campaignName)
+        {
+            if (string.IsNullOrWhiteSpace(Text))
+            {
+                throw new ArgumentException("A sitelink asset needs text.", nameof(Text));
+            }
+            if (string.IsNullOrWhiteSpace(FinalUrl))
+            {
+                throw new ArgumentException("A sitelink asset needs a final URL.", nameof(FinalUrl));
+            }
+            if (!IsWebAddress(FinalUrl))
+            {
+                throw new ArgumentException("A sitelink final URL is an absolute web address.", nameof(FinalUrl));
+            }
+            if (status == EntityStatus.Unknown)
+            {
+                throw new ArgumentException("A sitelink asset needs a status.", nameof(status));
+            }
+
+            this.Text = Text;
+            this.FinalUrl = FinalUrl;
+            this.status = status;
+            this.campaignName = string.IsNullOrWhiteSpace(campaignName) ? null : campaignName;
+        }
+
+        /// <summary>Tells whether a text is an absolute web address with the http or https scheme.</summary>
+        /// <param name="text">The URL text.</param>
+        /// <returns>True when the text parses as an absolute web address.</returns>
+        internal static bool IsWebAddress(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                return false;
+            }
+
+            Uri? uri;
+            if (!Uri.TryCreate(text, UriKind.Absolute, out uri) || uri == null)
+            {
+                return false;
+            }
+
+            return string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(uri.Scheme, Uri.UriSchemeHttps, StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>The asset text.</summary>
+        public string Text { get; }
+
+        /// <summary>The landing page.</summary>
+        public string FinalUrl { get; }
+
+        /// <summary>The served state.</summary>
+        public EntityStatus status { get; }
+
+        /// <summary>The campaign the asset belongs to, or null for an account level asset.</summary>
+        public string? campaignName { get; }
+    }
+
     /// <summary>One month of account performance.</summary>
     public sealed class MonthlyPerformance
     {
@@ -642,27 +712,27 @@ namespace AnointedAutomation.AdGrantsCompliance
 
     /// <summary>
     /// The exported account at one point in time: its campaigns with ad groups, ads and keywords, the monthly account
-    /// performance, the sitelink asset count, the conversion tracking setup and the conversion actions. The rules read
-    /// only this.
+    /// performance, the sitelink assets, the conversion tracking setup and the conversion actions. The rules read only
+    /// this.
     /// </summary>
     public sealed class AccountSnapshot
     {
         /// <summary>Creates a snapshot.</summary>
         /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
         /// <param name="Months">The monthly performance, oldest first. Not null.</param>
-        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Sitelinks">The sitelink assets, account level and campaign level. Not null.</param>
         /// <param name="Conversion">The conversion tracking setup. Not null.</param>
-        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentException">The campaign list is empty.</exception>
         /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
         public AccountSnapshot(
             IReadOnlyList<CampaignData> Campaigns,
             IReadOnlyList<MonthlyPerformance> Months,
-            int sitelinkAssets,
+            IReadOnlyList<SitelinkAsset> Sitelinks,
             ConversionTracking Conversion)
             : this(
                 Campaigns,
                 Months,
-                sitelinkAssets,
+                Sitelinks,
                 Conversion,
                 null,
                 new List<ReportType>().AsReadOnly())
@@ -672,39 +742,45 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>Creates a snapshot with the list of reports it was read from.</summary>
         /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
         /// <param name="Months">The monthly performance, oldest first. Not null.</param>
-        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Sitelinks">The sitelink assets, account level and campaign level. Not null.</param>
         /// <param name="Conversion">The conversion tracking setup. Not null.</param>
         /// <param name="loadedReports">The reports the snapshot was read from, in enum order. Not null.</param>
-        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentException">The campaign list is empty.</exception>
         /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
         public AccountSnapshot(
             IReadOnlyList<CampaignData> Campaigns,
             IReadOnlyList<MonthlyPerformance> Months,
-            int sitelinkAssets,
+            IReadOnlyList<SitelinkAsset> Sitelinks,
             ConversionTracking Conversion,
             IReadOnlyList<ReportType> loadedReports)
-            : this(Campaigns, Months, sitelinkAssets, Conversion, null, loadedReports)
+            : this(
+                Campaigns,
+                Months,
+                Sitelinks,
+                Conversion,
+                null,
+                loadedReports)
         {
         }
 
         /// <summary>Creates a snapshot with the conversion actions the export lists.</summary>
         /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
         /// <param name="Months">The monthly performance, oldest first. Not null.</param>
-        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Sitelinks">The sitelink assets, account level and campaign level. Not null.</param>
         /// <param name="Conversion">The conversion tracking setup. Not null.</param>
         /// <param name="ConversionActions">The conversion actions, or null when the snapshot has no conversion action report.</param>
-        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentException">The campaign list is empty.</exception>
         /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
         public AccountSnapshot(
             IReadOnlyList<CampaignData> Campaigns,
             IReadOnlyList<MonthlyPerformance> Months,
-            int sitelinkAssets,
+            IReadOnlyList<SitelinkAsset> Sitelinks,
             ConversionTracking Conversion,
             IReadOnlyList<ConversionAction>? ConversionActions)
             : this(
                 Campaigns,
                 Months,
-                sitelinkAssets,
+                Sitelinks,
                 Conversion,
                 ConversionActions,
                 new List<ReportType>().AsReadOnly())
@@ -714,16 +790,16 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>Creates a snapshot with the conversion actions and the list of reports it was read from.</summary>
         /// <param name="Campaigns">The campaigns, in export order. Not null and not empty.</param>
         /// <param name="Months">The monthly performance, oldest first. Not null.</param>
-        /// <param name="sitelinkAssets">The number of account and campaign sitelink assets. Not negative.</param>
+        /// <param name="Sitelinks">The sitelink assets, account level and campaign level. Not null.</param>
         /// <param name="Conversion">The conversion tracking setup. Not null.</param>
         /// <param name="ConversionActions">The conversion actions, or null when the snapshot has no conversion action report.</param>
         /// <param name="loadedReports">The reports the snapshot was read from, in enum order. Not null.</param>
-        /// <exception cref="ArgumentException">The campaign list is empty, or the sitelink count is negative.</exception>
+        /// <exception cref="ArgumentException">The campaign list is empty.</exception>
         /// <exception cref="ArgumentNullException">A list or the conversion record is null.</exception>
         public AccountSnapshot(
             IReadOnlyList<CampaignData> Campaigns,
             IReadOnlyList<MonthlyPerformance> Months,
-            int sitelinkAssets,
+            IReadOnlyList<SitelinkAsset> Sitelinks,
             ConversionTracking Conversion,
             IReadOnlyList<ConversionAction>? ConversionActions,
             IReadOnlyList<ReportType> loadedReports)
@@ -740,9 +816,9 @@ namespace AnointedAutomation.AdGrantsCompliance
             {
                 throw new ArgumentNullException(nameof(Months));
             }
-            if (sitelinkAssets < 0)
+            if (Sitelinks == null)
             {
-                throw new ArgumentException("The sitelink count is not negative.", nameof(sitelinkAssets));
+                throw new ArgumentNullException(nameof(Sitelinks));
             }
             if (Conversion == null)
             {
@@ -755,7 +831,7 @@ namespace AnointedAutomation.AdGrantsCompliance
 
             this.Campaigns = Campaigns;
             this.Months = Months;
-            this.sitelinkAssets = sitelinkAssets;
+            this.Sitelinks = Sitelinks;
             this.Conversion = Conversion;
             this.ConversionActions = ConversionActions;
             this.loadedReports = loadedReports;
@@ -767,8 +843,11 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The monthly performance, oldest first.</summary>
         public IReadOnlyList<MonthlyPerformance> Months { get; }
 
-        /// <summary>The number of account and campaign sitelink assets.</summary>
-        public int sitelinkAssets { get; }
+        /// <summary>The number of account and campaign sitelink assets, derived from <see cref="Sitelinks"/>.</summary>
+        public int sitelinkAssets { get { return this.Sitelinks.Count; } }
+
+        /// <summary>The sitelink assets, account level and campaign level.</summary>
+        public IReadOnlyList<SitelinkAsset> Sitelinks { get; }
 
         /// <summary>The conversion tracking setup.</summary>
         public ConversionTracking Conversion { get; }

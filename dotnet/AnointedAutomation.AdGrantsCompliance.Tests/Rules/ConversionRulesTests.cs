@@ -176,7 +176,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             AccountSnapshot snapshot = new AccountSnapshot(
                 new List<CampaignData> { SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")) }.AsReadOnly(),
                 new List<MonthlyPerformance> { SampleAccount.Month(2026, 10, 1000, 20, 3) }.AsReadOnly(),
-                2,
+                SampleAccount.TwoSitelinks(),
                 new ConversionTracking(false, ConversionCategory.Other),
                 new List<ConversionAction>().AsReadOnly());
 
@@ -201,7 +201,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             AccountSnapshot snapshot = new AccountSnapshot(
                 new List<CampaignData> { SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")) }.AsReadOnly(),
                 new List<MonthlyPerformance> { SampleAccount.Month(2026, 10, 1000, 100, 10) }.AsReadOnly(),
-                2,
+                SampleAccount.TwoSitelinks(),
                 new ConversionTracking(true, ConversionCategory.None),
                 actions.AsReadOnly());
 
@@ -233,7 +233,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return new AccountSnapshot(
                 campaigns.AsReadOnly(),
                 new List<MonthlyPerformance>(months).AsReadOnly(),
-                2,
+                SampleAccount.TwoSitelinks(),
                 new ConversionTracking(true, ConversionCategory.Other),
                 actions);
         }

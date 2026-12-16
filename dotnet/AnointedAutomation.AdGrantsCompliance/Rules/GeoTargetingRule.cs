@@ -46,8 +46,9 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     }
                 }
 
-                if (includedTargets == 0)
+                if (includedTargets == 0 && campaign.status != EntityStatus.Enabled)
                 {
+                    // GeoMissingRule reports an enabled campaign with no target, so this rule defers to it.
                     string message = "Campaign '" + campaign.Name + "' has no location target. Add the cities or the"
                         + " region you serve.";
                     findings.Add(Finding(AdGrantSeverity.Error, message, campaign.Name));
@@ -66,6 +67,12 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
                     GeoTarget target = campaign.GeoTargets[j];
                     // An excluded location is kept away from the ads, so how broad it is does not matter.
                     if (target.excluded)
+                    {
+                        continue;
+                    }
+                    // GeoMissingRule reports the all-countries target of an enabled campaign, so this rule defers to it.
+                    if (campaign.status == EntityStatus.Enabled
+                        && string.Equals(target.Name.Trim(), GeoMissingRule.AllCountriesAndTerritories, StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }

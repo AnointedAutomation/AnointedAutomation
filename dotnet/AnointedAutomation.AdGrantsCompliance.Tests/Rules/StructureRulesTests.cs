@@ -23,7 +23,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             return new AccountSnapshot(
                 campaigns.AsReadOnly(),
                 months.AsReadOnly(),
-                2,
+                SampleAccount.TwoSitelinks(),
                 new ConversionTracking(true, ConversionCategory.Other));
         }
 

@@ -113,9 +113,12 @@ its own.
 | `quality-score` | Error | **Unconfirmed** | No keyword has a Quality Score at or below the threshold (1 and 2 by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) | 2026-12-09 |
 | `single-word-keyword` | Error | Confirmed | No single-word keyword, except the ten documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) | 2026-12-09 |
 | `geo-targeting` | Error, and Warning for a broad target | Confirmed | Each campaign has a location target and uses the presence setting | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `geo.missing` | Error | Confirmed | Each enabled campaign targets specific locations and does not target every country | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `geo.broader-than-service-area` | Warning, and one Info finding when no service area is declared | Confirmed | Each targeted location of an enabled campaign is inside `ComplianceOptions.ServiceAreaLocations` | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 | `structure.ad-groups-per-campaign` | Error | Confirmed | Each enabled campaign holds at least 2 enabled ad groups; a Smart or Performance Max campaign is not checked | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) | 2026-12-09 |
 | `structure.ads-per-ad-group` | Warning | **Unconfirmed** | Each enabled ad group holds at least 2 enabled ads, or one enabled responsive search ad | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) | 2026-12-09 |
 | `sitelinks` | Error | Confirmed | The account holds at least 2 sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `sitelinks.minimum` | Error | Confirmed | The account, or each enabled campaign with `ComplianceOptions.SitelinksPerCampaign`, holds at least 2 unique enabled sitelink assets | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 | `conversion.none` | Error, and Warning for an account created before 2018-01-01 | Confirmed | At least one enabled conversion action is counted in Conversions | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 | `conversion.zero-month` | Error, and Warning for the current month | Confirmed | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 | `conversion.non-qualifying` | Warning | Confirmed | A page view, visit, time-on-site or scroll action (matched by name or type) is filed in `Other` and kept out of Conversions, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
@@ -151,9 +154,12 @@ The matrix below is read by `CoverageMatrixTests`: every rule id appears once, a
 | `quality-score` | https://support.google.com/nonprofits/answer/9314402 | 2026-12-09 | Unconfirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-quality-score)` | `Edge_ExpectedOutcome(edge-quality-score)` |
 | `single-word-keyword` | https://support.google.com/nonprofits/answer/7587473 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-single-word-keyword)` | `Edge_ExpectedOutcome(edge-single-word-keyword)` |
 | `geo-targeting` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-geo-targeting)` | `Edge_ExpectedOutcome(edge-geo-targeting)` |
+| `geo.missing` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-geo.missing)` | `Edge_ExpectedOutcome(edge-geo.missing)` |
+| `geo.broader-than-service-area` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-geo.broader-than-service-area)` | `Edge_ExpectedOutcome(edge-geo.broader-than-service-area)` |
 | `structure.ad-groups-per-campaign` | https://support.google.com/nonprofits/answer/9314402 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-structure-ad-groups-per-campaign)` | `Edge_ExpectedOutcome(edge-structure-ad-groups-per-campaign)` |
 | `structure.ads-per-ad-group` | https://support.google.com/nonprofits/answer/9314402 | 2026-12-09 | Unconfirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-structure-ads-per-ad-group)` | `Edge_ExpectedOutcome(edge-structure-ads-per-ad-group)` |
 | `sitelinks` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-sitelinks)` | `Edge_ExpectedOutcome(edge-sitelinks)` |
+| `sitelinks.minimum` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-sitelinks.minimum)` | `Edge_ExpectedOutcome(edge-sitelinks.minimum)` |
 | `conversion.none` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-conversion-none)` | `Edge_ExpectedOutcome(edge-conversion-none)` |
 | `conversion.zero-month` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-conversion-zero-month)` | `Edge_ExpectedOutcome(edge-conversion-zero-month)` |
 | `conversion.non-qualifying` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-conversion-non-qualifying)` | `Edge_ExpectedOutcome(edge-conversion-non-qualifying)` |
@@ -171,6 +177,8 @@ no option has a hidden fallback.
 |---|---|---|
 | `qualityScoreThreshold` | `2` | The highest Quality Score the rule reports, 1 to 10. |
 | `minimumSitelinks` | `2` | The least number of sitelink assets, not negative. |
+| `SitelinksPerCampaign` | `false` | Judge each enabled campaign on its own sitelink assets plus the account level ones. |
+| `ServiceAreaLocations` | empty | The places the organization serves, compared without case and with the ends trimmed; empty gives one Info skip. |
 | `requireTwoAdsPerAdGroup` | `true` | Report an enabled ad group with fewer than two enabled ads. |
 | `treatRsaAsSatisfying` | `true` | Treat one enabled responsive search ad as satisfying the two ads rule. |
 | `BrandTerms` | empty | The organization's own brand terms, allowed as single-word keywords. |
