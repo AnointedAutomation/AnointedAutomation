@@ -91,7 +91,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 () => new AccountSnapshot(
                     new List<CampaignData>().AsReadOnly(),
                     new List<MonthlyPerformance>().AsReadOnly(),
-                    2,
+                    SampleAccount.TwoSitelinks(),
                     new ConversionTracking(true, ConversionCategory.Other)));
         }
 
@@ -110,6 +110,39 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
 
             Assert.True(month.ClickThroughRatePercent.HasValue);
             Assert.Equal(0m, month.ClickThroughRatePercent.Value);
+        }
+
+        /// <summary>A sitelink asset without text is refused, because the uniqueness key needs it.</summary>
+        [Fact]
+        public void SitelinkAsset_BlankText_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new SitelinkAsset(" ", "https://example.org/donate", EntityStatus.Enabled, null));
+        }
+
+        /// <summary>A sitelink asset whose final URL is not an absolute web address is refused.</summary>
+        [Fact]
+        public void SitelinkAsset_InvalidUrl_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new SitelinkAsset("Donate", "not a web address", EntityStatus.Enabled, null));
+        }
+
+        /// <summary>A sitelink asset with an unknown status is refused, so a missing status is never guessed.</summary>
+        [Fact]
+        public void SitelinkAsset_UnknownStatus_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new SitelinkAsset("Donate", "https://example.org/donate", EntityStatus.Unknown, null));
+        }
+
+        /// <summary>A blank campaign cell makes an account level asset, not a campaign asset.</summary>
+        [Fact]
+        public void SitelinkAsset_BlankCampaign_IsAccountLevel()
+        {
+            SitelinkAsset asset = new SitelinkAsset("Donate", "https://example.org/donate", EntityStatus.Enabled, " ");
+
+            Assert.Null(asset.campaignName);
         }
     }
 }

@@ -146,11 +146,11 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>
-        /// Proves a campaign whose only target is an exclusion is an error, because it shows its ads everywhere and
-        /// the excluded row must not stand in for a target.
+        /// Proves an enabled campaign whose only target is an exclusion is reported once, by GeoMissingRule, because
+        /// GeoTargetingRule defers to it.
         /// </summary>
         [Fact]
-        public void GeoTargeting_OnlyExcludedTargets_IsAnError()
+        public void GeoTargeting_OnlyExcludedTargets_DefersToGeoMissingRule()
         {
             List<GeoTarget> targets = new List<GeoTarget>
             {
@@ -162,18 +162,57 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                     targets.AsReadOnly(),
                     SampleAccount.AdGroup("mentoring", 2)));
 
-            IReadOnlyList<AdGrantsFinding> findings = new GeoTargetingRule().Evaluate(snapshot);
+            Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
+            IReadOnlyList<AdGrantsFinding> findings = new GeoMissingRule().Evaluate(snapshot);
+
+            Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
+            Assert.Equal("geo.missing", findings[0].RuleId);
+        }
+
+        /// <summary>An enabled campaign with no target is reported once, by GeoMissingRule, because GeoTargetingRule defers to it.</summary>
+        [Fact]
+        public void GeoTargeting_NoTarget_DefersToGeoMissingRule()
+        {
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOf(
+                    GeoSetting.Presence,
+                    new List<GeoTarget>().AsReadOnly(),
+                    SampleAccount.AdGroup("mentoring", 2)));
+
+            Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
+            IReadOnlyList<AdGrantsFinding> findings = new GeoMissingRule().Evaluate(snapshot);
 
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
         }
 
-        /// <summary>A campaign with no target at all is an error.</summary>
+        /// <summary>
+        /// Proves an enabled campaign that targets every country is reported once, by GeoMissingRule, because
+        /// GeoTargetingRule defers its all-countries target to it.
+        /// </summary>
         [Fact]
-        public void GeoTargeting_NoTarget_IsAnError()
+        public void GeoTargeting_AllCountries_DefersToGeoMissingRule()
         {
             AccountSnapshot snapshot = SampleAccount.Snapshot(
-                SampleAccount.CampaignOf(
+                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.AllCountries()));
+
+            Assert.Empty(new GeoTargetingRule().Evaluate(snapshot));
+            IReadOnlyList<AdGrantsFinding> findings = new GeoMissingRule().Evaluate(snapshot);
+
+            AdGrantsFinding finding = Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Error, finding.severity);
+            Assert.Equal("geo.missing", finding.RuleId);
+        }
+
+        /// <summary>A paused campaign with no target is still an error of the old rule, because GeoMissingRule skips paused campaigns.</summary>
+        [Fact]
+        public void GeoTargeting_PausedCampaignNoTarget_IsAnError()
+        {
+            AccountSnapshot snapshot = SampleAccount.Snapshot(
+                SampleAccount.CampaignOfStatus(
+                    "Community Outreach",
+                    EntityStatus.Paused,
                     GeoSetting.Presence,
                     new List<GeoTarget>().AsReadOnly(),
                     SampleAccount.AdGroup("mentoring", 2)));
@@ -244,15 +283,35 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Empty(new AdsPerAdGroupRule(false, true).Evaluate(snapshot));
         }
 
-        /// <summary>One sitelink asset is an error, because the policy asks for two.</summary>
+        /// <summary>One sitelink asset gives one error, from SitelinksMinimumRule, because SitelinkRule defers to it.</summary>
         [Fact]
-        public void Sitelink_OneAsset_IsAnError()
+        public void Sitelink_OneAsset_DefersToSitelinksMinimumRule()
         {
             AccountSnapshot snapshot = SampleAccount.SnapshotWithSitelinks(
-                1,
+                new List<SitelinkAsset>
+                {
+                    SampleAccount.Sitelink("Donate", "https://example.org/donate"),
+                }.AsReadOnly(),
                 SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
 
-            IReadOnlyList<AdGrantsFinding> findings = new SitelinkRule(2).Evaluate(snapshot);
+            Assert.Empty(new SitelinkRule(2).Evaluate(snapshot));
+            IReadOnlyList<AdGrantsFinding> findings = new SitelinksMinimumRule(false).Evaluate(snapshot);
+
+            Assert.Single(findings);
+            Assert.Equal(AdGrantSeverity.Error, findings[0].severity);
+            Assert.Equal("sitelinks.minimum", findings[0].RuleId);
+        }
+
+        /// <summary>A minimum above the new rule's two still reports when the new rule passes, so minimumSitelinks keeps working.</summary>
+        [Fact]
+        public void Sitelink_MinimumAboveNewRule_ReportsShortfall()
+        {
+            AccountSnapshot snapshot = SampleAccount.SnapshotWithSitelinks(
+                SampleAccount.TwoSitelinks(),
+                SampleAccount.Campaign("Community", GeoSetting.Presence, SampleAccount.City("Denver")));
+
+            Assert.Empty(new SitelinksMinimumRule(false).Evaluate(snapshot));
+            IReadOnlyList<AdGrantsFinding> findings = new SitelinkRule(3).Evaluate(snapshot);
 
             Assert.Single(findings);
             Assert.Equal(AdGrantSeverity.Error, findings[0].severity);

@@ -1,6 +1,6 @@
 # Google Ad Grants compliance report
 
-Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
+Result: FAIL. Errors: 1. Warnings: 1. Info: 1.
 
 ## Non-qualifying conversions are excluded (conversion.non-qualifying)
 
@@ -74,6 +74,30 @@ Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 
 **Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
 
+## Location targeting stays within the service area (geo.broader-than-service-area)
+
+**Status:** Info
+
+**What the policy says:** Each targeted location of an enabled campaign is inside the service area the organization declares.
+
+**Why it matters:** Ads outside the community the organization serves spend the grant on people it cannot help.
+
+- Skipped: no ServiceAreaLocations were declared, so targeting breadth was not judged.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## Every campaign has specific location targeting (geo.missing)
+
+**Status:** Pass
+
+**What the policy says:** Each enabled campaign targets specific locations and does not target every country.
+
+**Why it matters:** Ads shown where nobody can use the service spend the grant without results.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
 ## Keywords with a Quality Score of 1 or 2 are not permitted (quality-score)
 
 **Status:** Pass
@@ -105,6 +129,18 @@ Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 **Status:** Pass
 
 **What the policy says:** The account holds at least 2 sitelink assets.
+
+**Why it matters:** Sitelinks take a person to the page they want and make the ad larger, which raises the click-through rate.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## At least 2 unique sitelink assets (sitelinks.minimum)
+
+**Status:** Pass
+
+**What the policy says:** The account holds at least 2 unique enabled sitelink assets with different text and landing pages.
 
 **Why it matters:** Sitelinks take a person to the page they want and make the ad larger, which raises the click-through rate.
 

@@ -23,6 +23,15 @@ namespace AnointedAutomation.AdGrantsCompliance
         /// <summary>The least number of sitelink assets, not negative. The policy value is 2.</summary>
         public int minimumSitelinks { get; set; } = 2;
 
+        /// <summary>True to judge each enabled campaign on its own sitelink assets plus the account level ones.</summary>
+        public bool SitelinksPerCampaign { get; set; }
+
+        /// <summary>
+        /// The places the organization serves, compared without case and with the ends trimmed. Empty means no service
+        /// area is declared, so the broadness rule judges nothing and says so in one Info finding.
+        /// </summary>
+        public System.Collections.Generic.IReadOnlyList<string> ServiceAreaLocations { get; set; } = Array.Empty<string>();
+
         /// <summary>True to report an ad group with fewer than two enabled ads.</summary>
         public bool requireTwoAdsPerAdGroup { get; set; } = true;
 

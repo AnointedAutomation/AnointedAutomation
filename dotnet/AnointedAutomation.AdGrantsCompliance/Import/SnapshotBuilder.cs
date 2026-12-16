@@ -61,7 +61,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             Dictionary<string, AdGroupDraft> adGroups = new Dictionary<string, AdGroupDraft>(StringComparer.Ordinal);
             List<ReportType> loadedReports = new List<ReportType>();
             Dictionary<DateOnly, MonthDraft> months = new Dictionary<DateOnly, MonthDraft>();
-            int sitelinkAssets = 0;
+            List<SitelinkAsset> sitelinks = new List<SitelinkAsset>();
             List<ConversionAction> conversionActions = new List<ConversionAction>();
 
             for (int i = 0; i < ReportOrder.Length; i++)
@@ -92,7 +92,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                         ReadLocations(report, campaignsByName);
                         break;
                     case ReportType.SitelinkAsset:
-                        sitelinkAssets = ReadSitelinkAssets(report, campaignsByName);
+                        ReadSitelinkAssets(report, campaignsByName, sitelinks);
                         break;
                     case ReportType.Conversion:
                         ReadConversions(report, conversionActions);
@@ -158,7 +158,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             return new AccountSnapshot(
                 campaignList.AsReadOnly(),
                 monthList.AsReadOnly(),
-                sitelinkAssets,
+                sitelinks.AsReadOnly(),
                 new ConversionTracking(tracked, category),
                 conversionActions.AsReadOnly(),
                 loadedReports.AsReadOnly());
@@ -315,22 +315,22 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
             }
         }
 
-        /// <summary>Reads the sitelink asset report and counts the assets.</summary>
+        /// <summary>Reads the sitelink asset report into the sitelink assets.</summary>
         /// <param name="report">The report.</param>
         /// <param name="campaignsByName">The campaigns by name.</param>
-        /// <returns>The number of sitelink assets.</returns>
+        /// <param name="sitelinks">The sitelink assets, in file order.</param>
         /// <exception cref="AdGrantsCsvException">A value is missing or not valid, or a campaign is unknown.</exception>
-        private static int ReadSitelinkAssets(
+        private static void ReadSitelinkAssets(
             Report report,
-            Dictionary<string, CampaignDraft> campaignsByName)
+            Dictionary<string, CampaignDraft> campaignsByName,
+            List<SitelinkAsset> sitelinks)
         {
-            int count = 0;
             for (int i = 0; i < report.Rows.Count; i++)
             {
                 CsvRow row = report.Rows[i];
-                report.Required(row, "Sitelink text");
-                report.Required(row, "Final URL");
-                ParseStatus(row, report, "Status");
+                string text = report.Required(row, "Sitelink text");
+                string finalUrl = report.Required(row, "Final URL");
+                EntityStatus status = ParseStatus(row, report, "Status");
                 string? campaignName = report.Value(row, "Campaign");
                 if (campaignName != null && !campaignsByName.ContainsKey(campaignName))
                 {
@@ -341,10 +341,17 @@ namespace AnointedAutomation.AdGrantsCompliance.Import
                         "The campaign '" + campaignName + "' is not in the campaign report.");
                 }
 
-                count++;
-            }
+                if (!SitelinkAsset.IsWebAddress(finalUrl))
+                {
+                    throw new AdGrantsCsvException(
+                        ReportType.SitelinkAsset,
+                        "Final URL",
+                        row.LineNumber,
+                        "The final URL '" + finalUrl + "' is not an absolute web address.");
+                }
 
-            return count;
+                sitelinks.Add(new SitelinkAsset(text, finalUrl, status, campaignName));
+            }
         }
 
         /// <summary>Reads the conversion action report.</summary>

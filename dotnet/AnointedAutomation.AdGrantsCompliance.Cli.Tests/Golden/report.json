@@ -3,9 +3,18 @@
   "counts": {
     "error": 1,
     "warning": 1,
-    "info": 0
+    "info": 1
   },
   "findings": [
+    {
+      "ruleId": "geo.broader-than-service-area",
+      "severity": "Info",
+      "confidence": "Confirmed",
+      "message": "Skipped: no ServiceAreaLocations were declared, so targeting breadth was not judged.",
+      "subject": null,
+      "sourceUrl": "https://support.google.com/nonprofits/answer/117827",
+      "verifiedOn": "2026-12-09"
+    },
     {
       "ruleId": "structure.ad-groups-per-campaign",
       "severity": "Error",
