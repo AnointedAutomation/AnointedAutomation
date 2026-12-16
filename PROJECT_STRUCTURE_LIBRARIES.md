@@ -813,6 +813,13 @@ Compare two record sets by configured keys, ISO 4217 currency and a decimal amou
 - Tests: `AnointedAutomation.Reconciliation.Tests`.
 - README.md: usage and reference.
 
+### 44. AnointedAutomation.StateMachines v1.0.0 (`dotnet/AnointedAutomation.StateMachines/`)
+Define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result; the library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.
+
+- Key types: `StateMachineBuilder<TState, TTrigger>`, `StateMachineDefinition<TState, TTrigger>`, `TransitionResult<TState, TTrigger>`, `TransitionOutcome`, `StateMachineDefinitionException`, `DefinitionProblem`
+- Tests: `AnointedAutomation.StateMachines.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)

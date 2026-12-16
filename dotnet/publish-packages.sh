@@ -87,6 +87,7 @@ declare -A PACKAGES=(
     ["AnointedAutomation.GraphTheory/AnointedAutomation.GraphTheory.csproj"]="anointedautomation.graphtheory"
     ["AnointedAutomation.DataMapper/AnointedAutomation.DataMapper.csproj"]="anointedautomation.datamapper"
     ["AnointedAutomation.Reconciliation/AnointedAutomation.Reconciliation.csproj"]="anointedautomation.reconciliation"
+    ["AnointedAutomation.StateMachines/AnointedAutomation.StateMachines.csproj"]="anointedautomation.statemachines"
     ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="anointedautomation.optimization"
     ["AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"]="anointedautomation.shopify"
     ["AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"]="anointedautomation.serialization"
