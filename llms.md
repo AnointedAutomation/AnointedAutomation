@@ -40,7 +40,7 @@ int size = matrix.Size;
 ```
 
 
-### AnointedAutomation.Algorithms.Cli 1.0.0
+### AnointedAutomation.Algorithms.Cli 1.0.1
 
 Run any algorithm of the AnointedAutomation.Algorithms catalog from a shell and print an exact, machine-readable result.
 
