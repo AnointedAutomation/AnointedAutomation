@@ -2,18 +2,6 @@
 
 Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 
-## The account click-through rate is at least 5 percent each month (account-ctr)
-
-**Status:** Pass
-
-**What the policy says:** The account keeps a click-through rate of at least 5 percent each month.
-
-**Why it matters:** A second month below the line can deactivate the account, so the rate is the first number the program checks.
-
-- Nothing to fix.
-
-**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
-
 ## Non-qualifying conversions are excluded (conversion.non-qualifying)
 
 **Status:** Pass
@@ -45,6 +33,30 @@ Result: FAIL. Errors: 1. Warnings: 1. Info: 0.
 **What the policy says:** The account records at least 1 conversion each month.
 
 **Why it matters:** A month with no conversion is the first sign the account is not working toward the program's goals.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## Account CTR at least 5% each month (ctr.monthly-below-5)
+
+**Status:** Pass
+
+**What the policy says:** The account keeps a click-through rate of at least 5 percent each month.
+
+**Why it matters:** A month below 5 percent is the first miss toward losing the grant, so the rate is the first number the program checks.
+
+- Nothing to fix.
+
+**Source:** https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+
+## No two consecutive months under 5% CTR (ctr.two-consecutive-months)
+
+**Status:** Pass
+
+**What the policy says:** The account must not fall below 5 percent click-through rate in two calendar months in a row.
+
+**Why it matters:** Two consecutive months below 5 percent can deactivate the account.
 
 - Nothing to fix.
 

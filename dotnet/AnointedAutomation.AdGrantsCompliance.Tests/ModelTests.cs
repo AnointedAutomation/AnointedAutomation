@@ -80,7 +80,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [Fact]
         public void Keyword_ScoreAboveTen_Throws()
         {
-            Assert.Throws<ArgumentException>(() => new KeywordData("mentoring", 11));
+            Assert.Throws<ArgumentException>(() => new KeywordData("mentoring", 11, null, null));
         }
 
         /// <summary>An account snapshot needs a campaign, so an empty export is never a silent pass.</summary>

@@ -38,7 +38,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// <param name="scenario">The fixture folder.</param>
         /// <param name="ruleId">The rule id the folder violates.</param>
         [Theory]
-        [InlineData("fail-account-ctr", "account-ctr")]
+        [InlineData("fail-account-ctr", "ctr.monthly-below-5")]
         [InlineData("fail-quality-score", "quality-score")]
         [InlineData("fail-single-word-keyword", "single-word-keyword")]
         [InlineData("fail-geo-targeting", "geo-targeting")]
@@ -70,7 +70,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         /// passes.
         /// </param>
         [Theory]
-        [InlineData("account-ctr", "edge-account-ctr", AdGrantSeverity.None)]
+        [InlineData("ctr.monthly-below-5", "edge-account-ctr", AdGrantSeverity.None)]
         [InlineData("quality-score", "edge-quality-score", AdGrantSeverity.None)]
         [InlineData("single-word-keyword", "edge-single-word-keyword", AdGrantSeverity.None)]
         [InlineData("geo-targeting", "edge-geo-targeting", AdGrantSeverity.Error)]
@@ -108,7 +108,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             string[] expected = new string[]
             {
-                "account-ctr",
+                "ctr.monthly-below-5",
+                "ctr.two-consecutive-months",
                 "quality-score",
                 "single-word-keyword",
                 "sitelinks",

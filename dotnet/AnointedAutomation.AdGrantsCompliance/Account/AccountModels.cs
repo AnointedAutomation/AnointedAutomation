@@ -245,8 +245,8 @@ namespace AnointedAutomation.AdGrantsCompliance
         public KeywordData(
             string Text,
             int qualityScore,
-            long? impressions = null,
-            long? clicks = null,
+            long? impressions,
+            long? clicks,
             string? MatchType = null,
             EntityStatus status = EntityStatus.Enabled)
         {
@@ -278,6 +278,20 @@ namespace AnointedAutomation.AdGrantsCompliance
 
         /// <summary>The clicks of the keyword, or null when the export has none.</summary>
         public long? clicks { get; }
+
+        /// <summary>The keyword click-through rate as a ratio, or null when the export gives no impressions or no clicks.</summary>
+        public decimal? ClickThroughRate
+        {
+            get
+            {
+                if (this.impressions == null || this.clicks == null || this.impressions == 0)
+                {
+                    return null;
+                }
+
+                return (decimal)this.clicks.Value / (decimal)this.impressions.Value;
+            }
+        }
 
         /// <summary>The match type as the export names it, or null when the export does not say.</summary>
         public string? MatchType { get; }
@@ -414,8 +428,8 @@ namespace AnointedAutomation.AdGrantsCompliance
             GeoSetting geoSetting,
             IReadOnlyList<GeoTarget> GeoTargets,
             IReadOnlyList<AdGroupData> AdGroups,
-            EntityStatus status = EntityStatus.Unknown,
-            CampaignType type = CampaignType.Unknown)
+            EntityStatus status,
+            CampaignType type)
         {
             if (string.IsNullOrWhiteSpace(Id))
             {

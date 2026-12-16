@@ -149,7 +149,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Reporting
         /// <returns>campaign, adGroup, keyword, month or account.</returns>
         private static string Kind(string ruleId)
         {
-            if (string.Equals(ruleId, "account-ctr", StringComparison.Ordinal)
+            if (string.Equals(ruleId, "ctr.monthly-below-5", StringComparison.Ordinal)
+                || string.Equals(ruleId, "ctr.two-consecutive-months", StringComparison.Ordinal)
                 || string.Equals(ruleId, "conversion.zero-month", StringComparison.Ordinal))
             {
                 return "month";

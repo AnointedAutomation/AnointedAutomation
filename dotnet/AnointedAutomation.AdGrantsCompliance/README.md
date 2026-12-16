@@ -108,7 +108,8 @@ its own.
 
 | Rule id | Severity | Confidence | What it checks | Policy page | Verified |
 |---|---|---|---|---|---|
-| `account-ctr` | Warning, then Error on the second month in a row | Confirmed | The account CTR is at least 5 percent each month; two consecutive months below the line can deactivate the account | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `ctr.monthly-below-5` | Warning | Confirmed | The account CTR is at least 5 percent each month, from that month's own clicks and impressions; a month without impressions has no rate and is skipped | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+| `ctr.two-consecutive-months` | Error | Confirmed | No two calendar months in a row under 5 percent CTR, which can deactivate the account | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 | `quality-score` | Error | **Unconfirmed** | No keyword has a Quality Score at or below the threshold (1 and 2 by default) | [Ad Grants policy compliance guide](https://support.google.com/nonprofits/answer/9314402) | 2026-12-09 |
 | `single-word-keyword` | Error | Confirmed | No single-word keyword, except the ten documented words, the organization's own brand terms and approved medical conditions | [Single keyword policy](https://support.google.com/nonprofits/answer/7587473) | 2026-12-09 |
 | `geo-targeting` | Error, and Warning for a broad target | Confirmed | Each campaign has a location target and uses the presence setting | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
@@ -118,6 +119,12 @@ its own.
 | `conversion.none` | Error, and Warning for an account created before 2018-01-01 | Confirmed | At least one enabled conversion action is counted in Conversions | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 | `conversion.zero-month` | Error, and Warning for the current month | Confirmed | Every month records at least 1 conversion | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
 | `conversion.non-qualifying` | Warning | Confirmed | A page view, visit, time-on-site or scroll action (matched by name or type) is filed in `Other` and kept out of Conversions, and conversions do not nearly equal clicks | [Account management policy](https://support.google.com/nonprofits/answer/117827) | 2026-12-09 |
+
+The account CTR is always the month's clicks divided by its impressions, never the average of the campaign rates, because
+the policy measures the account. The floor is the constant `CtrMonthlyBelowFiveRule.MinimumCtr` (0.05), not an option,
+because it is the published policy number. An account with at least one enabled campaign whose enabled campaigns are all
+Smart campaigns is exempt: the monthly rule gives one `Info` finding instead of warnings, and the consecutive rule stays
+quiet. Paused and removed campaigns serve no ads, so they do not change the kind of account.
 
 ### The documented single-word exceptions
 
@@ -139,7 +146,8 @@ The matrix below is read by `CoverageMatrixTests`: every rule id appears once, a
 
 | Rule id | Policy source | Verified | Confidence | Pass test | Fail test | Edge test |
 |---|---|---|---|---|---|---|
-| `account-ctr` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-account-ctr)` | `Edge_ExpectedOutcome(edge-account-ctr)` |
+| `ctr.monthly-below-5` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-account-ctr)` | `Edge_ExpectedOutcome(edge-account-ctr)` |
+| `ctr.two-consecutive-months` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `TwoMonths_4_9_Then_4_8_GivesError` | `NonAdjacentMonths_NoError` |
 | `quality-score` | https://support.google.com/nonprofits/answer/9314402 | 2026-12-09 | Unconfirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-quality-score)` | `Edge_ExpectedOutcome(edge-quality-score)` |
 | `single-word-keyword` | https://support.google.com/nonprofits/answer/7587473 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-single-word-keyword)` | `Edge_ExpectedOutcome(edge-single-word-keyword)` |
 | `geo-targeting` | https://support.google.com/nonprofits/answer/117827 | 2026-12-09 | Confirmed | `Compliant_NoWarningsOrErrors` | `Fail_OnlyThatRuleFails(fail-geo-targeting)` | `Edge_ExpectedOutcome(edge-geo-targeting)` |
@@ -161,7 +169,6 @@ no option has a hidden fallback.
 
 | Option | Default | What it does |
 |---|---|---|
-| `minimumCtrPercent` | `5` | The monthly account CTR floor in percent, 0 to 100. |
 | `qualityScoreThreshold` | `2` | The highest Quality Score the rule reports, 1 to 10. |
 | `minimumSitelinks` | `2` | The least number of sitelink assets, not negative. |
 | `requireTwoAdsPerAdGroup` | `true` | Report an enabled ad group with fewer than two enabled ads. |
