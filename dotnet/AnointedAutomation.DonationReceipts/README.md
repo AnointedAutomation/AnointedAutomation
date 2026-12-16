@@ -193,6 +193,14 @@ public sealed class MyReceiptTemplate : IReceiptTemplate
 }
 ```
 
+The stock `HtmlReceiptTemplate` turns one `Receipt` or one `YearEndStatement` into a complete HTML document and the
+plain text of an email body. Its header and footer come from `TemplateSections(header, footer)`, and both sections
+support the tokens `{organizationName}`, `{organizationEin}`, `{signerName}`, `{signerTitle}` and `{issuedOn}`. A token
+value that carries markup is HTML-encoded before it reaches the page, so a donor name or organization name cannot inject
+HTML; an unknown token throws instead of rendering blank. `TemplateSections` rejects a null header or footer. The pass-
+through `PassThroughHtmlRenderer` returns the rendered HTML as UTF-8 bytes with no byte order mark, ready for a PDF
+engine wired through `IReceiptRenderer`.
+
 The example's `ExampleReceiptTemplate` is a complete small template; copy it as a starting point. A template decides
 wording and layout only, so it must print `Receipt.Statement` as it is: that sentence is what the IRS rules decided.
 The npm kit ships ready-made `ReceiptTemplate` and `StatementTemplate` classes; the .NET package takes your
