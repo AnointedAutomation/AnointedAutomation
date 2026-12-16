@@ -25,7 +25,7 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal(0, result.ExitCode);
             Assert.Equal(string.Empty, result.Error);
             string[] lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-            Assert.Equal(28, lines.Length);
+            Assert.Equal(29, lines.Length);
             Assert.StartsWith("align-down\t", lines[0], StringComparison.Ordinal);
             for (int i = 0; i < lines.Length; i++)
             {
@@ -64,6 +64,68 @@ namespace AnointedAutomation.Algorithms.Cli.Tests
             Assert.Equal("long", parameters[1].GetProperty("type").GetString());
             Assert.Equal("size", parameters[2].GetProperty("name").GetString());
             Assert.Equal("long", parameters[2].GetProperty("type").GetString());
+        }
+
+        /// <summary>
+        /// Proves that <c>describe topological-sort</c> names the three input parameters with their types and leaves out
+        /// the two out parameters, so the card lists what the caller must pass.
+        /// </summary>
+        [Fact]
+        public void Describe_TopologicalSort_PrintsInputParameters()
+        {
+            CliResult result = Run("describe", "topological-sort");
+
+            Assert.Equal(0, result.ExitCode);
+            Assert.Equal(string.Empty, result.Error);
+            using JsonDocument card = JsonDocument.Parse(result.Output);
+            JsonElement root = card.RootElement;
+            Assert.Equal("topological-sort", root.GetProperty("name").GetString());
+            JsonElement parameters = root.GetProperty("parameters");
+            Assert.Equal(3, parameters.GetArrayLength());
+            Assert.Equal("nodeCount", parameters[0].GetProperty("name").GetString());
+            Assert.Equal("int", parameters[0].GetProperty("type").GetString());
+            Assert.Equal("edgeFrom", parameters[1].GetProperty("name").GetString());
+            Assert.Equal("int[]", parameters[1].GetProperty("type").GetString());
+            Assert.Equal("edgeTo", parameters[2].GetProperty("name").GetString());
+            Assert.Equal("int[]", parameters[2].GetProperty("type").GetString());
+        }
+
+        /// <summary>
+        /// Proves that the documented topological-sort example runs: the arrays cross as inputs, the return value is the
+        /// result, and the out arrays appear under outputs. A cyclic call reports its cycle the same way.
+        /// </summary>
+        [Fact]
+        public void Run_TopologicalSort_PrintsResultAndOutputs()
+        {
+            CliResult acyclic = Run("topological-sort", "3", "[0,0]", "[1,2]");
+
+            Assert.Equal(0, acyclic.ExitCode);
+            Assert.Equal(string.Empty, acyclic.Error);
+            using JsonDocument acyclicPayload = JsonDocument.Parse(acyclic.Output);
+            JsonElement acyclicRoot = acyclicPayload.RootElement;
+            Assert.Equal("topological-sort", acyclicRoot.GetProperty("algorithm").GetString());
+            Assert.Equal(3, acyclicRoot.GetProperty("inputs").GetArrayLength());
+            Assert.Equal(3, acyclicRoot.GetProperty("inputs")[0].GetInt32());
+            Assert.True(acyclicRoot.GetProperty("result").GetBoolean());
+            JsonElement order = acyclicRoot.GetProperty("outputs").GetProperty("order");
+            Assert.Equal(3, order.GetArrayLength());
+            Assert.Equal(0, order[0].GetInt32());
+            Assert.Equal(1, order[1].GetInt32());
+            Assert.Equal(2, order[2].GetInt32());
+            Assert.Equal(0, acyclicRoot.GetProperty("outputs").GetProperty("cycle").GetArrayLength());
+
+            CliResult cyclic = Run("topological-sort", "2", "[0,1]", "[1,0]");
+
+            Assert.Equal(0, cyclic.ExitCode);
+            Assert.Equal(string.Empty, cyclic.Error);
+            using JsonDocument cyclicPayload = JsonDocument.Parse(cyclic.Output);
+            JsonElement cyclicRoot = cyclicPayload.RootElement;
+            Assert.False(cyclicRoot.GetProperty("result").GetBoolean());
+            Assert.Equal(0, cyclicRoot.GetProperty("outputs").GetProperty("order").GetArrayLength());
+            JsonElement cycle = cyclicRoot.GetProperty("outputs").GetProperty("cycle");
+            Assert.Equal(2, cycle.GetArrayLength());
+            Assert.Equal(0, cycle[0].GetInt32());
+            Assert.Equal(1, cycle[1].GetInt32());
         }
 
         /// <summary>
