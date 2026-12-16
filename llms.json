@@ -1824,6 +1824,33 @@
         "OrgProfileJson"
       ],
       "notes": "Answer bank: Answer versions start at 1 with no gaps; AnswerBank.Add creates version 1, AddVersion creates the highest number plus one and makes it latest, Rollback moves the latest pointer to an earlier version without deleting history, and Retire/Unretire take an answer out of FindByTags and back. Tags are trimmed, lower-case, distinct and sorted in ordinal order; RenameTag and MergeTags update every matching answer and return the count. AnswerBankJson.Export and Import round-trip the whole bank byte for byte as schemaVersion 1 JSON (answers[] with id, title, tags, latestVersion, retired, versions[] of version, text, authorLabel, createdAt, wordCount, usedForNote); Import needs an empty store, recomputes wordCount, parses createdAt with the exact ISO 8601 O format, and refuses an unknown property, another schema version or a wrong value kind with GrantKitFormatException carrying Path, line and column. Time comes only from IGrantClock. Program data paths: DataPath.Parse reads segment (. segment)* with an optional [n], [*] or [name=value] selector (SelectorKind), and PathResolver.Resolve returns every matching element flattened in document order, or found false with FailedAt, the canonical prefix where the walk stopped; the root profile finds nothing there. TransformRegistry.Parse reads name or name:argument and refuses an unknown name, a missing argument, an argument where none belongs and a bad argument at load; TransformRegistry.Apply writes sum, count, average, percent:<path>, join:<separator>, date-format:<.NET format>, round:<0-6> and currency:<ISO 4217> as invariant text, with a TransformOutcome of Value, NoValue or TypeMismatch and never an exception; every number and ratio is decimal, and one array value is read as its items so a path naming the list and a [*] path run the same transform through both ReportMapper entry points. MarkdownRenderer, TextRenderer and JsonRenderer implement IReportRenderer.Render(template, report): each writes the template's section and field order, then a summary of filled, missing and over-limit counts with the field ids, each limited field's count and maximum, the answer versions used and every finding, with LF line endings and one trailing newline, so the same inputs give the same bytes. A missing field is the line Missing: Label (id) in Markdown and text and null text in JSON; no placeholder syntax is written. A renderer refuses a report whose TemplateId differs from the template id, or that names a field the template does not have, with an ArgumentException. A MappedField has text or null, the section id, the source path or answer id it came from, the count against its limit and the limit itself, and an answer id exactly when it has the answer version that filled it. ReportMapper.Map(template, programData, bank, options) fills the same template from a plain JsonElement object: it refuses a null bank when a field names a BankTag, trims a bank answer to the field limit with every removed segment listed in the over-limit finding, keeps program data text untrimmed, adds an Info ambiguous-bank-tag finding and uses the lowest answer id when several answers carry the tag; ReportMapper.Map(template, data, profile) fills every field in template order from the bank answer whose tag matches (newest answer, retired answers skipped) or from the program data path with an optional transform and the funder's limit, and reports missing-required, path-not-found, type-mismatch, over-limit, stale-answer and sensitive-excluded findings. OrgProfileJson.Load reads one JSON object in the names Candid documents for prepopulation, keeps an unknown name in Extra with a profile-unknown-field info finding, reports a malformed employer identification number as profile-invalid-ein and keeps demographics, race, ethnicity, gender and disability in Sensitive, out of every report unless a field names one value by path; a path whose root is profile reads the profile and a template with such a path refuses a null profile; the kit never calls Candid; FixedGrantClock and AnswerVersion reject a non-zero offset. TemplateLoader.FromJson and TemplateLoader.FromYaml load the same ReportTemplate from JSON or from the documented YAML subset (block mappings and sequences, plain, single-quoted and double-quoted scalars, literal and folded block strings, # comments, 2-space indent only); both reject a duplicate key, an unknown key, a field without required, an unknown type or unit, a limit below 1, both or neither of source and bankTag, an unknown transform or a missing, extra or bad transform argument, an empty sections or fields list and a schemaVersion other than 1 with GrantKitFormatException naming the 1-based line and column, and the YAML reader rejects anchors, aliases, tags, flow style, merge keys and a second document. Constructors throw ArgumentException naming the field and value."
+    },
+    {
+      "id": "AnointedAutomation.Reconciliation",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Compare two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.Reconciliation",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Reconciliation",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Reconciliation/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.Reconciliation"
+      ],
+      "keyTypes": [
+        "Reconciler",
+        "ReconRecord",
+        "ReconciliationOptions",
+        "ReconciliationResult",
+        "MatchedPair",
+        "ReconConflict",
+        "AmbiguousSet",
+        "CurrencyTotals"
+      ],
+      "notes": "Match records and report discrepancies: bucket by key fields and currency, pair within an inclusive amount tolerance, and return every outcome sorted with per-currency totals that balance."
     }
   ],
   "support": {

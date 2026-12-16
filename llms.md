@@ -1029,6 +1029,33 @@ dotnet add package AnointedAutomation.Analyzers
 anointed_automation.sample_option = first;second
 ```
 
+### AnointedAutomation.Reconciliation 1.0.0
+
+Match two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.Reconciliation`
+- Key types: `Reconciler`, `ReconRecord`, `ReconciliationOptions`, `ReconciliationResult`, `MatchedPair`, `ReconConflict`, `AmbiguousSet`, `CurrencyTotals`
+- Notes: `Reconciler.Reconcile(left, right, options)` buckets records by key field values and currency, pairs left and right records whose amounts fall within the inclusive tolerance, and returns every outcome sorted. Matched pairs report `Difference = right.Amount - left.Amount`; per-currency totals balance (`MatchedLeft + RemainingLeft = LeftTotal`).
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.Reconciliation (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.Reconciliation/README.md)
+
+```bash
+dotnet add package AnointedAutomation.Reconciliation
+```
+
+```csharp
+using System.Collections.Generic;
+using AnointedAutomation.Reconciliation;
+
+Dictionary<string, string> invoice = new(StringComparer.Ordinal) { ["invoice"] = "INV-1001" };
+ReconRecord left = new("L1", invoice, "USD", 120.50m);
+ReconRecord right = new("R1", invoice, "USD", 120.51m);
+ReconciliationOptions options = new(new[] { "invoice" }, 0.01m);
+ReconciliationResult result = Reconciler.Reconcile(new[] { left }, new[] { right }, options);
+
+MatchedPair pair = result.Matched[0]; // 0.01 difference; per-currency totals balance
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.0

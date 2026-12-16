@@ -806,6 +806,13 @@ Pure, in-memory data quality for text records: ordered normalizers (trim, case, 
 - Tests: `AnointedAutomation.DataQuality.Tests`.
 - README.md: usage and reference.
 
+### 43. AnointedAutomation.Reconciliation v1.0.0 (`dotnet/AnointedAutomation.Reconciliation/`)
+Compare two record sets by configured keys, ISO 4217 currency and a decimal amount tolerance: matched pairs, unmatched records on either side, conflicts and ambiguous sets, never assigning a record twice, with per-currency totals that balance. Pure, in-memory, no I/O and no dependencies.
+
+- Key types: `Reconciler`, `ReconRecord`, `ReconciliationOptions`, `ReconciliationResult`, `MatchedPair`, `ReconConflict`, `AmbiguousSet`, `CurrencyTotals`
+- Tests: `AnointedAutomation.Reconciliation.Tests`.
+- README.md: usage and reference.
+
 ## JavaScript Packages (`js/`)
 
 ### @anointedautomation/sso v0.1.0 (`js/anointed-sso/`)
