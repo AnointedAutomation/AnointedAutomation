@@ -70,6 +70,7 @@ jobs:
             ["AnointedAutomation.SEO.AspNetCore/AnointedAutomation.SEO.AspNetCore.csproj"]="AnointedAutomation.SEO.AspNetCore"
             ["AnointedAutomation.SEO.Cli/AnointedAutomation.SEO.Cli.csproj"]="AnointedAutomation.SEO.Cli"
             ["AnointedAutomation.GrantKit/AnointedAutomation.GrantKit.csproj"]="AnointedAutomation.GrantKit"
+            ["AnointedAutomation.DataMapper/AnointedAutomation.DataMapper.csproj"]="AnointedAutomation.DataMapper"
             ["AnointedAutomation.AdGrantsCompliance/AnointedAutomation.AdGrantsCompliance.csproj"]="AnointedAutomation.AdGrantsCompliance"
             ["AnointedAutomation.AdGrantsCompliance.Cli/AnointedAutomation.AdGrantsCompliance.Cli.csproj"]="AnointedAutomation.AdGrantsCompliance.Cli"
             ["AnointedAutomation.A11yAudit/AnointedAutomation.A11yAudit.csproj"]="AnointedAutomation.A11yAudit"
