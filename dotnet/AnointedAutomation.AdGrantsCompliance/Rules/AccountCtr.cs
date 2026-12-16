@@ -197,7 +197,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
             {
                 LowCtrKeyword keyword = keywords[i];
                 lines.Add(
-                    "- " + keyword.Text + " (" + keyword.campaign + " / " + keyword.adGroup + "): "
+                    "- " + keyword.Text + " (" + keyword.Campaign + " / " + keyword.AdGroup + "): "
                     + keyword.impressions.ToString(CultureInfo.InvariantCulture) + " impressions, "
                     + Percent(keyword.ctr) + "% CTR");
             }
@@ -230,20 +230,20 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         /// <summary>One keyword the fix names, with the figures it was ranked by.</summary>
         private sealed class LowCtrKeyword
         {
-            internal LowCtrKeyword(string Text, string campaign, string adGroup, long impressions, decimal ctr)
+            internal LowCtrKeyword(string Text, string Campaign, string AdGroup, long impressions, decimal ctr)
             {
                 this.Text = Text;
-                this.campaign = campaign;
-                this.adGroup = adGroup;
+                this.Campaign = Campaign;
+                this.AdGroup = AdGroup;
                 this.impressions = impressions;
                 this.ctr = ctr;
             }
 
             internal string Text { get; }
 
-            internal string campaign { get; }
+            internal string Campaign { get; }
 
-            internal string adGroup { get; }
+            internal string AdGroup { get; }
 
             internal long impressions { get; }
 
