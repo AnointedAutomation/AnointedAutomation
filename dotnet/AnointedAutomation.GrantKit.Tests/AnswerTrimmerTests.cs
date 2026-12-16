@@ -35,6 +35,23 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal(400, result.originalCount);
         }
 
+        /// <summary>
+        /// Eighty words over a fifty-word limit are cut at a sentence boundary and every removed sentence is listed
+        /// in original order, so nothing disappears without a record.
+        /// </summary>
+        [Fact]
+        public void Trim_EightyWords_ToFifty_EndsOnSentenceBoundary()
+        {
+            TrimResult result = AnswerTrimmer.Trim(EightyWords(), Words(50));
+
+            Assert.True(result.fits);
+            Assert.True(result.trimmed);
+            Assert.True(result.finalCount <= 50);
+            Assert.EndsWith(".", result.Text, StringComparison.Ordinal);
+            Assert.Equal(3, result.RemovedSegments.Count);
+            Assert.Equal("Neighbours learn skills and find good work this year now.", result.RemovedSegments[0]);
+        }
+
         /// <summary>A text already inside the limit comes back unchanged and is not marked as trimmed.</summary>
         [Fact]
         public void Trim_Fits_ReturnsUnchanged()
@@ -53,6 +70,7 @@ namespace AnointedAutomation.GrantKit.Tests
         /// not trimmed, does not fit and carries the trim-impossible finding.
         /// </summary>
         [Fact]
+        [Trait("finding", FindingCodes.TrimImpossible)]
         public void Trim_Single300WordSentence_Limit250_FitsFalseWithFinding()
         {
             List<string> words = new List<string>();
@@ -229,6 +247,17 @@ namespace AnointedAutomation.GrantKit.Tests
         private static TrimOptions Words(int max)
         {
             return new TrimOptions(new Limit(max, LimitUnit.Words), WordCounting.Whitespace);
+        }
+
+        private static string EightyWords()
+        {
+            string[] beginnings = { "Youth", "Teens", "Adults", "Seniors", "Families", "Neighbours", "Partners", "Volunteers" };
+            List<string> sentences = new List<string>();
+            for (int i = 0; i < beginnings.Length; i++)
+            {
+                sentences.Add(beginnings[i] + " learn skills and find good work this year now.");
+            }
+            return string.Join(" ", sentences);
         }
 
         private static string FixtureText()

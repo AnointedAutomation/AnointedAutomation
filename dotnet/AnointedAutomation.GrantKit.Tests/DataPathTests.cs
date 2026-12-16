@@ -41,6 +41,21 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Contains("index 21", error, StringComparison.Ordinal);
         }
 
+        /// <summary>Proves a digit where a segment name must start fails the try and names the character index.</summary>
+        [Fact]
+        public void TryParse_DigitStart_ReturnsErrorWithIndex()
+        {
+            DataPath? path;
+            string? error;
+
+            bool parsed = DataPath.TryParse("programs.0name", out path, out error);
+
+            Assert.False(parsed);
+            Assert.Null(path);
+            Assert.NotNull(error);
+            Assert.Contains("index 9", error, StringComparison.Ordinal);
+        }
+
         /// <summary>Proves an index without a closing bracket throws, so a broken path never reaches the resolver.</summary>
         [Fact]
         public void Parse_UnclosedBracket_Throws()
@@ -48,6 +63,72 @@ namespace AnointedAutomation.GrantKit.Tests
             ArgumentException error = Assert.Throws<ArgumentException>(() => DataPath.Parse("programs[0"));
 
             Assert.Contains("programs[0", error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a blank path is refused.</summary>
+        [Fact]
+        public void Parse_Blank_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => DataPath.Parse(string.Empty));
+        }
+
+        /// <summary>Proves a null path is refused.</summary>
+        [Fact]
+        public void Parse_Null_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(() => DataPath.Parse(null!));
+        }
+
+        /// <summary>Proves the all-items selector round-trips its canonical text.</summary>
+        [Fact]
+        public void Parse_All_Canonical()
+        {
+            DataPath path = DataPath.Parse("programs[*].budget");
+
+            Assert.Equal(SelectorKind.All, path.Segments[0].selector);
+            Assert.Equal("programs[*].budget", path.ToString());
+        }
+
+        /// <summary>Proves an index selector keeps its position.</summary>
+        [Fact]
+        public void Parse_Index_Canonical()
+        {
+            DataPath path = DataPath.Parse("programs[1].name");
+
+            Assert.Equal(SelectorKind.Index, path.Segments[0].selector);
+            Assert.Equal(1, path.Segments[0].index);
+            Assert.Equal("programs[1].name", path.ToString());
+        }
+
+        /// <summary>Proves a path that ends with a dot is refused.</summary>
+        [Fact]
+        public void Parse_TrailingDot_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => DataPath.Parse("programs."));
+        }
+
+        /// <summary>Proves an empty selector is refused.</summary>
+        [Fact]
+        public void Parse_EmptySelector_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => DataPath.Parse("programs[]"));
+        }
+
+        /// <summary>Proves a filter without '=' is refused.</summary>
+        [Fact]
+        public void Parse_FilterWithoutEquals_Throws()
+        {
+            Assert.Throws<ArgumentException>(() => DataPath.Parse("programs[name]"));
+        }
+
+        /// <summary>Proves the first segment is the root, so a resolver reads it from the document root.</summary>
+        [Fact]
+        public void Parse_FirstSegment_IsRoot()
+        {
+            DataPath path = DataPath.Parse("organization.name");
+
+            Assert.Equal("organization", path.Root);
+            Assert.Equal("organization.name", path.ToString());
         }
     }
 }
