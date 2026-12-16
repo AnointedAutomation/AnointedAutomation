@@ -3,30 +3,10 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
-using AnointedAutomation.GrantKit.Templates;
+using System.Text.Json;
 
 namespace AnointedAutomation.GrantKit.Mapping
 {
-    /// <summary>
-    /// What one transform did with one program data value. A caller tells a value with nothing to transform apart
-    /// from a value of the wrong shape, so a required field can report <c>missing-required</c> for the first and
-    /// <c>type-mismatch</c> for the second.
-    /// </summary>
-    internal enum TransformOutcome
-    {
-        /// <summary>Not determined; no run has this outcome.</summary>
-        None = 0,
-
-        /// <summary>The transform wrote text.</summary>
-        Wrote = 1,
-
-        /// <summary>There is no value to transform, for example a sum over an empty sequence.</summary>
-        NoValue = 2,
-
-        /// <summary>The value has the wrong shape for this transform.</summary>
-        TypeMismatch = 3,
-    }
-
     /// <summary>
     /// The names a template field transform can use, and what each one writes. A loader rejects any other name, so a
     /// typo fails before a report is written. Every transform writes invariant text, so the same data gives the same
@@ -67,267 +47,237 @@ namespace AnointedAutomation.GrantKit.Mapping
         }
 
         /// <summary>
-        /// Writes one program data value through one transform. A value of the wrong shape is reported as false, so
-        /// the caller can add a <see cref="FindingCodes.TypeMismatch"/> finding.
+        /// Parses the text of one transform, <c>name</c> or <c>name:argument</c>. An unknown name, a missing argument,
+        /// an argument where the transform takes none, and a bad argument all fail here, before a report is written.
         /// </summary>
-        /// <param name="transform">The transform name. Not null, and one <see cref="IsKnown"/> accepts.</param>
-        /// <param name="value">The program data value. Not null.</param>
-        /// <param name="text">The transformed text, or null when the value has the wrong shape.</param>
-        /// <returns>True when the transform wrote a text.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="transform"/> or <paramref name="value"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="transform"/> is not a known name.</exception>
-        internal static bool TryApply(string transform, TemplateNode value, out string? text)
+        /// <param name="text">The transform text. Not null.</param>
+        /// <returns>The parsed transform.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="text"/> is null.</exception>
+        /// <exception cref="ArgumentException">The text is not a transform the kit can run.</exception>
+        public static TransformSpec Parse(string text)
         {
-            if (transform == null)
+            if (text == null)
             {
-                throw new ArgumentNullException(nameof(transform));
-            }
-            if (value == null)
-            {
-                throw new ArgumentNullException(nameof(value));
+                throw new ArgumentNullException(nameof(text));
             }
 
-            if (string.Equals(transform, "sum", StringComparison.Ordinal))
+            TransformSpec? spec;
+            string? error;
+            if (TryParse(text, out spec, out error) && spec != null)
             {
-                return TrySum(value, out text);
-            }
-            if (string.Equals(transform, "count", StringComparison.Ordinal))
-            {
-                return TryCount(value, out text);
-            }
-            if (string.Equals(transform, "average", StringComparison.Ordinal))
-            {
-                return TryAverage(value, out text);
-            }
-            if (string.Equals(transform, "percent", StringComparison.Ordinal))
-            {
-                return TryPercent(value, out text);
-            }
-            if (string.Equals(transform, "join", StringComparison.Ordinal))
-            {
-                return TryJoin(value, out text);
-            }
-            if (string.Equals(transform, "date-format", StringComparison.Ordinal))
-            {
-                return TryDateFormat(value, out text);
-            }
-            if (string.Equals(transform, "round", StringComparison.Ordinal))
-            {
-                return TryRound(value, out text);
-            }
-            if (string.Equals(transform, "currency", StringComparison.Ordinal))
-            {
-                return TryCurrency(value, out text);
+                return spec;
             }
 
-            throw new ArgumentException("Transform '" + transform + "' is not one the kit knows.", nameof(transform));
+            string message = "The transform '" + text + "' is not valid.";
+            if (error != null)
+            {
+                message = message + " " + error;
+            }
+
+            throw new ArgumentException(message, nameof(text));
         }
 
         /// <summary>
-        /// Runs one transform and says why it wrote no text: an empty value has nothing to transform, while a value of
-        /// the wrong shape cannot be transformed at all.
+        /// Tries to parse one transform without throwing, so a loader can report the problem with its file position.
         /// </summary>
-        /// <param name="transform">The transform name. Not null, and one <see cref="IsKnown"/> accepts.</param>
-        /// <param name="value">The program data value. Not null.</param>
-        /// <param name="text">The transformed text, or null when the transform wrote none.</param>
-        /// <returns>Whether the transform wrote text, had no value, or met a value of the wrong shape.</returns>
-        /// <exception cref="ArgumentNullException"><paramref name="transform"/> or <paramref name="value"/> is null.</exception>
-        /// <exception cref="ArgumentException"><paramref name="transform"/> is not a known name.</exception>
-        internal static TransformOutcome Apply(string transform, TemplateNode value, out string? text)
+        /// <param name="text">The transform text, or null.</param>
+        /// <param name="spec">The transform when the text is valid.</param>
+        /// <param name="error">What is wrong, when the text is not valid.</param>
+        /// <returns>True when the text is a transform the kit can run.</returns>
+        internal static bool TryParse(string? text, out TransformSpec? spec, out string? error)
         {
-            if (TryApply(transform, value, out text) && text != null && !string.IsNullOrWhiteSpace(text))
+            spec = null;
+            error = null;
+            if (text == null)
             {
-                return TransformOutcome.Wrote;
+                error = "A transform is not null.";
+                return false;
+            }
+            if (text.Length == 0)
+            {
+                error = "A transform is not blank.";
+                return false;
             }
 
-            text = null;
-            if (IsEmptyValue(value))
+            int colon = text.IndexOf(':');
+            string name = colon < 0 ? text : text.Substring(0, colon);
+            string? argument = colon < 0 ? null : text.Substring(colon + 1);
+            if (!IsKnown(name))
             {
-                return TransformOutcome.NoValue;
+                error = "The kit does not know a transform named '" + name + "'.";
+                return false;
             }
 
-            return TransformOutcome.TypeMismatch;
-        }
-
-        private static bool IsEmptyValue(TemplateNode value)
-        {
-            if (value.kind == TemplateNodeKind.Sequence && value.Items.Count == 0)
+            if (string.Equals(name, "sum", StringComparison.Ordinal)
+                || string.Equals(name, "count", StringComparison.Ordinal)
+                || string.Equals(name, "average", StringComparison.Ordinal))
             {
+                if (argument != null)
+                {
+                    error = "The transform '" + name + "' takes no argument, not '" + argument + "'.";
+                    return false;
+                }
+
+                spec = new TransformSpec(name, null, null);
                 return true;
             }
 
-            return value.kind == TemplateNodeKind.Scalar && value.Scalar == null;
-        }
-
-        private static bool TrySum(TemplateNode value, out string? text)
-        {
-            text = null;
-            if (value.kind != TemplateNodeKind.Sequence || value.Items.Count == 0)
+            if (string.Equals(name, "join", StringComparison.Ordinal))
             {
-                return false;
-            }
-
-            decimal total = 0m;
-            for (int i = 0; i < value.Items.Count; i++)
-            {
-                decimal number;
-                if (!TryNumber(value.Items[i], out number))
+                if (argument == null)
                 {
+                    error = "The transform 'join' needs a separator after a colon.";
                     return false;
                 }
-                if (!TryAdd(total, number, out total))
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
+            }
+
+            if (string.Equals(name, "date-format", StringComparison.Ordinal))
+            {
+                if (argument == null || argument.Length == 0)
                 {
+                    error = "The transform 'date-format' needs a .NET date format after a colon.";
                     return false;
                 }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
             }
 
-            text = FormatNumber(total);
-            return true;
-        }
-
-        private static bool TryCount(TemplateNode value, out string? text)
-        {
-            text = null;
-            if (value.kind != TemplateNodeKind.Sequence)
+            if (string.Equals(name, "round", StringComparison.Ordinal))
             {
-                return false;
-            }
-
-            text = value.Items.Count.ToString(CultureInfo.InvariantCulture);
-            return true;
-        }
-
-        private static bool TryAverage(TemplateNode value, out string? text)
-        {
-            text = null;
-            if (value.kind != TemplateNodeKind.Sequence || value.Items.Count == 0)
-            {
-                return false;
-            }
-
-            decimal total = 0m;
-            for (int i = 0; i < value.Items.Count; i++)
-            {
-                decimal number;
-                if (!TryNumber(value.Items[i], out number))
+                if (!IsDigitText(argument))
                 {
+                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
+                        + Shown(argument) + "'.";
                     return false;
                 }
-                if (!TryAdd(total, number, out total))
+
+                int digits;
+                if (!int.TryParse(argument, NumberStyles.None, CultureInfo.InvariantCulture, out digits)
+                    || digits > 6)
                 {
+                    error = "The transform 'round' needs 0 to 6 digits after a colon, not '"
+                        + argument + "'.";
                     return false;
                 }
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
             }
 
-            text = FormatRounded(total / value.Items.Count, 2);
-            return true;
-        }
-
-        private static bool TryPercent(TemplateNode value, out string? text)
-        {
-            text = null;
-            decimal number;
-            if (!TryNumber(value, out number))
+            if (string.Equals(name, "currency", StringComparison.Ordinal))
             {
-                return false;
-            }
-
-            // A percent past the decimal range is a finding too, never a throw.
-            if (Math.Abs(number) > decimal.MaxValue / 100m)
-            {
-                return false;
-            }
-
-            text = FormatRounded(number * 100m, 2) + "%";
-            return true;
-        }
-
-        private static bool TryJoin(TemplateNode value, out string? text)
-        {
-            text = null;
-            if (value.kind != TemplateNodeKind.Sequence)
-            {
-                return false;
-            }
-
-            List<string> items = new List<string>(value.Items.Count);
-            for (int i = 0; i < value.Items.Count; i++)
-            {
-                TemplateNode item = value.Items[i];
-                if (item.kind != TemplateNodeKind.Scalar || item.Scalar == null)
+                if (!IsCurrencyCode(argument))
                 {
+                    error = "The transform 'currency' needs a three-letter upper-case ISO 4217 code after a colon, not '"
+                        + Shown(argument) + "'.";
                     return false;
                 }
-                items.Add(item.Scalar);
+
+                spec = new TransformSpec(name, argument, null);
+                return true;
             }
 
-            text = string.Join(", ", items);
+            DataPath? path;
+            string? pathError = null;
+            if (argument == null
+                || argument.Length == 0
+                || !DataPath.TryParse(argument, out path, out pathError)
+                || path == null)
+            {
+                error = "The transform 'percent' needs a path after a colon.";
+                if (pathError != null)
+                {
+                    error = error + " " + pathError;
+                }
+
+                return false;
+            }
+
+            spec = new TransformSpec(name, argument, path);
             return true;
         }
 
-        private static bool TryDateFormat(TemplateNode value, out string? text)
+        /// <summary>
+        /// Runs one parsed transform over the values a path resolved. Missing data is
+        /// <see cref="TransformStatus.NoValue"/> and a value of the wrong shape is
+        /// <see cref="TransformStatus.TypeMismatch"/> with a plain message, so the mapper turns it into a
+        /// <see cref="FindingCodes.TypeMismatch"/> finding instead of an exception.
+        /// </summary>
+        /// <param name="spec">The parsed transform. Not null.</param>
+        /// <param name="values">
+        /// The resolved values. Not null. One array value is read as its items, so a path that names the list
+        /// itself and a path that selects every item (<c>[*]</c>) run the same transform over the same values.
+        /// </param>
+        /// <param name="programData">The program data root, which a percent reads its denominator from.</param>
+        /// <returns>The outcome: the text, no value, or a type mismatch.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="spec"/> or <paramref name="values"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="spec"/> names a transform the kit does not know.</exception>
+        public static TransformOutcome Apply(TransformSpec spec, IReadOnlyList<JsonElement> values, JsonElement programData)
         {
-            text = null;
-            if (value.kind != TemplateNodeKind.Scalar || value.Scalar == null)
+            if (spec == null)
             {
-                return false;
+                throw new ArgumentNullException(nameof(spec));
+            }
+            if (values == null)
+            {
+                throw new ArgumentNullException(nameof(values));
             }
 
-            // The day a funder report needs is the day as written, so a date with an offset keeps its own clock time
-            // and is never moved to the UTC day.
-            DateTimeOffset parsed;
-            bool ok = DateTimeOffset.TryParse(
-                value.Scalar,
-                CultureInfo.InvariantCulture,
-                DateTimeStyles.AssumeUniversal,
-                out parsed);
-            if (!ok)
+            values = Expanded(values);
+            if (string.Equals(spec.Name, "sum", StringComparison.Ordinal))
             {
-                return false;
+                return Sum(values);
+            }
+            if (string.Equals(spec.Name, "count", StringComparison.Ordinal))
+            {
+                return Count(values);
+            }
+            if (string.Equals(spec.Name, "average", StringComparison.Ordinal))
+            {
+                return Average(values);
+            }
+            if (string.Equals(spec.Name, "percent", StringComparison.Ordinal))
+            {
+                return Percent(values, spec, programData);
+            }
+            if (string.Equals(spec.Name, "join", StringComparison.Ordinal))
+            {
+                return Join(values, RequiredArgument(spec, "a separator"));
+            }
+            if (string.Equals(spec.Name, "date-format", StringComparison.Ordinal))
+            {
+                return DateFormat(values, RequiredArgument(spec, "a .NET date format"));
+            }
+            if (string.Equals(spec.Name, "round", StringComparison.Ordinal))
+            {
+                return Round(values, RequiredArgument(spec, "a digit count"));
+            }
+            if (string.Equals(spec.Name, "currency", StringComparison.Ordinal))
+            {
+                return Currency(values, RequiredArgument(spec, "an ISO 4217 code"));
             }
 
-            text = parsed.DateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            return true;
+            throw new ArgumentException("Transform '" + spec.Name + "' is not one the kit knows.", nameof(spec));
         }
 
-        private static bool TryRound(TemplateNode value, out string? text)
+        private static IReadOnlyList<JsonElement> Expanded(IReadOnlyList<JsonElement> values)
         {
-            text = null;
-            decimal number;
-            if (!TryNumber(value, out number))
+            if (values.Count == 1 && values[0].ValueKind == JsonValueKind.Array)
             {
-                return false;
+                List<JsonElement> items = new List<JsonElement>();
+                foreach (JsonElement item in values[0].EnumerateArray())
+                {
+                    items.Add(item);
+                }
+
+                return items.AsReadOnly();
             }
 
-            text = FormatRounded(number, 0);
-            return true;
-        }
-
-        private static bool TryCurrency(TemplateNode value, out string? text)
-        {
-            text = null;
-            decimal number;
-            if (!TryNumber(value, out number))
-            {
-                return false;
-            }
-
-            decimal rounded = decimal.Round(number, 2, MidpointRounding.AwayFromZero);
-            text = rounded.ToString("#,##0.00", CultureInfo.InvariantCulture);
-            return true;
-        }
-
-        private static bool TryNumber(TemplateNode node, out decimal number)
-        {
-            number = 0m;
-            if (node.kind != TemplateNodeKind.Scalar || node.Scalar == null)
-            {
-                return false;
-            }
-
-            // JSON exponent notation, for example 1.5e3, is a number a template can use too.
-            const NumberStyles styles = NumberStyles.Float | NumberStyles.AllowThousands;
-            return decimal.TryParse(node.Scalar, styles, CultureInfo.InvariantCulture, out number);
+            return values;
         }
 
         private static bool TryAdd(decimal total, decimal number, out decimal sum)
@@ -346,21 +296,335 @@ namespace AnointedAutomation.GrantKit.Mapping
             return true;
         }
 
+        private static TransformOutcome Sum(IReadOnlyList<JsonElement> values)
+        {
+            if (values.Count == 0)
+            {
+                return NoValue("There are no values to add.");
+            }
+
+            decimal total;
+            string? message;
+            if (!TrySumOf(values, out total, out message))
+            {
+                return TypeMismatch(message);
+            }
+
+            return Value(FormatNumber(total));
+        }
+
+        private static TransformOutcome Count(IReadOnlyList<JsonElement> values)
+        {
+            return Value(values.Count.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private static TransformOutcome Average(IReadOnlyList<JsonElement> values)
+        {
+            if (values.Count == 0)
+            {
+                return NoValue("There are no values to average.");
+            }
+
+            decimal total;
+            string? message;
+            if (!TrySumOf(values, out total, out message))
+            {
+                return TypeMismatch(message);
+            }
+
+            decimal count = values.Count;
+            return Value(FormatNumber(total / count));
+        }
+
+        private static TransformOutcome Percent(
+            IReadOnlyList<JsonElement> values,
+            TransformSpec spec,
+            JsonElement programData)
+        {
+            if (values.Count == 0)
+            {
+                return NoValue("There are no values to divide.");
+            }
+
+            decimal numerator;
+            string? message;
+            if (!TrySumOf(values, out numerator, out message))
+            {
+                return TypeMismatch(message);
+            }
+
+            DataPath? path = spec.ArgumentPath;
+            if (path == null)
+            {
+                return TypeMismatch("The transform 'percent' has no denominator path.");
+            }
+
+            PathResult denominator = PathResolver.Resolve(path, programData);
+            IReadOnlyList<JsonElement> denominatorValues = Expanded(denominator.Values);
+            if (!denominator.found || denominatorValues.Count == 0)
+            {
+                return NoValue("The denominator path '" + path + "' found no value.");
+            }
+
+            decimal total;
+            if (!TrySumOf(denominatorValues, out total, out message))
+            {
+                return TypeMismatch(message);
+            }
+            if (total == 0m)
+            {
+                return NoValue("The denominator path '" + path + "' adds up to 0, so there is no percentage.");
+            }
+
+            decimal ratio = numerator / total;
+            if (Math.Abs(ratio) > decimal.MaxValue / 100m)
+            {
+                return TypeMismatch("The percentage is past the decimal range.");
+            }
+
+            decimal share = decimal.Round(ratio * 100m, 1, MidpointRounding.AwayFromZero);
+            return Value(share.ToString("0.0", CultureInfo.InvariantCulture));
+        }
+
+        private static TransformOutcome Join(IReadOnlyList<JsonElement> values, string separator)
+        {
+            if (values.Count == 0)
+            {
+                return NoValue("There are no values to join.");
+            }
+
+            List<string> items = new List<string>(values.Count);
+            for (int i = 0; i < values.Count; i++)
+            {
+                string? text = PlainText(values[i]);
+                if (text == null)
+                {
+                    return TypeMismatch("The transform 'join' needs plain values, but one value is an object or an array.");
+                }
+
+                items.Add(text);
+            }
+
+            return Value(string.Join(separator, items));
+        }
+
+        private static TransformOutcome DateFormat(IReadOnlyList<JsonElement> values, string format)
+        {
+            if (values.Count == 0)
+            {
+                return NoValue("There is no date to format.");
+            }
+            if (values.Count > 1)
+            {
+                return TypeMismatch(SingleValueMessage("date-format", values.Count));
+            }
+            if (values[0].ValueKind != JsonValueKind.String)
+            {
+                return TypeMismatch("The transform 'date-format' needs a date written as text.");
+            }
+
+            string? text = values[0].GetString();
+            if (text == null)
+            {
+                return TypeMismatch("The transform 'date-format' needs a date written as text.");
+            }
+
+            DateTime date;
+            bool parsed = DateTime.TryParseExact(
+                text,
+                "yyyy-MM-dd",
+                CultureInfo.InvariantCulture,
+                DateTimeStyles.None,
+                out date);
+            if (!parsed)
+            {
+                return TypeMismatch("The transform 'date-format' needs an ISO date (yyyy-MM-dd), not '" + text + "'.");
+            }
+
+            return Value(date.ToString(format, CultureInfo.InvariantCulture));
+        }
+
+        private static TransformOutcome Round(IReadOnlyList<JsonElement> values, string digits)
+        {
+            if (values.Count == 0)
+            {
+                return NoValue("There is no number to round.");
+            }
+            if (values.Count > 1)
+            {
+                return TypeMismatch(SingleValueMessage("round", values.Count));
+            }
+
+            decimal number;
+            if (!TryDecimalValue(values[0], out number))
+            {
+                return TypeMismatch("The transform 'round' needs a number.");
+            }
+
+            int places;
+            if (!int.TryParse(digits, NumberStyles.None, CultureInfo.InvariantCulture, out places))
+            {
+                return TypeMismatch("The transform 'round' needs 0 to 6 digits.");
+            }
+
+            decimal rounded = decimal.Round(number, places, MidpointRounding.AwayFromZero);
+            return Value(FormatNumber(rounded));
+        }
+
+        private static TransformOutcome Currency(IReadOnlyList<JsonElement> values, string code)
+        {
+            if (values.Count == 0)
+            {
+                return NoValue("There is no amount to write.");
+            }
+            if (values.Count > 1)
+            {
+                return TypeMismatch(SingleValueMessage("currency", values.Count));
+            }
+
+            decimal number;
+            if (!TryDecimalValue(values[0], out number))
+            {
+                return TypeMismatch("The transform 'currency' needs a number.");
+            }
+
+            decimal rounded = decimal.Round(number, 2, MidpointRounding.AwayFromZero);
+            return Value(rounded.ToString("N2", CultureInfo.InvariantCulture) + " " + code);
+        }
+
+        private static bool TrySumOf(IReadOnlyList<JsonElement> values, out decimal total, out string message)
+        {
+            total = 0m;
+            message = string.Empty;
+            for (int i = 0; i < values.Count; i++)
+            {
+                decimal number;
+                if (!TryDecimalValue(values[i], out number))
+                {
+                    message = "A transform that adds needs numbers, but one value is not a number.";
+                    return false;
+                }
+                if (!TryAdd(total, number, out total))
+                {
+                    message = "The total is past the decimal range.";
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool TryDecimalValue(JsonElement element, out decimal number)
+        {
+            number = 0m;
+            if (element.ValueKind != JsonValueKind.Number)
+            {
+                return false;
+            }
+
+            return element.TryGetDecimal(out number);
+        }
+
+        private static string? PlainText(JsonElement element)
+        {
+            if (element.ValueKind == JsonValueKind.String)
+            {
+                return element.GetString();
+            }
+            if (element.ValueKind == JsonValueKind.Number
+                || element.ValueKind == JsonValueKind.True
+                || element.ValueKind == JsonValueKind.False)
+            {
+                return element.GetRawText();
+            }
+
+            return null;
+        }
+
+        private static string RequiredArgument(TransformSpec spec, string what)
+        {
+            string? argument = spec.Argument;
+            if (argument == null)
+            {
+                throw new ArgumentException(
+                    "The transform '" + spec.Name + "' needs " + what + " after a colon.",
+                    nameof(spec));
+            }
+
+            return argument;
+        }
+
+        private static string Shown(string? argument)
+        {
+            if (argument == null)
+            {
+                return "nothing";
+            }
+
+            return argument;
+        }
+
+        private static string SingleValueMessage(string name, int count)
+        {
+            return "The transform '" + name + "' needs exactly one value, not "
+                + count.ToString(CultureInfo.InvariantCulture) + ".";
+        }
+
+        private static TransformOutcome Value(string text)
+        {
+            return new TransformOutcome(TransformStatus.Value, text, null);
+        }
+
+        private static TransformOutcome NoValue(string message)
+        {
+            return new TransformOutcome(TransformStatus.NoValue, null, message);
+        }
+
+        private static TransformOutcome TypeMismatch(string message)
+        {
+            return new TransformOutcome(TransformStatus.TypeMismatch, null, message);
+        }
+
+        private static bool IsDigitText(string? text)
+        {
+            if (text == null || text.Length == 0)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] < '0' || text[i] > '9')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private static bool IsCurrencyCode(string? code)
+        {
+            if (code == null || code.Length != 3)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < code.Length; i++)
+            {
+                if (code[i] < 'A' || code[i] > 'Z')
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
         private static string FormatNumber(decimal value)
         {
             return value.ToString("0.############################", CultureInfo.InvariantCulture);
         }
 
-        private static string FormatRounded(decimal value, int decimals)
-        {
-            decimal rounded = decimal.Round(value, decimals, MidpointRounding.AwayFromZero);
-            if (decimals == 0)
-            {
-                return rounded.ToString("0", CultureInfo.InvariantCulture);
-            }
-
-            string pattern = "0." + new string('#', decimals);
-            return rounded.ToString(pattern, CultureInfo.InvariantCulture);
-        }
     }
 }

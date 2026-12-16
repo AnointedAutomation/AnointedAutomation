@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Text.Json;
 using AnointedAutomation.GrantKit.Templates;
 
 namespace AnointedAutomation.GrantKit.Mapping
@@ -15,10 +16,12 @@ namespace AnointedAutomation.GrantKit.Mapping
     public sealed class ProgramData
     {
         private readonly TemplateNode root;
+        private readonly JsonElement jsonRoot;
 
-        private ProgramData(TemplateNode root)
+        private ProgramData(TemplateNode root, JsonElement jsonRoot)
         {
             this.root = root;
+            this.jsonRoot = jsonRoot;
         }
 
         /// <summary>Reads program data from a JSON object.</summary>
@@ -39,7 +42,17 @@ namespace AnointedAutomation.GrantKit.Mapping
                 throw new ArgumentException("The program data JSON is blank.", nameof(json));
             }
 
-            return new ProgramData(JsonTemplateReader.Read(json));
+            TemplateNode nodeRoot = JsonTemplateReader.Read(json);
+            using (JsonDocument document = JsonDocument.Parse(json))
+            {
+                return new ProgramData(nodeRoot, document.RootElement.Clone());
+            }
+        }
+
+        /// <summary>The program data as one JSON element, for the path resolver and the transform runner.</summary>
+        internal JsonElement JsonRoot
+        {
+            get { return jsonRoot; }
         }
 
         /// <summary>

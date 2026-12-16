@@ -136,6 +136,49 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Contains("shout", error.Message, StringComparison.Ordinal);
         }
 
+        /// <summary>
+        /// Proves a transform that needs an argument fails at load when the template writes it bare, so
+        /// <c>round</c>, <c>currency</c>, <c>percent</c>, <c>join</c> and <c>date-format</c> with no argument
+        /// never reach a report; an argument where none belongs (<c>sum:2</c>) fails the same way.
+        /// </summary>
+        /// <param name="transform">The transform text as written in the template.</param>
+        [Theory]
+        [InlineData("round")]
+        [InlineData("currency")]
+        [InlineData("percent")]
+        [InlineData("join")]
+        [InlineData("date-format")]
+        [InlineData("sum:2")]
+        public void FromJson_TransformWithMissingOrExtraArgument_Throws(string transform)
+        {
+            string json = "{ \"schemaVersion\": 1, \"id\": \"x\", \"name\": \"X\", \"sections\": ["
+                + " { \"id\": \"s\", \"title\": \"S\", \"fields\": ["
+                + " { \"id\": \"f\", \"label\": \"F\", \"type\": \"text\", \"required\": true,"
+                + " \"source\": \"a.b\", \"transform\": \"" + transform + "\" } ] } ] }";
+
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromJson(json));
+
+            Assert.Contains(transform, error.Message, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves a source that is not a program data path fails at load, with the position of the field.</summary>
+        [Fact]
+        public void FromJson_BadSourcePath_ThrowsWithPosition()
+        {
+            string json = "{ \"schemaVersion\": 1, \"id\": \"x\", \"name\": \"X\", \"sections\": ["
+                + " { \"id\": \"s\", \"title\": \"S\", \"fields\": ["
+                + " { \"id\": \"f\", \"label\": \"F\", \"type\": \"text\", \"required\": true,"
+                + " \"source\": \"9bad\" } ] } ] }";
+
+            GrantKitFormatException error = Assert.Throws<GrantKitFormatException>(
+                () => TemplateLoader.FromJson(json));
+
+            Assert.True(error.line > 0);
+            Assert.True(error.column > 0);
+            Assert.Contains("9bad", error.Message, StringComparison.Ordinal);
+        }
+
         /// <summary>A JSON object that repeats a key fails, and the message names the key.</summary>
         [Fact]
         public void FromJson_DuplicateKey_Throws()

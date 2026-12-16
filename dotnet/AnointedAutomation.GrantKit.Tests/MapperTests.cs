@@ -214,16 +214,16 @@ namespace AnointedAutomation.GrantKit.Tests
         [InlineData("sum", "{ \"value\": [120, 310] }", "430")]
         [InlineData("count", "{ \"value\": [\"a\", \"b\", \"c\"] }", "3")]
         [InlineData("average", "{ \"value\": [2, 4] }", "3")]
-        [InlineData("percent", "{ \"value\": 0.125 }", "12.5%")]
-        [InlineData("join", "{ \"value\": [\"alpha\", \"beta\"] }", "alpha, beta")]
-        [InlineData("date-format", "{ \"value\": \"2026-12-09T15:04:05Z\" }", "2026-12-09")]
-        [InlineData("round", "{ \"value\": 2.5 }", "3")]
-        [InlineData("currency", "{ \"value\": 1234.5 }", "1,234.50")]
+        [InlineData("percent:total", "{ \"value\": 12.5, \"total\": 100 }", "12.5")]
+        [InlineData("join:, ", "{ \"value\": [\"alpha\", \"beta\"] }", "alpha, beta")]
+        [InlineData("date-format:yyyy-MM-dd", "{ \"value\": \"2026-12-09\" }", "2026-12-09")]
+        [InlineData("round:0", "{ \"value\": 2.5 }", "3")]
+        [InlineData("currency:USD", "{ \"value\": 1234.5 }", "1,234.50 USD")]
         [InlineData("sum", "{ \"value\": [1.5e3, 250] }", "1750")]
         [InlineData("average", "{ \"value\": [1.5e3, 500] }", "1000")]
-        [InlineData("percent", "{ \"value\": 1.5e2 }", "15000%")]
-        [InlineData("round", "{ \"value\": 1.5e3 }", "1500")]
-        [InlineData("currency", "{ \"value\": 1.5e3 }", "1,500.00")]
+        [InlineData("percent:total", "{ \"value\": 1.5e2, \"total\": 1 }", "15000.0")]
+        [InlineData("round:0", "{ \"value\": 1.5e3 }", "1500")]
+        [InlineData("currency:USD", "{ \"value\": 1.5e3 }", "1,500.00 USD")]
         public void Map_Transform_WritesInvariantText(string transform, string json, string expected)
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
@@ -276,8 +276,8 @@ namespace AnointedAutomation.GrantKit.Tests
         public void Map_PercentPastDecimalRange_ReportsTypeMismatch()
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
-                Template(Field("share", true, "value", "percent", null)),
-                ProgramData.FromJson("{ \"value\": 1e27 }"), null);
+                Template(Field("share", true, "value", "percent:total", null)),
+                ProgramData.FromJson("{ \"value\": 1e27, \"total\": 1 }"), null);
 
             Assert.Null(Assert.Single(report.Fields).Text);
             MappingFinding finding = Assert.Single(report.Findings);
@@ -286,22 +286,74 @@ namespace AnointedAutomation.GrantKit.Tests
         }
 
         /// <summary>
-        /// Proves date-format writes the day as the data writes it, so a date with a negative offset never moves to
-        /// the next UTC day on a funder report.
+        /// Proves date-format writes the ISO date the data holds with the .NET format the transform names, so the
+        /// day on the report is the day as written.
         /// </summary>
-        /// <param name="text">The date text.</param>
-        /// <param name="expected">The expected day.</param>
+        /// <param name="transform">The named transform, with its format.</param>
+        /// <param name="text">The ISO date text.</param>
+        /// <param name="expected">The expected text.</param>
         [Theory]
-        [InlineData("2026-03-01T23:00:00-05:00", "2026-03-01")]
-        [InlineData("2026-03-01T00:30:00+09:00", "2026-03-01")]
-        [InlineData("2026-03-01", "2026-03-01")]
-        public void Map_DateFormat_KeepsTheWrittenDay(string text, string expected)
+        [InlineData("date-format:yyyy-MM-dd", "2026-03-01", "2026-03-01")]
+        [InlineData("date-format:dd MMMM yyyy", "2026-03-01", "01 March 2026")]
+        public void Map_DateFormat_WritesIsoDateWithNamedFormat(string transform, string text, string expected)
         {
             MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
-                Template(Field("day", true, "value", "date-format", null)),
+                Template(Field("day", true, "value", transform, null)),
                 ProgramData.FromJson("{ \"value\": \"" + text + "\" }"), null);
 
             Assert.Equal(expected, Assert.Single(report.Fields).Text);
+            Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves a named transform with an argument runs in the mapper: <c>round:2</c> writes two decimals, half
+        /// away from zero, instead of the type-mismatch the older string runner reported for it.
+        /// </summary>
+        [Fact]
+        public void Map_NamedRoundTransform_WritesRoundedText()
+        {
+            MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
+                Template(Field("budget", true, "value", "round:2", null)),
+                ProgramData.FromJson("{ \"value\": 2.345 }"), null);
+
+            Assert.Equal("2.35", Assert.Single(report.Fields).Text);
+            Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves a <c>[*]</c> source path resolves every match in the mapper, so <c>sum</c> adds both programs.
+        /// </summary>
+        [Fact]
+        public void Map_StarPathSum_SumsEveryMatch()
+        {
+            MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
+                Template(Field("total", true, "programs[*].participants", "sum", null)),
+                ProgramData.FromJson(
+                    "{ \"programs\": [ { \"participants\": 40 }, { \"participants\": 25 } ] }"), null);
+
+            Assert.Equal("65", Assert.Single(report.Fields).Text);
+            Assert.Empty(report.Findings);
+        }
+
+        /// <summary>
+        /// Proves a filtered source path with a <c>percent</c> denominator path runs in the mapper: Youth's share
+        /// of all participants is 61.5.
+        /// </summary>
+        [Fact]
+        public void Map_FilteredPercent_WritesShareOfAll()
+        {
+            MappedReport report = Mapper(new InMemoryAnswerBankStore()).Map(
+                Template(Field(
+                    "share",
+                    true,
+                    "programs[name=Youth].participants",
+                    "percent:programs[*].participants",
+                    null)),
+                ProgramData.FromJson(
+                    "{ \"programs\": [ { \"name\": \"Youth\", \"participants\": 40 },"
+                    + " { \"name\": \"Seniors\", \"participants\": 25 } ] }"), null);
+
+            Assert.Equal("61.5", Assert.Single(report.Fields).Text);
             Assert.Empty(report.Findings);
         }
 

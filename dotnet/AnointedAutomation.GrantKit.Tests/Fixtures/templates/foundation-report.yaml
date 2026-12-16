@@ -36,4 +36,4 @@ sections:
         type: list
         required: false
         source: organization.counties
-        transform: join
+        transform: "join:, "
