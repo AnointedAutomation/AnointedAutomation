@@ -719,7 +719,7 @@
     },
     {
       "id": "AnointedAutomation.Algorithms",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "targetFramework": "net10.0",
       "description": "Algorithms for .NET with no dependencies: a pure C# QR code encoder (ISO/IEC 18004) with Reed-Solomon error correction and automatic version and mask selection, circle arithmetic for anything that wraps around, and scalar math ported from the Stride game engine (lerp, smooth step, exp decay, clamp, snap, power of two, alignment, angle units, sRGB). Also a self-describing algorithm catalog: every algorithm states the real-world pattern it solves.",
       "nuget": "https://www.nuget.org/packages/AnointedAutomation.Algorithms",
