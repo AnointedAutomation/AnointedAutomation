@@ -9,12 +9,12 @@ namespace AnointedAutomation.Deliverability.Tests
     /// <summary>
     /// Covers #836: the package metadata the epic fixes. The library is a NuGet package with no runtime package
     /// reference (its one dependency is the AnointedAutomation.Logging project), and the CLI is the
-    /// <c>anointed-deliverability</c> dotnet tool at 1.0.0.
+    /// <c>anointed-deliverability</c> dotnet tool.
     /// </summary>
     public class PackageMetadataTests
     {
         /// <summary>
-        /// Proves the library csproj is the AnointedAutomation.Deliverability package at 1.0.0, packs its README, is
+        /// Proves the library csproj is the AnointedAutomation.Deliverability package, packs its README, is
         /// MIT licensed and has no PackageReference, so its only dependency is the AnointedAutomation.Logging project reference.
         /// </summary>
         [Fact]
@@ -32,7 +32,7 @@ namespace AnointedAutomation.Deliverability.Tests
         }
 
         /// <summary>
-        /// Proves the CLI csproj packs as a dotnet tool named <c>anointed-deliverability</c> at 1.0.0 and can grant
+        /// Proves the CLI csproj packs as a dotnet tool named <c>anointed-deliverability</c> and can grant
         /// internal access to its test project, the same packaging shape as the SEO CLI.
         /// </summary>
         [Fact]
