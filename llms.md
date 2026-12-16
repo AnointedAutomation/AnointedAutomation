@@ -1056,6 +1056,36 @@ ReconciliationResult result = Reconciler.Reconcile(new[] { left }, new[] { right
 MatchedPair pair = result.Matched[0]; // 0.01 difference; per-currency totals balance
 ```
 
+### AnointedAutomation.StateMachines 1.0.0
+
+Define states, triggers, guarded transitions and terminal states once, then ask `Fire(currentState, trigger)` for an explicit result. The library never stores or advances state itself. Pure, in-memory, no I/O and no clock reads.
+
+- Depends on: NuGet none; AnointedAutomation AnointedAutomation.Logging
+- Namespaces: `AnointedAutomation.StateMachines`
+- Key types: `StateMachineBuilder`, `StateMachineDefinition`, `TransitionResult`, `TransitionOutcome`, `StateMachineDefinitionException`, `DefinitionProblem`
+- Notes: `StateMachineBuilder<TState, TTrigger>` collects states (`AddState(state, isTerminal)`) and transitions (`AddTransition(transitionId, source, trigger, target)` with an optional guard); `Build()` collects every definition problem in one pass (`no-states`, `duplicate-state`, `duplicate-transition-id`, `unknown-source`, `unknown-target`, `ambiguous-transition`, `terminal-source`) and throws `StateMachineDefinitionException` with `Problems`. `Fire(current, trigger)` returns a `TransitionResult` with `PreviousState`, `ResultingState`, `Trigger`, `Outcome`, `TransitionId` (null when no transition matched) and `GuardException`; outcomes are `Accepted`, `Unhandled`, `GuardRejected`, `GuardFailed` and `TerminalState`. A throwing guard is caught, logged at Warning through AnointedAutomation.Logging and returned as `GuardFailed` with the exception attached; the state is unchanged.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.StateMachines (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.StateMachines/README.md)
+
+```bash
+dotnet add package AnointedAutomation.StateMachines
+```
+
+```csharp
+using AnointedAutomation.StateMachines;
+
+StateMachineDefinition<string, string> door = new StateMachineBuilder<string, string>()
+    .AddState("Closed", false)
+    .AddState("Open", false)
+    .AddState("Locked", true)
+    .AddTransition("open", "Closed", "Open", "Open")
+    .AddTransition("close", "Open", "Close", "Closed")
+    .AddTransition("lock", "Closed", "Lock", "Locked", (state, trigger) => true)
+    .Build();
+
+TransitionResult<string, string> result = door.Fire("Closed", "Open");
+// result.Outcome is Accepted; result.ResultingState is "Open"
+```
+
 ## JavaScript packages
 
 ### @anointedautomation/anointed-seo 1.4.0
