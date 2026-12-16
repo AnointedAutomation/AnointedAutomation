@@ -2,6 +2,7 @@
 
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text.Json;
 using AnointedAutomation.GrantKit;
 using AnointedAutomation.GrantKit.Bank;
@@ -9,9 +10,11 @@ using Xunit;
 
 namespace AnointedAutomation.GrantKit.Tests
 {
-    /// <summary>Covers #873: the schema-versioned, lossless and deterministic JSON of the whole bank.</summary>
+    /// <summary>Covers #873: the schema-versioned, lossless and deterministic JSON export and import of the whole bank.</summary>
     public class AnswerBankJsonTests
     {
+        private static readonly DateTimeOffset ClockNow = new DateTimeOffset(2026, 6, 1, 0, 0, 0, TimeSpan.Zero);
+
         /// <summary>Proves export, import, export gives byte-identical JSON, so a saved bank loses nothing.</summary>
         [Fact]
         public void ExportImportExport_ByteIdentical()
@@ -257,6 +260,114 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Equal("$.answers", rootError.Path);
         }
 
+        /// <summary>Proves the fixture bank loads to a store whose export is the fixture again, byte for byte, so a
+        /// saved bank loses nothing.</summary>
+        [Fact]
+        public void Export_FixtureBank_MatchesFixture()
+        {
+            InMemoryAnswerBankStore store = Fixtures.BankStore();
+            AnswerBank bank = new AnswerBank(store, new FixedGrantClock(ClockNow));
+
+            Assert.Equal(Fixtures.Bank(), bank.ToJson());
+        }
+
+        /// <summary>Proves the fixture bank keeps every version, the retired flag, the used-for note and the latest
+        /// pointer as written.</summary>
+        [Fact]
+        public void Fixture_KeepsVersionsRetiredAndLatestPointer()
+        {
+            InMemoryAnswerBankStore store = Fixtures.BankStore();
+            AnswerBank bank = new AnswerBank(store, new FixedGrantClock(ClockNow));
+
+            Answer mission = bank.FindByTags(new List<string> { "mission" }, TagMatch.All)[0];
+            Assert.Equal(3, mission.Versions.Count);
+            Assert.Equal(3, mission.latestVersion);
+            Assert.Equal("Foundation report 2026", mission.Latest.UsedForNote);
+
+            IReadOnlyList<Answer> tagged = bank.FindByTags(new List<string> { "mission" }, TagMatch.Any);
+            Assert.Single(tagged);
+            Assert.Equal("mission-2026", tagged[0].Id);
+
+            Answer? retired = store.Find("retired-mission-draft");
+            Assert.NotNull(retired);
+            Assert.True(retired!.retired);
+        }
+
+        /// <summary>Proves two exports of the same bank are byte-identical, so a stored bank can be compared.</summary>
+        [Fact]
+        public void Export_TwoCalls_ByteIdentical()
+        {
+            AnswerBank bank = new AnswerBank(new InMemoryAnswerBankStore(), new FixedGrantClock(ClockNow));
+            bank.FindByTags(new List<string> { "mission" }, TagMatch.Any);
+
+            string first = bank.ToJson();
+            string second = bank.ToJson();
+
+            Assert.Equal(first, second);
+        }
+
+        /// <summary>Proves an empty bank exports an empty answers array under schema version 1.</summary>
+        [Fact]
+        public void Export_EmptyBank_WritesEmptyAnswersArray()
+        {
+            AnswerBank bank = new AnswerBank(new InMemoryAnswerBankStore(), new FixedGrantClock(ClockNow));
+
+            string json = bank.ToJson();
+
+            Assert.Contains("\"schemaVersion\": 1", json, StringComparison.Ordinal);
+            Assert.Contains("\"answers\": []", json, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves the export writes the schema version and every answer property, so the file is complete.</summary>
+        [Fact]
+        public void Export_WritesSchemaVersionAndAnswerProperties()
+        {
+            AnswerBank bank = new AnswerBank(Fixtures.BankStore(), new FixedGrantClock(ClockNow));
+
+            string json = bank.ToJson();
+
+            Assert.StartsWith("{\n  \"schemaVersion\": 1,", json, StringComparison.Ordinal);
+            Assert.Contains("\"id\": \"activities-2026\"", json, StringComparison.Ordinal);
+            Assert.Contains("\"title\": \"Activities this quarter\"", json, StringComparison.Ordinal);
+            Assert.Contains("\"tags\": [", json, StringComparison.Ordinal);
+            Assert.Contains("\"versions\": [", json, StringComparison.Ordinal);
+            Assert.Contains("\"latestVersion\": 3", json, StringComparison.Ordinal);
+            Assert.Contains("\"retired\": true", json, StringComparison.Ordinal);
+            Assert.Contains("\"wordCount\": ", json, StringComparison.Ordinal);
+            Assert.Contains("\"usedForNote\": null", json, StringComparison.Ordinal);
+        }
+
+        /// <summary>Proves the export does not change with the current culture, so a Gregorian year is always
+        /// written.</summary>
+        [Fact]
+        public void Export_IgnoresCurrentCulture()
+        {
+            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+            store.Save(new Answer(
+                "missions",
+                "Mission",
+                new List<string> { "mission" },
+                new List<AnswerVersion> { new AnswerVersion(1, "We serve.", "Alex", new DateTimeOffset(2026, 1, 2, 3, 4, 5, TimeSpan.Zero), null) },
+                1,
+                false));
+            AnswerBank bank = new AnswerBank(store, new FixedGrantClock(ClockNow));
+            string expected = bank.ToJson();
+
+            CultureInfo original = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = new CultureInfo("th-TH");
+                string underThai = bank.ToJson();
+
+                Assert.Equal(expected, underThai);
+                Assert.Contains("\"createdAt\": \"2026-01-02T03:04:05.0000000+00:00\"", underThai, StringComparison.Ordinal);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = original;
+            }
+        }
+
         private static void AssertBadValue(string oldValue, string newValue, string messagePart, string path)
         {
             string json = TwoAnswerBankJson().Replace(oldValue, newValue, StringComparison.Ordinal);
@@ -289,6 +400,16 @@ namespace AnointedAutomation.GrantKit.Tests
         private static string TwoAnswerBankJson()
         {
             return AnswerBankJson.Export(TwoAnswerBank());
+        }
+
+        private static Answer Answer(string id, string title, string text)
+        {
+            List<string> tags = new List<string> { id };
+            List<AnswerVersion> versions = new List<AnswerVersion>
+            {
+                new AnswerVersion(1, text, "staff", new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), null),
+            };
+            return new Answer(id, title, tags, versions, 1, false);
         }
     }
 }

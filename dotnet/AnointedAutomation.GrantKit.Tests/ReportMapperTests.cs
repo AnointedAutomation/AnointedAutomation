@@ -49,6 +49,7 @@ namespace AnointedAutomation.GrantKit.Tests
         /// path, while every other field still renders.
         /// </summary>
         [Fact]
+        [Trait("finding", FindingCodes.MissingRequired)]
         public void Map_MissingRequiredPath_FindingNamesFieldAndPath_RestRendered()
         {
             InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
@@ -75,6 +76,7 @@ namespace AnointedAutomation.GrantKit.Tests
         /// nothing disappears from the answer without a record.
         /// </summary>
         [Fact]
+        [Trait("finding", FindingCodes.OverLimit)]
         public void Map_OverLimitBankAnswer_TrimmedAndRemovedListed()
         {
             string first = Words(40, "first");
@@ -137,6 +139,7 @@ namespace AnointedAutomation.GrantKit.Tests
         /// Proves an answer older than the stale window still fills the field and adds a stale-answer warning.
         /// </summary>
         [Fact]
+        [Trait("finding", FindingCodes.StaleAnswer)]
         public void Map_StaleAnswer_Finding()
         {
             InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
@@ -155,6 +158,7 @@ namespace AnointedAutomation.GrantKit.Tests
         /// names the ambiguity.
         /// </summary>
         [Fact]
+        [Trait("finding", FindingCodes.AmbiguousBankTag)]
         public void Map_AmbiguousTag_PicksLowestIdWithInfo()
         {
             InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
@@ -176,6 +180,7 @@ namespace AnointedAutomation.GrantKit.Tests
         /// Proves a sum over text is a type-mismatch error naming the field and the path, not a wrong number.
         /// </summary>
         [Fact]
+        [Trait("finding", FindingCodes.TypeMismatch)]
         public void Map_TypeMismatch_SumOnText_Finding()
         {
             MappedReport report = ReportMapper.Map(
@@ -281,6 +286,185 @@ namespace AnointedAutomation.GrantKit.Tests
             Assert.Contains("\"mappedAt\": \"2026-06-01T00:00:00Z\"", first.ToJson(), StringComparison.Ordinal);
         }
 
+        /// <summary>Proves a bank field records the answer id, the version and the section, so a team knows what went
+        /// out.</summary>
+        [Fact]
+        public void Map_BankField_RecordsAnswerAndVersion()
+        {
+            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+            store.Save(Answer("mission", "We help young people find work."));
+
+            MappedReport report = ReportMapper.Map(
+                BankTemplate(50),
+                Root("{}"),
+                Bank(store),
+                Options());
+
+            MappedField mission = Field(report, "mission");
+
+            Assert.Equal("mission", mission.AnswerId);
+            Assert.Equal(1, mission.answerVersion);
+            Assert.Null(mission.SourcePath);
+            Assert.Equal("main", mission.SectionId);
+        }
+
+        /// <summary>Proves an optional path that reaches no value is a path-not-found warning and the field stays
+        /// empty, not an error.</summary>
+        [Fact]
+        [Trait("finding", FindingCodes.PathNotFound)]
+        public void Map_OptionalMissingPath_PathNotFound()
+        {
+            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
+
+            MappedReport report = ReportMapper.Map(
+                SingleFieldTemplate(Field("website", "Website", "organization.website", null, null, false, null)),
+                data.RootElement,
+                null,
+                Options());
+
+            MappingFinding finding = FindingFor(report, "website", FindingCodes.PathNotFound);
+
+            Assert.Equal(FindingSeverity.Warning, finding.severity);
+            Assert.Equal("organization.website", finding.Path);
+            Assert.Null(Field(report, "website").Text);
+        }
+
+        /// <summary>Proves a required tag with no answer is a missing-required error that names the field.</summary>
+        [Fact]
+        [Trait("finding", FindingCodes.MissingRequired)]
+        public void Map_RequiredTagWithoutAnswer_MissingRequired()
+        {
+            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+            store.Save(new Answer(
+                "need",
+                "Need statement",
+                new List<string> { "need" },
+                new List<AnswerVersion> { new AnswerVersion(1, "The need is clear.", "staff", ClockNow, null) },
+                1,
+                false));
+
+            MappedReport report = ReportMapper.Map(
+                BankTemplate(0),
+                Root("{}"),
+                Bank(store),
+                Options());
+
+            MappingFinding finding = FindingFor(report, "mission", FindingCodes.MissingRequired);
+            Assert.Null(finding.Path);
+            Assert.Equal(FindingSeverity.Error, finding.severity);
+        }
+
+        /// <summary>Proves the findings come in template order and then in code order.</summary>
+        [Fact]
+        public void Map_FindingsInTemplateOrderThenCodeOrder()
+        {
+            List<TemplateField> fields = new List<TemplateField>
+            {
+                Field("mission", "Mission", null, "mission", null, true, new Limit(50, LimitUnit.Words)),
+                Field("evaluation", "Evaluation", "evaluation.method", null, null, true, null),
+            };
+            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+            store.Save(Answer(
+                "mission",
+                Words(80, "word"),
+                new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero)));
+
+            MappedReport report = ReportMapper.Map(
+                Template(fields),
+                Root("{}"),
+                Bank(store),
+                new MappingOptions(
+                    new FixedGrantClock(new DateTimeOffset(2027, 2, 5, 0, 0, 0, TimeSpan.Zero)),
+                    TimeSpan.FromDays(365),
+                    WordCounting.Whitespace));
+
+            Assert.Equal(3, report.Findings.Count);
+            Assert.Equal("mission", report.Findings[0].FieldId);
+            Assert.Equal(FindingCodes.OverLimit, report.Findings[0].Code);
+            Assert.Equal("mission", report.Findings[1].FieldId);
+            Assert.Equal(FindingCodes.StaleAnswer, report.Findings[1].Code);
+            Assert.Equal("evaluation", report.Findings[2].FieldId);
+            Assert.Equal(FindingCodes.MissingRequired, report.Findings[2].Code);
+        }
+
+        /// <summary>Proves the JSON writes the map date, the section ids, the limit and the severity.</summary>
+        [Fact]
+        public void ToJson_WritesDateSectionLimitAndSeverity()
+        {
+            List<TemplateField> fields = new List<TemplateField>
+            {
+                Field("mission", "Mission", null, "mission", null, true, new Limit(50, LimitUnit.Words)),
+                Field("evaluation", "Evaluation", "evaluation.method", null, null, true, null),
+            };
+            InMemoryAnswerBankStore store = new InMemoryAnswerBankStore();
+            store.Save(Answer("mission", "We help young people find work."));
+
+            MappedReport report = ReportMapper.Map(
+                Template(fields),
+                Root("{}"),
+                Bank(store),
+                new MappingOptions(
+                    new FixedGrantClock(new DateTimeOffset(2026, 12, 10, 0, 0, 0, TimeSpan.Zero)),
+                    TimeSpan.FromDays(365),
+                    WordCounting.Whitespace));
+
+            using JsonDocument written = JsonDocument.Parse(report.ToJson());
+
+            Assert.StartsWith("2026-12-10", written.RootElement.GetProperty("mappedAt").GetString());
+            Assert.Equal("main", written.RootElement.GetProperty("fields")[0].GetProperty("sectionId").GetString());
+            Assert.Equal(50, written.RootElement.GetProperty("fields")[0].GetProperty("limit").GetProperty("max").GetInt32());
+            Assert.Equal("Error", written.RootElement.GetProperty("findings")[0].GetProperty("severity").GetString());
+            Assert.Equal("missing-required", written.RootElement.GetProperty("findings")[0].GetProperty("code").GetString());
+        }
+
+        /// <summary>Proves a map with no findings reports no findings and still fills every field.</summary>
+        [Fact]
+        public void Map_NoFindings_HasNoFindings()
+        {
+            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
+
+            MappedReport report = ReportMapper.Map(
+                SingleFieldTemplate(Field("name", "Name", "organization.name", null, null, true, null)),
+                data.RootElement,
+                null,
+                Options());
+
+            Assert.Empty(report.Findings);
+            Assert.Equal("Grace Table", Field(report, "name").Text);
+        }
+
+        /// <summary>Proves mapping options without a word-counting rule are refused.</summary>
+        [Fact]
+        public void MappingOptions_NoneCounting_Throws()
+        {
+            Assert.Throws<ArgumentException>(
+                () => new MappingOptions(new FixedGrantClock(ClockNow), TimeSpan.FromDays(365), WordCounting.None));
+        }
+
+        /// <summary>Proves a null template is refused, so a map always has fields to fill.</summary>
+        [Fact]
+        public void Map_NullTemplate_Throws()
+        {
+            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
+
+            Assert.Throws<ArgumentNullException>(
+                () => ReportMapper.Map(null!, data.RootElement, null, Options()));
+        }
+
+        /// <summary>Proves null options are refused, because the clock is part of the result.</summary>
+        [Fact]
+        public void Map_NullOptions_Throws()
+        {
+            using JsonDocument data = JsonDocument.Parse(Fixtures.ProgramData());
+
+            Assert.Throws<ArgumentNullException>(
+                () => ReportMapper.Map(
+                    SingleFieldTemplate(Field("name", "Name", "organization.name", null, null, true, null)),
+                    data.RootElement,
+                    null,
+                    null!));
+        }
+
         private static MappingOptions Options()
         {
             return new MappingOptions(new FixedGrantClock(ClockNow), TimeSpan.FromDays(365), WordCounting.Whitespace);
@@ -322,11 +506,16 @@ namespace AnointedAutomation.GrantKit.Tests
 
         private static ReportTemplate BankTemplate(int limitWords)
         {
+            string limit = string.Empty;
+            if (limitWords > 0)
+            {
+                limit = ", \"limit\": { \"max\": "
+                    + limitWords.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + ", \"unit\": \"words\" }";
+            }
             string json = "{ \"schemaVersion\": 1, \"id\": \"bank-template\", \"name\": \"Bank template\", \"sections\": ["
                 + " { \"id\": \"main\", \"title\": \"Main\", \"fields\": [ { \"id\": \"mission\", \"label\": \"Mission\","
-                + " \"type\": \"text\", \"required\": true, \"bankTag\": \"mission\", \"limit\": { \"max\": "
-                + limitWords.ToString(System.Globalization.CultureInfo.InvariantCulture)
-                + ", \"unit\": \"words\" } } ] } ] }";
+                + " \"type\": \"text\", \"required\": true, \"bankTag\": \"mission\"" + limit + " } ] } ] }";
             return TemplateLoader.FromJson(json);
         }
 
@@ -370,6 +559,48 @@ namespace AnointedAutomation.GrantKit.Tests
             }
 
             throw new InvalidOperationException("The report has no field '" + id + "'.");
+        }
+
+        private static MappingFinding FindingFor(MappedReport report, string fieldId, string code)
+        {
+            for (int i = 0; i < report.Findings.Count; i++)
+            {
+                MappingFinding finding = report.Findings[i];
+                if (string.Equals(finding.FieldId, fieldId, StringComparison.Ordinal)
+                    && string.Equals(finding.Code, code, StringComparison.Ordinal))
+                {
+                    return finding;
+                }
+            }
+
+            throw new InvalidOperationException(
+                "The report has no " + code + " finding for '" + fieldId + "'.");
+        }
+
+        private static ReportTemplate SingleFieldTemplate(TemplateField field)
+        {
+            List<TemplateField> fields = new List<TemplateField>();
+            fields.Add(field);
+            return Template(fields);
+        }
+
+        private static ReportTemplate Template(List<TemplateField> fields)
+        {
+            List<TemplateSection> sections = new List<TemplateSection>();
+            sections.Add(new TemplateSection("main", "Main", fields));
+            return new ReportTemplate("example", "Example Trust", 1, sections);
+        }
+
+        private static TemplateField Field(
+            string id,
+            string label,
+            string? source,
+            string? bankTag,
+            string? transform,
+            bool required,
+            Limit? limit)
+        {
+            return new TemplateField(id, label, FieldType.Text, required, source, bankTag, transform, limit);
         }
 
         private static Answer Answer(string id, string text)
