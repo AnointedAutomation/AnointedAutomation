@@ -32,19 +32,23 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         }
 
         /// <summary>
-        /// Proves that each single-violation account fails with exactly one warning or error, and that finding names the
-        /// rule id of the folder, so a fixture cannot hide a second problem and the spec's one-finding rule holds.
+        /// Proves that each single-violation account fails with exactly the warning or error the folder names, so a
+        /// fixture cannot hide a second problem. When a legacy rule and a new rule cover the same condition, the
+        /// expected ids are joined by <c>|</c> and the fixture must report exactly that set.
         /// </summary>
         /// <param name="scenario">The fixture folder.</param>
-        /// <param name="ruleId">The rule id the folder violates.</param>
+        /// <param name="ruleId">The rule id the folder violates, or the ids joined by <c>|</c>.</param>
         [Theory]
         [InlineData("fail-account-ctr", "ctr.monthly-below-5")]
         [InlineData("fail-quality-score", "quality-score")]
         [InlineData("fail-single-word-keyword", "single-word-keyword")]
-        [InlineData("fail-geo-targeting", "geo-targeting")]
+        [InlineData("fail-geo-targeting", "geo.missing")]
+        [InlineData("fail-geo.missing", "geo.missing|geo.broader-than-service-area")]
+        [InlineData("fail-geo.broader-than-service-area", "geo.broader-than-service-area")]
         [InlineData("fail-structure-ad-groups-per-campaign", "structure.ad-groups-per-campaign")]
         [InlineData("fail-structure-ads-per-ad-group", "structure.ads-per-ad-group")]
-        [InlineData("fail-sitelinks", "sitelinks")]
+        [InlineData("fail-sitelinks", "sitelinks.minimum")]
+        [InlineData("fail-sitelinks.minimum", "sitelinks.minimum")]
         [InlineData("fail-conversion-none", "conversion.none")]
         [InlineData("fail-conversion-zero-month", "conversion.zero-month")]
         [InlineData("fail-conversion-non-qualifying", "conversion.non-qualifying")]
@@ -52,9 +56,19 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         {
             ComplianceReport report = Run(scenario);
             List<AdGrantsFinding> failing = Failing(report);
+            List<string> found = new List<string>();
+            for (int i = 0; i < failing.Count; i++)
+            {
+                if (!found.Contains(failing[i].RuleId))
+                {
+                    found.Add(failing[i].RuleId);
+                }
+            }
 
-            Assert.Single(failing);
-            Assert.Equal(ruleId, failing[0].RuleId);
+            found.Sort(StringComparer.Ordinal);
+            string[] expected = ruleId.Split('|');
+            Array.Sort(expected, StringComparer.Ordinal);
+            Assert.Equal(string.Join(",", expected), string.Join(",", found));
         }
 
         /// <summary>
@@ -73,10 +87,13 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
         [InlineData("ctr.monthly-below-5", "edge-account-ctr", AdGrantSeverity.None)]
         [InlineData("quality-score", "edge-quality-score", AdGrantSeverity.None)]
         [InlineData("single-word-keyword", "edge-single-word-keyword", AdGrantSeverity.None)]
-        [InlineData("geo-targeting", "edge-geo-targeting", AdGrantSeverity.Error)]
+        [InlineData("geo.missing", "edge-geo-targeting", AdGrantSeverity.Error)]
+        [InlineData("geo.missing", "edge-geo.missing", AdGrantSeverity.None)]
+        [InlineData("geo.broader-than-service-area", "edge-geo.broader-than-service-area", AdGrantSeverity.None)]
         [InlineData("structure.ad-groups-per-campaign", "edge-structure-ad-groups-per-campaign", AdGrantSeverity.Error)]
         [InlineData("structure.ads-per-ad-group", "edge-structure-ads-per-ad-group", AdGrantSeverity.None)]
         [InlineData("sitelinks", "edge-sitelinks", AdGrantSeverity.None)]
+        [InlineData("sitelinks.minimum", "edge-sitelinks.minimum", AdGrantSeverity.Error)]
         [InlineData("conversion.none", "edge-conversion-none", AdGrantSeverity.Error)]
         [InlineData("conversion.zero-month", "edge-conversion-zero-month", AdGrantSeverity.Warning)]
         [InlineData("conversion.non-qualifying", "edge-conversion-non-qualifying", AdGrantSeverity.None)]
@@ -92,9 +109,10 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             }
 
             Assert.NotEmpty(failing);
+            string[] expected = ruleId.Split('|');
             for (int i = 0; i < failing.Count; i++)
             {
-                Assert.Equal(ruleId, failing[i].RuleId);
+                Assert.Contains(failing[i].RuleId, expected);
                 Assert.Equal(expectedSeverity, failing[i].severity);
             }
         }
@@ -112,7 +130,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
                 "ctr.two-consecutive-months",
                 "quality-score",
                 "single-word-keyword",
-                "sitelinks",
+                "sitelinks.minimum",
                 "structure.ads-per-ad-group",
             };
 
@@ -140,6 +158,7 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             {
                 accountCreated = new DateOnly(2020, 1, 1),
                 clock = new FixedClock(2026, 12, 10),
+                ServiceAreaLocations = new List<string> { "Denver" }.AsReadOnly(),
             };
 
             return new ComplianceLinter(options).Run(Load(scenario));

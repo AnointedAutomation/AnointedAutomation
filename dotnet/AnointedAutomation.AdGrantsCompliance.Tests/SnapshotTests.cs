@@ -133,6 +133,8 @@ namespace AnointedAutomation.AdGrantsCompliance.Tests
             Assert.Single(snapshot.Campaigns);
             Assert.Equal(2, snapshot.Campaigns[0].AdGroups.Count);
             Assert.Equal(1, snapshot.sitelinkAssets);
+            Assert.Single(snapshot.Sitelinks);
+            Assert.Equal("Donate today", snapshot.Sitelinks[0].Text);
             Assert.Equal(2, snapshot.Months.Count);
             Assert.Equal(GeoSpecificity.Region, snapshot.Campaigns[0].GeoTargets[0].specificity);
         }

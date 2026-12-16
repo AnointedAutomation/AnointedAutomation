@@ -37,14 +37,21 @@ namespace AnointedAutomation.AdGrantsCompliance.Rules
         /// <summary>The least number of sitelink assets.</summary>
         public int minimumSitelinks { get { return _minimum; } }
 
-        /// <summary>Reports a sitelink count below the minimum.</summary>
+        /// <summary>
+        /// Reports a sitelink count below the minimum. When the account is below the new rule's minimum of unique enabled
+        /// assets, this rule defers to <see cref="SitelinksMinimumRule"/> so one shortfall gives one finding.
+        /// </summary>
         /// <param name="snapshot">The exported account. Not null.</param>
-        /// <returns>One finding, or none when the count is enough.</returns>
+        /// <returns>One finding, or none when the count is enough or the new rule owns the shortfall.</returns>
         /// <exception cref="ArgumentNullException">The snapshot is null.</exception>
         public override IReadOnlyList<AdGrantsFinding> Evaluate(AccountSnapshot snapshot)
         {
             RequireSnapshot(snapshot);
             List<AdGrantsFinding> findings = new List<AdGrantsFinding>();
+            if (SitelinksMinimumRule.CountUnique(snapshot, null) < SitelinksMinimumRule.Minimum)
+            {
+                return findings.AsReadOnly();
+            }
             if (snapshot.sitelinkAssets >= _minimum)
             {
                 return findings.AsReadOnly();

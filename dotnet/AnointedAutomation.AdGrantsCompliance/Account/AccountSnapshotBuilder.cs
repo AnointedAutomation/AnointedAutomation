@@ -20,7 +20,7 @@ namespace AnointedAutomation.AdGrantsCompliance
         private readonly HashSet<string> _adIds = new HashSet<string>(StringComparer.Ordinal);
         private readonly List<MonthlyPerformance> _months = new List<MonthlyPerformance>();
         private readonly HashSet<DateOnly> _monthKeys = new HashSet<DateOnly>();
-        private int _sitelinkAssets;
+        private readonly List<SitelinkAsset> _sitelinks = new List<SitelinkAsset>();
 
         /// <summary>Reads the campaign export.</summary>
         /// <param name="csv">Columns <c>Campaign ID</c> and <c>Campaign</c>. Not null.</param>
@@ -128,21 +128,41 @@ namespace AnointedAutomation.AdGrantsCompliance
         }
 
         /// <summary>Reads the sitelink asset export.</summary>
-        /// <param name="csv">Column <c>Asset</c>, one row per sitelink asset. Not null.</param>
+        /// <param name="csv">
+        /// Columns <c>Asset</c>, <c>Final URL</c> and <c>Status</c>, and <c>Campaign</c> when the asset is not account
+        /// level; one row per sitelink asset. Not null.
+        /// </param>
         /// <returns>This builder, for chaining.</returns>
-        /// <exception cref="AdGrantsFormatException">A row has no asset text, or the column is missing.</exception>
+        /// <exception cref="AdGrantsFormatException">A row has a missing or invalid value, or a column is missing.</exception>
         public AccountSnapshotBuilder AddSitelinksCsv(string csv)
         {
             IReadOnlyList<CsvRow> rows = CsvTable.Read(csv, "sitelinks");
-            Dictionary<string, int> columns = Header(rows[0], "sitelinks", "Asset");
-            int count = 0;
-            for (int i = 1; i < rows.Count; i++)
+            Dictionary<string, int> columns = Header(rows[0], "sitelinks", "Asset", "Final URL", "Status");
+            int campaignIndex = -1;
+            if (columns.ContainsKey("Campaign"))
             {
-                Required(rows[i], columns, "Asset", "sitelinks");
-                count++;
+                campaignIndex = columns["Campaign"];
             }
 
-            _sitelinkAssets = count;
+            for (int i = 1; i < rows.Count; i++)
+            {
+                CsvRow row = rows[i];
+                string text = Required(row, columns, "Asset", "sitelinks");
+                string finalUrl = Required(row, columns, "Final URL", "sitelinks");
+                EntityStatus status = ParseEntityStatus(Required(row, columns, "Status", "sitelinks"), row.line);
+                string? campaignName = null;
+                if (campaignIndex >= 0 && campaignIndex < row.Fields.Count)
+                {
+                    string campaign = row.Fields[campaignIndex].Trim();
+                    if (campaign.Length > 0)
+                    {
+                        campaignName = campaign;
+                    }
+                }
+
+                _sitelinks.Add(new SitelinkAsset(text, finalUrl, status, campaignName));
+            }
+
             return this;
         }
 
@@ -302,7 +322,7 @@ namespace AnointedAutomation.AdGrantsCompliance
             List<MonthlyPerformance> months = new List<MonthlyPerformance>(_months);
             months.Sort(CompareMonths);
 
-            return new AccountSnapshot(campaigns.AsReadOnly(), months.AsReadOnly(), _sitelinkAssets, this.Conversion);
+            return new AccountSnapshot(campaigns.AsReadOnly(), months.AsReadOnly(), _sitelinks.AsReadOnly(), this.Conversion);
         }
 
         private static int CompareMonths(MonthlyPerformance left, MonthlyPerformance right)
@@ -549,6 +569,27 @@ namespace AnointedAutomation.AdGrantsCompliance
             throw new AdGrantsFormatException(
                 "The ad type '" + text + "' is not text, responsive search, responsive display or other.",
                 "ads",
+                line);
+        }
+
+        private static EntityStatus ParseEntityStatus(string text, int line)
+        {
+            if (string.Equals(text, "enabled", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Enabled;
+            }
+            if (string.Equals(text, "paused", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Paused;
+            }
+            if (string.Equals(text, "removed", StringComparison.OrdinalIgnoreCase))
+            {
+                return EntityStatus.Removed;
+            }
+
+            throw new AdGrantsFormatException(
+                "The status '" + text + "' is not enabled, paused or removed.",
+                "sitelinks",
                 line);
         }
 

@@ -4,7 +4,7 @@ Google Ad Grants compliance report
 Result: FAIL
 Errors: 5
 Warnings: 2
-Info: 0
+Info: 1
 
 Findings
 --------
@@ -18,7 +18,9 @@ Findings
     Source: Ad Grants policy compliance guide - https://support.google.com/nonprofits/answer/9314402 (verified 2026-12-09)
 [Error] single-word-keyword: The single-word keyword 'mentor' in campaign 'Community Outreach', ad group 'Mentoring' is not on the policy exception list or your configured brand or medical terms. Replace it with a specific phrase of two or more words, or add it to BrandTerms or ApprovedMedicalTerms if it is your organization's brand or an approved medical condition. (mentor)
     Source: Single keyword policy - https://support.google.com/nonprofits/answer/7587473 (verified 2026-12-09)
-[Error] sitelinks: The account has 1 sitelink asset(s). Add at least 2 unique sitelinks so each ad shows more places to go.
+[Info] geo.broader-than-service-area: Skipped: no ServiceAreaLocations were declared, so targeting breadth was not judged.
+    Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
+[Error] sitelinks.minimum: The account has 1 unique enabled sitelink asset(s); the policy requires at least 2. Fix: Add sitelink assets with different text and landing pages.
     Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)
 [Error] conversion.zero-month: November 2026 recorded 0 conversions; the policy requires at least 1 per month. Check that the conversion tag fires and that the action is counted in Conversions. (2026-11)
     Source: Account management policy - https://support.google.com/nonprofits/answer/117827 (verified 2026-12-09)

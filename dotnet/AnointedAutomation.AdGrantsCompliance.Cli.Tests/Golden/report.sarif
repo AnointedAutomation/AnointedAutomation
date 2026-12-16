@@ -34,6 +34,16 @@
               "helpUri": "https://support.google.com/nonprofits/answer/117827"
             },
             {
+              "id": "geo.missing",
+              "name": "Every campaign has specific location targeting",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "geo.broader-than-service-area",
+              "name": "Location targeting stays within the service area",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
               "id": "structure.ad-groups-per-campaign",
               "name": "At least 2 ad groups per campaign",
               "helpUri": "https://support.google.com/nonprofits/answer/9314402"
@@ -46,6 +56,11 @@
             {
               "id": "sitelinks",
               "name": "The account holds at least two sitelink assets",
+              "helpUri": "https://support.google.com/nonprofits/answer/117827"
+            },
+            {
+              "id": "sitelinks.minimum",
+              "name": "At least 2 unique sitelink assets",
               "helpUri": "https://support.google.com/nonprofits/answer/117827"
             },
             {
@@ -67,6 +82,26 @@
         }
       },
       "results": [
+        {
+          "ruleId": "geo.broader-than-service-area",
+          "level": "note",
+          "message": {
+            "text": "Skipped: no ServiceAreaLocations were declared, so targeting breadth was not judged."
+          },
+          "partialFingerprints": {
+            "primary": "geo.broader-than-service-area|account"
+          },
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "name": "account",
+                  "kind": "account"
+                }
+              ]
+            }
+          ]
+        },
         {
           "ruleId": "structure.ad-groups-per-campaign",
           "level": "error",
