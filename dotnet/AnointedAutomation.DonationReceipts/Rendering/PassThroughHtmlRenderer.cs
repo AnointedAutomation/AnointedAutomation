@@ -1,7 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
-using System.Text;
 using AnointedAutomation.DonationReceipts.Abstractions;
 
 namespace AnointedAutomation.DonationReceipts.Rendering
@@ -29,7 +28,7 @@ namespace AnointedAutomation.DonationReceipts.Rendering
                 throw new ArgumentNullException(nameof(options));
             }
 
-            return Encoding.UTF8.GetBytes(html);
+            return ReceiptDocument.Utf8(html);
         }
     }
 }
