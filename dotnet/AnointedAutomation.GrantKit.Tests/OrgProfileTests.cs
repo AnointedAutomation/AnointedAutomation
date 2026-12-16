@@ -42,6 +42,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
         /// <summary>An employer identification number that is not nine digits is a warning finding naming the field.</summary>
         [Fact]
+        [Trait("finding", FindingCodes.ProfileInvalidEin)]
         public void Load_BadEin_FindingNamesField()
         {
             OrgProfile profile = OrgProfileJson.Load(Fixture("profiles/bad-ein.json"));
@@ -65,6 +66,7 @@ namespace AnointedAutomation.GrantKit.Tests
 
         /// <summary>A name the kit does not know is kept in the extra bag and reported once as info.</summary>
         [Fact]
+        [Trait("finding", FindingCodes.ProfileUnknownField)]
         public void Load_UnknownField_InExtraWithInfoFinding()
         {
             OrgProfile profile = OrgProfileJson.Load(
@@ -95,6 +97,7 @@ namespace AnointedAutomation.GrantKit.Tests
         /// finding, so the report cannot leak people's data through a whole object.
         /// </summary>
         [Fact]
+        [Trait("finding", FindingCodes.SensitiveExcluded)]
         public void Map_DemographicsParentPath_ExcludedWithFinding()
         {
             OrgProfile profile = OrgProfileJson.Load(Fixture("profiles/example-org.json"));
