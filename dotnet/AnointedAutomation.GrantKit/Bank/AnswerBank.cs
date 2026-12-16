@@ -243,11 +243,7 @@ namespace AnointedAutomation.GrantKit.Bank
             List<string> wanted = new List<string>();
             foreach (string tag in tags)
             {
-                if (string.IsNullOrWhiteSpace(tag))
-                {
-                    throw new ArgumentException("A tag to look for must not be blank.", nameof(tags));
-                }
-                wanted.Add(tag.Trim().ToLowerInvariant());
+                wanted.Add(BankRules.NormalizeTag(tag));
             }
             if (wanted.Count == 0)
             {

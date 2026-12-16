@@ -53,16 +53,7 @@ namespace AnointedAutomation.GrantKit.Bank
                 throw new ArgumentException("An answer needs at least one version.", nameof(Versions));
             }
 
-            SortedSet<string> normalizedTags = new SortedSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < Tags.Count; i++)
-            {
-                string tag = Tags[i];
-                if (string.IsNullOrWhiteSpace(tag))
-                {
-                    throw new ArgumentException("An answer tag must not be blank.", nameof(Tags));
-                }
-                normalizedTags.Add(tag.Trim().ToLowerInvariant());
-            }
+            SortedSet<string> normalizedTags = new SortedSet<string>(BankRules.NormalizeTags(Tags), StringComparer.Ordinal);
 
             List<AnswerVersion> orderedVersions = new List<AnswerVersion>(Versions.Count);
             for (int i = 0; i < Versions.Count; i++)
