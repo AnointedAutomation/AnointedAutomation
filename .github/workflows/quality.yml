@@ -1,5 +1,4 @@
-# Copyright 2026 Anointed Automation Corporation. All Rights Reserved.
-# Coded by Alexander Fields https://www.alexanderfields.me
+# Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 name: Code quality warnings
 
 on:
@@ -53,6 +52,9 @@ jobs:
             https://api.nuget.org/v3-flatcontainer/sonaranalyzer.csharp/10.38.0.16364/sonaranalyzer.csharp.10.38.0.16364.nupkg
           echo '5f001d0aa9c2cf1eb1587a279e7ad0d76ebfe909c216a42c91e764e731571077  sonar.zip' | sha256sum -c -
           unzip -j sonar.zip analyzers/SonarAnalyzer.CSharp.dll
+          mkdir "$RUNNER_TEMP/probe"
+          cd "$RUNNER_TEMP/probe"
+          python "$GITHUB_WORKSPACE/.github/quality/smoke.py" "$tools"
           cd "$source_dir"
           python "$tools/report.py"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
