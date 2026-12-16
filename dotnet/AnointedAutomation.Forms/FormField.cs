@@ -1,0 +1,177 @@
+// Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace AnointedAutomation.Forms
+{
+    /// <summary>
+    /// One field definition in a form schema: an id, a kind, a required flag, and kind-specific bounds.
+    /// </summary>
+    public sealed class FormField
+    {
+        /// <summary>
+        /// The dot-path id of the field, for example <c>address.city</c>.
+        /// </summary>
+        public string Id { get; }
+        /// <summary>
+        /// The kind of data the field accepts.
+        /// </summary>
+        public FieldKind Kind { get; }
+        /// <summary>
+        /// True when the field must be supplied.
+        /// </summary>
+        public bool Required { get; }
+        /// <summary>
+        /// Minimum text length, in user-perceived characters; null means no bound. Applies to <see cref="FieldKind.Text"/>.
+        /// </summary>
+        public int? MinLength { get; }
+        /// <summary>
+        /// Maximum text length, in user-perceived characters; null means no bound. Applies to <see cref="FieldKind.Text"/>.
+        /// </summary>
+        public int? MaxLength { get; }
+        /// <summary>
+        /// Minimum value; null means no bound. Applies to <see cref="FieldKind.Number"/>.
+        /// </summary>
+        public decimal? Min { get; }
+        /// <summary>
+        /// Maximum value; null means no bound. Applies to <see cref="FieldKind.Number"/>.
+        /// </summary>
+        public decimal? Max { get; }
+        /// <summary>
+        /// Minimum date; null means no bound. Applies to <see cref="FieldKind.Date"/>.
+        /// </summary>
+        public DateOnly? MinDate { get; }
+        /// <summary>
+        /// Maximum date; null means no bound. Applies to <see cref="FieldKind.Date"/>.
+        /// </summary>
+        public DateOnly? MaxDate { get; }
+        /// <summary>
+        /// The allowed choices; null for other kinds. Applies to <see cref="FieldKind.Choice"/>.
+        /// </summary>
+        public IReadOnlyList<string>? Choices { get; }
+
+        private FormField(
+            string id,
+            FieldKind kind,
+            bool required,
+            int? minLength,
+            int? maxLength,
+            decimal? min,
+            decimal? max,
+            DateOnly? minDate,
+            DateOnly? maxDate,
+            IReadOnlyList<string>? choices)
+        {
+            Id = id;
+            Kind = kind;
+            Required = required;
+            MinLength = minLength;
+            MaxLength = maxLength;
+            Min = min;
+            Max = max;
+            MinDate = minDate;
+            MaxDate = maxDate;
+            Choices = choices;
+        }
+
+        /// <summary>
+        /// Creates a text field.
+        /// </summary>
+        /// <param name="id">The dot-path id of the field.</param>
+        /// <param name="required">True when the field must be supplied.</param>
+        /// <param name="minLength">Minimum length, or null for no bound.</param>
+        /// <param name="maxLength">Maximum length, or null for no bound.</param>
+        /// <returns>A text field.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="id"/> is null.</exception>
+        public static FormField Text(string id, bool required, int? minLength, int? maxLength)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            return new FormField(id, FieldKind.Text, required, minLength, maxLength, null, null, null, null, null);
+        }
+
+        /// <summary>
+        /// Creates a number field.
+        /// </summary>
+        /// <param name="id">The dot-path id of the field.</param>
+        /// <param name="required">True when the field must be supplied.</param>
+        /// <param name="min">Minimum value, or null for no bound.</param>
+        /// <param name="max">Maximum value, or null for no bound.</param>
+        /// <returns>A number field.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="id"/> is null.</exception>
+        public static FormField Number(string id, bool required, decimal? min, decimal? max)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            return new FormField(id, FieldKind.Number, required, null, null, min, max, null, null, null);
+        }
+
+        /// <summary>
+        /// Creates a boolean field.
+        /// </summary>
+        /// <param name="id">The dot-path id of the field.</param>
+        /// <param name="required">True when the field must be supplied.</param>
+        /// <returns>A boolean field.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="id"/> is null.</exception>
+        public static FormField Boolean(string id, bool required)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            return new FormField(id, FieldKind.Boolean, required, null, null, null, null, null, null, null);
+        }
+
+        /// <summary>
+        /// Creates a date field.
+        /// </summary>
+        /// <param name="id">The dot-path id of the field.</param>
+        /// <param name="required">True when the field must be supplied.</param>
+        /// <param name="min">Minimum date, or null for no bound.</param>
+        /// <param name="max">Maximum date, or null for no bound.</param>
+        /// <returns>A date field.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="id"/> is null.</exception>
+        public static FormField Date(string id, bool required, DateOnly? min, DateOnly? max)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            return new FormField(id, FieldKind.Date, required, null, null, null, null, min, max, null);
+        }
+
+        /// <summary>
+        /// Creates a choice field.
+        /// </summary>
+        /// <param name="id">The dot-path id of the field.</param>
+        /// <param name="required">True when the field must be supplied.</param>
+        /// <param name="choices">The allowed choices.</param>
+        /// <returns>A choice field.</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="id"/> or <paramref name="choices"/> is null.</exception>
+        public static FormField Choice(string id, bool required, IReadOnlyList<string> choices)
+        {
+            if (id == null)
+            {
+                throw new ArgumentNullException(nameof(id));
+            }
+
+            if (choices == null)
+            {
+                throw new ArgumentNullException(nameof(choices));
+            }
+
+            return new FormField(id, FieldKind.Choice, required, null, null, null, null, null, null, choices);
+        }
+    }
+}
