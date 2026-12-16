@@ -545,7 +545,6 @@ using AnointedAutomation.Concepts.OpenAI;
 builder.Services.AddOpenAILanguageModel(builder.Configuration.GetSection("OpenAI"));
 ```
 
-
 ### AnointedAutomation.DataQuality 1.0.0
 
 Pure, in-memory data quality for text records: ordered normalizers (trim, case, whitespace collapse), field checks (required, decimal range, regex with a match timeout) and duplicate grouping over composite keys. Input rows are never mutated or deleted.
@@ -576,6 +575,52 @@ IReadOnlyList<IReadOnlyDictionary<string, string?>> normalized = DataQualityEngi
 IReadOnlyList<QualityFinding> findings = DataQualityEngine.Check(normalized,
     new IFieldCheck[] { new RequiredCheck("name") });
 DuplicateReport duplicates = DataQualityEngine.FindDuplicates(normalized, new string[] { "name" });
+```
+
+### AnointedAutomation.DocumentProcessing 1.0.0
+
+Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.
+
+- Depends on: NuGet none; AnointedAutomation none
+- Namespaces: `AnointedAutomation.DocumentProcessing`
+- Key types: `TextDocument`, `DocumentLine`, `DocumentSection`, `FieldExtractor`, `FieldDefinition`, `IFieldConverter`, `TextConverter`, `DecimalConverter`, `DateConverter`, `ConversionResult`, `ExtractionResult`, `ExtractedField`, `ExtractionProblem`
+- Notes: `TextDocument.Parse(text)` returns a document with `Lines` (numbered from 1) and `Sections` (split by blank lines). `FieldExtractor.Extract(document, fields)` extracts labeled fields using caller-provided `IFieldConverter` implementations; built-in converters are `TextConverter`, `DecimalConverter`, `DateConverter`. `ExtractionResult` contains `Fields` (extracted fields) and `Problems` (missing-required, duplicate-label, invalid-value). The parser handles `\r\n`, `\n`, `\r` line endings. Blank lines (empty or whitespace only) separate sections. Leading and trailing blank lines create no section.
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DocumentProcessing (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DocumentProcessing/README.md)
+
+```bash
+dotnet add package AnointedAutomation.DocumentProcessing
+```
+
+```csharp
+using AnointedAutomation.DocumentProcessing;
+
+string text = @"Name: John Doe
+Age: 30
+
+Email: john@example.com
+Phone: 555-1234";
+
+TextDocument document = TextDocument.Parse(text);
+
+List<FieldDefinition> fields = new List<FieldDefinition>
+{
+    new FieldDefinition("name", "Name", true, new TextConverter()),
+    new FieldDefinition("age", "Age", true, new DecimalConverter()),
+    new FieldDefinition("email", "Email", false, new TextConverter()),
+    new FieldDefinition("phone", "Phone", false, new TextConverter())
+};
+
+ExtractionResult result = FieldExtractor.Extract(document, fields);
+
+foreach (ExtractedField field in result.Fields)
+{
+    Console.WriteLine($"{field.FieldName}: {field.Value} (line {field.LineNumber})");
+}
+
+foreach (ExtractionProblem problem in result.Problems)
+{
+    Console.WriteLine($"Problem: {problem.FieldName} - {problem.Code} (lines: {string.Join(", ", problem.LineNumbers)})");
+}
 ```
 
 ### AnointedAutomation.Mathematics 2.0.2

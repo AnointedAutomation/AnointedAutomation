@@ -1142,6 +1142,38 @@
       "notes": "NormalizationPlan holds per-field normalizers in plan order and never mutates its input. DataQualityEngine is static: Normalize, Check and FindDuplicates work over a list of field-keyed text records. QualityFinding carries Row, Field, RuleId and Code; DuplicateReport carries Groups, BlankKeyRows, TotalRows and DistinctKeyCount. RegexCheck builds one regex with RegexOptions.CultureInvariant and a 100 ms timeout; a timeout is logged at Warning through AnointedAutomation.Logging and reported as code check-timeout."
     },
     {
+      "id": "AnointedAutomation.DocumentProcessing",
+      "version": "1.0.0",
+      "targetFramework": "net10.0",
+      "description": "Offline plain-text document parsing with no dependencies: numbered lines, blank-line separated sections, labeled field extraction with caller converters, and typed findings for missing, duplicate and invalid fields.",
+      "nuget": "https://www.nuget.org/packages/AnointedAutomation.DocumentProcessing",
+      "source": "https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DocumentProcessing",
+      "readme": "https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DocumentProcessing/README.md",
+      "dependencies": {
+        "nuget": [],
+        "anointed": []
+      },
+      "keyNamespaces": [
+        "AnointedAutomation.DocumentProcessing"
+      ],
+      "keyTypes": [
+        "TextDocument",
+        "DocumentLine",
+        "DocumentSection",
+        "FieldExtractor",
+        "FieldDefinition",
+        "IFieldConverter",
+        "TextConverter",
+        "DecimalConverter",
+        "DateConverter",
+        "ConversionResult",
+        "ExtractionResult",
+        "ExtractedField",
+        "ExtractionProblem"
+      ],
+      "notes": "TextDocument.Parse(text) returns a document with Lines (numbered from 1) and Sections (split by blank lines). FieldExtractor.Extract(document, fields) extracts labeled fields using caller-provided IFieldConverter implementations; built-in converters are TextConverter, DecimalConverter, DateConverter. ExtractionResult contains Fields (extracted fields) and Problems (missing-required, duplicate-label, invalid-value). The parser handles \\r\\n, \\n, \\r line endings. Blank lines (empty or whitespace only) separate sections. Leading and trailing blank lines create no section."
+    },
+    {
       "id": "AnointedAutomation.Mathematics",
       "version": "2.0.2",
       "targetFramework": "net10.0",
