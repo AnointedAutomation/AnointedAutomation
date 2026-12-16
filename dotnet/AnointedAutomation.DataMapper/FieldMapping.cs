@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System;
 using System.Text.Json.Nodes;
 
 namespace AnointedAutomation.DataMapper
@@ -76,7 +77,7 @@ namespace AnointedAutomation.DataMapper
         /// <summary>
         /// Gets a value indicating whether the field is required.
         /// </summary>
-        public bool Required
+        public bool IsRequired
         {
             get { return _required; }
         }
@@ -90,17 +91,9 @@ namespace AnointedAutomation.DataMapper
         }
 
         /// <summary>
-        /// Gets the converter to apply to the source value, or null if no converter was declared.
-        /// </summary>
-        public IValueConverter? Converter
-        {
-            get { return _converter; }
-        }
-
-        /// <summary>
         /// Returns a new <see cref="FieldMapping"/> with the required flag set to true.
         /// </summary>
-        /// <returns>A new <see cref="FieldMapping"/> instance with <see cref="Required"/> set to true.</returns>
+        /// <returns>A new <see cref="FieldMapping"/> instance with <see cref="IsRequired"/> set to true.</returns>
         public FieldMapping Required()
         {
             return new FieldMapping(_sourcePath, _targetPath, true, _defaultValue, _converter);
