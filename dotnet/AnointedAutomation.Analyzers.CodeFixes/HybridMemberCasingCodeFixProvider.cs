@@ -1,6 +1,7 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
 using System;
+using System.Linq;
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Composition;
@@ -62,7 +63,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
             }
 
             SyntaxNode node = root.FindNode(context.Span, getInnermostNodeForTie: true);
-            ISymbol? symbol = MemberSymbol(model, node, expected);
+            ISymbol? symbol = MemberSymbol(model, node);
             if (symbol == null)
             {
                 return;
@@ -82,7 +83,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 diagnostic);
         }
 
-        private static ISymbol? MemberSymbol(SemanticModel model, SyntaxNode node, string expected)
+        private static ISymbol? MemberSymbol(SemanticModel model, SyntaxNode node)
         {
             if (node is VariableDeclaratorSyntax declarator)
             {
@@ -101,13 +102,7 @@ namespace AnointedAutomation.Analyzers.CodeFixes
                 IParameterSymbol? parameterSymbol = model.GetDeclaredSymbol(parameter) as IParameterSymbol;
                 if (parameterSymbol != null && parameterSymbol.ContainingSymbol is INamedTypeSymbol owner)
                 {
-                    foreach (ISymbol candidate in owner.GetMembers(parameterSymbol.Name))
-                    {
-                        if (candidate is IPropertySymbol)
-                        {
-                            return candidate;
-                        }
-                    }
+                    return owner.GetMembers(parameterSymbol.Name).OfType<IPropertySymbol>().FirstOrDefault();
                 }
             }
 
@@ -166,26 +161,15 @@ namespace AnointedAutomation.Analyzers.CodeFixes
         {
             for (INamedTypeSymbol? current = symbol.ContainingType; current != null; current = current.BaseType)
             {
-                foreach (ISymbol candidate in current.GetMembers(newName))
+                if (current.GetMembers(newName).Any(candidate => !SymbolEqualityComparer.Default.Equals(candidate, symbol)))
                 {
-                    if (!SymbolEqualityComparer.Default.Equals(candidate, symbol))
-                    {
-                        return true;
-                    }
+                    return true;
                 }
 
-                foreach (ISymbol candidate in current.GetMembers())
+                if (current.GetMembers().OfType<IMethodSymbol>().Any(method =>
+                    method.Parameters.Any(parameter => string.Equals(parameter.Name, newName, StringComparison.Ordinal))))
                 {
-                    if (candidate is IMethodSymbol method)
-                    {
-                        foreach (IParameterSymbol parameter in method.Parameters)
-                        {
-                            if (string.Equals(parameter.Name, newName, StringComparison.Ordinal))
-                            {
-                                return true;
-                            }
-                        }
-                    }
+                    return true;
                 }
             }
 
