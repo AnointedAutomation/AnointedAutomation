@@ -198,9 +198,12 @@ namespace AnointedAutomation.SSO.UI.Tests
             Assert.Equal("/bye", response.Headers.Location.ToString());
         }
 
-        /// <summary>Proves an absolute return URL is rejected and the default path is used after form sign-out.</summary>
-        [Fact]
-        public async Task SignOut_AbsoluteReturnTo_RedirectsToDefault()
+        /// <summary>Proves absolute, protocol-relative and backslash return URLs are rejected and the default path is used after form sign-out.</summary>
+        [Theory]
+        [InlineData("https://evil.example")]
+        [InlineData("//evil.example")]
+        [InlineData("/\\evil.example")]
+        public async Task SignOut_AbsoluteReturnTo_RedirectsToDefault(string returnTo)
         {
             string sessionCookie = await SignInAsync();
             HttpRequestMessage tokenRequest = new HttpRequestMessage(HttpMethod.Get, "/test/token");
@@ -214,7 +217,7 @@ namespace AnointedAutomation.SSO.UI.Tests
             request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 { "__RequestVerificationToken", requestToken },
-                { "returnTo", "https://evil.example" },
+                { "returnTo", returnTo },
             });
             HttpResponseMessage response = await _client.SendAsync(request);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
