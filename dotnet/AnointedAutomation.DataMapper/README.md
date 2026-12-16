@@ -73,12 +73,13 @@ IReadOnlyList<MapResult> batchResults = RecordMapper.MapBatch(map, sources);
 
 ## Failure behavior
 
-The library distinguishes three cases for source values:
+Source values fall into these cases:
 
 | Case | Behavior |
 |---|---|
 | **Absent** (path not found) | Uses the mapping's explicit default if declared; otherwise, error `missing` if `Required()`, else the target is not written. |
 | **JSON null** | Writes `null` to target; error `null-required` if `Required()`. |
+| **Malformed** (non-object where an object is needed or non-array at `[]`) | Error `shape-mismatch`. |
 | **Converter failure** | Error `conversion-failed` with the converter's reason. |
 
 A default is only what the caller declared; the library invents none.

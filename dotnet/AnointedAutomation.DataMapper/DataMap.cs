@@ -78,7 +78,7 @@ namespace AnointedAutomation.DataMapper
             {
                 SourceSegments = sourceSegments,
                 TargetSegments = targetSegments,
-                Required = mapping.IsRequired,
+                IsRequired = mapping.IsRequired,
                 DefaultValue = mapping.DefaultValue,
                 Converter = mapping.Converter
             };
@@ -164,6 +164,12 @@ namespace AnointedAutomation.DataMapper
                     arraySegmentCount++;
                 }
 
+                if (name.IndexOf('[') >= 0 || name.IndexOf(']') >= 0)
+                {
+                    problems.Add("The " + pathType + " path '" + path + "' contains invalid path syntax in segment '" + part + "'.");
+                    return new PathSegments(path, Array.Empty<PathSegment>(), 0);
+                }
+
                 segments.Add(new PathSegment(name, isArray));
             }
 
@@ -209,7 +215,7 @@ namespace AnointedAutomation.DataMapper
         {
             public PathSegments SourceSegments;
             public PathSegments TargetSegments;
-            public bool Required;
+            public bool IsRequired;
             public JsonNode? DefaultValue;
             public IValueConverter? Converter;
         }

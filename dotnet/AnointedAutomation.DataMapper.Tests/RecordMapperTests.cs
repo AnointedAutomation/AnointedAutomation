@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using AnointedAutomation.DataMapper;
 using Xunit;
@@ -303,6 +304,168 @@ namespace AnointedAutomation.DataMapper.Tests
             Assert.Equal("B2", lines[1]!["code"]!.GetValue<string>());
             Assert.Equal(1, lines[1]!["quantity"]!.GetValue<int>());
             Assert.Equal("2026-01-15T10:30:00Z", result.Target!["createdAt"]!.GetValue<string>());
+        }
+
+        /// <summary>
+        /// Map_CollectionNested_MapsEachElement: proves nested collection paths map through each level.
+        /// </summary>
+        [Fact]
+        public void Map_CollectionNested_MapsEachElement()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("groups[].items[].sku", "sections[].lines[].code")
+            };
+
+            DataMap map = DataMap.Create(mappings);
+
+            JsonObject source = JsonNode.Parse("""{"groups":[{"items":[{"sku":"A1"},{"sku":"B2"}]}]}""")!.AsObject();
+            MapResult result = RecordMapper.Map(map, source);
+
+            Assert.True(result.Success);
+            Assert.NotNull(result.Target);
+            JsonArray sections = result.Target!["sections"]!.AsArray();
+            Assert.Single(sections);
+            JsonArray lines = sections[0]!["lines"]!.AsArray();
+            Assert.Equal(2, lines.Count);
+            Assert.Equal("A1", lines[0]!["code"]!.GetValue<string>());
+            Assert.Equal("B2", lines[1]!["code"]!.GetValue<string>());
+        }
+
+        /// <summary>
+        /// Map_CollectionNullRequired_NullRequiredError: proves JSON null in a collection element reports null-required.
+        /// </summary>
+        [Fact]
+        public void Map_CollectionNullRequired_NullRequiredError()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("items[].sku", "lines[].code").Required()
+            };
+
+            DataMap map = DataMap.Create(mappings);
+
+            JsonObject source = JsonNode.Parse("""{"items":[{"sku":null}]}""")!.AsObject();
+            MapResult result = RecordMapper.Map(map, source);
+
+            Assert.False(result.Success);
+            Assert.Null(result.Target);
+            Assert.Single(result.Errors);
+            Assert.Equal("null-required", result.Errors[0].Code);
+            Assert.Equal("items[].sku", result.Errors[0].SourcePath);
+            Assert.Equal("lines[].code", result.Errors[0].TargetPath);
+        }
+
+        /// <summary>
+        /// Map_CollectionSourceNotArray_ShapeMismatch: proves a non-array at [] reports shape-mismatch.
+        /// </summary>
+        [Fact]
+        public void Map_CollectionSourceNotArray_ShapeMismatch()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("items[].sku", "lines[].code")
+            };
+
+            DataMap map = DataMap.Create(mappings);
+
+            JsonObject source = JsonNode.Parse("""{"items":"not an array"}""")!.AsObject();
+            MapResult result = RecordMapper.Map(map, source);
+
+            Assert.False(result.Success);
+            Assert.Null(result.Target);
+            Assert.Single(result.Errors);
+            Assert.Equal("shape-mismatch", result.Errors[0].Code);
+        }
+
+        /// <summary>
+        /// Map_CollectionElementNotObject_ShapeMismatch: proves a non-object array element reports shape-mismatch.
+        /// </summary>
+        [Fact]
+        public void Map_CollectionElementNotObject_ShapeMismatch()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("items[].sku", "lines[].code")
+            };
+
+            DataMap map = DataMap.Create(mappings);
+
+            JsonObject source = JsonNode.Parse("""{"items":["not an object"]}""")!.AsObject();
+            MapResult result = RecordMapper.Map(map, source);
+
+            Assert.False(result.Success);
+            Assert.Null(result.Target);
+            Assert.Single(result.Errors);
+            Assert.Equal("shape-mismatch", result.Errors[0].Code);
+        }
+
+        /// <summary>
+        /// Map_CollectionAbsentRequired_MissingError: proves an absent required collection reports missing.
+        /// </summary>
+        [Fact]
+        public void Map_CollectionAbsentRequired_MissingError()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("items[].sku", "lines[].code").Required()
+            };
+
+            DataMap map = DataMap.Create(mappings);
+
+            JsonObject source = JsonNode.Parse("""{}""")!.AsObject();
+            MapResult result = RecordMapper.Map(map, source);
+
+            Assert.False(result.Success);
+            Assert.Null(result.Target);
+            Assert.Single(result.Errors);
+            Assert.Equal("missing", result.Errors[0].Code);
+        }
+
+        /// <summary>
+        /// Map_CollectionAbsentWithDefault_WritesDefault: proves an absent collection with a default writes one element.
+        /// </summary>
+        [Fact]
+        public void Map_CollectionAbsentWithDefault_WritesDefault()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("items[].qty", "lines[].quantity").WithDefault(1)
+            };
+
+            DataMap map = DataMap.Create(mappings);
+
+            JsonObject source = JsonNode.Parse("""{}""")!.AsObject();
+            MapResult result = RecordMapper.Map(map, source);
+
+            Assert.True(result.Success);
+            Assert.NotNull(result.Target);
+            JsonArray lines = result.Target!["lines"]!.AsArray();
+            Assert.Single(lines);
+            Assert.Equal(1, lines[0]!["quantity"]!.GetValue<int>());
+        }
+
+        /// <summary>
+        /// Map_CollectionOptionalNull_WritesNull: proves JSON null in a collection element writes null when optional.
+        /// </summary>
+        [Fact]
+        public void Map_CollectionOptionalNull_WritesNull()
+        {
+            FieldMapping[] mappings =
+            {
+                FieldMapping.Create("items[].sku", "lines[].code")
+            };
+
+            DataMap map = DataMap.Create(mappings);
+
+            JsonObject source = JsonNode.Parse("""{"items":[{"sku":null}]}""")!.AsObject();
+            MapResult result = RecordMapper.Map(map, source);
+
+            Assert.True(result.Success);
+            Assert.NotNull(result.Target);
+            JsonArray lines = result.Target!["lines"]!.AsArray();
+            Assert.Single(lines);
+            Assert.Null(lines[0]!["code"]);
         }
 
         private sealed class IsoDateConverter : IValueConverter
