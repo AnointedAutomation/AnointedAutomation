@@ -1,5 +1,6 @@
 // Copyright © Anointed Automation Corporation., 2026. Open source, provided "as is" without warranty (see LICENSE). Stewarded by Alexander Fields https://www.alexanderfields.me Jesus is King ✝️
 
+using System.Linq;
 using Microsoft.CodeAnalysis;
 
 namespace AnointedAutomation.Analyzers
@@ -65,41 +66,11 @@ namespace AnointedAutomation.Analyzers
                 case IPointerTypeSymbol pointer:
                     return ContainsAnonymousType(pointer.PointedAtType);
                 case ITypeParameterSymbol parameter:
-                    foreach (ITypeSymbol constraint in parameter.ConstraintTypes)
-                    {
-                        if (ContainsAnonymousType(constraint))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return false;
+                    return parameter.ConstraintTypes.Any(ContainsAnonymousType);
                 case INamedTypeSymbol named:
-                    if (named.IsAnonymousType)
-                    {
-                        return true;
-                    }
-
-                    if (named.IsTupleType)
-                    {
-                        foreach (IFieldSymbol element in named.TupleElements)
-                        {
-                            if (ContainsAnonymousType(element.Type))
-                            {
-                                return true;
-                            }
-                        }
-                    }
-
-                    foreach (ITypeSymbol argument in named.TypeArguments)
-                    {
-                        if (ContainsAnonymousType(argument))
-                        {
-                            return true;
-                        }
-                    }
-
-                    return false;
+                    return named.IsAnonymousType
+                        || (named.IsTupleType && named.TupleElements.Any(element => ContainsAnonymousType(element.Type)))
+                        || named.TypeArguments.Any(ContainsAnonymousType);
                 default:
                     return false;
             }
