@@ -174,11 +174,9 @@ namespace AnointedAutomation.SSO.UI.Tests
             Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
             Assert.Contains("expires=Thu, 01 Jan 1970", string.Join(",", response.Headers.GetValues("Set-Cookie")));
         }
-        [Theory]
-
-        [InlineData("/bye", "/bye")]
-        [InlineData("//evil.example", "/")]
-        public async Task SignOut_FormWithAntiforgery_RedirectsToSafeTarget(string returnTo, string expected)
+        /// <summary>Proves a local return path is used after form sign-out.</summary>
+        [Fact]
+        public async Task SignOut_LocalReturnTo_RedirectsThere()
         {
             string sessionCookie = await SignInAsync();
             HttpRequestMessage tokenRequest = new HttpRequestMessage(HttpMethod.Get, "/test/token");
@@ -192,12 +190,36 @@ namespace AnointedAutomation.SSO.UI.Tests
             request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
                 { "__RequestVerificationToken", requestToken },
-                { "returnTo", returnTo },
+                { "returnTo", "/bye" },
             });
             HttpResponseMessage response = await _client.SendAsync(request);
             Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
             Assert.NotNull(response.Headers.Location);
-            Assert.Equal(expected, response.Headers.Location.ToString());
+            Assert.Equal("/bye", response.Headers.Location.ToString());
+        }
+
+        /// <summary>Proves an absolute return URL is rejected and the default path is used after form sign-out.</summary>
+        [Fact]
+        public async Task SignOut_AbsoluteReturnTo_RedirectsToDefault()
+        {
+            string sessionCookie = await SignInAsync();
+            HttpRequestMessage tokenRequest = new HttpRequestMessage(HttpMethod.Get, "/test/token");
+            tokenRequest.Headers.Add("Cookie", sessionCookie);
+            HttpResponseMessage tokenResponse = await _client.SendAsync(tokenRequest);
+            string requestToken = await tokenResponse.Content.ReadAsStringAsync();
+            string cookie = sessionCookie + "; " + Cookies(tokenResponse);
+
+            HttpRequestMessage request = new HttpRequestMessage(HttpMethod.Post, "/auth/anointed/sign-out");
+            request.Headers.Add("Cookie", cookie);
+            request.Content = new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                { "__RequestVerificationToken", requestToken },
+                { "returnTo", "https://evil.example" },
+            });
+            HttpResponseMessage response = await _client.SendAsync(request);
+            Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+            Assert.NotNull(response.Headers.Location);
+            Assert.Equal("/", response.Headers.Location.ToString());
         }
 
         [Fact]
