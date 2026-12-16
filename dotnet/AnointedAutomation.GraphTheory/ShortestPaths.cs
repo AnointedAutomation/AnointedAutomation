@@ -77,15 +77,10 @@ namespace AnointedAutomation.GraphTheory
             PriorityQueue<TVertex, double> pending = new PriorityQueue<TVertex, double>();
             distances.Add(source, 0);
             pending.Enqueue(source, 0);
-            while (pending.Count > 0)
+            TVertex? vertex;
+            double distance;
+            while (pending.TryDequeue(out vertex, out distance))
             {
-                TVertex? vertex;
-                double distance;
-                if (!pending.TryDequeue(out vertex, out distance) || vertex == null)
-                {
-                    continue;
-                }
-
                 double known = distances[vertex];
                 if (distance > known)
                 {

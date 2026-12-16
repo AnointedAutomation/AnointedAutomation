@@ -173,7 +173,7 @@ namespace AnointedAutomation.Algorithms.Graphs
                         }
                     }
 
-                    if (next < 0)
+                    if (next < 0 || deadEnd[next])
                     {
                         for (int i = 0; i < path.Count; i++)
                         {

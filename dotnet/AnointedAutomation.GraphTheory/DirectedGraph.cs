@@ -22,6 +22,9 @@ namespace AnointedAutomation.GraphTheory
         /// <summary>The outgoing edges per vertex in insertion order, matched to <see cref="vertices"/>.</summary>
         private readonly List<List<Edge<TVertex>>> outgoing;
 
+        /// <summary>The targets of the outgoing edges per vertex, matched to <see cref="vertices"/>.</summary>
+        private readonly List<HashSet<TVertex>> targets;
+
         /// <summary>
         /// Creates an empty graph that compares vertices with the given comparer.
         /// </summary>
@@ -38,6 +41,7 @@ namespace AnointedAutomation.GraphTheory
             indexes = new Dictionary<TVertex, int>(comparer);
             vertices = new List<TVertex>();
             outgoing = new List<List<Edge<TVertex>>>();
+            targets = new List<HashSet<TVertex>>();
         }
 
         /// <summary>Gets the comparer that decides when two vertices are equal.</summary>
@@ -72,6 +76,7 @@ namespace AnointedAutomation.GraphTheory
             indexes.Add(vertex, vertices.Count);
             vertices.Add(vertex);
             outgoing.Add(new List<Edge<TVertex>>());
+            targets.Add(new HashSet<TVertex>(Comparer));
         }
 
         /// <summary>
@@ -110,18 +115,16 @@ namespace AnointedAutomation.GraphTheory
                     nameof(to));
             }
 
-            List<Edge<TVertex>> edges = outgoing[fromIndex];
-            for (int i = 0; i < edges.Count; i++)
+            if (targets[fromIndex].Contains(to))
             {
-                if (Comparer.Equals(edges[i].To, to))
-                {
-                    throw new ArgumentException(
-                        "The edge from '" + from + "' to '" + to + "' already exists, so it cannot be added again.",
-                        nameof(to));
-                }
+                throw new ArgumentException(
+                    "The edge from '" + from + "' to '" + to + "' already exists, so it cannot be added again.",
+                    nameof(to));
             }
 
-            edges.Add(new Edge<TVertex>(from, to, weight));
+            Edge<TVertex> edge = new Edge<TVertex>(from, to, weight);
+            targets[fromIndex].Add(to);
+            outgoing[fromIndex].Add(edge);
         }
 
         /// <summary>

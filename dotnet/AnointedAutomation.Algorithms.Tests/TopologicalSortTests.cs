@@ -133,5 +133,26 @@ namespace AnointedAutomation.Algorithms.Tests
             Assert.Throws<ArgumentNullException>(
                 () => TopologicalSort.TryStableOrder(0, Array.Empty<int>(), null!, out order, out cycle));
         }
+
+        /// <summary>
+        /// Proves that branches that feed a dead-end chain downstream of a cycle still report the cycle instead of
+        /// failing or looping.
+        /// </summary>
+        [Fact]
+        public void TryStableOrder_CycleWithDeadEndChain_ReturnsCycle()
+        {
+            int[] order;
+            int[] cycle;
+            bool acyclic = TopologicalSort.TryStableOrder(
+                7,
+                new int[] { 4, 5, 4, 4, 4, 0, 1, 2, 3 },
+                new int[] { 5, 4, 0, 1, 2, 3, 3, 3, 6 },
+                out order,
+                out cycle);
+
+            Assert.False(acyclic);
+            Assert.Empty(order);
+            Assert.Equal(new int[] { 4, 5 }, cycle);
+        }
     }
 }
