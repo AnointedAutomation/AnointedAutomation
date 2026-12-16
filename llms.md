@@ -618,6 +618,84 @@ run.Controls.Add(new ControlResult { ControlId = "CC6.1", Title = "Logical acces
 string json = ComplianceJson.Serialize(run);
 ```
 
+### AnointedAutomation.DataMapper 1.0.0
+
+
+
+Map source fields to target schemas with explicit transforms: declare field mappings (source path to target path, with required flags, explicit defaults and converters) and map JSON records, single or batch, into new target records with precise per-field errors; the source is never changed.
+
+
+
+- Depends on: NuGet none; AnointedAutomation none
+
+- Namespaces: `AnointedAutomation.DataMapper`
+
+- Key types: `FieldMapping`, `DataMap`, `RecordMapper`, `MapResult`, `MapError`, `IValueConverter`, `ConversionResult`, `DataMapDefinitionException`
+
+- Notes: Callers declare field mappings with `FieldMapping.Create(sourcePath, targetPath)`, then chain `.Required()`, `.WithDefault(value)`, `.WithConverter(converter)`. `DataMap.Create(mappings)` validates the definition (duplicate targets, parent/child targets, mismatched `[]` counts, invalid path syntax) and throws `DataMapDefinitionException` with all problems. `RecordMapper.Map(map, source)` returns a `MapResult` with `Target` (or null if errors) and `Errors` (each with `Row`, `SourcePath`, `TargetPath`, `Code` one of `missing`, `null-required`, `conversion-failed`, `shape-mismatch`, and `Message`). `RecordMapper.MapBatch(map, sources)` continues after a failed row; each error carries the 0-based row index. Values are copied with `JsonNode.DeepClone()`; the source is never modified. Absent uses the explicit default if declared, else error `missing` if Required, else target not written. JSON null writes null or error `null-required` if Required. Converter failure returns error `conversion-failed` with the converter's reason. No fallback values are invented.
+
+- Source: https://github.com/AnointedAutomation/AnointedAutomation/tree/master/dotnet/AnointedAutomation.DataMapper (README: https://github.com/AnointedAutomation/AnointedAutomation/blob/master/dotnet/AnointedAutomation.DataMapper/README.md)
+
+
+
+```bash
+
+dotnet add package AnointedAutomation.DataMapper
+
+```
+
+
+
+```csharp
+
+using AnointedAutomation.DataMapper;
+
+using System.Text.Json.Nodes;
+
+
+
+FieldMapping[] mappings =
+
+{
+
+    FieldMapping.Create("user.id", "id").Required(),
+
+    FieldMapping.Create("user.name", "fullName"),
+
+    FieldMapping.Create("user.email", "contact.email").Required(),
+
+    FieldMapping.Create("items[].sku", "lines[].code"),
+
+    FieldMapping.Create("items[].qty", "lines[].quantity").WithDefault(1),
+
+    FieldMapping.Create("metadata.created", "createdAt").WithConverter(new IsoDateConverter())
+
+};
+
+
+
+DataMap map = DataMap.Create(mappings);
+
+
+
+JsonObject source = JsonNode.Parse("""{"user":{"id":42,"name":"Alice","email":"alice@example.com"},"items":[{"sku":"A1","qty":3},{"sku":"B2"}],"metadata":{"created":"2026-01-15T10:30:00Z"}}""")!.AsObject();
+
+MapResult result = RecordMapper.Map(map, source);
+
+
+
+if (result.Success)
+
+{
+
+    JsonObject target = result.Target!;
+
+    // target: {"id":42,"fullName":"Alice","contact":{"email":"alice@example.com"},"lines":[{"code":"A1","quantity":3},{"code":"B2","quantity":1}],"createdAt":"2026-01-15T10:30:00Z"}
+
+}
+
+```
+
 ### AnointedAutomation.Voice 0.2.5
 
 Run your own voice relay over TLS/TCP (works where UDP is blocked). Open source voice relay: TLS over TCP, token authenticated rooms, server-driven allowed sets, Opus frame forwarding with bounded drop-oldest queues, rate and size limits. No recording, no storage. Includes the voice client and the control-channel client, and an end-to-end encrypted chat relay that moves opaque envelopes between devices (device auth, key bundles, fan-out, offline queues, franking and abuse reports) without ever decrypting.
