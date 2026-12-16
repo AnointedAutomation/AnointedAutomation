@@ -44,19 +44,11 @@ namespace AnointedAutomation.APIMiddlewares.Tests
         }
 
         /// <summary>
-        /// Shipped files only: build output, test projects (whose guard tests name what they forbid), the Search
-        /// package's stemming word list, which holds English words rather than names, and the local task files
-        /// (TASK.md, TEST_FAILURES.md; gitignored and never part of the public tree) are not public surface.
+        /// Shipped files only: build output, test projects (whose guard tests name what they forbid) and the Search
+        /// package's stemming word list, which holds English words rather than names, are not public surface.
         /// </summary>
         private static bool IsScanned(string path)
         {
-            string name = Path.GetFileName(path);
-            if (string.Equals(name, "TASK.md", StringComparison.Ordinal)
-                || string.Equals(name, "TEST_FAILURES.md", StringComparison.Ordinal))
-            {
-                return false;
-            }
-
             string[] parts = path.Split(Path.DirectorySeparatorChar);
             return !parts.Contains("bin")
                 && !parts.Contains("obj")
