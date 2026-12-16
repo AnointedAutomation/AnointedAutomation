@@ -95,6 +95,7 @@ jobs:
             ["AnointedAutomation.Concepts.OpenAI/AnointedAutomation.Concepts.OpenAI.csproj"]="AnointedAutomation.Concepts.OpenAI"
             ["AnointedAutomation.Mathematics/AnointedAutomation.Mathematics.csproj"]="AnointedAutomation.Mathematics"
             ["AnointedAutomation.GraphTheory/AnointedAutomation.GraphTheory.csproj"]="AnointedAutomation.GraphTheory"
+            ["AnointedAutomation.DataMapper/AnointedAutomation.DataMapper.csproj"]="AnointedAutomation.DataMapper"
             ["AnointedAutomation.Optimization/AnointedAutomation.Optimization.csproj"]="AnointedAutomation.Optimization"
             ["AnointedAutomation.Shopify/AnointedAutomation.Shopify.csproj"]="AnointedAutomation.Shopify"
             ["AnointedAutomation.Serialization/AnointedAutomation.Serialization.csproj"]="AnointedAutomation.Serialization"
