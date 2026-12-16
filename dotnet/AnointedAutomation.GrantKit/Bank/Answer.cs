@@ -53,16 +53,7 @@ namespace AnointedAutomation.GrantKit.Bank
                 throw new ArgumentException("An answer needs at least one version.", nameof(Versions));
             }
 
-            SortedSet<string> normalizedTags = new SortedSet<string>(StringComparer.Ordinal);
-            for (int i = 0; i < Tags.Count; i++)
-            {
-                string tag = Tags[i];
-                if (string.IsNullOrWhiteSpace(tag))
-                {
-                    throw new ArgumentException("An answer tag must not be blank.", nameof(Tags));
-                }
-                normalizedTags.Add(tag.Trim().ToLowerInvariant());
-            }
+            SortedSet<string> normalizedTags = new SortedSet<string>(BankRules.NormalizeTags(Tags), StringComparer.Ordinal);
 
             List<AnswerVersion> orderedVersions = new List<AnswerVersion>(Versions.Count);
             for (int i = 0; i < Versions.Count; i++)
@@ -118,5 +109,15 @@ namespace AnointedAutomation.GrantKit.Bank
 
         /// <summary>The current version.</summary>
         public AnswerVersion Latest { get; }
+
+        /// <summary>Creates a copy of this answer with a different latest version, retired flag or tags.</summary>
+        /// <param name="latestVersion">The latest version of the copy.</param>
+        /// <param name="retired">The retired flag of the copy.</param>
+        /// <param name="tags">The tags of the copy.</param>
+        /// <returns>The copy; this answer is not changed.</returns>
+        internal Answer CopyWith(int latestVersion, bool retired, IReadOnlyList<string> tags)
+        {
+            return new Answer(Id, Title, tags, Versions, latestVersion, retired);
+        }
     }
 }
