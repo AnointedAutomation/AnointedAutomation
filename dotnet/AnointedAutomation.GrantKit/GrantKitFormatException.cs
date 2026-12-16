@@ -19,9 +19,32 @@ namespace AnointedAutomation.GrantKit
         public GrantKitFormatException(string message, int line, int column)
             : base(Format(message, line, column))
         {
+            Path = string.Empty;
             this.line = line;
             this.column = column;
         }
+
+        /// <summary>Creates the exception for one JSON path at one position.</summary>
+        /// <param name="message">What is wrong. Not blank.</param>
+        /// <param name="path">The JSON path of the value, for example <c>answers[2].colour</c>.</param>
+        /// <param name="line">The 1-based line, or 0 when unknown.</param>
+        /// <param name="column">The 1-based column, or 0 when unknown.</param>
+        /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
+        /// <exception cref="ArgumentException"><paramref name="message"/> is blank, or a position is negative.</exception>
+        public GrantKitFormatException(string message, string path, int line, int column)
+            : base(Format(message, line, column))
+        {
+            if (path == null)
+            {
+                throw new ArgumentNullException(nameof(path));
+            }
+            Path = path;
+            this.line = line;
+            this.column = column;
+        }
+
+        /// <summary>The JSON path of the value that broke the format, or empty when the reader has none.</summary>
+        public string Path { get; }
 
         /// <summary>The 1-based line, or 0 when unknown.</summary>
         public int line { get; }

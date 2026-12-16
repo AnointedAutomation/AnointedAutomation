@@ -118,5 +118,15 @@ namespace AnointedAutomation.GrantKit.Bank
 
         /// <summary>The current version.</summary>
         public AnswerVersion Latest { get; }
+
+        /// <summary>Creates a copy of this answer with a different latest version, retired flag or tags.</summary>
+        /// <param name="latestVersion">The latest version of the copy.</param>
+        /// <param name="retired">The retired flag of the copy.</param>
+        /// <param name="tags">The tags of the copy.</param>
+        /// <returns>The copy; this answer is not changed.</returns>
+        internal Answer CopyWith(int latestVersion, bool retired, IReadOnlyList<string> tags)
+        {
+            return new Answer(Id, Title, tags, Versions, latestVersion, retired);
+        }
     }
 }
