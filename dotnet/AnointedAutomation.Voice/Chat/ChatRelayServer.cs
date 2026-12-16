@@ -205,9 +205,9 @@ namespace AnointedAutomation.Voice.Chat
         {
             SslStream ssl = new SslStream(new NetworkStream(socket, true), false);
             bool handedOff = false;
+            VoiceToken? token = null;
             try
             {
-                VoiceToken? token;
                 using (CancellationTokenSource preAuth = CancellationTokenSource.CreateLinkedTokenSource(_stopCts.Token))
                 {
                     preAuth.CancelAfter(_options.PreAuthTimeout);
@@ -291,7 +291,7 @@ namespace AnointedAutomation.Voice.Chat
                 }
                 else
                 {
-                    LogMessage.Warning("Chat connection canceled while active", ex, ("connectionId", connectionId), ("userId", string.Empty), ("deviceId", string.Empty));
+                    LogMessage.Warning("Chat connection canceled while active", ex, ("connectionId", connectionId), ("userId", token!.UserId), ("deviceId", token!.RoomId));
                 }
             }
             catch (AuthenticationException ex)
