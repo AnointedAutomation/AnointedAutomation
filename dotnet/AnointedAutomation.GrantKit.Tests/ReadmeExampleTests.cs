@@ -102,14 +102,31 @@ namespace AnointedAutomation.GrantKit.Tests
             string root = RepositoryRoot();
             string project = File.ReadAllText(
                 Path.Combine(root, PackageFolder, "AnointedAutomation.GrantKit.csproj"));
-            Assert.Contains("<Version>1.0.0</Version>", project);
+            const string versionOpen = "<Version>";
+            int versionStart = project.IndexOf(versionOpen, StringComparison.Ordinal);
+            Assert.True(versionStart >= 0, "AnointedAutomation.GrantKit.csproj declares no <Version>.");
+            versionStart += versionOpen.Length;
+            int versionEnd = project.IndexOf("</Version>", versionStart, StringComparison.Ordinal);
+            Assert.True(versionEnd > versionStart, "AnointedAutomation.GrantKit.csproj has an empty <Version>.");
+            string version = project.Substring(versionStart, versionEnd - versionStart);
+            Assert.False(string.IsNullOrWhiteSpace(version), "AnointedAutomation.GrantKit.csproj has an empty <Version>.");
 
             string text = File.ReadAllText(Path.Combine(root, "llms.txt"));
-            Assert.Contains("- [" + PackageId + "](", text);
-            Assert.Contains("Version 1.0.0", text);
+            string? grantKitLine = null;
+            foreach (string line in text.Split('\n'))
+            {
+                if (line.StartsWith("- [" + PackageId + "](", StringComparison.Ordinal))
+                {
+                    grantKitLine = line;
+                    break;
+                }
+            }
+
+            Assert.NotNull(grantKitLine);
+            Assert.Contains("Version " + version, grantKitLine);
 
             string markdown = File.ReadAllText(Path.Combine(root, "llms.md"));
-            Assert.Contains("### " + PackageId + " 1.0.0", markdown);
+            Assert.Contains("### " + PackageId + " " + version, markdown);
 
             string json = File.ReadAllText(Path.Combine(root, "llms.json"));
             using (JsonDocument document = JsonDocument.Parse(json))
@@ -125,7 +142,7 @@ namespace AnointedAutomation.GrantKit.Tests
                     }
 
                     found = true;
-                    Assert.Equal("1.0.0", item.GetProperty("version").GetString());
+                    Assert.Equal(version, item.GetProperty("version").GetString());
                     string? readmeItem = item.GetProperty("readme").GetString();
                     Assert.NotNull(readmeItem);
                     Assert.EndsWith("/" + PackageFolder + "/README.md", readmeItem);
